@@ -128,6 +128,9 @@ export function useTenantScopedQueryKeys() {
     hr: {
       all: () => queryKeys.hr.all(tenantId),
       officers: () => queryKeys.hr.officers(tenantId),
+      /** HR slice H6 (row H6-4): the month sheet and its history. */
+      timesheet: (year: number, month: number) => queryKeys.hr.timesheet(tenantId, year, month),
+      timesheetHistory: (year: number, month: number) => queryKeys.hr.timesheetHistory(tenantId, year, month),
     },
     /** HR slice 5 (T-4402): the tenant's table of the kinds of time. */
     timeCodes: {

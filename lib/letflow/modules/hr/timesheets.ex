@@ -11,7 +11,9 @@ defmodule Letflow.Modules.Hr.Timesheets do
 
   A cell, for one employee and day, the first that applies wins (design 3.2):
 
-    1. a `correction` row of the day (the officer's word; the first one in record order);
+    1. a `correction` row of the day (the officer's word; the first one in record order); the cell
+       carries its id (`"correction_id"`), so the screen of the officer can remove the correction
+       ("back to computed", design 4.1) — the id is never of another row than this cell's;
     2. the `order` rows of the day: two DIFFERENT absence kinds are a conflict (`"conflict" => true`,
        both kinds listed in `"kinds"`); `overtime` and `holiday_work` rows ADD to the day's kind and
        show as `"extra"`;
@@ -617,11 +619,11 @@ defmodule Letflow.Modules.Hr.Timesheets do
     absence_kinds = absences |> Enum.map(& &1.kind) |> Enum.uniq()
     extra = Enum.map(extras, &%{"kind" => &1.kind, "hours" => round_h(&1.hours, ctx.step)})
 
-    {kinds, hours, source, conflict} =
+    {kinds, hours, source, conflict, correction_id} =
       case {corr, absence_kinds} do
-        {[c | _], _} -> {[c.kind], hrs(c.hours, ctx), "correction", false}
-        {[], [one]} -> {[one], hrs(first_hours(absences, one), ctx), "order", false}
-        {[], [_, _ | _] = many} -> {many, nil, "order", true}
+        {[c | _], _} -> {[c.kind], hrs(c.hours, ctx), "correction", false, c.id}
+        {[], [one]} -> {[one], hrs(first_hours(absences, one), ctx), "order", false, nil}
+        {[], [_, _ | _] = many} -> {many, nil, "order", true, nil}
         {[], []} -> calendar_cell(date, ctx)
       end
 
@@ -636,6 +638,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
       "code" => code,
       "source" => source,
       "conflict" => conflict,
+      "correction_id" => correction_id,
       "extra" => extra
     }
   end
@@ -658,7 +661,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
         _ -> nil
       end
 
-    {[kind], hours, "calendar", false}
+    {[kind], hours, "calendar", false, nil}
   end
 
   defp hrs(nil, _ctx), do: nil
@@ -788,7 +791,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
       fv = r.field_values
 
       {fv["employee_card_id"], fv["date"],
-       %{kind: fv["kind"], source: fv["source"], hours: to_decimal(fv["hours"])}}
+       %{kind: fv["kind"], source: fv["source"], hours: to_decimal(fv["hours"]), id: r.record_id}}
     end)
     |> Enum.group_by(&elem(&1, 0), &{elem(&1, 1), elem(&1, 2)})
     |> Map.new(fn {card, items} ->

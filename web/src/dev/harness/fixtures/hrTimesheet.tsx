@@ -1,0 +1,155 @@
+/** Harness fixtures of the month timesheet screen (HR slice H6, row H6-4; BP-PLATFORM-60): the grid of
+ *  the month, the dialog of a cell, the closed month and the empty month. Invented people only (D-261).
+ *  Own file (one registry line). */
+import { useEffect, type ReactElement } from 'react'
+import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { RequirePermission } from '@/auth/access'
+import TimesheetPage from '@/modules/hr/TimesheetPage'
+import type { UserSession } from '@/types/api'
+import { holdHarnessReady } from '../fixtureFetch'
+import type { FixtureRoute, HarnessScreen } from '../types'
+
+/** Two invented employees of the company and the codes of the month. */
+const CARD_A = '11111111-1111-1111-1111-111111111111'
+const CARD_B = '22222222-2222-2222-2222-222222222222'
+const EMPLOYEES = [
+  { card_id: CARD_A, full_name: 'Invented Person One' },
+  { card_id: CARD_B, full_name: 'Invented Person Two' },
+]
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** The sheet of the current month: one cell per day, the totals and the legend of the codes. */
+function sheetOf(state: 'open' | 'closed', withRows = true) {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = now.getMonth() + 1
+  const days = new Date(year, month, 0).getDate()
+  const cells = Array.from({ length: days }, (_, i) => ({
+    date: `${year}-${pad(month)}-${pad(i + 1)}`,
+    kind: 'worked_day',
+    kinds: ['worked_day'],
+    hours: '8',
+    code: 'hours',
+    source: 'calendar',
+    conflict: false,
+    extra: [],
+    correction_id: null,
+  }))
+  const sick = { ...cells[2], kind: 'sick_leave', kinds: ['sick_leave'], code: 'Б', source: 'correction', hours: null }
+  const rows = withRows
+    ? EMPLOYEES.map((e, i) => ({
+        ...e,
+        personnel_number: null,
+        position_id: null,
+        cells: i === 0 ? cells.map((c, d) => (d === 2 ? sick : c)) : cells,
+        totals: { days: 20, hours: '160', counts: { sick_leave: i === 0 ? 1 : 0 } },
+      }))
+    : []
+  return {
+    year,
+    month,
+    state,
+    country: 'KZ',
+    norm: { working_days: 20, hours: '160' },
+    rows,
+    legend: [
+      { kind: 'worked_day', code: 'hours', legend: null },
+      { kind: 'sick_leave', code: 'Б', legend: 'Больничный (временная нетрудоспособность)' },
+    ],
+    warnings: { conflicts: [], kinds_without_code: [], calendar_missing: false },
+    month_id: '33333333-3333-3333-3333-333333333333',
+  }
+}
+
+const sheetRoute = (state: 'open' | 'closed', withRows = true): FixtureRoute => ({
+  match: (path, method) => path.includes('/api/v1/modules/hr/timesheets/') && method === 'GET' && !path.endsWith('/history'),
+  reply: () => ({ status: 200, body: sheetOf(state, withRows) }),
+})
+const historyRoute: FixtureRoute = {
+  match: (path, method) => path.includes('/api/v1/modules/hr/timesheets/') && method === 'GET' && path.endsWith('/history'),
+  reply: () => ({
+    status: 200,
+    body: {
+      items: [
+        { event: 'close', actor_id: 'officer-1', at: '2026-12-02T10:00:00Z' },
+        { event: 'reopen', actor_id: 'officer-1', at: '2026-12-03T10:00:00Z', reason: 'A wrong day' },
+      ],
+    },
+  }),
+}
+const writeRoute: FixtureRoute = {
+  match: (path) => path.includes('/api/v1/modules/hr/timesheets/'),
+  reply: () => ({ status: 200, body: { id: '44444444-4444-4444-4444-444444444444' } }),
+}
+
+const AUTH = {
+  session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
+  isAuthenticated: true,
+} as unknown as AuthContextValue
+const ACCESS = {
+  status: 'ready' as const,
+  info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] },
+}
+
+const page = (): ReactElement => (
+  <AuthContext.Provider value={AUTH}>
+    <AccessStateProvider state={ACCESS}>
+      <div className="lf-main">
+        <main className="lf-content">
+          <RequirePermission permission="HrAccess">
+            <TimesheetPage />
+          </RequirePermission>
+        </main>
+      </div>
+    </AccessStateProvider>
+  </AuthContext.Provider>
+)
+
+/** Opens the dialog of the third day of the first row: the cell dialog of the screen. */
+function Drive(): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let tries = 0
+    const timer = window.setInterval(() => {
+      const cell = document.querySelector<HTMLButtonElement>('[data-testid="hr-timesheet-cell-0-3"]')
+      if (cell) {
+        cell.click()
+        window.clearInterval(timer)
+        release()
+        return
+      }
+      if (++tries > 300) {
+        window.clearInterval(timer)
+        release()
+      }
+    }, 50)
+    return () => {
+      window.clearInterval(timer)
+      release()
+    }
+  }, [])
+  return <TimesheetPage />
+}
+
+const drivenPage = (): ReactElement => (
+  <AuthContext.Provider value={AUTH}>
+    <AccessStateProvider state={ACCESS}>
+      <div className="lf-main">
+        <main className="lf-content">
+          <RequirePermission permission="HrAccess">
+            <Drive />
+          </RequirePermission>
+        </main>
+      </div>
+    </AccessStateProvider>
+  </AuthContext.Provider>
+)
+
+export const hrTimesheetScreens: HarnessScreen[] = [
+  { name: 'hr-timesheet', routes: [sheetRoute('open'), historyRoute], render: () => page() },
+  { name: 'hr-timesheet-cell', routes: [sheetRoute('open'), historyRoute, writeRoute], render: () => drivenPage() },
+  { name: 'hr-timesheet-closed', routes: [sheetRoute('closed'), historyRoute], render: () => page() },
+  { name: 'hr-timesheet-empty', routes: [sheetRoute('open', false), historyRoute], render: () => page() },
+]

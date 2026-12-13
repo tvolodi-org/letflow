@@ -11,7 +11,8 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   the sheet and a closed month refuses changes; TA-5 the close refusals (month not ended, conflict,
   kind without code); TA-6 reopen needs a reason and leaves it in the history; TA-7 the order days
   writer, its reversal and the closed-month refusal; TA-8 the routes; TA-9 no HrAccess is refused the
-  same for a real and an unknown id; TA-10 another tenant (INV-10).
+  same for a real and an unknown id; TA-10 another tenant (INV-10); TA-11 the cell carries the id of its
+  own correction (the screen of the officer removes it with that id).
 
   Invented people only (D-261). `async: false`: tenant provisioning switches the sandbox to `:auto`.
   """
@@ -463,5 +464,20 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     assert hr_call(b, :post, "/timesheets/2026/2/corrections", ob, foreign).status == 422
     assert row(sheet!(a), one) |> cell(3) |> Map.get("source") == "correction"
     assert sheet!(b)["month_id"] != sheet!(a)["month_id"]
+  end
+
+  test "TA-11: the cell carries the id of its own correction, and that id removes it", ctx do
+    %{a: a, one: one} = ctx
+    c = correct!(a, corr(one, "2026-02-03", "sick_leave", nil, "doctor's note"))
+    r = row(sheet!(a), one)
+    assert %{"correction_id" => id, "source" => "correction"} = cell(r, 3)
+    assert id == c["id"]
+
+    # a cell of another day carries no id: the id of one cell never names another
+    assert %{"correction_id" => nil, "source" => "calendar"} = cell(r, 4)
+
+    assert :ok = Timesheets.uncorrect(a.schema_name, 2026, 2, id, opts())
+    r = row(sheet!(a), one)
+    assert %{"source" => "calendar", "correction_id" => nil, "kind" => "worked_day"} = cell(r, 3)
   end
 end

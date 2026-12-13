@@ -1,0 +1,291 @@
+// @vitest-environment jsdom
+/** HR slice H6, row H6-4 (BP-PLATFORM-60): the month timesheet of the Chief HR Officer.
+ *
+ *  The screen shows the grid of the month, corrects one cell with a reason, removes the correction
+ *  ("back to computed"), closes the month and reopens it with a reason, and shows the history. Every
+ *  test drives the screen the way the officer does and reads what the server was asked for.
+ *
+ *  Invented people only (D-261).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, useRoutes } from 'react-router-dom'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ToastContainer } from '@/components/ui/Toast'
+import { hrRouteObjects } from '../hrRoutes'
+
+expect.extend(jestDomMatchers)
+
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
+}))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+
+const CARD = '11111111-1111-1111-1111-111111111111'
+const CORRECTION = '22222222-2222-2222-2222-222222222222'
+const SHEET_PATH = '/api/v1/modules/hr/timesheets'
+
+/** The page opens the month before today (a month is closed after its last day); the paths and the
+ *  dates of the test follow it. */
+const NOW = new Date()
+const YEAR = NOW.getMonth() === 0 ? NOW.getFullYear() - 1 : NOW.getFullYear()
+const MONTH = NOW.getMonth() === 0 ? 12 : NOW.getMonth()
+const PAD = (n: number) => String(n).padStart(2, '0')
+const THIRD_DAY = `${YEAR}-${PAD(MONTH)}-03`
+const MONTH_PATH = `${SHEET_PATH}/${YEAR}/${MONTH}`
+
+/** The sheet of the month the page asks for: one invented employee, one cell per day. */
+function sheetFor(year: number, month: number) {
+  const days = new Date(year, month, 0).getDate()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const cells = Array.from({ length: days }, (_, i) => ({
+    date: `${year}-${pad(month)}-${pad(i + 1)}`,
+    kind: 'worked_day',
+    kinds: ['worked_day'],
+    hours: '8',
+    code: 'hours',
+    source: 'calendar',
+    conflict: false,
+    extra: [],
+    correction_id: null,
+  }))
+  return {
+    year,
+    month,
+    state: 'open',
+    country: 'KZ',
+    norm: { working_days: 20, hours: '160' },
+    rows: [
+      {
+        card_id: CARD,
+        full_name: 'Invented Person One',
+        personnel_number: null,
+        position_id: null,
+        cells,
+        totals: { days: 20, hours: '160', counts: {} },
+      },
+    ],
+    legend: [{ kind: 'worked_day', code: 'hours', legend: null }],
+    warnings: { conflicts: [], kinds_without_code: [], calendar_missing: false },
+    month_id: '33333333-3333-3333-3333-333333333333',
+  }
+}
+
+/** The fake server of the screen: the sheet of the month the path names, and the writes. */
+function fakeServer(options: { state?: 'open' | 'closed'; onPost?: (path: string, body: unknown) => unknown } = {}) {
+  clientMock.get.mockImplementation(async (path: string) => {
+    const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+    if (m) {
+      if (path.endsWith('/history')) return { items: [] }
+      const sheet = sheetFor(Number(m[1]), Number(m[2]))
+      if (options.state === 'closed') return { ...sheet, state: 'closed' }
+      return sheet
+    }
+    return {}
+  })
+  clientMock.post.mockImplementation(async (path: string, body: unknown) => {
+    if (options.onPost) {
+      const answer = options.onPost(path, body)
+      if (answer !== undefined) return answer
+    }
+    return { id: CORRECTION }
+  })
+  clientMock.delete.mockResolvedValue(undefined)
+}
+
+function problem(status: number, detail: string) {
+  return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
+}
+
+function Routes() {
+  return useRoutes(hrRouteObjects)
+}
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AccessStateProvider
+        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } }}
+      >
+        <MemoryRouter initialEntries={['/hr/timesheets']}>
+          <Routes />
+        </MemoryRouter>
+        <ToastContainer />
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
+}
+
+/** The cell of the third day of the month: the button of the grid. */
+async function openThirdCell(): Promise<void> {
+  await screen.findByText('Invented Person One')
+  fireEvent.click(screen.getByTestId('hr-timesheet-cell-0-3'))
+  await screen.findByLabelText('Kind of time')
+}
+
+beforeEach(() => {
+  clientMock.get.mockReset()
+  clientMock.post.mockReset()
+  clientMock.delete.mockReset()
+})
+afterEach(() => cleanup())
+
+describe('H6-4 the month timesheet of the officer', () => {
+  it('shows the rows of the month, the norm and the legend', async () => {
+    fakeServer()
+    renderPage()
+    expect(await screen.findByText('Invented Person One')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-timesheet-norm')).toHaveTextContent('20 working days, 160 hours')
+    // the cell of a working day shows the hours (the code of the kind is the word "hours")
+    expect(screen.getByTestId('hr-timesheet-cell-0-3')).toHaveTextContent('8')
+  })
+
+  it('corrects a cell with a reason and the server is asked for the correction', async () => {
+    fakeServer()
+    renderPage()
+    await openThirdCell()
+
+    fireEvent.change(screen.getByLabelText('Kind of time'), { target: { value: 'sick_leave' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Doctors note' } })
+    fireEvent.click(screen.getByTestId('hr-timesheet-cell-dialog-confirm'))
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    const [path, body] = clientMock.post.mock.calls[0]
+    expect(path).toBe(`${MONTH_PATH}/corrections`)
+    expect(body).toEqual({
+      card_id: CARD,
+      date: THIRD_DAY,
+      kind: 'sick_leave',
+      hours: '8',
+      reason: 'Doctors note',
+    })
+    expect(await screen.findByText('The correction is saved.')).toBeInTheDocument()
+  })
+
+  it('names the missing reason under the field and sends nothing', async () => {
+    fakeServer()
+    renderPage()
+    await openThirdCell()
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-cell-dialog-confirm'))
+    expect(await screen.findByText('Write a reason.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'A reason' } })
+    expect(screen.queryByText('Write a reason.')).not.toBeInTheDocument()
+  })
+
+  it('removes the correction of the cell with the id the sheet carries', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+      if (m) {
+        if (path.endsWith('/history')) return { items: [] }
+        const sheet = sheetFor(Number(m[1]), Number(m[2]))
+        sheet.rows[0].cells[2].source = 'correction'
+        sheet.rows[0].cells[2].kind = 'sick_leave'
+        sheet.rows[0].cells[2].correction_id = CORRECTION
+        return sheet
+      }
+      return {}
+    })
+    renderPage()
+    await openThirdCell()
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-uncorrect'))
+    await waitFor(() => expect(clientMock.delete).toHaveBeenCalledTimes(1))
+    expect(clientMock.delete.mock.calls[0][0]).toBe(`${MONTH_PATH}/corrections/${CORRECTION}`)
+    expect(await screen.findByText('The correction is removed. The cell is computed again.')).toBeInTheDocument()
+  })
+
+  it('closes the month and the closed month says so', async () => {
+    fakeServer()
+    renderPage()
+    await screen.findByText('Invented Person One')
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-close'))
+    fireEvent.click(screen.getByTestId('hr-timesheet-close-dialog-confirm'))
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    expect(clientMock.post.mock.calls[0][0]).toBe(`${MONTH_PATH}/close`)
+  })
+
+  it('reopens a closed month with a reason and the reason is asked for', async () => {
+    fakeServer({ state: 'closed' })
+    renderPage()
+    expect(await screen.findByText('The month is closed. Reopen it with a reason to change anything.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-reopen'))
+    const reopen = screen.getByTestId('hr-timesheet-reopen-dialog-confirm')
+    fireEvent.click(reopen)
+    expect(await screen.findByText('Write a reason.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'A wrong day' } })
+    fireEvent.click(reopen)
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    expect(clientMock.post.mock.calls[0][0]).toBe(`${MONTH_PATH}/reopen`)
+    expect(clientMock.post.mock.calls[0][1]).toEqual({ reason: 'A wrong day' })
+  })
+
+  it('shows the refusal of the server in the dialog of the cell', async () => {
+    fakeServer({
+      onPost: (path) => (path.endsWith('/corrections') ? (() => { throw problem(422, 'timesheet_month_closed') })() : undefined),
+    })
+    renderPage()
+    await openThirdCell()
+
+    fireEvent.change(screen.getByLabelText('Kind of time'), { target: { value: 'sick_leave' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'A reason' } })
+    fireEvent.click(screen.getByTestId('hr-timesheet-cell-dialog-confirm'))
+
+    expect(
+      await screen.findByText('The month is closed. Reopen it with a reason first.'),
+    ).toBeInTheDocument()
+  })
+
+  it('says that nobody works in the month when the sheet has no rows', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+      if (m) {
+        if (path.endsWith('/history')) return { items: [] }
+        return { ...sheetFor(Number(m[1]), Number(m[2])), rows: [] }
+      }
+      return {}
+    })
+    renderPage()
+    expect(await screen.findByText('Nobody works in this month')).toBeInTheDocument()
+  })
+
+  it('shows the close and the reopen with their reason in the history', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+      if (m) {
+        if (path.endsWith('/history')) {
+          return {
+            items: [
+              { event: 'close', actor_id: 'officer-1', at: '2026-12-02T10:00:00Z' },
+              { event: 'reopen', actor_id: 'officer-1', at: '2026-12-03T10:00:00Z', reason: 'A wrong day' },
+            ],
+          }
+        }
+        return sheetFor(Number(m[1]), Number(m[2]))
+      }
+      return {}
+    })
+    renderPage()
+    await screen.findByText('Invented Person One')
+
+    fireEvent.click(screen.getByText('History'))
+    expect(await screen.findByText(/The month was closed\./)).toBeInTheDocument()
+    expect(screen.getByText(/The month was reopened\./)).toBeInTheDocument()
+    expect(screen.getByText(/A wrong day/)).toBeInTheDocument()
+  })
+})

@@ -261,6 +261,11 @@ export const queryKeys = {
   hr: {
     all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
     officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
+    /** HR slice H6 (row H6-4): the month sheet and its history. */
+    timesheet: (tenantId: string, year: number, month: number) =>
+      [...queryKeys.hr.all(tenantId), 'timesheet', year, month] as const,
+    timesheetHistory: (tenantId: string, year: number, month: number) =>
+      [...queryKeys.hr.all(tenantId), 'timesheet', year, month, 'history'] as const,
   },
 
   /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */
