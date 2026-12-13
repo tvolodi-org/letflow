@@ -40,7 +40,7 @@ steps:
 - step: 1
   actor: storekeeper
   action: >-
-    The storekeeper signs in on the tenant address in English at 1440 px and looks through the side navigation, the Tenant administration group included, for the entry "Tokens".
+    The storekeeper signs in on the tenant address in English at 1440 px and looks through the side navigation, the Company administration group included, for the entry "Tokens".
   via: ui
 - step: 2
   actor: storekeeper

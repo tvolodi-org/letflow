@@ -50,6 +50,7 @@ function view(permissions: Set<string>, isPlatformTenant = false) {
   })
   return {
     groups: groups.map((g) => g.id),
+    groupLabels: groups.map((g) => g.label),
     labels: groups.flatMap((g) => g.items.map((i) => i.label)),
     importTypes: importTypes.map((t) => t.entityType),
     items: groups.flatMap((g) => g.items),
@@ -57,9 +58,12 @@ function view(permissions: Set<string>, isPlatformTenant = false) {
 }
 
 describe('role-based sidebar (golden-backed)', () => {
-  it('N1 tenant admin: every tenant entry, work and tenant administration groups, all eleven import types', () => {
+  it('N1 tenant admin: every tenant entry, work and company administration groups, all eleven import types', () => {
     const v = view(setFor('tenantAdmin'))
     expect(v.groups).toEqual(['work', 'tenantAdmin'])
+    // T-4512: the group of the company's own tools reads 'Company administration' in English, not
+    // 'Tenant administration' (which reads as the administration of every tenant).
+    expect(v.groupLabels).toEqual(['Work', 'Company administration'])
     expect(v.labels).toEqual([
       'Instances', 'My Tasks', 'Business processes', 'Reports', 'Exams', 'Question Bank', 'Grading', 'Exam builder',
       'Legal companies', 'Sites', 'Org units', 'Positions', 'Employees', 'Locations', 'Location links',
@@ -95,6 +99,7 @@ describe('role-based sidebar (golden-backed)', () => {
   it('N3 task worker: only the Work group with Instances, My Tasks, Definitions, Reports', () => {
     const v = view(setFor('taskWorker'))
     expect(v.groups).toEqual(['work'])
+    expect(v.groupLabels).toEqual(['Work'])
     expect(v.labels).toEqual(['Instances', 'My Tasks', 'Business processes', 'Reports', 'My maintenance orders'])
   })
 
@@ -121,6 +126,8 @@ describe('role-based sidebar (golden-backed)', () => {
     const perms = setFor('platformAdmin')
     expect(view(perms, false).groups).not.toContain('platform')
     expect(view(perms, true).groups).toContain('platform')
+    // T-4512: the company group of the platform company reads 'Company administration' too.
+    expect(view(perms, true).groupLabels).toEqual(['Work', 'Company administration', 'Platform'])
   })
 
   it('N7 for each role, every visible entry carries a permission that role holds (no entry leads to a refused page)', () => {
