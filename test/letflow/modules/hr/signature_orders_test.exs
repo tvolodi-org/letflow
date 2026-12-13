@@ -204,12 +204,6 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
     )
   end
 
-  defp create!(t, o, ids) do
-    conn = hr_call(t, :post, "/orders", o, bonus(ids))
-    assert conn.status == 201
-    body_of(conn)
-  end
-
   defp sig(t, method, path, user_id, roles \\ ["TENANT_ADMIN"]) do
     conn(method, path)
     |> Map.put(:body_params, %{})
