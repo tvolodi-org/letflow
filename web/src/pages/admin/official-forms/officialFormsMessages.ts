@@ -60,10 +60,6 @@ const UI: Record<string, Triple> = {
   'officialForms.form.z6.name': ['Stock write-off act', 'Акт списания запасов', 'Қорларды есептен шығару актісі'],
   'officialForms.form.z7.code': ['Z-7', 'З-7', 'Қ-7'],
   'officialForms.form.z7.name': ['Stock balance sheet', 'Ведомость учета остатков запасов на складе', 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі'],
-  'officialForms.form.hr_order_bonus.code': ['HR bonus order', 'Приказ о премировании', 'Сыйлықақы беру туралы бұйрық'],
-  'officialForms.form.hr_order_bonus.name': ['Order on bonus payment', 'Приказ о премировании работников', 'Қызметкерлерге сыйлықақы беру туралы бұйрық'],
-  'officialForms.form.hr_order_cancel.code': ['HR cancel order', 'Приказ об отмене', 'Бұйрықты жою туралы'],
-  'officialForms.form.hr_order_cancel.name': ['Order cancelling an order', 'Приказ об отмене приказа', 'Бұйрықты жою туралы бұйрық'],
 
   // The two HR order forms (T-4428). They carry no ministry form code (`priv/print_forms/messages.json`
   // has no `<form>.form_code` for them), so the screen shows the platform's own short code, the same in
