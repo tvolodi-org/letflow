@@ -4,10 +4,12 @@ import type { OfficialFormTemplateMeta, TemplateAction, TemplateLocale, Template
 
 export interface OfficialTemplateForm {
   id: string
-  module: 'assets' | 'stock'
+  module: 'assets' | 'stock' | 'hr'
 }
 
-/** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`. */
+/** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`.
+ *  The HR group is our own order templates (T-4428: `priv/print_forms/hr_order_bonus.json` and
+ *  `hr_order_cancel.json`), so they carry no ministry code: the code names the kind of the order. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
@@ -22,6 +24,8 @@ export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'z5', module: 'stock' },
   { id: 'z6', module: 'stock' },
   { id: 'z7', module: 'stock' },
+  { id: 'hr_order_bonus', module: 'hr' },
+  { id: 'hr_order_cancel', module: 'hr' },
 ]
 
 /** `FormTemplate.refusal_codes/0`; test M3 pins the list to the Elixir source. */
