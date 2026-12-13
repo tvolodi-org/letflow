@@ -474,8 +474,9 @@ bound realm of any other tenant of the run, T-3383; the E1, F6 and G3 tenants ha
 is off on QA and is proved in the suite, as is the scenario file itself
 (`test/letflow/platform_processes/pilot_scenario_proof_test.exs`).
 
-Routes 1/2 install NO default modules (section 4 row 8, as before): the new administrator of an operator-registered
-tenant has to install a module before using it. Routes 3 and 4 install them.
+Routes 1/2 install the default modules too (T-4525: the operator row of section 4 row 4 carries the marker, so
+section 4 row 8 installs them for an operator-registered tenant as well): the new administrator finds them installed.
+Routes 3 and 4 install them.
 
 ## 13. Not in this design
 
