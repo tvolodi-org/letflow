@@ -65,6 +65,14 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_cancel.code': ['HR cancel order', 'Приказ об отмене', 'Бұйрықты жою туралы'],
   'officialForms.form.hr_order_cancel.name': ['Order cancelling an order', 'Приказ об отмене приказа', 'Бұйрықты жою туралы бұйрық'],
 
+  // The two HR order forms (T-4428). They carry no ministry form code (`priv/print_forms/messages.json`
+  // has no `<form>.form_code` for them), so the screen shows the platform's own short code, the same in
+  // every language. The names are the printed titles of the forms (the ru/kk wording of the same catalog).
+  'officialForms.form.hr_order_bonus.code': ['HR-BONUS', 'HR-BONUS', 'HR-BONUS'],
+  'officialForms.form.hr_order_bonus.name': ['Order on the bonus of employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
+  'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
+  'officialForms.form.hr_order_cancel.name': ['Order on the cancellation of an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
+
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
   'officialForms.locale.kk': ['Kazakh', 'Казахский', 'Қазақ тілі'],
