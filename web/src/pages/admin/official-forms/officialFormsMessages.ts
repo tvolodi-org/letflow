@@ -60,14 +60,6 @@ const UI: Record<string, Triple> = {
   'officialForms.form.z6.name': ['Stock write-off act', 'Акт списания запасов', 'Қорларды есептен шығару актісі'],
   'officialForms.form.z7.code': ['Z-7', 'З-7', 'Қ-7'],
   'officialForms.form.z7.name': ['Stock balance sheet', 'Ведомость учета остатков запасов на складе', 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі'],
-  // The two HR order templates carry no ministry code: the code names the kind of the order, and each
-  // language writes it in its own words (the kk code takes the word of the kk name, "мадақтау", which is
-  // also the word of the product's own Kazakh wording of the order, priv/print_forms/messages.json
-  // `hr_order_bonus.title`: "Жұмысшыларды мадақтау туралы БҰЙРЫҚ").
-  'officialForms.form.hr_order_bonus.code': ['HR-Bonus', 'HR-Бонус', 'HR-Мадақтау'],
-  'officialForms.form.hr_order_bonus.name': ['Order on awarding employees a bonus', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
-  'officialForms.form.hr_order_cancel.code': ['HR-Cancel', 'HR-Отмена', 'HR-Болдырмау'],
-  'officialForms.form.hr_order_cancel.name': ['Order on cancelling an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
 
   // The two HR order forms (T-4428). They carry no ministry form code (`priv/print_forms/messages.json`
   // has no `<form>.form_code` for them), so the screen shows the platform's own short code, the same in
