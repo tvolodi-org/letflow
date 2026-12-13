@@ -4,7 +4,8 @@ Owner, PM 8 Dec 2026: "UAT is the UAT runner, a robot, testing like an end user 
 This page is the format a business analyst writes WITHOUT CODE. It is a specification: the driver that plays it
 is built (T-4348; section 7 lists what is left). Process row: BP-PLATFORM-48 in docs/bp/platform.json.
 
-Read at origin/main (c5b0e0c38), 13 Dec 2026 (every pointer was opened):
+Read at origin/main (653aa0340), 13 Dec 2026 (every pointer was opened; the pointer of `done.other` was
+re-pointed by the trunk in 653aa0340 and every pointer of the page was re-opened at that revision):
 - the API scenario format: test/uat/processes/BP-PLATFORM-01-register-tenant.json (fields `id`, `bp_entry`, `title`,
   `description`, `tenant`, `inputs`, `dry_run`, `outputs`, `steps`, `cleanup`, `defaults`, `platform_residue`,
   `residue_check`; a step has `id`, `actor`, `says`, `do`, `expect`, `save`, and optionally `requires`, `skip_if`,
