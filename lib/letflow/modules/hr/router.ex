@@ -379,10 +379,10 @@ defmodule Letflow.Modules.Hr.Router do
     do: {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"}
 
   # The file name of the printed form: the number of the order (the plain part, before the letters
-  # of the series) and the extension.
+  # of the series and the "№" sign) and the extension.
   defp file_stem(%{"number" => number}) when is_binary(number) do
-    case String.split(number, "-") do
-      [part | _] -> if(part == "", do: "order", else: part)
+    case Regex.run(~r/[0-9A-Za-z]+/, number) do
+      [part] -> part
       _ -> "order"
     end
   end

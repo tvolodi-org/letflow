@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 18 process(es): 3 partial, 15 planned. Executed by: 18 direct, 0 definition.
+The area `hr` has 18 process(es): 6 partial, 12 planned. Executed by: 18 direct, 0 definition.
 
 ## The processes of the area
 
@@ -15,9 +15,9 @@ The area `hr` has 18 process(es): 3 partial, 15 planned. Executed by: 18 direct,
 | BP-HR-02 | Name the Chief HR Officers of the company (the HR permission) | The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in... | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
 | BP-HR-04 | Keep the company signer with a date range | The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PR... | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
-| BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
-| BP-HR-22 | Cancel an order by a cancelling order | The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
-| BP-HR-23 | Read the order register | The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
+| BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
+| BP-HR-22 | Cancel an order by a cancelling order | The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
+| BP-HR-23 | Read the order register | The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
 | BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-25 | Issue a bonus order for several employees | The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-26 | Approve an order by process roles | An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after... | executor and approver | planned | direct | no | no | see report |
@@ -154,7 +154,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 ## BP-HR-21 -- Make, approve and print a personnel order
 
-The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -176,13 +176,13 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.
 - security: no
 
 ## BP-HR-22 -- Cancel an order by a cancelling order
 
-The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -191,7 +191,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `order screen: Cancel by order`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
-   Result: planned: old order cancelled, number stays as a logged gap; cancelling order numbered
+   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk
 
 **Refusals.**
 
@@ -203,13 +203,13 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.
 - security: no
 
 ## BP-HR-23 -- Read the order register
 
-The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -230,7 +230,7 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. Not walked until built.
 - security: no
 

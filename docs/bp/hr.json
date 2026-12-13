@@ -266,7 +266,7 @@
     "id": "BP-HR-21",
     "area": "hr",
     "title": "Make, approve and print a personnel order",
-    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -333,13 +333,13 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-22",
     "area": "hr",
     "title": "Cancel an order by a cancelling order",
-    "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -369,7 +369,7 @@
           "lib/letflow/modules/hr/orders.ex:186",
           "lib/letflow/modules/hr/orders.ex:215"
         ],
-        "result": "planned: old order cancelled, number stays as a logged gap; cancelling order numbered"
+        "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk"
       }
     ],
     "inputs": [
@@ -387,13 +387,13 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-23",
     "area": "hr",
     "title": "Read the order register",
-    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -442,7 +442,7 @@
     "scenario": null,
     "uat": "browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-24",

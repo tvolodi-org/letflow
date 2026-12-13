@@ -11,8 +11,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   `Letflow.Documents.OfficialFormTemplates.print_docx/5`).
 
   The printed number is the plain number of the order's register row, padded, and the letters of its
-  series ("03-К"), not the system label ("HR-2026-03-К"): the owner's examples print the number and
-  the series letters (design 4.2, source S3).
+  series ("№ 03-К"), not the system label ("HR-2026-03-К"): the owner's examples print the number
+  and the series letters (design 4.2, source S3: the printed number form "№ NN-Л/С").
 
   Nothing is invented: a value the platform does not hold prints blank. The company name and BIN are
   the legal entity of the unit of the order's employees; the signer's name and title are the Company
@@ -85,7 +85,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       padded = n |> Integer.to_string() |> String.pad_leading(definition.padding, "0")
 
       {:ok,
-       if(definition.suffix in [nil, ""], do: padded, else: padded <> "-" <> definition.suffix)}
+       "№ " <>
+         if(definition.suffix in [nil, ""], do: padded, else: padded <> "-" <> definition.suffix)}
     else
       _ -> {:error, :print_not_available}
     end

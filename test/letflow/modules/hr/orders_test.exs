@@ -676,6 +676,17 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   defp empty_form(t, user, query),
     do: hr_call(t, :get, "/orders/print-empty", user, %{}, query)
 
+  # The text of a printed `.docx`: the runs of `word/document.xml` as one string.
+  defp docx_text(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
+    String.replace(xml, ~r/<[^>]*>/, " ")
+  end
+
+  # The content type of a printed form (the print sets it without a charset).
+  defp content_type(conn),
+    do: conn |> Plug.Conn.get_resp_header("content-type") |> List.first()
+
   test "B5-1: the print of the filled order answers the form and sets printed", ctx do
     %{a: a, o: o, c1: c1} = ctx
     id = approved!(a, o, [c1])
@@ -683,7 +694,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     conn = print(a, o, id)
     assert conn.status == 200
-    assert conn.resp_content_type == "application/pdf"
+    assert content_type(conn) == "application/pdf"
     assert byte_size(conn.resp_body) > 0
 
     after_print = body_of(hr_call(a, :get, "/orders/#{id}", o))
@@ -755,13 +766,13 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     conn = empty_form(a, o, %{"kind" => "bonus"})
     assert conn.status == 200
-    assert conn.resp_content_type == "application/pdf"
+    assert content_type(conn) == "application/pdf"
     assert byte_size(conn.resp_body) > 0
 
     conn = empty_form(a, o, %{"kind" => "cancellation", "format" => "docx", "lang" => "kk"})
     assert conn.status == 200
 
-    assert conn.resp_content_type ==
+    assert content_type(conn) ==
              "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
     assert empty_form(a, o, %{"kind" => "nope"}).status == 422
@@ -786,5 +797,23 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert empty_form(b, ob, %{"kind" => "bonus"}).status == 200
 
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
+  end
+
+  test "B5-7: the filled print carries the printed number, the date and the short names", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    id = approved!(a, o, [c1])
+
+    conn = print(a, o, id, %{"format" => "docx", "lang" => "ru"})
+    assert conn.status == 200
+    text = docx_text(conn.resp_body)
+
+    # The PRINTED number is the plain number padded and the letters of the series (design 4.2,
+    # source S3: "№ NN-Л/С"), NOT the system label the register shows.
+    assert text =~ "№ 01-К"
+    refute text =~ "HR-2026-01-К"
+    # The date of the order in the Russian convention of the printed forms, and the short names
+    # of the employees (never an IIN).
+    assert text =~ "10.03.2026"
+    assert text =~ "Testov"
   end
 end
