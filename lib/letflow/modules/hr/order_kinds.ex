@@ -9,13 +9,18 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   `cancellation` has no fixed series: it is numbered in the series of the order it cancels
   (design decision 2), so `series/2` takes that order's series for it.
+
+  A kind also names the print form of its order (design 4.3): `bonus` prints the form
+  `hr_order_bonus` and `cancellation` the form `hr_order_cancel` (T-4428, build task B5; the
+  layouts are `priv/print_forms/hr_order_bonus.json` and `hr_order_cancel.json`, the wording is
+  `priv/print_forms/messages.json`).
   """
 
   @series ~w(ls k p)
 
   @kinds %{
-    "cancellation" => %{series: nil, employees: :inherited},
-    "bonus" => %{series: "k", employees: {1, 200}}
+    "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
+    "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"}
   }
 
   @doc "The three series keys."
@@ -39,10 +44,22 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   @spec known?(term()) :: boolean()
   def known?(kind), do: is_binary(kind) and Map.has_key?(@kinds, kind)
 
-  @doc "The spec of a kind (`%{series:, employees:}`) or `:error`."
+  @doc "The spec of a kind (`%{series:, employees:, form:}`) or `:error`."
   @spec fetch(term()) :: {:ok, map()} | :error
   def fetch(kind) when is_binary(kind), do: Map.fetch(@kinds, kind)
   def fetch(_), do: :error
+
+  @doc """
+  The print form of a kind (the KZ default template of its order, design 4.3: a kind names its
+  print template id). `{:ok, form}` or `{:error, :unknown_order_kind}`.
+  """
+  @spec print_form(term()) :: {:ok, String.t()} | {:error, :unknown_order_kind}
+  def print_form(kind) do
+    case fetch(kind) do
+      {:ok, %{form: form}} -> {:ok, form}
+      _ -> {:error, :unknown_order_kind}
+    end
+  end
 
   @doc """
   The series an order of `kind` is numbered in. A kind with a fixed series answers it;
