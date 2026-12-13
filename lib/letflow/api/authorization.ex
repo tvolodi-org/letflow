@@ -1663,6 +1663,10 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
 
+  # T-4415 (HR H6-5): the print of the month sheet and its empty form are the HR officer's.
+  def endpoint_policy_key("GET", "/modules/hr/timesheets/print-empty"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/print"), do: :HrAccess
+
   # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
   def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess

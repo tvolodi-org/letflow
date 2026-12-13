@@ -4827,7 +4827,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2256"
+          "lib/letflow/api/authorization.ex:2295"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
@@ -4957,8 +4957,9 @@
           "GET /api/v1/modules/hr/timesheets/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/timesheet_print.ex:60",
-          "lib/letflow/documents/form_print.ex:1"
+          "lib/letflow/modules/hr/timesheet_print.ex:50",
+          "lib/letflow/modules/hr/timesheet_print.ex:64",
+          "lib/letflow/documents/form_print.ex:726"
         ],
         "result": "the sheet printed for the signatures 'prepared by' and 'head'"
       }
