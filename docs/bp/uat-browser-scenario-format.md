@@ -126,7 +126,7 @@ throwaway `uat-tmp-<id>`, generated), `hostname_suffix` (default `letflow.qa.biz
 - cleanup: deactivate, then purge, both must answer 200 (a purge answer other than 200 FAILS).
 
 Facts checked against the REAL screen (these were UNVERIFIED in the first version of this page):
-- The success text `Task completed` is `done.other` (taskMessages.ts:110): `TaskDetail.tsx:doComplete` uses
+- The success text `Task completed` is `done.other` (taskMessages.ts:137): `TaskDetail.tsx:doComplete` uses
   `m.done[kind] ?? m.done['other']`, and the kind of the `tenant_data` node is not post/approve/reverse, so it is `other`.
   The button text is `Complete` (taskMessages.ts:108).
 - The refusal lands UNDER THE FIELD, not as a toast: `tenantDataRefusal` (tenantDataHints.ts) returns {field, text}, which
