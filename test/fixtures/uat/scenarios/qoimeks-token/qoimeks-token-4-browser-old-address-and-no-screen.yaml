@@ -23,7 +23,7 @@ description: >
   The Qoimeks QA administrator signs in on the tenant address in a browser at 1440 px and again at 390 px. The administrator opens by hand the old-app catalog address of the tenant
   (the old-app base address https://qa.bizdala.com/qoimeks/qoimeks-qa2 followed by /api/catalog) while no shared access exists: the browser shows a refusal (401, plain answer "invalid or expired bearer token") and no list of items.
   The administrator creates the shared access through the API, opens the same address in the browser again (still no value presented, so the same refusal), then revokes it and opens it a third time: the same refusal again.
-  The three refusals look identical, so the page does not reveal whether a shared access exists. The administrator then opens the Tokens page in the side navigation (Tenant administration group), in Russian and in Kazakh, at 1440 px and 390 px.
+  The three refusals look identical, so the page does not reveal whether a shared access exists. The administrator then opens the Tokens page in the side navigation (Company administration group), in Russian and in Kazakh, at 1440 px and 390 px.
   The page lists the administrator's personal tokens and offers no section, button or text about a shared stock access or the old Qoimeks app: the feature is operated through the API only.
 
 actors:

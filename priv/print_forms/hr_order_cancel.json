@@ -1,0 +1,20 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_order_cancel",
+  "page": {"orientation": "portrait", "margins_mm": [20, 15, 20, 22.5], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_order.org_name"},
+      {"key": "org_bin", "label": "hr_order.org_bin"},
+      {"key": "number", "label": "hr_order.number"},
+      {"key": "order_date", "label": "hr_order.date"},
+      {"key": "cancels_number", "label": "hr_order_cancel.cancels_number"},
+      {"key": "cancels_date", "label": "hr_order_cancel.cancels_date"}
+    ]},
+    {"type": "title", "label": "hr_order_cancel.title"},
+    {"type": "field", "key": "basis", "label": "hr_order.basis"},
+    {"type": "field", "key": "reason", "label": "hr_order_cancel.reason"},
+    {"type": "field", "key": "employees", "label": "hr_order.employees"},
+    {"type": "signature_table", "key": "signer", "label": "hr_order.signed_by", "parts": ["name", "position"]}
+  ]
+}
