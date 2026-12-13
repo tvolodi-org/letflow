@@ -181,7 +181,9 @@ const kk: Record<string, string> = {
   'hr.signers.empty.text':
     'Бұл компанияда әлі қол жоқ. Төменде оны тағайындаңыз: сол күннен бұрынғы бұйрықтарда қол бос қалады.',
   'hr.signers.chooseCompany': 'Кезеңдерін көру үшін компанияны таңдаңыз',
-  'hr.signers.field.company': 'Компания',
+  // The word the org module uses in Kazakh for the same picker (orgMessages.ts: "Заңды тұлға"):
+  // 'Компания' would be a copy of the Russian word and T-1357 refuses that.
+  'hr.signers.field.company': 'Заңды тұлға',
   'hr.signers.field.name': 'Аты',
   'hr.signers.field.title': 'Лауазымы',
   'hr.signers.field.from': 'Күшіне енген күні',
