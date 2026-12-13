@@ -586,8 +586,8 @@ machine draft and is not repeated here.
 
 ### 1. Sign in
 
-Open `https://<host>` and sign in as the company administrator. The menu group "Tenant administration" /
-«Администрирование организации» holds both screens.
+Open `https://<host>` and sign in as the company administrator. The menu group "Company administration" /
+«Администрирование» holds both screens.
 
 ### 2. Count rule OFF — RECOMMENDED, not required (owner decision D-164)
 

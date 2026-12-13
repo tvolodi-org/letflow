@@ -8,15 +8,18 @@ defmodule Letflow.Modules.Hr.Orders do
   the module authority. `prefix` comes from the authenticated tenant on the server side only
   (INV-1); no function takes a tenant identifier. A draft has no number and state `draft`;
   `state`, `series`, `kind`, `register_row_id` and the cancel links are never taken from a body.
-  `approve/3` (T-4426, B3) is "Execute and approve" in mode one person (design 5.2). Print and
-  close are a later build task (B5). The kind `cancellation` is created by `cancel/4` (T-4427,
+  `approve/3` (T-4426, B3) is "Execute and approve" in mode one person (design 5.2). `print/3`
+  and `close/3` (T-4428, B5) are the two states after the approval (design 5.1): the print of the
+  filled order (`printed`, the number is fixed) and the mark after the paper signature (`closed`).
+  The kind `cancellation` is created by `cancel/4` (T-4427,
   B4), not by `create/3` (`unknown_order_kind` there); approving it runs `apply_cancellation/2`
   inside the approve transaction: the cited order becomes `cancelled`, the cited kind's
   `reverse/3` runs and `NumberSequences.cancel_number/4` logs its number (a gap, because the
   cancelling order is numbered in the same series just before; design 5.3).
 
   Refusals write nothing: `:unknown_order_kind`, `:employees_invalid`, `{:field_invalid, key}`,
-  `{:field_not_allowed, key}`, `:order_not_draft`, `:not_found` (an unknown, deleted, foreign
+  `{:field_not_allowed, key}`, `:order_not_draft`, `:order_not_approved`, `:order_not_printed`,
+  `:not_found` (an unknown, deleted, foreign
   or other-type id: INV-5). Byte bounds come first (`basis`, `title`, `legal_basis`, `place` at
   most 500 bytes).
 
@@ -115,6 +118,59 @@ defmodule Letflow.Modules.Hr.Orders do
            :ok <- OrderKinds.post(order["kind"], order, %{prefix: prefix, actor_id: actor}) do
         {:ok, type} = OrderKinds.register_type(order["series"])
         Map.put(order, "number", NumberSequences.number_for(type, reg_id, prefix))
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  @doc """
+  Prints the FILLED order (design 5.1): the state becomes `printed` and the number is fixed. A
+  reprint of a printed order keeps the state `printed` and writes the fact again, so the history
+  of the order shows every print. The form itself is built by the caller
+  (`Letflow.Modules.Hr.OrderPrint`), so a print that fails to render leaves the order as it was.
+
+  Only an `approved` or a `printed` order may be printed (design 4.4): any other state is
+  `{:error, :order_not_approved}` and nothing is written. The state change is one record version
+  in one transaction, so the actor and the instant of the print are the version's own.
+  """
+  @spec print(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def print(prefix, id, opts) when is_binary(prefix) and is_map(opts) do
+    actor = Map.get(opts, :actor_id)
+    if not is_binary(actor), do: raise(ArgumentError, "Hr.Orders: opts need :actor_id")
+
+    Repo.transaction(fn ->
+      with {:ok, order} <- get(prefix, id),
+           :ok <- lock(prefix, order["record_id"]),
+           {:ok, order} <- get(prefix, id),
+           :ok <- check_printable(order),
+           {:ok, printed} <- set_state(prefix, order, %{"state" => "printed"}, actor) do
+        printed
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  @doc """
+  Marks the printed order `closed` after the paper signature (design 5.1): one record version and
+  the history fact "closed by X at T".
+
+  Only a `printed` order may be closed (design 4.4): any other state is
+  `{:error, :order_not_printed}` and nothing is written.
+  """
+  @spec close(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def close(prefix, id, opts) when is_binary(prefix) and is_map(opts) do
+    actor = Map.get(opts, :actor_id)
+    if not is_binary(actor), do: raise(ArgumentError, "Hr.Orders: opts need :actor_id")
+
+    Repo.transaction(fn ->
+      with {:ok, order} <- get(prefix, id),
+           :ok <- lock(prefix, order["record_id"]),
+           {:ok, order} <- get(prefix, id),
+           :ok <- check_printed(order),
+           {:ok, closed} <- set_state(prefix, order, %{"state" => "closed"}, actor) do
+        closed
       else
         {:error, reason} -> Repo.rollback(reason)
       end
@@ -248,8 +304,13 @@ defmodule Letflow.Modules.Hr.Orders do
     end
   end
 
-  # "Surname I.O." per employee, joined by ", " (never an IIN).
-  defp short_names(prefix, ids) do
+  @doc """
+  The short names ("Surname I.O.") of the employee cards of an order, joined by ", " (never an
+  IIN). The register row of the series carries the same text (design 4.1) and the printed order
+  carries it as the names of its lines (T-4428, `Letflow.Modules.Hr.OrderPrint`).
+  """
+  @spec short_names(String.t(), term()) :: String.t()
+  def short_names(prefix, ids) when is_list(ids) do
     ids
     |> Enum.map(fn id ->
       case ReadApi.lookup(prefix, id, [@card]) do
@@ -259,6 +320,8 @@ defmodule Letflow.Modules.Hr.Orders do
     end)
     |> Enum.join(", ")
   end
+
+  def short_names(_prefix, _ids), do: ""
 
   defp short_name(c) do
     initials =
@@ -401,6 +464,22 @@ defmodule Letflow.Modules.Hr.Orders do
 
   defp check_draft(%{"state" => "draft"}), do: :ok
   defp check_draft(_), do: {:error, :order_not_draft}
+
+  @doc """
+  Whether the order may be printed: an `approved` order, or a `printed` one (a reprint, design
+  4.4). `:ok` or `{:error, :order_not_approved}`. The caller checks this before it builds the
+  form, so a refused print says why and writes nothing.
+  """
+  @spec printable(map()) :: :ok | {:error, :order_not_approved}
+  def printable(order) when is_map(order), do: check_printable(order)
+
+  # The print of the filled form: from `approved`, or a reprint from `printed` (design 4.4).
+  defp check_printable(%{"state" => state}) when state in ["approved", "printed"], do: :ok
+  defp check_printable(_), do: {:error, :order_not_approved}
+
+  # The mark after the paper signature: only from `printed` (design 4.4).
+  defp check_printed(%{"state" => "printed"}), do: :ok
+  defp check_printed(_), do: {:error, :order_not_printed}
 
   defp series_of(kind) do
     case OrderKinds.fetch(kind) do
