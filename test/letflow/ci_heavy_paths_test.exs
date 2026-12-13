@@ -100,6 +100,10 @@ defmodule Letflow.CiHeavyPathsTest do
 
     assert ci =~ "name: Crash retry summary"
 
+    # ...and that step must WRITE the runner's one-line summary into the run
+    # summary: a step whose body does nothing would pass the assertions above.
+    assert ci =~ ~s|cat "$log" >> "$GITHUB_STEP_SUMMARY"|
+
     assert ci =~ "name: Backend gate (mix letflow.check)"
     assert ci =~ "name: Frontend gate (npm run check)"
   end

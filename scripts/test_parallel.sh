@@ -625,6 +625,12 @@ done
 # every nonzero-exit path (including the create/migrate failures at lines
 # below that cite "$tmp_dir/create-$i.log" in their own error message)
 # preserves it so that citation stays inspectable.
+
+# The pids of the crash retry's own background jobs (T-4518, Step 3.6). Declared
+# here, BEFORE the EXIT trap below can fire, so the trap's sweep never meets an
+# unbound name (the same care the trap takes with the arrays it declares later).
+declare -a crash_retry_pids=()
+
 cleanup_tmp_dir() {
   local exit_code=$?          # MUST be the first statement -- capturing $?
                                # here is what recovers this script's own real
@@ -676,6 +682,32 @@ cleanup_tmp_dir() {
       _pid="${pids[$_idx]}"
       if kill -0 "$_pid" 2>/dev/null; then
         echo "test_parallel: EXIT trap partition $_idx still alive after TERM+grace -- escalating to KILL on its process group" >&2
+        kill -KILL -- "-$_pid" 2>/dev/null
+      fi
+    done
+  fi
+
+  # T-4518: the crash retry's own job (Step 3.6) is a background job like the
+  # partitions, so the same sweep reaches it: under `set -m` it has its own
+  # process group, and `kill -- -$pid` signals the whole tree (mix + the
+  # erl.exe/beam.smp grandchild). A script that dies while a retry is running
+  # must not leave that BEAM behind -- it would keep running the partition's
+  # tests (holding its DB schema) after the runner moved on.
+  _crash_reap=0
+  for _idx in "${!crash_retry_pids[@]}"; do
+    _pid="${crash_retry_pids[$_idx]}"
+    if kill -0 "$_pid" 2>/dev/null; then
+      echo "test_parallel: EXIT trap reaping still-alive crash-retry job (pid=$_pid) -- sending TERM to its process group" >&2
+      kill -TERM -- "-$_pid" 2>/dev/null
+      _crash_reap=1
+    fi
+  done
+  if [ "$_crash_reap" -eq 1 ]; then
+    sleep "${TEST_PARALLEL_PARTITION_KILL_GRACE_S:-10}"
+    for _idx in "${!crash_retry_pids[@]}"; do
+      _pid="${crash_retry_pids[$_idx]}"
+      if kill -0 "$_pid" 2>/dev/null; then
+        echo "test_parallel: EXIT trap crash-retry job still alive after TERM+grace -- escalating to KILL on its process group" >&2
         kill -KILL -- "-$_pid" 2>/dev/null
       fi
     done
@@ -1926,7 +1958,7 @@ fi
 # fails the run as it does today).
 #
 # WHAT THIS STEP IS: the safety net for a shard that failed WITHOUT a test failing.
-# A partition that ended with no "Result: " line at all, or with one but 0 parsed
+# A partition that ended with no "Result: " line at all, or with one but 0 REPORTED
 # failures and an exit code that is neither 0 nor the "had ExUnit failures" code 2,
 # was CRASHED (the BEAM died, or the runner killed it) -- no test in it failed.
 # Extended run 49018001703 (13 Dec 2026, shard 6/8) printed "partitions 22 23
@@ -1934,13 +1966,17 @@ fi
 # Dec 15:35, shards 1/8 and 7/8) printed "partition exit code / parsed count mismatch
 # (exit=1, failures=0)". Both reds had NO failing test.
 #
-# WHEN: only when EVERY partition of this shard has 0 parsed failures AND at least
-# one of them is crash-shaped. The crashed partitions are then re-run ONCE, with the
-# same command, the same file list and the same build path as the first run. A
-# partition whose retry prints a "Result: " line with 0 failures and exits 0 replaces
-# the crashed run's log (the crashed log is kept as partition-<i>.crash.log) and
-# counts as green; a retry that crashes again leaves the shard red, exactly as the
-# first crash did.
+# WHEN: only when EVERY partition of this shard reports 0 failures AND at least
+# one of them is crash-shaped. "Reports a failure" is read from the "Failed: "
+# line of the partition's log, in ANY shape ("Failed: 1 test", "Failed: 2
+# properties", "Failed: 1 doctest"): the presence of that line is the signal,
+# the count is every number on it (see partition_reported_failures/1 below). The
+# crashed partitions are then re-run ONCE, with the same command, the same file
+# list and the same build path as the first run. A partition whose retry prints a
+# "Result: " line with 0 failures and exits 0 replaces the crashed run's log (the
+# crashed log is kept as partition-<i>.crash.log, in the crash retry's own
+# directory) and counts as green; a retry that crashes again leaves the shard
+# red, exactly as the first crash did.
 #
 # WHAT THIS STEP IS NOT:
 #   * a retry of a real test failure. A partition with failures (> 0) is NEVER
@@ -1993,6 +2029,34 @@ partition_failed_count() {
   echo "${pcount:-0}"
 }
 
+# The number of ExUnit failures a partition's log reports, counting EVERY shape of
+# the "Failed: " line: "Failed: 1 test", "Failed: 2 properties", "Failed: 1
+# doctest", "Failed: 1 test, 1 doctest".
+#
+# Why a SECOND parse, when partition_failed_count above already parses the same
+# line: that one is the aggregate's parse and it only knows the "tests" and
+# "properties" shapes (design section 2.2/OQ-5), so a DOCTEST failure parses as 0
+# there. The crash retry must never read "no failure" out of a partition that DID
+# report one, so it uses this parse: the PRESENCE of a "Failed: " line is the
+# shape-agnostic signal -- the very signal the sibling flake retry uses in Step 3.5
+# (`grep -qE '^Failed: '`) -- and the count is every number on that line.
+#
+# The two parses can only disagree in the SAFE direction: this one counts a
+# superset of what the aggregate counts (every partition the aggregate calls
+# failed, this one calls failed too, plus the shapes the aggregate misses). A
+# shard this parse calls failure-free is therefore a shard the aggregate also
+# calls failure-free.
+partition_reported_failures() {
+  local plog="$1" pfailed_line pcount
+  pfailed_line=$(grep -E '^Failed: ' "$plog" 2>/dev/null | tail -n 1)
+  if [ -z "$pfailed_line" ]; then
+    echo 0
+    return 0
+  fi
+  pcount=$(printf '%s' "$pfailed_line" | grep -oE '[0-9]+' | awk '{s+=$1} END{print s+0}' || true)
+  echo "${pcount:-0}"
+}
+
 # The bound of the NEXT retry: the partition bound, capped by the time the job
 # has left. Sets two globals:
 #   retry_timeout_s   -- the bound (seconds) for the next retry
@@ -2018,6 +2082,11 @@ compute_retry_budget() {
   fi
 }
 
+# The partitions this step re-ran (and that passed on the retry). The aggregate
+# in Step 4 prints the marker next to the partition's counts, so a partition
+# that ran TWICE does not read like one that ran once.
+declare -a crash_retried_partition
+
 if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
   # Classify EVERY partition of this slice before the aggregate runs, so that the
   # retry can rewrite a crashed partition's log and exit code and the aggregate then
@@ -2025,13 +2094,17 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
   crashed_partitions=()
   watchdog_killed_partitions=()
   watchdog_retried_partitions=()
-  shard_parsed_failures=0
+  shard_reported_failures=0
   i="$FIRST"
   while [ "$i" -le "$LAST" ]; do
     clog="$tmp_dir/partition-$i.log"
     cex="${exits[$i]}"
-    cf=$(partition_failed_count "$clog")
-    shard_parsed_failures=$((shard_parsed_failures + cf))
+    # T-4518 rework: the shape-agnostic signal (every number on the "Failed: "
+    # line), NOT the aggregate's narrower parse -- a partition that reported a
+    # failure of ANY shape (a doctest failure included) carries a REAL failure
+    # and is never retried.
+    cf=$(partition_reported_failures "$clog")
+    shard_reported_failures=$((shard_reported_failures + cf))
     if [ "$cf" -eq 0 ]; then
       if [ -f "$tmp_dir/killed-$i.txt" ] || [ -f "$tmp_dir/killed-retry-$i.txt" ]; then
         # T-4517's class, not this step's: a partition this script's OWN watchdog
@@ -2058,8 +2131,8 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
     i=$((i + 1))
   done
 
-  if [ "$shard_parsed_failures" -gt 0 ]; then
-    echo "test_parallel: crash retry: not applied -- this shard has $shard_parsed_failures parsed test failure(s); a real failure is never retried"
+  if [ "$shard_reported_failures" -gt 0 ]; then
+    echo "test_parallel: crash retry: not applied -- this shard reports $shard_reported_failures test failure(s); a real failure is never retried"
   elif [ "${#crashed_partitions[@]}" -eq 0 ]; then
     if [ "${#watchdog_retried_partitions[@]}" -gt 0 ]; then
       echo "test_parallel: crash retry: not needed -- the crashed partition(s) ${watchdog_retried_partitions[*]} were killed by this script's watchdog and retried by the T-4517 retry (Step 3.4)"
@@ -2076,6 +2149,17 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
     crash_crashed_again=0
     crash_hit_bound=0
     crash_not_retried=0
+    crash_failed_on_retry=0
+
+    # The crash retry's own logs live in a directory of their OWN: the
+    # partition-log directory is scanned by mix letflow.check.test (it globs
+    # "partition-*.log" and reports every file it finds as a partition log), so
+    # a crashed or a retry log left THERE is read as a partition of index 0 --
+    # the ISS-0699 substring check would scan it, and the failure report would
+    # print it as a second crashed partition. A subdirectory is out of that
+    # glob's reach (Path.wildcard does not descend into it).
+    crash_retry_dir="$tmp_dir/crash-retry"
+    mkdir -p "$crash_retry_dir"
 
     compute_retry_budget
     if [ "$retry_timeout_s" -lt 60 ]; then
@@ -2111,16 +2195,41 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
           mapfile -t retry_files <<< "${partition_file_lines[$cidx]}"
         fi
         echo "test_parallel: crash retry: partition $cidx crashed (exit ${exits[$cidx]}, no test failed); re-running it once$retry_budget_note"
+        # T-4518 rework: the retry runs in the BACKGROUND, like the partitions
+        # themselves: under `set -m` it gets its OWN process group, so the EXIT
+        # trap's sweep can signal the whole tree (mix + the erl.exe/beam.smp
+        # grandchild) -- the script's own header says a plain `timeout`
+        # invocation cannot reach that grandchild. Its pid is registered, so a
+        # script that dies while the retry runs leaves no orphaned BEAM behind
+        # it, still running that partition's tests after the runner moved on.
+        retry_log="$crash_retry_dir/partition-$cidx.log"
         MIX_TEST_PARTITION="$cidx" MIX_BUILD_PATH="_build/test-partition-$cidx" LETFLOW_SKIP_ECTO_SETUP=1 \
           timeout -k "$partition_kill_grace_s" "$retry_timeout_s" \
           mix test ${retry_args[@]+"${retry_args[@]}"} --no-color $high_pool_demand_exclude "$@" ${extra_args[@]+"${extra_args[@]}"} ${retry_files[@]+"${retry_files[@]}"} \
-          > "$tmp_dir/partition-$cidx.retry.log" 2>&1
+          > "$retry_log" 2>&1 &
+        crash_retry_pid=$!
+        crash_retry_pids=("$crash_retry_pid")
+        wait "$crash_retry_pid"
         retry_exit=$?
-        retry_failures=$(partition_failed_count "$tmp_dir/partition-$cidx.retry.log")
-        retry_result=$(grep -E '^Result: ' "$tmp_dir/partition-$cidx.retry.log" | tail -n 1)
+        # The retry is done, so it leaves the EXIT trap's sweep list: a pid
+        # that is no longer in use could be reused by another process before
+        # the script exits, and the sweep must not signal that one.
+        crash_retry_pids=()
+        # The retry's own process group is swept here as well: the group
+        # outlives its leader, so a BEAM that outlived the retry (the gap the
+        # script's own header names: `timeout` alone signals only its
+        # immediate child) is still reachable through it. A group with no
+        # members left is a no-op.
+        kill -- "-$crash_retry_pid" 2>/dev/null || true
+        # The shape-agnostic count again: a retry that reported a failure of ANY
+        # shape (a doctest failure included) is NOT a green retry.
+        retry_failures=$(partition_reported_failures "$retry_log")
+        retry_result=$(grep -E '^Result: ' "$retry_log" | tail -n 1)
         if [ "$retry_exit" -eq 0 ] && [ "$retry_failures" -eq 0 ] && [ -n "$retry_result" ]; then
           # The retry is clean: it becomes the partition's log and the partition is green.
-          cp "$clog" "$tmp_dir/partition-$cidx.crash.log"
+          # The crashed log is kept beside the retry's, in the crash retry's own
+          # directory (NOT in the partition-log directory the mix task scans).
+          cp "$clog" "$crash_retry_dir/partition-$cidx.crash.log"
           crash_passed=$((crash_passed + 1))
           echo "test_parallel: crash retry: partition $cidx passed on the retry ($retry_result) -- it counts as green"
           # T-4518 rework: the crash's own diagnosis must not be swallowed by
@@ -2131,18 +2240,26 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
           echo "test_parallel: ---- last 25 lines of the crashed partition-$cidx.log ----" >&2
           tail -n 25 "$clog" >&2
           echo "test_parallel: ---- end partition-$cidx.log tail ----" >&2
-          cp "$tmp_dir/partition-$cidx.retry.log" "$clog"
+          cp "$retry_log" "$clog"
           exits[$cidx]=0
+          # The retry is VISIBLE where the counts are read: the aggregate's
+          # per-partition line says this partition ran twice.
+          crash_retried_partition[$cidx]=1
         else
           if [ "$retry_exit" -eq 124 ] || [ "$retry_exit" -eq 137 ]; then
             crash_hit_bound=$((crash_hit_bound + 1))
             echo "test_parallel: crash retry: partition $cidx hit the retry's time bound (exit $retry_exit; 124/137 = the retry hit the time bound, not a test failure) -- the shard stays red"
+          elif [ "$retry_failures" -gt 0 ]; then
+            # The retry found a REAL failure (of any shape): that is not a second
+            # crash, it is a test failure -- and it is never retried.
+            crash_failed_on_retry=$((crash_failed_on_retry + 1))
+            echo "test_parallel: crash retry: partition $cidx reported $retry_failures failure(s) on the retry (exit $retry_exit) -- a real failure is never retried; the shard stays red"
           else
             crash_crashed_again=$((crash_crashed_again + 1))
-            echo "test_parallel: crash retry: partition $cidx crashed again (exit $retry_exit, parsed failures $retry_failures) -- the shard stays red"
+            echo "test_parallel: crash retry: partition $cidx crashed again (exit $retry_exit, reported failures $retry_failures) -- the shard stays red"
           fi
           echo "test_parallel: ---- last 25 lines of the retried partition-$cidx.log ----" >&2
-          tail -n 25 "$tmp_dir/partition-$cidx.retry.log" >&2
+          tail -n 25 "$retry_log" >&2
           echo "test_parallel: ---- end partition-$cidx.log tail ----" >&2
         fi
         crash_list="$crash_list${crash_list:+,}$cidx"
@@ -2157,6 +2274,9 @@ if [ "${TEST_PARALLEL_RETRY_CRASHED:-0}" = "1" ]; then
         crash_retry_line="$crash_retry_line re-ran partition(s) ${crash_list} (runner crash only: no test failed); ${crash_passed} passed on the retry, ${crash_crashed_again} crashed again"
         if [ "$crash_hit_bound" -gt 0 ]; then
           crash_retry_line="$crash_retry_line; ${crash_hit_bound} hit the retry's time bound"
+        fi
+        if [ "$crash_failed_on_retry" -gt 0 ]; then
+          crash_retry_line="$crash_retry_line; ${crash_failed_on_retry} reported failures on the retry"
         fi
         if [ "$crash_not_retried" -gt 0 ]; then
           crash_retry_line="$crash_retry_line; ${crash_not_retried} not retried (no job budget left)"
@@ -2246,9 +2366,13 @@ while [ "$i" -le "$LAST" ]; do
     t="$total_i"
   fi
 
-  # T-4518: the SAME parse the crash-retry step (Step 3.6) uses, so the retry's
-  # classification and this aggregate can never disagree about whether a partition
-  # had failures.
+  # T-4518: the aggregate's parse (design section 2.2/OQ-5: the "tests" and
+  # "properties" shapes of the "Failed: " line). The crash-retry step
+  # (Step 3.6) reads the SHAPE-AGNOSTIC signal instead
+  # (partition_reported_failures/1: every number on that line, a doctest
+  # failure included), and the two can only disagree in the safe direction:
+  # the crash retry's count is a superset of this one, so a shard the crash
+  # retry calls failure-free is one this aggregate calls failure-free too.
   f=$(partition_failed_count "$log")
 
   properties[$i]="$p"
@@ -2330,8 +2454,12 @@ while [ "$i" -le "$LAST" ]; do
   # T-4517: a partition that was killed by one of this script's watchdogs and
   # then reported on the rerun says so on its own line: the counts below are
   # the RERUN's counts, and a reader must not mistake them for the first run's.
+  # T-4518: the same for a partition the crash retry re-ran -- its counts are
+  # the RETRY's counts, so the line says the partition ran twice.
   if [ "${retried_partition[$i]:-0}" = "1" ]; then
     echo "partition $i: $t tests, $p $plural_p, $f failures, exit $ex (retried once after a watchdog kill: ${retry_note[$i]:-})"
+  elif [ "${crash_retried_partition[$i]:-0}" = "1" ]; then
+    echo "partition $i: $t tests, $p $plural_p, $f failures, exit $ex (retried once after a runner crash: no test failed)"
   else
     echo "partition $i: $t tests, $p $plural_p, $f failures, exit $ex"
   fi
