@@ -64,10 +64,10 @@ defmodule Letflow.Documents.FormPrintGridTest do
       "blocks" => [
         %{
           "type" => "grid",
-          "rows" => "rows",
-          "columns" => "columns",
-          "days" => "days",
-          "totals_columns" => "totals_columns"
+          "grid_rows" => "rows",
+          "grid_columns" => "columns",
+          "grid_days" => "days",
+          "grid_totals" => "totals_columns"
         }
       ]
     }

@@ -69,6 +69,11 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
   'officialForms.form.hr_order_cancel.name': ['Order on the cancellation of an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
 
+  // The month sheet (T-4415): the third HR form, with no ministry form code either (the catalog holds
+  // `hr_timesheet.title`, no `<form>.form_code`), so the screen shows the platform's own short code.
+  'officialForms.form.hr_timesheet.code': ['HR-TIMESHEET', 'HR-TIMESHEET', 'HR-TIMESHEET'],
+  'officialForms.form.hr_timesheet.name': ['Timesheet of working hours', 'Табель учёта рабочего времени', 'Жұмыс уақытын есепке алу табелі'],
+
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
   'officialForms.locale.kk': ['Kazakh', 'Казахский', 'Қазақ тілі'],

@@ -79,7 +79,7 @@ defmodule Letflow.Documents.FormPrint do
     "annex_line" => ["type", "label"],
     "page_break" => ["type"],
     "proxy" => ["type", "label"],
-    "grid" => ["type", "rows", "columns", "days", "totals_columns"]
+    "grid" => ["type", "grid_rows", "grid_columns", "grid_days", "grid_totals"]
   }
   @parts ["position", "signature", "name"]
   @layout_keys ["form_layout_version", "form", "annex", "page", "blocks"]
@@ -243,11 +243,15 @@ defmodule Letflow.Documents.FormPrint do
   # data carries the columns. The block is a core change of the print module (the layout schema of
   # a table is static and holds at most #{@max_columns} columns, so the sheet could not be rendered
   # without it).
+  #
+  # The four keys carry the `grid_` prefix on purpose: the names of a block are the vocabulary of
+  # the layout schema ("columns" of a table are its column specs, "rows" its row data key), and a
+  # grid must not be read as a table by the scans that walk the blocks of a layout.
   defp block_rules("grid", b, _c, path) do
-    with :ok <- check(is_binary(b["rows"]), :bad_rows, path),
-         :ok <- check(is_binary(b["columns"]), :bad_columns, path),
-         :ok <- check(is_binary(b["days"]), :bad_days, path),
-         :ok <- check(is_binary(b["totals_columns"]), :bad_columns, path) do
+    with :ok <- check(is_binary(b["grid_rows"]), :bad_rows, path),
+         :ok <- check(is_binary(b["grid_columns"]), :bad_columns, path),
+         :ok <- check(is_binary(b["grid_days"]), :bad_days, path),
+         :ok <- check(is_binary(b["grid_totals"]), :bad_columns, path) do
       :ok
     end
   end
@@ -478,7 +482,7 @@ defmodule Letflow.Documents.FormPrint do
     columns = grid_columns(d, b, lang, c)
 
     rows =
-      d[b["rows"]]
+      d[b["grid_rows"]]
       |> List.wrap()
       |> Enum.filter(&is_map/1)
       |> Enum.map(&clean_grid_row(&1, columns))
@@ -487,9 +491,9 @@ defmodule Letflow.Documents.FormPrint do
   end
 
   defp grid_columns(d, b, lang, c) do
-    leading = grid_specs(d[b["columns"]])
-    days = grid_specs(d[b["days"]])
-    trailing = grid_specs(d[b["totals_columns"]])
+    leading = grid_specs(d[b["grid_columns"]])
+    days = grid_specs(d[b["grid_days"]])
+    trailing = grid_specs(d[b["grid_totals"]])
 
     columns =
       Enum.map(leading, &grid_column(&1, :plain, lang, c)) ++

@@ -123,7 +123,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
     {form, data} = print_data(ctx.a)
 
     assert form == "hr_timesheet"
-    assert data["title"] == "февраль 2026"
+    assert data["month_year"] == "февраль 2026"
     assert data["norm_days"] == "20"
     assert data["norm_hours"] == "160"
 
@@ -155,7 +155,12 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
     [row] = data["rows"]
     assert row["no"] == "1"
     assert row["full_name"] =~ "Employeea"
-    assert row["d1"] == "8"
+
+    # The cell of a day off carries the code of the day off ("В" of the KZ codes table), the cell
+    # of a working day carries the hours (the first of February 2026 is a Sunday, the second is
+    # a working day).
+    assert row["d1"] == "В"
+    assert row["d2"] == "8"
     assert row["days"] == "20"
     assert row["hours"] == "160"
   end

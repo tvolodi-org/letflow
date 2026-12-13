@@ -10,7 +10,9 @@ export interface OfficialTemplateForm {
 /** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`.
  *  The two HR order forms (T-4428) are shipped forms like the others: the tenant's own active
  *  copy of them is what the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`),
- *  so the screen lists them and the tenant can replace them with its own Word template. */
+ *  so the screen lists them and the tenant can replace them with its own Word template. The month
+ *  sheet (T-4415) is the third HR form: the tenant's own copy of it is what the print of the sheet
+ *  takes, so it is listed here too. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
@@ -27,6 +29,7 @@ export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'z7', module: 'stock' },
   { id: 'hr_order_bonus', module: 'hr' },
   { id: 'hr_order_cancel', module: 'hr' },
+  { id: 'hr_timesheet', module: 'hr' },
 ]
 
 /** `FormTemplate.refusal_codes/0`; test M3 pins the list to the Elixir source. */

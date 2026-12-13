@@ -79,7 +79,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
     %{
       "org_name" => text(company["name"]),
       "org_bin" => text(company["bin"]),
-      "title" => title(sheet, lang),
+      "month_year" => month_year(sheet, lang),
       "norm_days" => text(sheet["norm"]["working_days"]),
       "norm_hours" => hours_text(sheet["norm"]["hours"]),
       "columns" => leading_columns(),
@@ -264,7 +264,9 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
   # The title of the sheet: the month and the year ("декабрь 2026"). The name of the month is
   # platform wording of the print catalog (the Kazakh text of the template is out of this slice,
   # design section 9).
-  defp title(sheet, lang) do
+  # The month and the year of the sheet. The title of the sheet itself is the wording of the
+  # catalog ("Табель"), a title block prints a fixed text; the month and the year are the data.
+  defp month_year(sheet, lang) do
     month = catalog_text("hr_timesheet.month.#{sheet["month"]}", lang)
     year = Integer.to_string(sheet["year"])
 
