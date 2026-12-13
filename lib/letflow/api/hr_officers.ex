@@ -209,14 +209,16 @@ defmodule Letflow.Api.HrOfficers do
         {:error, why} -> Repo.rollback(why)
       end
 
+      list_name = if key == @key, do: "officers", else: "signers"
+
       attrs = %{
         actor_id: actor.user_id,
         action: action,
         resource_type: "hr_officers",
         resource_id: @module_id,
-        before_state: %{"officers" => before},
+        before_state: %{list_name => before},
         after_state: %{
-          "officers" => ids,
+          list_name => ids,
           "added" => ids -- before,
           "removed" => before -- ids,
           "reason" => reason,

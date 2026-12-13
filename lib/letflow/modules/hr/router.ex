@@ -357,7 +357,7 @@ defmodule Letflow.Modules.Hr.Router do
              prefix(conn),
              order,
              conn.assigns.auth_context.user_id,
-             Map.get(conn.assigns.auth_context, :trace_id)
+             conn.assigns[:trace_id]
            ) do
       send_form(conn, bin, format, file_stem(data))
     else
