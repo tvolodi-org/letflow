@@ -134,7 +134,6 @@ defmodule Letflow.Modules.Hr.Timesheets do
          %Latest{} = rec <- fetch_record(prefix, uuid),
          true <- rec.field_values["source"] == "correction",
          true <- in_month?(rec.field_values["date"], year, month) do
-      # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
       attrs = %{
         entity_type: @record,
         record_id: uuid,
@@ -142,6 +141,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
         idempotency_key: "hr-time-del:" <> Ecto.UUID.generate()
       }
 
+      # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
       with {:ok, _} <- Records.delete_record(attrs, prefix, ManagedTypes.owner_for!(Hr)) do
         line = %{
           "event" => "correction_removed",
@@ -282,7 +282,6 @@ defmodule Letflow.Modules.Hr.Timesheets do
 
     with :ok <- no_closed_month(prefix, dates) do
       Enum.reduce_while(rows, {:ok, 0}, fn r, {:ok, n} ->
-        # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
         attrs = %{
           entity_type: @record,
           record_id: r.record_id,
@@ -290,6 +289,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
           idempotency_key: "hr-time-del:" <> Ecto.UUID.generate()
         }
 
+        # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
         case Records.delete_record(attrs, prefix, ManagedTypes.owner_for!(Hr)) do
           {:ok, _} -> {:cont, {:ok, n + 1}}
           {:error, _} = err -> {:halt, err}
