@@ -70,6 +70,11 @@ defmodule Letflow.Documents.PrintLayout do
   @max_blocks 200
   @max_literal 500
   @max_columns 12
+  # The GRID (T-4415): a table that opts into the grid may hold the columns of a timesheet (the
+  # day columns of a month and the totals columns). The opt-in is explicit, so the plain tables
+  # keep their own limits.
+  @max_grid_columns 64
+  @max_grid_cells 200
   @version 1
   @font "dejavu-sans"
   @sizes ["A4", "A4-landscape", "Letter"]
@@ -81,7 +86,15 @@ defmodule Letflow.Documents.PrintLayout do
     "page" => ["type", "size", "margin_mm", "font"],
     "text" => ["type", "text", "align"],
     "field" => ["type", "entity_type", "field_name", "label", "show_if_nonempty"],
-    "table" => ["type", "entity_type", "columns", "header_position", "header_cells", "font_pt"],
+    "table" => [
+      "type",
+      "entity_type",
+      "columns",
+      "header_position",
+      "header_cells",
+      "font_pt",
+      "grid"
+    ],
     "spacer" => ["type", "height_mm"]
   }
   @required %{
@@ -263,8 +276,14 @@ defmodule Letflow.Documents.PrintLayout do
           []
 
         {:ok, [_ | _] = columns} ->
-          # Official forms may opt into a rectangular merged header (up to 15 columns).
-          limit = if Map.has_key?(block, "header_cells"), do: 15, else: @max_columns
+          # Official forms may opt into a rectangular merged header (up to 15 columns); a table
+          # that opts into the GRID holds the columns of a timesheet.
+          limit =
+            cond do
+              block["grid"] == true -> @max_grid_columns
+              Map.has_key?(block, "header_cells") -> 15
+              true -> @max_columns
+            end
 
           if length(columns) > limit,
             do: [v(:too_many_columns, path ++ ["columns"])],
@@ -281,13 +300,21 @@ defmodule Letflow.Documents.PrintLayout do
       if(Map.has_key?(block, "font_pt"),
         do: field_check(block, "font_pt", path, &in_range?(&1, 5, 24, true)),
         else: []
+      ) ++
+      if(Map.has_key?(block, "grid"),
+        do: field_check(block, "grid", path, &(&1 == true)),
+        else: []
       )
   end
 
   defp check_header_cells(%{"header_cells" => cells, "columns" => cols} = b, path)
        when is_list(cells) and is_list(cols) do
+    grid? = b["grid"] == true
+    max_cells = if grid?, do: @max_grid_cells, else: 60
+    max_cols = if grid?, do: @max_grid_columns, else: 15
+
     valid =
-      cells != [] and length(cells) <= 60 and length(cols) in 1..15 and
+      cells != [] and length(cells) <= max_cells and length(cols) in 1..max_cols and
         b["header_position"] != "bottom" and
         Enum.all?(cells, fn c ->
           is_map(c) and Enum.sort(Map.keys(c)) == ~w(row rowspan span start text) and

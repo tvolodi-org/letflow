@@ -2229,7 +2229,7 @@ DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md sect
 
 ## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
 
-DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the KZ default template built on the owner's sample layout (D-276, D-268); the grid of the sheet is rendered by the platform, so a tenant's own copy of the template is not used for it yet (T-4415). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.
 
 **Actors and their permissions.**
 
@@ -2243,7 +2243,7 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
    Result: a correction row and its change-log line
 3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (planned, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/close`, `POST /api/v1/modules/hr/timesheets/:year/:month/reopen`, function `planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)`, `Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)`
    Result: the month closed and frozen, or reopened with a reason in its history
-4. **Chief HR Officer**: screen `Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`, `Letflow.Documents.OfficialFormTemplates.copy_default`
+4. **Chief HR Officer**: screen `Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet)`, call `GET /api/v1/modules/hr/timesheets/:year/:month/print`, `GET /api/v1/modules/hr/timesheets/print-empty`, function `Letflow.Modules.Hr.TimesheetPrint.data/5`, `Letflow.Modules.Hr.TimesheetPrint.empty_data/5`, `Letflow.Documents.FormPrint.build/5`
    Result: the sheet printed for the signatures 'prepared by' and 'head'
 
 **Refusals.**
@@ -2254,6 +2254,7 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 - hours below 0 or above 24 a day: hours_invalid
 - close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended
 - a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes
+- the print of the sheet: a month outside 1..12: invalid_month; an unknown format or language: invalid_format, invalid_lang
 
 **Runner scenario.**
 

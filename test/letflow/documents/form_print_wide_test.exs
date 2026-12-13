@@ -39,7 +39,7 @@ defmodule Letflow.Documents.FormPrintWideTest do
     # The Ministry forms carry the official kk wording of their annex. The two HR order forms are
     # our own templates (T-4428, A-25: the officer approves our wording later), so their kk text
     # is a machine draft and the kk output carries the draft notice of the catalog.
-    @our_forms ~w(hr_order_bonus hr_order_cancel)
+    @our_forms ~w(hr_order_bonus hr_order_cancel hr_timesheet)
 
     test "every shipped layout validates, every kk entry is official or our own draft" do
       cat = FormPrint.catalog()
@@ -51,6 +51,7 @@ defmodule Letflow.Documents.FormPrintWideTest do
                "da4",
                "hr_order_bonus",
                "hr_order_cancel",
+               "hr_timesheet",
                "inv10",
                "inv18",
                "inv8",

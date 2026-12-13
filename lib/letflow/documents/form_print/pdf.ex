@@ -136,10 +136,47 @@ defmodule Letflow.Documents.FormPrint.Pdf do
               end)
 
             {tbl_blocks ++ blocks, doc, tables}
+
+          {:grid, %{columns: [], rows: _grows}} ->
+            # A grid without columns (the copy of a template with a grid carries none) prints
+            # nothing.
+            {blocks, doc, tables}
+
+          {:grid, %{columns: gcols, rows: grows}} ->
+            # The GRID (T-4415): one wide table, never cut into chunks (the day columns of a
+            # timesheet belong to the same row), and no official column numbers (the sheet has its
+            # own row number column).
+            et = "g#{i}"
+            keys = Enum.map(gcols, & &1.key)
+            entry = {grows, keys}
+
+            {[spacer(3), grid_table(gcols, et), spacer(3) | blocks], doc,
+             Map.put(tables, et, entry)}
         end
       end)
 
     {Enum.reverse(rev), doc, tables}
+  end
+
+  # The table of a grid: the columns of the data and the two header levels of the merged header.
+  defp grid_table(cols, entity_type) do
+    columns =
+      Enum.map(cols, fn c ->
+        %{"field_name" => c.key, "header" => "", "width" => c.width || 1}
+      end)
+
+    cells =
+      Enum.map(FormPrint.header_cells(cols), fn c ->
+        Map.new(c, fn {k, v} -> {Atom.to_string(k), v} end)
+      end)
+
+    %{
+      "type" => "table",
+      "entity_type" => entity_type,
+      "columns" => columns,
+      "header_cells" => cells,
+      "grid" => true
+    }
   end
 
   # [{column, official_number}] cut into chunks of at most @max_chunk; chunk 2+ repeats column 1.

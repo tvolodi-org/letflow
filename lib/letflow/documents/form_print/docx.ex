@@ -123,7 +123,18 @@ defmodule Letflow.Documents.FormPrint.Docx do
     [para([run(label <> " "), run(joined)], keep_next: true), para([run(caption, size: 16)])]
   end
 
-  defp block({:table, %{columns: columns, rows: rows, total: total}}, pg) do
+  defp block({:table, %{columns: columns, rows: rows, total: total}}, pg),
+    do: table_block(columns, rows, total, pg, true)
+
+  # The GRID (T-4415): a table without the official column numbers row (the sheet numbers its own
+  # rows) and without a totals row. A grid without columns (the copy of a template with a grid
+  # carries no columns) prints nothing.
+  defp block({:grid, %{columns: [], rows: _rows}}, _pg), do: []
+
+  defp block({:grid, %{columns: columns, rows: rows}}, pg),
+    do: table_block(columns, rows, nil, pg, false)
+
+  defp table_block(columns, rows, total, pg, numbers?) do
     compact? = Enum.any?(columns, &(Map.get(&1, :groups, []) != []))
     cells = FormPrint.header_cells(columns)
     depth = cells |> Enum.map(&(&1.row + &1.rowspan)) |> Enum.max()
@@ -153,17 +164,21 @@ defmodule Letflow.Documents.FormPrint.Docx do
       end
 
     numbers =
-      row(
-        Enum.map(columns, fn c ->
-          cell(Map.get(c, :no_text) || Integer.to_string(c.no),
-            center: true,
-            ts: pg.ts,
-            no_wrap: compact?,
-            compact: compact?
-          )
-        end),
-        :head
-      )
+      if numbers? do
+        row(
+          Enum.map(columns, fn c ->
+            cell(Map.get(c, :no_text) || Integer.to_string(c.no),
+              center: true,
+              ts: pg.ts,
+              no_wrap: compact?,
+              compact: compact?
+            )
+          end),
+          :head
+        )
+      else
+        []
+      end
 
     keys = Enum.map(columns, & &1.key)
 

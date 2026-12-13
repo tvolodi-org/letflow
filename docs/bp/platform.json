@@ -4872,7 +4872,7 @@
     "id": "BP-PLATFORM-60",
     "area": "platform",
     "title": "HR: fill, correct, close, reopen and print the month timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the KZ default template built on the owner's sample layout (D-276, D-268); the grid of the sheet is rendered by the platform, so a tenant's own copy of the template is not used for it yet (T-4415). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4897,7 +4897,7 @@
         ],
         "route": [
           "GET /api/v1/modules/hr/timesheets/:year/:month",
-      "GET /api/v1/modules/hr/timesheets/:year/:month/history"
+          "GET /api/v1/modules/hr/timesheets/:year/:month/history"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
@@ -4916,7 +4916,7 @@
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/corrections",
-      "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
+          "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159"
@@ -4934,7 +4934,7 @@
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/close",
-      "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
+          "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
@@ -4945,18 +4945,20 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)"
+          "Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet)"
         ],
         "functions": [
-          "Letflow.Documents.OfficialFormTemplates.active_for_print",
-          "Letflow.Documents.OfficialFormTemplates.copy_default"
+          "Letflow.Modules.Hr.TimesheetPrint.data/5",
+          "Letflow.Modules.Hr.TimesheetPrint.empty_data/5",
+          "Letflow.Documents.FormPrint.build/5"
         ],
         "route": [
-          "planned GET /api/v1/modules/hr/timesheets/:year/:month/print"
+          "GET /api/v1/modules/hr/timesheets/:year/:month/print",
+          "GET /api/v1/modules/hr/timesheets/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/documents/official_form_templates.ex:209",
-          "lib/letflow/documents/official_form_templates.ex:77"
+          "lib/letflow/modules/hr/timesheet_print.ex:60",
+          "lib/letflow/documents/form_print.ex:1"
         ],
         "result": "the sheet printed for the signatures 'prepared by' and 'head'"
       }
@@ -4973,7 +4975,8 @@
       "a day outside the employment: day_outside_employment",
       "hours below 0 or above 24 a day: hours_invalid",
       "close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended",
-      "a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes"
+      "a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes",
+      "the print of the sheet: a month outside 1..12: invalid_month; an unknown format or language: invalid_format, invalid_lang"
     ],
     "tests": [],
     "status": "planned",
