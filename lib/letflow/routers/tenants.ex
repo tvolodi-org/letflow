@@ -20,7 +20,7 @@ defmodule Letflow.Routers.Tenants do
   |-------------|---------------------------------------|---------------------------------------------------------------------------------------------------------|-----------------|-----------------------------|
   | create      | `POST /tenants`                       | `PlatformProcesses.start_register_tenant/2` (T-2704) | `:TenantsManage` | 202, `{instance_id, status, slug}` |
   | list        | `GET /tenants`                        | `Identity.list_tenants/1`                                                                                | `:TenantsManage` | 200, paginated `tenant_map`  |
-  | get         | `GET /tenants/:slug`                  | `Identity.get_tenant_by_slug/1`                                                                          | `:TenantsManage` | 200, `tenant_map/1`         |
+  | get         | `GET /tenants/:slug`                  | `Identity.get_tenant_by_slug/1`                                                                          | `:TenantsManage` | 200, `tenant_map/1` plus `admin_email` (T-4484) |
   | patch       | `PATCH /tenants/:slug`                | `Identity.get_tenant_by_slug/1` then `Identity.patch_tenant/3`                                           | `:TenantsManage` | 200, `tenant_map/1`         |
   | deactivate  | `POST /tenants/:slug/deactivate`      | `Identity.deactivate_tenant/1`                                                                           | `:TenantsManage` | 200, `tenant_map/1`         |
   | reactivate  | `POST /tenants/:slug/reactivate`      | `Identity.reactivate_tenant/1`                                                                           | `:TenantsManage` | 200, `tenant_map/1`         |
@@ -155,6 +155,12 @@ defmodule Letflow.Routers.Tenants do
   `%Letflow.Identity.Tenant{}`. `idp_realm_id` was deliberately excluded originally
   (design's own OQ-6), but infra found it null in the POST response while the row had
   it set (T-2048); it is now included so callers can confirm the value that was stored.
+
+  The PLATFORM_ADMIN detail read (`GET /tenants/:slug`) carries ONE key more: the
+  address of the tenant's first administrator (`admin_email`, value or null), so the
+  confirm step of the row action "resend invitation / reset first administrator" can
+  name it (T-4484). The list answer does not carry it — one read per row — and the
+  other four routes answer with the nine keys of `tenant_map/1` alone.
 
   ## Judgment calls confirmed here (design §9)
 
