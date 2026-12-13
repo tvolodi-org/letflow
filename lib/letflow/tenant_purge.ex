@@ -194,11 +194,19 @@ defmodule Letflow.TenantPurge do
     purge_rows(row, tenant, :compensation, now, nil, platform_prefix)
   end
 
-  @doc "The purge marker of a tenant: `purged_at` as ISO-8601 or nil. For route answers."
+  @doc """
+  The purge marker of a tenant: `purged_at` as ISO-8601 or nil. For route answers.
+
+  The marker is the row's OWN `purged_at`, read from the lifecycle row (T-4525): an operator
+  tenant's row is invisible to the provisioner's registry (decision 0072 P6), but the purge of
+  such a tenant still answers the moment of the purge.
+  """
   @spec marker(term()) :: String.t() | nil
   def marker(raw_id) do
-    case TenantProvisioner.get(raw_id) do
-      {:ok, %{purged_at: at}} -> at
+    with {:ok, id} <- Ecto.UUID.cast(raw_id),
+         %Lifecycle{purged_at: %DateTime{} = at} <- Repo.get(Lifecycle, id) do
+      DateTime.to_iso8601(at)
+    else
       _unknown -> nil
     end
   end

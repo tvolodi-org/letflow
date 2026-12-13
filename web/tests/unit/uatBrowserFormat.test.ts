@@ -266,18 +266,18 @@ describe('an API step that must HOLD something (T-4507)', () => {
       playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never }),
     ).rejects.toThrow(/^step M0 \| verb do GET \/api\/v1\/me\/modules \| expected org, locations, catalog_items, stock \| saw missing: locations, catalog_items, stock/)
   })
-  it('the browser leg reads the module list of the new tenant and waits for the change that makes it true', () => {
+  it('the browser leg reads the module list of the new tenant and runs it', () => {
     const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-01-first-admin-ui.json'), 'utf8')) as Scenario
     const u9 = raw.steps.find((s) => s.id === 'U9')!
     expect(u9.do).toEqual({ api: 'GET', path: '/api/v1/me/modules' })
     expect(u9.expect?.status).toBe(200)
     expect(u9.expect?.json).toEqual(wants)
-    // a tenant registered from the OPERATOR route has NO default modules today: it carries no lifecycle row, so
-    // the platform step tenant.install_default_modules is a no-op. The step is marked, so the leg stays green and
-    // the marker comes off with the change that makes the registration install the four.
-    expect(u9.blocked_by).toMatch(/default modules/)
-    expect(u9.blocked_by).toMatch(/no lifecycle row/)
-    expect(u9.says).toMatch(/no lifecycle row/)
+    // T-4525: a tenant registered from the OPERATOR route carries the operator row, so the platform step
+    // tenant.install_default_modules installs the four for it too. The step is not marked any more, so the leg
+    // plays it and it proves the change on QA.
+    expect(u9.blocked_by).toBeUndefined()
+    expect(u9.says).toMatch(/operator row/)
+    expect(u9.says).not.toMatch(/no lifecycle row/)
   })
   it('the driver does not run a step that is marked blocked_by', async () => {
     const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never

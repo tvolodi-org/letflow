@@ -502,35 +502,36 @@ class StepsBToH(unittest.TestCase):
         self.assertLess(ids.index("D4"), ids.index("M0"))
         self.assertLess(ids.index("M0"), ids.index("M1"))
 
-    def test_the_default_module_check_waits_for_the_change_that_makes_it_true(self):
-        """T-4507: the tenant of this scenario is registered from the OPERATOR route, so it has no lifecycle row
-        and the platform step tenant.install_default_modules is a no-op: the four default modules are NOT there
-        today, and no read of this tenant can be green. The step is therefore marked blocked_by (the runner does
-        not run it, the leg stays green and no step behind it is hidden); the marker names the change it waits
-        for, and it comes off with that change."""
+    def test_the_default_module_check_runs_since_the_registration_installs_the_modules(self):
+        """T-4525: the marker of M0 came off with the change that makes a registered tenant get the default
+        modules: the operator route writes the operator row (the tier 'operator', the marker of the install), so
+        the platform step tenant.install_default_modules installs the four for the tenant of this scenario too
+        (the product's own test 'I2d the operator row (pending) installs the default modules like the
+        provisioner's'). The step is played by the runner now, and its own words name the new truth."""
         step = self.steps["M0"]
-        marker = step["blocked_by"]
-        self.assertIn("default modules", marker)
-        self.assertIn("p1 task", marker)
-        # the truth of today is named in the marker and in the step's own words
-        for text in (marker, step["says"]):
-            self.assertIn("no lifecycle row", text)
-            self.assertIn("no-op", text)
+        self.assertNotIn("blocked_by", step)
+        says = step["says"]
+        self.assertIn("the registration itself installs the default modules", says)
+        self.assertIn("operator row", says)
+        # the truth of before the change is no longer named: the step is not parked any more
+        self.assertNotIn("no lifecycle row", says)
+        self.assertNotIn("no-op", says)
         # the four are named by their id in the step's own words
         for module_id in self.DEFAULT_MODULES:
-            self.assertIn(module_id, step["says"])
+            self.assertIn(module_id, says)
 
-    def test_the_file_says_that_an_operator_registration_installs_no_default_module(self):
-        """T-4507: the file must not state a mechanism the code does not implement. A tenant registered from the
-        operator route carries no lifecycle row, so tenant.install_default_modules installs nothing and the new
-        administrator installs the modules itself (the product's own test 'I2b no lifecycle row (operator
-        routes): nothing is installed'). No step of the file may claim that the provisioner installed the four
-        for THIS tenant."""
+    def test_the_file_says_that_an_operator_registration_installs_the_default_modules(self):
+        """T-4525: the file must state the mechanism the code implements. A tenant registered from the operator
+        route carries the operator row, so tenant.install_default_modules installs the four default modules for
+        it (and the new administrator finds them installed). No step of the file may claim that the tenant of
+        THIS run gets none of them."""
         for sid in ("M0", "M1", "M2", "M4", "M5"):
             says = self.steps[sid]["says"]
-            self.assertNotIn("The provisioner installs the four default modules itself", says, sid)
+            self.assertNotIn("NO default modules", says, sid)
         for sid in ("M1", "M2", "M4", "M5"):
-            self.assertIn("NO default modules", self.steps[sid]["says"], sid)
+            says = self.steps[sid]["says"]
+            self.assertIn("the registration installs the four default modules itself", says, sid)
+            self.assertIn("409 'module already installed'", says, sid)
         # the codes module is not one of the four default modules, so the new administrator installs it
         self.assertIn("NOT one of the four default modules", self.steps["M3"]["says"])
 
@@ -662,16 +663,12 @@ class BlockedSteps(H2IsPlayed):
         """T-3302 parked the steps that need v4 or the menu route behind LETFLOW_SEED_REGISTER_TENANT_V4; T-3411
         switches it on for QA and lifts those markers (all of them, never some). The runner drives the API, it does
         not click: the browser check of the side menu entry stays parked for the frontend. The realm is made by the
-        process, so C3r is a real step. T-4507 parks one more step, M0, and for a DIFFERENT reason: the check of
-        the default modules of a new tenant waits for the change that makes a registered tenant get them."""
+        process, so C3r is a real step. T-4525 lifted the marker of M0 as well: the registration installs the
+        default modules for a tenant of the operator route, so the check of the module list is played."""
         process = json.loads(FILE.read_text())
         parked = {x["id"]: x["blocked_by"] for x in process["steps"] if x.get("blocked_by")}
         gated = ["A2", "A5", "B1", "B1t", "B1f", "B1v", "D2", "G5"]
         self.assertIn("OWNER: FRONTEND", parked.pop("A6"))
-        # M0 waits for the product change, not for the seed switch
-        m0 = parked.pop("M0")
-        self.assertNotIn("LETFLOW_SEED_REGISTER_TENANT_V4", m0)
-        self.assertIn("default modules", m0)
         self.assertIn(list(parked), ([], gated))
         for sid, why in parked.items():
             self.assertIn("LETFLOW_SEED_REGISTER_TENANT_V4", why, sid)

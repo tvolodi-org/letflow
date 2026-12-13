@@ -194,7 +194,7 @@ defmodule Letflow.PlatformProcesses.DefinitionV2Test do
 
     # The operator's tenant (routes 1 and 2): no admission, so no expiry and no digests -- but the
     # row is written, so the chain's install step installs the default modules for it. The tier
-    # `production` names the row's origin (the provisioner's own request never writes that tier).
+    # `operator` names the row's origin (the provisioner's own request never writes that tier).
     assert {:ok, %{}} = TenantRecordLifecycle.run(%{inputs: %{"tenant_id" => operator_id}})
 
     assert %Lifecycle{lifecycle: "active", tier: "operator", language: "en", expires_at: nil} =
