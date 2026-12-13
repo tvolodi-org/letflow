@@ -8,8 +8,9 @@ export interface OfficialTemplateForm {
 }
 
 /** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`.
- *  The HR group is our own order templates (T-4428: `priv/print_forms/hr_order_bonus.json` and
- *  `hr_order_cancel.json`), so they carry no ministry code: the code names the kind of the order. */
+ *  The two HR order forms (T-4428) are shipped forms like the others: the tenant's own active
+ *  copy of them is what the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`),
+ *  so the screen lists them and the tenant can replace them with its own Word template. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
