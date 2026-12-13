@@ -20,9 +20,11 @@ const ITEM = 'bbbbbbbb-1111-4222-8333-000000000003'
 const UOM = 'bbbbbbbb-1111-4222-8333-000000000004'
 
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+// SR-13 (T-4481): the list is a column view — the process code, the issuer and the assignee of a task are
+// columns of their own now, so the fixture carries them.
 const tasks = [
-  { id: T1, instance_id: I1, token_id: 't1', node_id: 'post', node_name: 'post', status: 'PENDING', assignee_type: 'USER', assignee_ref: ME, definition_name: 'Stock document flow', created_at: ago(7) },
-  { id: T2, instance_id: I2, token_id: 't2', node_id: 'approve', node_name: 'approve', status: 'PENDING', assignee_type: 'ROLE', assignee_ref: 'stock_keeper', definition_name: 'Stock document flow', created_at: ago(190) },
+  { id: T1, instance_id: I1, token_id: 't1', node_id: 'post', node_name: 'post', status: 'PENDING', assignee_type: 'USER', assignee_ref: ME, definition_name: 'Stock document flow', process_code: 'Stock document flow', issuer_name: 'Anna Issuer', assignee_name: 'Marco Admin', created_at: ago(7) },
+  { id: T2, instance_id: I2, token_id: 't2', node_id: 'approve', node_name: 'approve', status: 'PENDING', assignee_type: 'ROLE', assignee_ref: 'stock_keeper', definition_name: 'Stock document flow', process_code: 'Stock document flow', issuer_name: 'Bek Issuer', created_at: ago(190) },
 ]
 const doc = (id: string, number: string) => ({
   id, kind: 'issue', state: 'draft', number, org_unit_id: ORG, location_id: LOC, event_time: ago(200), note: 'Laptops for the new office',
@@ -86,4 +88,9 @@ export const taskInboxScreens: HarnessScreen[] = [
   { name: 'tasks-inbox', routes, render: () => withAuth(<TaskInboxPage />) },
   { name: 'tasks-inbox-approve', routes, initialPath: `/?task=${T2}`, render: () => withAuth(<TaskInboxPage />) },
   { name: 'tasks-inbox-post', routes, initialPath: `/?task=${T1}`, render: () => withAuth(<TaskInboxPage />) },
+  // SR-13 (T-4481): the column view with an order (the arrow of the sorted column) and a status filter.
+  { name: 'tasks-inbox-columns', routes, initialPath: '/?sort=created_at&dir=desc&status=PENDING', render: () => withAuth(<TaskInboxPage />) },
+  // SR-13 (T-4481): the empty list under a status that is not "pending" — the empty state names the status
+  // the user picked (the fixture answers an empty list in the state `empty`).
+  { name: 'tasks-inbox-columns-empty', routes, initialPath: '/?status=COMPLETED', render: () => withAuth(<TaskInboxPage />) },
 ]

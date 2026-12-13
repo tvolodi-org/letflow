@@ -526,3 +526,12 @@ samp {
 .lf-calendar-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .lf-calendar-month { font: var(--type-heading-3); margin: 0; }
 .lf-calendar-legend { margin-top: var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }
+
+/* SR-13 (T-4481): the column view of the task list (created at, status, issuer, assignee, process, instance)
+   has eight columns and has to fit the list pane of the screen at 1440 px, so its cells take a tighter
+   inline padding than the default table. The time of the created at stands under the date (the cell of a
+   date is a narrow column), and the process code wraps at its spaces: the server sends the NAME of the
+   process in `process_code`, and a name that wraps at its spaces is not a broken code. */
+.lf-tasklist.lf-table th, .lf-tasklist.lf-table td { padding-inline: var(--space-2); }
+.lf-tasklist.lf-table .lf-tasklist__time { display: block; }
+.lf-tasklist.lf-table .lf-tasklist__code { white-space: normal; }

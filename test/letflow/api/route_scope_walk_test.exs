@@ -362,12 +362,19 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4407: the change of a card and its change log (H1 B4), declared tenant-wide
                  {"PATCH", "/employees/:id", :tenant_wide},
                  {"GET", "/employees/:id/history", :tenant_wide},
+                 # T-4408: the Company signer with a date range (H1 B5), declared tenant-wide
+                 {"GET", "/signers", :tenant_wide},
+                 {"POST", "/signers", :tenant_wide},
                  # T-4434: the tax-deduction ticks of the card (H3 B5), declared tenant-wide
                  {"PUT", "/employees/:id/deductions", :tenant_wide},
                  # T-4426: Execute and approve (mode one person), tenant-wide
                  {"POST", "/orders/:id/approve", :tenant_wide},
                  # T-4427: cancel by a cancelling order, tenant-wide
                  {"POST", "/orders/:id/cancel", :tenant_wide},
+                 # T-4428: the print of an order, the empty form of a kind and the close, tenant-wide
+                 {"POST", "/orders/:id/print", :tenant_wide},
+                 {"GET", "/orders/print-empty", :tenant_wide},
+                 {"POST", "/orders/:id/close", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

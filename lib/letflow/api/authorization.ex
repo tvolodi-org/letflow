@@ -1638,12 +1638,21 @@ defmodule Letflow.Api.Authorization do
   # T-4425 (HR B2): the draft order routes of module hr are the HR officer's.
   def endpoint_policy_key("GET", "/modules/hr/orders"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders"), do: :HrAccess
+  # T-4428 (HR B5): the print of an order, the empty form of a kind and the mark after the paper
+  # signature are the HR officer's, like the order itself. The LITERAL path of the empty form
+  # stands BEFORE the `:id` clause, so "print-empty" is not read as an order id.
+  def endpoint_policy_key("GET", "/modules/hr/orders/print-empty"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/orders/:id/print"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/orders/:id/close"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/orders/:id"), do: :HrAccess
   def endpoint_policy_key("PATCH", "/modules/hr/orders/:id"), do: :HrAccess
   def endpoint_policy_key("DELETE", "/modules/hr/orders/:id"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/employees/:id/documents"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders/:id/approve"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders/:id/cancel"), do: :HrAccess
+  # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
+  def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage

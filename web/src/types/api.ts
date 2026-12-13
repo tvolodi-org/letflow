@@ -173,6 +173,11 @@ export interface Task {
   /** Only on an `assignee_type: "STARTER"` task (T-3296): the caller started the instance. */
   is_starter?: boolean
   assignee_name?: string | null
+  /** SR-13 (T-4481): the process code (the definition name) of the task's instance. */
+  process_code?: string | null
+  /** SR-13 (T-4481): the person who started the instance the task belongs to. */
+  issuer_id?: string | null
+  issuer_name?: string | null
   form_schema?: Record<string, unknown>
   output_variables?: Record<string, unknown>
   completed_by?: string

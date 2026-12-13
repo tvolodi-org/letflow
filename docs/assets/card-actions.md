@@ -102,7 +102,7 @@ row in `cardPrefill.ts`; Count (another module's document) is an entry with an `
 | C2, C3 commission, change, hand over, write off | `/admin/assets/documents/new?kind=...` | Documents screen "New <kind>" (T-1875) and card Actions menu | T-1875 + this task |
 | C4 change of kind | `.../documents/new?kind=kind_change` | Documents "New change of kind"; card screen button | T-1875 + this task |
 | E2 saved report | `/entities/assets_card/reports` | left menu Reports | T-1874 |
-| C7 groups switch | `/admin/groups` | menu Tenant administration, Groups | already |
+| C7 groups switch | `/admin/groups` | menu Company administration, Groups | already |
 | Back from a document to its card | none | "Back to card" | this task |
 | Opening balances | opening screen | menu | T-1877 |
 | Documents of a card | none | "Documents of this card" block | part 3 (follow-up) |

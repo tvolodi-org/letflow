@@ -49,6 +49,7 @@ import { registerTenantDesignerScreens } from './fixtures/registerTenantDesigner
 import { registerTenantPageScreens } from './fixtures/registerTenantPage'
 import { registerTenantEntryScreens } from './fixtures/registerTenantEntry'
 import { editTenantPageScreens } from './fixtures/editTenantPage'
+import { tenantsFirstAdminScreens } from './fixtures/tenantsFirstAdmin'
 import { layoutBaseScreens } from './fixtures/layoutBase'
 import { officialFormsScreens } from './fixtures/officialForms'
 import { stockSheetZ7Screens } from './fixtures/stockSheetZ7'
@@ -526,5 +527,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrOrdersScreens,
     ...tenantsPageScreens,
     ...moduleInstallScreens,
+    ...tenantsFirstAdminScreens,
   ].map(s => [s.name, s]),
 )

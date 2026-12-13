@@ -26,6 +26,15 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
   (`test/support/file_timeout_marker.ex`), so the script is exercised through the
   contract it really has with the suite.
 
+  T-4517 adds the third bound of the same family: a partition that one of the
+  runner's watchdogs killed is RETRIED once, and the runner says plainly that
+  it killed the partition and how long it ran. The shape it came from is
+  extended CI run 49018001703 (12 Dec 2026, scheduled run of main), Backend
+  shard 6/8: partitions 22 and 23 were killed by this file's stall limit and
+  the shard went red with "only 2/4 partitions reported a Result: line --
+  missing partition(s): 22 23" -- a verdict that reads like a crash and never
+  says that the runner killed the partition.
+
   `TEST_PARALLEL_SCRIPT` overrides the script under test, so the same cases can be
   run against an older revision of it (the red proof of a fix).
   """
@@ -84,6 +93,46 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
           fi
           sleep 600
         fi
+        # T-4501: a marker that is REWRITTEN while the runner reads it. The
+        # suite rewrites the marker on every ExUnit event, so the runner's
+        # reads of `progress`, `file` and `limit` can straddle a rewrite. The
+        # two states here are the ones the CI run of 12 Dec 2026 produced: the
+        # slow test's own entry (a stale clock AND its declared limit) and the
+        # next file's entry (a fresh clock and NO declared limit). A runner
+        # that reads the marker ONCE sees one of them and leaves the healthy
+        # partition alone; a runner that reads it three times can pair the
+        # stale clock of the first with the missing limit of the second and
+        # kill a partition that is doing exactly what it was told to do.
+        #
+        # The flip has to be FAST (the runner's three reads are a few
+        # milliseconds apart, so a slow flip is never straddled) and it must
+        # not lock into a fixed phase against the runner's one-second poll --
+        # with a fixed period the phase can repeat from poll to poll, and then
+        # every poll reads the same pair of states and the case passes against
+        # the unfixed runner every time. The random pause between the flips
+        # breaks that lock; the stale clock is computed ONCE so that the flip
+        # itself costs no extra process.
+        if [ "${STUB_MODE:-pass}" = "flip" ]; then
+          marker="${TEST_PARALLEL_FILE_MARKER_DIR:-}/current-${MIX_TEST_PARTITION:-0}.txt"
+          if [ -n "${TEST_PARALLEL_FILE_MARKER_DIR:-}" ]; then
+            stale=$(($(date +%s) - 300))
+            flip_end=$(($(date +%s) + ${STUB_FLIP_SECS:-25}))
+            if sleep 0.001 2>/dev/null; then frac_sleep=1; else frac_sleep=0; fi
+            while :; do
+              now=$(date +%s)
+              [ "$now" -ge "$flip_end" ] && break
+              printf 'file=%s\nmodule=Letflow.Fixtures.HangingFileTest\nstarted=%s\nprogress=%s\ntests=Letflow.Fixtures.HangingFileTest.test slow but declared\nlimit=360\n' \\
+                "${STUB_STALL_FILE}" "$stale" "$stale" > "$marker.a"
+              mv -f "$marker.a" "$marker"
+              printf 'file=%s\nmodule=Letflow.Fixtures.HangingFileTest\nstarted=%s\nprogress=%s\ntests=Letflow.Fixtures.HangingFileTest.test the next file\n' \\
+                "${STUB_STALL_FILE}" "$now" "$now" > "$marker.b"
+              mv -f "$marker.b" "$marker"
+              if [ "$frac_sleep" = 1 ]; then sleep "0.00$((RANDOM % 3 + 1))"; fi
+            done
+          fi
+          echo "Result: 1 passed"
+          exit 0
+        fi
         if [ "${STUB_MODE:-pass}" = "slow" ]; then
           marker="${TEST_PARALLEL_FILE_MARKER_DIR:-}/current-${MIX_TEST_PARTITION:-0}.txt"
           now=$(date +%s)
@@ -91,6 +140,39 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
             "${STUB_STALL_FILE}" "$((now - 300))" "$((now - 300))" "${STUB_LIMIT_S}" > "$marker"
           sleep 5
         fi
+        # T-4517: the modes that tell the FIRST run of a partition and the
+        # runner's RETRY of a killed partition apart. The counter lives in the
+        # marker directory the runner exports (one file per partition), so it
+        # survives across the two runs of the same partition:
+        #   stall_once     the first run stalls (and is killed), the rerun reports
+        #   stall_always   every run stalls (the rerun is killed too)
+        #   fail_once      the first run stalls, the rerun reports a FAILURE
+        case "${STUB_MODE:-pass}" in
+          stall_once|stall_always|fail_once)
+            # T-4517: the counter lives under TMPDIR, not under the marker
+            # directory: the runner gives the RETRY of a partition a marker
+            # directory of its own, and the counter has to survive that.
+            _stub_count_file="${TMPDIR:-/tmp}/stub-invocations-${MIX_TEST_PARTITION:-0}"
+            _stub_n=$(cat "$_stub_count_file" 2>/dev/null || echo 0)
+            _stub_n=$((_stub_n + 1))
+            printf '%s\\n' "$_stub_n" > "$_stub_count_file"
+            if [ "$_stub_n" -eq 1 ] || [ "${STUB_MODE}" = "stall_always" ]; then
+              marker="${TEST_PARALLEL_FILE_MARKER_DIR:-}/current-${MIX_TEST_PARTITION:-0}.txt"
+              if [ -n "${TEST_PARALLEL_FILE_MARKER_DIR:-}" ]; then
+                now=$(date +%s)
+                printf 'file=%s\\nmodule=Letflow.Fixtures.HangingFileTest\\nstarted=%s\\nprogress=%s\\ntests=Letflow.Fixtures.HangingFileTest.test sleeps forever\\n' \\
+                  "${STUB_STALL_FILE}" "$((now - 300))" "$((now - 300))" > "$marker"
+              fi
+              sleep 600
+            fi
+            if [ "${STUB_MODE}" = "fail_once" ]; then
+              echo "Result: 0 passed"
+              echo "Failed: 1 test"
+              exit 2
+            fi
+            echo "Result: 1 passed"
+            exit 0 ;;
+        esac
         echo "Result: 1 passed"
         exit 0 ;;
       *) exit 0 ;;
@@ -175,7 +257,11 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
         [
           {"STUB_MODE", "stall"},
           {"STUB_STALL_FILE", @hanging_file},
-          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"}
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"},
+          # T-4517: the runner retries a partition it killed (the stub stalls
+          # again on the rerun), so the rerun needs a bound of its own that
+          # keeps the test short.
+          {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "15"}
         ],
         120_000
       )
@@ -191,6 +277,38 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
 
     assert out =~ "has not completed a test",
            "the failure must say the file stalled:\n#{out}"
+  end
+
+  # T-4501: the marker is read ONCE per poll, so the three fields the
+  # per-file stall watchdog uses come from the SAME snapshot. Extended CI run
+  # 48992374096 (12 Dec 2026, scheduled run of main), shard 1/8, partition 1:
+  # the rehearsal file test/letflow/platform_processes/rehearsal3_scenario_proof_test.exs
+  # declares `file_stall_limit_s: 360` and its R3 test took 153.3 s; the
+  # partition was killed at "154s" of stall by the 120 s default, because the
+  # `limit=360` line was read a moment AFTER the file's entry had been
+  # replaced -- the kill's own report, read a millisecond later, already
+  # named the NEXT file. With one read per poll that straddle cannot happen.
+  test "a marker that is rewritten between the runner's reads does not kill a healthy partition",
+       %{
+         tmp_dir: tmp
+       } do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "flip"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "3"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+
+    assert status == 0, "a healthy partition must not be killed:\n#{out}"
+
+    refute out =~ "has not completed a test",
+           "the per-file stall watchdog must not kill a partition whose marker is read as one snapshot:\n#{out}"
   end
 
   test "a partition database that never finishes being created fails the run loudly", %{
@@ -262,13 +380,17 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
   end
 
   test "a declared stall limit that is exceeded still kills, naming that limit", %{tmp_dir: tmp} do
+    # T-4517: the declared limit must be LONGER than the runner's default (the
+    # runner only ever extends it), and it is also the bound the rerun of the
+    # killed partition dies on -- so it is kept small enough to keep the test
+    # quick.
     {status, out} =
       run_script(
         tmp,
         [
           {"STUB_MODE", "slow"},
           {"STUB_STALL_FILE", @hanging_file},
-          {"STUB_LIMIT_S", "100"},
+          {"STUB_LIMIT_S", "5"},
           {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"}
         ],
         120_000
@@ -276,7 +398,7 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
 
     assert status != :timeout, "the script did not return:\n#{out}"
     assert status != 0, out
-    assert out =~ "file_stall_limit_s=100s", out
+    assert out =~ "file_stall_limit_s=5s", out
     assert out =~ @hanging_file, out
   end
 
@@ -305,19 +427,151 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
         [
           {"STUB_MODE", "stall"},
           {"STUB_STALL_FILE", @hanging_file},
-          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"}
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"},
+          {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "15"}
         ],
         120_000
       )
 
     assert status != :timeout and status != 0, out
 
-    [_, summary] = String.split(out, "partition 1 has no Result: line", parts: 2)
+    assert out =~ ~r/ERROR partition 1 was killed by this script's watchdog after \d+s/,
+           "the end of the log must say who killed the partition and when:\n#{out}"
 
-    assert summary =~ "was killed by this script's stall watchdog",
-           "the end of the log must say who killed the partition:\n#{out}"
+    assert out =~ @hanging_file, out
+  end
 
-    assert summary =~ @hanging_file, out
+  # T-4517: a partition killed by one of the runner's watchdogs is retried ONCE,
+  # and the rerun's Result is the partition's verdict.
+  #
+  # Extended CI run 49018001703 (12 Dec 2026, scheduled run of main), Backend
+  # shard 6/8: partitions 22 and 23 were killed by the per-file stall limit
+  # ("test file .../admission_runtime_config_test.exs has not completed a test
+  # for 121s (TEST_PARALLEL_FILE_TIMEOUT_S=120s)") and the shard went red with
+  # "only 2/4 partitions reported a Result: line -- missing partition(s): 22
+  # 23" -- a shape that reads like a crash and never says that the runner
+  # killed the partition.
+  test "a partition killed by the file limit is retried once and the rerun counts", %{
+    tmp_dir: tmp
+  } do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "stall_once"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"},
+          {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "60"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+
+    assert status == 0,
+           "a partition that reports on the rerun must not fail the run:\n#{out}"
+
+    assert out =~ "was killed by this script's watchdog after",
+           "the runner must say that it killed the partition:\n#{out}"
+
+    assert out =~ "re-running it once",
+           "the runner must say that it re-runs the partition:\n#{out}"
+
+    assert out =~ "reported on the rerun",
+           "the runner must say that the rerun reported:\n#{out}"
+
+    assert out =~ "1/1 partitions reported",
+           "the retried partition must count as reported:\n#{out}"
+
+    assert out =~ "(retried once after a watchdog kill:",
+           "the partition's own line must say that its counts are the rerun's:\n#{out}"
+
+    refute out =~ "has no Result: line",
+           "a partition that reported on the rerun has no missing Result: line:\n#{out}"
+  end
+
+  # T-4517: the retry is ONE attempt. A partition that is killed again keeps
+  # the run red, and the summary says so plainly -- with the elapsed seconds,
+  # which the exit code (0: the BEAM's clean shutdown on TERM) does not carry.
+  test "a partition that is killed again stays red and says how long it ran", %{tmp_dir: tmp} do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "stall_always"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"},
+          {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "15"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+
+    assert status != 0, "a partition that is killed twice must fail the run:\n#{out}"
+
+    assert out =~ ~r/ERROR partition 1 was killed by this script's watchdog after \d+s/,
+           "the summary must say that the runner killed the partition and when:\n#{out}"
+
+    assert out =~ "the partition stays red",
+           "the summary must say that the partition did not recover:\n#{out}"
+  end
+
+  # T-4517: the retry does not weaken "a real failure fails the run": a rerun
+  # that reports failures keeps them, and the run stays red.
+  test "a partition whose rerun reports failures still fails the run", %{tmp_dir: tmp} do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "fail_once"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "2"},
+          {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "60"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+
+    assert status != 0, "a partition that fails on the rerun must fail the run:\n#{out}"
+
+    assert out =~ "the rerun reported failures",
+           "the runner must say that the rerun failed:\n#{out}"
+
+    assert out =~ "1 failures",
+           "the rerun's failure must be counted:\n#{out}"
+  end
+
+  # T-4517: a partition whose TIME budget is spent is not retried: a rerun
+  # that starts when the bound is spent cannot finish inside the shard's job
+  # budget either (the extended run's job has 60 minutes and its partition
+  # bound is 50), and it would cost the run the summary that names the kill.
+  test "a partition killed when the time budget is spent is not retried, and the kill is still named",
+       %{tmp_dir: tmp} do
+    {status, out} =
+      run_script(
+        tmp,
+        [
+          {"STUB_MODE", "stall"},
+          {"STUB_STALL_FILE", @hanging_file},
+          {"TEST_PARALLEL_FILE_TIMEOUT_S", "600"},
+          {"TEST_PARALLEL_PARTITION_TIMEOUT_S", "2"}
+        ],
+        120_000
+      )
+
+    assert status != :timeout, "the script did not return:\n#{out}"
+    assert status != 0, "a partition that hit the wall-clock bound must fail the run:\n#{out}"
+
+    assert out =~ "the partition's time budget",
+           "the runner must say that the partition is not retried:\n#{out}"
+
+    refute out =~ "re-running it once",
+           "a partition whose budget is spent must not be retried:\n#{out}"
+
+    assert out =~ ~r/ERROR partition 1 was killed by this script's watchdog after \d+s/,
+           "the summary must still name the kill:\n#{out}"
   end
 
   test "a healthy run is untouched by the file limit", %{tmp_dir: tmp} do
@@ -330,5 +584,8 @@ defmodule Letflow.Scripts.TestParallelFileTimeoutTest do
 
     assert status == 0, out
     refute out =~ "TEST_PARALLEL_FILE_TIMEOUT_S", out
+
+    refute out =~ "re-running it once",
+           "a partition that was not killed must not be retried:\n#{out}"
   end
 end

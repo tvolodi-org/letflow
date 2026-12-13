@@ -19,7 +19,7 @@ export interface NavCatalog {
 
 export const navMessages: Record<UiLocale, NavCatalog> = {
   en: {
-    groups: { work: 'Work', tenantAdmin: 'Tenant administration', platform: 'Platform' },
+    groups: { work: 'Work', tenantAdmin: 'Company administration', platform: 'Platform' },
     signOut: 'Sign out',
     mainNav: 'Main',
     sidebar: 'Sidebar',

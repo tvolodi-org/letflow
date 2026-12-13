@@ -1,7 +1,11 @@
 /** TaskInboxPage — T-1380 / GATE B R3. "My Tasks": the tasks a user has claimed or can claim, in a ListDetail (list on
  *  the left, the task and its document on the right). The default view shows own tasks and the open ones (role, group or
- *  unassigned) — the server decides who may claim. Row data-testids are kept for the e2e suites (f4-task-inbox, a11y-gate). */
-import { ChevronDown, Search } from 'lucide-react'
+ *  unassigned) — the server decides who may claim. Row data-testids are kept for the e2e suites (f4-task-inbox, a11y-gate).
+ *
+ *  SR-13 (T-4481): the narrowing (me / group / all, the status) and the order (a column header) live in the URL and go
+ *  to the server, which owns the list (T-4480). The screen shows what the server answered — it no longer narrows the
+ *  page it has loaded. */
+import { Search } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTaskInbox } from '@/hooks/useTasks'
@@ -14,6 +18,7 @@ import { P, useAccess } from '@/auth/access'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
+import { Select } from '@/components/ui/Select'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -21,11 +26,17 @@ import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { TaskDetail } from './TaskDetail'
 import { TaskList } from './TaskList'
-import { actionKind, counts, matchesFilter, type FilterType } from './taskInboxModel'
+import {
+  actionKind,
+  counts,
+  parseSort,
+  parseStatusFilter,
+  sortParams,
+  type FilterType,
+  type SortKey,
+} from './taskInboxModel'
 import { TASK_MESSAGES } from './taskMessages'
 import { useTaskContexts } from './useTaskDocument'
-
-type SortOrder = 'created' | '-created'
 
 export default function TaskInboxPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -36,20 +47,30 @@ export default function TaskInboxPage() {
   const access = useAccess()
   const canAssign = access.can(P.TasksAssign)
 
-  const requested = (searchParams.get('filter') ?? 'me') as FilterType
-  const filter: FilterType = requested === 'all' && !canAssign ? 'me' : requested
-  const sort = (searchParams.get('sort') ?? '-created') as SortOrder
+  // SR-13 (T-4481): the state of the list is in the URL; the server narrows and orders (T-4480).
+  const requested = searchParams.get('filter')
+  const filter: FilterType =
+    requested === 'all' && !canAssign ? 'me' : requested === 'group' || requested === 'all' ? requested : 'me'
+  const status = parseStatusFilter(searchParams.get('status'))
+  const sort = parseSort(searchParams.get('sort'), searchParams.get('dir'))
   const search = searchParams.get('search') ?? ''
 
-  const { data: inboxData, isLoading, isError, error, refetch } = useTaskInbox()
+  const { data: inboxData, isLoading, isError, error, refetch } = useTaskInbox({
+    filter,
+    status: status || undefined,
+    ...sortParams(sort),
+  })
+  // The counts of the filter buttons are counted over the whole list, not over the view the screen shows: they
+  // are read with `filter=all`, so they keep the meaning they had before the server took the narrowing over. The
+  // status filter narrows them too - the counts are the counts inside the status the user picked.
+  const { data: countsData } = useTaskInbox({ filter: 'all', status: status || undefined }, { poll: false })
   const userId = access.userId
   const items = inboxData?.items
 
-  const filterCounts = useMemo(() => counts(items ?? [], userId), [items, userId])
-  const byFilter = useMemo(() => (items ?? []).filter((t) => matchesFilter(t, filter, userId)), [items, filter, userId])
+  const filterCounts = useMemo(() => counts(countsData?.items ?? [], userId), [countsData, userId])
 
-  const subjectOf = useTaskSubjects(byFilter.map((t) => t.instance_id))
-  const contextOf = useTaskContexts(byFilter.map((t) => t.instance_id))
+  const subjectOf = useTaskSubjects(items?.map((t) => t.instance_id) ?? [])
+  const contextOf = useTaskContexts(items?.map((t) => t.instance_id) ?? [])
   const labelPages = (() => {
     const org: string[] = []
     const loc: string[] = []
@@ -57,7 +78,7 @@ export default function TaskInboxPage() {
     const uom: string[] = []
     const card: string[] = []
     const emp: string[] = []
-    for (const t of byFilter) {
+    for (const t of items ?? []) {
       const d = contextOf(t.instance_id)?.doc
       if (!d) continue
       for (const o of [d.orgUnitId, d.toOrgUnitId]) if (o) org.push(o)
@@ -74,31 +95,51 @@ export default function TaskInboxPage() {
   })()
   const label = useReferenceLabels(labelPages)
 
+  // SR-13 (T-4481): the list is what the server answered (it narrowed and ordered it); only the free-text search
+  // stays on the client, over the page it has loaded.
   const tasks = useMemo(() => {
-    let results = byFilter
-    if (search) {
-      const q = search.toLowerCase()
-      results = results.filter((t) => {
-        const kind = actionKind(t)
-        const word = kind === 'other' ? '' : m.actions[kind]
-        return `${t.node_name} ${word} ${subjectOf(t.instance_id)}`.toLowerCase().includes(q)
-      })
-    }
-    const dir = sort === '-created' ? -1 : 1
-    return [...results].sort((a, b) => dir * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()))
-  }, [byFilter, search, sort, m, subjectOf])
+    if (!search) return items ?? []
+    const q = search.toLowerCase()
+    return (items ?? []).filter((t) => {
+      const kind = actionKind(t)
+      const word = kind === 'other' ? '' : m.actions[kind]
+      return `${t.node_name} ${word} ${subjectOf(t.instance_id)}`.toLowerCase().includes(q)
+    })
+  }, [items, search, m, subjectOf])
 
-  const setParam = (key: string, value: string) => {
+  const setParam = (key: string, value: string, replace = false) => {
     const params = new URLSearchParams(searchParams)
     if (value) params.set(key, value)
     else params.delete(key)
-    setSearchParams(params)
+    setSearchParams(params, { replace })
   }
+  const onSort = useCallback(
+    (key: SortKey, direction: 'asc' | 'desc') => {
+      // The direction is the one the click applies (the shared table owns that rule); the page writes it
+      // into the URL, where the server reads it from.
+      const params = new URLSearchParams(searchParams)
+      params.set('sort', key)
+      params.set('dir', direction)
+      setSearchParams(params, { replace: true })
+    },
+    [searchParams, setSearchParams],
+  )
   const close = useCallback(() => setSelectedTaskId(null), [])
   const now = useMemo(() => Date.now(), [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const filters: FilterType[] = canAssign ? ['me', 'group', 'all'] : ['me', 'group']
   const filterLabel = { me: m.filterMe, group: m.filterGroup, all: m.filterAll }
+
+  // SR-13 (T-4481): an empty list names the status the user picked: an empty list of completed tasks is
+  // not "no pending tasks".
+  const emptyTitle =
+    status === 'PENDING'
+      ? m.emptyTitlePending
+      : status === 'COMPLETED'
+        ? m.emptyTitleCompleted
+        : status === 'CANCELLED'
+          ? m.emptyTitleCancelled
+          : m.emptyTitle
 
   const tools = (
     <>
@@ -126,12 +167,19 @@ export default function TaskInboxPage() {
             onChange={(e) => setParam('search', e.target.value)}
           />
         </Field>
-        <Field label={m.newest} hideLabel trailing={<ChevronDown className="lf-icon lf-control__chev" aria-hidden="true" />}>
-          <select data-testid="task-sort-control" aria-label={m.newest} value={sort} onChange={(e) => setParam('sort', e.target.value)}>
-            <option value="-created">{m.newest}</option>
-            <option value="created">{m.oldest}</option>
-          </select>
-        </Field>
+        <Select
+          data-testid="task-status-filter"
+          label={m.statusFilter}
+          hideLabel
+          value={status}
+          onChange={(value) => setParam('status', value, true)}
+          options={[
+            { value: '', label: m.statusAll },
+            { value: 'PENDING', label: m.statusPending },
+            { value: 'COMPLETED', label: m.statusCompleted },
+            { value: 'CANCELLED', label: m.statusCancelled },
+          ]}
+        />
       </div>
     </>
   )
@@ -143,16 +191,27 @@ export default function TaskInboxPage() {
       <ListDetail
         screen="tasks.inbox"
         listLabel={m.listPane}
+        // SR-13 (T-4481): the column view needs the room for its eight columns; the divider is still the user's.
+        listDefault={70}
         tools={tools}
         list={
           <QueryStateBoundary
             state={state}
             onRetry={() => { void refetch() }}
             rateLimitRetryAfter={isError && classifyError(error) === 'rate-limit' ? getRetryAfterSeconds(error) : undefined}
-            columns={[{ widthPercent: 40 }, { widthPercent: 30 }, { widthPercent: 30 }]}
+            columns={[
+              { widthPercent: 14 },
+              { widthPercent: 26 },
+              { widthPercent: 12 },
+              { widthPercent: 8 },
+              { widthPercent: 12 },
+              { widthPercent: 12 },
+              { widthPercent: 8 },
+              { widthPercent: 8 },
+            ]}
           >
             {tasks.length === 0 ? (
-              <EmptyState title={m.emptyTitle} text={m.emptyText} data-testid="task-inbox-empty" />
+              <EmptyState title={emptyTitle} text={m.emptyText} data-testid="task-inbox-empty" />
             ) : (
               <TaskList
                 tasks={tasks}
@@ -167,6 +226,8 @@ export default function TaskInboxPage() {
                 contextOf={contextOf}
                 label={label}
                 assigneeText={(t) => (t.is_starter ? refMsg.you : t.assignee_name || actorLabel(t.assignee_ref, userId, refMsg))}
+                sort={sort}
+                onSort={onSort}
               />
             )}
           </QueryStateBoundary>

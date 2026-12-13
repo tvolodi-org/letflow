@@ -68,6 +68,7 @@ export function useTenantScopedQueryKeys() {
       list: queryKeys.tasks.list.bind(null, tenantId),
       detail: queryKeys.tasks.detail.bind(null, tenantId),
       inbox: () => queryKeys.tasks.inbox(tenantId),
+      inboxFiltered: queryKeys.tasks.inboxFiltered.bind(null, tenantId),
     },
     admin: {
       // Tenant-scoped
