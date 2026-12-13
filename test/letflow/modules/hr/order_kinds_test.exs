@@ -1,8 +1,38 @@
 defmodule Letflow.Modules.Hr.OrderKindsTest do
-  @moduledoc "T-4424 (HR slice H2, B1): the kind registry and the three series."
+  @moduledoc """
+  T-4424 (HR slice H2, B1) and T-4428 (HR slice H2, B5): the kind registry, the three
+  series and the KZ default print forms of the kinds.
+
+  The kk wording of the two forms is our own text, not the Ministry's (A-25: the officer approves
+  our wording later), so it carries the status `machine_draft` and the kk output carries the draft
+  notice of the catalog.
+  """
   use ExUnit.Case, async: true
 
+  alias Letflow.CountryPack
+  alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.FormTemplate.Fields
   alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.Hr.OrderPrint
+
+  @forms ["hr_order_bonus", "hr_order_cancel"]
+
+  defp labels({:ok, layout}) do
+    for b <- layout["blocks"],
+        k <-
+          [b["label"], b["stamp"]] ++
+            Enum.flat_map(b["columns"] || [], &[&1["label"], &1["group"]]) ++
+            Enum.flat_map(b["cells"] || [], &[&1["label"]]) ++
+            [get_in(b, ["totals", "label"])],
+        k != nil,
+        do: k
+  end
+
+  defp docx_xml(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
+    xml
+  end
 
   test "K-1: H2 ships exactly cancellation and bonus" do
     assert OrderKinds.kinds() == ["bonus", "cancellation"]
@@ -31,5 +61,91 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     assert OrderKinds.register_type("ls") == {:ok, "hr_order_reg_ls"}
     assert OrderKinds.register_type("x") == :error
     assert OrderKinds.definition_key("p") == "hr.order.p"
+  end
+
+  test "P-1: both layouts validate against the catalog and every label has ru and kk" do
+    cat = FormPrint.catalog()
+
+    for form <- @forms do
+      assert form in FormPrint.forms()
+      {:ok, layout} = FormPrint.layout(form)
+      assert FormPrint.validate_layout(layout, cat) == :ok, form
+
+      for key <- labels({:ok, layout}) do
+        assert %{"ru" => ru, "kk" => kk} = cat[key], key
+        assert ru != "" and kk != ""
+      end
+    end
+  end
+
+  test "P-2: the kk wording of our own templates is a machine draft" do
+    cat = FormPrint.catalog()
+
+    for form <- @forms do
+      {:ok, layout} = FormPrint.layout(form)
+
+      for key <- labels({:ok, layout}) do
+        assert cat[key]["kk_status"] == "machine_draft", "#{form} #{key}"
+      end
+    end
+  end
+
+  test "P-3: the kk output carries the draft notice, the ru output does not" do
+    notice = FormPrint.catalog()["draft_notice"]
+
+    for form <- @forms do
+      {:ok, kk} = FormPrint.build(form, %{}, "kk", :docx)
+      assert docx_xml(kk) =~ notice["kk"], form
+      {:ok, ru} = FormPrint.build(form, %{}, "ru", :docx)
+      refute docx_xml(ru) =~ notice["kk"], form
+    end
+  end
+
+  test "P-4: both forms are the KZ defaults, so a tenant may copy them" do
+    for form <- @forms do
+      assert form in CountryPack.print_forms("KZ")
+    end
+  end
+
+  test "P-5: the kind registry names the print form of every kind" do
+    assert OrderKinds.print_form("bonus") == {:ok, "hr_order_bonus"}
+    assert OrderKinds.print_form("cancellation") == {:ok, "hr_order_cancel"}
+    assert OrderKinds.print_form("hiring") == {:error, :unknown_order_kind}
+    assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
+  end
+
+  test "P-6: the empty form carries no value at all" do
+    assert OrderPrint.empty_data("bonus") == {:ok, "hr_order_bonus", %{}}
+    assert OrderPrint.empty_data("cancellation") == {:ok, "hr_order_cancel", %{}}
+    assert OrderPrint.empty_data("nope") == {:error, :unknown_order_kind}
+
+    for form <- @forms do
+      {:ok, bin} = FormPrint.build(form, %{}, "ru", :pdf)
+      assert byte_size(bin) > 0
+    end
+  end
+
+  test "P-7: the order fields and the signer are in the field picker of the form" do
+    {:ok, %{groups: groups}} = Fields.catalog("hr_order_bonus")
+    names = for g <- groups, e <- g.entries, do: e.name
+
+    for name <- [
+          "number",
+          "order_date",
+          "basis",
+          "reason",
+          "lines.employee",
+          "lines.amount",
+          "sig.signer.name",
+          "sig.signer.position"
+        ] do
+      assert name in names, name
+    end
+
+    {:ok, %{groups: groups}} = Fields.catalog("hr_order_cancel")
+    names = for g <- groups, e <- g.entries, do: e.name
+    assert "cancels_number" in names
+    assert "cancels_date" in names
+    assert "employees" in names
   end
 end

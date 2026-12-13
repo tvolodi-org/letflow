@@ -431,6 +431,24 @@ defmodule Letflow.NumberSequences do
     )
   end
 
+  @doc """
+  The plain counter value one record was given, or nil when it has none: the number an official
+  form prints (`3`), without the prefix, the period and the series letters the system label
+  `number_for/3` answers (`HR-2026-03-К`). The caller pads it and adds the letters of its series
+  (the `suffix` of the definition), as the printed orders of the HR module do (T-4428).
+  """
+  @spec number_value(String.t(), String.t(), schema_prefix :: String.t()) :: pos_integer() | nil
+  def number_value(entity_type, record_id, schema_prefix)
+      when is_binary(entity_type) and is_binary(record_id) and is_binary(schema_prefix) do
+    Repo.one(
+      from(n in Number,
+        where: n.entity_type == ^entity_type and n.record_id == type(^record_id, Ecto.UUID),
+        select: n.number
+      ),
+      prefix: schema_prefix
+    )
+  end
+
   @doc "The formatted numbers of several records of one type, keyed by record id."
   @spec numbers_for(String.t(), [String.t()], schema_prefix :: String.t()) :: %{
           String.t() => String.t()

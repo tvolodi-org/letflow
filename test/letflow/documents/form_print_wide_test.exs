@@ -36,7 +36,12 @@ defmodule Letflow.Documents.FormPrintWideTest do
   end
 
   describe "E1 layouts" do
-    test "every shipped layout validates, every kk entry is official" do
+    # The Ministry forms carry the official kk wording of their annex. The two HR order forms are
+    # our own templates (T-4428, A-25: the officer approves our wording later), so their kk text
+    # is a machine draft and the kk output carries the draft notice of the catalog.
+    @our_forms ~w(hr_order_bonus hr_order_cancel)
+
+    test "every shipped layout validates, every kk entry is official or our own draft" do
       cat = FormPrint.catalog()
 
       assert Enum.sort(FormPrint.forms()) == [
@@ -44,6 +49,8 @@ defmodule Letflow.Documents.FormPrintWideTest do
                "da2",
                "da3",
                "da4",
+               "hr_order_bonus",
+               "hr_order_cancel",
                "inv10",
                "inv18",
                "inv8",
@@ -64,11 +71,14 @@ defmodule Letflow.Documents.FormPrintWideTest do
               k <-
                 [b["label"], b["stamp"]] ++
                   Enum.flat_map(b["columns"] || [], &[&1["label"], &1["group"]]) ++
+                  Enum.flat_map(b["cells"] || [], &[&1["label"]]) ++
                   [get_in(b, ["totals", "label"])],
               k != nil,
               do: k
 
-        for k <- keys, do: assert(%{"kk_status" => "official"} = cat[k], k)
+        expected = if form in @our_forms, do: "machine_draft", else: "official"
+
+        for k <- keys, do: assert(%{"kk_status" => ^expected} = cat[k], "#{form} #{k}")
       end
     end
 
