@@ -371,6 +371,13 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/orders/:id/approve", :tenant_wide},
                  # T-4427: cancel by a cancelling order, tenant-wide
                  {"POST", "/orders/:id/cancel", :tenant_wide},
+                 # T-4413: the month sheet routes (H6-2), declared tenant-wide
+                 {"GET", "/timesheets/:year/:month", :tenant_wide},
+                 {"POST", "/timesheets/:year/:month/corrections", :tenant_wide},
+                 {"DELETE", "/timesheets/:year/:month/corrections/:id", :tenant_wide},
+                 {"POST", "/timesheets/:year/:month/close", :tenant_wide},
+                 {"POST", "/timesheets/:year/:month/reopen", :tenant_wide},
+                 {"GET", "/timesheets/:year/:month/history", :tenant_wide},
                  # T-4428: the print of an order, the empty form of a kind and the close, tenant-wide
                  {"POST", "/orders/:id/print", :tenant_wide},
                  {"GET", "/orders/print-empty", :tenant_wide},
