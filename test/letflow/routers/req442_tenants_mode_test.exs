@@ -1,8 +1,9 @@
 defmodule Letflow.Routers.Req442TenantsModeTest do
   @moduledoc """
   REQ-442 AC2 (write authorisation, audit, null reset, failure modes) and the
-  platform-admin half of AC3 (the eight-key tenant shape (seven plus REQ-469's tenant_type) on every route that uses
-  `tenant_map/1`). See `test/specs/REQ-442.md` for the criterion -> test map.
+  platform-admin half of AC3 (the tenant shape on every route that uses `tenant_map/1`:
+  the nine keys of that allowlist, plus the administrator address on the platform-admin
+  detail read alone, T-4484). See `test/specs/REQ-442.md` for the criterion -> test map.
 
   Dispatch is direct `Letflow.Routers.Tenants.call/2` with `conn.assigns.auth_context`
   set by hand, exactly as `test/letflow/routers/tenants_test.exs` does, so the
@@ -35,17 +36,24 @@ defmodule Letflow.Routers.Req442TenantsModeTest do
   @opts Letflow.Routers.Tenants.init([])
   @audit_opts Letflow.Routers.Audit.init([])
   @modes ["uniform_plus_email", "redirect_single"]
-  @seven_keys Enum.sort([
-                "id",
-                "slug",
-                "display_name",
-                "status",
-                "idp_realm_id",
-                "login_disclosure_mode",
-                "tenant_type",
-                "inserted_at",
-                "updated_at"
-              ])
+  # The allowlist of `tenant_map/1` (lib/letflow/routers/tenants.ex): exactly nine keys.
+  @tenant_map_keys Enum.sort([
+                     "id",
+                     "slug",
+                     "display_name",
+                     "status",
+                     "idp_realm_id",
+                     "login_disclosure_mode",
+                     "tenant_type",
+                     "inserted_at",
+                     "updated_at"
+                   ])
+
+  # T-4484: the platform-admin DETAIL read (GET /tenants/:slug) carries the address of the
+  # tenant's first administrator as well, so the confirm step of the row action can name it.
+  # The list answer does not carry it (one read per row); the other four routes answer with
+  # the nine keys of `tenant_map/1` alone.
+  @detail_read_keys Enum.sort(@tenant_map_keys ++ ["admin_email"])
 
   defp build_conn(method, path, roles, body, user_id) do
     conn = conn(method, path)
@@ -140,7 +148,7 @@ defmodule Letflow.Routers.Req442TenantsModeTest do
         assert resp.status == 200
         body = Jason.decode!(resp.resp_body)
         assert body["login_disclosure_mode"] == mode
-        assert Map.keys(body) |> Enum.sort() == @seven_keys
+        assert Map.keys(body) |> Enum.sort() == @tenant_map_keys
         assert stored_mode(t.tenant_id) == mode
 
         # ISS-1032: the TENANT chain entry has a NIL actor and a constant actor class; the operator's
@@ -704,10 +712,10 @@ defmodule Letflow.Routers.Req442TenantsModeTest do
     end
   end
 
-  # ── Nine-key shape on every tenant_map/1 route ──────────────────────────
+  # ── The shape of every tenant_map/1 route ───────────────────────────────
 
-  describe "AC3 (platform-admin half): the tenant shape has exactly nine keys on every route" do
-    test "get, list, patch, deactivate and reactivate carry the key (value or null) alongside the six existing keys" do
+  describe "AC3 (platform-admin half): the tenant shape on every tenant_map/1 route" do
+    test "get, list, patch, deactivate and reactivate carry the key (value or null) among the nine keys" do
       t = TenantFixture.provisioned_tenant!(slug_prefix: "req442-shape")
       set_mode!(t.tenant_id, "uniform_plus_email")
       slug = t.tenant.slug
@@ -715,31 +723,31 @@ defmodule Letflow.Routers.Req442TenantsModeTest do
 
       get = build_conn(:get, "/#{slug}", ["PLATFORM_ADMIN"], nil, actor) |> dispatch()
       assert get.status == 200
-      assert Map.keys(Jason.decode!(get.resp_body)) |> Enum.sort() == @seven_keys
+      assert Map.keys(Jason.decode!(get.resp_body)) |> Enum.sort() == @detail_read_keys
       assert Jason.decode!(get.resp_body)["login_disclosure_mode"] == "uniform_plus_email"
 
       list = build_conn(:get, "/?search=#{slug}", ["PLATFORM_ADMIN"], nil, actor) |> dispatch()
       assert list.status == 200
       item = Enum.find(Jason.decode!(list.resp_body)["items"], &(&1["slug"] == slug))
-      assert Map.keys(item) |> Enum.sort() == @seven_keys
+      assert Map.keys(item) |> Enum.sort() == @tenant_map_keys
       assert item["login_disclosure_mode"] == "uniform_plus_email"
 
       patch = admin_patch(slug, %{"display_name" => "Shape 442"}, actor)
       assert patch.status == 200
-      assert Map.keys(Jason.decode!(patch.resp_body)) |> Enum.sort() == @seven_keys
+      assert Map.keys(Jason.decode!(patch.resp_body)) |> Enum.sort() == @tenant_map_keys
 
       deactivate =
         build_conn(:post, "/#{slug}/deactivate", ["PLATFORM_ADMIN"], nil, actor) |> dispatch()
 
       assert deactivate.status == 200
-      assert Map.keys(Jason.decode!(deactivate.resp_body)) |> Enum.sort() == @seven_keys
+      assert Map.keys(Jason.decode!(deactivate.resp_body)) |> Enum.sort() == @tenant_map_keys
       assert Jason.decode!(deactivate.resp_body)["login_disclosure_mode"] == "uniform_plus_email"
 
       reactivate =
         build_conn(:post, "/#{slug}/reactivate", ["PLATFORM_ADMIN"], nil, actor) |> dispatch()
 
       assert reactivate.status == 200
-      assert Map.keys(Jason.decode!(reactivate.resp_body)) |> Enum.sort() == @seven_keys
+      assert Map.keys(Jason.decode!(reactivate.resp_body)) |> Enum.sort() == @tenant_map_keys
     end
 
     test "an unset tenant renders the key as JSON null (present, not omitted) on get" do
