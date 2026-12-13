@@ -1,5 +1,7 @@
 /** officialFormsMessages — T-1983. Message catalog of the Official forms admin screen, en/ru/kk.
  *  The form codes and names follow priv/print_forms/messages.json (`<form>.form_code`, `<form>.title`).
+ *  The two HR order templates have no `<form>.form_code` (they are the platform's own templates, not national
+ *  forms: design A-25), so they carry the platform code `HR-BONUS` / `HR-CANCEL` and the title of the template.
  *  The ru/kk wording of the screen text is a machine draft: a native speaker checks it (same note as navMessages.ts). */
 export const OFFICIAL_FORMS_UI_LOCALES = ['en', 'ru', 'kk'] as const
 export type OfficialFormsUiLocale = (typeof OFFICIAL_FORMS_UI_LOCALES)[number]
@@ -25,6 +27,7 @@ const UI: Record<string, Triple> = {
   'officialForms.col.state': ['Template', 'Шаблон', 'Үлгі'],
   'officialForms.module.assets': ['Assets', 'Активы', 'Активтер'],
   'officialForms.module.stock': ['Stock', 'Запасы', 'Қорлар'],
+  'officialForms.module.hr': ['HR', 'HR', 'HR'],
   'officialForms.loading': ['Loading official forms', 'Загрузка официальных форм', 'Ресми нысандар жүктелуде'],
   'officialForms.retry': ['Try again', 'Повторить', 'Қайталау'],
   'officialForms.pick': ['Pick a form to see its templates.', 'Выберите форму, чтобы увидеть её шаблоны.', 'Үлгілерін көру үшін нысанды таңдаңыз.'],
@@ -59,6 +62,18 @@ const UI: Record<string, Triple> = {
   'officialForms.form.z6.name': ['Stock write-off act', 'Акт списания запасов', 'Қорларды есептен шығару актісі'],
   'officialForms.form.z7.code': ['Z-7', 'З-7', 'Қ-7'],
   'officialForms.form.z7.name': ['Stock balance sheet', 'Ведомость учета остатков запасов на складе', 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі'],
+  'officialForms.form.hr_order_bonus.code': ['HR-BONUS', 'HR-BONUS', 'HR-BONUS'],
+  'officialForms.form.hr_order_bonus.name': [
+    'Bonus order for employees',
+    'Приказ о премировании работников',
+    'Жұмысшыларды мадақтау туралы бұйрық',
+  ],
+  'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
+  'officialForms.form.hr_order_cancel.name': [
+    'Order cancelling an order',
+    'Приказ об отмене приказа',
+    'Бұйрықты күшіне қолданбау туралы бұйрық',
+  ],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
