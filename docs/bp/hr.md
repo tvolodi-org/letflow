@@ -487,7 +487,7 @@ On the employee card tab Documents the Chief HR Officer sees the orders that nam
 
 ## BP-HR-72 -- The director reads and prints the HR orders waiting for signature
 
-The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). The three routes and the permission HrOrdersSignRead are built (task H7-2, lib/letflow/modules/hr/signature_orders.ex); the screen comes with H7-5. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -495,8 +495,8 @@ The director reads the orders in states approved and printed, one order with the
 
 **Steps.**
 
-1. **Director**: screen `nav: Orders for signature`, call `GET /api/v1/modules/hr/orders-for-signature (planned)`, `GET .../orders-for-signature/:id (planned)`, `POST .../orders-for-signature/:id/print (planned)`, function `active_for_print/3`, `print log line`
-   Result: planned: the director has read and printed; the order state is unchanged
+1. **Director**: screen `nav: Orders for signature`, call `GET /api/v1/modules/hr/orders-for-signature`, `GET /api/v1/modules/hr/orders-for-signature/:id`, `POST /api/v1/modules/hr/orders-for-signature/:id/print`, function `active_for_print/3`, `print log line`
+   Result: the director has read and printed; the order state is unchanged
 
 **Refusals.**
 

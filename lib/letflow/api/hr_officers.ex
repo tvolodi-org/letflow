@@ -29,6 +29,7 @@ defmodule Letflow.Api.HrOfficers do
 
   @module_id "hr"
   @key "hr_officers"
+  @signers_key "hr_order_signers"
   @max_officers 200
   @max_reason_bytes 500
 
@@ -39,6 +40,51 @@ defmodule Letflow.Api.HrOfficers do
   end
 
   def grants_for(_user_id, _prefix), do: []
+
+  @doc """
+  H7-2 (design `docs/bp/hr/h7-bonus-director-open-processes.md` D2): the permissions a user holds
+  for the director's read of orders: `[:HrOrdersSignRead]` for a user named in the second list
+  `hr_order_signers` of the same tenant row, and for an officer of `hr_officers` (the Chief HR
+  Officer sees everything in HR); else `[]`. The tenant administrator is on neither list by being
+  one.
+  """
+  @spec signer_grants_for(String.t() | term(), String.t() | term()) :: [atom()]
+  def signer_grants_for(user_id, prefix) when is_binary(user_id) and is_binary(prefix) do
+    case fetch_settings(prefix) do
+      nil ->
+        []
+
+      settings ->
+        if user_id in from_settings(settings, @signers_key) or
+             user_id in from_settings(settings, @key),
+           do: [:HrOrdersSignRead],
+           else: []
+    end
+  end
+
+  def signer_grants_for(_user_id, _prefix), do: []
+
+  @doc "The stored list of order signer (director) user ids of `prefix`; `[]` on any doubt."
+  @spec signers(String.t()) :: [String.t()]
+  def signers(prefix) when is_binary(prefix) do
+    case fetch_settings(prefix) do
+      nil -> []
+      settings -> from_settings(settings, @signers_key)
+    end
+  end
+
+  def signers(_other), do: []
+
+  defp fetch_settings(prefix) do
+    case fetch_row(prefix) do
+      %TenantModule{settings: settings} -> settings
+      _ -> nil
+    end
+  rescue
+    error ->
+      Logger.error("hr_officers_load_failed kind=#{inspect(error.__struct__)}")
+      nil
+  end
 
   @doc "The stored list of officer user ids of the tenant schema `prefix`; `[]` on any doubt."
   @spec list(String.t()) :: [String.t()]
@@ -57,11 +103,20 @@ defmodule Letflow.Api.HrOfficers do
 
   @doc "The officer list of a settings map; anything that is not a list of strings reads as `[]`."
   @spec from_settings(term()) :: [String.t()]
-  def from_settings(%{@key => ids}) when is_list(ids) do
-    if Enum.all?(ids, &is_binary/1), do: Enum.uniq(ids), else: []
+  def from_settings(settings), do: from_settings(settings, @key)
+
+  @doc false
+  def from_settings(settings, key) when is_map(settings) do
+    case Map.get(settings, key) do
+      ids when is_list(ids) ->
+        if Enum.all?(ids, &is_binary/1), do: Enum.uniq(ids), else: []
+
+      _ ->
+        []
+    end
   end
 
-  def from_settings(_), do: []
+  def from_settings(_settings, _key), do: []
 
   @doc """
   Replaces the list with `ids` (uuids of users of the tenant), keeping every other settings key,
@@ -74,11 +129,26 @@ defmodule Letflow.Api.HrOfficers do
   def put(prefix, ids, reason, actor) when is_binary(prefix) do
     with {:ok, reason} <- check_reason(reason),
          {:ok, ids} <- normalise(ids) do
-      do_put(prefix, ids, reason, actor)
+      do_put(prefix, ids, reason, actor, @key, "hr.officers_changed")
     end
   end
 
   def put(_prefix, _ids, _reason, _actor), do: {:error, :invalid_officers}
+
+  @doc """
+  H7-2: replaces the list of the director's order signers (`hr_order_signers`, the holders of
+  `:HrOrdersSignRead`) with the same rules and the same audit line as `put/4` (action
+  `hr.order_signers_changed`). The officer list is not touched.
+  """
+  @spec put_signers(String.t(), term(), term(), map()) :: {:ok, [String.t()]} | {:error, term()}
+  def put_signers(prefix, ids, reason, actor) when is_binary(prefix) do
+    with {:ok, reason} <- check_reason(reason),
+         {:ok, ids} <- normalise(ids) do
+      do_put(prefix, ids, reason, actor, @signers_key, "hr.order_signers_changed")
+    end
+  end
+
+  def put_signers(_prefix, _ids, _reason, _actor), do: {:error, :invalid_officers}
 
   defp check_reason(reason) when is_binary(reason) do
     trimmed = String.trim(reason)
@@ -105,7 +175,7 @@ defmodule Letflow.Api.HrOfficers do
 
   defp normalise(_other), do: {:error, :invalid_officers}
 
-  defp do_put(prefix, ids, reason, actor) do
+  defp do_put(prefix, ids, reason, actor, key, action) do
     Repo.transaction(fn ->
       row =
         case Repo.one(
@@ -119,7 +189,7 @@ defmodule Letflow.Api.HrOfficers do
           row -> row
         end
 
-      before = from_settings(row.settings)
+      before = from_settings(row.settings, key)
 
       Enum.each(ids -- before, fn id ->
         case Identity.get_user(id, prefix: prefix) do
@@ -132,7 +202,7 @@ defmodule Letflow.Api.HrOfficers do
       # settings form would otherwise expose the list); the key is written by this context only.
       case row
            |> TenantModule.settings_changeset(%{
-             settings: Map.put(row.settings || %{}, @key, ids)
+             settings: Map.put(row.settings || %{}, key, ids)
            })
            |> Repo.update(prefix: prefix) do
         {:ok, _} -> :ok
@@ -141,7 +211,7 @@ defmodule Letflow.Api.HrOfficers do
 
       attrs = %{
         actor_id: actor.user_id,
-        action: "hr.officers_changed",
+        action: action,
         resource_type: "hr_officers",
         resource_id: @module_id,
         before_state: %{"officers" => before},
