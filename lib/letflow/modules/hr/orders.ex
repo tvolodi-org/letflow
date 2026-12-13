@@ -143,7 +143,7 @@ defmodule Letflow.Modules.Hr.Orders do
            {:ok, order} <- get(prefix, id),
            :ok <- check_printable(order),
            {:ok, printed} <- set_state(prefix, order, %{"state" => "printed"}, actor) do
-        {:ok, printed}
+        printed
       else
         {:error, reason} -> Repo.rollback(reason)
       end
@@ -168,7 +168,7 @@ defmodule Letflow.Modules.Hr.Orders do
            {:ok, order} <- get(prefix, id),
            :ok <- check_printed(order),
            {:ok, closed} <- set_state(prefix, order, %{"state" => "closed"}, actor) do
-        {:ok, closed}
+        closed
       else
         {:error, reason} -> Repo.rollback(reason)
       end

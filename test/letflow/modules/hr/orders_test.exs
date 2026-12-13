@@ -781,7 +781,9 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     assert close(b, ob, id).status == 404
     assert close(a, o, Ecto.UUID.generate()).status == 404
     assert empty_form(a, other, %{"kind" => "bonus"}).status == 403
-    assert empty_form(b, ob, %{"kind" => "bonus"}).status == 404
+    # The EMPTY form reads no tenant data: it is the platform template of the kind, so the
+    # officer of another tenant gets the same form (a 404 would say the kind is unknown).
+    assert empty_form(b, ob, %{"kind" => "bonus"}).status == 200
 
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
   end
