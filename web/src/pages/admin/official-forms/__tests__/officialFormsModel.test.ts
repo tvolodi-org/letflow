@@ -54,21 +54,25 @@ describe('M1 registry vs priv/print_forms', () => {
   })
 })
 
-describe('M1b the HR order forms (T-4544)', () => {
-  it('lists the two HR order forms as the forms of the HR module', () => {
+describe('M1b the HR forms (T-4544, T-4415)', () => {
+  it('lists the two HR order forms and the month sheet as the forms of the HR module', () => {
     expect(OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr').map((f) => f.id)).toEqual([
       'hr_order_bonus',
       'hr_order_cancel',
+      'hr_timesheet',
     ])
   })
 
-  it('names the bonus form and the cancellation form in every language', () => {
+  it('names the bonus form, the cancellation form and the month sheet in every language', () => {
     expect(officialFormsMessages.en['officialForms.form.hr_order_bonus.name']).toBeTruthy()
     expect(officialFormsMessages.ru['officialForms.form.hr_order_bonus.name']).toBeTruthy()
     expect(officialFormsMessages.kk['officialForms.form.hr_order_bonus.name']).toBeTruthy()
     expect(officialFormsMessages.en['officialForms.form.hr_order_cancel.name']).toBeTruthy()
     expect(officialFormsMessages.ru['officialForms.form.hr_order_cancel.name']).toBeTruthy()
     expect(officialFormsMessages.kk['officialForms.form.hr_order_cancel.name']).toBeTruthy()
+    expect(officialFormsMessages.en['officialForms.form.hr_timesheet.name']).toBeTruthy()
+    expect(officialFormsMessages.ru['officialForms.form.hr_timesheet.name']).toBeTruthy()
+    expect(officialFormsMessages.kk['officialForms.form.hr_timesheet.name']).toBeTruthy()
   })
 })
 
