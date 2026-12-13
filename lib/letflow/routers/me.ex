@@ -45,8 +45,9 @@ defmodule Letflow.Routers.Me do
   `:MyAccessRead`. Computed from `conn.assigns.auth_context` on every request
   (no cache); the platform flag is recomputed from the authenticated tenant
   id, never read from the context. Hand-built body (INV-2) with exactly
-  three keys, `roles`, `permissions`, `platform_tenant`; no user id, no
-  tenant id, no path/query/header value is read.
+  four keys, `roles`, `permissions`, `platform_tenant` and the caller's own
+  `user_id` (the tenant user record the SPA cannot derive from the token);
+  no tenant id, no path/query/header value is read.
 
   T-4411 (HR slice H1, row W3): the list also carries the caller's PER-USER
   grants (the Chief HR Officer list of the `hr` module, row B2): the SPA

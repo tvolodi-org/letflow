@@ -37,12 +37,10 @@ export const hrApi = {
   /** Replaces the whole list; the server writes one audit line (who, when, the ids added and removed, the reason). */
   putOfficers: (officers: string[], reason: string) =>
     client.put<HrOfficerList>(`${BASE}/officers`, { officers, reason }),
-  /** The signer periods of the tenant, or of one company when `legalEntityId` names one. */
-  signers: (legalEntityId?: string) =>
-    client.get<HrSignerList>(
-      `${BASE}/signers`,
-      legalEntityId ? { legal_entity_id: legalEntityId } : undefined,
-    ),
+  /** The signer periods of the tenant. The screen shows the periods of the company it has chosen, so
+   *  one read of the tenant's periods serves every company (the query key then carries every input
+   *  that changes the answer: the tenant, and nothing else). */
+  signers: () => client.get<HrSignerList>(`${BASE}/signers`),
   /** Names a signer of a company from a date; the server closes the open period the day before. */
   createSigner: (body: HrSignerBody) => client.post<HrSignerPeriod>(`${BASE}/signers`, body),
 }

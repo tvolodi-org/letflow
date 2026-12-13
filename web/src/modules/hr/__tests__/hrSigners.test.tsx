@@ -30,12 +30,26 @@ const COMPANY = {
   entity_type: 'org_legal_entity',
   field_values: { code: 'DEMO-LE1', name: 'Invented Holding LLP', bin: '163956876601' },
 }
+const OTHER_COMPANY = {
+  record_id: 'le-2',
+  entity_type: 'org_legal_entity',
+  field_values: { code: 'DEMO-LE2', name: 'Invented Trading LLP', bin: '163956876602' },
+}
 const PERIOD = {
   record_id: 's-1',
   legal_entity_id: 'le-1',
   name: 'Invented Director',
   title: 'Director',
   valid_from: '2026-01-01',
+  valid_to: null,
+}
+/** The period of the other company: it must never show under the company of its own. */
+const OTHER_PERIOD = {
+  record_id: 's-2',
+  legal_entity_id: 'le-2',
+  name: 'Invented Successor Director',
+  title: 'Managing Director',
+  valid_from: '2026-02-01',
   valid_to: null,
 }
 
@@ -46,7 +60,7 @@ function fakeServer(items: unknown[] = [PERIOD], onPost?: (body: unknown) => unk
     return {}
   })
   clientMock.post.mockImplementation(async (path: string, body: unknown) => {
-    if (path === QUERY_PATH) return { items: [COMPANY], next_cursor: null }
+    if (path === QUERY_PATH) return { items: [COMPANY, OTHER_COMPANY], next_cursor: null }
     if (path === SIGNERS_PATH) return onPost ? onPost(body) : PERIOD
     return {}
   })
@@ -100,6 +114,20 @@ describe('W3 the Company signer screen', () => {
     expect(screen.getByText('2026-01-01')).toBeInTheDocument()
     // the period is open: the end of it is said in words, not left blank
     expect(screen.getByText('open')).toBeInTheDocument()
+  })
+
+  it('shows the periods of the company it has chosen and not those of another one', async () => {
+    fakeServer([PERIOD, OTHER_PERIOD])
+    renderPage()
+
+    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-1' } })
+    expect(await screen.findByText('Invented Director')).toBeInTheDocument()
+    expect(screen.queryByText('Invented Successor Director')).not.toBeInTheDocument()
+
+    // another company of the tenant: its own periods, and no others
+    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-2' } })
+    expect(await screen.findByText('Invented Successor Director')).toBeInTheDocument()
+    expect(screen.queryByText('Invented Director')).not.toBeInTheDocument()
   })
 
   it('names a signer from a date', async () => {

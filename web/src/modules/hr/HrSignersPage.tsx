@@ -69,9 +69,11 @@ function HrSignersInner() {
 
   const periods = useQuery({
     // The module's own key group holds the officer list; the periods ride on its root key (the
-    // officer list is not on this screen).
+    // officer list is not on this screen). The periods of the WHOLE tenant are read once and the
+    // screen shows the ones of the company it has chosen: a key that carried the company would
+    // make the table show the periods of the company picked before.
     queryKey: keys.hr.all(),
-    queryFn: () => hrApi.signers(company),
+    queryFn: () => hrApi.signers(),
     enabled: company !== '',
     retry: false,
   })
@@ -81,7 +83,10 @@ function HrSignersInner() {
     retry: false,
   })
 
-  const rows: HrSignerPeriod[] = periods.data?.items ?? []
+  // The periods of the company that is chosen (no company yet, no periods).
+  const rows: HrSignerPeriod[] = (periods.data?.items ?? []).filter(
+    (row) => row.legal_entity_id === company,
+  )
 
   const save = useMutation({
     mutationFn: () =>
@@ -149,7 +154,7 @@ function HrSignersInner() {
                 label={t('hr.signers.field.company')}
                 value={company}
                 options={companyOptions}
-                placeholder={t('hr.signers.choose')}
+                placeholder={t('hr.signers.chooseCompany')}
                 onChange={setCompany}
                 width="m"
               />
