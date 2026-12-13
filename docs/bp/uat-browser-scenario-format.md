@@ -4,23 +4,23 @@ Owner, PM 8 Dec 2026: "UAT is the UAT runner, a robot, testing like an end user 
 This page is the format a business analyst writes WITHOUT CODE. It is a specification: the driver that plays it
 is built (T-4348; section 7 lists what is left). Process row: BP-PLATFORM-48 in docs/bp/platform.json.
 
-Read at origin/main, 10 Dec 2026 (every pointer was opened):
+Read at origin/main (c5b0e0c38), 13 Dec 2026 (every pointer was opened):
 - the API scenario format: test/uat/processes/BP-PLATFORM-01-register-tenant.json (fields `id`, `bp_entry`, `title`,
   `description`, `tenant`, `inputs`, `dry_run`, `outputs`, `steps`, `cleanup`, `defaults`, `platform_residue`,
   `residue_check`; a step has `id`, `actor`, `says`, `do`, `expect`, `save`, and optionally `requires`, `skip_if`,
   `poll`; values are templated `${var}`);
 - the browser leg: project/scripts/uat_browser.sh of the TEAM repository, not of the product (header lines 1-45, the
-  variables of the run lines 88-99, the named spec line 182: ONE named Playwright spec per run, chosen by
+  variables of the run lines 97-119, the named spec line 190: ONE named Playwright spec per run, chosen by
   `UAT_BROWSER_SPEC`, or the generic driver with one scenario file of `UAT_BROWSER_SCENARIO_FILE` (T-4279), QA only,
   the platform administrator's saved state, one verdict line, no retry);
 - the two specs: web/tests/e2e/pilot-register-tenant-start-qa.e2e.spec.ts and
   web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts (T-4272);
-- the form: web/src/pages/tasks/TaskDetail.tsx (label of a field line 324 and its trailing " *" for a required field,
-  test id `form-field-<name>` lines 317 and 329, button test id `task-complete-button` line 261,
-  success toast `toast.success(m.done[kind])` line 201),
-  web/src/pages/tasks/tenantDataHints.ts and the texts in web/src/pages/tasks/taskMessages.ts (en line 110, ru 178,
-  kk 246), the field titles in lib/letflow/platform_processes/definition_v4.ex:47-53;
-- the menu: web/src/components/layout/AppShell.tsx:93 (`Tenants`), the entry label `Register tenant` of
+- the form: web/src/pages/tasks/TaskDetail.tsx (label of a field line 347 and its trailing " *" for a required field,
+  test id `form-field-<name>` lines 340 and 352, button test id `task-complete-button` line 270,
+  success toast `toast.success(m.done[kind])` line 210),
+  web/src/pages/tasks/tenantDataHints.ts and the texts in web/src/pages/tasks/taskMessages.ts (en line 137, ru 214,
+  kk 291), the field titles in lib/letflow/platform_processes/definition_v4.ex:47-53;
+- the menu: web/src/components/layout/AppShell.tsx:97 (`Tenants`), the entry label `Register tenant` of
   definition_v4.ex (`@entry`, en; ru and kk are in the same block);
 - the verbs of this page: web/tests/e2e/uat-browser/format.ts (`VERBS`, the list the guard test reads) and
   web/tests/e2e/uat-browser/driver.ts (`playVerb/7`, the driver that plays them).
@@ -63,16 +63,16 @@ catalogue. The verb never fails and never waits: it records what is on the scree
 the fields of the page are filled and BEFORE the button of the page is pressed (the page changes after the press).
 
 Note on `select`: today the registration form draws Tenant type and Invitation language as plain text boxes, even
-though the definition lists their allowed values (TaskDetail.tsx:322-341 renders every non-boolean, non-number field
+though the definition lists their allowed values (TaskDetail.tsx:345-364 renders every non-boolean, non-number field
 as a text input; the lists `test|production` and `ru|kk|en` are in definition_v4.ex:52-53). So a scenario of today
 uses `fill` for them; `select` is for a screen that has a real drop-down. This is also a finding for the form owner.
 
 ## 3. Rules
 
 1. FIND BY WHAT THE USER SEES. A field is found by its visible label, a button or link by its visible text, in the
-   language the scenario names. A required field shows a trailing " *" (TaskDetail.tsx:324); the robot ignores it.
+   language the scenario names. A required field shows a trailing " *" (TaskDetail.tsx:347); the robot ignores it.
    A button of the page may carry a COUNT BADGE after its label ("All Tasks 50" -- the count is a badge inside the
-   button, TaskInboxPage.tsx:114); the user calls the button by its label, so the robot tolerates the badge. The
+   button, TaskInboxPage.tsx:155); the user calls the button by its label, so the robot tolerates the badge. The
    EXACT text always wins (the menu entry "My Tasks" is never the filter button "My Tasks 35"), and a menu entry
    carries no badge.
    A test id is allowed only when the text is not unique on the screen, and the step says why in `says`.
@@ -128,10 +128,10 @@ throwaway `uat-tmp-<id>`, generated), `hostname_suffix` (default `letflow.qa.biz
 Facts checked against the REAL screen (these were UNVERIFIED in the first version of this page):
 - The success text `Task completed` is `done.other` (taskMessages.ts:137): `TaskDetail.tsx:doComplete` uses
   `m.done[kind] ?? m.done['other']`, and the kind of the `tenant_data` node is not post/approve/reverse, so it is `other`.
-  The button text is `Complete` (taskMessages.ts:108).
+  The button text is `Complete` (taskMessages.ts:135).
 - The refusal lands UNDER THE FIELD, not as a toast: `tenantDataRefusal` (tenantDataHints.ts) returns {field, text}, which
   TaskDetail passes to `Field error=`; `Field` ties it to the input with `aria-describedby`, which is where the driver's
-  `expect_readable_refusal` looks. A reserved slug reads `This id is reserved. Choose another one.` (taskMessages.ts:156).
+  `expect_readable_refusal` looks. A reserved slug reads `This id is reserved. Choose another one.` (taskMessages.ts:183).
 - The administrator address is on gmail.com and its domain is NOT opened on the mail allow-list first: the notice may be
   refused as a warning and the registration still ends COMPLETED (T-4343, T-4347 variant of the Playwright spec).
 - Row timing: the row is read by U5 after U4 saw the realm bound, so it is there at once; the poll stays as a safety net. The
@@ -176,9 +176,9 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). Name: `<BP-ID>-<name>.json`, one process row
   per file, the same `bp_entry` rule as the API files.
 - DONE (T-4279): the leg takes a scenario file or a blank-separated list of them (`UAT_BROWSER_SCENARIO_FILE`,
-  uat_browser.sh:93-99), runs the generic driver spec on each one (one run per file, its own log directory, its own
+  uat_browser.sh:101-107), runs the generic driver spec on each one (one run per file, its own log directory, its own
   verdict line `<scenario>/<file stem>`, its own p1 task on a red), and keeps the per-step pictures in the run
-  directory. Without that variable the leg takes ONE named Playwright spec (`UAT_BROWSER_SPEC`, uat_browser.sh:182),
+  directory. Without that variable the leg takes ONE named Playwright spec (`UAT_BROWSER_SPEC`, uat_browser.sh:190),
   as before. It stays QA only and never retries.
 
 ## 7. The column `browser_scenario`
