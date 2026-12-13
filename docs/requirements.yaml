@@ -33976,7 +33976,7 @@ requirements:
       the mapping in the PR description). Module nav items
       (web/src/modules/*/index.ts) move to permissions too.
       3. Navigation in three groups: Work (instances, tasks, definitions,
-      entities, module items), Tenant administration (users, groups, tokens,
+      entities, module items), Company administration (users, groups, tokens,
       audit, appearance, modules and solutions, promotion reviews), Platform
       (register tenant, tenants, platform migrations, event retention,
       services, health, metrics). The Platform group and its pages exist
@@ -33994,7 +33994,7 @@ requirements:
     open_questions:
       - "Where the server grants more than the old nav showed (for example PROCESS_OPERATOR holds :AuditRead but the Audit entry was PLATFORM_ADMIN-only), the permission wins and the entry appears. List every such visible change in the PR description."
     acceptance_criteria:
-      - "unit tests render the shell for each of the eight roles from a mocked /me/access: a non-platform TENANT_ADMIN sees Tenant administration and no Platform entry; a platform-tenant PLATFORM_ADMIN sees all three groups; a TENANT_AUDITOR sees read pages only; a TASK_WORKER sees neither admin group"
+      - "unit tests render the shell for each of the eight roles from a mocked /me/access: a non-platform TENANT_ADMIN sees Company administration and no Platform entry; a platform-tenant PLATFORM_ADMIN sees all three groups; a TENANT_AUDITOR sees read pages only; a TASK_WORKER sees neither admin group"
       - "navigating directly to /admin/tenants, /admin/onboarding/new, /admin/platform-migrations and /admin/event-retention as a non-platform TENANT_ADMIN renders PermissionDenied and issues no API request to those resources"
       - "after OIDC callback a non-platform TENANT_ADMIN lands on the normal landing page and a platform-tenant PLATFORM_ADMIN on /platform-dashboard"
       - "a session whose token payload claims PLATFORM_ADMIN while /me/access reports only TENANT_ADMIN is gated as TENANT_ADMIN"

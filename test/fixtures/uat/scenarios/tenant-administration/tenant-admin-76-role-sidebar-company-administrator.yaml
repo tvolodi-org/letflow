@@ -1,4 +1,4 @@
-# T-1583 (BA batch 3, item 1): the side menu of a company administrator. The menu shows the entries an administrator can use, in the groups Work and Tenant
+# T-1583 (BA batch 3, item 1): the side menu of a company administrator. The menu shows the entries an administrator can use, in the groups Work and Company
 # administration, and never the Platform group; a platform-only address typed by hand is refused.
 # Sources: web/src/components/layout/AppShell.tsx (NAV_ITEMS, NAV_GROUPS), web/src/components/layout/navVisibility.ts (an entry shows only when the user's permission
 # allows it; platform-only entries also need the platform company), web/src/components/layout/navMessages.ts (English entry names), web/src/router.tsx (the
@@ -18,7 +18,7 @@ version: "1.0"
 tags: [tenant-admin, sidebar, role-visibility, refusal, gui]
 
 description: >
-  The administrator of SwiftRoute signs in and reads the side menu. It has the group Work and the group Tenant administration with the core entries an
+  The administrator of SwiftRoute signs in and reads the side menu. It has the group Work and the group Company administration with the core entries an
   administrator may use, and no group called Platform. The administrator then types the address of a platform-only page (the list of companies) by hand and
   gets the refusal text, not the page. A page the administrator may use, opened from the menu, opens normally.
 
@@ -76,10 +76,10 @@ expected_outcomes:
       business_impact: An administrator cannot find the daily work pages from the menu.
       suggested_action: route_to_frontend_dev
   - id: EO-002
-    description: The group Tenant administration holds the entries the administrator may use.
+    description: The group Company administration holds the entries the administrator may use.
     verification:
       method: gui_screen
-      detail: In the menu screen the group Tenant administration lists Promotion Reviews, DLQ, Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs, and Number sequences when the administrator holds the permission to manage number sequences, and Approval routes when the administrator holds the permission to manage approval routes.
+      detail: In the menu screen the group Company administration lists Promotion Reviews, DLQ, Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs, and Number sequences when the administrator holds the permission to manage number sequences, and Approval routes when the administrator holds the permission to manage approval routes.
       evidence: menu_screen.
     on_fail:
       severity: MAJOR

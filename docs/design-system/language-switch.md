@@ -40,7 +40,7 @@ The ru and kk words below are a machine draft. Routes without a word keep the en
 | Route / group | English | Русский (draft) | Қазақша (draft) |
 |---|---|---|---|
 | group `work` | Work | Работа | Жұмыс |
-| group `tenantAdmin` | Tenant administration | Администрирование | Әкімшілік |
+| group `tenantAdmin` | Company administration | Администрирование | Әкімшілік |
 | group `platform` | Platform | Платформа | Платформа |
 | `/instances` | Instances | Экземпляры | Орындалып жатқан процестер |
 | `/tasks` | My Tasks | Мои задачи | Менің тапсырмаларым |
