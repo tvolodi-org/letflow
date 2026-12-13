@@ -483,7 +483,9 @@ defmodule Letflow.Scripts.TestParallelCrashRetryTest do
 
     assert status == 0, out
     assert out =~ "partition 2: 5 tests, 0 properties, 0 failures, exit 0"
-    assert out =~ "partition 2: 5 tests, 0 properties, 0 failures, exit 0 (retried once after a runner crash: no test failed)"
+
+    assert out =~
+             "partition 2: 5 tests, 0 properties, 0 failures, exit 0 (retried once after a runner crash: no test failed)"
   end
 
   test "extended run: the crash retry's own logs stay out of the partition-log directory", %{
