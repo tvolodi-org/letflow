@@ -176,22 +176,6 @@ defmodule Letflow.Modules.Hr.HiringTest do
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
-  defp body_of(conn), do: Jason.decode!(conn.resp_body)
-
-  defp card!(schema, status) do
-    n = System.unique_integer([:positive])
-
-    fv = %{
-      "org_employee_id" => org_employee!(schema),
-      "surname" => "Testov#{n}",
-      "name" => "Aman",
-      "gender" => "male",
-      "status" => status
-    }
-
-    put!(schema, "hr_employee_card", fv)
-  end
-
   defp contract!(schema, emp, state, position) do
     fv = %{
       "employee_id" => emp,
@@ -200,7 +184,7 @@ defmodule Letflow.Modules.Hr.HiringTest do
       "start_date" => "2026-03-15",
       "position_id" => position,
       "unit_id" => Ecto.UUID.generate(),
-      "salary" => "250000.00",
+      "salary" => 250_000,
       "probation_months" => 3,
       "probation_from" => "2026-03-15",
       "probation_to" => "2026-06-15",
@@ -272,7 +256,7 @@ defmodule Letflow.Modules.Hr.HiringTest do
     assert body["position_id"] == pos
     assert body["start_date"] == "2026-03-15"
     assert body["probation_to"] == "2026-06-15"
-    assert Decimal.equal?(Decimal.new(body["salary"]), Decimal.new("250000"))
+    assert Decimal.equal?(Decimal.new(to_string(body["salary"])), Decimal.new("250000"))
   end
 
   test "H-2: refusals write nothing", %{a: a, b: b, o: o, cand: cand, c1: c1, cb: cb} = _ctx do
@@ -435,51 +419,5 @@ defmodule Letflow.Modules.Hr.HiringTest do
     %{a: a, other: other, cand: cand} = ctx
     k = contract!(a.schema_name, cand, "approved", Ecto.UUID.generate())
     assert hr_call(a, :post, "/orders", other, hiring(cand, k)).status == 403
-  end
-
-  # An invented org employee (the card's real foreign key points at it), made through the org API.
-  defp org_employee!(schema) do
-    n = System.unique_integer([:positive])
-    o = fn -> %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()} end
-    bin = String.pad_leading("#{n}", 12, "1")
-
-    {:ok, le} =
-      Org.create_legal_entity(
-        schema,
-        %{"code" => "LE#{n}", "name" => "Co #{n}", "bin" => bin},
-        o.()
-      )
-
-    {:ok, site} =
-      Org.create_site(
-        schema,
-        %{"code" => "S#{n}", "name" => "Site", "legal_entity_id" => le["record_id"]},
-        o.()
-      )
-
-    {:ok, unit} =
-      Org.create_unit(
-        schema,
-        %{
-          "code" => "U#{n}",
-          "name" => "Unit",
-          "legal_entity_id" => le["record_id"],
-          "site_id" => site["record_id"]
-        },
-        o.()
-      )
-
-    {:ok, emp} =
-      Org.create_employee(
-        schema,
-        %{
-          "code" => "E#{n}",
-          "full_name" => "Invented Person #{n}",
-          "org_unit_id" => unit["record_id"]
-        },
-        o.()
-      )
-
-    emp["record_id"]
   end
 end
