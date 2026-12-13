@@ -318,16 +318,18 @@ describe('My Tasks, stock flows (GATE B R3)', () => {
     expect(within(row).getByTestId('task-age').getAttribute('title')).toContain('21:35')
   })
 
-  it('T8 an empty inbox shows "No pending tasks"', async () => {
+  it('T8 an empty inbox shows "No tasks" (the status filter is on every status)', async () => {
     world.tasks = {}
     renderPage()
-    expect(await screen.findByText('No pending tasks')).toBeInTheDocument()
+    // SR-13 (T-4481): the empty state names the status the user picked; with every status it names the
+    // list itself ("No tasks"), not the pending tasks.
+    expect(await screen.findByText('No tasks')).toBeInTheDocument()
   })
 
   it('T9 loading shows the skeleton, not an empty state', async () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
     renderPage()
-    await waitFor(() => expect(screen.queryByText('No pending tasks')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('No tasks')).not.toBeInTheDocument())
     expect(screen.queryByTestId('task-row')).not.toBeInTheDocument()
   })
 

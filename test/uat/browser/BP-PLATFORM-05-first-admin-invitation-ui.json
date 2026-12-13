@@ -1,0 +1,73 @@
+{
+  "id": "BP-PLATFORM-05-first-admin-invitation-ui",
+  "bp_entry": "BP-PLATFORM-05",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "A platform administrator re-sends the invitation of a tenant's first administrator from the Tenants list (T-4484): the row action opens a confirm step naming the tenant and the administrator address, the confirmation sends the invitation, and the result panel says whether the mail went out. The administrator address is a made-up uat-tmp-<id>@gmail.com (never a real mailbox); its domain is deliberately NOT opened on the mail allow-list, so the mail is refused and the result panel shows the one-time password ONCE. The password is never saved by the run.",
+  "inputs": ["slug"],
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Open the Tenants list: the tenant has a row.",
+      "ui": [
+        {"open": "menu:Tenants"},
+        {"expect_visible": "Tenants"},
+        {"expect_row": "${slug}"}
+      ],
+      "poll": {"every_s": 5, "for_s": 60}
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The row action opens the confirm step: it names the tenant and the administrator address, and nothing is sent before the operator confirms.",
+      "ui": [
+        {"click": "Resend invitation"},
+        {"expect_visible": "Resend invitation / reset first administrator"},
+        {"expect_visible": "Tenant"},
+        {"expect_visible": "Administrator address"},
+        {"screenshot": "confirm-step"}
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The operator confirms: the result panel says whether the invitation was sent. The mail is refused by the allow-list in this run, so the one-time password is shown once, with the warning that it is not shown again.",
+      "ui": [
+        {"click": "Send invitation"},
+        {"expect_visible": "Invitation not sent"},
+        {"expect_visible": "One-time password"},
+        {"expect_not_text": "The action failed"},
+        {"screenshot": "result-refused"}
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The password is shown once: closing the panel and opening the action again shows the confirm step, never the password.",
+      "ui": [
+        {"click": "Close"},
+        {"click": "Resend invitation"},
+        {"expect_not_text": "One-time password"}
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}},
+      "expect": {"status": 200}
+    }
+  ]
+}

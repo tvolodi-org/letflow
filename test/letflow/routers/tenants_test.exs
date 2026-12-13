@@ -238,7 +238,9 @@ defmodule Letflow.Routers.TenantsTest do
                  "login_disclosure_mode",
                  "tenant_type",
                  "inserted_at",
-                 "updated_at"
+                 "updated_at",
+                 # T-4484: the administrator address on record, for the confirm step of the row action.
+                 "admin_email"
                ])
 
       assert body["slug"] == tenant.tenant.slug

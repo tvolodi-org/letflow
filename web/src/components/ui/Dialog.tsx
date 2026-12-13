@@ -4,7 +4,8 @@
  *  (Enter confirms, as ConfirmDialog always did); Enter in a single-line text field confirms too;
  *  Tab / Shift+Tab cycle inside the dialog; Escape cancels (not while loading); on close focus
  *  returns to the element that had it before. `error` renders a danger banner inside the body,
- *  `isLoading` disables both buttons and shows the spinner on confirm.
+ *  `isLoading` disables both buttons and shows the spinner on confirm, `hideCancel` leaves the
+ *  footer with the confirm button alone (a panel with a single closing action).
  */
 import React, { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
@@ -29,6 +30,8 @@ export interface DialogProps {
   error?: string | null
   /** Disables the confirm button without a loading state (invalid form). */
   confirmDisabled?: boolean
+  /** Hides the cancel button: a panel with a single closing action (T-4484). */
+  hideCancel?: boolean
   testId?: string
 }
 
@@ -51,6 +54,7 @@ export function Dialog(props: DialogProps): React.ReactElement | null {
     bigButtons = false,
     error,
     confirmDisabled = false,
+    hideCancel = false,
     testId = 'dialog',
   } = props
 
@@ -164,15 +168,17 @@ export function Dialog(props: DialogProps): React.ReactElement | null {
           {children}
         </div>
         <div className="lf-dialog__foot">
-          <button
-            data-testid={`${testId}-cancel`}
-            type="button"
-            className="lf-btn lf-btn--ghost"
-            onClick={onCancel}
-            disabled={isLoading}
-          >
-            {cancelText}
-          </button>
+          {!hideCancel && (
+            <button
+              data-testid={`${testId}-cancel`}
+              type="button"
+              className="lf-btn lf-btn--ghost"
+              onClick={onCancel}
+              disabled={isLoading}
+            >
+              {cancelText}
+            </button>
+          )}
           <button
             ref={confirmRef}
             data-testid={`${testId}-confirm`}

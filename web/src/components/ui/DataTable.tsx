@@ -38,9 +38,11 @@ export interface DataTableColumn<TRow> {
   sortValue?: (row: TRow) => string | number
   /**
    * The accessible name of the sort button of this column (SR-12, T-4478). The page owns the texts, so it
-   * passes them in; the direction in the name is the one the click would apply.
+   * passes them in; the direction in the name is the one the click would apply. `undefined` leaves the
+   * button without a name of its own (it keeps the text of the header) — the order of a column that is
+   * not sorted is announced by `aria-sort` on the header cell.
    */
-  sortAriaLabel?: (state: { direction: 'asc' | 'desc' | 'none' }) => string
+  sortAriaLabel?: (state: { direction: 'asc' | 'desc' | 'none' }) => string | undefined
   align?: 'start' | 'end'
   /** Mono type, never wrapped (codes, ids, dates). */
   mono?: boolean
@@ -80,6 +82,18 @@ export interface DataTableProps<TRow> {
   sort?: { columnId: string | null; direction: 'asc' | 'desc' }
   /** The header of a sortable column was clicked; the direction is the one the click applies. */
   onSortChange?: (columnId: string, direction: 'asc' | 'desc') => void
+  /**
+   * The attributes of the `<table>` of a screen: its class and its test id (T-4481). The table keeps its
+   * own classes; the class of the screen is added to them (the task list adds `lf-tasklist` for its
+   * tighter cells). The test id replaces none: the table has none of its own.
+   */
+  tableProps?: { className?: string; 'data-testid'?: string }
+  /**
+   * The attributes of a row of a screen: the row test id and the id of the record the row shows
+   * (T-4481 — the rows of the task list are pinned as `task-row` by the unit and the e2e suites). The
+   * row test id replaces the one of the table (`datatable-row`) when the screen names one.
+   */
+  rowProps?: (row: TRow) => { 'data-testid'?: string; 'data-task-id'?: string }
 }
 
 interface Resolved<TRow> {
@@ -212,7 +226,11 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
   return (
     <div className="lf-table-wrap" data-testid="data-table">
       <div data-testid="datatable-scroll-container">
-        <table ref={props.tableRef} className={`lf-table lf-table--stack${density === 'compact' ? ' lf-table--compact' : ''}`}>
+        <table
+          ref={props.tableRef}
+          className={`lf-table lf-table--stack${density === 'compact' ? ' lf-table--compact' : ''}${props.tableProps?.className ? ` ${props.tableProps.className}` : ''}`}
+          data-testid={props.tableProps?.['data-testid']}
+        >
           <thead data-testid="datatable-header">
             <tr>
               {resolved.map(({ id, header, col }) => {
@@ -293,6 +311,7 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
                 const rawRow = row.original
                 const id = rowId(rawRow)
                 const state = rowState?.(rawRow)
+                const attrs = props.rowProps?.(rawRow)
                 const classes = [
                   id !== null && id === selectedId ? 'is-selected' : '',
                   state === 'error' ? 'is-error' : '',
@@ -303,7 +322,8 @@ export function DataTable<TRow>(props: DataTableProps<TRow>): React.ReactElement
                 return (
                   <tr
                     key={row.id}
-                    data-testid="datatable-row"
+                    data-testid={attrs?.['data-testid'] ?? 'datatable-row'}
+                    data-task-id={attrs?.['data-task-id']}
                     className={classes || undefined}
                     aria-current={id !== null && id === selectedId ? 'true' : undefined}
                     tabIndex={onRowClick ? 0 : undefined}
