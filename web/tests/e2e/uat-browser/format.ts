@@ -286,14 +286,15 @@ export function isReadableRefusal(text: string): boolean {
   return t.length >= 15 && t.split(' ').length >= 3 && !/the action failed/i.test(t)
 }
 
-/** `$.a.b` / `a.b` read from a parsed JSON answer, as a string; undefined when absent. */
+/** `$.a.b` / `a.b` read from a parsed JSON answer, as a string; undefined when absent.
+ *  The reader is `jsonPath` (the reader of `expect.json`), so a path of a `save` names a list item by
+ *  its KEY the same way (`$.items[?node_name=x].id`); a path that counts a list item
+ *  (`$.items.0.id`) names nothing and reads nothing (T-3105: a list that grows must not move a read). */
 export function readPath(json: unknown, path: string): string | undefined {
-  let cur: unknown = json
-  for (const part of path.replace(/^\$\.?/, '').split('.').filter(Boolean)) {
-    if (!plain(cur)) return undefined
-    cur = cur[part]
-  }
-  return cur === undefined || cur === null ? undefined : typeof cur === 'string' ? cur : JSON.stringify(cur)
+  const found = jsonPath(json, path)
+  if (!found.ok) return undefined
+  const value = found.value
+  return value === undefined || value === null ? undefined : typeof value === 'string' ? value : JSON.stringify(value)
 }
 
 /** `$.a.b[?key=value].c`: the part of a path that names a list item by its key (`key=value`), or null. */

@@ -275,7 +275,7 @@
         "status": 200
       },
       "save": {
-        "task_a1": "$.items.0.id"
+        "task_a1": "$.items[?node_name=uat-sr13-node-a1].id"
       },
       "poll": {
         "every_s": 5,
@@ -294,7 +294,7 @@
         "status": 200
       },
       "save": {
-        "task_b1": "$.items.0.id"
+        "task_b1": "$.items[?node_name=uat-sr13-node-b1].id"
       },
       "poll": {
         "every_s": 5,
@@ -352,7 +352,7 @@
         "status": 200
       },
       "save": {
-        "task_a2": "$.items.0.id"
+        "task_a2": "$.items[?node_name=uat-sr13-node-a2].id"
       },
       "poll": {
         "every_s": 5,
@@ -371,7 +371,7 @@
         "status": 200
       },
       "save": {
-        "issuer_name": "$.items.0.issuer_name"
+        "issuer_name": "$.items[?node_name=uat-sr13-node-a1].issuer_name"
       }
     },
     {

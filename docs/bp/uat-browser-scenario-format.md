@@ -159,6 +159,10 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - `expect.status` says which status the answer must carry. `expect.json` says what the answer must HOLD: a map of a
   path of the answer to the value at it. A path names a list item by its KEY, never by its position
   (`$.installed_modules[?module_id=org].module_id`), so a list that grows cannot move a read.
+- The `save` of an API step is a path of the same kind, and the reader of a `save` is the same reader
+  (`readPath` over `jsonPath`): it names a list item by its KEY the same way
+  (`$.items[?node_name=uat-sr13-node-a1].id`). A path that COUNTS a list item (`$.items.0.id`) names nothing: the
+  step fails with "no such field" instead of reading a row by its place (T-4482).
 - A path that the answer does not carry FAILS the step, and the one failure line names what is missing:
   `step U9 | verb do GET /api/v1/me/modules | expected org, locations, catalog_items, stock | saw missing: locations,
   catalog_items, stock`. The values of the paths that are there are not shown, only what is missing.

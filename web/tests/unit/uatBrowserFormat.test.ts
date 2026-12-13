@@ -114,6 +114,14 @@ describe('templating, failure line, secrets', () => {
     expect(isReadableRefusal('Bad')).toBe(false)
   })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
+  it('a path of a save names a list item by its key, never by its position (T-4482)', () => {
+    // The reader of a save path is the reader of expect.json (jsonPath): a list item is NAMED by its
+    // key, so a list that grows cannot move the read. A path that counts an item names nothing.
+    const answer = { items: [{ node_name: 'alpha', id: 'id-a' }, { node_name: 'beta', id: 'id-b' }] }
+    expect(readPath(answer, '$.items[?node_name=beta].id')).toBe('id-b')
+    expect(readPath(answer, '$.items[?node_name=gamma].id')).toBeUndefined()
+    expect(readPath(answer, '$.items.0.id')).toBeUndefined()
+  })
   it('a purge must answer 200 whatever the step expects', () => {
     const st = { id: 'c2', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/x/purge' }, expect: { status: 409 } }
     expect(expectedStatus(st as never)).toBe(200)
