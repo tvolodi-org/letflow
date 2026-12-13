@@ -260,11 +260,15 @@ describe('W1 the order screen', () => {
     await screen.findByTestId('hr-order-number')
     const toggle = screen.getByTestId('hr-order-cancel')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveAttribute('aria-controls', 'hr-order-cancel-section')
+    // collapsed: the section is not in the DOM, so the toggle must not name it
+    // (an aria-controls that points at a missing id is a broken reference)
+    expect(toggle).not.toHaveAttribute('aria-controls')
+    expect(document.getElementById('hr-order-cancel-section')).toBeNull()
 
     fireEvent.click(toggle)
     await screen.findByTestId('hr-order-cancel-save')
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveAttribute('aria-controls', 'hr-order-cancel-section')
     expect(document.getElementById('hr-order-cancel-section')).toBeTruthy()
   })
 
