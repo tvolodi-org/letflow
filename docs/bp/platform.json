@@ -4896,7 +4896,8 @@
           "Letflow.CountryPack.WorkingCalendar.working_days_in_month"
         ],
         "route": [
-          "planned GET /api/v1/modules/hr/timesheets/:year/:month"
+          "GET /api/v1/modules/hr/timesheets/:year/:month",
+      "GET /api/v1/modules/hr/timesheets/:year/:month/history"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
@@ -4911,10 +4912,11 @@
           "cell dialog: kind, hours, reason (planned, H6-4)"
         ],
         "functions": [
-          "planned: Timesheets.correct/4, Timesheets.uncorrect/3"
+          "Letflow.Modules.Hr.Timesheets.correct/5, uncorrect/5 (built, T-4413)"
         ],
         "route": [
-          "planned POST and DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections"
+          "POST /api/v1/modules/hr/timesheets/:year/:month/corrections",
+      "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159"
@@ -4928,10 +4930,11 @@
         ],
         "functions": [
           "planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)",
-          "planned: Timesheets.reopen/4"
+          "Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)"
         ],
         "route": [
-          "planned POST /api/v1/modules/hr/timesheets/:year/:month/close and /reopen"
+          "POST /api/v1/modules/hr/timesheets/:year/:month/close",
+      "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
