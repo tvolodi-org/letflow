@@ -90,9 +90,21 @@ function renderPage() {
   )
 }
 
+/** Chooses a company of the tenant. The options of the picker arrive with the companies query, so the
+ *  test waits for the option before it changes the value: a native select that does not hold the option
+ *  yet keeps the placeholder, and the change never reaches the screen. */
+async function chooseCompany(id: 'le-1' | 'le-2') {
+  const label = id === 'le-1' ? 'Invented Holding LLP' : 'Invented Trading LLP'
+  await screen.findByRole('option', { name: label })
+  fireEvent.change(screen.getByLabelText('Company'), { target: { value: id } })
+}
+
 /** Chooses the company and writes a signer that starts on the given date. */
 async function nameASigner(date = '2026-03-01') {
-  fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-1' } })
+  await chooseCompany('le-1')
+  // The periods load under a skeleton that replaces the whole screen, the form with them: the test
+  // waits for the form to come back before it writes into it.
+  await screen.findByTestId('hr-signer-name')
   fireEvent.change(screen.getByTestId('hr-signer-name'), { target: { value: 'Invented Successor' } })
   fireEvent.change(screen.getByTestId('hr-signer-title'), { target: { value: 'CEO' } })
   fireEvent.change(screen.getByLabelText('Valid from'), { target: { value: date } })
@@ -109,7 +121,7 @@ describe('W3 the Company signer screen', () => {
     fakeServer()
     renderPage()
 
-    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-1' } })
+    await chooseCompany('le-1')
     expect(await screen.findByText('Invented Director')).toBeInTheDocument()
     expect(screen.getByText('2026-01-01')).toBeInTheDocument()
     // the period is open: the end of it is said in words, not left blank
@@ -120,12 +132,12 @@ describe('W3 the Company signer screen', () => {
     fakeServer([PERIOD, OTHER_PERIOD])
     renderPage()
 
-    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-1' } })
+    await chooseCompany('le-1')
     expect(await screen.findByText('Invented Director')).toBeInTheDocument()
     expect(screen.queryByText('Invented Successor Director')).not.toBeInTheDocument()
 
     // another company of the tenant: its own periods, and no others
-    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-2' } })
+    await chooseCompany('le-2')
     expect(await screen.findByText('Invented Successor Director')).toBeInTheDocument()
     expect(screen.queryByText('Invented Director')).not.toBeInTheDocument()
   })
@@ -168,7 +180,7 @@ describe('W3 the Company signer screen', () => {
   it('says that the company has no signer yet', async () => {
     fakeServer([])
     renderPage()
-    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-1' } })
+    await chooseCompany('le-1')
 
     expect(await screen.findByText('No signer yet')).toBeInTheDocument()
   })
@@ -176,10 +188,12 @@ describe('W3 the Company signer screen', () => {
   it('keeps the save disabled until the company, the name, the title and the date are written', async () => {
     fakeServer()
     renderPage()
-    const save = screen.getByTestId('hr-signer-save') as HTMLButtonElement
-    expect(save).toBeDisabled()
+    expect(screen.getByTestId('hr-signer-save')).toBeDisabled()
 
-    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'le-1' } })
+    await chooseCompany('le-1')
+    // The skeleton of the loading periods replaces the whole card, the save button with it: the test
+    // takes the button the screen shows now.
+    const save = (await screen.findByTestId('hr-signer-save')) as HTMLButtonElement
     fireEvent.change(screen.getByTestId('hr-signer-name'), { target: { value: 'Invented Successor' } })
     expect(save).toBeDisabled()
 
