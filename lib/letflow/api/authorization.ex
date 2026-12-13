@@ -1638,6 +1638,12 @@ defmodule Letflow.Api.Authorization do
   # T-4425 (HR B2): the draft order routes of module hr are the HR officer's.
   def endpoint_policy_key("GET", "/modules/hr/orders"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders"), do: :HrAccess
+  # T-4428 (HR B5): the print of an order, the empty form of a kind and the mark after the paper
+  # signature are the HR officer's, like the order itself. The LITERAL path of the empty form
+  # stands BEFORE the `:id` clause, so "print-empty" is not read as an order id.
+  def endpoint_policy_key("GET", "/modules/hr/orders/print-empty"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/orders/:id/print"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/orders/:id/close"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/orders/:id"), do: :HrAccess
   def endpoint_policy_key("PATCH", "/modules/hr/orders/:id"), do: :HrAccess
   def endpoint_policy_key("DELETE", "/modules/hr/orders/:id"), do: :HrAccess

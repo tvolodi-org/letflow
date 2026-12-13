@@ -378,6 +378,10 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/timesheets/:year/:month/close", :tenant_wide},
                  {"POST", "/timesheets/:year/:month/reopen", :tenant_wide},
                  {"GET", "/timesheets/:year/:month/history", :tenant_wide},
+                 # T-4428: the print of an order, the empty form of a kind and the close, tenant-wide
+                 {"POST", "/orders/:id/print", :tenant_wide},
+                 {"GET", "/orders/print-empty", :tenant_wide},
+                 {"POST", "/orders/:id/close", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},
