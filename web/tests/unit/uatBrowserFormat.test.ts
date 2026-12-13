@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, realOpener, countedLabelRe, type Session } from '../e2e/uat-browser/driver'
-import { expectedStatus, failureLine, isReadableRefusal, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
+import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
 const DIR = join(ROOT, 'test', 'uat', 'browser')
@@ -219,6 +219,105 @@ describe('actors: a tenant admin made in the same run (worked case)', () => {
   it('an undeclared actor is refused', async () => {
     const t = setup(200)
     await expect(t.reg.get('ghost')).rejects.toThrow(/not declared/)
+  })
+})
+
+describe('an API step that must HOLD something (T-4507)', () => {
+  // the four default modules of a fresh tenant, as the provisioner installs them
+  const wants = {
+    '$.installed_modules[?module_id=org].module_id': 'org',
+    '$.installed_modules[?module_id=locations].module_id': 'locations',
+    '$.installed_modules[?module_id=catalog_items].module_id': 'catalog_items',
+    '$.installed_modules[?module_id=stock].module_id': 'stock',
+  }
+  const answer = (ids: string[]) => ({ installed_modules: ids.map((m) => ({ module_id: m, version: '1.0.0' })) })
+
+  it('reads a list item NAMED by its key, never by its position', () => {
+    expect(jsonPath(answer(['org', 'stock']), '$.installed_modules[?module_id=stock].module_id')).toEqual({ ok: true, value: 'stock' })
+    expect(jsonPath(answer(['org']), '$.installed_modules[?module_id=stock].module_id').ok).toBe(false)
+    expect(jsonPath(answer(['org']), '$.installed_modules.0.module_id').ok).toBe(false)
+    expect(jsonPath({ a: { b: 'v' } }, '$.a.b')).toEqual({ ok: true, value: 'v' })
+  })
+  it('names the missing ones and holds the ones that are there', () => {
+    expect(jsonVerdict(answer(['org', 'locations', 'catalog_items', 'stock']), wants).ok).toBe(true)
+    const bad = jsonVerdict(answer(['org']), wants)
+    expect(bad.ok).toBe(false)
+    expect(bad.expected).toBe('org, locations, catalog_items, stock')
+    expect(bad.saw).toBe('missing: locations, catalog_items, stock')
+    expect(jsonVerdict(answer([]), wants).saw).toBe('missing: org, locations, catalog_items, stock')
+  })
+  it('the driver fails the step with the missing one in the one failure line', async () => {
+    const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
+    const vars: Record<string, string> = {}
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: fakePage, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    const request = {
+      fetch: async () => ({ status: () => 200, text: async () => JSON.stringify(answer(['org'])) }),
+    }
+    const step = { id: 'M0', actor: 'admin', do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: wants } }
+    const sc: Scenario = {
+      id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900',
+      steps: [step], cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/x/purge' }, expect: { status: 200 } }],
+    }
+    await expect(
+      playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never }),
+    ).rejects.toThrow(/^step M0 \| verb do GET \/api\/v1\/me\/modules \| expected org, locations, catalog_items, stock \| saw missing: locations, catalog_items, stock/)
+  })
+  it('the browser leg reads the module list of the new tenant and waits for the change that makes it true', () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-01-first-admin-ui.json'), 'utf8')) as Scenario
+    const u9 = raw.steps.find((s) => s.id === 'U9')!
+    expect(u9.do).toEqual({ api: 'GET', path: '/api/v1/me/modules' })
+    expect(u9.expect?.status).toBe(200)
+    expect(u9.expect?.json).toEqual(wants)
+    // a tenant registered from the OPERATOR route has NO default modules today: it carries no lifecycle row, so
+    // the platform step tenant.install_default_modules is a no-op. The step is marked, so the leg stays green and
+    // the marker comes off with the change that makes the registration install the four.
+    expect(u9.blocked_by).toMatch(/default modules/)
+    expect(u9.blocked_by).toMatch(/no lifecycle row/)
+    expect(u9.says).toMatch(/no lifecycle row/)
+  })
+  it('the driver does not run a step that is marked blocked_by', async () => {
+    const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
+    const vars: Record<string, string> = {}
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: fakePage, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    const calls: string[] = []
+    const request = {
+      fetch: async (url: string) => {
+        calls.push(url)
+        return { status: () => 200, text: async () => JSON.stringify(answer(['org'])) }
+      },
+    }
+    const step = {
+      id: 'U9', actor: 'admin', blocked_by: 'the change that makes a registered tenant get the default modules',
+      do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: wants },
+    }
+    const sc: Scenario = {
+      id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900',
+      steps: [step], cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/x/purge' }, expect: { status: 200 } }],
+    }
+    await playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never })
+    expect(calls.filter((u) => u.includes('/me/modules'))).toEqual([])  // the marked step is not run: the leg stays green
+  })
+  it('the validator accepts a json expectation and refuses a bad one', () => {
+    const s = good()
+    s.steps.push({ id: 'U5', actor: 'admin', do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: wants } })
+    expect(validateScenario(s)).toEqual([])
+    const bad = good()
+    bad.steps.push({ id: 'U5', actor: 'admin', do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: { 'installed_modules': 'org' } } })
+    expect(validateScenario(bad).join()).toMatch(/expect\.json path "installed_modules" must start with \$\./)
+    const worse = good()
+    worse.steps.push({ id: 'U5', actor: 'admin', do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: { '$.a': { exists: true } } } })
+    expect(validateScenario(worse).join()).toMatch(/expect\.json "\$\.a" wants a text, a number or a boolean/)
+    const positional = good()
+    positional.steps.push({ id: 'U5', actor: 'admin', do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: { '$.installed_modules[0].module_id': 'org' } } })
+    expect(validateScenario(positional).join()).toMatch(/counts a list item; name it by its key/)
   })
 })
 

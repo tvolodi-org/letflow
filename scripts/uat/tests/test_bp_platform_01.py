@@ -251,7 +251,7 @@ class StepsBToH(unittest.TestCase):
     def test_the_steps_run_in_the_order_of_the_scenario(self):
         ids = list(self.steps)
         order = ["A1", "A2", "A3a", "A3b", "A5", "A6", "B0a", "B0b", "B0c", "B1n", "B1", "B1t", "B1f", "W1", "W1t", "W1f", "W1v", "W2", "W2t", "W2f", "W2v", "B1v", "B2", "B3", "C1", "C2", "C3", "C3r", "C4", "C5", "D1",
-                 "D2", "D3", "D4", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
+                 "D2", "D3", "D4", "M0", "M1", "M2", "M3", "M4", "M5", "D5", "E1", "E2", "E3", "E4", "F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "G1", "G2",
                  "G3", "G4", "G5", "G6", "H1", "H2", "H3", "H4", "H5a", "H5", "H6"]
         self.assertEqual(order, ids)
         self.assertLess(ids.index("B0b"), ids.index("B1"))  # the allowed destination comes before the mail step
@@ -474,6 +474,83 @@ class StepsBToH(unittest.TestCase):
             self.assertEqual("new_admin", self.steps[sid]["bearer"])
         self.assertEqual("new_admin", signin["as"])
 
+    # T-4507: the four default modules of the NEW tenant, as the provisioner installs them
+    # (lib/letflow/tenant_provisioner/config.ex, @default_modules).
+    DEFAULT_MODULES = ["org", "locations", "catalog_items", "stock"]
+
+    @staticmethod
+    def modules_answer(module_ids):
+        """The answer of GET /api/v1/me/modules: the ACTIVE modules of the tenant."""
+        return {"installed_modules": [{"module_id": m, "version": "1.0.0"} for m in module_ids]}
+
+    def test_the_module_list_of_the_new_tenant_is_read_after_the_sign_in(self):
+        """T-4507: the module list of the NEW tenant is read (read-only) once its first administrator signed in,
+        and the four default modules are named by their id."""
+        step = self.steps["M0"]
+        self.assertEqual(("GET", "/api/v1/me/modules"), (step["do"]["api"], step["do"]["path"]))
+        self.assertNotIn("body", step["do"])  # a read-only step
+        self.assertEqual("new_admin", step["bearer"])
+        self.assertEqual(["realm1"], step["requires"])
+        self.assertEqual(200, step["expect"]["status"])
+        self.assertEqual({f"$.installed_modules[?module_id={m}].module_id": m for m in self.DEFAULT_MODULES},
+                         step["expect"]["json"])
+        # the read is polled: the first administrator signs in BEFORE the process reached its install step, so a
+        # read that does not wait would be red for a timing reason and not for a missing module
+        self.assertEqual({"within_s": 120, "interval_s": 5}, step["poll"])
+        # the step runs after the sign-in (D3) and before the installs of the scenario (M1..M5)
+        ids = list(self.steps)
+        self.assertLess(ids.index("D4"), ids.index("M0"))
+        self.assertLess(ids.index("M0"), ids.index("M1"))
+
+    def test_the_default_module_check_waits_for_the_change_that_makes_it_true(self):
+        """T-4507: the tenant of this scenario is registered from the OPERATOR route, so it has no lifecycle row
+        and the platform step tenant.install_default_modules is a no-op: the four default modules are NOT there
+        today, and no read of this tenant can be green. The step is therefore marked blocked_by (the runner does
+        not run it, the leg stays green and no step behind it is hidden); the marker names the change it waits
+        for, and it comes off with that change."""
+        step = self.steps["M0"]
+        marker = step["blocked_by"]
+        self.assertIn("default modules", marker)
+        self.assertIn("p1 task", marker)
+        # the truth of today is named in the marker and in the step's own words
+        for text in (marker, step["says"]):
+            self.assertIn("no lifecycle row", text)
+            self.assertIn("no-op", text)
+        # the four are named by their id in the step's own words
+        for module_id in self.DEFAULT_MODULES:
+            self.assertIn(module_id, step["says"])
+
+    def test_the_file_says_that_an_operator_registration_installs_no_default_module(self):
+        """T-4507: the file must not state a mechanism the code does not implement. A tenant registered from the
+        operator route carries no lifecycle row, so tenant.install_default_modules installs nothing and the new
+        administrator installs the modules itself (the product's own test 'I2b no lifecycle row (operator
+        routes): nothing is installed'). No step of the file may claim that the provisioner installed the four
+        for THIS tenant."""
+        for sid in ("M0", "M1", "M2", "M4", "M5"):
+            says = self.steps[sid]["says"]
+            self.assertNotIn("The provisioner installs the four default modules itself", says, sid)
+        for sid in ("M1", "M2", "M4", "M5"):
+            self.assertIn("NO default modules", self.steps[sid]["says"], sid)
+        # the codes module is not one of the four default modules, so the new administrator installs it
+        self.assertIn("NOT one of the four default modules", self.steps["M3"]["says"])
+
+    def test_a_missing_default_module_fails_the_step_and_names_it(self):
+        """The red proof: a tenant whose default install failed has no module (or fewer) in its list, and the
+        step fails with the missing module named."""
+        self.assertTrue(self.verdict("M0", self.modules_answer(self.DEFAULT_MODULES)))
+        for gone in self.DEFAULT_MODULES:
+            body = self.modules_answer([m for m in self.DEFAULT_MODULES if m != gone])
+            rows = runner.run_assertions(self.steps["M0"]["expect"], 200, body)
+            failed = [r for r in rows if not r["ok"]]
+            self.assertEqual([f"$.installed_modules[?module_id={gone}].module_id"], [r["what"] for r in failed], gone)
+            self.assertFalse(self.verdict("M0", body), gone)
+        # a tenant with no module at all: every name is missing
+        rows = runner.run_assertions(self.steps["M0"]["expect"], 200, self.modules_answer([]))
+        self.assertEqual(4, len([r for r in rows if not r["ok"]]))
+        self.assertFalse(self.verdict("M0", self.modules_answer([])))
+        # the answer of another tenant's module list does not pass either
+        self.assertFalse(self.verdict("M0", self.modules_answer(["codes", "assets"])))
+
     def test_the_cleanup_records_the_realm_of_the_proof_tenant(self):
         self.assertEqual({"tenant_id": "$.id"}, self.cleanup["c3"]["record_realm"])
         # T-3383: every other tenant of the run records the realm its answer shows (none for E1, F6, G3 today)
@@ -585,11 +662,16 @@ class BlockedSteps(H2IsPlayed):
         """T-3302 parked the steps that need v4 or the menu route behind LETFLOW_SEED_REGISTER_TENANT_V4; T-3411
         switches it on for QA and lifts those markers (all of them, never some). The runner drives the API, it does
         not click: the browser check of the side menu entry stays parked for the frontend. The realm is made by the
-        process, so C3r is a real step."""
+        process, so C3r is a real step. T-4507 parks one more step, M0, and for a DIFFERENT reason: the check of
+        the default modules of a new tenant waits for the change that makes a registered tenant get them."""
         process = json.loads(FILE.read_text())
         parked = {x["id"]: x["blocked_by"] for x in process["steps"] if x.get("blocked_by")}
         gated = ["A2", "A5", "B1", "B1t", "B1f", "B1v", "D2", "G5"]
         self.assertIn("OWNER: FRONTEND", parked.pop("A6"))
+        # M0 waits for the product change, not for the seed switch
+        m0 = parked.pop("M0")
+        self.assertNotIn("LETFLOW_SEED_REGISTER_TENANT_V4", m0)
+        self.assertIn("default modules", m0)
         self.assertIn(list(parked), ([], gated))
         for sid, why in parked.items():
             self.assertIn("LETFLOW_SEED_REGISTER_TENANT_V4", why, sid)

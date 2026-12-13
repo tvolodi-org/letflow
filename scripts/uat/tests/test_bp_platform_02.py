@@ -18,6 +18,10 @@ import runner  # noqa: E402
 FILE = HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-02-self-service-signup.json"
 LIFECYCLE_FILE = HERE.parents[2] / "test" / "uat" / "processes" / "BP-PLATFORM-02-tenant-lifecycle-process.json"
 
+# T-4507: the four default modules of a new tenant, as the provisioner installs them
+# (lib/letflow/tenant_provisioner/config.ex, @default_modules).
+DEFAULT_MODULES = ["org", "locations", "catalog_items", "stock"]
+
 
 class Signup(unittest.TestCase):
     @classmethod
@@ -47,18 +51,55 @@ class Signup(unittest.TestCase):
 
     def test_first_credential_chain_order_and_inputs(self):
         ids = [s["id"] for s in self.process["steps"]]
-        self.assertEqual(["S1", "S1a", "S1b", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11"], ids)
+        self.assertEqual(["S1", "S1a", "S1b", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S9a", "S10", "S11"], ids)
         s8 = self.steps["S8"]["do"]["first_signin"]
         self.assertEqual("${tenant_realm}", s8["realm"])  # the realm of the registry, never derived from the slug
         self.assertEqual("Your workspace account", s8["subject"])  # Signup.Messages.first_credential, en
         self.assertEqual("new_admin", s8["as"])
-        for sid in ("S9", "S10"):
+        for sid in ("S9", "S9a", "S10"):
             self.assertEqual("new_admin", self.steps[sid]["bearer"])
         self.assertEqual("/api/v1/modules/stock/documents", self.steps["S10"]["do"]["path"])
         self.assertTrue(self.ok("S9", {"roles": ["TENANT_ADMIN"]}, 200))
         self.assertFalse(self.ok("S9", {"roles": ["TENANT_AUDITOR"]}, 200))
         self.assertFalse(self.ok("S10", {}, 404))
         self.assertTrue(self.ok("S10", {"items": []}, 200))
+
+    def test_the_default_modules_of_the_signed_up_tenant_are_read_by_their_id(self):
+        """T-4507: the sign-up is a PROVISIONER path: the tenant carries a lifecycle row, so the platform step
+        tenant.install_default_modules installs the four default modules. A failed install never fails the create,
+        so the row stays 'failed' and nothing is visible; this read is what makes it visible. Every module is
+        read by its id, never by its position."""
+        step = self.steps["S9a"]
+        self.assertEqual(("GET", "/api/v1/me/modules"), (step["do"]["api"], step["do"]["path"]))
+        self.assertNotIn("body", step["do"])  # a read-only step
+        self.assertEqual(200, step["expect"]["status"])
+        self.assertEqual({f"$.installed_modules[?module_id={m}].module_id": m for m in DEFAULT_MODULES},
+                         step["expect"]["json"])
+        # the read waits for the install: the tenant is active before the process reached its install step
+        self.assertEqual({"within_s": 120, "interval_s": 5}, step["poll"])
+        # it runs after the sign-in (S8) and before the stock call (S10), and it needs the realm of the tenant
+        ids = [s["id"] for s in self.process["steps"]]
+        self.assertLess(ids.index("S8"), ids.index("S9a"))
+        self.assertLess(ids.index("S9a"), ids.index("S10"))
+        self.assertIn("tenant_realm", step["requires"])
+        # a missing module fails the step and the failure names it
+        answer = {"installed_modules": [{"module_id": m, "version": "1.0.0"} for m in DEFAULT_MODULES]}
+        self.assertTrue(self.ok("S9a", answer, 200))
+        for gone in DEFAULT_MODULES:
+            body = {"installed_modules": [{"module_id": m, "version": "1.0.0"} for m in DEFAULT_MODULES if m != gone]}
+            rows = runner.run_assertions(step["expect"], 200, body)
+            failed = [r for r in rows if not r["ok"]]
+            self.assertEqual([f"$.installed_modules[?module_id={gone}].module_id"], [r["what"] for r in failed], gone)
+            self.assertFalse(self.ok("S9a", body, 200), gone)
+        # a tenant with no module at all: every name is missing
+        self.assertFalse(self.ok("S9a", {"installed_modules": []}, 200))
+
+    def test_the_read_of_the_modules_waits_for_the_verification_the_runner_cannot_do(self):
+        """S9a carries no marker of its own: it needs the realm that the blocked step S7 saves, so the runner
+        reports it as blocked (never skipped, never a pass) while the runner cannot follow the mailed link."""
+        self.assertNotIn("blocked_by", self.steps["S9a"])
+        self.assertIn("tenant_realm", self.steps["S9a"]["requires"])
+        self.assertIn("tenant_realm", self.steps["S7"]["save"])
 
     def test_the_steps_the_runner_cannot_do_are_blocked_with_an_owner_and_the_rest_run(self):
         for sid in ("S6", "S7", "S8", "S9", "S10"):
