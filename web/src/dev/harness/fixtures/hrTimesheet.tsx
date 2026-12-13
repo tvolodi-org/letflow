@@ -13,6 +13,9 @@ import type { FixtureRoute, HarnessScreen } from '../types'
 /** Two invented employees of the company and the codes of the month. */
 const CARD_A = '11111111-1111-1111-1111-111111111111'
 const CARD_B = '22222222-2222-2222-2222-222222222222'
+/** The id of the correction of the third day of the first row (the cell the dialog of the fixture opens:
+ *  a corrected cell, so the dialog shows the "back to computed" action of the design's state list). */
+const CORRECTION_ID = '44444444-4444-4444-4444-444444444444'
 const EMPLOYEES = [
   { card_id: CARD_A, full_name: 'Invented Person One' },
   { card_id: CARD_B, full_name: 'Invented Person Two' },
@@ -20,11 +23,18 @@ const EMPLOYEES = [
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** The sheet of the current month: one cell per day, the totals and the legend of the codes. */
-function sheetOf(state: 'open' | 'closed', withRows = true) {
+/** The month the screen opens: the one before today (a month is closed after its last day, design D8). */
+function previousMonth(): { year: number; month: number } {
   const now = new Date()
-  const year = now.getFullYear()
-  const month = now.getMonth() + 1
+  const month = now.getMonth()
+  return month === 0 ? { year: now.getFullYear() - 1, month: 12 } : { year: now.getFullYear(), month }
+}
+
+/** The sheet of the month the screen asks for: one cell per day, the totals and the legend of the codes.
+ *  The year and the month come from the path of the request, so the sheet of the fixture is the month the
+ *  picker of the screen shows (the one before today). */
+function sheetOf(state: 'open' | 'closed', withRows = true, asked?: { year: number; month: number }) {
+  const { year, month } = asked ?? previousMonth()
   const days = new Date(year, month, 0).getDate()
   const cells = Array.from({ length: days }, (_, i) => ({
     date: `${year}-${pad(month)}-${pad(i + 1)}`,
@@ -37,7 +47,15 @@ function sheetOf(state: 'open' | 'closed', withRows = true) {
     extra: [],
     correction_id: null,
   }))
-  const sick = { ...cells[2], kind: 'sick_leave', kinds: ['sick_leave'], code: 'Б', source: 'correction', hours: null }
+  const sick = {
+    ...cells[2],
+    kind: 'sick_leave',
+    kinds: ['sick_leave'],
+    code: 'Б',
+    source: 'correction',
+    hours: null,
+    correction_id: CORRECTION_ID,
+  }
   const rows = withRows
     ? EMPLOYEES.map((e, i) => ({
         ...e,
@@ -65,7 +83,11 @@ function sheetOf(state: 'open' | 'closed', withRows = true) {
 
 const sheetRoute = (state: 'open' | 'closed', withRows = true): FixtureRoute => ({
   match: (path, method) => path.includes('/api/v1/modules/hr/timesheets/') && method === 'GET' && !path.endsWith('/history'),
-  reply: () => ({ status: 200, body: sheetOf(state, withRows) }),
+  reply: (_state, path) => {
+    const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+    const asked = m ? { year: Number(m[1]), month: Number(m[2]) } : undefined
+    return { status: 200, body: sheetOf(state, withRows, asked) }
+  },
 })
 const historyRoute: FixtureRoute = {
   match: (path, method) => path.includes('/api/v1/modules/hr/timesheets/') && method === 'GET' && path.endsWith('/history'),
@@ -81,7 +103,7 @@ const historyRoute: FixtureRoute = {
 }
 const writeRoute: FixtureRoute = {
   match: (path) => path.includes('/api/v1/modules/hr/timesheets/'),
-  reply: () => ({ status: 200, body: { id: '44444444-4444-4444-4444-444444444444' } }),
+  reply: () => ({ status: 200, body: { id: CORRECTION_ID } }),
 }
 
 const AUTH = {

@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 60 process(es): 33 implemented, 12 partial, 15 planned. Executed by: 57 direct, 0 definition, 3 n/a.
+The area `platform` has 60 process(es): 33 implemented, 13 partial, 14 planned. Executed by: 57 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -65,7 +65,7 @@ The area `platform` has 60 process(es): 33 implemented, 12 partial, 15 planned. 
 | BP-PLATFORM-55 | HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5) | DESIGN ONLY (T-4381, HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-56 | HR: correct an employee's vacation balance with a reason, including the opening balance (design H5) | DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-57 | Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted) | DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2). | Tenant administrator | planned | direct | no | no | see report |
-| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
@@ -2255,14 +2255,20 @@ BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md
 - close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended
 - a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes
 
+**Tests.**
+
+- `test/letflow/modules/hr/timesheet_actions_test.exs`
+- `test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json`
+- `web/src/modules/hr/__tests__/hrTimesheet.test.tsx`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
-- UAT: planned -- no runner scenario yet.
+- implementation: `partial` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: browser scenario (D-275, written by task T-4414 as test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json): the Chief HR Officer of the company opens the Timesheet entry of the menu, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history. The print of the sheet is the row H6-5 and the three order forms are the row H6-6: neither is a step of this file yet. BLOCKED by the environment: the HR acceptance tenant sss-co and its Chief HR Officer actor do not exist yet (design section 6), and no built-in role holds the HR permission (D-276), so the tenant administrator names the acting user a Chief HR Officer before the run. The first nightly verdict of this file settles it.
 - security: no
 
 ## BP-PLATFORM-61 -- HR: order for work on a day off or a holiday, written to the timesheet (design H6)

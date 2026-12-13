@@ -4901,7 +4901,7 @@
           "GET /api/v1/modules/hr/timesheets/:year/:month/history"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:85",
           "lib/letflow/country_pack/working_calendar.ex:107",
           "web/src/modules/hr/TimesheetPage.tsx:87",
@@ -4988,12 +4988,17 @@
       "close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended",
       "a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes"
     ],
-    "tests": [],
-    "status": "planned",
+    "tests": [
+      "test/letflow/modules/hr/timesheet_actions_test.exs",
+      "web/src/modules/hr/__tests__/hrTimesheet.test.tsx",
+      "test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json"
+    ],
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
     "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json",
-    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7"
+    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7",
+    "uat": "browser scenario (D-275, written by task T-4414 as test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json): the Chief HR Officer of the company opens the Timesheet entry of the menu, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history. The print of the sheet is the row H6-5 and the three order forms are the row H6-6: neither is a step of this file yet. BLOCKED by the environment: the HR acceptance tenant sss-co and its Chief HR Officer actor do not exist yet (design section 6), and no built-in role holds the HR permission (D-276), so the tenant administrator names the acting user a Chief HR Officer before the run. The first nightly verdict of this file settles it."
   },
   {
     "id": "BP-PLATFORM-61",
