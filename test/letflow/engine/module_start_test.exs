@@ -223,7 +223,7 @@ defmodule Letflow.Engine.ModuleStartTest do
     assert WriteTargets.refused_keys(graph, "ht", out, "no_such_schema") == []
   end
 
-  test "ES-5 only the stock, assets and maintenance start sites set module_start in lib/" do
+  test "ES-5 only the stock, assets, maintenance and HR start sites set module_start in lib/" do
     hits =
       "lib/**/*.ex"
       |> Path.wildcard()
@@ -234,6 +234,7 @@ defmodule Letflow.Engine.ModuleStartTest do
 
     assert hits == [
              "lib/letflow/modules/assets/documents/posting.ex",
+             "lib/letflow/modules/hr/hiring_process.ex",
              "lib/letflow/modules/maintenance/orders.ex",
              "lib/letflow/modules/stock/documents/posting.ex"
            ]

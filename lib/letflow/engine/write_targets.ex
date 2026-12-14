@@ -28,7 +28,7 @@ defmodule Letflow.Engine.WriteTargets do
 
   The same hole is open at instance START: `POST /instances` takes `initial_variables` from the
   caller, and the first node of a module definition reads the write targets from them. A definition
-  any node of which carries `module_writes` or a `module_call` (T-3192), its own or a SUB_PROCESS
+  any node of which carries `module_writes`, `module_task` (T-4436) or a `module_call` (T-3192), its own or a SUB_PROCESS
   child's (T-3101, T-3046), is therefore started only by module code
   (`Engine.create/2` with `module_start: true`, variables built server-side from issued documents).
   `module_only?/2` is the one test of that. A caller that is not module code (the public route, a
@@ -118,6 +118,17 @@ defmodule Letflow.Engine.WriteTargets do
   def module_writes?(_other), do: false
 
   @doc """
+  True when any node of `graph` carries `"module_task": true` (T-4436): a step only its module
+  completes, because the module's own routes hold the rules of the step. Such a definition is
+  module-only too, and the generic task routes refuse its tasks (`Letflow.Tasks.generic_access/2`).
+  """
+  @spec module_task?(Graph.t() | term()) :: boolean()
+  def module_task?(%Graph{nodes: nodes}) when is_list(nodes),
+    do: Enum.any?(nodes, &match?(%Node{attributes: %{"module_task" => true}}, &1))
+
+  def module_task?(_other), do: false
+
+  @doc """
   True when `graph`, or any SUB_PROCESS child it starts (transitively), writes module data from
   the instance variables: a non-empty `module_writes` list (`module_writes?/1`, T-3101, pilot gap
   G-SUB-1) or a `module_call` step (T-3046, D-204 P3). Such a definition is module-only: a parent
@@ -137,7 +148,7 @@ defmodule Letflow.Engine.WriteTargets do
   end
 
   defp own_module_write?(graph),
-    do: module_writes?(graph) or ModuleCalls.declares_call?(graph)
+    do: module_writes?(graph) or module_task?(graph) or ModuleCalls.declares_call?(graph)
 
   @doc """
   The names the node declares as a person's input: its `completer_inputs` list and the properties

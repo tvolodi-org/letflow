@@ -510,7 +510,7 @@ defmodule Letflow.Engine.SubProcess do
   # variables could carry the targets, is answered as for an unknown definition. `owner_module` is a
   # read-only stamp set by module install, never by a tenant.
   defp refuse_module_only_child(graph, definition, parent_instance_id, prefix) do
-    if not WriteTargets.module_writes?(graph) or
+    if not (WriteTargets.module_writes?(graph) or WriteTargets.module_task?(graph)) or
          same_module_parent?(definition, parent_instance_id, prefix),
        do: :ok,
        else: {:error, {:definition_not_found, :module_only_definition}}
