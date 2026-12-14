@@ -7,7 +7,8 @@ defmodule Letflow.QaModulesUninstallFlagTest do
   read by `isModulesUninstallEnabled/0` (`web/src/config/modulesUninstallFlag.ts`,
   REQ-630 / decision 0066 D8 slice 5). With the flag off the nav item is not rendered
   and the route answers NotFoundPage, so on QA the screen was unreachable: the owner
-  signed in to sss-co and saw only Tenant Administration.
+  signed in to sss-co and saw only Company administration (the group's English label, renamed
+  in T-4512).
 
   The QA deploy script builds the bundle in a throwaway node:22 container (the QA host
   has no Node), so the flag reaches the bundle as an `-e` argument of that one `docker

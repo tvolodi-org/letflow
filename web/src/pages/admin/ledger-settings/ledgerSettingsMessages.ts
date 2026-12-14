@@ -6,7 +6,7 @@ export type LedgerSettingsUiLocale = (typeof LEDGER_SETTINGS_UI_LOCALES)[number]
 type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
-  'ledgerSettings.eyebrow': ['Tenant administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
+  'ledgerSettings.eyebrow': ['Company administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
   'ledgerSettings.title': ['Negative balances', 'Отрицательные остатки', 'Теріс қалдықтар'],
   'ledgerSettings.lede': [
     'Choose which registers may post a balance below zero. Every change needs a reason.',

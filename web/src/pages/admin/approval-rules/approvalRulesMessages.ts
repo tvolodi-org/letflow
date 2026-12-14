@@ -6,7 +6,7 @@ export type ApprovalRulesUiLocale = (typeof APPROVAL_RULES_UI_LOCALES)[number]
 type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
-  'approvalRules.eyebrow': ['Tenant administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
+  'approvalRules.eyebrow': ['Company administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
   'approvalRules.title': ['Approval rules', 'Правила утверждения', 'Бекіту ережелері'],
   'approvalRules.lede': [
     'Choose where a document must be approved by a different person than the one who issued it.',

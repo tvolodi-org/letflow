@@ -8,7 +8,7 @@ type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
   'usersImport.title': ['Import users', 'Импорт пользователей', 'Пайдаланушыларды импорттау'],
-  'usersImport.eyebrow': ['Tenant administration · Users', 'Администрирование · Пользователи', 'Тенант әкімшілігі · Пайдаланушылар'],
+  'usersImport.eyebrow': ['Company administration · Users', 'Администрирование · Пользователи', 'Тенант әкімшілігі · Пайдаланушылар'],
   'usersImport.lede': [
     'Create several users from an Excel file. The file is checked first; nothing is written until the check is clean.',
     'Создайте несколько пользователей из файла Excel. Сначала файл проверяется; ничего не записывается, пока проверка не пройдёт без ошибок.',

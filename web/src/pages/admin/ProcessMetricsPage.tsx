@@ -17,7 +17,7 @@ import { useUiLocale } from '@/i18n/uiLocaleStore'
 interface CycleRow { process: string; bucket_start: string; count: number; median_seconds: number; p90_seconds: number }
 
 const MESSAGES = {
-  en: { title: 'Process metrics', eyebrow: 'Tenant administration',
+  en: { title: 'Process metrics', eyebrow: 'Company administration',
     lede: 'Median and 90th-percentile time from start to completion of each process in the chosen period.', period: 'Period', d7: 'Last 7 days', d30: 'Last 30 days', d90: 'Last 90 days',
     process: 'Process (code)', from: 'Period start', count: 'Completed', median: 'Median', p90: '90th percentile',
     empty: 'No process was completed in this period.',
