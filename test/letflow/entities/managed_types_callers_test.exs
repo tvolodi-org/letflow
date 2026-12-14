@@ -85,6 +85,8 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   # REQ-660: the org legal company and site writers write under the org Owner.
   @org_masters "lib/letflow/modules/org/masters.ex"
   @hr_cards "lib/letflow/modules/hr/cards.ex"
+  # T-4435: the hiring writers (assignment register, contract) write under the hr Owner.
+  @hr_hiring "lib/letflow/modules/hr/hiring.ex"
   # T-4412: the HR month sheet creates the month row under the hr Owner.
   @hr_timesheets "lib/letflow/modules/hr/timesheets.ex"
   # T-4425: the HR draft order writers write under the hr Owner.
@@ -156,6 +158,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        @exam_writers ++
                        [
                          @hr_cards,
+                         @hr_hiring,
                          @hr_orders,
                          @hr_signers,
                          @hr_timesheets,
@@ -779,6 +782,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  @exam_owner_callers ++
                  [
                    @hr_cards,
+                   @hr_hiring,
                    @hr_orders,
                    @hr_signers,
                    @hr_timesheets,
