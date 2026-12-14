@@ -55,6 +55,11 @@ const LONG_CARD = {
 /** A dismissed card: read-only (design 4.2, В9). The screen says so and offers no change of the card. */
 const DISMISSED_CARD = { ...CARD, record_id: 'card-dismissed', personnel_number: '000004', status: 'dismissed' }
 
+/** Every card of the company, as the list of the cards shows it. The states that open a card in the pane of the
+ *  list serve this list too: the pane of the list is on the screen beside the card, and a list that answers
+ *  nothing would show a false "that employee card does not exist" on it. */
+const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD]
+
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
 
@@ -221,14 +226,14 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     name: 'hr-employee-card',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
-    routes: [cardRoute, historyRoute, orgUnitRoute],
+    routes: [employeesRoute(ALL_CARDS), cardRoute, historyRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-1" />),
   },
   {
     name: 'hr-employee-card-history',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
-    routes: [cardRoute, historyRoute, orgUnitRoute],
+    routes: [employeesRoute(ALL_CARDS), cardRoute, historyRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="history" />),
   },
   {
@@ -237,7 +242,7 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     name: 'hr-employee-card-long',
     initialPath: '/admin/hr/employees/card-long',
     routePattern: '/admin/hr/employees/:id',
-    routes: [longCardRoute, orgUnitRoute],
+    routes: [employeesRoute(ALL_CARDS), longCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-long" />),
   },
   {
@@ -245,7 +250,7 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     name: 'hr-employee-card-dismissed',
     initialPath: '/admin/hr/employees/card-dismissed',
     routePattern: '/admin/hr/employees/:id',
-    routes: [dismissedCardRoute, orgUnitRoute],
+    routes: [employeesRoute(ALL_CARDS), dismissedCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-dismissed" />),
   },
 ]

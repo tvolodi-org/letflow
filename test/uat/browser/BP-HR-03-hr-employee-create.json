@@ -83,7 +83,7 @@
           "open": "/admin/hr/employees"
         },
         {
-          "expect_visible": "Работники (HR)"
+          "expect_visible": "Сотрудники (HR)"
         },
         {
           "expect_visible": "Табельный номер"
@@ -100,7 +100,7 @@
       "says": "Open the create form: the unit, the position and the required fields of the card.",
       "ui": [
         {
-          "click": "Новый работник"
+          "click": "Новый сотрудник"
         },
         {
           "expect_visible": "Фамилия"
@@ -151,7 +151,7 @@
           "screenshot": "before-save"
         },
         {
-          "click": "Создать работника"
+          "click": "Создать сотрудника"
         }
       ]
     },
@@ -176,10 +176,10 @@
           }
         },
         {
-          "click": "Создать работника"
+          "click": "Создать сотрудника"
         },
         {
-          "expect_visible": "Карточка работника"
+          "expect_visible": "Карточка сотрудника"
         },
         {
           "expect_visible": "123456789012"
@@ -204,7 +204,7 @@
     {
       "id": "U9",
       "actor": "tenant_admin",
-      "says": "Create a second employee with the same full name: the server warns that another card of the company has it, and does not refuse the save (A-31).",
+      "says": "Create a second employee with the same full name and another personnel number (the personnel number is unique, uq_org_employee_code): the server warns that another card of the company has the same full name, and does not refuse the save (A-31).",
       "ui": [
         {
           "open": "/admin/hr/employees/new"
@@ -223,7 +223,7 @@
           "fill": {
             "Фамилия": "Уат-${run_id}",
             "Имя": "Тестов",
-            "Табельный номер": "T-${run_id}"
+            "Табельный номер": "T2-${run_id}"
           }
         },
         {
@@ -242,7 +242,7 @@
           }
         },
         {
-          "click": "Создать работника"
+          "click": "Создать сотрудника"
         },
         {
           "expect_visible": "В этой компании есть другая карточка с таким же полным именем."

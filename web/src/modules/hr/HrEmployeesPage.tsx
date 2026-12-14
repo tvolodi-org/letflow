@@ -80,11 +80,14 @@ function HrEmployeesInner({
   const [picked, setPicked] = useState<string | null>(employeeId ?? null)
   /** True while the officer writes a new employee in the detail pane. */
   const [creating, setCreating] = useState(newEmployee ?? false)
+  /** True while the form of the pane holds an unsaved change: the Escape key belongs to the form then, not to
+   *  the pane (a close would drop what the officer wrote). */
+  const [formDirty, setFormDirty] = useState(false)
 
-  // The route names the card that is open: the route of a card opens it, the route of a new employee opens
-  // the form of a new employee.
+  // The route names the card that is open: the route of a card opens it, the route of the list closes it, the
+  // route of a new employee opens the form of a new employee.
   useEffect(() => {
-    if (employeeId) setPicked(employeeId)
+    setPicked(employeeId ?? null)
   }, [employeeId])
   useEffect(() => {
     setCreating(newEmployee ?? false)
@@ -157,9 +160,11 @@ function HrEmployeesInner({
   const filtered = applied.value !== ''
 
   const detail = creating ? (
-    <HrEmployeeCreatePage onCancel={close} />
+    <HrEmployeeCreatePage onCancel={close} onDirtyChange={setFormDirty} />
   ) : picked != null ? (
-    <HrEmployeeCardPage id={picked} initialTab={initialTab} />
+    // The key is the card that is open: the pane of the card is remounted for the next card, so the edit of
+    // one card never carries into the next one (the form of the card keeps its own state).
+    <HrEmployeeCardPage key={picked} id={picked} initialTab={initialTab} onDirtyChange={setFormDirty} />
   ) : null
 
   return (
@@ -189,6 +194,9 @@ function HrEmployeesInner({
           }}
           detailOpen={detail != null}
           onClose={close}
+          // An unsaved form owns the Escape key: the pane stays open while the officer writes, so nothing he
+          // typed is dropped by a key he pressed to leave a field.
+          escapeCloses={!formDirty}
           empty={<p className="lf-hint">{t('hr.employees.card.empty')}</p>}
           tools={
             <div className="lf-toolbar">
@@ -238,7 +246,10 @@ function HrEmployeesInner({
                   {invalidFilter ? t('hr.employees.refusal.invalid_filter') : t('hr.employees.loadError')}
                 </Banner>
               )}
-              {!list.isError && (
+              {/* The list stays on the screen while the rows that are loaded are there: a page that failed
+                  behind them (the button "more") does not take the rows away (the list is a part of the
+                  company, and the page that failed is named by the banner above). */}
+              {(!list.isError || list.data) && (
                 <DataTable
                   data={items}
                   getRowId={row => row.record_id}

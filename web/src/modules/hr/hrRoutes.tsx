@@ -8,13 +8,16 @@
  *  other route of the HR module that is in the menu; the order and the new order are actions of the register
  *  and live in docs/design-system/navigation-exceptions.md.
  *
+ *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
+ *  are the panes of one screen, and the screen stays mounted when the address changes.
+ *
  *  The employee routes carry no `RequirePermission`: the HR permission of the Chief HR Officer is granted per
  *  user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA (`GET /me/access`) does
  *  not carry that per-user grant — the server refuses the calls of a caller without it (403 on the list, the
  *  same 404 as for an unknown card on a card, INV-5), and the screen shows that answer. */
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router-dom'
-import { useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
 import HrOfficersPage from './HrOfficersPage'
@@ -27,11 +30,21 @@ function HrOrderRoute(): ReactElement {
   return <HrOrdersPage orderId={id} />
 }
 
-/** The card of the route: its id is the record id of the card. The list of the cards opens it in its detail
- *  pane (the rule 2a of the design system), so the id of the record stays in the address. */
-function HrEmployeeRoute(): ReactElement {
+/** The employee screens of the Chief HR Officer: the list, the card and the create form are ONE screen (the
+ *  rule 2a of the design system: one record is read and written in the pane of the list). All three routes
+ *  render THIS element, so the screen stays mounted when the address changes: the search, the filter and the
+ *  loaded pages of the list survive a click on a row, and a close does not reopen the first card (the panel
+ *  of the platform remembers that its default was used).
+ *
+ *  The route names what the pane of the detail holds: the list alone, the create form or the card of that id,
+ *  so a link and a reload keep the record open. */
+function HrEmployeesRoute(): ReactElement {
   const { id } = useParams()
-  return <HrEmployeesPage employeeId={id} />
+  const location = useLocation()
+  // The route of a new employee is a static segment, so the params of the route carry no id there: the path
+  // of the address names what the pane holds.
+  const isNew = location.pathname.endsWith('/new')
+  return <HrEmployeesPage employeeId={isNew ? undefined : id} newEmployee={isNew} />
 }
 
 export const hrRouteObjects: RouteObject[] = [
@@ -46,9 +59,9 @@ export const hrRouteObjects: RouteObject[] = [
           </RequirePermission>
         ),
       },
-      { path: 'employees', element: <HrEmployeesPage /> },
-      { path: 'employees/new', element: <HrEmployeesPage newEmployee /> },
-      { path: 'employees/:id', element: <HrEmployeeRoute /> },
+      { path: 'employees', element: <HrEmployeesRoute /> },
+      { path: 'employees/new', element: <HrEmployeesRoute /> },
+      { path: 'employees/:id', element: <HrEmployeesRoute /> },
       {
         path: 'orders',
         element: (

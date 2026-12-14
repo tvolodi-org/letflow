@@ -11,7 +11,7 @@
  *  says it and lets the officer decide.
  *
  *  Invented people only (D-261). */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
@@ -41,7 +41,13 @@ function body(values: HrEmployeeValues): Record<string, unknown> {
  *  `Letflow.Modules.Org.People.prepare_create_employee/3`). */
 const REQUIRED = ['code', 'surname', 'name', 'gender', 'status', 'org_unit_id']
 
-function HrEmployeeCreateInner({ onCancel }: { onCancel: () => void }) {
+function HrEmployeeCreateInner({
+  onCancel,
+  onDirtyChange,
+}: {
+  onCancel: () => void
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
@@ -72,6 +78,19 @@ function HrEmployeeCreateInner({ onCancel }: { onCancel: () => void }) {
   function change(key: string, value: string | boolean): void {
     setValues(prev => ({ ...prev, [key]: value }))
   }
+
+  /** The value the officer has written: the form holds a change when a field differs from the empty value it
+   *  started with (the status starts at its default, so it is not a change). The pane of the list keeps the
+   *  Escape key while it does: a close would drop what the officer wrote. */
+  const dirty = Object.entries(values).some(([key, value]) => {
+    const typed = value === undefined || value === null ? '' : String(value)
+    const before = key === 'status' ? 'candidate' : ''
+    return typed !== before
+  })
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
 
   function save(): void {
     create.mutate(body(values))
@@ -175,10 +194,13 @@ function HrEmployeeCreateInner({ onCancel }: { onCancel: () => void }) {
   )
 }
 
-export default function HrEmployeeCreatePage({ onCancel }: { onCancel?: () => void } = {}) {
+export default function HrEmployeeCreatePage({
+  onCancel,
+  onDirtyChange,
+}: { onCancel?: () => void; onDirtyChange?: (dirty: boolean) => void } = {}) {
   return (
     <HrIntlProvider>
-      <HrEmployeeCreateInner onCancel={onCancel ?? (() => undefined)} />
+      <HrEmployeeCreateInner onCancel={onCancel ?? (() => undefined)} onDirtyChange={onDirtyChange} />
     </HrIntlProvider>
   )
 }

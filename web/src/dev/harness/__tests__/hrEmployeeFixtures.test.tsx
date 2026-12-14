@@ -84,6 +84,22 @@ describe('the harness screens of the employees', () => {
     expect(facts.textContent).toContain(LONG_ADDRESS)
   })
 
+  it('the states that open a card serve the list of the cards beside the card', async () => {
+    // The pane of the list stands beside the card in these four states, so the list has to answer: a list
+    // that answers nothing puts the false "That employee card does not exist." on the pane.
+    for (const name of [
+      'hr-employee-card',
+      'hr-employee-card-history',
+      'hr-employee-card-long',
+      'hr-employee-card-dismissed',
+    ]) {
+      renderHarness(name)
+      await waitFor(() => expect(screen.getAllByText('000001').length).toBeGreaterThan(0))
+      expect(screen.queryByText('That employee card does not exist.')).toBeNull()
+      cleanup()
+    }
+  })
+
   it('the dismissed card says that it is read-only and offers no change of the card', async () => {
     renderHarness('hr-employee-card-dismissed')
     expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeTruthy()

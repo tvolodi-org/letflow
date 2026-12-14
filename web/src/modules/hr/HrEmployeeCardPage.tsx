@@ -13,7 +13,7 @@
  *  shows nothing of it.
  *
  *  Invented people only (D-261). */
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
@@ -68,9 +68,11 @@ function statusTone(status: string | null | undefined): StatusTone {
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
+  onDirtyChange,
 }: {
   id: string
   initialTab?: 'card' | 'history'
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -130,6 +132,22 @@ function HrEmployeeCardInner({
   }
 
   const current = card.data
+
+  /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
+   *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
+  const dirty = editing
+    ? HR_CARD_FIELDS.some(field => {
+        const typed = values[field.key]
+        const stored = rawValue(current ?? ({} as HrCard), field.key)
+        const typedText = typed === undefined || typed === null ? '' : String(typed)
+        const storedText = String(stored)
+        return typedText !== storedText
+      })
+    : false
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
 
   /** The fields the officer emptied that the server refuses to empty: the screen says so under the field and
    *  does not report a change the server did not write. */
@@ -430,14 +448,16 @@ function HrEmployeeCardInner({
 }
 
 /** The card of an employee (HR slice H1, build row W2). `initialTab` opens the pane on a tab; the route
- *  leaves it on the card, the harness fixture of the change log opens it on the history. */
+ *  leaves it on the card, the harness fixture of the change log opens it on the history. `onDirtyChange` tells
+ *  the list that the form of the card holds an unsaved change (the Escape key belongs to the form then). */
 export default function HrEmployeeCardPage({
   id,
   initialTab,
-}: { id: string; initialTab?: 'card' | 'history' } = { id: '' }) {
+  onDirtyChange,
+}: { id: string; initialTab?: 'card' | 'history'; onDirtyChange?: (dirty: boolean) => void } = { id: '' }) {
   return (
     <HrIntlProvider>
-      <HrEmployeeCardInner id={id} initialTab={initialTab} />
+      <HrEmployeeCardInner id={id} initialTab={initialTab} onDirtyChange={onDirtyChange} />
     </HrIntlProvider>
   )
 }

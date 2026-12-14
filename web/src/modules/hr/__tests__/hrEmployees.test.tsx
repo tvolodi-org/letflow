@@ -27,6 +27,12 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 const entitiesMock = vi.hoisted(() => ({ queryRecords: vi.fn() }))
 vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: entitiesMock.queryRecords } }))
 
+/** The width of the host: jsdom measures 0, so the screen is a narrow one until a test says otherwise. The
+ *  panel of the platform opens the first record of the list on a wide host only, and that is the case the
+ *  close of the pane is about. */
+const hostMock = vi.hoisted(() => ({ wide: false }))
+vi.mock('@/components/ui/layout/isWideHost', () => ({ isWideHost: () => hostMock.wide }))
+
 const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
 
 /** An invented card of the company (D-261: no real person). */
@@ -49,6 +55,16 @@ const CARD = {
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
 
+/** A second invented card of the company (D-261): the officer opens it after the first one. */
+const CARD2 = {
+  ...CARD,
+  record_id: 'card-2',
+  personnel_number: '000002',
+  surname: 'Second',
+  name: 'Invented',
+  residence_address: 'Invented Street 2',
+}
+
 /** The fake server: the list, one card, the change log and the org options. */
 function fakeServer(
   options: {
@@ -65,6 +81,7 @@ function fakeServer(
       return { items: options.history ?? [], truncated: false }
     }
     if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return options.card ?? CARD
+    if (p.startsWith(`${EMPLOYEES_PATH}/card-2`)) return CARD2
     // The list is a page: the query carries the page size and the cursor of the next page.
     if (p.startsWith(EMPLOYEES_PATH)) return { items: cards, next_cursor: options.nextCursor ?? null }
     return {}
@@ -126,6 +143,7 @@ beforeEach(() => {
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
   entitiesMock.queryRecords.mockReset()
+  hostMock.wide = false
   useUiLocaleStore.getState().setLocaleTransient(null)
   // The store of the toasts is a module-level one: a toast of the previous test would still stand on the
   // screen of the next one.
@@ -723,5 +741,102 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'History' }))
     expect(await screen.findByText('The employee cards could not be loaded.')).toBeInTheDocument()
+  })
+
+  it('shows the list of the cards beside the card of the open row', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+
+    // The list and the card are the two panes of one screen (the rule 2a of the design system): the rows of
+    // the list stand beside the card of the open row.
+    expect(screen.getByTestId('registry')).toBeInTheDocument()
+    const numbers = await screen.findAllByTestId('datatable-cell-personnel_number')
+    expect(numbers.map(cell => cell.textContent)).toEqual(['000001', '000002'])
+  })
+
+  it('does not carry an unsaved edit of one card into the next card', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    // The officer starts a change of the card of the first employee and types into it.
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Alpha Street 9' },
+    })
+
+    // The officer opens the card of the next employee from the list.
+    fireEvent.click(await screen.findByText('000002'))
+    await waitFor(() => expect(screen.getByTestId('hr-employee-card-facts')).toBeInTheDocument())
+
+    // The card of the next employee is read, not edited: the form of the previous card is gone, and nothing
+    // of the first card is written to the second one.
+    expect(screen.queryByLabelText('Residence address')).not.toBeInTheDocument()
+    expect(screen.getByText('Invented Street 2')).toBeInTheDocument()
+    expect(clientMock.patch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the search of the list when the officer opens a card', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees')
+    await screen.findByText('000001')
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+    await waitFor(() => {
+      const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
+      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Bravo', limit: '50' })
+    })
+
+    // The officer opens a card: the screen stays the same screen, so the search of the list is still there.
+    fireEvent.click(await screen.findByText('000001'))
+    await screen.findByTestId('hr-employee-card-facts')
+    expect((screen.getByLabelText('Value') as HTMLInputElement).value).toBe('Bravo')
+  })
+
+  it('closes the card and does not open the first card again on a wide host', async () => {
+    hostMock.wide = true
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('list-detail-back'))
+
+    // The pane is closed and stays closed: the first card of the list does not open again behind the officer's
+    // back (the panel of the platform remembers that its default was used).
+    await waitFor(() => expect(screen.queryByTestId('hr-employee-card-facts')).not.toBeInTheDocument())
+    expect(screen.getByText('000001')).toBeInTheDocument()
+  })
+
+  it('keeps the pane open while the edit of the card holds an unsaved change', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    const field = await screen.findByLabelText('Residence address')
+    fireEvent.change(field, { target: { value: 'Invented Street 2' } })
+
+    // The Escape key belongs to the form that holds the change: the pane stays open and the value stays.
+    fireEvent.keyDown(field, { key: 'Escape' })
+
+    expect((screen.getByLabelText('Residence address') as HTMLInputElement).value).toBe('Invented Street 2')
+    expect(screen.getByTestId('hr-employee-card-save')).toBeInTheDocument()
+  })
+
+  it('keeps the pane open while the create form holds what was typed', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    const surname = await screen.findByLabelText(/^Surname/)
+    fireEvent.change(surname, { target: { value: 'Invented' } })
+
+    // The Escape key belongs to the form that holds the change: the pane stays open and the value stays.
+    fireEvent.keyDown(surname, { key: 'Escape' })
+
+    expect((screen.getByLabelText(/^Surname/) as HTMLInputElement).value).toBe('Invented')
+    expect(screen.getByTestId('hr-employee-create-save')).toBeInTheDocument()
   })
 })
