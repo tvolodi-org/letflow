@@ -29,12 +29,12 @@ defmodule Letflow.Modules.Hr do
   The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
   `:HrAccess` is granted to a ROLE through the tenant overlay (`Letflow.Api.TenantGrants`,
   `Authorization.grantable/0`) and every user who holds that role gets the HR menu, the HR
-  processes and the HR data. The module therefore declares no permission atom of its own any
-  more (`:HrOfficersManage` and the two officers routes are gone), and the legacy
+  processes and the HR data. The module therefore declares no permission atom of its own for the
+  list (`:HrOfficersManage` and the two officers routes are gone), and the legacy
   `tenant_modules.settings["hr_officers"]` key of a tenant installed before this change is dropped
   (it is never read, so it can widen nobody). The director's right of H7-2 follows the same rule:
-  the second per-user list (`hr_order_signers`) is gone with it, and `:HrOrdersSignRead` is
-  granted to a role like every other permission.
+  the second per-user list (`hr_order_signers`) is gone with it, and `:HrOrdersSignRead` (the one
+  atom the module still declares) is granted to a role like every other permission.
   ## H2 order types (T-4424, build task B1)
 
   Version 0.2.0 adds the order type `hr_order` and the three series registers

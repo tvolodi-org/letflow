@@ -578,7 +578,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   test "B3-6: no HrAccess is 403, another tenant 404, unknown id 404", ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
     id = create!(a, o, [c1])["record_id"]
-    assert approve(a, other, id).status == 403
+    assert hr_call_as(a, :post, "/orders/#{id}/approve", other, @other_roles).status == 403
     assert approve(b, ob, id).status == 404
     assert approve(a, o, Ecto.UUID.generate()).status == 404
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
@@ -677,7 +677,12 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   test "B4-7: access: no HrAccess 403, another tenant and unknown id 404", ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
     id = approved!(a, o, [c1])
-    assert cancel(a, other, id).status == 403
+
+    assert hr_call_as(a, :post, "/orders/#{id}/cancel", other, @other_roles, %{
+             "reason" => "Entered in error",
+             "basis" => "Memo 5"
+           }).status == 403
+
     assert cancel(b, ob, id).status == 404
     assert cancel(a, o, Ecto.UUID.generate()).status == 404
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
@@ -802,13 +807,19 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
     id = approved!(a, o, [c1])
 
-    assert print(a, other, id).status == 403
+    assert hr_call_as(a, :post, "/orders/#{id}/print", other, @other_roles, %{}, %{}).status ==
+             403
+
     assert print(b, ob, id).status == 404
     assert print(a, o, Ecto.UUID.generate()).status == 404
-    assert close(a, other, id).status == 403
+    assert hr_call_as(a, :post, "/orders/#{id}/close", other, @other_roles).status == 403
     assert close(b, ob, id).status == 404
     assert close(a, o, Ecto.UUID.generate()).status == 404
-    assert empty_form(a, other, %{"kind" => "bonus"}).status == 403
+
+    assert hr_call_as(a, :get, "/orders/print-empty", other, @other_roles, %{}, %{
+             "kind" => "bonus"
+           }).status == 403
+
     # The EMPTY form reads no tenant data: it is the platform template of the kind, so the
     # officer of another tenant gets the same form (a 404 would say the kind is unknown).
     assert empty_form(b, ob, %{"kind" => "bonus"}).status == 200

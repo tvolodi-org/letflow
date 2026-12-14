@@ -156,10 +156,11 @@
     {
       "id": "U11",
       "actor": "tenant_admin",
-      "says": "The administrator opens the Users and groups page: the card 'Roles and permissions' is there, with the role picker and the permissions each role may carry. The HR permission appears because the tenant has the HR module.",
+      "says": "The administrator opens the Users and groups page: the card 'Roles and permissions' is there, with the role picker and the permissions each role may carry. The administrator picks the role of the company (Tenant administrator), and the HR permission appears because the tenant has the HR module.",
       "ui": [
         { "open": "/admin/groups" },
         { "expect_visible": "Roles and permissions" },
+        { "select": { "Role": "Tenant administrator" } },
         { "expect_visible": "Work with HR: employee cards, orders and time sheets" },
         { "record_text": "the card of the roles and permissions" }
       ],
@@ -168,7 +169,7 @@
     {
       "id": "U12",
       "actor": "tenant_admin",
-      "says": "The administrator ticks the HR permission of the role and saves it. The card sends the whole list of the role, so the save replaces it; the server writes one audit line and answers with the saved list.",
+      "says": "The administrator ticks the HR permission of that role and saves it. The card sends the whole list of the role, so the save replaces it; the server writes one audit line and answers with the saved list.",
       "ui": [
         { "check": "Work with HR: employee cards, orders and time sheets" },
         { "click": "Save" },

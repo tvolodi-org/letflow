@@ -446,7 +446,15 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   test "TA-9: no HrAccess is refused the same for a real and an unknown id", ctx do
     %{a: a, o: o, one: one, other: other} = ctx
     c = correct!(a, corr(one, "2026-02-03", "sick_leave", nil))
-    real = hr_call(a, :delete, "/timesheets/2026/2/corrections/#{c["id"]}", other)
+
+    real =
+      hr_call_as(
+        a,
+        :delete,
+        "/timesheets/2026/2/corrections/#{c["id"]}",
+        other,
+        @other_roles
+      )
 
     unknown =
       hr_call_as(
@@ -467,11 +475,12 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
 
     assert hr_call_as(a, :get, "/timesheets/2026/2/history", other, @other_roles).status == 403
 
-    assert hr_call(
+    assert hr_call_as(
              a,
              :post,
              "/timesheets/2026/2/corrections",
              other,
+             @other_roles,
              corr(one, "2026-02-03", "worked_day", "1")
            ).status == 403
 

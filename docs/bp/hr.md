@@ -12,7 +12,7 @@ The area `hr` has 18 process(es): 7 partial, 11 planned. Executed by: 18 direct,
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
 | BP-HR-01 | Install the HR module in a company | The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). | TENANT_ADMIN | planned | direct | no | no | see report |
-| BP-HR-02 | Give a role the HR permission of the company | The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the... | TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-HR-02 | Give a role the HR permission of the company | The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the... | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-04 | Keep the company signer with a date range | The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PR... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
@@ -69,7 +69,7 @@ The tenant administrator gives the HR permission to a ROLE, and every user who h
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `Roles and permissions (admin groups)`, call `PUT /api/v1/tenant/role-grants`, function `the per-role grant overlay (task T-4555, built)`, `the screen of the tenant administrator: the role picker, the permission boxes and the save that replaces the list of the role whole (task T-4555, built)`, `HrAccess and HrOrdersSignRead (existing permissions)`
+1. **TENANT_ADMIN**: screen `Roles and permissions (admin groups)`, call `GET /api/v1/tenant/role-grants`, `PUT /api/v1/tenant/role-grants`, function `the per-role grant overlay (task T-4555, built)`, `the screen of the tenant administrator: the role picker, the permission boxes and the save that replaces the list of the role whole (task T-4555, built)`, `HrAccess and HrOrdersSignRead (existing permissions)`
    Result: every user who holds the role holds HrAccess in this tenant only; one audit line per change
 
 **Refusals.**
@@ -83,6 +83,7 @@ The tenant administrator gives the HR permission to a ROLE, and every user who h
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/browser/BP-HR-02-role-grant-ui.json`
 
 **Status.**
 
@@ -546,5 +547,5 @@ This area has no orphan file (`docs/bp/orphans-hr.md` does not exist).
 
 ## Gaps of the area
 
-- 18 process(es) have no runner scenario: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-71, BP-HR-72, BP-HR-73
+- 17 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-71, BP-HR-72, BP-HR-73
 - 18 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-71, BP-HR-72, BP-HR-73

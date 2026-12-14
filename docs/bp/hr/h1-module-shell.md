@@ -4,6 +4,14 @@ Written 10 Dec 2026 by the business analyst (task T-4377). **A design page: docs
 created.** The tenant `sss-co` is created only when H1 is built (D-265); this task creates nothing on any host.
 Read at the product trunk of 10 Dec 2026 (commit `d9a3ff8bc`, the merge of P-1); every `file:line` below was opened on it.
 
+**Built state of 14 Dec 2026 (owner, D-276 point 1, task T-4555):** this page designed the Chief HR Officer as a **list of
+named users** (section 3.2 and the two routes of section 7, row B2). The owner has ruled that the HR module follows the NORMAL
+model: there is no parallel list of people, the tenant administrator grants the HR permission to a **ROLE** and every user who
+holds that role gets the HR menu, the HR processes and the HR data. The list, its two routes and its screen are GONE; the
+grant is a role grant of the platform's per-tenant overlay (`lib/letflow/api/tenant_grants.ex`), and the screen is the role
+picker of the Users and groups page. This page stays as the design record of what H1 was; the built state is
+[BP-HR-02](../hr.json) of the map.
+
 **Scope change of 10 Dec 2026 (owner, D-277):** masking, encryption at rest, a reveal action, a read log of personal fields and
 field-level restriction work are **POSTPONED** by the owner and are **not** part of H1 (the first scope list of this task named
 "masking (P-2)" for H1; the owner's later order D-277 of the same day removed it: it is a postponed item, not work; H1 itself

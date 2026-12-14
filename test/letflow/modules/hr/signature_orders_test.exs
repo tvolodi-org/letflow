@@ -205,6 +205,15 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
 
+  # The number of the overlay's audit lines of the tenant (the grants of the setup wrote theirs).
+  defp audit_lines(t) do
+    Repo.aggregate(
+      from(e in Entry, where: e.action == "tenant.role_grants_changed"),
+      :count,
+      prefix: t.schema_name
+    )
+  end
+
   defp bonus(ids, extra \\ %{}) do
     lines = Enum.map(ids, &%{"employee_id" => &1, "amount" => "150000.50"})
 
@@ -385,6 +394,8 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
        ctx do
     %{a: a, o: o, director: d} = ctx
     assert TenantGrants.load(a.schema_name)[:TASK_WORKER] == [:HrAccess, :HrOrdersSignRead]
+    # the grants of the setup wrote their own audit lines; this test writes one more
+    before = audit_lines(a)
 
     assert {:ok, ["HrOrdersSignRead"]} =
              TenantGrants.put_role(
@@ -418,11 +429,13 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
                %{user_id: o}
              )
 
+    # one audit line for the change of this test (the grants of the setup wrote their own)
     assert Repo.aggregate(
              from(e in Entry, where: e.action == "tenant.role_grants_changed"),
              :count,
              prefix: a.schema_name
-           ) == 1
+           ) ==
+             before + 1
 
     # the director of A still reads the list
     assert sig(a, :get, "/orders-for-signature", d).status == 200

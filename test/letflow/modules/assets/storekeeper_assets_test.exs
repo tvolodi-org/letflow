@@ -299,7 +299,8 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     # a tenant-A token for the realm of A cannot read B's overlay by any body field
     conn =
       api(:put, "/tenant/role-grants", admin_a, %{
-        "storekeeper" => [],
+        "role" => "STOREKEEPER",
+        "permissions" => [],
         "tenant_id" => ctx.b.tenant_id
       })
 

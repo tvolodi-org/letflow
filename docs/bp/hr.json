@@ -77,6 +77,7 @@
           "HrAccess and HrOrdersSignRead (existing permissions)"
         ],
         "route": [
+          "GET /api/v1/tenant/role-grants",
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
@@ -108,7 +109,7 @@
       "a permission of a module that is not installed is refused 404",
       "a tenant administrator WITHOUT the grant of his own role opens an HR route and gets 403 (no catch-all)"
     ],
-    "scenario": null
+    "scenario": "test/uat/browser/BP-HR-02-role-grant-ui.json"
   },
   {
     "id": "BP-HR-03",

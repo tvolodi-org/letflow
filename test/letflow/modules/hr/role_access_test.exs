@@ -265,9 +265,11 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
   test "R-6 the officers list and its routes are gone", %{a: a, u1: u1} do
     {:ok, _} = TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: u1.id})
 
-    # no route answers the old path any more (the ordinary unmatched answer, never the list)
+    # no route answers the old path any more. The product's answer for an unknown path of a
+    # tenant router is the same 403 as a matched route the caller may not open (the router's
+    # catch-all marker, `Authorization.evaluate_access/2` rule 1a), never the list and never 200.
     conn = hr(a, :get, "/officers", ["TASK_WORKER"], %{}, u1.id)
     refute conn.status == 200
-    assert conn.status == 404
+    assert conn.status == 403
   end
 end
