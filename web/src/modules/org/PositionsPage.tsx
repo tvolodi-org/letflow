@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import type { TreeNode } from '@/components/ui/TreeView'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type PositionCreate, type PositionUpdate } from './org.api'
@@ -23,7 +24,7 @@ import {
   useOrgRows,
 } from './OrgListShell'
 import { OrgDetail, OrgEmpty, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
-import { POSITION, UNIT, isActive, textOf, unitOptions } from './orgModel'
+import { POSITION, UNIT, isActive, textOf, unitOptions, reasonOf } from './orgModel'
 import { ORG_EMPLOYEES_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
@@ -55,7 +56,12 @@ function PositionsInner() {
 
   const items = rows.data ?? []
   const unitRows = units.data ?? []
-  const selected = panel?.kind === 'record' ? items.find((r) => r.record_id === panel.id) : undefined
+  const openId = panel?.kind === 'record' ? panel.id : null
+  const selected = useKeptRecord(
+    items.find((r) => r.record_id === openId),
+    openId,
+    write.isPending || reasonOf(write.error).status === 404,
+  )
   const dash = t('org.common.dash')
   const nodes: TreeNode[] = items.map((r) => ({
     id: r.record_id,
@@ -85,7 +91,6 @@ function PositionsInner() {
         setPanel(id ? { kind: 'record', id } : null)
       }
     }
-    if (result === 'notFound') setPanel(null)
   }
 
   async function confirmRetire() {
@@ -209,7 +214,7 @@ function PositionForm(props: {
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
-      error={<OrgErrorAlert error={props.writeError} />}
+      error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
       dirty={form.code !== initial.code || form.name !== initial.name || form.org_unit_id !== initial.org_unit_id}
       saving={props.saving}

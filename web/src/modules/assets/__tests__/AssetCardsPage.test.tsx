@@ -8,6 +8,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { clearAllToasts } from '@/hooks/useToast'
 import { fakeServer, problem, queryBodies, rec, renderAssets, withoutAtom, writeCalls } from './assetsTestKit'
 import { assetsMessages } from '../assetsMessages'
+import { uiMessages } from '@/components/ui/uiMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -272,11 +273,28 @@ describe('P7 write errors', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(en['assets.error.forbidden'])
   })
 
-  it('a 404 closes the panel, says so and reloads the list', async () => {
+  it('a 404 keeps the panel and the typed values, says so and reloads the list', async () => {
     await saveWith(problem(404, {}))
     expect(await screen.findByRole('alert')).toHaveTextContent(en['assets.error.notFound'])
-    await waitFor(() => expect(screen.queryByTestId('asset-save')).not.toBeInTheDocument())
     await waitFor(() => expect(queryBodies(clientMock, 'assets_card').length).toBeGreaterThan(1))
+    expect(screen.getByTestId('asset-save')).toBeInTheDocument()
+    expect(field('name')).toHaveValue('Changed')
+  })
+
+  it('a create answered 404 says the module is not installed and keeps the form (T-4553)', async () => {
+    fakeServer(clientMock, DATA, () => {
+      throw problem(404, {})
+    })
+    renderAssets(PATH)
+    await screen.findByText('FA-1')
+    fireEvent.click(screen.getByTestId('asset-create'))
+    await screen.findByRole('form', { name: en['assets.page.createTitle'] })
+    fireEvent.change(field('inventory_number'), { target: { value: 'FA-9' } })
+    fireEvent.change(field('name'), { target: { value: 'Drill' } })
+    fireEvent.click(screen.getByTestId('asset-save'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(uiMessages.en.moduleNotInstalled.replace('{module}', 'assets'))
+    expect(screen.getByRole('link', { name: uiMessages.en.moduleNotInstalledLink })).toHaveAttribute('href', '/admin/module-lifecycle')
+    expect(field('name')).toHaveValue('Drill')
   })
 })
 
