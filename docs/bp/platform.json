@@ -46,7 +46,7 @@
           "type": "SERVICE_TASK"
         },
         {
-          "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing.",
+          "description": "Writes the lifecycle record of the tenant: from the admission of a tenant that came from the provisioner or the sign-up, and for an operator-made tenant the operator row, which carries the marker of the default modules (T-4525).",
           "id": "record_lifecycle",
           "type": "SERVICE_TASK"
         },
@@ -391,7 +391,7 @@
       {
         "n": 3,
         "path": "POST /admin/v1/tenants, the portfolio provisioner mount (QA only, decision 0072)",
-        "calls": "lib/letflow/routers/admin_v1.ex:76 TenantProvisioner.create/1 -> lib/letflow/tenant_provisioner.ex:313 create_provisioned_tenant",
+        "calls": "lib/letflow/routers/admin_v1.ex:76 TenantProvisioner.create/1 -> lib/letflow/tenant_provisioner.ex:422 create_provisioned_tenant",
         "today": "chain provision, onboarding record, pending administrator grant, realm probe, default modules; replay by tenant_id",
         "becomes": "a start with tier demo; replay by tenant_id answers the existing instance; the provisioner contract needs one amendment (answer 202, poll the existing GET) (G17)",
         "source": "project/pilot-register-tenant-design.md section 2.j (grep on d888b6d5e)"
@@ -483,7 +483,7 @@
           "web/src/router.tsx:166",
           "lib/letflow/routers/tenants.ex:736"
         ],
-        "result": "200 {tenant_id, status: deleted, purged_at}; not eligible (active or inside retention) 409 not_eligible; unknown or platform tenant 404; a tenant with no lifecycle row (Register Tenant form) is purged when deactivated, test-type and past retention (T-2747)"
+        "result": "200 {tenant_id, status: deleted, purged_at}; not eligible (active or inside retention) 409 not_eligible; unknown or platform tenant 404; an operator tenant (the Register Tenant form: it carries the operator row, T-4525) and a tenant with no lifecycle row at all are purged when deactivated, test-type and past retention (T-2747)"
       },
       {
         "actor": "PLATFORM_ADMIN",
