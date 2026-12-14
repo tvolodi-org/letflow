@@ -160,7 +160,7 @@ All screens are under the module guard (`web/src/modules/registry.ts:22-32` list
 is appended at the end). Labels below are the English texts of the build task; the ru and kk texts came with its catalogue. The
 screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), so these labels exist in `web/src` today.
 
-| Screen (path) | Nav label | Guard | Uses (routes, planned unless marked) |
+| Screen (path) | Nav label | Guard | Uses (routes; a planned screen says so in its row) |
 |---|---|---|---|
 | `admin/hr/officers` | "HR officers" | `HrOfficersManage` | `GET` and `PUT /api/v1/modules/hr/officers` |
 | `admin/hr/employees` (list, search by personnel number, surname or IIN as a plain exact match) | "Employees (HR)" | `HrAccess` | `GET /api/v1/modules/hr/employees` |

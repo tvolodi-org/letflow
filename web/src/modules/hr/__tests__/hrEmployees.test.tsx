@@ -839,4 +839,115 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect((screen.getByLabelText(/^Surname/) as HTMLInputElement).value).toBe('Invented')
     expect(screen.getByTestId('hr-employee-create-save')).toBeInTheDocument()
   })
+
+  it('keeps the create form open while the list searches', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/new')
+    const surname = await screen.findByLabelText(/^Surname/)
+    fireEvent.change(surname, { target: { value: 'Invented' } })
+
+    // The officer looks for a name in the list while the create form holds what he typed.
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    // The search does not unmount the panel of the list: what the officer typed is still there.
+    expect((screen.getByLabelText(/^Surname/) as HTMLInputElement).value).toBe('Invented')
+    expect(screen.getByTestId('hr-employee-create-save')).toBeInTheDocument()
+  })
+
+  it('does not remount the panel of the list when the officer searches', async () => {
+    hostMock.wide = true
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+
+    // The officer closes the card and searches the list.
+    fireEvent.click(screen.getByTestId('list-detail-back'))
+    await waitFor(() => expect(screen.queryByTestId('hr-employee-card-facts')).not.toBeInTheDocument())
+    const panel = screen.getByTestId('registry')
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    // The list answered the search...
+    await waitFor(() => {
+      const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
+      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Bravo', limit: '50' })
+    })
+    // ... and the panel of the list is the SAME panel: the search does not remount it, so the default of the
+    // panel (the first card of the list) is not used a second time and no card opens behind the officer's back.
+    expect(screen.getByTestId('registry')).toBe(panel)
+    expect(screen.queryByTestId('hr-employee-card-facts')).not.toBeInTheDocument()
+  })
+
+  it('drops the position of the old unit when the officer changes the unit', async () => {
+    fakeServer()
+    entitiesMock.queryRecords.mockImplementation(async (type: string) => ({
+      items:
+        type === 'org_unit'
+          ? [UNIT, { record_id: 'unit-2', field_values: { name: 'Invented Second Unit', code: 'U-2' } }]
+          : [{ ...POSITION, field_values: { ...POSITION.field_values, org_unit_id: 'unit-1' } }],
+      next_cursor: null,
+    }))
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
+
+    // The officer changes the unit: the position of the old unit is not offered any more, so the form does
+    // not hold it (the server refuses a position of another unit: `position_not_in_unit`).
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-2' } })
+    expect((screen.getByLabelText(/^Position/) as HTMLSelectElement).value).toBe('')
+
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    const [, body] = clientMock.post.mock.calls[0]
+    expect(body).not.toHaveProperty('position_id')
+  })
+
+  it('names the fields of the statement of the tax deductions and reads a tick as yes or no', async () => {
+    fakeServer({
+      history: [
+        {
+          field: 'tax_deduction_1',
+          old_value: false,
+          new_value: true,
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+        {
+          field: 'tax_deduction_statement_date',
+          old_value: '',
+          new_value: '2026-12-01',
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+
+    // the field of the statement is named the way the screen names the other fields of the card
+    expect(await screen.findByText('Deduction line 1')).toBeInTheDocument()
+    expect(screen.queryByText('tax_deduction_1')).not.toBeInTheDocument()
+    // a tick reads "yes" and "no", never "true" and "false"
+    expect(screen.getByText('Yes')).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
+    expect(screen.queryByText('true')).not.toBeInTheDocument()
+    expect(screen.queryByText('false')).not.toBeInTheDocument()
+    // the date of the statement reads as a date, not as the raw value of the server
+    expect(screen.queryByText('2026-12-01')).not.toBeInTheDocument()
+  })
 })

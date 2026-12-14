@@ -143,7 +143,7 @@
         "functions": [
           "Letflow.Modules.Hr.Cards create and list (task B3, built)",
           "Letflow.Modules.Org.create_employee/3 (existing)",
-          "the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; a search that matched nobody says so and offers to clear the search, and the empty state of a company without employees is a different sentence; the create form writes the org employee and the card in one call, marks the four fields the server insists on, says why the create button is disabled and shows the warning of the server when another card of the company has the same full name (A-31))"
+          "the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; a search that matched nobody says so and offers to clear the search, and the empty state of a company without employees is a different sentence; the create form writes the org employee and the card in one call, marks the six fields the server insists on, says why the create button is disabled and shows the warning of the server when another card of the company has the same full name (A-31))"
         ],
         "route": [
           "GET /api/v1/modules/hr/employees",
@@ -184,8 +184,8 @@
           "lib/letflow/modules/hr/router.ex:144",
           "lib/letflow/modules/hr/router.ex:154",
           "lib/letflow/modules/hr/router.ex:167",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:102",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:95",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
           "web/src/modules/hr/index.ts:22",
           "web/src/modules/hr/hrRoutes.tsx:64"
         ],

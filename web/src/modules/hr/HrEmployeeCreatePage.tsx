@@ -36,7 +36,7 @@ function body(values: HrEmployeeValues): Record<string, unknown> {
   return out
 }
 
-/** The fields the server insists on: the personnel number and the unit of the org employee, the three fields of
+/** The fields the server insists on: the personnel number and the unit of the org employee, the four fields of
  *  the personal sheet that the card refuses without (`Letflow.Modules.Hr.Cards.check_card/1`,
  *  `Letflow.Modules.Org.People.prepare_create_employee/3`). */
 const REQUIRED = ['code', 'surname', 'name', 'gender', 'status', 'org_unit_id']
@@ -76,7 +76,13 @@ function HrEmployeeCreateInner({
   })
 
   function change(key: string, value: string | boolean): void {
-    setValues(prev => ({ ...prev, [key]: value }))
+    setValues(prev => {
+      // The position belongs to the unit: the picker offers the positions of the chosen unit only, and the
+      // server refuses a position of another unit (`position_not_in_unit`). A change of the unit therefore
+      // drops the position of the old one, so the form never holds a position the picker does not offer.
+      if (key === 'org_unit_id') return { ...prev, [key]: value, position_id: '' }
+      return { ...prev, [key]: value }
+    })
   }
 
   /** The value the officer has written: the form holds a change when a field differs from the empty value it

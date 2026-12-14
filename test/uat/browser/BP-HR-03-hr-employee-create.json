@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W2 (BP-HR-03): the Chief HR Officer of the company creates an employee. The run names the tenant administrator a Chief HR Officer first (the officer list of the company is empty after the install, D-265), so the HR routes of the company answer him: the officer list is the only source of the HR permission (Letflow.Api.HrOfficers). The user of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the list of the cards, the create form (unit, position and the required fields of the card) and the card that opens after the save. The list route is reached by its address, not by the menu entry: the access list of the SPA (GET /me/access) does not carry the per-user HR grant, so the entry of the menu is hidden until the grant is reported there. A bad IIN (11 digits) is refused by the server and the refusal stands under the IIN field; the same create with a correct IIN succeeds and the card opens. A second create with the same full name is a warning, not a refusal (A-31): the screen names the other card of the company. The unit and the position are named by their names in the company (inputs of the run); the employee they belong to is left in the company, because the platform has no route that erases an employee card (В9: no erase function, the data stays). The inputs org_unit_name and position_name carry the label of the option as the control shows it (\"Name (CODE)\"), not the bare name: the picker of the unit and the picker of the position name their options with the code of the company.",
+  "description": "HR slice H1, row W2 (BP-HR-03): the Chief HR Officer of the company creates an employee. The run names the tenant administrator a Chief HR Officer first (the officer list of the company is empty after the install, D-265), so the HR routes of the company answer him: the officer list is the only source of the HR permission (Letflow.Api.HrOfficers). The user of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the list of the cards, the create form (unit, position and the required fields of the card) and the card that opens after the save. The list route is reached by its address, not by the menu entry: the access list of the SPA (GET /me/access) does not carry the per-user HR grant, so the entry of the menu is hidden until the grant is reported there. A bad IIN (11 digits) is refused by the server and the refusal stands under the IIN field; the same create with a correct IIN succeeds and the card opens. A second create with the same full name is a warning, not a refusal (A-31): the screen names the other card of the company. The unit and the position are named by their names in the company (inputs of the run); the employee they belong to is left in the company, because the platform has no route that erases an employee card (В9: no erase function, the data stays). The inputs org_unit_name and position_name carry the label of the option as the control shows it (\"Name (CODE)\"), not the bare name: the picker of the unit and the picker of the position name their options with the code of the company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -190,10 +190,23 @@
     {
       "id": "U8",
       "actor": "tenant_admin",
-      "says": "Open the list again: the new employee is there with his personnel number.",
+      "says": "Open the list again and find the new employee by his surname: the list is one page of the company, ordered by the id of the record, so the new employee is not on the first page of a company that has many employees.",
       "ui": [
         {
           "open": "/admin/hr/employees"
+        },
+        {
+          "select": {
+            "Искать по": "Фамилии"
+          }
+        },
+        {
+          "fill": {
+            "Значение": "Уат-${run_id}"
+          }
+        },
+        {
+          "click": "Найти"
         },
         {
           "expect_row": "Уат-${run_id}"

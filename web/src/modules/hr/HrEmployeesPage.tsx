@@ -124,8 +124,12 @@ function HrEmployeesInner({
   // the list is the load error with the retry.
   const invalidFilter = list.isError && hrRefusal(list.error).reason === 'invalid_filter'
   // A caller without the HR permission gets the 403 of the request edge: the screen shows the refusal of the
-  // platform (the same page every refused screen shows).
-  const state = list.isLoading ? 'loading' : forbidden ? 'permission-denied' : 'success'
+  // platform (the same page every refused screen shows). The refusal is the only state of the OUTER boundary:
+  // the list pane has a boundary of its own (below), so a search does not unmount the panel of the list — the
+  // card that is open and the form of a new employee stay where they are (a half-typed employee and an unsaved
+  // change of a card survive the search, and the panel does not open the first card again behind the officer's
+  // back).
+  const state = forbidden ? 'permission-denied' : 'success'
 
   function search(): void {
     setApplied({ by, value: value.trim() })
@@ -254,6 +258,12 @@ function HrEmployeesInner({
                   data={items}
                   getRowId={row => row.record_id}
                   onRowClick={row => open(row.record_id)}
+                  // Every row of the list carries the test id of its employee (the personnel number is unique
+                  // in the company), so a run that looks for one employee of a company with many employees can
+                  // name its row (the browser scenario of the card opens it that way).
+                  rowProps={row => ({
+                    'data-testid': `hr-employee-row-${row.personnel_number ?? row.record_id}`,
+                  })}
                   emptyMessage={filtered ? t('hr.employees.noMatch.title') : t('hr.employees.empty.title')}
                   emptyText={
                     filtered ? t('hr.employees.noMatch.text', { value: applied.value }) : t('hr.employees.empty.text')

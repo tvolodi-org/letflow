@@ -65,6 +65,31 @@ function statusTone(status: string | null | undefined): StatusTone {
   return 'neutral'
 }
 
+/** The fields of the statement of the tax deductions (H3, build task B5; `Letflow.Modules.Hr.Cards`): the nine
+ *  ticks of the Ministry form and the date of the statement. They are not part of the personal sheet of H1
+ *  (`HR_CARD_FIELDS`), but the change log of the card carries them (the log compares every field the card
+ *  document holds), so the log names them the way the screen names the other fields and reads their values the
+ *  same way: a tick reads "yes" or "no", the date reads as a date. */
+const DEDUCTION_KINDS: Record<string, HrFieldSpec['kind']> = {
+  tax_deduction_1: 'bool',
+  tax_deduction_2: 'bool',
+  tax_deduction_3: 'bool',
+  tax_deduction_4: 'bool',
+  tax_deduction_5: 'bool',
+  tax_deduction_6: 'bool',
+  tax_deduction_7: 'bool',
+  tax_deduction_8: 'bool',
+  tax_deduction_9: 'bool',
+  tax_deduction_statement_date: 'date',
+}
+
+/** The kind of a field of the card: the personal sheet of H1, or the statement of the tax deductions of H3. */
+function fieldKind(field: string): HrFieldSpec['kind'] | undefined {
+  const spec = HR_CARD_FIELDS.find(f => f.key === field)
+  if (spec) return spec.kind
+  return DEDUCTION_KINDS[field]
+}
+
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
@@ -198,13 +223,17 @@ function HrEmployeeCardInner({
   /** The value of a card field as the screen shows it: the flags and the enum codes are the texts of the
    *  catalogue in the language of the screen, never the code of the server. The change log reads the same
    *  values (a change of the status reads "working", not the code of the server). */
-  const displayValue = (field: HrFieldSpec | undefined, raw: unknown): string => {
+  const displayValue = (kind: HrFieldSpec['kind'] | undefined, raw: unknown): string => {
     if (raw === undefined || raw === null || raw === '') return ''
     const value = typeof raw === 'boolean' ? raw : String(raw)
-    if (field?.kind === 'bool') return text(`hr.card.flag.${value ? 'yes' : 'no'}`, value ? 'yes' : 'no')
-    if (field?.kind === 'gender') return text(`hr.card.gender.${value}`, String(value))
-    if (field?.kind === 'status') return text(`hr.card.status.${value}`, String(value))
-    if (field?.kind === 'date') return formatDate(String(value), undefined, locale)
+    // A flag is a flag wherever it stands: a tick of the statement of the tax deductions reads "yes" or "no",
+    // never "true" or "false".
+    if (kind === 'bool' || typeof raw === 'boolean') {
+      return text(`hr.card.flag.${value ? 'yes' : 'no'}`, value ? 'yes' : 'no')
+    }
+    if (kind === 'gender') return text(`hr.card.gender.${value}`, String(value))
+    if (kind === 'status') return text(`hr.card.status.${value}`, String(value))
+    if (kind === 'date') return formatDate(String(value), undefined, locale)
     return String(value)
   }
 
@@ -214,9 +243,7 @@ function HrEmployeeCardInner({
     if (raw === null || raw === undefined) return '—'
     if (typeof raw === 'string' || typeof raw === 'boolean') {
       // A value of a field of the card: the flags and the enum codes are the texts of the catalogue.
-      const spec = HR_CARD_FIELDS.find(f => f.key === field)
-      if (spec) return displayValue(spec, raw) || '—'
-      return String(raw)
+      return displayValue(fieldKind(field), raw) || '—'
     }
     // A value with a shape: its JSON, never the text of `String/1` on an object.
     if (typeof raw === 'number') return String(raw)
@@ -234,7 +261,7 @@ function HrEmployeeCardInner({
         [t('hr.card.field.position_id'), org.positions.find(p => p.id === current.position_id)?.label ?? '', false],
         ...HR_CARD_FIELDS.map(field => [
           t(`hr.card.field.${field.key}`),
-          displayValue(field, (current as unknown as Record<string, unknown>)[field.key]),
+          displayValue(field.kind, (current as unknown as Record<string, unknown>)[field.key]),
           field.mono === true,
         ] as [string, string, boolean]),
       ]
