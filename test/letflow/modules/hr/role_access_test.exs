@@ -81,7 +81,7 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
     |> Repo.insert!(prefix: schema)
   end
 
-  defp hr(t, method, path, roles, body \\ %{}, user_id \\ Ecto.UUID.generate()) do
+  defp hr(t, method, path, roles, body, user_id) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> put_req_header("content-type", "application/json")

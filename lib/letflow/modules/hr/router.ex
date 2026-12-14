@@ -350,7 +350,8 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   # T-4443 (H7-2): the director's read of the orders waiting for signature (`:HrOrdersSignRead`,
-  # held through the per-user list `hr_order_signers` or by an officer). Every refusal, the missing
+  # granted to a role through the tenant overlay since T-4555; the per-user list
+  # `hr_order_signers` is gone). Every refusal, the missing
   # permission at the edge included, is the plain 404 of a record that does not exist (INV-5).
   authz_get "/orders-for-signature", :HrOrdersSignRead, scope: :tenant_wide do
     {:ok, %{items: items, truncated: truncated}} = SignatureOrders.list(prefix(conn))

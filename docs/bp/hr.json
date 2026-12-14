@@ -82,8 +82,8 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:2224",
-          "lib/letflow/api/tenant_grants.ex:143",
-          "web/src/pages/admin/RolePermissionsCard.tsx:36",
+          "lib/letflow/api/tenant_grants.ex:158",
+          "web/src/pages/admin/RolePermissionsCard.tsx:37",
           "lib/letflow/routers/tenant_role_grants.ex:38",
           "web/src/modules/hr/hrPermissions.ts:8"
         ],
