@@ -111,7 +111,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   test "P-5: the kind registry names the print form of every kind" do
     assert OrderKinds.print_form("bonus") == {:ok, "hr_order_bonus"}
     assert OrderKinds.print_form("cancellation") == {:ok, "hr_order_cancel"}
-    assert OrderKinds.print_form("hiring") == {:error, :unknown_order_kind}
+    assert OrderKinds.print_form("hiring") == {:ok, "hr_order_hire"}
     assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
   end
 

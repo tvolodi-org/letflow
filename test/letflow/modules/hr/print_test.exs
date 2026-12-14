@@ -1,0 +1,77 @@
+defmodule Letflow.Modules.Hr.PrintTest do
+  @moduledoc """
+  T-4437 (HR slice H3, build task B6): the three KZ default print templates of the hiring -- the
+  hiring order, the hiring application and the tax-deduction statement -- and their empty print.
+
+  The kk wording of the three forms is our own text, not the Ministry's (A-25), so it carries the
+  status `machine_draft` and the kk output carries the draft notice of the catalog. The wording of
+  the nine deduction lines is not in this repository (the card type says so), so the default
+  template names the lines by their number.
+  """
+  use ExUnit.Case, async: true
+
+  alias Letflow.CountryPack
+  alias Letflow.Documents.FormPrint
+  alias Letflow.Modules.Hr.CardPrint
+  alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.Hr.OrderPrint
+
+  @forms ["hr_order_hire", "hr_app_hire", "hr_tax_ded"]
+
+  defp docx_text(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
+    xml
+  end
+
+  test "P-1: the three forms are shipped layouts that pass the check of the platform" do
+    for form <- @forms do
+      assert {:ok, layout} = FormPrint.layout(form)
+      assert :ok = FormPrint.validate_layout(layout, FormPrint.catalog())
+    end
+  end
+
+  test "P-2: the three forms are the KZ defaults, so a tenant may copy them" do
+    kz = CountryPack.print_forms("KZ")
+
+    for form <- @forms, do: assert(form in kz)
+  end
+
+  test "P-3: the hiring order prints the form of its kind, and the empty order prints it blank" do
+    assert OrderKinds.print_form("hiring") == {:ok, "hr_order_hire"}
+    assert OrderPrint.empty_data("hiring") == {:ok, "hr_order_hire", %{}}
+  end
+
+  test "P-4: the empty print of every form builds a pdf and a docx" do
+    for form <- @forms do
+      assert {:ok, pdf} = FormPrint.build(form, %{}, "ru", :pdf)
+      assert byte_size(pdf) > 0
+      assert {:ok, docx} = FormPrint.build(form, %{}, "ru", :docx)
+      assert byte_size(docx) > 0
+    end
+  end
+
+  test "P-5: the empty print carries no employee data and no number" do
+    for form <- @forms do
+      {:ok, docx} = FormPrint.build(form, %{}, "ru", :docx)
+      text = docx_text(docx)
+
+      refute text =~ "Иванов"
+      refute text =~ "Гражданин"
+      refute text =~ "ПРИКАЗ о приеме на работу Иванов"
+    end
+  end
+
+  test "P-6: the kk output carries the draft notice of the machine draft wording" do
+    {:ok, docx} = FormPrint.build("hr_order_hire", %{}, "kk", :docx)
+
+    assert docx_text(docx) =~ "Машиналық аударма"
+  end
+
+  test "P-7: the card prints are the two forms of the card documents" do
+    assert CardPrint.forms() == ["hr_app_hire", "hr_tax_ded"]
+    assert CardPrint.empty_data("hr_app_hire") == {:ok, "hr_app_hire", %{}}
+    assert CardPrint.empty_data("hr_tax_ded") == {:ok, "hr_tax_ded", %{}}
+    assert CardPrint.empty_data("hr_order_hire") == {:error, :invalid_form}
+  end
+end

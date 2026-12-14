@@ -1,0 +1,26 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_order_hire",
+  "page": {"orientation": "portrait", "margins_mm": [20, 15, 20, 22.5], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_order.org_name"},
+      {"key": "org_bin", "label": "hr_order.org_bin"},
+      {"key": "number", "label": "hr_order.number"},
+      {"key": "order_date", "label": "hr_order.date"}
+    ]},
+    {"type": "title", "label": "hr_order_hire.title"},
+    {"type": "field", "key": "place", "label": "hr_order_hire.place"},
+    {"type": "field", "key": "employee", "label": "hr_order_hire.employee"},
+    {"type": "field", "key": "position", "label": "hr_order_hire.position"},
+    {"type": "field", "key": "unit", "label": "hr_order_hire.unit"},
+    {"type": "field", "key": "start_date", "label": "hr_order_hire.start_date"},
+    {"type": "field", "key": "salary", "label": "hr_order_hire.salary"},
+    {"type": "field", "key": "salary_words", "label": "hr_order_hire.salary_words"},
+    {"type": "field", "key": "probation", "label": "hr_order_hire.probation"},
+    {"type": "field", "key": "legal_basis", "label": "hr_order_hire.legal_basis"},
+    {"type": "field", "key": "basis", "label": "hr_order.basis"},
+    {"type": "signature_table", "key": "signer", "label": "hr_order.signed_by", "parts": ["name", "position"]},
+    {"type": "field", "key": "acquaintance", "label": "hr_order_hire.acquaintance"}
+  ]
+}

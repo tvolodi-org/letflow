@@ -83,6 +83,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.CardPrint
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.OrderPrint
@@ -141,10 +142,40 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_get "/employees/print-empty", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CardPrint.empty_data(query["form"]),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, form <> "_empty")
+    else
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
   authz_get "/employees/:id", :HrAccess do
     case Cards.read(prefix(conn), conn.params["id"]) do
       {:ok, card} -> Response.ok(conn, card)
       {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-4437 (H3 B6): the print of a card document -- the hiring application and the tax-deduction
+  # statement. `form` names the KZ default layout, `format` is `pdf` (the default) or `docx`,
+  # `lang` is `ru` (the default) or `kk`. The state of the card is not touched. An id that is not
+  # a card of this tenant is the same 404 as an unknown one (INV-5).
+  authz_get "/employees/:id/print", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CardPrint.data(query["form"], prefix(conn), id, lang),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, form)
+    else
+      {:error, reason} -> print_error(conn, reason)
     end
   end
 
@@ -351,7 +382,7 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, order} <- Orders.get(prefix(conn), id),
          :ok <- Orders.printable(order),
-         {:ok, form, data} <- OrderPrint.data(prefix(conn), order),
+         {:ok, form, data} <- OrderPrint.data(prefix(conn), order, lang),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
          {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
       send_form(conn, bin, format, file_stem(data))
@@ -527,6 +558,8 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   defp print_error(conn, {:invalid, reason}), do: Response.unprocessable(conn, reason)
+
+  defp print_error(conn, :invalid_form), do: Response.unprocessable(conn, "invalid_form")
 
   defp print_error(conn, :unsupported_glyph),
     do: Response.unprocessable(conn, "print_unsupported_character")
