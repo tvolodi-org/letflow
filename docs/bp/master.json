@@ -124,6 +124,7 @@
       "an unknown id, or an id of another tenant: the same 404"
     ],
     "scenario": "test/uat/processes/BP-MASTER-01-legal-entities-and-sites.json",
+    "browser_scenario": "yes: test/uat/browser/BP-MASTER-02-org-unit-create-ui.json",
     "status": "implemented"
   },
   {
@@ -220,6 +221,7 @@
       "an unknown or foreign unit or parent id: the same 404"
     ],
     "scenario": "test/uat/processes/BP-MASTER-02-org-unit-tree.json",
+    "browser_scenario": "yes: test/uat/browser/BP-MASTER-02-org-unit-create-ui.json",
     "status": "implemented"
   },
   {

@@ -1,0 +1,371 @@
+{
+  "id": "BP-MASTER-02-org-unit-create-ui",
+  "bp_entry": "BP-MASTER-02",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The first administrator of a FRESH tenant creates an org unit (row BP-MASTER-02, with BP-MASTER-01; owner report SR-14): the robot registers ONE throw-away TEST-type tenant through the platform's registration form, signs in as its first administrator on the tenant's own address, sees on the empty Org units screen that the create form names what is missing (a legal company and a site), creates the legal company and the site, then creates the unit and sees it in the list. The tenant is deactivated and purged at the end: a purge answer other than 200 fails the scenario. NOTHING of a real person or company is in the run.",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        {
+          "open": "menu:Register tenant"
+        },
+        {
+          "expect_visible": "Slug"
+        },
+        {
+          "expect_visible": "Administrator e-mail"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        {
+          "fill": {
+            "Slug": "${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT org ${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Hostname": "${slug}.${hostname_suffix}"
+          }
+        },
+        {
+          "fill": {
+            "Administrator e-mail": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Tenant type": "test"
+          }
+        },
+        {
+          "fill": {
+            "Invitation language": "en"
+          }
+        },
+        {
+          "screenshot": "form-filled"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        {
+          "click": "Complete"
+        },
+        {
+          "expect_text": "Task completed"
+        },
+        {
+          "expect_not_text": "The action failed"
+        }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page (its host, its headings, its field labels, its button) are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${first_password}"
+          }
+        },
+        {
+          "record_text": "the sign-in page of the identity provider"
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        {
+          "expect_visible": "Update password"
+        },
+        {
+          "fill": {
+            "New Password": "${new_password}"
+          }
+        },
+        {
+          "fill": {
+            "Confirm password": "${new_password}"
+          }
+        },
+        {
+          "record_text": "the password-change page of the identity provider"
+        },
+        {
+          "click": "Submit"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The first administrator of the new tenant opens Org units (the org module is installed by default) while the company has no legal company and no site, and presses Create unit: the form says what is missing and links to the pages that create it (owner report SR-14: this create answered 404).",
+      "ui": [
+        {
+          "open": "menu:Org units"
+        },
+        {
+          "click": "Create unit"
+        },
+        {
+          "expect_text": "Pick the missing item to save the unit."
+        },
+        {
+          "expect_visible": "Create a legal company"
+        },
+        {
+          "expect_visible": "Create a site"
+        },
+        {
+          "screenshot": "missing-refs"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator follows the link of the form to the legal companies and creates one (a made-up name and a made-up 12-digit BIN).",
+      "ui": [
+        {
+          "click": "Create a legal company"
+        },
+        {
+          "click": "Create legal company"
+        },
+        {
+          "fill": {
+            "Code": "UAT-LE"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT company ${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "BIN": "123456789012"
+          }
+        },
+        {
+          "click": "Save"
+        },
+        {
+          "expect_text": "Created"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The administrator creates a site of that legal company.",
+      "ui": [
+        {
+          "open": "menu:Sites"
+        },
+        {
+          "click": "Create site"
+        },
+        {
+          "fill": {
+            "Code": "UAT-SITE"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT site ${run_id}"
+          }
+        },
+        {
+          "select": {
+            "Legal company": "UAT company ${run_id}"
+          }
+        },
+        {
+          "click": "Save"
+        },
+        {
+          "expect_text": "Created"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the org unit: picks the legal company and the site and saves.",
+      "ui": [
+        {
+          "open": "menu:Org units"
+        },
+        {
+          "click": "Create unit"
+        },
+        {
+          "fill": {
+            "Code": "UAT-OU"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT unit ${run_id}"
+          }
+        },
+        {
+          "select": {
+            "Legal company": "UAT company ${run_id}"
+          }
+        },
+        {
+          "select": {
+            "Site": "UAT site ${run_id}"
+          }
+        },
+        {
+          "expect_not_text": "Pick the missing item to save the unit."
+        },
+        {
+          "click": "Save"
+        },
+        {
+          "expect_text": "Created"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the list of org units anew: the created unit is in it.",
+      "ui": [
+        {
+          "open": "/admin/org/units"
+        },
+        {
+          "expect_visible": "UAT unit ${run_id}"
+        },
+        {
+          "record_text": "the org units screen with the created unit"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
