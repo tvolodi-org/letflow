@@ -123,8 +123,9 @@ defmodule Letflow.PlatformFunctions.Impl.TenantGrantFirstAdmins do
     end
   end
 
-  # With a lifecycle row (routes 3/4) the marker is set; with none (operator routes) there is
-  # nothing to mark. A failed update is a typed refusal: the repeat adopts the grant (duplicate).
+  # With a lifecycle row the marker is set (routes 3/4: the row of the admission; routes 1/2: the
+  # operator row, T-4525); with none (a tenant this chain never registered) there is nothing to
+  # mark. A failed update is a typed refusal: the repeat adopts the grant (duplicate).
   defp mark_stored(nil), do: :ok
 
   defp mark_stored(%Lifecycle{} = lifecycle) do
