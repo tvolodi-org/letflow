@@ -56,6 +56,7 @@ import { stockSheetZ7Screens } from './fixtures/stockSheetZ7'
 import { printMenuT2020Screens } from './fixtures/printMenuT2020'
 import { docsShellT2020Screens } from './fixtures/docsShellT2020'
 import { assetsScreens } from './fixtures/assets'
+import { moduleNotInstalledScreens } from './fixtures/moduleNotInstalled'
 import { stockR7Screens } from './fixtures/stockR7'
 import { envBannerScreens } from './fixtures/envBanner'
 import { installHintScreens } from './fixtures/installHint'
@@ -526,5 +527,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...tenantsPageScreens,
     ...moduleInstallScreens,
     ...tenantsFirstAdminScreens,
+    ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
   ].map(s => [s.name, s]),
 )

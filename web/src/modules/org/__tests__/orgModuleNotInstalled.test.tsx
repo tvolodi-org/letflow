@@ -6,6 +6,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { fakeServer, problem, rec, renderOrg, withEmployeesAtom } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
+import { uiMessages } from '@/components/ui/uiMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -38,8 +39,8 @@ const set = (label: string, value: string) => fireEvent.change(screen.getByLabel
 
 async function expectModuleBanner() {
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent(orgMessages.en['org.error.moduleNotInstalled'].replace('{module}', 'org'))
-  expect(screen.getByRole('link', { name: orgMessages.en['org.error.moduleNotInstalledLink'] })).toHaveAttribute(
+  expect(alert).toHaveTextContent(uiMessages.en.moduleNotInstalled.replace('{module}', 'org'))
+  expect(screen.getByRole('link', { name: uiMessages.en.moduleNotInstalledLink })).toHaveAttribute(
     'href',
     '/admin/module-lifecycle',
   )
@@ -125,5 +126,24 @@ describe('edit answered 404 (record gone)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.notFound'])
     await waitFor(() => expect(screen.getByTestId('org-save')).toBeInTheDocument())
     expect(screen.getByLabelText('Name')).toHaveValue('Alpha 2')
+  })
+
+  it('keeps the panel and the typed values when the reload no longer lists the record, also on a second save', async () => {
+    const data = { ...DATA, org_legal_entity: [...DATA.org_legal_entity, rec('le-2', 'org_legal_entity', { code: 'LE2', name: 'Beta LLP', bin: '123456789012' })] }
+    fakeServer(clientMock, data, () => {
+      data.org_legal_entity = data.org_legal_entity.filter((r) => r.record_id !== 'le-2')
+      return notFound()
+    })
+    renderOrg('/admin/org/legal-entities')
+    fireEvent.click(await screen.findByText('Beta LLP'))
+    set('Name', 'Beta 2')
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.notFound'])
+    await waitFor(() => expect(screen.queryByText('Beta LLP', { selector: '.lf-tree__row *' })).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Name')).toHaveValue('Beta 2')
+    fireEvent.click(screen.getByTestId('org-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.notFound'])
+    expect(screen.getByLabelText('Name')).toHaveValue('Beta 2')
   })
 })

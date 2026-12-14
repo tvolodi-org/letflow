@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Dialog } from '@/components/ui/Dialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import type { TreeNode } from '@/components/ui/TreeView'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type EmployeeCreate, type EmployeeTransfer, type EmployeeUpdate } from './org.api'
@@ -75,7 +76,12 @@ function EmployeesInner() {
   const items = rows.data ?? []
   const unitRows = units.data ?? []
   const positionRows = positions.data ?? []
-  const selected = panel?.kind === 'record' ? items.find((r) => r.record_id === panel.id) : undefined
+  const openId = panel?.kind === 'record' ? panel.id : null
+  const selected = useKeptRecord(
+    items.find((r) => r.record_id === openId),
+    openId,
+    write.isPending || reasonOf(write.error).status === 404,
+  )
   const dash = t('org.common.dash')
   const nameOf = (r: EntityRecord) => textOf(r, 'full_name') || textOf(r, 'code')
   const nodes: TreeNode[] = items.map((r) => ({

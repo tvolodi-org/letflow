@@ -7,6 +7,7 @@ import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { TreeNode } from '@/components/ui/TreeView'
 import type { EntityRecord } from '@/types/api'
@@ -14,7 +15,7 @@ import { orgApi, type LegalEntityCreate, type LegalEntityUpdate } from './org.ap
 import { OrgIntlProvider } from './OrgIntlProvider'
 import { OrgErrorAlert, OrgTextField, fieldMarked, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmpty, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
-import { LEGAL_ENTITY, binValid, isActive, textOf } from './orgModel'
+import { LEGAL_ENTITY, binValid, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
@@ -44,7 +45,12 @@ function LegalEntitiesInner() {
   const [binError, setBinError] = useState(false)
 
   const items = rows.data ?? []
-  const selected = panel?.kind === 'record' ? items.find((r) => r.record_id === panel.id) : undefined
+  const openId = panel?.kind === 'record' ? panel.id : null
+  const selected = useKeptRecord(
+    items.find((r) => r.record_id === openId),
+    openId,
+    write.isPending || reasonOf(write.error).status === 404,
+  )
   const nodes: TreeNode[] = items.map((r) => ({
     id: r.record_id,
     name: textOf(r, 'name') || textOf(r, 'code'),

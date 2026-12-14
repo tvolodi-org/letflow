@@ -19,11 +19,13 @@ import { Dialog } from '@/components/ui/Dialog'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Field } from '@/components/ui/Field'
+import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { ListDetail, useListSelection } from '@/components/ui/listDetail'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { TreeView } from '@/components/ui/TreeView'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { ACTIVE_TRUE, DELETED_FALSE, locationsApi, type NodeCreate, type NodeUpdate } from './locations.api'
@@ -36,6 +38,7 @@ import {
   kindSuggestions,
   moveTargets,
   pathOf,
+  reasonOf,
   textOf,
   toTreeNodes,
   treeOptions,
@@ -283,7 +286,12 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
   const treeNodes = toTreeNodes(nodes)
   const expandable = new Set(nodes.map((n) => textOf(n, 'parent_id')).filter((p) => p !== ''))
   const expandedIds = [...expandable].filter((id) => !collapsed.has(id))
-  const selected = nodes.find((n) => n.record_id === selectedId) ?? null
+  const selected =
+    useKeptRecord(
+      nodes.find((n) => n.record_id === selectedId),
+      selectedId,
+      write.isPending || reasonOf(write.error).status === 404,
+    ) ?? null
   const codes = useRecordCodes("location_node", selectedId ?? "", codesAvailable && selected !== null && creating === null)
   const panelOpen = creating !== null || selected !== null
 
@@ -313,9 +321,6 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
       toast.success(t(creating !== null ? 'locations.toast.created' : 'locations.toast.updated'))
       // T-1946: create selects the new node, edit keeps the same node selected
       sel.saved(creating !== null ? { kind: 'create', id: write.lastId() } : { kind: 'edit' })
-    } else if (result === 'notFound') {
-      // the record is gone: close the panel but keep the error banner that says so
-      sel.close()
     }
   }
 
@@ -417,7 +422,13 @@ function LocationTreeInner({ initialSelectedId, initialTab, initialCodesDialog }
       queries={[rows]}
       actions={createButton}
     >
-      {write.error && !dialogOpen ? <Banner tone="danger"><span id="locations-error">{errorText(write.error)}</span></Banner> : null}
+      {write.error && !dialogOpen ? (
+        creating !== null && reasonOf(write.error).status === 404 ? (
+          <ModuleNotInstalledBanner module="locations" />
+        ) : (
+          <Banner tone="danger"><span id="locations-error">{errorText(write.error)}</span></Banner>
+        )
+      ) : null}
       {nodes.length === 0 && !panelOpen ? (
         <EmptyState
           title={t('locations.tree.emptyTitle')}
