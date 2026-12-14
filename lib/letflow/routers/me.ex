@@ -413,9 +413,11 @@ defmodule Letflow.Routers.Me do
     }
   end
 
-  # The per-user grants of the caller: the atoms of `Authorization.user_grantable/0` that the caller's
-  # own tenant list holds. `[]` when the request carries no tenant prefix (the route is tenant-scoped,
-  # so it always does) or when the list cannot be read (fail closed).
+  # The per-user grants of the caller: the Chief HR Officer's own grant (`:HrAccess`, row B2), which
+  # the caller's own list of the `hr` module holds. `[]` when the request carries no tenant prefix
+  # (the route is tenant-scoped, so it always does) or when the list cannot be read (fail closed).
+  # The module's second per-user list (the order signers, `:HrOrdersSignRead`, H7-2) is not reported
+  # here: no screen of the SPA reads it yet (the Chief HR Officer's screens are gated on `:HrAccess`).
   @spec user_grants(Plug.Conn.t()) :: [atom()]
   defp user_grants(conn) do
     user_id = get_in(conn.assigns, [:auth_context, :user_id])
