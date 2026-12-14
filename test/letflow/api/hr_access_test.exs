@@ -5,8 +5,10 @@ defmodule Letflow.Api.HrAccessTest do
     * H1 the atom: a core permission, tenant scope, resolves to itself;
     * H2 no built-in role holds it: the tenant administrator and the platform administrator are
       carved out of their catch-alls (the second carve-out after `:TasksWorkInScope`);
-    * H3 the administrator may grant it: it is grantable under TENANT_ADMIN, the overlay adds it,
-      and the overlay never adds it to another role;
+    * H3 the administrator may grant it: it is grantable to EVERY tenant-assignable role (T-4555,
+      owner D-276 point 1, 14 Dec 2026 -- the HR module follows the normal model, there is no
+      parallel list of people), the overlay adds it to the role it names, and a platform role is
+      never grantable;
     * H4 the carve-out is narrow: every other permission of both admin roles is unchanged.
 
   Pure (no database): `async: true` is safe.
@@ -35,19 +37,33 @@ defmodule Letflow.Api.HrAccessTest do
     refute Authorization.has_permission_in_scope?([:TENANT_ADMIN], @perm, false, %{})
   end
 
-  test "H3 with the grant the administrator is allowed; other roles cannot be granted it" do
+  test "H3 with the grant the administrator is allowed to give a role; no platform role" do
     assert %{TENANT_ADMIN: [@perm]} == Authorization.sanitize_overlay(%{TENANT_ADMIN: [@perm]})
     overlay = %{TENANT_ADMIN: [@perm]}
 
     assert Authorization.has_permission_in_scope?([:TENANT_ADMIN], @perm, false, overlay)
     assert Authorization.role_allows?(:TENANT_ADMIN, @perm, overlay)
 
-    # the grant does not leak to another role, and a forged overlay is clamped
-    for role <- Authorization.roles() -- [:TENANT_ADMIN] do
+    # T-4555 (owner D-276 point 1, 14 Dec 2026): the HR permission follows the NORMAL model --
+    # the tenant administrator gives a ROLE a permission and every user who holds that role gets
+    # the HR menu, the HR processes and the HR data. So every tenant-assignable role may carry
+    # it, and the grant reaches the user through the role he holds.
+    for role <- Authorization.roles() -- [:PLATFORM_ADMIN, :AGENT_RUNNER, :CANDIDATE] do
+      assert Authorization.sanitize_overlay(%{role => [@perm]}) == %{role => [@perm]},
+             inspect(role)
+
+      assert Authorization.role_allows?(role, @perm, %{role => [@perm]}), inspect(role)
+
+      assert Authorization.has_permission_in_scope?([role], @perm, false, %{role => [@perm]}),
+             inspect(role)
+    end
+
+    # a platform role is never grantable, and a forged overlay is clamped
+    for role <- [:PLATFORM_ADMIN, :AGENT_RUNNER, :CANDIDATE] do
+      assert Authorization.sanitize_overlay(%{role => [@perm]}) == %{}, inspect(role)
       refute Authorization.role_allows?(role, @perm, %{role => [@perm]}), inspect(role)
     end
 
-    assert Authorization.sanitize_overlay(%{PLATFORM_ADMIN: [@perm]}) == %{}
     # the admin cannot grant himself anything else through this entry
     assert Authorization.sanitize_overlay(%{TENANT_ADMIN: [:TenantSecurityManage]}) == %{}
   end

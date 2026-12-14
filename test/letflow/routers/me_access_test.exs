@@ -182,6 +182,9 @@ defmodule Letflow.Routers.MeAccessTest do
       # Roles stage 0 S0-2: every permission except scoped task work (TASK_WORKER's alone).
       # Roles stage 0 S0-3: also excluding the two admin-only switches (TENANT_ADMIN's alone).
       # Roles stage 0 S0-4: and taking a routed task away (TENANT_ADMIN's alone).
+      # T-4373 and T-4555 (owner D-276 point 1): the HR permissions are tenant scope and no
+      # administrator's catch-all carries them -- the tenant administrator grants them to a role.
+      # `:HrOfficersManage` is gone with the Chief HR Officer list (T-4555).
       assert body["permissions"] ==
                (Authorization.permissions() --
                   [
@@ -192,6 +195,7 @@ defmodule Letflow.Routers.MeAccessTest do
                     :LedgerSettingsManage,
                     :ApprovalRoutesManage,
                     :HrAccess,
+                    :HrOrdersSignRead,
                     :TimeCodesManage
                   ])
                |> Enum.map(&Atom.to_string/1)
