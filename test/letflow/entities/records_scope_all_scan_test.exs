@@ -88,6 +88,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # T-4406: the HR employee card writer (create); T-4407: the change of a card (update);
     # T-4434: the tax-deduction ticks of the card (update)
     "lib/letflow/modules/hr/cards.ex" => 3,
+    # T-4435 (H3 B2): the assignment register writers of hiring (create, delete) and the card status (update)
+    "lib/letflow/modules/hr/hiring.ex" => 3,
     "lib/letflow/modules/locations/tree.ex" => 2,
     # REQ-660: the legal company and site writers of module org
     "lib/letflow/modules/hr/orders.ex" => 4,

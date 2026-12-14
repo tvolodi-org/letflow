@@ -1,0 +1,44 @@
+{
+  "name": "hr_assignment",
+  "display_name": "HR Assignment Register",
+  "description": "T-4435 / HR slice H3 (design h3-hiring.md section 4, build task B2). One register line per assignment of an employee to a position in a unit (D-225: a register, not a ledger). Opened by the approval of a hiring order, deleted when that order is cancelled; `to_date` stays empty while the employee works (closed by H4). Written only inside the approve or cancel transaction.",
+  "fields": [
+    {
+      "name": "employee_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "unit_id",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "position_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "from_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "to_date",
+      "type": "date"
+    },
+    {
+      "name": "opening_order_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "closing_order_id",
+      "type": "string"
+    }
+  ]
+}

@@ -500,6 +500,12 @@ defmodule Letflow.Modules.Hr.Router do
   defp order_error(conn, :order_not_cancellable),
     do: Response.unprocessable(conn, "order_not_cancellable")
 
+  defp order_error(conn, :contract_not_approved),
+    do: Response.unprocessable(conn, "contract_not_approved")
+
+  defp order_error(conn, :already_working),
+    do: Response.unprocessable(conn, "already_working")
+
   defp order_error(conn, :order_not_approved),
     do: Response.unprocessable(conn, "order_not_approved")
 
