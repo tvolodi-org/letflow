@@ -1,8 +1,8 @@
-/** Harness screens of the storekeeper asset-grant card (T-1570, D-097). `default` = read and post on, `empty` =
- *  grant off, `error` = load error with retry; `storekeeper-grant-missing` = assets module not installed (404). */
+/** Harness screens of the "Roles and permissions" card (T-4555, owner D-276 point 1). `default` = the stored grants of
+ *  the first role, `empty` = no grant, `error` = load error with retry; `role-grant-missing` = the route answers 404. */
 import { useEffect, useRef } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
-import StorekeeperAssetsGrantCard from '@/pages/admin/StorekeeperAssetsGrantCard'
+import RolePermissionsCard from '@/pages/admin/RolePermissionsCard'
 import type { HarnessScreen } from './types'
 
 const AUTH = {
@@ -13,21 +13,24 @@ const AUTH = {
 const card = (
   <AuthContext.Provider value={AUTH}>
     <div style={{ padding: 'var(--space-6)' }}>
-      <StorekeeperAssetsGrantCard />
+      <RolePermissionsCard />
     </div>
   </AuthContext.Provider>
 )
 
 const isGrants = (p: string) => p === '/api/v1/tenant/role-grants'
-const body = (storekeeper: string[]) => ({ storekeeper, grantable: { storekeeper: ['AssetsRead', 'AssetsPost'] } })
+const body = (roles: Record<string, string[]>) => ({
+  roles,
+  grantable: { STOREKEEPER: ['AssetsRead', 'AssetsPost'], TASK_WORKER: ['HrAccess'] },
+})
 
-/** Clicks the post box and then Save once the card has drawn, so the harness can shoot the write states. */
+/** Clicks the HR box of the storekeeper role and then Save once the card has drawn. */
 function Driver() {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const t = window.setInterval(() => {
       const root = ref.current
-      const box = root?.querySelector<HTMLInputElement>('[data-testid=grant-post]')
+      const box = root?.querySelector<HTMLInputElement>('[data-testid=grant-AssetsPost]')
       if (!root || !box) return
       window.clearInterval(t)
       box.click()
@@ -40,43 +43,49 @@ function Driver() {
 
 const getRoute = {
   match: (p: string, m: string) => isGrants(p) && m === 'GET',
-  reply: () => ({ status: 200, body: body(['AssetsRead', 'AssetsPost']) }),
+  reply: () => ({ status: 200, body: body({ STOREKEEPER: ['AssetsRead', 'AssetsPost'] }) }),
 }
 
-export const storekeeperGrantScreens: HarnessScreen[] = [
+export const roleGrantScreens: HarnessScreen[] = [
   {
-    name: 'storekeeper-grant',
+    name: 'role-grant',
     routes: [
       {
         match: (p) => isGrants(p),
         reply: (state, _p, req) => {
-          if (req && typeof req === 'object' && 'storekeeper' in req) return { status: 200, body: body((req as { storekeeper: string[] }).storekeeper) }
-          return { status: 200, body: body(state === 'empty' ? [] : ['AssetsRead', 'AssetsPost']) }
+          if (req && typeof req === 'object' && 'permissions' in req) {
+            const sent = req as { role: string; permissions: string[] }
+            return { status: 200, body: body({ [sent.role]: sent.permissions }) }
+          }
+          return {
+            status: 200,
+            body: body(state === 'empty' ? {} : { STOREKEEPER: ['AssetsRead', 'AssetsPost'] }),
+          }
         },
       },
     ],
     render: () => card,
   },
   {
-    name: 'storekeeper-grant-missing',
+    name: 'role-grant-missing',
     routes: [
       { match: (p) => isGrants(p), reply: () => ({ status: 404, body: { title: 'Not Found', status: 404 } }) },
     ],
     render: () => card,
   },
   {
-    name: 'storekeeper-grant-saving',
+    name: 'role-grant-saving',
     routes: [getRoute, { match: (p, m) => isGrants(p) && m === 'PUT', pending: true, reply: () => ({ status: 200, body: {} }) }],
     render: () => <Driver />,
   },
   {
-    name: 'storekeeper-grant-saveerror',
+    name: 'role-grant-saveerror',
     routes: [getRoute, { match: (p, m) => isGrants(p) && m === 'PUT', reply: () => ({ status: 500, body: { title: 'Error', status: 500 } }) }],
     render: () => <Driver />,
   },
   {
-    name: 'storekeeper-grant-saved',
-    routes: [getRoute, { match: (p, m) => isGrants(p) && m === 'PUT', reply: (_s, _p, req) => ({ status: 200, body: body((req as { storekeeper: string[] }).storekeeper) }) }],
+    name: 'role-grant-saved',
+    routes: [getRoute, { match: (p, m) => isGrants(p) && m === 'PUT', reply: (_s, _p, req) => ({ status: 200, body: body({ [(req as { role: string }).role]: (req as { permissions: string[] }).permissions }) }) }],
     render: () => <Driver />,
   },
 ]

@@ -27,7 +27,7 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Cards
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Hr.Timesheets
@@ -39,6 +39,12 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   @hr_opts HrRouter.init([])
   @early ~D[2026-02-10]
   @late ~D[2026-03-01]
+
+  # T-4555 (owner D-276 point 1): the HR access is a ROLE permission now. The officer holds TASK_WORKER,
+  # which the tenant administrator granted `:HrAccess` to; the tenant administrator himself holds no grant
+  # (the HR permission is not part of any catch-all).
+  @officer_roles ["TASK_WORKER"]
+  @other_roles ["TENANT_ADMIN"]
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4413-a")
@@ -63,9 +69,14 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     two = card!(a, unit, "Employeeb", "working")
     candidate = card!(a, unit, "Candidatec", "candidate")
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(b.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer_b.id})
 
     {:ok,
      a: a,
@@ -117,12 +128,15 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     |> Repo.insert!(prefix: schema)
   end
 
-  defp hr_call(t, method, path, user_id, body \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}),
+    do: hr_call_as(t, method, path, user_id, @officer_roles, body)
+
+  defp hr_call_as(t, method, path, user_id, roles, body \\ %{}) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, %{})
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4413-trace")
     |> HrRouter.call(@hr_opts)
@@ -433,12 +447,25 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     %{a: a, o: o, one: one, other: other} = ctx
     c = correct!(a, corr(one, "2026-02-03", "sick_leave", nil))
     real = hr_call(a, :delete, "/timesheets/2026/2/corrections/#{c["id"]}", other)
-    unknown = hr_call(a, :delete, "/timesheets/2026/2/corrections/#{Ecto.UUID.generate()}", other)
+
+    unknown =
+      hr_call_as(
+        a,
+        :delete,
+        "/timesheets/2026/2/corrections/#{Ecto.UUID.generate()}",
+        other,
+        @other_roles
+      )
+
     assert real.status == 403 and unknown.status == 403
-    assert hr_call(a, :get, "/timesheets/2026/2", other).status == 403
-    assert hr_call(a, :post, "/timesheets/2026/2/close", other).status == 403
-    assert hr_call(a, :post, "/timesheets/2026/2/reopen", other, %{"reason" => "x"}).status == 403
-    assert hr_call(a, :get, "/timesheets/2026/2/history", other).status == 403
+    assert hr_call_as(a, :get, "/timesheets/2026/2", other, @other_roles).status == 403
+    assert hr_call_as(a, :post, "/timesheets/2026/2/close", other, @other_roles).status == 403
+
+    assert hr_call_as(a, :post, "/timesheets/2026/2/reopen", other, @other_roles, %{
+             "reason" => "x"
+           }).status == 403
+
+    assert hr_call_as(a, :get, "/timesheets/2026/2/history", other, @other_roles).status == 403
 
     assert hr_call(
              a,

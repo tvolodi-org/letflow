@@ -22,10 +22,17 @@ defmodule Letflow.Modules.Hr do
   postponed by the owner). The insert is idempotent (`on_conflict: :nothing`).
 
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
-  (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Api.HrOfficers`, a per-user
-  list in the module's tenant row; the only source of `:HrAccess` for a user, read at the request
-  edge by `Letflow.Plugs.Authorize`) and the two officers routes (`Letflow.Modules.Hr.Router`),
-  guarded by the module permission `:HrOfficersManage` (tenant scope, so the tenant administrator holds it; it is not `:HrAccess`). 
+  (T-4373).
+
+  ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.5.0
+
+  The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
+  `:HrAccess` is granted to a ROLE through the tenant overlay (`Letflow.Api.TenantGrants`,
+  `Authorization.grantable/0`) and every user who holds that role gets the HR menu, the HR
+  processes and the HR data. The module therefore declares no permission atom of its own any
+  more (`:HrOfficersManage` and the two officers routes are gone), and the legacy
+  `tenant_modules.settings["hr_officers"]` key of a tenant installed before this change is dropped
+  (it is never read, so it can widen nobody).
   ## H2 order types (T-4424, build task B1)
 
   Version 0.2.0 adds the order type `hr_order` and the three series registers
@@ -66,6 +73,7 @@ defmodule Letflow.Modules.Hr do
 
   alias Letflow.Modules.EntityActivation
   alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.TenantModule
   alias Letflow.NumberSequences
   alias Letflow.Repo
 
@@ -94,18 +102,15 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.4.0",
+    version: "0.5.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [:HrOfficersManage],
+    permissions: [],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
-    route_policies: [
-      {"GET", "/officers", :HrOfficersManage},
-      {"PUT", "/officers", :HrOfficersManage}
-    ],
+    route_policies: [],
     manages_entity_types: [
       "hr_employee_card",
       "hr_company_signer",
@@ -142,7 +147,32 @@ defmodule Letflow.Modules.Hr do
   def on_install(prefix, _settings, ctx) do
     with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
          :ok <- create_series(prefix) do
-      with :ok <- create_contract_series(prefix), do: restrict_types(prefix)
+      with :ok <- create_contract_series(prefix) do
+        with :ok <- drop_legacy_officers(prefix), do: restrict_types(prefix)
+      end
+    end
+  end
+
+  # T-4555: the Chief HR Officer list is gone; the legacy key of a tenant installed before this
+  # change is dropped here (the product has no per-module upgrade hook, so the install is the
+  # step that cleans the row). The key is never read any more, so it can widen nobody.
+  defp drop_legacy_officers(prefix) do
+    case Repo.get_by(TenantModule, [module_id: "hr", status: :active], prefix: prefix) do
+      %TenantModule{settings: settings} = row ->
+        if is_map(settings) and Map.has_key?(settings, "hr_officers") do
+          row
+          |> TenantModule.settings_changeset(%{settings: Map.delete(settings, "hr_officers")})
+          |> Repo.update(prefix: prefix)
+          |> case do
+            {:ok, _} -> :ok
+            {:error, reason} -> {:error, reason}
+          end
+        else
+          :ok
+        end
+
+      nil ->
+        :ok
     end
   end
 

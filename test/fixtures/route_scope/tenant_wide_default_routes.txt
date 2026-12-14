@@ -64,7 +64,6 @@ GET /modules/exam/grading-queue/:session_id/:question_id ExamGradingRead
 GET /modules/fixture/items/:id FixtureRead
 GET /modules/hr/employees HrAccess
 GET /modules/hr/employees/:id HrAccess
-GET /modules/hr/officers HrOfficersManage
 GET /modules/maintenance/cards/:card_id/meters MaintenanceRead
 GET /modules/maintenance/cards/:card_id/plan MaintenanceRead
 GET /modules/maintenance/classes MaintenanceRead
@@ -344,7 +343,6 @@ PUT /modules/assets/counts/:id/result/lines/:line_no AssetsRead
 PUT /modules/assets/documents/:id AssetsPost
 PUT /modules/exam/authoring/:entity_type/:record_id ExamAuthoringWrite
 PUT /modules/exam/exam-sessions/:id/answers/:question_id ExamSessionSave
-PUT /modules/hr/officers HrOfficersManage
 PUT /modules/maintenance/cards/:card_id/class MaintenancePlanManage
 PUT /modules/maintenance/classes/:id MaintenancePlanManage
 PUT /modules/maintenance/classes/:id/plan MaintenancePlanManage

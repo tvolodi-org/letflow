@@ -21,7 +21,7 @@ export const INSTALLABLE_MODULES: readonly InstallableModule[] = [
   { id: 'stock', dependsOn: ['org', 'locations', 'catalog_items', 'codes'], permissions: ['StockRead', 'StockPost'] },
   { id: 'assets', dependsOn: ['org', 'locations', 'catalog_items', 'codes', 'stock'], permissions: ['AssetsRead', 'AssetsPost'] },
   { id: 'maintenance', dependsOn: ['assets'], permissions: ['MaintenanceRead', 'MaintenanceOrderManage'] },
-  { id: 'hr', dependsOn: ['org'], permissions: ['HrOfficersManage'] },
+  { id: 'hr', dependsOn: ['org'], permissions: [] },
   { id: 'procurement', dependsOn: ['org', 'catalog_items'], permissions: ['ProcurementRequestRead', 'ProcurementRequestWrite'] },
 ]
 

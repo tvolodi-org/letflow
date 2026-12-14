@@ -68,13 +68,15 @@ H2's). Part D also waits for H3 (an HR process exists only from H3 on). The buil
 
 **D2. The director's permission.** A new HR module permission `HrOrdersSignRead` (name proposal; the module manifest declares it,
 as the maintenance and assets modules declare theirs, `docs/roles.md` rows "Module maintenance" and "Module assets"). It is NOT
-`:HrAccess` and does not include it. The director gets it the SAME way the Chief HR Officer gets `:HrAccess` for a named user; that
-grant mechanism is H1's (today the overlay is per role and has no store for HR, `lib/letflow/api/tenant_grants.ex:53`). The H1
-design (merged, [h1-module-shell.md](h1-module-shell.md) section 3.2, task B2) settles it as a per-user list in the `hr` module's
-tenant row (`tenant_modules.settings`, key `hr_officers`), read at the request edge, empty after install, kept by the tenant
-administrator under `RoleGrantsManage`, one audit line per change. H7 follows the same path: a second list `hr_order_signers` in the
-same row gives `HrOrdersSignRead` at the request edge (planned, not yet on main; the code of H1 B2 is not on main either, so task
-H7-2 reads H1 B2's merged code first and reuses its reader, it invents no other path). Whether the tenant administrator holds `HrOrdersSignRead` through the catch-all: NO, same carve-out as `:HrAccess` (the
+`:HrAccess` and does not include it. The director gets it the SAME way any user gets `:HrAccess`: through a ROLE (T-4555, owner D-276
+point 1, 14 Dec 2026: the HR module follows the NORMAL model, there is no parallel list of people;
+the Chief HR Officer list of H1 B2 is GONE). The overlay is per role
+(`lib/letflow/api/tenant_grants.ex`), the grantable set is `Authorization.grantable/0`, and the
+tenant administrator keeps it on the groups page under `UsersGroupsRolesManage`, one audit line per
+change. H7 follows the same path and NOT a list: the director's signing right is a PERMISSION
+(`:HrOrdersSignRead`), grantable to a role like every other permission (planned, not yet on main).
+H7-2 must therefore add the permission atom to the closed set and read the overlay at the request
+edge; it invents no list and no other path. Whether the tenant administrator holds `HrOrdersSignRead` through the catch-all: NO, same carve-out as `:HrAccess` (the
 director's list shows order content of employees; `controls.md` section 4 says the tenant administrator has no HR data rights). A
 holder of `:HrAccess` reads the director's list too (the Chief HR Officer sees everything in HR, `controls.md` section 4).
 
@@ -184,8 +186,10 @@ nightly verdict of each browser file goes to the PM (D-275).
 
 ## 7. Open points (none blocks the build; the PM is told)
 
-1. The grant of an HR permission to a named user is H1's design (`h1-module-shell.md` 3.2, task B2); D2 reuses it with a second
-   list `hr_order_signers`. The code is not on main yet; H7-2 waits for H1 B2.
+1. The grant of an HR permission is a ROLE grant (T-4555, owner D-276 point 1: the Chief HR Officer
+   list is gone); D2 reuses it with the permission `:HrOrdersSignRead` -- NOT with a second list
+   `hr_order_signers`. The atom is not on main yet; H7-2 adds it to the closed set and reads the
+   overlay at the request edge.
 2. The HR process record of H3 must carry kind, employee, state, current step and starter (D4); this page asks the H3 design to
    state it.
 3. The Labour Code articles on personnel documents and the COSO and WfMC references are UNVERIFIED (section 4); a person with access

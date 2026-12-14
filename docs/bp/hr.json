@@ -54,68 +54,61 @@
   {
     "id": "BP-HR-02",
     "area": "hr",
-    "title": "Name the Chief HR Officers of the company (the HR permission)",
-    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2197 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "title": "Give a role the HR permission of the company",
+    "description": "The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the HR data (owner D-276 point 1, 14 Dec 2026, task T-4555: the HR module follows the NORMAL model, there is no parallel list of people; the Chief HR Officer list of task B2 is gone). The grant is stored per tenant in the hr module's tenant row (key role_grants) and read at the request edge from the platform's per-role overlay (lib/letflow/api/tenant_grants.ex); a missing, uninstalled or unreadable row is no grant (fail closed). HrAccess is grantable to every tenant-assignable role (Authorization.grantable/0) and to no platform role; no built-in role holds it by itself, so the tenant administrator has no HR access until he grants it to a role he holds himself. Every change writes one audit line. CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: which role carries the HR permission (upgrade-safe, never written by an upgrade). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "HrOfficersManage"
+        "permission": "UsersGroupsRolesManage"
       }
     ],
     "preconditions": [
-      "the hr module is installed (BP-HR-01)",
-      "the user to be named is a user of the tenant"
+      "the hr module is installed (BP-HR-01)"
     ],
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "HR officers (admin/hr/officers)"
+          "Roles and permissions (admin groups)"
         ],
         "functions": [
-          "the hr_officers list and its edge loader (task B2, built)",
-          "the screen of the tenant administrator: the list, the picker, the reason and the save that replaces the list whole (task W1, built)",
+          "the per-role grant overlay (task T-4555, built)",
+          "the screen of the tenant administrator: the role picker, the permission boxes and the save that replaces the list of the role whole (task T-4555, built)",
           "HrAccess (existing permission)"
         ],
         "route": [
-          "GET /api/v1/modules/hr/officers",
-          "PUT /api/v1/modules/hr/officers"
+          "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2197",
-          "lib/letflow/api/tenant_grants.ex:28",
-          "lib/letflow/api/hr_officers.ex:37",
-          "web/src/modules/hr/HrOfficersPage.tsx:67",
-          "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:12",
-          "web/src/modules/hr/hrRoutes.tsx:15",
-          "web/src/modules/hr/hrRoutes.tsx:10",
-          "web/src/modules/hr/index.ts:13",
-          "lib/letflow/modules/hr/router.ex:94",
-          "lib/letflow/modules/hr/router.ex:98"
+          "lib/letflow/api/authorization.ex:2222",
+          "lib/letflow/api/tenant_grants.ex:39",
+          "web/src/pages/admin/RolePermissionsCard.tsx:32",
+          "lib/letflow/routers/tenant_role_grants.ex:35",
+          "web/src/modules/hr/hrPermissions.ts:8"
         ],
-        "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
+        "result": "every user who holds the role holds HrAccess in this tenant only; one audit line per change"
       }
     ],
     "inputs": [
-      "the list of user ids",
-      "a reason"
+      "the role",
+      "the list of permissions"
     ],
     "outputs": [
-      "the stored list",
-      "audit lines"
+      "the stored grants of the role"
     ],
-    "refusals": [
-      "a caller without HrOfficersManage gets 403",
-      "a user id that is not a user of the tenant is refused 422 and nothing is stored",
-      "a tenant administrator NOT in the list opens an HR card and gets the same 404 as for an unknown card (INV-5)",
-      "the list of one tenant never grants anything in another tenant (INV-10 test of B2)"
-    ],
-    "scenario": null,
-    "uat": "browser outline (written by task W1 as test/uat/browser/BP-HR-02-hr-officers.json, D-275): the administrator opens HR officers, adds a second test user with a reason, saves, sees the row; removes it; the audit shows two lines; cleanup restores the start list. Refusal step: an administrator not in the list opens the HR employees address and sees the not-found page.",
-    "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
-    "browser_scenario": "yes: test/uat/browser/BP-HR-02-hr-officers.json"
+    "entry": "direct",
+    "definition": "no",
+    "uat": "no",
+    "report": "see report",
+    "refusals": [
+      "a caller without UsersGroupsRolesManage gets 403",
+      "a role that may not be granted anything (a platform role) is refused 422",
+      "a permission outside the closed list is refused 422 and nothing is stored",
+      "a permission of a module that is not installed is refused 404",
+      "a tenant administrator WITHOUT the grant of his own role opens an HR route and gets 403 (no catch-all)"
+    ],
+    "scenario": null
   },
   {
     "id": "BP-HR-03",
@@ -124,7 +117,7 @@
     "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens are planned (task W2). Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -211,7 +204,7 @@
     "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex:40: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the screen is planned (task W3). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -269,7 +262,7 @@
     "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -278,7 +271,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "register: New order",
           "order form"
@@ -342,7 +335,7 @@
     "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -352,7 +345,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "order screen: Cancel by order"
         ],
@@ -396,7 +389,7 @@
     "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -405,7 +398,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "nav: Orders",
           "order screen"
@@ -451,7 +444,7 @@
     "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -460,7 +453,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "nav: Order numbering"
         ],
@@ -502,7 +495,7 @@
     "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -511,7 +504,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "New order, kind bonus"
         ],
@@ -595,7 +588,7 @@
     "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -604,7 +597,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "Hirings list /hr/hirings (start of hr_hiring)",
           "hiring process view",
@@ -653,7 +646,7 @@
     "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; the routes, approval, register posting, print and screens are later build tasks (B2 onward) and stay design names. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -662,7 +655,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "contract form"
         ],
@@ -709,7 +702,7 @@
     "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is still PLANNED (H3 build task B3): a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -718,7 +711,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "ticks form (planned: hr/employees/:id/deductions)",
           "employee card: probation block"
@@ -767,7 +760,7 @@
     "description": "The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -776,7 +769,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "Contract register /hr/registers/contracts",
           "Assignment register /hr/registers/assignments"
@@ -812,7 +805,7 @@
     "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       },
       {
@@ -825,7 +818,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "print buttons of the five forms"
         ],
@@ -865,7 +858,7 @@
     "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab and the New document menu are planned (H7-3). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -875,7 +868,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "employee card (H1), tab Documents",
           "New document menu",
@@ -968,7 +961,7 @@
     "description": "The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Continue opens the next step's form (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -978,7 +971,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "home page (tenant dashboard), panel My open processes",
           "H3 screens"
