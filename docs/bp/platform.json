@@ -4457,7 +4457,7 @@
     "id": "BP-PLATFORM-55",
     "area": "platform",
     "title": "HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)",
-    "description": "DESIGN ONLY (T-4381, HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement. Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement. Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4827,7 +4827,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2256"
+          "lib/letflow/api/authorization.ex:2260"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },

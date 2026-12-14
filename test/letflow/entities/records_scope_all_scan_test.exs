@@ -90,6 +90,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/hr/cards.ex" => 3,
     # T-4435 (H3 B2): the assignment register writers of hiring (create, delete) and the card status (update)
     "lib/letflow/modules/hr/hiring.ex" => 3,
+    # T-4457 (H5-2): the leave application writers (create, update)
+    "lib/letflow/modules/hr/leave.ex" => 2,
     "lib/letflow/modules/locations/tree.ex" => 2,
     # REQ-660: the legal company and site writers of module org
     "lib/letflow/modules/hr/orders.ex" => 4,

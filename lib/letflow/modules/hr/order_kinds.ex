@@ -5,7 +5,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   A kind says which series its approved orders are numbered in (`:ls` = Л/С, `:k` = К, `:p` = П) and
   how many employees an order of the kind may name. Later slices add their kind here (hiring and
-  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card).
+  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card); H5-2 (T-4457)
+  adds `leave` (К, one working card; its print template is H5-4).
 
   `cancellation` has no fixed series: it is numbered in the series of the order it cancels
   (design decision 2), so `series/2` takes that order's series for it.
@@ -21,7 +22,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   @kinds %{
     "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
     "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"},
-    "hiring" => %{series: "ls", employees: {1, 1}}
+    "hiring" => %{series: "ls", employees: {1, 1}},
+    "leave" => %{series: "k", employees: {1, 1}}
   }
 
   @doc "The three series keys."
@@ -89,6 +91,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   def post("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.post(order, ctx)
 
+  def post("leave", order, ctx), do: Letflow.Modules.Hr.Leave.post(order, ctx)
+
   def post("cancellation", order, ctx),
     do: Letflow.Modules.Hr.Orders.apply_cancellation(order, ctx)
 
@@ -103,5 +107,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def reverse("bonus", _order, _ctx), do: :ok
 
   def reverse("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.reverse(order, ctx)
+  # A cancelled leave order stops counting in the balance (it is derived from the live orders).
+  def reverse("leave", _order, _ctx), do: :ok
   def reverse(_kind, _order, _ctx), do: {:error, :order_not_cancellable}
 end

@@ -81,6 +81,16 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
+  T-4457 (H5-2) adds the leave application (`Letflow.Modules.Hr.Leave`), all `:HrAccess`; the
+  leave order goes through the order routes above (kind `leave`):
+
+  | Route | Ok |
+  |---|---|
+  | `POST /leave-applications` | 201 a draft (or, with `not_needed_reason`, one marked not needed) |
+  | `GET /leave-applications/:id` | 200 it; 404 for any id that is not an application of this tenant |
+  | `PATCH /leave-applications/:id` | 200 the changed draft |
+  | `POST /leave-applications/:id/approve` | 200 the approved application with its count |
+
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
   and not installed. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
@@ -96,6 +106,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.HiringProcess
+  alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.OrderPrint
@@ -239,7 +250,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_post "/orders", :HrAccess, scope: :tenant_wide do
     case Orders.create(prefix(conn), params(conn), opts(conn)) do
-      {:ok, order} -> Response.created(conn, order)
+      {:ok, order} -> Response.created(conn, Leave.order_view(prefix(conn), order))
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -262,14 +273,14 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_get "/orders/:id", :HrAccess, scope: :tenant_wide do
     case Orders.get(prefix(conn), id) do
-      {:ok, order} -> Response.ok(conn, order)
+      {:ok, order} -> Response.ok(conn, Leave.order_view(prefix(conn), order))
       {:error, :not_found} -> Response.not_found(conn)
     end
   end
 
   authz_patch "/orders/:id", :HrAccess, scope: :tenant_wide do
     case Orders.update(prefix(conn), id, params(conn), opts(conn)) do
-      {:ok, order} -> Response.ok(conn, order)
+      {:ok, order} -> Response.ok(conn, Leave.order_view(prefix(conn), order))
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -459,6 +470,35 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4457 (H5-2): the leave application.
+  authz_post "/leave-applications", :HrAccess, scope: :tenant_wide do
+    case Leave.create(prefix(conn), params(conn), opts(conn)) do
+      {:ok, application} -> Response.created(conn, application)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_get "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
+    case Leave.get(prefix(conn), id) do
+      {:ok, application} -> Response.ok(conn, application)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  authz_patch "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
+    case Leave.update(prefix(conn), id, params(conn), opts(conn)) do
+      {:ok, application} -> Response.ok(conn, application)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_post "/leave-applications/:id/approve", :HrAccess, scope: :tenant_wide do
+    case Leave.approve(prefix(conn), id, opts(conn)) do
+      {:ok, application} -> Response.ok(conn, application)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
 
   defp finish_step(conn, fun) do
@@ -560,6 +600,10 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :kind_not_postable),
     do: Response.unprocessable(conn, "kind_not_postable")
+
+  defp order_error(conn, reason)
+       when reason in ~w(employee_not_working leave_dates_invalid leave_before_start leave_days_zero leave_overlap calendar_missing application_not_done application_not_draft)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
 
   defp order_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")
