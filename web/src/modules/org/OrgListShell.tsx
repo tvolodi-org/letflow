@@ -3,6 +3,7 @@
  *  load error itself, in place of a QueryStateBoundary. */
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
+import { Link } from 'react-router-dom'
 import { usersApi } from '@/api/identity'
 import { useAuth } from '@/auth/AuthContext'
 import { Banner } from '@/components/ui/Banner'
@@ -34,10 +35,28 @@ export function useOrgRows(type: string, includeRetired: boolean, unitId = ''): 
 }
 
 /** The message of a failed write, as a danger banner. Names the fields of record_payload_invalid (no values). */
-export function OrgErrorAlert({ error, userLinked }: { error: unknown; userLinked?: boolean }) {
+export function OrgErrorAlert({
+  error,
+  userLinked,
+  create,
+}: {
+  error: unknown
+  userLinked?: boolean
+  create?: boolean
+}) {
   const intl = useIntl()
   if (!error) return null
   const info = reasonOf(error)
+  // The server answers 404 both for a module that is not installed and for a record that is gone. A create has no
+  // record to be gone, so (unless it names a user) the module route is the cause: say so and link the Modules screen.
+  if (info.status === 404 && create === true && !userLinked) {
+    return (
+      <Banner tone="danger">
+        {intl.formatMessage({ id: 'org.error.moduleNotInstalled' }, { module: 'org' })}{' '}
+        <Link to="/admin/module-lifecycle">{intl.formatMessage({ id: 'org.error.moduleNotInstalledLink' })}</Link>
+      </Banner>
+    )
+  }
   return (
     <Banner tone="danger">
       {intl.formatMessage({ id: errorMessageId(error, { userLinked }) }, { fields: (info.fields ?? []).join(', ') })}

@@ -85,7 +85,6 @@ function PositionsInner() {
         setPanel(id ? { kind: 'record', id } : null)
       }
     }
-    if (result === 'notFound') setPanel(null)
   }
 
   async function confirmRetire() {
@@ -209,7 +208,7 @@ function PositionForm(props: {
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
-      error={<OrgErrorAlert error={props.writeError} />}
+      error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
       dirty={form.code !== initial.code || form.name !== initial.name || form.org_unit_id !== initial.org_unit_id}
       saving={props.saving}

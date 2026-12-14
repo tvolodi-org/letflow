@@ -121,7 +121,6 @@ function EmployeesInner() {
         setPanel(id ? { kind: 'record', id } : null)
       }
     }
-    if (result === 'notFound') setPanel(null)
   }
 
   async function confirmTransfer() {
@@ -333,7 +332,7 @@ function EmployeeForm(props: {
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
-      error={<OrgErrorAlert error={props.writeError} userLinked={props.userLinked} />}
+      error={<OrgErrorAlert error={props.writeError} userLinked={props.userLinked} create={isNew} />}
       readOnly={props.readOnly}
       dirty={(Object.keys(initial) as (keyof EmployeeValues)[]).some((k) => form[k] !== initial[k])}
       saving={props.saving}
