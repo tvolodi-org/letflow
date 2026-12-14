@@ -386,6 +386,13 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/orders-for-signature", :tenant_wide},
                  {"GET", "/orders-for-signature/:id", :tenant_wide},
                  {"POST", "/orders-for-signature/:id/print", :tenant_wide},
+                 # T-4436 (H3 B3): the hiring process routes and the "probation passed" mark
+                 {"GET", "/hirings", :tenant_wide},
+                 {"POST", "/hirings", :tenant_wide},
+                 {"GET", "/hirings/:id", :tenant_wide},
+                 {"POST", "/hirings/:id/steps/:step/complete", :tenant_wide},
+                 {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
+                 {"POST", "/employees/:id/probation-passed", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},
