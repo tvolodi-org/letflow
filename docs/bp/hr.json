@@ -372,7 +372,8 @@
         "code_refs": [
           "lib/letflow/modules/hr/router.ex:296",
           "lib/letflow/modules/hr/orders.ex:186",
-          "lib/letflow/modules/hr/orders.ex:215"
+          "lib/letflow/modules/hr/orders.ex:215",
+          "lib/letflow/modules/hr/router.ex:289"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk"
       }
@@ -953,8 +954,9 @@
           "POST /api/v1/modules/hr/orders-for-signature/:id/print"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:339",
-          "lib/letflow/modules/hr/router.ex:402",
+          "lib/letflow/modules/hr/router.ex:412",
+          "lib/letflow/modules/hr/router.ex:417",
+          "lib/letflow/modules/hr/router.ex:427",
           "lib/letflow/modules/hr/signature_orders.ex:45",
           "lib/letflow/modules/hr/signature_orders.ex:97"
         ],
