@@ -86,9 +86,9 @@
           "lib/letflow/api/hr_officers.ex:38",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:30",
-          "web/src/modules/hr/hrRoutes.tsx:32",
-          "web/src/modules/hr/hrRoutes.tsx:35",
+          "web/src/modules/hr/hrRoutes.tsx:37",
+          "web/src/modules/hr/hrRoutes.tsx:39",
+          "web/src/modules/hr/hrRoutes.tsx:42",
           "web/src/modules/hr/index.ts:16",
           "web/src/modules/hr/index.ts:21",
           "lib/letflow/modules/hr/router.ex:102",
@@ -156,9 +156,8 @@
           "lib/letflow/modules/hr/router.ex:131",
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:42",
-          "web/src/modules/hr/hrRoutes.tsx:43",
-          "web/src/modules/hr/hrRoutes.tsx:44"
+          "web/src/modules/hr/hrRoutes.tsx:49",
+          "web/src/modules/hr/hrRoutes.tsx:50"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -188,7 +187,7 @@
           "web/src/modules/hr/HrEmployeeCardPage.tsx:67",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:73",
           "web/src/modules/hr/index.ts:22",
-          "web/src/modules/hr/hrRoutes.tsx:44"
+          "web/src/modules/hr/hrRoutes.tsx:51"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -325,8 +324,8 @@
           "lib/letflow/modules/hr/orders.ex:136",
           "lib/letflow/modules/hr/orders.ex:161",
           "lib/letflow/modules/hr/order_print.ex:55",
-          "web/src/modules/hr/hrRoutes.tsx:55",
-          "web/src/modules/hr/hrRoutes.tsx:63",
+          "web/src/modules/hr/hrRoutes.tsx:61",
+          "web/src/modules/hr/hrRoutes.tsx:69",
           "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk"
@@ -443,7 +442,7 @@
           "lib/letflow/modules/hr/router.ex:242",
           "lib/letflow/modules/hr/orders.ex:349",
           "lib/letflow/modules/hr/orders.ex:340",
-          "web/src/modules/hr/hrRoutes.tsx:47",
+          "web/src/modules/hr/hrRoutes.tsx:53",
           "web/src/modules/hr/HrOrdersPage.tsx:49"
         ],
         "result": "built: the list; no IIN"

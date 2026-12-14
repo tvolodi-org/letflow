@@ -157,8 +157,8 @@ cannot be erased, a card's history can be read by the HR role. No read log (D-27
 ## 5. Screens, routes and the nav
 
 All screens are under the module guard (`web/src/modules/registry.ts:22-32` lists the modules; a new entry `hrModuleDefinition`
-is appended at the end). Labels below are the planned English texts; ru and kk come with the catalog of the build task. None of
-these labels exists in `web/src` today, so no browser scenario may be written as a JSON file before the screens exist.
+is appended at the end). Labels below are the English texts of the build task; the ru and kk texts came with its catalogue. The
+screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), so these labels exist in `web/src` today.
 
 | Screen (planned path) | Nav label | Guard | Uses (routes, planned unless marked) |
 |---|---|---|---|
