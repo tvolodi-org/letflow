@@ -1,0 +1,243 @@
+/** HrOrdersPage — the order register (HR slice H2, build row W1; design `docs/bp/hr/h2-order-engine.md` 6,
+ *  BP-HR-23). One tab per series (Л/С, К, П) and, inside a tab, the orders of that series with their
+ *  number, date, kind, employees and state.
+ *
+ *  The register is the list of the design system's ListDetail (the rule 2a: one record is read and
+ *  written in the pane of the list, never on a page of its own): the list pane holds the table of the
+ *  series, the detail pane holds the order that is open — the one the route names, the one the reader
+ *  clicks or the new draft the officer writes. The route of the order is the way back to it.
+ *
+ *  The register never shows an IIN or a document number (design 6): the employees are shown as a count,
+ *  because the list of the server gives the card ids of the order and the short names live on the
+ *  register row of the series (a later row joins them). A draft has no number yet: its cell is empty.
+ */
+import { useEffect, useState } from 'react'
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { useIntl } from 'react-intl'
+import { useNavigate } from 'react-router-dom'
+import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { Banner } from '@/components/ui/Banner'
+import { Button } from '@/components/ui/Button'
+import { DataTable } from '@/components/ui/DataTable'
+import { ListDetail } from '@/components/ui/listDetail'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Select } from '@/components/ui/Select'
+import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
+import { Tabs } from '@/components/ui/Tabs'
+import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { hrApi, type HrOrder } from './hr.api'
+import HrOrderPage from './HrOrderPage'
+import { HrIntlProvider } from './hrMessages'
+
+/** The series of the register (design 6): the tab of each series, Л/С, К and П. */
+const SERIES = ['ls', 'k', 'p']
+
+/** The states of an order (design 5.1) and the tone of their pill. */
+const TONES: Record<string, StatusTone> = {
+  draft: 'neutral',
+  executed: 'info',
+  approved: 'success',
+  printed: 'current',
+  closed: 'neutral',
+  cancelled: 'danger',
+}
+
+/** The cap of the server's list; the notice says it when more rows exist. */
+const LIST_CAP = 500
+
+function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boolean }) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const keys = useTenantScopedQueryKeys()
+  const navigate = useNavigate()
+  const [series, setSeries] = useState('k')
+  const [state, setState] = useState('')
+  const [year, setYear] = useState('')
+  /** The order that is open in the detail pane: the one the route names, the one the reader clicks. */
+  const [picked, setPicked] = useState<string | null>(orderId ?? null)
+  /** True while the officer writes a new draft in the detail pane. */
+  const [creating, setCreating] = useState(newOrder ?? false)
+
+  // The route names the order that is open: a new route opens the draft, the route of an order opens it.
+  useEffect(() => {
+    if (orderId) setPicked(orderId)
+  }, [orderId])
+  useEffect(() => {
+    setCreating(newOrder ?? false)
+  }, [newOrder])
+
+  const list = useQuery({
+    queryKey: keys.hr.orders({ series, state, year }),
+    queryFn: () => hrApi.orders({ series, state: state || undefined, year: year || undefined }),
+    // The rows of the last series stay on the screen while the next one is read: the filters of the
+    // register do not disappear under the reader when the tab changes.
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+
+  const orders: HrOrder[] = list.data?.items ?? []
+  const status = (list.error as { status?: number } | null | undefined)?.status
+  const forbidden = list.isError && (status === 401 || status === 403)
+
+  /** The order of a row opens in the detail pane, and the route names it. */
+  const open = (id: string): void => {
+    setPicked(id)
+    setCreating(false)
+    navigate(`/admin/hr/orders/${id}`)
+  }
+  /** The detail pane closes: the route names the register alone. */
+  const close = (): void => {
+    setPicked(null)
+    setCreating(false)
+    navigate('/admin/hr/orders')
+  }
+  /** The new draft opens in the detail pane of the register. */
+  const startNew = (): void => {
+    setPicked(null)
+    setCreating(true)
+    navigate('/admin/hr/orders/new')
+  }
+
+  const detail = creating ? <HrOrderPage /> : picked != null ? <HrOrderPage orderId={picked} /> : null
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={t('hr.eyebrow')}
+        title={t('hr.orders.title')}
+        lede={t('hr.orders.lede')}
+        actions={
+          <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
+            {t('hr.orders.new')}
+          </Button>
+        }
+      />
+      <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
+        <ListDetail
+          screen="hr.orders"
+          listLabel={t('hr.orders.listPane')}
+          listDefault={55}
+          listMin={360}
+          defaultSelectId={orders[0]?.record_id ?? null}
+          onDefaultSelect={(id) => setPicked(id)}
+          detailOpen={detail != null}
+          onClose={close}
+          tools={
+            <>
+              <Tabs
+                idPrefix="hr-orders-series"
+                items={SERIES.map((s) => ({ id: s, label: t(`hr.orders.series.${s}`) }))}
+                selected={series}
+                onChange={setSeries}
+              />
+              <div className="lf-toolbar">
+                <Select
+                  name="hr-orders-filter-state"
+                  label={t('hr.orders.filter.state')}
+                  value={state}
+                  onChange={setState}
+                  width="s"
+                  options={[
+                    { value: '', label: t('hr.orders.all') },
+                    ...['draft', 'executed', 'approved', 'printed', 'closed', 'cancelled'].map((s) => ({
+                      value: s,
+                      label: t(`hr.orders.state.${s}`),
+                    })),
+                  ]}
+                />
+                <Select
+                  name="hr-orders-filter-year"
+                  label={t('hr.orders.filter.year')}
+                  value={year}
+                  onChange={setYear}
+                  width="s"
+                  options={[
+                    { value: '', label: t('hr.orders.all') },
+                    ...Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() - i)).map((y) => ({
+                      value: y,
+                      label: y,
+                    })),
+                  ]}
+                />
+              </div>
+            </>
+          }
+          list={
+            <QueryStateBoundary state={list.isLoading ? 'loading' : 'success'} onRetry={() => void list.refetch()}>
+              {list.isError ? (
+                <Banner
+                  tone="danger"
+                  action={
+                    <Button variant="secondary" size="sm" onClick={() => void list.refetch()}>
+                      {t('hr.orders.retry')}
+                    </Button>
+                  }
+                >
+                  {t('hr.orders.loadError')}
+                </Banner>
+              ) : (
+                <DataTable
+                  data={orders}
+                  getRowId={(row) => row.record_id}
+                  onRowClick={(row) => open(row.record_id)}
+                  emptyMessage={t('hr.orders.empty.title')}
+                  emptyText={t('hr.orders.empty.text')}
+                  columns={[
+                    {
+                      key: 'number',
+                      label: t('hr.orders.column.number'),
+                      mono: true,
+                      render: (row) => row.number ?? '',
+                    },
+                    {
+                      key: 'order_date',
+                      label: t('hr.orders.column.date'),
+                      mono: true,
+                      render: (row) => row.order_date,
+                    },
+                    {
+                      key: 'kind',
+                      label: t('hr.orders.column.kind'),
+                      render: (row) => t(`hr.orders.kind.${row.kind}`),
+                    },
+                    {
+                      key: 'employees',
+                      label: t('hr.orders.column.employees'),
+                      mono: true,
+                      render: (row) => String((row.employees ?? []).length),
+                    },
+                    {
+                      key: 'state',
+                      label: t('hr.orders.column.state'),
+                      render: (row) => (
+                        <StatusPill
+                          tone={TONES[row.state] ?? 'neutral'}
+                          data-testid={`hr-order-state-${row.record_id}`}
+                        >
+                          {t(`hr.orders.state.${row.state}`)}
+                        </StatusPill>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </QueryStateBoundary>
+          }
+          listFooter={
+            list.data?.truncated ? <TruncatedNotice messageId="hr.orders.truncated" count={LIST_CAP} /> : undefined
+          }
+          detail={detail}
+        />
+      </QueryStateBoundary>
+    </>
+  )
+}
+
+export default function HrOrdersPage(props: { orderId?: string; newOrder?: boolean }) {
+  return (
+    <HrIntlProvider>
+      <HrOrdersInner {...props} />
+    </HrIntlProvider>
+  )
+}

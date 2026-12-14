@@ -1,0 +1,223 @@
+# T-4485 (PM, 12 Dec 2026; owner case of 11 Dec 2026, p1): the platform operator resets the first
+# administrator of a throw-away customer whose invitation never arrived, and hands the one-time
+# password over by hand. The backend is the platform action of T-4483
+# (POST /api/v1/tenants/:slug/first-admin/reset); the screen is the row action of T-4484
+# (web/src/pages/admin/tenants/TenantsPage.tsx, the button "Resend invitation / reset first
+# administrator").
+#
+# THE EXECUTABLE SCENARIO: test/uat/browser/BP-PLATFORM-01-first-admin-reset-ui.json — the generic
+# driver of the UAT browser leg (project/scripts/uat_browser.sh of the team repository,
+# UAT_BROWSER_SCENARIO_FILE) plays that file against QA, as the platform administrator, and every
+# step of this document has its verb there. The file is the machine-readable form of this document:
+# the same walk, the same throw-away customer, the same refusal.
+#
+# DATA (owner decisions D-261 "invented data only" and D-275 "throw-away tenants, QA only"): the
+# customer of this walk is created by the walk itself, carries the safe slug prefix uat-tmp- and the
+# made-up address uat-tmp-<run>@gmail.com of the first administrator (never a real mailbox), and is
+# purged at the end. Its domain is NOT on the outbound allow-list of the platform tenant, so the
+# invitation the action sends is REFUSED — that is the case of the owner (the welcome mail was
+# refused, lost or failed) and the reason the panel shows the password at all.
+#
+# THE PASSWORD IS NEVER WRITTEN DOWN (the owner's rule, and INV-4): the panel shows it ONCE, the
+# element that holds it carries data-secret (the convention of
+# web/src/lib/problemReport/screenShot.ts), so every picture of the run masks it, and the run masks
+# it in every line and every note of its log. The walk therefore asserts the SHAPE of the value
+# (a run of at least eight characters without a space) and never the value itself.
+#
+# Sources: lib/letflow/tenant_first_admin_reset.ex (T-4483: the outcome mailed | refused_allow_list
+# | failed and the password only when the mail did not go out), web/src/pages/admin/tenants/
+# tenantsMessages.ts (the texts of the panel), docs/bp/uat-browser-scenario-format.md (the format of
+# the executable file).
+---
+id: platform-operator-5-reset-first-administrator
+scope: platform
+title: The platform operator resets a customer's first administrator whose invitation never arrived, and hands the one-time password over by hand
+version: "1.0"
+tags: [operator, tenants, platform, identity, first-administrator, password]
+
+description: >
+  A customer of the platform is useless without its first administrator: the invitation that names
+  it is refused by the address allow-list, is lost, or fails to arrive, and then nobody can sign in.
+  The platform operator has the way out: the row action of the customer list re-issues the one-time
+  password of the first administrator and sends the invitation once more. When the mail goes out,
+  the customer is back in business on its own. When the mail is refused again, the operator reads the
+  new one-time password on the screen, hands it to the administrator by hand, and closes the panel:
+  the password is shown once and is never shown again. The operator must never write that password
+  into a ticket, a screenshot or a log.
+
+actors:
+  platform_operator: actor-platform-admin
+
+preconditions:
+  - description: >
+      The platform administrator signs in on the platform tenant (the QA login admin-user, the
+      PLATFORM_ADMIN of the roster) and the list of the customers opens at /admin/tenants.
+    check: runner_prepared
+    detail: >
+      The roster actor actor-platform-admin is the seeded PLATFORM_ADMIN user of the QA login
+      (test/fixtures/uat/actors.yaml). If the platform administrator cannot sign in, every step is
+      BLOCKED-by-environment, not FAIL.
+  - description: >
+      The address of the first administrator of the throw-away customer is NOT on the outbound
+      allow-list of the platform tenant, so the mail of the action is refused and the password is
+      shown on the screen.
+    check: custom
+    detail: >
+      The walk registers the customer itself with a made-up address on gmail.com, whose domain is
+      deliberately not opened on the allow-list. If the mail goes out after all (the allow-list
+      changed), the panel says "Invitation sent" and shows no password: the step that reads the
+      password is then BLOCKED-by-environment, not FAIL.
+  - description: >
+      The tenant provisioner of the deployment answers the re-issue of the one-time password
+      (POST /v1/realms/{tenant_id}/first-admin/reset of the tenant provisioner).
+    check: custom
+    detail: >
+      Without a provisioner the action answers that it is not configured, and the panel shows that
+      refusal instead of a password: the steps that read the password are then BLOCKED-by-
+      environment, not FAIL. Infra owns this dependency.
+
+steps:
+  - step: 1
+    actor: platform_operator
+    action: >
+      The platform operator registers a throw-away TEST customer through the Register tenant form
+      of the menu: the slug of this run (uat-tmp-<run>), a name, the host of the customer, and the
+      made-up address uat-tmp-<run>@gmail.com as the address of the first administrator. The
+      tenant type is test and the invitation language is English.
+    via: gui
+    input:
+      tenant_type: test
+      administrator_address: uat-tmp-<run>@gmail.com (made up, never a real mailbox)
+    produces:
+      slug: the identifier of the throw-away customer
+  - step: 2
+    actor: platform_operator
+    action: >
+      The customer is provisioned (the process binds its sign-in realm) and the operator finds it in
+      the list of customers at /admin/tenants, narrowed by the search field to its slug.
+    via: gui
+    input:
+      screen: the list of the customers
+    produces:
+      realm: the sign-in realm the customer got
+  - step: 3
+    actor: platform_operator
+    action: >
+      The operator opens the row action "Resend invitation / reset first administrator" of that
+      customer and reads the confirm step: it names the action in full, the customer and the
+      administrator address the invitation goes to. Nothing is sent before the operator confirms.
+    via: gui
+    produces:
+      confirm_step: the customer and the administrator address the action names
+  - step: 4
+    actor: platform_operator
+    action: >
+      The operator confirms. The mail is refused by the allow-list, so the panel says that the
+      invitation was not sent and shows the new one-time password with the warning that it is
+      shown once and is not shown again. The operator reads the password and hands it to the
+      administrator by hand; the walk never writes the value down.
+    via: gui
+    input:
+      confirmation: the operator confirms the re-issue
+    produces:
+      one_time_password: the shape of the value the panel shows (the value itself stays on the screen)
+  - step: 5
+    actor: platform_operator
+    action: >
+      The operator closes the panel and opens the row action again: the confirm step is there and
+      the password is not, because it was shown once.
+    via: gui
+    produces:
+      second_opening: the confirm step without the password
+
+expected_outcomes:
+  - id: EO-001
+    description: >
+      The throw-away customer is registered and provisioned, and the operator finds it in the list of
+      the customers.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 1 shows the success text of the registration and no generic failure; step 2 shows the
+        row of the customer in the list at /admin/tenants, narrowed by the search field to its slug.
+      evidence: Screenshot of step 1 and of step 2 (the row of the customer).
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The operator cannot register a customer at all, so no customer can ever be set up.
+      suggested_action: route_to_wf03
+  - id: EO-002
+    description: >
+      The confirm step names the customer and the administrator address, and nothing is sent before
+      the operator confirms.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 3 shows the title "Resend invitation / reset first administrator", the customer and its
+        slug, and the made-up administrator address. No mail has been sent at that point: the
+        invitation is sent only when the operator confirms.
+      evidence: Screenshot of step 3 (the confirm step).
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The operator sends an invitation without knowing to whom, or cannot tell what the action
+        will do before it does it.
+      suggested_action: route_to_wf03
+  - id: EO-003
+    description: >
+      The refused mail is told plainly, and the new one-time password is shown once, with the
+      warning that it is not shown again.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 4 shows the panel "Invitation not sent" (not the generic failure), the label of the
+        one-time password and the warning that it is shown once. The picture of the step masks the
+        value: the element that holds it carries data-secret.
+      evidence: Screenshot of step 4 (the panel, the value masked).
+    on_fail:
+      severity: BLOCKER
+      business_impact: >
+        The customer stays without an administrator and the operator does not learn that the
+        invitation did not arrive.
+      suggested_action: route_to_wf03
+  - id: EO-004
+    description: >
+      The value on the screen is of the right shape, and the value itself never reaches the log of
+      the run.
+    verification:
+      method: gui_screen
+      detail: >
+        The executable scenario reads the value, checks that it is a run of at least eight
+        characters without a space, and forgets it. The value is in no line of the log, in no note
+        of the run and in no picture (the element carries data-secret, and the run masks every
+        secret it sees on the screen). A value of another shape fails the step, and the failure
+        line names the shape and not the value.
+      evidence: The verdict line of the run (no value in it).
+    on_fail:
+      severity: MAJOR
+      business_impact: >
+        The one-time password of a customer administrator ends up in a log everybody can read.
+      suggested_action: route_to_security_review
+  - id: EO-005
+    description: >
+      The password is shown once, and the throw-away customer of the walk is purged at the end.
+    verification:
+      method: gui_screen
+      detail: >
+        Step 5 shows the confirm step again with no password on the screen. The cleanup of the run
+        deactivates the customer and purges it; a purge answer other than 200 fails the scenario.
+      evidence: Screenshot of step 5 (the confirm step), the answers of the cleanup.
+    on_fail:
+      severity: MINOR
+      business_impact: >
+        The operator believes the password is shown again, or a throw-away customer stays in the
+        list of the customers of the platform.
+      suggested_action: route_to_wf03
+
+cleanup:
+  cancel_open_instances: false
+  description: >
+    The throw-away customer of this walk is deactivated and then purged by the run itself (the
+    cleanup steps of the executable scenario): it was created by the walk, it carries the safe slug
+    prefix uat-tmp- and nothing else belongs to it. A purge answer other than 200 fails the
+    scenario.
