@@ -149,6 +149,8 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),
   // T-4544: an HR order form of the list (the print of a bonus order), the tenant's own copy of it.
   mkScreen('official-forms-hr-order', { props: { initialSelectedKey: 'hr_order_bonus' } }),
+  // T-4415: the month sheet (the print of the working-hours sheet), the third HR form of the list.
+  mkScreen('official-forms-hr-timesheet', { props: { initialSelectedKey: 'hr_timesheet' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {
