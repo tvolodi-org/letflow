@@ -1,6 +1,6 @@
 // @vitest-environment node
-/** T-1983 model tests M1-M8: registry vs priv/print_forms, per-form state, refusal codes vs the Elixir source,
- *  places, reason codes, conflict mapping, rollbackable, the HR order templates of the KZ pack. */
+/** T-1983 model tests M1-M7: registry vs priv/print_forms, per-form state, refusal codes vs the Elixir source,
+ *  places, reason codes, conflict mapping, rollbackable. */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -43,6 +43,32 @@ describe('M1 registry vs priv/print_forms', () => {
         expect(officialFormsMessages[lang][`officialForms.form.${f.id}.name`]).toBeTruthy()
       }
     }
+  })
+
+  it('every form of the registry has a module label in every language', () => {
+    for (const lang of ['en', 'ru', 'kk'] as const) {
+      for (const f of OFFICIAL_TEMPLATE_FORMS) {
+        expect(officialFormsMessages[lang][`officialForms.module.${f.module}`]).toBeTruthy()
+      }
+    }
+  })
+})
+
+describe('M1b the HR order forms (T-4544)', () => {
+  it('lists the two HR order forms as the forms of the HR module', () => {
+    expect(OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr').map((f) => f.id)).toEqual([
+      'hr_order_bonus',
+      'hr_order_cancel',
+    ])
+  })
+
+  it('names the bonus form and the cancellation form in every language', () => {
+    expect(officialFormsMessages.en['officialForms.form.hr_order_bonus.name']).toBeTruthy()
+    expect(officialFormsMessages.ru['officialForms.form.hr_order_bonus.name']).toBeTruthy()
+    expect(officialFormsMessages.kk['officialForms.form.hr_order_bonus.name']).toBeTruthy()
+    expect(officialFormsMessages.en['officialForms.form.hr_order_cancel.name']).toBeTruthy()
+    expect(officialFormsMessages.ru['officialForms.form.hr_order_cancel.name']).toBeTruthy()
+    expect(officialFormsMessages.kk['officialForms.form.hr_order_cancel.name']).toBeTruthy()
   })
 })
 
@@ -126,17 +152,5 @@ describe('M7 rollbackable and file names', () => {
     expect(fileNameOf('attachment; filename="z1-starter.docx"', 'x.docx')).toBe('z1-starter.docx')
     expect(fileNameOf(null, 'x.docx')).toBe('x.docx')
     expect(fileNameOf('attachment; filename="../evil"', 'x.docx')).toBe('x.docx')
-  })
-})
-
-describe('M8 the HR order templates of the KZ pack', () => {
-  it('lists both shipped HR forms under the hr module', () => {
-    const hr = OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr')
-    expect(hr.map((f) => f.id).sort()).toEqual(['hr_order_bonus', 'hr_order_cancel'])
-  })
-  it('names the hr module in every language', () => {
-    for (const lang of ['en', 'ru', 'kk'] as const) {
-      expect(officialFormsMessages[lang]['officialForms.module.hr']).toBeTruthy()
-    }
   })
 })

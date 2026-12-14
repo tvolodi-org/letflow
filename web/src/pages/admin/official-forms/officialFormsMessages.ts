@@ -60,11 +60,13 @@ const UI: Record<string, Triple> = {
   'officialForms.form.z6.name': ['Stock write-off act', 'Акт списания запасов', 'Қорларды есептен шығару актісі'],
   'officialForms.form.z7.code': ['Z-7', 'З-7', 'Қ-7'],
   'officialForms.form.z7.name': ['Stock balance sheet', 'Ведомость учета остатков запасов на складе', 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі'],
-  // The two HR order templates are our own KZ defaults (T-4428, A-25), not ministry forms:
-  // they carry no official form code, so the codes are ours (HR-1/HR-2, ПР-1/ПР-2, БҰ-1/БҰ-2).
-  'officialForms.form.hr_order_bonus.code': ['HR-1', 'ПР-1', 'БҰ-1'],
-  'officialForms.form.hr_order_bonus.name': ['Order on awarding bonuses to employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
-  'officialForms.form.hr_order_cancel.code': ['HR-2', 'ПР-2', 'БҰ-2'],
+
+  // The two HR order forms (T-4428). They carry no ministry form code (`priv/print_forms/messages.json`
+  // has no `<form>.form_code` for them), so the screen shows the platform's own short code, the same in
+  // every language. The names are the printed titles of the forms (the ru/kk wording of the same catalog).
+  'officialForms.form.hr_order_bonus.code': ['HR-BONUS', 'HR-BONUS', 'HR-BONUS'],
+  'officialForms.form.hr_order_bonus.name': ['Order on the bonus of employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
+  'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
   'officialForms.form.hr_order_cancel.name': ['Order on the cancellation of an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],

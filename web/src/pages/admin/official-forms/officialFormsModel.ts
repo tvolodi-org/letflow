@@ -8,8 +8,9 @@ export interface OfficialTemplateForm {
 }
 
 /** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`.
- *  The two HR order templates (`hr_order_bonus`, `hr_order_cancel`) are our own KZ defaults
- *  (T-4428, A-25); they came with the HR module, so they are listed here too. */
+ *  The two HR order forms (T-4428) are shipped forms like the others: the tenant's own active
+ *  copy of them is what the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`),
+ *  so the screen lists them and the tenant can replace them with its own Word template. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
