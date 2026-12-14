@@ -35,9 +35,14 @@ defmodule Letflow.PlatformProcesses.RegisterRoutesTest do
   alias Letflow.EventStore.Event
   alias Letflow.Identity.OnboardingRecord
   alias Letflow.Identity.Tenant
+  alias Letflow.Modules.Installs
   alias Letflow.Support.PlatformTenantFixture, as: Fixture
   alias Letflow.Support.RegisterTenantProcessFixture
   alias Letflow.TenantFixture
+  alias Letflow.TenantProvisioning
+  alias Letflow.TenantProvisioner.Config
+  alias Letflow.TenantProvisioner.DefaultModules
+  alias Letflow.TenantProvisioner.Lifecycle
   alias Letflow.TenantSlugFixture
   alias Letflow.Engine.PlatformStepRunner
   alias Letflow.EventStore.InstanceProjection
@@ -92,6 +97,46 @@ defmodule Letflow.PlatformProcesses.RegisterRoutesTest do
       ),
       prefix: ctx.platform.schema_name
     )
+  end
+
+  # The modules the tenant has installed, by their id.
+  defp installed(tenant_id) do
+    {:ok, prefix} = TenantProvisioning.schema_name_for_tenant(tenant_id)
+
+    Installs.list_installed(prefix: prefix) |> Enum.map(& &1.module_id)
+  end
+
+  # The chain's writes that reference the tenant: its schema, the module installs (solution pack
+  # installs, artefact bases) and the operator row. They go before the tenant row.
+  defp cleanup_tenant!(tenant) do
+    Letflow.Test.SandboxAutoMode.enter_auto_mode!(Letflow.Repo)
+
+    %{rows: schemas} =
+      Repo.query!("SELECT schema_name FROM tenant_schemas WHERE tenant_id = $1", [
+        Ecto.UUID.dump!(tenant.id)
+      ])
+
+    Repo.query!("DELETE FROM tenant_schemas WHERE tenant_id = $1", [Ecto.UUID.dump!(tenant.id)])
+
+    for [schema] <- schemas,
+        do: Repo.query!(~s|DROP SCHEMA IF EXISTS "#{schema}" CASCADE|)
+
+    %{rows: referencing} =
+      Repo.query!("""
+      SELECT cl.relname, att.attname
+      FROM pg_constraint con
+      JOIN pg_class cl ON cl.oid = con.conrelid
+      JOIN pg_attribute att ON att.attrelid = con.conrelid AND att.attnum = con.conkey[1]
+      WHERE con.contype = 'f' AND con.confrelid = 'tenants'::regclass
+      """)
+
+    for [table, column] <- referencing,
+        do:
+          Repo.query!(~s|DELETE FROM "#{table}" WHERE "#{column}" = $1|, [
+            Ecto.UUID.dump!(tenant.id)
+          ])
+
+    Repo.delete_all(from(t in Tenant, where: t.id == ^tenant.id))
   end
 
   for path <- @routes do
@@ -350,6 +395,33 @@ defmodule Letflow.PlatformProcesses.RegisterRoutesTest do
         assert conn.status == 202, conn.resp_body
         refute conn.resp_body =~ realm
         refute conn.resp_body =~ "owner-t2704"
+      end
+
+      # T-4525: a tenant the operator registered gets the platform's default modules, like a
+      # tenant the provisioner made. The chain writes the operator row (the marker that says the
+      # modules are to be installed) and the install step installs them.
+      test "(f) the registration installs the default modules of the new tenant", ctx do
+        seed!(ctx)
+        body = form(unquote(path))
+
+        conn = post(ctx, unquote(path), body)
+        assert conn.status == 202, conn.resp_body
+
+        # The runner advances one step of the chain per call; the install step is the eighth.
+        Enum.each(1..10, fn _ -> PlatformStepRunner.run_due(ctx.platform.schema_name) end)
+
+        tenant = Repo.get_by(Tenant, slug: body["slug"])
+        assert tenant, "the create step must have stored the tenant"
+
+        on_exit(fn -> cleanup_tenant!(tenant) end)
+
+        # The operator row of the registration: the marker of the default modules.
+        assert %Lifecycle{default_modules_state: "done", default_modules_failure: nil} =
+                 Repo.get!(Lifecycle, tenant.id)
+
+        # The default modules of the platform's configuration, and what they depend on, by their id.
+        assert Enum.sort(installed(tenant.id)) ==
+                 Enum.sort(DefaultModules.plan(Config.default_modules()))
       end
     end
   end

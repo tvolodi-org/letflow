@@ -155,7 +155,10 @@ defmodule Letflow.PlatformFunctions.Impl.TenantGrantFirstAdminsTest do
     assert grants(tenant.schema_name) == []
   end
 
-  test "G11 (T-2727) an operator tenant (no lifecycle row) still stores the grant", %{
+  # T-4525: an operator tenant now carries the operator row (the tier `operator`), so this is the
+  # tenant with NO lifecycle row at all (one this chain never registered): the grant is stored and
+  # there is no marker to set.
+  test "G11 (T-2727, T-4525) a tenant with no lifecycle row at all still stores the grant", %{
     tenant: tenant
   } do
     assert {:ok, %{}} = run(tenant.tenant_id, @email)
