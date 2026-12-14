@@ -169,7 +169,7 @@ The operator deactivates a tenant (its users get 403 tenant_inactive, its runtim
 2. **PLATFORM_ADMIN**: screen `admin/tenants`, call `POST /api/v1/tenants/:slug/reactivate`, function `Letflow.Identity.reactivate_tenant`
    Result: 200 active again; purged tenant 409 'tenant was purged'
 3. **PLATFORM_ADMIN**: screen `admin/tenants`, call `POST /api/v1/tenants/:slug/purge`, function `Letflow.TenantPurge.purge`
-   Result: 200 {tenant_id, status: deleted, purged_at}; not eligible (active or inside retention) 409 not_eligible; unknown or platform tenant 404; a tenant with no lifecycle row (Register Tenant form) is purged when deactivated, test-type and past retention (T-2747)
+   Result: 200 {tenant_id, status: deleted, purged_at}; not eligible (active or inside retention) 409 not_eligible; unknown or platform tenant 404; an operator tenant (the Register Tenant form: it carries the operator row, T-4525) and a tenant with no lifecycle row at all are purged when deactivated, test-type and past retention (T-2747)
 4. **PLATFORM_ADMIN**: call `POST /api/v1/tenants/:slug/first-admin/reset`, function `Letflow.TenantFirstAdminReset.run`
    Result: 200 {tenant_id, mail: mailed|refused_allow_list|failed, one_time_password}: the provisioner re-issues the first administrator's one-time password, ONE mail is tried, and the password is in the answer unless it was mailed (never logged, stored or audited); no first administrator on record 409; unknown tenant 404; provisioner down 503; a tenant admin 403 (T-4483)
 

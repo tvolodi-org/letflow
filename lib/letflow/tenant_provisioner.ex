@@ -117,7 +117,9 @@ defmodule Letflow.TenantProvisioner do
   @doc """
   The read model of `GET /admin/v1/tenants/:id`: exactly `tenant_id`, `status`, `tier`,
   `created_at`, `expires_at`, `purged_at`. `{:error, :not_found}` for an unknown id, a non-UUID, and a
-  tenant without a lifecycle row alike. A purged tenant still answers (`purged_at` set).
+  tenant without a lifecycle row alike. An OPERATOR tenant (T-4525) answers `{:error, :not_found}`
+  too: its row is the marker of the default modules, not a row of this registry (decision 0072 P6),
+  so this API keeps refusing it. A purged tenant still answers (`purged_at` set).
   """
   @spec get(term()) :: {:ok, map()} | {:error, :not_found}
   def get(raw_id) do
@@ -227,7 +229,8 @@ defmodule Letflow.TenantProvisioner do
   REQ-572 criterion 18 / REQ-580 criterion 7a: `DELETE /admin/v1/tenants/:id`. One outcome per
   starting state; first match wins, all under the per-tenant lock:
 
-  1. unknown id, non-UUID, no lifecycle row: `{:error, :not_found}`;
+  1. unknown id, non-UUID, no lifecycle row: `{:error, :not_found}`; an OPERATOR tenant (T-4525)
+     answers it too, its row being no row of this registry (decision 0072 P6);
   2. already purged: `{:ok, :deleted, body}` and nothing is written;
   3. production tier or `tenant_type`: `{:error, :conflict}` (checked BEFORE the active row, so an
      active production tenant is not deactivated);

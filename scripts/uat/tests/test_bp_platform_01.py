@@ -525,15 +525,16 @@ class StepsBToH(unittest.TestCase):
         route carries the operator row, so tenant.install_default_modules installs the four default modules for
         it (and the new administrator finds them installed). No step of the file may claim that the tenant of
         THIS run gets none of them."""
-        for sid in ("M0", "M1", "M2", "M4", "M5"):
+        for sid in ("M0", "M1", "M2", "M3", "M4", "M5"):
             says = self.steps[sid]["says"]
             self.assertNotIn("NO default modules", says, sid)
-        for sid in ("M1", "M2", "M4", "M5"):
+        for sid in ("M1", "M2", "M3", "M4", "M5"):
             says = self.steps[sid]["says"]
             self.assertIn("the registration installs the four default modules itself", says, sid)
             self.assertIn("409 'module already installed'", says, sid)
-        # the codes module is not one of the four default modules, so the new administrator installs it
-        self.assertIn("NOT one of the four default modules", self.steps["M3"]["says"])
+        # the codes module is a DEPENDENCY of stock, so the registration installs it together with the
+        # four and M3 answers 409 like its siblings (T-4525)
+        self.assertIn("'codes' is a DEPENDENCY of 'stock'", self.steps["M3"]["says"])
 
     def test_a_missing_default_module_fails_the_step_and_names_it(self):
         """The red proof: a tenant whose default install failed has no module (or fewer) in its list, and the

@@ -944,7 +944,7 @@
       "id": "M3",
       "actor": "anonymous",
       "bearer": "new_admin",
-      "says": "D. The new administrator installs the module 'codes' (the stock module and its dependencies, dependencies first). It is NOT one of the four default modules of M0, so this step installs it (201).",
+      "says": "D. The new administrator installs the module 'codes' (the stock module and its dependencies, dependencies first). Since T-4525 the registration installs the four default modules itself (the operator row of the registration carries the marker, so the platform step tenant.install_default_modules installs them), and 'codes' is a DEPENDENCY of 'stock' (stock depends on org, locations, catalog_items and codes), so it is installed with them and this step answers 409 'module already installed'.",
       "do": {
         "api": "POST",
         "path": "/api/v1/tenant/modules",

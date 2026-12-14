@@ -87,8 +87,8 @@ prefix (the call `Engine.start_replay_check/3` makes).
 |---|---|
 | `tenant_id` (variable, from `create`) | the instance's variables; route 3 knows it already (it is the caller's id) |
 | `schema_name` (variable, from `provision`) | instance variables only; never in a route answer |
-| the tenant row, the schema, the lifecycle row (routes 3/4: from the admission; routes 1/2: the operator row, T-4525), the onboarding record (when `hostname` is set), the realm bind (when `realm_id` is set), the pending grant (when `admin_email` is set), the default modules (every route, T-4525), the notification (routes 1/2 only) | the step log of the instance (G6); `GET /admin/v1/tenants/:id` (section 9.3); `GET /api/v1/tenants/:slug` |
-| the instance end state: `COMPLETED` or `ERROR` (+ DLQ entry of type `platform_step` / `notify_step`, G7) | the instance timeline; `GET /admin/v1/tenants/:id` `status` = `active` / `failed` |
+| the tenant row, the schema, the lifecycle row (routes 3/4: from the admission; routes 1/2: the operator row, T-4525), the onboarding record (when `hostname` is set), the realm bind (when `realm_id` is set), the pending grant (when `admin_email` is set), the default modules (every route, T-4525), the notification (routes 1/2 only) | the step log of the instance (G6) -- the OPERATOR row of routes 1/2 is visible THERE and nowhere else: `GET /admin/v1/tenants/:id` keeps answering 404 for an operator tenant (decision 0072 P6); `GET /api/v1/tenants/:slug` |
+| the instance end state: `COMPLETED` or `ERROR` (+ DLQ entry of type `platform_step` / `notify_step`, G7) | the instance timeline; `GET /admin/v1/tenants/:id` `status` = `active` / `failed` (routes 3/4: the endpoint answers for an ADMITTED tenant; an operator tenant (routes 1/2) keeps answering 404 there, decision 0072 P6) |
 
 ## 3. The graph of v2
 
