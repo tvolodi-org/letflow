@@ -1,9 +1,11 @@
 # T-1583 (BA batch 3, item 1): the side menu of the platform operator. The operator signs in to the platform company and sees the extra group Platform that no company
 # user sees.
-# Sources: AppShell.tsx (NAV_ITEMS: the six entries with platformOnly: true, group platform), navVisibility.ts (platformOnly entries also need the platform company),
+# Sources: AppShell.tsx (NAV_ITEMS: the entries with platformOnly: true, group platform), navVisibility.ts (platformOnly entries also need the platform company),
 # navMessages.ts, router.tsx (platformPage guards), test/fixtures/uat/actors.yaml (actor-platform-admin, tenant platform, PLATFORM_ADMIN), docs/roles.md.
+# T-4513 (owner, 12 Dec 2026): Promotion Reviews and DLQ moved into the group Platform (they are tools of the platform), so the group holds ten entries and the group
+# Company administration no longer holds them.
 # Companion: tenant-admin-76 (a company administrator sees no Platform group) and tenant-admin-77 (a worker is refused platform addresses).
-# Completeness (EO-002): the full expected menu is the group Platform (six), Work (three), Company administration (ten core entries) plus the conditional Import data and
+# Completeness (EO-002): the full expected menu is the group Platform (ten), Work (three), Company administration (eight core entries) plus the conditional Import data and
 # Module lifecycle and module entries from the closed list; which modules the platform company has installed is not fixed by the roster, so module entries are checked
 # against the closed list, not counted. This is a view check on the operator's own sign-in; no other company's data is requested.
 # UAT assumption, to be confirmed by the process owner: the English names of the entries are those of navMessages.ts and the browser language is English.
@@ -11,13 +13,14 @@
 ---
 id: platform-role-sidebar-platform-operator
 scope: platform
-title: The platform operator's side menu has the group Platform with six entries, and each opens its page
+title: The platform operator's side menu has the group Platform with ten entries, and each opens its page
 version: "1.0"
 tags: [platform, sidebar, role-visibility, gui]
 
 description: >
-  The platform operator signs in to the platform company and reads the side menu. Besides Work and Company administration it has a group Platform with Health, Register
-  Tenant, Tenants, Services, Platform Migrations and Event Retention. Each of the six entries opens its page, not a refusal.
+  The platform operator signs in to the platform company and reads the side menu. Besides Work and Company administration it has a group Platform with Promotion Reviews,
+  DLQ, Health, Register Tenant, Tenants, Services, Module rollouts, Problem reports, Platform Migrations and Event Retention. Each of the ten entries opens its page, not a
+  refusal.
 
 actors:
   operator: actor-platform-admin
@@ -41,18 +44,18 @@ steps:
   - step: 2
     actor: operator
     action: >
-      Opens, one after the other from the side menu, the entries Health, Register Tenant, Tenants, Services, Platform Migrations and Event Retention, and notes for each whether
-      a page or the refusal text opens.
+      Opens, one after the other from the side menu, the entries Promotion Reviews, DLQ, Health, Register Tenant, Tenants, Services, Module rollouts, Problem reports, Platform
+      Migrations and Event Retention, and notes for each whether a page or the refusal text opens.
     via: gui
     produces:
-      platform_screens: the six screens, one per entry
+      platform_screens: the ten screens, one per entry
 
 expected_outcomes:
   - id: EO-001
-    description: The menu has a group called Platform with exactly the six platform entries.
+    description: The menu has a group called Platform with exactly the ten platform entries.
     verification:
       method: gui_screen
-      detail: The menu screen shows the group Platform with Health, Register Tenant, Tenants, Services, Platform Migrations and Event Retention and no other entry in that group.
+      detail: The menu screen shows the group Platform with Promotion Reviews, DLQ, Health, Register Tenant, Tenants, Services, Module rollouts, Problem reports, Platform Migrations and Event Retention and no other entry in that group.
       evidence: menu_screen.
     on_fail:
       severity: MAJOR
@@ -63,9 +66,10 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        The menu screen shows the group Work with Instances, My Tasks and Definitions, and the group Company administration with all ten core entries Promotion Reviews,
-        DLQ, Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs (with Import data only when the platform company has an importable
-        list type, and Module lifecycle absent while its feature switch is off). Any other entry is a module entry of a module installed in the platform company, from this closed
+        The menu screen shows the group Work with Instances, My Tasks and Definitions, and the group Company administration with all eight core entries Webhooks, Users,
+        Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs (with Import data only when the platform company has an importable
+        list type, and Module lifecycle absent while its feature switch is off). Promotion Reviews and DLQ are not here any more: they are tools of the platform and sit in
+        the group Platform since 12 Dec 2026 (T-4513). Any other entry is a module entry of a module installed in the platform company, from this closed
         list: Items, Lots, Codes, Locations, Location links, Legal companies, Sites, Org units, Positions, Employees, Stock documents, Balances, Movements, Counts, Asset cards, Asset documents, Asset balances, Asset movements, Exams, Question Bank, Grading and Exam builder, and sits under the group Work. Positive presence: for every module on the recorded installed list, all entries of that module are present under the group Work (module table: Catalog items = Items, Lots; Codes = Codes; Locations = Locations, Location links; Org = Legal companies, Sites, Org units, Positions, Employees; Stock = Stock documents, Balances, Movements, Counts; Assets = Asset cards, Asset documents, Asset balances, Asset movements; Exam = Exams, Question Bank, Grading, Exam builder); Import data is present when the company has an importable list type and absent otherwise; Module lifecycle is present when its switch is on. An entry outside these fails the outcome.
       evidence: menu_screen.
     on_fail:
@@ -76,7 +80,7 @@ expected_outcomes:
     description: Each platform entry opens its page.
     verification:
       method: gui_screen
-      detail: None of the six screens shows the refusal text, the access-error text or a not-found page; each shows its own title.
+      detail: None of the ten screens shows the refusal text, the access-error text or a not-found page; each shows its own title.
       evidence: platform_screens.
     on_fail:
       severity: MAJOR

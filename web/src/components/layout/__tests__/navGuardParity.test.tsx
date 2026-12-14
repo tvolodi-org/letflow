@@ -43,7 +43,7 @@ collect(appRoutes, '', guards)
 
 /** Entries whose route has no RequirePermission (the server enforces the entry's permission on the page's calls). */
 const NO_GUARD = new Set([
-  '/instances', '/tasks', '/definitions', '/promotions', '/admin/metrics', '/solution-packs', '/admin/module-lifecycle',
+  '/instances', '/tasks', '/definitions', '/admin/metrics', '/solution-packs', '/admin/module-lifecycle',
   '/exam', '/admin/questions',
 ])
 
