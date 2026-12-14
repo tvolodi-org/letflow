@@ -119,7 +119,8 @@ function UnitsInner() {
         setPanel(id ? { kind: 'record', id } : null)
       }
     }
-    if (result === 'notFound') setPanel(null)
+    // T-4554: a create answered 404 names a missing reference, so the form stays open with what was typed and says it
+    if (result === 'notFound' && !isNew) setPanel(null)
   }
 
   async function confirmMove() {

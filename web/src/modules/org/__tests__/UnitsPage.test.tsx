@@ -226,3 +226,23 @@ describe('T-4554 create needs a legal company and a site', () => {
     expect(screen.queryByTestId('org-missing-site')).not.toBeInTheDocument()
   })
 })
+
+describe('T-4554 a create answered 404', () => {
+  it('keeps the form open and names the missing reference, not the generic "no longer exists"', async () => {
+    fakeServer(clientMock, { ...DATA, org_unit: [] }, () => {
+      throw Object.assign(new Error('not found'), { status: 404 })
+    })
+    renderOrg('/admin/org/units')
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: 'R' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Root' } })
+    fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
+    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
+    fireEvent.click(screen.getByTestId('org-save'))
+    expect(await screen.findByText(/The unit was not saved/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('org-save')).not.toBeDisabled())
+    expect(screen.getByRole('form')).toBeInTheDocument()
+    expect((screen.getByLabelText('Code') as HTMLInputElement).value).toBe('R')
+    expect(screen.queryByText(/no longer exists/)).not.toBeInTheDocument()
+  })
+})
