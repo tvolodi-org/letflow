@@ -122,10 +122,14 @@
     {
       "id": "U8",
       "actor": "tenant_admin",
-      "says": "The home screen of the new tenant: the first-login hint tells the administrator that the menu is almost empty and how the modules come into it, and the Module lifecycle entry of the menu is there - the entry that leads to installing a module.",
+      "says": "The home screen of the new tenant: the first-login hint tells the administrator that the menu is almost empty and how the modules come into it, and the Module lifecycle entry of the menu is there - the entry that leads to installing a module. The menu holds the group Company administration and no group Platform: Promotion Reviews (a definition promoted from one tenant to another) and DLQ (the failed-message queue) are tools of the platform, so the administrator of this company sees neither of them.",
       "ui": [
         { "expect_visible": "Your menu is almost empty. Three steps to see your modules:" },
         { "expect_visible": "Module lifecycle" },
+        { "expect_visible": "Company administration" },
+        { "expect_not_text": "Promotion Reviews" },
+        { "expect_not_text": "DLQ" },
+        { "expect_not_text": "Platform" },
         { "record_text": "the home screen of the new tenant with the first-login hint" }
       ],
       "wait_s": 90
