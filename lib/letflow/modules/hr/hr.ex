@@ -54,6 +54,13 @@ defmodule Letflow.Modules.Hr do
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
   and the route `GET /employees/:id/documents` (the orders of one card).
 
+  ## H7-2 (T-4443), no version change
+
+  Adds the module permission `:HrOrdersSignRead` (the director's read of orders waiting for
+  signature; held through the per-user list `hr_order_signers` or by an officer, never by an
+  administrator's catch-all) and the three routes under `/orders-for-signature` (list, one order,
+  print without a state change).
+
   ## H3 B5 (T-4434), version 0.3.0
 
   The card carries the tax-deduction ticks (nine yes/no fields and the date of the statement,
@@ -98,13 +105,16 @@ defmodule Letflow.Modules.Hr do
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [:HrOfficersManage],
+    permissions: [:HrOfficersManage, :HrOrdersSignRead],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
     route_policies: [
       {"GET", "/officers", :HrOfficersManage},
-      {"PUT", "/officers", :HrOfficersManage}
+      {"PUT", "/officers", :HrOfficersManage},
+      {"GET", "/orders-for-signature", :HrOrdersSignRead},
+      {"GET", "/orders-for-signature/:id", :HrOrdersSignRead},
+      {"POST", "/orders-for-signature/:id/print", :HrOrdersSignRead}
     ],
     manages_entity_types: [
       "hr_employee_card",

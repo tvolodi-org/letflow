@@ -33977,9 +33977,10 @@ requirements:
       (web/src/modules/*/index.ts) move to permissions too.
       3. Navigation in three groups: Work (instances, tasks, definitions,
       entities, module items), Company administration (users, groups, tokens,
-      audit, appearance, modules and solutions, promotion reviews), Platform
+      audit, appearance, modules and solutions), Platform
       (register tenant, tenants, platform migrations, event retention,
-      services, health, metrics). The Platform group and its pages exist
+      services, health, metrics, promotion reviews, the failed-message
+      queue). The Platform group and its pages exist
       only when isPlatformTenant is true AND the permission is held; a
       direct URL to a platform page otherwise shows PermissionDenied.
       4. Login redirect: /platform-dashboard only when isPlatformTenant and
