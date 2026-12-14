@@ -413,7 +413,7 @@
         "source": "project/pilot-register-tenant-design.md section 2.j (grep on d888b6d5e)"
       }
     ],
-    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json (the registration form; the Playwright specs stay as the leg of today)"
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-01-register-tenant-ui.json (the registration form; the Playwright specs stay as the leg of today); yes: test/uat/browser/BP-PLATFORM-01-first-admin-reset-ui.json (T-4485: the platform administrator resets the first administrator of a throw-away customer and reads the one-time password on the screen, because the mail is refused; the scenario itself registers the customer and purges it at the end). The owner's document of the same walk: test/fixtures/uat/scenarios/platform/operator-5-reset-first-administrator.yaml"
   },
   {
     "id": "BP-PLATFORM-02",
@@ -819,7 +819,7 @@
     "uat": "the registration itself is run by BP-PLATFORM-01 (T-2744, T-2608; owner order: only that scenario creates a tenant). This file automates what surrounds it, with no new tenant: empty form 422, reserved slug 422, reserved host 422, lookup without host 400, unknown host 404, unknown onboarding id 404 on read, pending administrators and bind-realm (the realm is not probed), company-administrator refusals; with the fixture it sets a host to make the onboarding record, reads it by id and by host, lists its pending administrators and removes the host. NOT automated: the bind of a real realm and the revoke of a pending administrator (they need a second tenant with a realm of its own; BP-PLATFORM-01 makes one realm per run and proves its binding, T-3155)",
     "status": "implemented",
     "note": "CORE / TENANT CUSTOMIZATION: CORE = onboard a company (slug, name, host, realm, first administrators). A tenant cannot change it; the company's own settings come after onboarding in the tenant-admin area. Same options as BP-PLATFORM-01.",
-    "browser_scenario": "no"
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-05-first-admin-invitation-ui.json (T-4484: the platform administrator re-sends the invitation of the first administrator of a customer from the row action of the list and reads the result panel)"
   },
   {
     "id": "BP-PLATFORM-06",
