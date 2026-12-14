@@ -2300,6 +2300,7 @@
       "a role without StockApprove cannot claim or complete stock approve/post/reverse tasks (roles.md)"
     ],
     "scenario": "test/uat/processes/BP-TENANT-ADMIN-32-my-tasks-read-and-unknown-task.json",
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-32-task-list-filter-and-sort.json (the list of the tasks on a throw-away tenant of the run: the views My Tasks, Group Tasks and All Tasks, the status filter and the order of the columns)",
     "status": "implemented",
     "automation": "runner"
   },
