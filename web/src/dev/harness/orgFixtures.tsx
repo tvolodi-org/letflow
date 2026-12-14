@@ -209,6 +209,33 @@ export const orgUnitsNewChild: HarnessScreen = {
   ),
 }
 
+/** T-4554: an org with no legal company and no site; the create form is opened, so the missing-references notice shows. */
+function ClickEmptyCreate() {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const button = document.querySelector<HTMLElement>('[data-testid="org-empty-create"]')
+      if (button) button.click()
+      else if (tries++ < 120) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return null
+}
+
+export const orgUnitsMissingRefs: HarnessScreen = {
+  name: 'org-units-missing-refs',
+  routes: [queryRoute()],
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId="">
+      <UnitsPage />
+      <ClickEmptyCreate />
+    </OrgHarness>
+  ),
+}
+
 /** The same screens with nothing open (list only): narrow screens show the list, not the empty detail panel (T-1183). */
 const listOnly = (name: string, routes: HarnessScreen['routes'], page: ReactNode): HarnessScreen => ({
   name,

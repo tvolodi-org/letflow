@@ -201,3 +201,28 @@ describe('T-1181 child starts with the parent company', () => {
     expect(site().value).toBe('s-2')
   })
 })
+
+describe('T-4554 create needs a legal company and a site', () => {
+  it('empty org: Save is disabled, the form names what is missing and links to the pages that create it', async () => {
+    fakeServer(clientMock, { org_unit: [], org_legal_entity: [], org_site: [] })
+    renderOrg('/admin/org/units')
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    expect(await screen.findByTestId('org-save')).toBeDisabled()
+    expect(screen.getByTestId('org-missing-company')).toHaveTextContent('Create a legal company')
+    expect(screen.getByTestId('org-missing-site')).toHaveTextContent('Create a site')
+    expect(screen.getByText('Create a site').closest('a')).toHaveAttribute('href', '/admin/org/sites')
+    expect(writeCalls(clientMock)).toHaveLength(0)
+  })
+
+  it('refs exist but none picked: Save stays disabled until both are picked', async () => {
+    fakeServer(clientMock, { ...DATA, org_unit: [] })
+    renderOrg('/admin/org/units')
+    fireEvent.click(await screen.findByTestId('org-empty-create'))
+    expect(await screen.findByTestId('org-save')).toBeDisabled()
+    expect(screen.queryByText('Create a site')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Legal company'), { target: { value: 'le-1' } })
+    fireEvent.change(screen.getByLabelText('Site'), { target: { value: 's-1' } })
+    expect(screen.getByTestId('org-save')).not.toBeDisabled()
+    expect(screen.queryByTestId('org-missing-site')).not.toBeInTheDocument()
+  })
+})
