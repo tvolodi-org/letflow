@@ -77,8 +77,10 @@ defmodule Letflow.PlatformFunctions.Impl.TenantInstallDefaultModules do
   # Design section 4 row 8. A tenant with a lifecycle row in `pending` or `failed` gets the install
   # and the row records `done` or `failed` (+ the failure text); an installation FAILURE never fails
   # the registration (the next repeat retries, as the provisioner's own last step does). A tenant
-  # with no lifecycle row (operator routes) or a row in any other state (`done`, `not_applicable`)
-  # installs nothing.
+  # with no lifecycle row at all (a tenant this chain never registered) or a row in any other state
+  # (`done`, `not_applicable`) installs nothing. An OPERATOR tenant's row (T-4525: the tier
+  # `operator`, written by `tenant.record_lifecycle`) says `pending`, so it gets the default modules
+  # like a tenant the provisioner made.
   defp run_for(tenant_id, %Lifecycle{default_modules_state: state} = lifecycle)
        when state in ["pending", "failed"] do
     changes =

@@ -248,6 +248,8 @@ export function OrgForm(props: {
   label: string
   error?: ReactNode
   readOnly?: boolean
+  /** Save is not offered yet (a required reference is missing); the form says why. */
+  saveDisabled?: boolean
   dirty: boolean
   saving: boolean
   onSubmit: () => void
@@ -262,7 +264,7 @@ export function OrgForm(props: {
       aria-label={props.label}
       onSubmit={(e) => {
         e.preventDefault()
-        if (!props.readOnly) props.onSubmit()
+        if (!props.readOnly && !props.saveDisabled) props.onSubmit()
       }}
     >
       {props.error}
@@ -273,7 +275,7 @@ export function OrgForm(props: {
           dirty={props.dirty}
           saving={props.saving}
           primary={
-            <Button variant="primary" size="md" type="submit" disabled={props.saving} data-testid="org-save">
+            <Button variant="primary" size="md" type="submit" disabled={props.saving || props.saveDisabled} data-testid="org-save">
               {intl.formatMessage({ id: 'org.common.save' })}
             </Button>
           }
