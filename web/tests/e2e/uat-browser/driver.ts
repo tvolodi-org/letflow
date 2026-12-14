@@ -254,6 +254,60 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
     case 'expect_row':
       await run(`a row with "${String(arg)}"`, () => expect(rowOf(page, String(arg))).toBeVisible({ timeout: wait }))
       return
+    case 'expect_row_order': {
+      // The order of the rows of a list (T-4482): the rows that hold these texts appear in this
+      // order among themselves. The rows between them may be any, so a scenario can name the rows
+      // whose relative order it knows (the order of two tasks whose statuses differ) and leave the
+      // rest out.
+      //
+      // The list RELOADS after the click that changed the order (the server owns the order), so the
+      // rows of the screen are the ones of the data a moment later: the verb reads them again until
+      // they stand in that order, or the bound of the step is over. It never sleeps.
+      const texts = (arg as unknown[]).map(String)
+      const readRows = async (): Promise<string[]> => {
+        const rows = page.locator('tbody tr')
+        const count = await rows.count()
+        const rowsText: string[] = []
+        for (let i = 0; i < count; i++) {
+          rowsText.push((await rows.nth(i).innerText({ timeout: wait })).replace(/\s+/g, ' '))
+        }
+        return rowsText
+      }
+      // The place of every text among the rows, -1 when no row holds it.
+      const places = (rowsText: string[]): number[] =>
+        texts.map((text) => rowsText.findIndex((row) => row.includes(text)))
+      const inOrder = (rowsText: string[]): boolean => {
+        const at = places(rowsText)
+        return at.every((place, i) => place >= 0 && (i === 0 || place > at[i - 1]))
+      }
+      await run(`the rows in the order ${texts.join(' | ')}`, async () => {
+        try {
+          await expect.poll(async () => inOrder(await readRows()), { timeout: wait }).toBe(true)
+        } catch {
+          // The wait is over: read the rows one last time and name what is wrong with them.
+          const rowsText = await readRows()
+          const at = places(rowsText)
+          if (rowsText.length < texts.length) {
+            throw new StepFailure(verb, `${texts.length} rows in the order ${texts.join(' | ')}`, `${rowsText.length} rows in the list`)
+          }
+          const missing = texts.filter((_text, i) => at[i] < 0)
+          if (missing.length > 0) {
+            throw new StepFailure(verb, `a row with "${missing[0]}"`, 'no row of the list holds it')
+          }
+          for (let i = 1; i < at.length; i++) {
+            if (at[i] <= at[i - 1]) {
+              throw new StepFailure(
+                verb,
+                `"${texts[i - 1]}" above "${texts[i]}"`,
+                `"${texts[i]}" is above "${texts[i - 1]}"`,
+              )
+            }
+          }
+          throw new StepFailure(verb, `the rows in the order ${texts.join(' | ')}`, `${rowsText.length} rows in the list`)
+        }
+      })
+      return
+    }
     case 'expect_readable_refusal': {
       const label = String(arg)
       let seen = ''
