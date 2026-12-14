@@ -71,6 +71,25 @@ defmodule Letflow.Support.MockOidcProvider do
   mint tokens (this map is test-only fixture state, never served over HTTP -- only
   each realm's derived PUBLIC JWK is ever written to the wire, via the
   `/certs` endpoint above).
+
+  ## The provider workers of these realms die with the mock (T-4559)
+
+  A test that verifies a token against this mock starts a REAL
+  `Oidcc.ProviderConfiguration.Worker` for the token's realm
+  (`Letflow.Oidc.ProviderRegistry.ensure_started/1` -- the trust gate every
+  OIDC verification goes through). That worker KEEPS the issuer URL it was
+  configured with and reloads the discovery document on a timer, with a random
+  1-30 s backoff after a failure (`backoff_type: :random`), FOREVER: nothing
+  stops it while the tenant lives. So a worker that outlives its test keeps
+  hammering a port that no longer serves -- and the OS hands that port to the
+  NEXT test's listener, which then receives a discovery request it never made
+  (the CI run of 14 Dec 2026: `service_task_dispatcher_test.exs:227` saw
+  `GET /realms/stk-a-.../.well-known/openid-configuration` on its own webhook
+  test server).
+
+  `start/1` therefore stops the worker of every realm it served, in its own
+  `on_exit/1` and BEFORE the listening socket is closed. The port is freed and
+  the loader with it: a test server never sees a request of another test.
   """
 
   @typedoc "One realm's fixture key material and issuer, as returned by `start/1`."
@@ -97,11 +116,33 @@ defmodule Letflow.Support.MockOidcProvider do
     acceptor = spawn_link(fn -> accept_loop(listen_socket, routes, accept_timeout) end)
 
     ExUnit.Callbacks.on_exit(fn ->
+      # The loader goes FIRST: while it lives it keeps asking this (now dead)
+      # port for the discovery document, and the port may be handed to the next
+      # test's server (T-4559).
+      Enum.each(Map.keys(realm_fixtures), &stop_provider_worker/1)
+
       Process.exit(acceptor, :kill)
       :gen_tcp.close(listen_socket)
     end)
 
     %{base_url: base_url, realms: realm_fixtures}
+  end
+
+  @doc """
+  Stops the `Oidcc.ProviderConfiguration.Worker` of `realm`, if one runs.
+
+  The public entry point of the cleanup `start/1` registers, so a test that has
+  to end its loader in the middle of its own body can call it directly.
+  Idempotent, and a no-op when the supervision tree is not running (the mock is
+  also used by tests that never start the application).
+  """
+  @spec stop_provider_worker(String.t()) :: :ok
+  def stop_provider_worker(realm) when is_binary(realm) do
+    if Process.whereis(Letflow.Registry) do
+      Letflow.Oidc.ProviderRegistry.stop(realm)
+    end
+
+    :ok
   end
 
   @doc """
