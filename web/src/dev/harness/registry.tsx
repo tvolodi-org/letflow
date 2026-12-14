@@ -56,6 +56,7 @@ import { stockSheetZ7Screens } from './fixtures/stockSheetZ7'
 import { printMenuT2020Screens } from './fixtures/printMenuT2020'
 import { docsShellT2020Screens } from './fixtures/docsShellT2020'
 import { assetsScreens } from './fixtures/assets'
+import { moduleNotInstalledScreens } from './fixtures/moduleNotInstalled'
 import { stockR7Screens } from './fixtures/stockR7'
 import { envBannerScreens } from './fixtures/envBanner'
 import { installHintScreens } from './fixtures/installHint'
@@ -123,7 +124,7 @@ import { definitionListFilterScreens } from './fixtures/definitionListFilter'
 import { instanceReplayScreens } from './fixtures/instanceReplay'
 import { instanceDetailScreens } from './fixtures/instanceDetail'
 import { waitingSinceScreens } from './fixtures/waitingSince'
-import { orgEmployees, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild } from './orgFixtures'
+import { orgEmployees, orgLegal, orgListScreens, orgPositions, orgQueryRoutes, orgSites, orgUnits, orgUnitsNewChild, orgUnitsMissingRefs, orgUnitsRefsUnpicked, orgUnitsCreate404 } from './orgFixtures'
 import { listDetailNarrowScreens } from './fixtures/listDetailNarrow'
 import { listDetailSlice2Screens } from './fixtures/listDetailSlice2'
 import { listDetailSlice3Screens } from './fixtures/listDetailSlice3'
@@ -362,6 +363,9 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     orgSites,
     orgUnits,
     orgUnitsNewChild,
+    orgUnitsMissingRefs,
+    orgUnitsRefsUnpicked,
+    orgUnitsCreate404,
     orgPositions,
     orgEmployees,
     ...orgListScreens,
@@ -526,5 +530,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...tenantsPageScreens,
     ...moduleInstallScreens,
     ...tenantsFirstAdminScreens,
+    ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
   ].map(s => [s.name, s]),
 )

@@ -104,7 +104,7 @@ is held by no built-in role (`lib/letflow/api/authorization.ex:159-164`, the mod
 ### 3.3 Reads through generic routes
 
 The generic entity read routes are guarded by `EntitiesQuery` and the per-type layer `Letflow.Entities.TypeAccess`
-(`lib/letflow/entities/type_access.ex:19-28`: a type with an `entity_type_restrictions` row is hidden from every user without a
+(`lib/letflow/entities/type_access.ex:1,27-32`: a type with an `entity_type_restrictions` row is hidden from every user without a
 `user_entity_type_grants` row; `authorized?/3` at `:76`), and the record history route reads through `RecordHistory.visible?/5`
 (`lib/letflow/entities/record_history.ex:11-19,62`), whose first check is `TypeAccess`. A tenant administrator holds
 `EntitiesQuery`, so **the install writes one restriction row per HR type and no grant rows**: the HR types are then invisible to

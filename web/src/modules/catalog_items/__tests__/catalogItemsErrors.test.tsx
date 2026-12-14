@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { findLot, fakeServer, problem, rec, renderLots } from './catalogItemsTestKit'
+import { uiMessages } from '@/components/ui/uiMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -75,7 +76,7 @@ describe('E expiry_date aria-invalid on edit', () => {
 })
 
 describe('E 404 notFound on edit', () => {
-  it('shows the not-found message and reloads on a 404 reply', async () => {
+  it('keeps the panel, says so and reloads on a 404 reply', async () => {
     fakeServer(
       clientMock,
       { catalog_item: [ITEM1], catalog_lot: [LOT1] },
@@ -93,5 +94,24 @@ describe('E 404 notFound on edit', () => {
     await waitFor(() =>
       expect(clientMock.post.mock.calls.filter(([p]) => p === '/api/v1/entities/query').length).toBeGreaterThan(before),
     )
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByTestId('edit-submit')).toBeInTheDocument()
+  })
+})
+
+describe('T-4553 create answered 404 (module not installed)', () => {
+  it('says the module is not installed, links the Modules screen and keeps the typed values', async () => {
+    fakeServer(clientMock, { catalog_item: [ITEM1], catalog_lot: [LOT1] }, () => {
+      throw problem(404, {})
+    })
+    renderLots('/admin/catalog/lots')
+    await findLot('LOT-A')
+    fireEvent.click(screen.getByTestId('create-lot'))
+    fireEvent.change(await screen.findByLabelText('Item'), { target: { value: 'i1' } })
+    fireEvent.change(screen.getByLabelText('Lot code'), { target: { value: 'LOT-NEW' } })
+    fireEvent.click(screen.getByTestId('create-submit'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(uiMessages.en.moduleNotInstalled.replace('{module}', 'catalog_items'))
+    expect(screen.getByRole('link', { name: uiMessages.en.moduleNotInstalledLink })).toHaveAttribute('href', '/admin/module-lifecycle')
+    expect(screen.getByLabelText('Lot code')).toHaveValue('LOT-NEW')
   })
 })

@@ -13,6 +13,7 @@ export const VERBS = [
   'expect_not_text',
   'expect_visible',
   'expect_row',
+  'expect_row_order',
   'expect_readable_refusal',
   'expect_value_shape',
   'screenshot',
@@ -237,6 +238,14 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
           if (verb === 'record_text' && (typeof arg !== 'string' || arg.trim() === '')) {
             p.push(`${at}: record_text needs the name of the note the run keeps (a non-empty string)`)
           }
+          if (verb === 'expect_row_order') {
+            // The verb names the rows whose order the run knows: a list of at least two texts.
+            if (!Array.isArray(arg) || arg.length < 2) {
+              p.push(`${at}: expect_row_order needs a list of at least two texts (the rows whose order the run knows)`)
+            } else if (arg.some((t) => typeof t !== 'string' || t.trim() === '')) {
+              p.push(`${at}: expect_row_order takes non-empty texts (the text of a row)`)
+            }
+          }
           if (verb === 'expect_value_shape') {
             // T-4485: the element that holds the value (its test id) and the shape it must have.
             if (!plain(arg) || typeof (arg as { id?: unknown }).id !== 'string' || !(arg as { id: string }).id) {
@@ -304,14 +313,15 @@ export function isReadableRefusal(text: string): boolean {
   return t.length >= 15 && t.split(' ').length >= 3 && !/the action failed/i.test(t)
 }
 
-/** `$.a.b` / `a.b` read from a parsed JSON answer, as a string; undefined when absent. */
+/** `$.a.b` / `a.b` read from a parsed JSON answer, as a string; undefined when absent.
+ *  The reader is `jsonPath` (the reader of `expect.json`), so a path of a `save` names a list item by
+ *  its KEY the same way (`$.items[?node_name=x].id`); a path that counts a list item
+ *  (`$.items.0.id`) names nothing and reads nothing (T-3105: a list that grows must not move a read). */
 export function readPath(json: unknown, path: string): string | undefined {
-  let cur: unknown = json
-  for (const part of path.replace(/^\$\.?/, '').split('.').filter(Boolean)) {
-    if (!plain(cur)) return undefined
-    cur = cur[part]
-  }
-  return cur === undefined || cur === null ? undefined : typeof cur === 'string' ? cur : JSON.stringify(cur)
+  const found = jsonPath(json, path)
+  if (!found.ok) return undefined
+  const value = found.value
+  return value === undefined || value === null ? undefined : typeof value === 'string' ? value : JSON.stringify(value)
 }
 
 /** `$.a.b[?key=value].c`: the part of a path that names a list item by its key (`key=value`), or null. */
