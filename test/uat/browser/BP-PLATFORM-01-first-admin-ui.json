@@ -209,7 +209,7 @@
     {
       "id": "U9",
       "actor": "tenant_admin",
-      "says": "The four default modules of the NEW tenant: GET /api/v1/me/modules of THIS tenant (the token of its own first administrator) must list org, locations, catalog_items and stock. The route lists the ACTIVE modules of the tenant only, so a module that is not active for the tenant is absent; every module is read by its id, never by its position, and a module that is still missing fails this step and the failure names it. TODAY a tenant registered from the operator route (the Register tenant menu of the platform) has NO default modules: it carries no lifecycle row, so the platform step tenant.install_default_modules is a no-op (the product's own test 'I2b no lifecycle row (operator routes): nothing is installed'). The step is marked blocked_by until the registration installs the default modules; the marker comes off with that change.",
+      "says": "The four default modules of the NEW tenant: GET /api/v1/me/modules of THIS tenant (the token of its own first administrator) must list org, locations, catalog_items and stock. The route lists the ACTIVE modules of the tenant only, so a module that is not active for the tenant is absent; every module is read by its id, never by its position, and a module that is still missing fails this step and the failure names it. Since T-4525 the registration itself installs the default modules: a tenant registered from the operator route (the Register tenant menu of the platform) carries the operator row (the tier 'operator'), so the platform step tenant.install_default_modules installs them (with what they depend on) and records the result on the row; the new administrator finds them installed.",
       "do": {
         "api": "GET",
         "path": "/api/v1/me/modules"
@@ -226,8 +226,7 @@
       "poll": {
         "every_s": 5,
         "for_s": 120
-      },
-      "blocked_by": "the p1 task that makes a registered tenant get the default modules (T-4507: the owner's tenant sss-co of 12 Dec had none): a tenant registered from the operator route (the Register tenant menu) carries no lifecycle row, so the platform step tenant.install_default_modules is a no-op and the tenant gets NO default modules - the product's own test 'I2b no lifecycle row (operator routes): nothing is installed'. This step is the detector of that change: it reads the four by their id and a module that is missing fails it, naming the one. The marker comes off with the change that makes the registration install the default modules."
+      }
     }
   ],
   "cleanup": [

@@ -75,7 +75,8 @@ describe('create answered 404 (module not installed)', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('North')
   })
 
-  it('units', async () => {
+  // T-4554 settled the create 404 of a unit: it has one banner of its own, the missing-reference text
+  it('units keep the missing-reference banner of T-4554', async () => {
     fakeServer(clientMock, DATA, notFound)
     renderOrg('/admin/org/units')
     await screen.findByText('Unit U1')
@@ -85,7 +86,9 @@ describe('create answered 404 (module not installed)', () => {
     set('Legal company', 'le-1')
     set('Site', 's-1')
     fireEvent.click(screen.getByTestId('org-save'))
-    await expectModuleBanner()
+    expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.units.refMissingError'])
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByTestId('org-save')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toHaveValue('Root')
   })
 
