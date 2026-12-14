@@ -7,12 +7,12 @@ import type { HarnessScreen } from '../types'
 const base = taskInboxAssetsScreens.find((s) => s.name === 'tasks-assets-approve')!
 const ME = '11111111-2222-4333-8444-555555555555'
 
-function refused(name: string, error: string): HarnessScreen {
+function completeWith(name: string, status: number, body: object): HarnessScreen {
   return {
     ...base,
     name,
     routes: [
-      { match: (path, method) => path.endsWith('/complete') && method === 'POST', reply: () => ({ status: 409, body: { error } }) },
+      { match: (path, method) => path.endsWith('/complete') && method === 'POST', reply: () => ({ status, body }) },
       ...base.routes.map((route) => ({
         ...route,
         reply: (...args: Parameters<typeof route.reply>) => {
@@ -31,7 +31,11 @@ function refused(name: string, error: string): HarnessScreen {
   }
 }
 
+const refused = (name: string, error: string) => completeWith(name, 409, { error })
+
 export const taskRefusalScreens: HarnessScreen[] = [
   refused('tasks-refused-changed', 'record_version_conflict'),
   refused('tasks-refused-retired', 'master_inactive'),
+  // T-4523: the complete answers 200, the success toast is raised after the panel's own call (toast survives the unmount).
+  completeWith('tasks-complete-done', 200, {}),
 ]
