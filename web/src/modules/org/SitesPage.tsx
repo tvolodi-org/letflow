@@ -8,13 +8,14 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import type { TreeNode } from '@/components/ui/TreeView'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type SiteCreate, type SiteUpdate } from './org.api'
 import { OrgIntlProvider } from './OrgIntlProvider'
 import { OrgErrorAlert, OrgSelectField, OrgTextField, fieldMarked, labelOf, useOrgRows } from './OrgListShell'
 import { OrgDetail, OrgEmpty, OrgForm, OrgScreen, OrgStatus, OrgTree } from './OrgScreen'
-import { LEGAL_ENTITY, SITE, isActive, textOf } from './orgModel'
+import { LEGAL_ENTITY, SITE, isActive, textOf, reasonOf } from './orgModel'
 import { ORG_STRUCTURE_WRITE } from './orgPermissions'
 import { useOrgWrite } from './useOrgWrite'
 
@@ -45,7 +46,12 @@ function SitesInner() {
 
   const items = rows.data ?? []
   const companyRows = companies.data ?? []
-  const selected = panel?.kind === 'record' ? items.find((r) => r.record_id === panel.id) : undefined
+  const openId = panel?.kind === 'record' ? panel.id : null
+  const selected = useKeptRecord(
+    items.find((r) => r.record_id === openId),
+    openId,
+    write.isPending || reasonOf(write.error).status === 404,
+  )
   const activeCompanies = companyRows
     .filter(isActive)
     .map((c) => ({ value: c.record_id, label: textOf(c, 'name') || textOf(c, 'code') }))
@@ -77,7 +83,6 @@ function SitesInner() {
         setPanel(id ? { kind: 'record', id } : null)
       }
     }
-    if (result === 'notFound') setPanel(null)
   }
 
   async function confirmRetire() {
@@ -194,7 +199,7 @@ function SiteForm(props: {
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
-      error={<OrgErrorAlert error={props.writeError} />}
+      error={<OrgErrorAlert error={props.writeError} create={isNew} />}
       readOnly={props.readOnly}
       dirty={form.code !== initial.code || form.name !== initial.name || form.legal_entity_id !== initial.legal_entity_id}
       saving={props.saving}

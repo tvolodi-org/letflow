@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Dialog } from '@/components/ui/Dialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type UnitCreate, type UnitUpdate } from './org.api'
@@ -82,7 +83,12 @@ function UnitsInner() {
     panel?.kind === 'new' && panel.parent !== ''
       ? textOf(unitRows.find((u) => u.record_id === panel.parent) ?? ({} as EntityRecord), field)
       : ''
-  const selected = panel?.kind === 'record' ? unitRows.find((r) => r.record_id === panel.id) : undefined
+  const openId = panel?.kind === 'record' ? panel.id : null
+  const selected = useKeptRecord(
+    unitRows.find((r) => r.record_id === openId),
+    openId,
+    write.isPending || reasonOf(write.error).status === 404,
+  )
   const nodes = unitTreeNodes(unitRows)
   const expandedIds = branchIds(nodes).filter((id) => !collapsed.includes(id))
 
@@ -119,8 +125,6 @@ function UnitsInner() {
         setPanel(id ? { kind: 'record', id } : null)
       }
     }
-    // T-4554: a create answered 404 names a missing reference, so the form stays open with what was typed and says it
-    if (result === 'notFound' && !isNew) setPanel(null)
   }
 
   async function confirmMove() {
