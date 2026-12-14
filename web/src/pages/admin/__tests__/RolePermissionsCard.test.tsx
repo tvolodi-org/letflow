@@ -17,6 +17,7 @@ vi.mock('@/api/useTenantScopedQueryKeys', () => ({
 }))
 
 import RolePermissionsCard from '../RolePermissionsCard'
+import { STOREKEEPER_ROLE, TASK_WORKER_ROLE } from '@/auth/access'
 
 function renderCard() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -29,7 +30,10 @@ function renderCard() {
 
 const body = (roles: Record<string, string[]>) => ({
   roles,
-  grantable: { STOREKEEPER: ['AssetsRead', 'AssetsPost'], TASK_WORKER: ['HrAccess'] },
+  grantable: {
+    [STOREKEEPER_ROLE]: ['AssetsRead', 'AssetsPost'],
+    [TASK_WORKER_ROLE]: ['HrAccess'],
+  },
 })
 
 describe('RolePermissionsCard', () => {
@@ -40,8 +44,8 @@ describe('RolePermissionsCard', () => {
   afterEach(cleanup)
 
   it('shows the stored grants of the picked role and saves the FULL list of that role', async () => {
-    get.mockResolvedValue(body({ STOREKEEPER: ['AssetsRead'] }))
-    put.mockResolvedValue(body({ STOREKEEPER: ['AssetsRead', 'AssetsPost'] }))
+    get.mockResolvedValue(body({ [STOREKEEPER_ROLE]: ['AssetsRead'] }))
+    put.mockResolvedValue(body({ [STOREKEEPER_ROLE]: ['AssetsRead', 'AssetsPost'] }))
     renderCard()
     const read = await screen.findByTestId('grant-AssetsRead')
     const post = screen.getByTestId('grant-AssetsPost')
@@ -51,24 +55,24 @@ describe('RolePermissionsCard', () => {
 
     fireEvent.click(post)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(put).toHaveBeenCalledWith('STOREKEEPER', ['AssetsRead', 'AssetsPost']))
+    await waitFor(() => expect(put).toHaveBeenCalledWith(STOREKEEPER_ROLE, ['AssetsRead', 'AssetsPost']))
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
   })
 
   it('picks another role: the HR permission of the storekeeper role is not the one of the task worker role', async () => {
-    get.mockResolvedValue(body({ STOREKEEPER: ['AssetsRead'], TASK_WORKER: ['HrAccess'] }))
-    put.mockResolvedValue(body({ TASK_WORKER: ['HrAccess'] }))
+    get.mockResolvedValue(body({ [STOREKEEPER_ROLE]: ['AssetsRead'], [TASK_WORKER_ROLE]: ['HrAccess'] }))
+    put.mockResolvedValue(body({ [TASK_WORKER_ROLE]: ['HrAccess'] }))
     renderCard()
     await screen.findByTestId('grant-AssetsRead')
     expect(screen.queryByTestId('grant-HrAccess')).not.toBeInTheDocument()
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'TASK_WORKER' } })
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: TASK_WORKER_ROLE } })
     const hr = await screen.findByTestId('grant-HrAccess')
     expect(hr).toBeChecked()
 
     fireEvent.click(hr)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(put).toHaveBeenCalledWith('TASK_WORKER', []))
+    await waitFor(() => expect(put).toHaveBeenCalledWith(TASK_WORKER_ROLE, []))
   })
 
   it('a load error shows a banner with retry', async () => {
@@ -79,7 +83,7 @@ describe('RolePermissionsCard', () => {
   })
 
   it('a save error is shown and the draft stays', async () => {
-    get.mockResolvedValue(body({ STOREKEEPER: [] }))
+    get.mockResolvedValue(body({ [STOREKEEPER_ROLE]: [] }))
     put.mockRejectedValue(new Error('x'))
     renderCard()
     fireEvent.click(await screen.findByTestId('grant-AssetsRead'))

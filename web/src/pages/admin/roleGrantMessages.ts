@@ -58,3 +58,29 @@ export const roleGrantMessages: Record<UiLocale, RoleGrantMessages> = {
     empty: 'Әзірше ешбір рөлде құқық жоқ.',
   },
 }
+
+/**
+ * The plain-word name of every permission the tenant may switch on, per UI language. The atoms are
+ * the closed set of `Authorization.grantable/0` (lib/letflow/api/authorization.ex); an atom the
+ * server adds later shows as itself until it gets its line here.
+ */
+export const roleGrantPermissionLabels: Record<UiLocale, Record<string, string>> = {
+  en: {
+    AssetsRead: 'Read the asset register, movements and documents',
+    AssetsPost: 'Post asset documents',
+    HrAccess: 'Work with HR: employee cards, orders and time sheets',
+    HrOrdersSignRead: 'Read the HR orders waiting for signature',
+  },
+  ru: {
+    AssetsRead: 'Читать реестр активов, движения и документы',
+    AssetsPost: 'Проводить документы по активам',
+    HrAccess: 'Работать с HR: карточки сотрудников, приказы и табели',
+    HrOrdersSignRead: 'Читать приказы HR, ожидающие подписи',
+  },
+  kk: {
+    AssetsRead: 'Активтер тізбегін, қозғалыстар мен құжаттарды оқу',
+    AssetsPost: 'Активтер бойынша құжаттарды енгізу',
+    HrAccess: 'HR бойынша жұмыс: қызметкерлердің карточкалары, бұйрықтар мен табельдер',
+    HrOrdersSignRead: 'Қолтаңбасы күтіп жатқан HR бұйрықтарын оқу',
+  },
+}

@@ -2,6 +2,7 @@
  *  the first role, `empty` = no grant, `error` = load error with retry; `role-grant-missing` = the route answers 404. */
 import { useEffect, useRef } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
+import { STOREKEEPER_ROLE, TASK_WORKER_ROLE } from '@/auth/access'
 import RolePermissionsCard from '@/pages/admin/RolePermissionsCard'
 import type { HarnessScreen } from './types'
 
@@ -21,7 +22,10 @@ const card = (
 const isGrants = (p: string) => p === '/api/v1/tenant/role-grants'
 const body = (roles: Record<string, string[]>) => ({
   roles,
-  grantable: { STOREKEEPER: ['AssetsRead', 'AssetsPost'], TASK_WORKER: ['HrAccess'] },
+  grantable: {
+    [STOREKEEPER_ROLE]: ['AssetsRead', 'AssetsPost'],
+    [TASK_WORKER_ROLE]: ['HrAccess'],
+  },
 })
 
 /** Clicks the HR box of the storekeeper role and then Save once the card has drawn. */
@@ -43,7 +47,7 @@ function Driver() {
 
 const getRoute = {
   match: (p: string, m: string) => isGrants(p) && m === 'GET',
-  reply: () => ({ status: 200, body: body({ STOREKEEPER: ['AssetsRead', 'AssetsPost'] }) }),
+  reply: () => ({ status: 200, body: body({ [STOREKEEPER_ROLE]: ['AssetsRead', 'AssetsPost'] }) }),
 }
 
 export const roleGrantScreens: HarnessScreen[] = [
@@ -59,7 +63,7 @@ export const roleGrantScreens: HarnessScreen[] = [
           }
           return {
             status: 200,
-            body: body(state === 'empty' ? {} : { STOREKEEPER: ['AssetsRead', 'AssetsPost'] }),
+            body: body(state === 'empty' ? {} : { [STOREKEEPER_ROLE]: ['AssetsRead', 'AssetsPost'] }),
           }
         },
       },

@@ -8,34 +8,19 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { roleGrantsApi } from '@/api/roleGrants'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { roleLabel } from '@/auth/access'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import { roleGrantMessages } from './roleGrantMessages'
-
-/** The roles of the closed set of `Authorization.grantable/0`, in the order the server sends them. */
-const ROLE_LABELS: Record<string, string> = {
-  TENANT_ADMIN: 'Tenant administrator',
-  TENANT_AUDITOR: 'Tenant auditor',
-  STOREKEEPER: 'Storekeeper',
-  PROCESS_DESIGNER: 'Process designer',
-  PROCESS_OPERATOR: 'Process operator',
-  TASK_WORKER: 'Task worker',
-}
-
-/** The permissions a tenant may switch on, in plain words. An unknown atom shows as itself. */
-const PERMISSION_LABELS: Record<string, string> = {
-  AssetsRead: 'Read the asset register, movements and documents',
-  AssetsPost: 'Post asset documents',
-  HrAccess: 'Work with HR: employee cards, orders and time sheets',
-  HrOrdersSignRead: 'Read the HR orders waiting for signature',
-}
+import { roleGrantMessages, roleGrantPermissionLabels } from './roleGrantMessages'
 
 export default function RolePermissionsCard() {
-  const m = roleGrantMessages[useUiLocale()]
+  const uiLocale = useUiLocale()
+  const m = roleGrantMessages[uiLocale]
+  const permissionLabels = roleGrantPermissionLabels[uiLocale]
   const qc = useQueryClient()
   const key = useTenantScopedQueryKeys().admin.roleGrants()
   const [role, setRole] = useState<string | null>(null)
@@ -97,7 +82,7 @@ export default function RolePermissionsCard() {
             width="m"
             value={currentRole ?? ''}
             placeholder={m.rolePlaceholder}
-            options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] ?? r }))}
+            options={roles.map((r) => ({ value: r, label: roleLabel(r, uiLocale) }))}
             onChange={pickRole}
           />
           {currentRole !== null && grantablePermissions.length === 0 && <p>{m.empty}</p>}
@@ -105,7 +90,7 @@ export default function RolePermissionsCard() {
             <Checkbox
               key={permission}
               data-testid={`grant-${permission}`}
-              label={PERMISSION_LABELS[permission] ?? permission}
+              label={permissionLabels[permission] ?? permission}
               checked={current.includes(permission)}
               onChange={(on) => toggle(permission, on)}
             />

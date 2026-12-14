@@ -1,4 +1,4 @@
-export { ROLES, TENANT_ADMIN_ROLE, type Role } from './roles'
+export { ROLES, TENANT_ADMIN_ROLE, STOREKEEPER_ROLE, TASK_WORKER_ROLE, type Role } from './roles'
 export { roleLabel, roleDescription, ROLE_LABELS } from './roleLabels'
 export { P, type AccessInfo, type AccessState, type Permission } from './types'
 export { can, canManageTenants, isCandidate, isPlatformTenant } from './access'
