@@ -8,7 +8,7 @@
  *
  * The shots of these two states are the ones of the task folder (`shots/STATE-TABLE.md`).
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HarnessPage } from '../HarnessPage'
@@ -50,6 +50,26 @@ describe('the harness screens of the employees', () => {
     const cell = await screen.findByText(`${LONG_SURNAME} ${LONG_NAME} Inventedovich`)
     expect(cell.textContent).toContain(LONG_SURNAME)
     expect(cell.textContent).toContain(LONG_NAME)
+  })
+
+  it('the list opens the card of its first row in the detail pane', async () => {
+    // The pane of a wide host opens the first card of the list (the owner checklist: the first item is
+    // selected on the first open). The fixture has to serve that card, or the pane of every list screen
+    // answers "That employee card does not exist."
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1400)
+    try {
+      renderHarness('hr-employees')
+      const facts = await waitFor(() => {
+        const node = screen.getByTestId('hr-employee-card-facts')
+        expect(node).toBeTruthy()
+        return node
+      })
+      expect(facts.textContent).toContain('000001')
+      expect(facts.textContent).toContain('Testovich')
+      expect(screen.queryByText('That employee card does not exist.')).toBeNull()
+    } finally {
+      width.mockRestore()
+    }
   })
 
   it('the card shows the whole long surname and the whole long address', async () => {

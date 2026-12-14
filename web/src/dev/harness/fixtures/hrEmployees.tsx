@@ -68,6 +68,10 @@ const cardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-1' && method === 'GET',
   reply: () => ({ status: 200, body: CARD }),
 }
+const secondCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-2' && method === 'GET',
+  reply: () => ({ status: 200, body: CARDS[1] }),
+}
 const longCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-long' && method === 'GET',
   reply: () => ({ status: 200, body: LONG_CARD }),
@@ -165,7 +169,13 @@ const page = (element: ReactElement): ReactElement => (
 )
 
 export const hrEmployeeScreens: HarnessScreen[] = [
-  { name: 'hr-employees', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeesPage />) },
+  {
+    // The pane of a wide host opens the card of the first row of the list (the owner checklist: the first
+    // item is selected on the first open), so the fixture serves the cards of the rows beside the list.
+    name: 'hr-employees',
+    routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage />),
+  },
   { name: 'hr-employees-empty', routes: [employeesRoute([]), orgUnitRoute], render: () => page(<HrEmployeesPage />) },
   {
     // A search that matched nobody: the list is empty and the search is applied, so the screen says that the
@@ -179,14 +189,18 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     // its column; nothing is cut and nothing overflows the table. The long card is the FIRST row of the list:
     // in the narrow window of the phone the second row lies below the fold, and the state would not be seen.
     name: 'hr-employees-long',
-    routes: [employeesRoute([LONG_CARD, CARD]), orgUnitRoute],
+    routes: [employeesRoute([LONG_CARD, CARD]), longCardRoute, cardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage />),
   },
-  { name: 'hr-employees-create', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeesPage newEmployee />) },
+  {
+    name: 'hr-employees-create',
+    routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage newEmployee />),
+  },
   {
     // The create form after a save that the server answered with the warning of the same full name (A-31).
     name: 'hr-employees-create-warning',
-    routes: [employeesRoute(CARDS), orgUnitRoute],
+    routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitRoute],
     render: () => (
       <>
         {page(<HrEmployeesPage newEmployee />)}
@@ -200,7 +214,7 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     // The create form of a company whose lists of the units and of the positions are longer than the read of
     // the screen: the screen says that the lists are a part.
     name: 'hr-employees-create-limited',
-    routes: [employeesRoute(CARDS), orgUnitPagedRoute],
+    routes: [employeesRoute(CARDS), cardRoute, secondCardRoute, orgUnitPagedRoute],
     render: () => page(<HrEmployeesPage newEmployee />),
   },
   {
