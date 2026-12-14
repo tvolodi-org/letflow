@@ -44,7 +44,7 @@ defmodule Letflow.PlatformProcesses.DefinitionV5 do
     "provision" =>
       "Creates the tenant's database schema, runs its migrations and activates the tenant; returns the schema name (schema_name).",
     "record_lifecycle" =>
-      "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing.",
+      "Writes the lifecycle record of the tenant: from the admission of a tenant that came from the provisioner or the sign-up, and for an operator-made tenant the operator row, which carries the marker of the default modules (T-4525).",
     "record_onboarding" =>
       "Records the tenant's hostname in its onboarding record; without a hostname it does nothing.",
     "realm_gate" =>

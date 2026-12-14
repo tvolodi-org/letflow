@@ -350,6 +350,56 @@ defmodule Letflow.TenantPurgeTest do
         assert Repo.get(Lifecycle, f.tenant_id) == nil
       end
     end
+
+    # T-4525: a tenant the operator registered carries the operator row (the tier `operator`).
+    # Its purge is the operator's rule (T-2747), and the row is marked, never replaced.
+    test "U4 the operator row is purged by the operator's rule and marked, not replaced" do
+      f = bare!([])
+      id = f.tenant_id
+      actor = Ecto.UUID.generate()
+
+      Repo.insert!(%Lifecycle{
+        tenant_id: id,
+        lifecycle: "active",
+        tier: "operator",
+        language: "en",
+        default_modules_state: "done"
+      })
+
+      assert {:ok, :purged} = TenantPurge.purge(id, :platform_admin, actor_id: actor)
+
+      refute schema_exists?(f.schema_name)
+      assert %Lifecycle{lifecycle: "deleted", purged_at: %DateTime{}} = lifecycle!(id)
+      assert Repo.get!(Tenant, id).display_name == "purged"
+
+      # A repeat is idempotent.
+      assert {:ok, :already_purged} = TenantPurge.purge(id, :platform_admin, actor_id: actor)
+    end
+
+    # T-4525: the purge route answers the moment of the purge (POST /tenants/:slug/purge). The marker
+    # is the row's own `purged_at`, so an operator tenant (whose row is invisible to the
+    # provisioner's registry, decision 0072 P6) answers it too.
+    test "U5 the purge marker of an operator tenant answers the moment of the purge" do
+      f = bare!([])
+      id = f.tenant_id
+
+      Repo.insert!(%Lifecycle{
+        tenant_id: id,
+        lifecycle: "active",
+        tier: "operator",
+        language: "en",
+        default_modules_state: "done"
+      })
+
+      assert TenantPurge.marker(id) == nil
+
+      assert {:ok, :purged} =
+               TenantPurge.purge(id, :platform_admin, actor_id: Ecto.UUID.generate())
+
+      marker = TenantPurge.marker(id)
+      assert is_binary(marker)
+      assert {:ok, %DateTime{}, _offset} = DateTime.from_iso8601(marker)
+    end
   end
 
   # --- R / K: removed and kept ------------------------------------------------
