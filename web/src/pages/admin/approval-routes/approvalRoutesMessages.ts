@@ -6,7 +6,7 @@ export type ApprovalRoutesUiLocale = (typeof APPROVAL_ROUTES_UI_LOCALES)[number]
 type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
-  'approvalRoutes.eyebrow': ['Tenant administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
+  'approvalRoutes.eyebrow': ['Company administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
   'approvalRoutes.title': ['Approval routes', 'Маршруты утверждения', 'Бекіту маршруттары'],
   'approvalRoutes.lede': [
     'Choose who approves the documents of each module, and how many people must approve.',

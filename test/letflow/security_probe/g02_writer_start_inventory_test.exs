@@ -50,6 +50,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
      :install_entity_definitions},
     {"lib/letflow/modules/ensure_seeds.ex", "Letflow.Definitions.SolutionPack",
      :install_process_drafts},
+    {"lib/letflow/modules/hr/hiring_process.ex", "Letflow.Definitions", :activate},
     {"lib/letflow/modules/installs.ex", "Letflow.Definitions.SolutionPack", :install},
     {"lib/letflow/modules/installs.ex", "Letflow.Definitions.SolutionPack",
      :install_entity_definitions},
@@ -168,6 +169,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"lib/letflow/engine.ex", "Letflow.Engine.SubProcess", :prepare_child_activation, :call},
     {"lib/letflow/engine.ex", "Letflow.Engine.SubProcess", :prepare_child_activation, :call},
     {"lib/letflow/modules/assets/documents/posting.ex", "Letflow.Engine", :create, :call},
+    {"lib/letflow/modules/hr/hiring_process.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/maintenance/orders.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/stock/documents/posting.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
@@ -182,6 +184,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
 
   @module_start_paths [
     "lib/letflow/modules/assets/documents/posting.ex",
+    "lib/letflow/modules/hr/hiring_process.ex",
     "lib/letflow/modules/maintenance/orders.ex",
     "lib/letflow/modules/stock/documents/posting.ex"
   ]
@@ -261,7 +264,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     assert G02.start_drift(scan, @expected_starts) == []
   end
 
-  test "S2: only the three module start files use module_start, always as literal true", %{
+  test "S2: only the four module start files use module_start, always as literal true", %{
     scan: scan
   } do
     assert G02.module_start_violations(scan, @module_start_paths) == []

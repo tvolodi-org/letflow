@@ -7,7 +7,7 @@ export type OfficialFormsUiLocale = (typeof OFFICIAL_FORMS_UI_LOCALES)[number]
 type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
-  'officialForms.eyebrow': ['Tenant administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
+  'officialForms.eyebrow': ['Company administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
   'officialForms.title': ['Official forms', 'Официальные формы', 'Ресми нысандар'],
   'officialForms.lede': [
     'Replace the look of an official form with your own Word template; the legal texts stay as the law sets them.',

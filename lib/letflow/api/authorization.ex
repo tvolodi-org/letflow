@@ -1668,6 +1668,19 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
 
+  # T-4436 (H3 B3): the hiring process and the "probation passed" mark.
+  def endpoint_policy_key("GET", "/modules/hr/hirings"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/hirings"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/hirings/:id"), do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/complete"),
+    do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/not-needed"),
+    do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
+
   # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
   def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess

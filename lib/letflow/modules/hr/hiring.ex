@@ -10,7 +10,7 @@ defmodule Letflow.Modules.Hr.Hiring do
 
   At approval (`post/3`, inside the approve transaction) the module re-checks the contract and the
   card, opens one row of the assignment register `hr_assignment` (`to_date` empty, the opening
-  order cited) and sets the card status to `working`. At cancel (`reverse/3`) it deletes that row
+  order cited) and sets the card status to `working` (and `probation_end_date`, T-4436). At cancel (`reverse/3`) it deletes that row
   and returns the card to `candidate` (BA decision for B2). A row already closed (`to_date` set,
   H4) cannot be reversed: `order_not_cancellable`.
 
@@ -55,7 +55,7 @@ defmodule Letflow.Modules.Hr.Hiring do
          :ok <- check_not_working(prefix, emp, body["position_id"]),
          :ok <- check_candidate(card),
          {:ok, _} <- open_row(prefix, order, emp, actor),
-         {:ok, _} <- set_status(prefix, card, "working", actor) do
+         {:ok, _} <- set_status(prefix, card, "working", body["probation_to"], actor) do
       :ok
     end
   end
@@ -69,7 +69,7 @@ defmodule Letflow.Modules.Hr.Hiring do
          :ok <- check_open(row),
          {:ok, _} <- delete_row(prefix, row.record_id, actor),
          {:ok, card} <- ReadApi.lookup(prefix, emp, [@card]),
-         {:ok, _} <- set_status(prefix, card, "candidate", actor) do
+         {:ok, _} <- set_status(prefix, card, "candidate", nil, actor) do
       :ok
     else
       _ -> {:error, :order_not_cancellable}
@@ -160,8 +160,16 @@ defmodule Letflow.Modules.Hr.Hiring do
     Records.delete_record(attrs, prefix, owner())
   end
 
-  defp set_status(prefix, card, status, actor) do
-    fv = card |> Map.drop(["record_id", "entity_type"]) |> Map.put("status", status)
+  # The probation of the card follows the order: its end date is copied at approval, and both the
+  # date and the "passed" mark go when the order is cancelled.
+  defp set_status(prefix, card, status, probation_end, actor) do
+    fv =
+      card
+      |> Map.drop(
+        ~w(record_id entity_type probation_end_date probation_passed_date probation_passed_by)
+      )
+      |> Map.put("status", status)
+      |> then(&if(probation_end, do: Map.put(&1, "probation_end_date", probation_end), else: &1))
 
     attrs = %{
       entity_type: @card,

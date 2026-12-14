@@ -50,6 +50,11 @@ describe('ProcessMetricsPage', () => {
     const ru = { units: { s: 'с', min: 'мин', h: 'ч', d: 'сут' }, decimal: ',' }
     expect(formatDuration(5400, ru)).toBe('1,5\u00A0ч')
   })
+  it('shows the company administration eyebrow in English (T-4527)', async () => {
+    renderPage()
+    expect(await screen.findByText('Company administration')).toBeInTheDocument()
+    expect(screen.queryByText('Tenant administration')).not.toBeInTheDocument()
+  })
   it('lists the process with median and p90', async () => {
     renderPage()
     expect(await screen.findByText('purchase_order')).toBeInTheDocument()

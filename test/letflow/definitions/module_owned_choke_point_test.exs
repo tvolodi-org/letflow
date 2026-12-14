@@ -144,6 +144,7 @@ defmodule Letflow.Definitions.ModuleOwnedChokePointTest do
       "lib/letflow/routers/definitions.ex",
       "lib/letflow/platform_processes/seed.ex",
       "lib/letflow/modules/ensure_seeds.ex",
+      "lib/letflow/modules/hr/hiring_process.ex",
       "lib/letflow/modules/maintenance/orders.ex",
       "lib/letflow/modules/stock/documents/posting.ex",
       "lib/letflow/modules/assets/documents/posting.ex"
