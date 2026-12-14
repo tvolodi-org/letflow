@@ -11,8 +11,9 @@ export interface OfficialTemplateForm {
  *  The two HR order forms (T-4428) are shipped forms like the others: the tenant's own active
  *  copy of them is what the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`),
  *  so the screen lists them and the tenant can replace them with its own Word template. The month
- *  sheet (T-4415) is the third HR form: the tenant's own copy of it is what the print of the sheet
- *  takes, so it is listed here too. */
+ *  sheet (T-4415) is the third HR form, so it is listed here too; its grid is rendered by the
+ *  platform (the print reads the KZ default layout, not a copy of the template), so the tenant's
+ *  own copy of the sheet is not used by the print yet. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
