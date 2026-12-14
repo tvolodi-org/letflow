@@ -235,10 +235,9 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   defp date_words(value) when is_binary(value) do
     case Date.from_iso8601(value) do
       {:ok, day} ->
-        case Words.date_in_words(day) do
-          {:ok, words} -> words
-          _other -> ""
-        end
+        # `date_in_words/1` answers `{:ok, _}` for every date (its error branch is for a value
+        # that is not a date), so the word is the second element of the answer.
+        elem(Words.date_in_words(day), 1)
 
       _ ->
         ""
