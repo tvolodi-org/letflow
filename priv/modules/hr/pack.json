@@ -1,6 +1,91 @@
 {
   "bpm_export_schema_version": "bpm/definition/v1",
-  "definitions": [],
+  "definitions": [
+    {
+      "definition_id": "00501000-0000-0040-0090-000000004436",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "application"
+          },
+          {
+            "id": "e2",
+            "source": "application",
+            "target": "contract"
+          },
+          {
+            "id": "e3",
+            "source": "contract",
+            "target": "hiring_order"
+          },
+          {
+            "id": "e4",
+            "source": "hiring_order",
+            "target": "deductions"
+          },
+          {
+            "id": "e5",
+            "source": "deductions",
+            "target": "personal_sheet"
+          },
+          {
+            "id": "e6",
+            "source": "personal_sheet",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "attributes": {
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "application",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "contract",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "hiring_order",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "deductions",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "attributes": {
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "personal_sheet",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "hr_hiring",
+      "version": "1.0.0"
+    }
+  ],
   "entity_definitions": [
     {
       "definition_json": {
@@ -13,7 +98,7 @@
             "type": "unique"
           }
         ],
-        "description": "T-4404 / HR slice H1 (docs/bp/hr/h1-module-shell.md section 4.1, 4.2). The HR card of ONE org employee (the personal-sheet data). org_employee_id is a real foreign key to org_employee and unique (one card per employee). The type is restricted at install (entity_type_restrictions row, no grant): it is read only through the HR routes. No field is masked or encrypted (D-277). Invented data only in tests and fixtures (D-261). T-4434 / HR slice H3 build task B5 (docs/bp/hr/h3-hiring.md sections 3 step 4 and 4): the tax-deduction ticks of the statement (the nine deduction lines of the Ministry form, annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102) as nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the form (the wording of each line is not in this repository), plus the date of the statement tax_deduction_statement_date (D-267, В11: the ticks are stored on the card, not only printed).",
+        "description": "T-4404 / HR slice H1 (docs/bp/hr/h1-module-shell.md section 4.1, 4.2). The HR card of ONE org employee (the personal-sheet data). org_employee_id is a real foreign key to org_employee and unique (one card per employee). The type is restricted at install (entity_type_restrictions row, no grant): it is read only through the HR routes. No field is masked or encrypted (D-277). Invented data only in tests and fixtures (D-261). T-4434 / HR slice H3 build task B5 (docs/bp/hr/h3-hiring.md sections 3 step 4 and 4): the tax-deduction ticks of the statement (the nine deduction lines of the Ministry form, annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102) as nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the form (the wording of each line is not in this repository), plus the date of the statement tax_deduction_statement_date (D-267, В11: the ticks are stored on the card, not only printed). T-4436 / H3 B3: probation_end_date (copied from the approved hiring order) and the probation passed mark (date, who; no document, В10).",
         "display_name": "HR Employee Card",
         "fields": [
           {
@@ -153,6 +238,18 @@
           {
             "name": "tax_deduction_statement_date",
             "type": "date"
+          },
+          {
+            "name": "probation_end_date",
+            "type": "date"
+          },
+          {
+            "name": "probation_passed_date",
+            "type": "date"
+          },
+          {
+            "name": "probation_passed_by",
+            "type": "string"
           }
         ],
         "foreign_keys": [
@@ -166,7 +263,7 @@
       },
       "display_name": "HR Employee Card",
       "entity_definition_id": "1c00ddd1-1f26-76cd-c7c4-4893d41aaad7",
-      "logical_shape_version": "af5d1bd48c41749b8405d3ae0f4dd6abc3663f4f1ca485aee5e1c2a9e0af0b7a",
+      "logical_shape_version": "09347aad3caf0008d01a3abb2e9503ae31f6ed94cb8f6b34f1256c6920356e71",
       "name": "hr_employee_card"
     },
     {
@@ -832,5 +929,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

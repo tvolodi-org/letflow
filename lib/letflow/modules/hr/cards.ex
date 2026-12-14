@@ -94,7 +94,10 @@ defmodule Letflow.Modules.Hr.Cards do
   # The fields the change log compares: every field the card document carries. The H1 fields
   # (design 4.2) and the deduction ticks of H3 (the merged slice writes them onto the same card,
   # and the H3 design names the change log as the record of their old values).
-  @log_keys @card_keys ++ @deduction_keys
+  # T-4436 (H3 B3): the probation block, written by the hiring order and the "passed" mark only.
+  @probation_keys ~w(probation_end_date probation_passed_date probation_passed_by)
+
+  @log_keys @card_keys ++ @deduction_keys ++ @probation_keys
 
   @doc "Creates the org employee and its HR card in one transaction."
   @spec create(String.t(), term(), %{actor_id: String.t()}) :: {:ok, map()} | {:error, term()}
@@ -216,6 +219,37 @@ defmodule Letflow.Modules.Hr.Cards do
       {:ok, %{"items" => rows(page, prefix), "truncated" => rest != []}}
     else
       _ -> {:error, :not_found}
+    end
+  end
+
+  @doc """
+  The "probation passed" mark (T-4436, H3 B3; design section 5): the date (today) and who, with no
+  document (В10). Allowed only while the card is `working`, has a probation and no mark yet:
+  `:not_working`, `:no_probation`, `:already_passed`; `:not_found` as for any other card. One audit
+  line `hr_employee_card.probation_passed`; the change log is the record history.
+  """
+  @spec mark_probation_passed(String.t(), term(), Ecto.UUID.t()) ::
+          {:ok, map()} | {:error, term()}
+  def mark_probation_passed(prefix, id, actor) when is_binary(prefix) do
+    with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
+         :ok <- check_probation_open(card) do
+      values =
+        card
+        |> Map.drop(["record_id", "entity_type"])
+        |> Map.merge(%{
+          "probation_passed_date" => Date.to_iso8601(Date.utc_today()),
+          "probation_passed_by" => actor
+        })
+
+      Repo.transaction(fn ->
+        with {:ok, _} <- update_card(prefix, card["record_id"], values, actor),
+             :ok <- audit_probation(prefix, actor, card["record_id"]),
+             {:ok, view} <- read(prefix, card["record_id"]) do
+          view
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
     end
   end
 
@@ -440,6 +474,33 @@ defmodule Letflow.Modules.Hr.Cards do
 
   # The stored card with the ten deduction fields replaced by the body (an absent tick is unticked,
   # an absent date leaves the document).
+  defp check_probation_open(%{"status" => status}) when status != "working",
+    do: {:error, :not_working}
+
+  defp check_probation_open(%{"probation_passed_date" => date}) when is_binary(date),
+    do: {:error, :already_passed}
+
+  defp check_probation_open(%{"probation_end_date" => date}) when is_binary(date), do: :ok
+  defp check_probation_open(_card), do: {:error, :no_probation}
+
+  defp audit_probation(prefix, actor, card_id) do
+    entry = %{
+      actor_id: actor,
+      action: "hr_employee_card.probation_passed",
+      resource_type: @card,
+      resource_id: card_id,
+      before_state: nil,
+      after_state: %{"fields" => ~w(probation_passed_by probation_passed_date)}
+    }
+
+    case Audit.insert_entry(Repo, entry, prefix) do
+      {:ok, _} -> :ok
+      {:error, _} -> {:error, :audit_failed}
+    end
+  rescue
+    _ -> {:error, :audit_failed}
+  end
+
   defp deduction_values(card, attrs) do
     ticks = Map.new(@deduction_ticks, fn key -> {key, Map.get(attrs, key) == true} end)
     date = Map.get(attrs, @deduction_date)
