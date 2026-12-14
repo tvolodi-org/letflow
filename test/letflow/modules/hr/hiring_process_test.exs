@@ -13,11 +13,15 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
   import Plug.Test
 
   alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.ManagedTypes
+  alias Letflow.Engine
+  alias Letflow.Engine.Task, as: EngineTask
   alias Letflow.Entities.Records
+  alias Letflow.EventStore.InstanceProjection
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Router, as: HrRouter
@@ -365,5 +369,150 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     # scope-all: SEC-518-R1 (test fixture: a working card)
     {:ok, _} = Records.update_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
     refused!(hr_call(a, :post, "/employees/#{cand}/probation-passed", o), "no_probation")
+  end
+
+  # A call of the generic tasks or instances router, as a tenant administrator WITHOUT the HR grant.
+  defp generic(t, router, path, user_id, body) do
+    conn(:post, path)
+    |> Map.put(:body_params, body)
+    |> put_req_header("content-type", "application/json")
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:scoped_opts, prefix: t.schema_name)
+    |> assign(:trace_id, "t4436-generic-trace")
+    |> router.call(router.init([]))
+  end
+
+  defp pending!(t, id) do
+    Repo.one!(from(x in EngineTask, where: x.instance_id == ^id and x.status == :pending),
+      prefix: t.schema_name
+    )
+  end
+
+  test "P-7: the generic task routes do not move a hiring step", ctx do
+    %{a: a, o: o, other: other} = ctx
+    id = start!(a, o)
+    task = pending!(a, id)
+
+    for {path, body} <- [
+          {"/#{task.id}/claim", %{}},
+          {"/#{task.id}/assign", %{"user_id" => other}},
+          {"/#{task.id}/reassign", %{"user_id" => other}},
+          {"/#{task.id}/complete", %{"hiring_order_state" => "not_needed"}}
+        ] do
+      conn = generic(a, Letflow.Routers.Tasks, path, other, body)
+      assert conn.status == 404, "#{path}: #{conn.status} #{conn.resp_body}"
+    end
+
+    assert %{assignee_type: "ROLE", status: :pending} = pending!(a, id)
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "application"
+  end
+
+  test "P-8: only the HR module starts a hiring", ctx do
+    %{a: a, o: o, other: other} = ctx
+    id = start!(a, o)
+
+    body = %{"definition_name" => "hr_hiring", "initial_variables" => %{}}
+    conn = generic(a, Letflow.Routers.Instances, "/", other, body)
+    assert conn.status == 404, "#{conn.status} #{conn.resp_body}"
+
+    attrs = %{
+      definition_name: "hr_hiring",
+      initial_variables: %{},
+      actor_id: other,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    assert {:error, _} = Engine.create(attrs, prefix: a.schema_name)
+    assert [%{"id" => ^id}] = ok!(hr_call(a, :get, "/hirings", o), 200)["items"]
+  end
+
+  test "P-9: a NUL in the reason is refused; a cancelled hiring is not open", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+
+    body = %{"employee_id" => cand, "reason" => "a" <> <<0>> <> "b"}
+    refused!(skip(a, o, id, "application", body), "field_invalid")
+    assert skip(a, o, Ecto.UUID.generate(), "hiring_order", %{"reason" => "x"}).status == 404
+
+    attrs = %{actor_id: o, reason: "test", idempotency_key: Ecto.UUID.generate()}
+    {:ok, _} = Engine.cancel_instance(id, attrs, prefix: a.schema_name)
+
+    view = ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)
+    assert view["state"] == "cancelled"
+    assert view["next_step"] == nil
+    assert states(view) == List.duplicate("pending", 5)
+    refused!(step(a, o, id, "application", %{"employee_id" => cand}), "step_not_current")
+  end
+
+  test "P-10: a tenant's own hr_hiring is no hiring (409); a long list says truncated", ctx do
+    %{a: a, b: b, o: o, ob: ob, other: other} = ctx
+
+    draft =
+      Repo.one!(from(d in ProcessDefinition, where: d.name == "hr_hiring"), prefix: b.schema_name)
+
+    # The tenant's own version: the same graph without the module mark, no owner stamp.
+    nodes = Enum.map(draft.graph["nodes"], &Map.delete(&1, "attributes"))
+
+    Repo.insert!(
+      %{
+        draft
+        | id: Ecto.UUID.generate(),
+          version: "9.0.0",
+          status: :active,
+          graph: Map.put(draft.graph, "nodes", nodes),
+          owner_module: nil,
+          owner_module_version: nil,
+          owner_manifest_hash: nil,
+          owner_body_hash: nil,
+          __meta__: Ecto.put_meta(%ProcessDefinition{}, prefix: b.schema_name).__meta__
+      },
+      prefix: b.schema_name
+    )
+
+    conn = hr_call(b, :post, "/hirings", ob)
+    assert conn.status == 409, "#{conn.status} #{conn.resp_body}"
+    assert conn.resp_body =~ "definition_not_active"
+
+    attrs = %{
+      definition_name: "hr_hiring",
+      initial_variables: %{},
+      actor_id: other,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    {:ok, _} = Engine.create(attrs, prefix: b.schema_name)
+    assert ok!(hr_call(b, :get, "/hirings", ob), 200)["items"] == []
+
+    id = start!(a, o)
+    row = Repo.get!(InstanceProjection, id, prefix: a.schema_name)
+    fields = Map.take(row, InstanceProjection.__schema__(:fields))
+    rows = for _ <- 1..200, do: %{fields | instance_id: Ecto.UUID.generate()}
+    Repo.insert_all(InstanceProjection, rows, prefix: a.schema_name)
+
+    view = ok!(hr_call(a, :get, "/hirings", o), 200)
+    assert view["truncated"]
+    assert length(view["items"]) == 200
+  end
+
+  # The lock is taken on a connection of its own, so the sandbox's one connection cannot fake it.
+  test "P-11: binding and the probation mark wait for the card's lock", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+
+    {:ok, pg} = Repo.config() |> Keyword.drop([:pool, :pool_size]) |> Postgrex.start_link()
+    key = "hr_card:" <> a.schema_name <> ":" <> cand
+
+    for call <- [
+          fn -> step(a, o, id, "application", %{"employee_id" => cand}) end,
+          fn -> hr_call(a, :post, "/employees/#{cand}/probation-passed", o) end
+        ] do
+      Postgrex.query!(pg, "SELECT pg_advisory_lock(hashtextextended($1, 0))", [key])
+      waiting = Elixir.Task.async(call)
+      assert Elixir.Task.yield(waiting, 500) == nil
+      Postgrex.query!(pg, "SELECT pg_advisory_unlock(hashtextextended($1, 0))", [key])
+      assert {:ok, %Plug.Conn{}} = Elixir.Task.yield(waiting, 10_000)
+    end
   end
 end

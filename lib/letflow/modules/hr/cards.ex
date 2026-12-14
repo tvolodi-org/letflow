@@ -231,6 +231,31 @@ defmodule Letflow.Modules.Hr.Cards do
   @spec mark_probation_passed(String.t(), term(), Ecto.UUID.t()) ::
           {:ok, map()} | {:error, term()}
   def mark_probation_passed(prefix, id, actor) when is_binary(prefix) do
+    with {:ok, %{"record_id" => record_id}} <- ReadApi.lookup(prefix, id, [@card]) do
+      with_card_lock(prefix, record_id, fn -> mark(prefix, record_id, actor) end)
+    end
+  end
+
+  @doc """
+  Runs `fun` while this session holds the lock of one card, so a check of the card and the write
+  that depends on it cannot interleave with another caller's (T-4436).
+  """
+  @spec with_card_lock(String.t(), Ecto.UUID.t(), (-> result)) :: result when result: var
+  def with_card_lock(prefix, card_id, fun) do
+    key = "hr_card:" <> prefix <> ":" <> card_id
+
+    Repo.checkout(fn ->
+      Repo.query!("SELECT pg_advisory_lock(hashtextextended($1, 0))", [key])
+
+      try do
+        fun.()
+      after
+        Repo.query!("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [key])
+      end
+    end)
+  end
+
+  defp mark(prefix, id, actor) do
     with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
          :ok <- check_probation_open(card) do
       values =

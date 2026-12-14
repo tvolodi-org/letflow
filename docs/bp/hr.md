@@ -333,6 +333,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 
 - marking step 3 not needed is refused with a readable sentence
 - a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- the generic task routes (claim, assign, reassign, complete) answer 404 for a hiring step and POST /instances answers 404 for hr_hiring, for a tenant administrator too: only the HR routes start and move a hiring
 
 **Runner scenario.**
 

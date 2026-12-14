@@ -641,10 +641,10 @@
           "POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/hiring_process.ex:52",
-          "lib/letflow/modules/hr/hiring_process.ex:86",
-          "lib/letflow/modules/hr/hiring_process.ex:94",
-          "lib/letflow/modules/hr/hiring_process.ex:108",
+          "lib/letflow/modules/hr/hiring_process.ex:60",
+          "lib/letflow/modules/hr/hiring_process.ex:97",
+          "lib/letflow/modules/hr/hiring_process.ex:103",
+          "lib/letflow/modules/hr/hiring_process.ex:136",
           "lib/letflow/modules/hr/router.ex:428",
           "lib/letflow/modules/hr/router.ex:433",
           "lib/letflow/modules/hr/router.ex:440",
@@ -670,7 +670,8 @@
     ],
     "refusals": [
       "marking step 3 not needed is refused with a readable sentence",
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
+      "the generic task routes (claim, assign, reassign, complete) answer 404 for a hiring step and POST /instances answers 404 for hr_hiring, for a tenant administrator too: only the HR routes start and move a hiring"
     ],
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
@@ -766,7 +767,7 @@
           "POST /api/v1/modules/hr/employees/:id/probation-passed"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/cards.ex:282",
+          "lib/letflow/modules/hr/cards.ex:307",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
           "lib/letflow/modules/hr/router.ex:191",
           "lib/letflow/modules/hr/cards.ex:233",

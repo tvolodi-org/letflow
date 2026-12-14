@@ -16,6 +16,13 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   hiring order completes the `hiring_order` step of the open hiring of its card
   (`order_approved/3`).
 
+  The evidence is the card's, not this process's: a contract, order or statement made for an
+  earlier (cancelled) hiring of the same card counts.
+
+  The five steps carry `module_task` (`Letflow.Engine.WriteTargets.module_task?/1`): only this
+  module starts the process, and the generic task routes answer for its tasks as for a missing
+  one, so the rules above cannot be walked around.
+
   The state of a step is read from the instance: the engine's current node, plus the variables a
   completion writes (`<step>_state`, `<step>_reason`). The definition is activated at the first
   start by the system activator, only while every row of the name is the unmodified HR draft.
@@ -31,6 +38,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Engine
   alias Letflow.Engine.Task
+  alias Letflow.Modules.Hr.Cards
   alias Letflow.Entities.Record.Latest
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Modules.ProcessActivator
@@ -83,23 +91,43 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   @doc "Completes the current step; `attrs` holds `employee_id` for `application`, else nothing."
   @spec complete(String.t(), term(), term(), map(), Ecto.UUID.t()) ::
           {:ok, map()} | {:error, term()}
+  def complete(prefix, id, "application" = step, %{"employee_id" => card_id} = attrs, actor),
+    do: bind(prefix, card_id, fn -> finish(prefix, id, step, attrs, actor, "done", nil) end)
+
   def complete(prefix, id, step, attrs, actor),
     do: finish(prefix, id, step, attrs, actor, "done", nil)
 
   @doc "Marks the current step not needed; `attrs` holds `reason` (and `employee_id` for step 1)."
   @spec not_needed(String.t(), term(), term(), map(), Ecto.UUID.t()) ::
           {:ok, map()} | {:error, term()}
-  def not_needed(_prefix, _id, "hiring_order", _attrs, _actor), do: {:error, :step_required}
-
   def not_needed(prefix, id, step, attrs, actor) when is_map(attrs) do
     case Map.get(attrs, "reason") do
       reason when is_binary(reason) and byte_size(reason) <= @reason_max_bytes ->
-        if String.trim(reason) == "",
-          do: {:error, {:field_invalid, "reason"}},
-          else: finish(prefix, id, step, Map.delete(attrs, "reason"), actor, "not_needed", reason)
+        rest = Map.delete(attrs, "reason")
+        run = fn -> finish(prefix, id, step, rest, actor, "not_needed", reason) end
+
+        cond do
+          # A NUL byte cannot be stored (INV-8).
+          String.contains?(reason, <<0>>) or String.trim(reason) == "" ->
+            {:error, {:field_invalid, "reason"}}
+
+          step == "application" ->
+            bind(prefix, Map.get(rest, "employee_id"), run)
+
+          true ->
+            run.()
+        end
 
       _ ->
         {:error, {:field_invalid, "reason"}}
+    end
+  end
+
+  # One card is bound to one open hiring: the check and the completion run under the card's lock.
+  defp bind(prefix, card_id, fun) do
+    case Ecto.UUID.cast(card_id) do
+      {:ok, id} -> Cards.with_card_lock(prefix, id, fun)
+      :error -> fun.()
     end
   end
 
@@ -125,6 +153,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
 
   defp finish(prefix, id, step, attrs, actor, state, reason) do
     with {:ok, projection} <- fetch(prefix, id),
+         :ok <- check_skippable(step, state),
          :ok <- check_current(projection, step),
          {:ok, extra} <- evidence(prefix, projection, step, attrs, state),
          %Task{id: task_id} <- pending_task(prefix, projection.instance_id, step) do
@@ -149,6 +178,9 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       {:error, _} = err -> err
     end
   end
+
+  defp check_skippable("hiring_order", "not_needed"), do: {:error, :step_required}
+  defp check_skippable(_step, _state), do: :ok
 
   defp check_current(%{status: :active, current_nodes: [step]}, step), do: :ok
   defp check_current(_projection, _step), do: {:error, :step_not_current}
@@ -220,9 +252,12 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   # --- reads -----------------------------------------------------------------------------------
 
   defp hirings(prefix) do
+    # A tenant's own definition of the same name is not a hiring.
     ids =
-      from(d in ProcessDefinition, where: d.name == ^@definition, select: d.id)
+      from(d in ProcessDefinition, where: d.name == ^@definition)
       |> Repo.all(prefix: prefix)
+      |> Enum.filter(&hr_stamped?/1)
+      |> Enum.map(& &1.id)
 
     from(p in InstanceProjection,
       where: p.definition_id in ^ids,
@@ -277,7 +312,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
               "reason" => Map.get(p.variables, step <> "_reason")
             }
 
-          i == at ->
+          i == at and p.status == :active ->
             %{"step" => step, "state" => "open", "reason" => nil}
 
           true ->
@@ -287,7 +322,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
 
     %{
       "id" => p.instance_id,
-      "state" => if(p.status == :completed, do: "closed", else: "open"),
+      "state" => state(p.status),
       "steps" => steps,
       "next_step" => if(p.status == :active, do: current),
       "employee_id" => Map.get(p.variables, "employee_id"),
@@ -295,6 +330,11 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       "started_at" => DateTime.to_iso8601(p.started_at)
     }
   end
+
+  defp state(:active), do: "open"
+  defp state(:completed), do: "closed"
+  defp state(:cancelled), do: "cancelled"
+  defp state(:error), do: "error"
 
   # --- lazy activation -------------------------------------------------------------------------
 

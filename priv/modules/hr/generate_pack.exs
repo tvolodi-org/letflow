@@ -193,7 +193,7 @@ packed =
   end)
 
 # T-4436 (H3 B3): the hiring process, five user tasks in order. The role is the officer's name only:
-# the officers are a per-user list, not a role, and the HR routes complete the tasks.
+# the officers are a per-user list, not a role. `module_task`: only the HR routes move the tasks.
 hiring_steps = Letflow.Modules.Hr.HiringProcess.steps()
 hiring_nodes = ["start"] ++ hiring_steps ++ ["end"]
 
@@ -208,7 +208,7 @@ hiring_definition = %{
           %{
             "id" => step,
             "node_type" => "HUMAN_TASK",
-            "attributes" => %{"role" => "HR_CHIEF_OFFICER"}
+            "attributes" => %{"role" => "HR_CHIEF_OFFICER", "module_task" => true}
           }
         end) ++ [%{"id" => "end", "node_type" => "END"}],
     "edges" =>
