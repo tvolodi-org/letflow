@@ -61,7 +61,7 @@ defmodule Letflow.Plugs.Iss0778PlatformRoleSeedingE2eTest do
 
   import Plug.Test
   import Plug.Conn
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, where: 3, field: 2, type: 2]
 
   alias Letflow.Identity
   alias Letflow.Identity.OnboardingRecord
@@ -150,10 +150,19 @@ defmodule Letflow.Plugs.Iss0778PlatformRoleSeedingE2eTest do
   defp unique_onboarding_slug(prefix), do: Letflow.TenantSlugFixture.unique_slug(prefix)
 
   # Full teardown for a tenant created via a real POST /onboarding, mirroring
-  # test/letflow/routers/onboarding_test.exs's cleanup_onboarded_tenant!/1 exactly
-  # (FK dependency order: onboarding_registry -> tenant_schemas -> tenants).
+  # test/letflow/routers/onboarding_test.exs's cleanup_onboarded_tenant!/1 (FK
+  # dependency order: the global tables that hold a row of this tenant ->
+  # onboarding_registry -> tenant_schemas -> tenants).
   # The tenant is found by its slug at exit, so a run that fails between the request and the
   # tenant's appearing (or after it) still tears down what the process created.
+  #
+  # The global tables come first (T-4559): the registration the operator route runs
+  # installs the platform's default modules (T-4525), so the tenant leaves pack-install
+  # rows behind, and its operator lifecycle row is held by a RESTRICT foreign key --
+  # both block the deletion of the `tenants` row itself. The product's own purge
+  # knows every one of those tables (`Letflow.TenantPurge.removed_tables/0`); the
+  # lifecycle row is the one the purge KEEPS (it reserves the slug), so it is
+  # deleted here instead.
   defp cleanup_onboarded_tenant!(slug) do
     on_exit(fn ->
       Ecto.Adapters.SQL.Sandbox.mode(Letflow.Repo, :auto)
@@ -168,8 +177,20 @@ defmodule Letflow.Plugs.Iss0778PlatformRoleSeedingE2eTest do
             {:error, :invalid_tenant_id} -> :ok
           end
 
+          Enum.each(Letflow.TenantPurge.removed_tables(), fn {table, column} ->
+            table
+            |> Ecto.Queryable.to_query()
+            |> where([t], field(t, ^column) == type(^tenant_id, :binary_id))
+            |> Repo.delete_all()
+          end)
+
           Repo.delete_all(from(o in OnboardingRecord, where: o.tenant_id == ^tenant_id))
           Repo.delete_all(from(r in Registration, where: r.tenant_id == ^tenant_id))
+
+          Repo.delete_all(
+            from(l in Letflow.TenantProvisioner.Lifecycle, where: l.tenant_id == ^tenant_id)
+          )
+
           Repo.delete_all(from(t in Tenant, where: t.id == ^tenant_id))
       end
     end)
