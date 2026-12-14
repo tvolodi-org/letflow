@@ -7,6 +7,8 @@
 import { useState } from 'react'
 import { Archive, Move, Plus } from 'lucide-react'
 import { useIntl } from 'react-intl'
+import { Link } from 'react-router-dom'
+import { Banner } from '@/components/ui/Banner'
 import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -117,7 +119,8 @@ function UnitsInner() {
         setPanel(id ? { kind: 'record', id } : null)
       }
     }
-    if (result === 'notFound') setPanel(null)
+    // T-4554: a create answered 404 names a missing reference, so the form stays open with what was typed and says it
+    if (result === 'notFound' && !isNew) setPanel(null)
   }
 
   async function confirmMove() {
@@ -301,12 +304,43 @@ function UnitForm(props: {
   }
   const [form, setForm] = useState(initial)
   const isNew = r === null
+  // T-4554: a create needs a legal company and a site; the server answers an unknown or empty one as a plain 404
+  const missingCompany = isNew && !props.readOnly && form.legal_entity_id === ''
+  const missingSite = isNew && !props.readOnly && form.site_id === ''
+  const noCompanies = missingCompany && props.companies.length === 0
+  const noSites = missingSite && props.sites.length === 0
+  const createNotFound = isNew && reasonOf(props.writeError).status === 404
   const dirty = (Object.keys(initial) as (keyof typeof initial)[]).some((k) => form[k] !== initial[k])
   return (
     <OrgForm
       label={t(isNew ? 'org.common.create' : 'org.common.edit')}
-      error={<OrgErrorAlert error={props.writeError} />}
+      error={
+        <>
+          {createNotFound ? (
+            <Banner tone="danger">{t('org.units.refMissingError')}</Banner>
+          ) : (
+            <OrgErrorAlert error={props.writeError} />
+          )}
+          {(missingCompany || missingSite) && (
+            <Banner tone="warning" title={t('org.units.refMissing')}>
+              {missingCompany && (
+                <div data-testid="org-missing-company">
+                  {t('org.units.refMissingCompany')}{' '}
+                  {noCompanies && <Link to="/admin/org/legal-entities">{t('org.units.refCreateCompany')}</Link>}
+                </div>
+              )}
+              {missingSite && (
+                <div data-testid="org-missing-site">
+                  {t('org.units.refMissingSite')}{' '}
+                  {noSites && <Link to="/admin/org/sites">{t('org.units.refCreateSite')}</Link>}
+                </div>
+              )}
+            </Banner>
+          )}
+        </>
+      }
       readOnly={props.readOnly}
+      saveDisabled={missingCompany || missingSite}
       dirty={dirty}
       saving={props.saving}
       onSubmit={() => props.onSubmit(form)}
