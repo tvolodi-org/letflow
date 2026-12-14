@@ -7,7 +7,7 @@ type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
   'import.title': ['Import master data', 'Импорт справочных данных', 'Анықтамалық деректерді импорттау'],
-  'import.eyebrow': ['Tenant administration · Import', 'Администрирование · Импорт', 'Тенант әкімшілігі · Импорт'],
+  'import.eyebrow': ['Company administration · Import', 'Администрирование · Импорт', 'Тенант әкімшілігі · Импорт'],
   'import.lede': [
     'Load items, units, places and people from an Excel file. The file is checked first; nothing is written until the check is clean.',
     'Загрузите номенклатуру, единицы, места и людей из файла Excel. Сначала файл проверяется; ничего не записывается, пока проверка не пройдёт без ошибок.',
