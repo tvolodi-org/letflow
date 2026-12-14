@@ -768,7 +768,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/cards.ex:282",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
-          "lib/letflow/modules/hr/router.ex:183",
+          "lib/letflow/modules/hr/router.ex:191",
           "lib/letflow/modules/hr/cards.ex:233",
           "lib/letflow/modules/hr/router.ex:455"
         ],
@@ -793,7 +793,7 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-33-card-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-34",

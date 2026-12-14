@@ -79,7 +79,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     |> Repo.insert!(prefix: schema)
   end
 
-  defp call(t, method, path, user_id, body \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> put_req_header("content-type", "application/json")
@@ -181,21 +181,21 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     })
   end
 
-  defp start!(t, o), do: ok!(call(t, :post, "/hirings", o), 201)["id"]
+  defp start!(t, o), do: ok!(hr_call(t, :post, "/hirings", o), 201)["id"]
 
   defp step(t, o, id, step, body \\ %{}),
-    do: call(t, :post, "/hirings/#{id}/steps/#{step}/complete", o, body)
+    do: hr_call(t, :post, "/hirings/#{id}/steps/#{step}/complete", o, body)
 
   defp skip(t, o, id, step, body),
-    do: call(t, :post, "/hirings/#{id}/steps/#{step}/not-needed", o, body)
+    do: hr_call(t, :post, "/hirings/#{id}/steps/#{step}/not-needed", o, body)
 
   defp states(view), do: Enum.map(view["steps"], & &1["state"])
 
-  defp card(t, o, id), do: ok!(call(t, :get, "/employees/#{id}", o), 200)
+  defp card(t, o, id), do: ok!(hr_call(t, :get, "/employees/#{id}", o), 200)
 
   defp hiring_order!(t, o, cand, contract) do
     ok!(
-      call(t, :post, "/orders", o, %{
+      hr_call(t, :post, "/orders", o, %{
         "kind" => "hiring",
         "order_date" => Date.to_iso8601(Date.utc_today()),
         "basis" => "Labour contract",
@@ -211,7 +211,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     cand = candidate!(a)
     id = start!(a, o)
 
-    view = ok!(call(a, :get, "/hirings/#{id}", o), 200)
+    view = ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)
     assert view["state"] == "open"
     assert view["next_step"] == "application"
     assert states(view) == ["open", "pending", "pending", "pending", "pending"]
@@ -226,15 +226,15 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
 
     refused!(step(a, o, id, "hiring_order"), "step_evidence_missing")
     order = hiring_order!(a, o, cand, k)
-    ok!(call(a, :post, "/orders/#{order}/approve", o), 200)
+    ok!(hr_call(a, :post, "/orders/#{order}/approve", o), 200)
 
-    assert ok!(call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "deductions"
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "deductions"
     assert card(a, o, cand)["probation_end_date"] == "2026-06-15"
 
     refused!(step(a, o, id, "deductions"), "step_evidence_missing")
 
     ok!(
-      call(a, :put, "/employees/#{cand}/deductions", o, %{
+      hr_call(a, :put, "/employees/#{cand}/deductions", o, %{
         "tax_deduction_1" => true,
         "tax_deduction_statement_date" => "2026-03-02"
       }),
@@ -246,7 +246,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert view["state"] == "closed"
     assert view["next_step"] == nil
     assert states(view) == List.duplicate("done", 5)
-    assert [%{"id" => ^id}] = ok!(call(a, :get, "/hirings", o), 200)["items"]
+    assert [%{"id" => ^id}] = ok!(hr_call(a, :get, "/hirings", o), 200)["items"]
   end
 
   test "P-2: not needed with a reason; step 3 cannot be; only the current step moves", ctx do
@@ -264,13 +264,17 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
 
     refused!(skip(a, o, id, "application", %{"reason" => "none"}), "field_invalid")
 
+    long = %{"employee_id" => cand, "reason" => String.duplicate("a", 501)}
+    refused!(skip(a, o, id, "application", long), "field_invalid")
+    refused!(skip(a, o, id, "application", [1]), "field_invalid")
+
     body = %{"employee_id" => cand, "reason" => "Came by referral"}
     view = ok!(skip(a, o, id, "application", body), 200)
     assert [%{"state" => "not_needed", "reason" => "Came by referral"} | _] = view["steps"]
 
     ok!(skip(a, o, id, "contract", %{"reason" => "Signed earlier"}), 200)
     refused!(skip(a, o, id, "hiring_order", %{"reason" => "x"}), "step_required")
-    assert ok!(call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "hiring_order"
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "hiring_order"
   end
 
   test "P-3: the application takes a candidate card of this tenant, bound once", ctx do
@@ -289,10 +293,10 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     ok!(step(a, o, first, "application", %{"employee_id" => cand}), 200)
     refused!(step(a, o, second, "application", %{"employee_id" => cand}), "already_hiring")
 
-    assert call(b, :get, "/hirings/#{first}", ob).status == 404
-    assert call(b, :post, "/hirings/#{first}/steps/contract/complete", ob).status == 404
-    assert call(a, :get, "/hirings/nonsense", o).status == 404
-    assert ok!(call(b, :get, "/hirings", ob), 200)["items"] == []
+    assert hr_call(b, :get, "/hirings/#{first}", ob).status == 404
+    assert hr_call(b, :post, "/hirings/#{first}/steps/contract/complete", ob).status == 404
+    assert hr_call(a, :get, "/hirings/nonsense", o).status == 404
+    assert ok!(hr_call(b, :get, "/hirings", ob), 200)["items"] == []
   end
 
   test "P-4: a user who is not a Chief HR Officer is refused every hiring route", ctx do
@@ -307,7 +311,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
           {:post, "/hirings/#{id}/steps/application/not-needed"},
           {:post, "/employees/#{id}/probation-passed"}
         ] do
-      assert call(a, method, path, other).status == 403, "#{method} #{path}"
+      assert hr_call(a, method, path, other).status == 403, "#{method} #{path}"
     end
   end
 
@@ -315,31 +319,34 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     %{a: a, b: b, o: o, ob: ob} = ctx
     cand = candidate!(a)
     path = "/employees/#{cand}/probation-passed"
-    refused!(call(a, :post, path, o), "not_working")
+    refused!(hr_call(a, :post, path, o), "not_working")
 
     order = hiring_order!(a, o, cand, contract!(a, cand, "approved"))
-    ok!(call(a, :post, "/orders/#{order}/approve", o), 200)
+    ok!(hr_call(a, :post, "/orders/#{order}/approve", o), 200)
 
-    assert call(b, :post, path, ob).status == 404
-    view = ok!(call(a, :post, path, o), 200)
+    assert hr_call(b, :post, path, ob).status == 404
+    view = ok!(hr_call(a, :post, path, o), 200)
     assert view["probation_passed_date"] == Date.to_iso8601(Date.utc_today())
     assert view["probation_passed_by"] == o
-    refused!(call(a, :post, path, o), "already_passed")
+    refused!(hr_call(a, :post, path, o), "already_passed")
 
-    log = ok!(call(a, :get, "/employees/#{cand}/history", o), 200)["items"]
+    log = ok!(hr_call(a, :get, "/employees/#{cand}/history", o), 200)["items"]
     assert Enum.any?(log, &(&1["field"] == "probation_passed_date"))
 
     cancel =
       ok!(
-        call(a, :post, "/orders/#{order}/cancel", o, %{"reason" => "Mistake", "basis" => "Note"}),
+        hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "reason" => "Mistake",
+          "basis" => "Note"
+        }),
         201
       )
 
-    ok!(call(a, :post, "/orders/#{cancel["record_id"]}/approve", o), 200)
+    ok!(hr_call(a, :post, "/orders/#{cancel["record_id"]}/approve", o), 200)
     view = card(a, o, cand)
     refute Map.has_key?(view, "probation_end_date")
     refute Map.has_key?(view, "probation_passed_date")
-    refused!(call(a, :post, path, o), "not_working")
+    refused!(hr_call(a, :post, path, o), "not_working")
   end
 
   test "P-6: a working card without a probation cannot be marked", ctx do
@@ -357,6 +364,6 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
 
     # scope-all: SEC-518-R1 (test fixture: a working card)
     {:ok, _} = Records.update_record(attrs, a.schema_name, ManagedTypes.owner_for!(Hr))
-    refused!(call(a, :post, "/employees/#{cand}/probation-passed", o), "no_probation")
+    refused!(hr_call(a, :post, "/employees/#{cand}/probation-passed", o), "no_probation")
   end
 end
