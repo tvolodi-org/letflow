@@ -49,6 +49,11 @@ defmodule Letflow.Modules.Hr do
   design A-5) to the register type: the number is allocated at approval, never on the draft. The
   step-2 save rules are `Letflow.Modules.Hr.ContractRules`.
 
+  ## H3 hiring order (T-4435, build task B2), version 0.5.0
+
+  Adds the register type `hr_assignment` (restricted like the other HR types), opened by the
+  approval of a `hiring` order and deleted when it is cancelled (`Letflow.Modules.Hr.Hiring`).
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -88,7 +93,8 @@ defmodule Letflow.Modules.Hr do
     "hr_timesheet_month",
     "hr_hiring_application",
     "hr_contract",
-    "hr_contract_register"
+    "hr_contract_register",
+    "hr_assignment"
   ]
 
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
@@ -101,7 +107,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.4.0",
+    version: "0.5.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
@@ -127,7 +133,8 @@ defmodule Letflow.Modules.Hr do
       "hr_timesheet_month",
       "hr_hiring_application",
       "hr_contract",
-      "hr_contract_register"
+      "hr_contract_register",
+      "hr_assignment"
     ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -140,7 +147,8 @@ defmodule Letflow.Modules.Hr do
       "hr_timesheet_month" => :tenant_wide,
       "hr_hiring_application" => :tenant_wide,
       "hr_contract" => :tenant_wide,
-      "hr_contract_register" => :tenant_wide
+      "hr_contract_register" => :tenant_wide,
+      "hr_assignment" => :tenant_wide
     },
     import_functions: []
   )
