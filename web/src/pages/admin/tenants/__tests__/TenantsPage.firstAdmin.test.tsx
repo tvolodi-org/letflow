@@ -254,6 +254,25 @@ describe('T-4484 — resend invitation / reset first administrator', () => {
     )
   })
 
+  it('the one-time password is marked as a secret, so every picture of the UAT browser run masks it', async () => {
+    resetFirstAdmin.mockResolvedValue({
+      tenant_id: 't-1',
+      mail: 'refused_allow_list',
+      one_time_password: PASSWORD,
+      admin_email: 'owner@mail.example',
+    })
+    renderPage()
+    fireEvent.click(screen.getByTestId('tenant-first-admin-acme-test'))
+    await waitFor(() => expect(getBySlug).toHaveBeenCalled())
+    fireEvent.click(screen.getByTestId('tenant-first-admin-confirm'))
+
+    await waitFor(() => expect(screen.getByTestId('tenant-first-admin-password')).toBeInTheDocument())
+    // T-4485: `data-secret` is the convention the product uses for a secret that is not a password
+    // input (web/src/lib/problemReport/screenShot.ts); the UAT browser driver masks every element
+    // that carries it in every picture of the run.
+    expect(screen.getByTestId('tenant-first-admin-password')).toHaveAttribute('data-secret')
+  })
+
   it('the row action sits in an actions group whose label may break, so it fits a 390 px card', () => {
     renderPage()
     // The product hook `lf-of-actions` (base.css) lets a wide label break inside the button and

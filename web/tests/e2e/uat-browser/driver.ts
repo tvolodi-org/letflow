@@ -25,6 +25,7 @@ import {
   type Scenario,
   type Step,
   type UiElement,
+  type ValueShape,
   type Verb,
 } from './format'
 
@@ -135,6 +136,29 @@ export async function visibleText(page: Page, secrets: Iterable<string>, timeout
   return redact(`${host}\n${text}`.trim(), secrets)
 }
 
+/**
+ * The values of the elements the product marks as secret (`data-secret`), read from the screen.
+ *
+ * T-4485: the one-time password of the first administrator is shown in such an element, so every
+ * picture of the run masks it (the MASK above) and the run masks it in every line and every note.
+ * The run learns the value from the screen, never from the scenario: nothing writes it down.
+ */
+export async function secretValues(page: Page): Promise<string[]> {
+  try {
+    const marked = page.locator('[data-secret]')
+    const count = await marked.count()
+    const out: string[] = []
+    for (let i = 0; i < count; i++) {
+      const text = (await marked.nth(i).innerText({ timeout: 500 }).catch(() => '')).trim()
+      if (text) out.push(text)
+    }
+    return out
+  } catch {
+    // A page without the marker (a fake one in a test): nothing to learn.
+    return []
+  }
+}
+
 /** What the run keeps beside the pictures: the text of a page or of a mail (T-4372). */
 interface RunContext {
   /** Every secret known so far: the values a variable whose name says so holds, and the actors' passwords. */
@@ -170,6 +194,9 @@ async function refusalUnder(page: Page, label: string): Promise<string> {
 /** Plays ONE verb. `wait` is the bound of a wait in ms; the bound is a timeout of an assertion, never a sleep. */
 async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars: Record<string, string>, shot: (n: string) => Promise<void>, ctx: RunContext): Promise<void> {
   const fail = async (expected: string): Promise<never> => {
+    // T-4485: a secret that is on the screen when the step fails is learned first, so the failure
+    // line masks it like every other secret of the run.
+    for (const s of await secretValues(page)) ctx.secrets.add(s)
     throw new StepFailure(verb, expected, await whatWasSeen(page))
   }
   const run = async (expected: string, act: () => Promise<unknown>): Promise<void> => {
@@ -239,6 +266,25 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       }
       return
     }
+    case 'expect_value_shape': {
+      // T-4485: a value of the right shape is shown (the one-time password of the first
+      // administrator). The value is read, checked and forgotten: it is learned as a secret BEFORE
+      // the shape is checked, so even a value of another shape never reaches a line, and it never
+      // reaches a note (the words of the screen are masked with it) nor a picture (the element
+      // carries data-secret, the MASK above).
+      const { id, pattern } = arg as ValueShape
+      await run(`a value of the shape ${pattern}`, async () => {
+        const el = page.getByTestId(id)
+        await el.waitFor({ state: 'visible', timeout: wait })
+        const value = (await el.innerText({ timeout: wait })).trim()
+        if (value) ctx.secrets.add(value)
+        if (!value) throw new StepFailure(verb, `a value of the shape ${pattern}`, 'no value is shown')
+        if (!new RegExp(pattern).test(value)) {
+          throw new StepFailure(verb, `a value of the shape ${pattern}`, 'a value of another shape is shown')
+        }
+      })
+      return
+    }
     case 'screenshot':
       await shot(String(arg))
       return
@@ -246,6 +292,9 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       // T-4372: the words of the screen, kept as text beside the pictures.
       const name = String(arg)
       await run(`the text of the page (${name})`, async () => {
+        // T-4485: a secret that is on the screen is learned first, so the words of the screen are
+        // kept without it.
+        for (const s of await secretValues(page)) ctx.secrets.add(s)
         await ctx.record(`${name}\n${await visibleText(page, ctx.secrets)}`)
       })
       return
@@ -459,6 +508,29 @@ export async function playScenario(
   if (first) throw new Error(redact(first, secrets))
 }
 
+/** One case of the driver spec: the title of the test and the scenario file it plays. */
+export interface DriverCase {
+  title: string
+  /** The scenario file of the case ('' for the case that says the variable is missing). */
+  file: string
+}
+
+/**
+ * The cases the driver spec plays.
+ *
+ * T-4485: a spec file that collects NO test is a playwright error ("No tests found", exit 1) -
+ * and the driver is named by the specs of the product that play a scenario file (the change lane
+ * plays them for every change that touches the driver), so the list always holds at least one
+ * case: the scenarios of the run, or the one that says which variable is missing. The case that
+ * misses its variable is skipped by the describe around it, so it plays nothing.
+ */
+export function driverCases(files: string[]): DriverCase[] {
+  if (files.length === 0) {
+    return [{ title: 'no scenario file is named (UAT_BROWSER_SCENARIO_FILE is not set)', file: '' }]
+  }
+  return files.map((file) => ({ title: `scenario ${file}`, file }))
+}
+
 export function registerDriver(): void {
   const files = scenarioFiles(process.env.UAT_BROWSER_SCENARIO_FILE)
   const state = process.env.QA_STORAGE_STATE
@@ -468,9 +540,11 @@ export function registerDriver(): void {
     test.skip(!state, 'QA_STORAGE_STATE is not set')
     test.use({ storageState: state, baseURL: base })
     test.describe.configure({ timeout: 600_000 })
-    for (const file of files) {
-      test(`scenario ${file}`, async ({ page, browser, request }, info) => {
-        const s = loadScenario(file)
+    for (const c of driverCases(files)) {
+      test(c.title, async ({ page, browser, request }, info) => {
+        // The case that names no scenario file plays nothing: the describe above skips it.
+        if (!c.file) return
+        const s = loadScenario(c.file)
         const [w, h] = s.viewport.split('x').map(Number)
         await page.setViewportSize({ width: w, height: h })
         await page.addInitScript((l) => window.localStorage.setItem('lf-locale', l), s.language)

@@ -57,6 +57,13 @@ describe('TaskDetail SR-11', () => {
     expect(screen.queryByTestId('task-complete-button')).toBeNull()
   })
 
+  it('T-4524: the submitted values sit in the section that stacks them (the value column of the design list is max-content)', () => {
+    ctx = platformCtx
+    show()
+    const values = screen.getByTestId('task-form-submitted')
+    expect(values.closest('.lf-taskvalues')).not.toBeNull()
+  })
+
   it('an instance without a document shows its process and reference', () => {
     ctx = platformCtx
     show()
