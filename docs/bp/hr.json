@@ -315,7 +315,7 @@
           "lib/letflow/modules/hr/order_print.ex:55",
           "web/src/modules/hr/hrRoutes.tsx:41",
           "web/src/modules/hr/hrRoutes.tsx:49",
-          "web/src/modules/hr/HrOrderPage.tsx:84"
+          "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk"
       }
@@ -432,7 +432,7 @@
           "lib/letflow/modules/hr/orders.ex:349",
           "lib/letflow/modules/hr/orders.ex:340",
           "web/src/modules/hr/hrRoutes.tsx:33",
-          "web/src/modules/hr/HrOrdersPage.tsx:42"
+          "web/src/modules/hr/HrOrdersPage.tsx:49"
         ],
         "result": "built: the list; no IIN"
       }
