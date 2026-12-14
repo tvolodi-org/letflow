@@ -70,9 +70,12 @@ export function useCompleteTask() {
   const tenantId = useAuth().session?.tenant_id ?? ''
   const taskKeys = useTenantScopedQueryKeys().tasks
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: CompleteTaskRequest }) =>
+    mutationFn: ({ id, body }: { id: string; body: CompleteTaskRequest; onCompleted?: () => void }) =>
       tasksApi.complete(id, body),
-    onSuccess: async (data, { id }) => {
+    onSuccess: async (data, { id, onCompleted }) => {
+      // T-4523: tell the caller first (its success toast), before the awaited re-read below: that read can queue
+      // behind many other reads, and the toast must not wait for it.
+      onCompleted?.()
       qc.invalidateQueries({ queryKey: taskKeys.detail(id) })
       qc.invalidateQueries({ queryKey: taskKeys.inbox() })
       // The completion changes the document the task is about (Issued -> Posted/Reversed): re-read it so an open panel shows the new state.
