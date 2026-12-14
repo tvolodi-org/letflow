@@ -13,11 +13,13 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
+import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { DELETED_FALSE, catalogItemsApi } from './catalogItems.api'
@@ -110,7 +112,6 @@ function LotPanel(props: LotPanelProps) {
     if (!lot) return
     const result = await editWrite.submit(lotBodyForEdit(form), lot.record_id)
     if (result === 'ok') props.onSaved(t('catalog_items.toast.saved', { code: textOf(lot, 'code') }), null)
-    else if (result === 'notFound') props.onClose()
   }
 
   const isActive = lot ? lot.field_values['active'] !== false : true
@@ -159,7 +160,11 @@ function LotPanel(props: LotPanelProps) {
         >
           {errors.general && (
             <div id={mode === 'create' ? 'create-error' : 'edit-error'}>
-              <Banner tone="danger">{errors.general}</Banner>
+              {mode === 'create' && reasonOf(active.error).status === 404 && !reasonOf(active.error).reason ? (
+                <ModuleNotInstalledBanner module="catalog_items" />
+              ) : (
+                <Banner tone="danger">{errors.general}</Banner>
+              )}
             </div>
           )}
           <FormSection>
@@ -282,16 +287,18 @@ function LotsInner({ locale }: { locale: CatalogItemsUiLocale }) {
   const sortDir = expirySort === 'desc' ? 'desc' : 'asc'
   const lotsQuery = useLotRows(CATALOG_LOT, lotScope, lotFilters, { sortField, sortDir })
   const lots = lotsQuery.data ?? NO_ROWS
+  // a just-created lot stays open when a later reload no longer lists it (a save that answered 404)
+  const openId = rawPanel?.mode === 'open' ? rawPanel.id : null
+  const openLot = useKeptRecord(lots.find((l) => l.record_id === openId), openId, true)
   const panel: { mode: 'create' } | { mode: 'edit'; lot: EntityRecord } | null =
     rawPanel === null
       ? null
       : rawPanel.mode === 'create'
         ? rawPanel
         : rawPanel.mode === 'open'
-          ? (() => {
-              const lot = lots.find((l) => l.record_id === rawPanel.id)
-              return lot ? { mode: 'edit' as const, lot } : null
-            })()
+          ? openLot
+            ? { mode: 'edit', lot: openLot }
+            : null
           : { mode: 'edit', lot: lots.find((l) => l.record_id === rawPanel.lot.record_id) ?? rawPanel.lot }
   const itemById = useMemo(() => new Map(allItems.map((r) => [r.record_id, r])), [allItems])
 

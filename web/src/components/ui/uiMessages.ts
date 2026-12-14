@@ -23,6 +23,8 @@ export type UiMessageId =
   | 'retry'
   | 'loadingContent'
   | 'back'
+  | 'moduleNotInstalled'
+  | 'moduleNotInstalledLink'
 
 export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> = {
   en: {
@@ -45,6 +47,8 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     retry: 'Retry',
     loadingContent: 'Loading content',
     back: 'Back to the list',
+    moduleNotInstalled: 'Module {module} is not installed for this company. Install it on the Modules screen.',
+    moduleNotInstalledLink: 'Open the Modules screen',
   },
   ru: {
     close: 'Закрыть',
@@ -66,6 +70,8 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     retry: 'Повторить',
     loadingContent: 'Загрузка содержимого',
     back: 'Назад к списку',
+    moduleNotInstalled: 'Модуль {module} не установлен для этой компании. Установите его на экране «Модули».',
+    moduleNotInstalledLink: 'Открыть экран «Модули»',
   },
   kk: {
     close: 'Жабу',
@@ -87,6 +93,8 @@ export const uiMessages: Record<EntitiesUiLocale, Record<UiMessageId, string>> =
     retry: 'Қайталау',
     loadingContent: 'Мазмұн жүктелуде',
     back: 'Тізімге оралу',
+    moduleNotInstalled: '{module} модулі бұл компания үшін орнатылмаған. Оны «Модульдер» экранында орнатыңыз.',
+    moduleNotInstalledLink: '«Модульдер» экранын ашу',
   },
 }
 

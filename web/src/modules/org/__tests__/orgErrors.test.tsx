@@ -76,12 +76,12 @@ describe('E1 reasons', () => {
 })
 
 describe('E2 status answers', () => {
-  it('404 shows the not-found text and reloads the list', async () => {
+  it('404 shows the not-found text, reloads the list and keeps the form', async () => {
     await saveLegalWith({ status: 404, message: 'x', code: '404' })
     const before = queryBodies(clientMock, 'org_legal_entity').length
     expect(await screen.findByRole('alert')).toHaveTextContent(orgMessages.en['org.error.notFound'])
     await waitFor(() => expect(queryBodies(clientMock, 'org_legal_entity').length).toBeGreaterThanOrEqual(before))
-    await waitFor(() => expect(screen.queryByTestId('org-save')).not.toBeInTheDocument())
+    expect(screen.getByTestId('org-save')).toBeInTheDocument() // T-4553: the form stays open
   })
 
   it('403 names the missing permission', async () => {
