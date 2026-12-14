@@ -535,3 +535,13 @@ samp {
 .lf-tasklist.lf-table th, .lf-tasklist.lf-table td { padding-inline: var(--space-2); }
 .lf-tasklist.lf-table .lf-tasklist__time { display: block; }
 .lf-tasklist.lf-table .lf-tasklist__code { white-space: normal; }
+
+/* T-4524: the submitted values of a COMPLETED task are a definition list whose labels are sentences
+   ("Realm ID (leave empty to have one made)"), and the record pane is narrow (the task list takes 70 % of
+   the work area since SR-13, T-4481). The label column of .lf-dl is max-content, so it took the whole
+   pane and the value column collapsed to nothing: the value was drawn as a one-character strip at the
+   edge of the pane and could not be read (the register-tenant task on QA, the nightly browser leg of
+   BP-PLATFORM-01). The values stack, the same way the narrow header column stacks its facts. */
+.lf-taskvalues .lf-dl { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+.lf-taskvalues .lf-dl dd { margin: 0 0 var(--space-3); }
+.lf-taskvalues .lf-dl dt { overflow-wrap: anywhere; }
