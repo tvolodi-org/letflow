@@ -52,13 +52,29 @@ defmodule Letflow.Modules.Hr.PrintTest do
   end
 
   test "P-5: the empty print carries no employee data and no number" do
+    # the data of a filled print: the empty print must carry NONE of it (so the refutes below
+    # can fail: the same values DO print in the filled build)
+    data = %{
+      "employee" => "Иванов Иван Иванович",
+      "org_name" => "ООО «Ромашка»",
+      "org_bin" => "123456789012",
+      "iin" => "900203300123",
+      "citizen" => "Гражданин",
+      "number" => "№ 01-Л/С"
+    }
+
     for form <- @forms do
+      {:ok, filled} = FormPrint.build(form, data, "ru", :docx)
+      assert docx_text(filled) =~ "Иванов Иван Иванович"
+
       {:ok, docx} = FormPrint.build(form, %{}, "ru", :docx)
       text = docx_text(docx)
 
       refute text =~ "Иванов"
       refute text =~ "Гражданин"
-      refute text =~ "ПРИКАЗ о приеме на работу Иванов"
+      refute text =~ "Ромашка"
+      refute text =~ "900203300123"
+      refute text =~ "№ 01-Л/С"
     end
   end
 
@@ -71,7 +87,16 @@ defmodule Letflow.Modules.Hr.PrintTest do
   test "P-7: the card prints are the two forms of the card documents" do
     assert CardPrint.forms() == ["hr_app_hire", "hr_tax_ded"]
     assert CardPrint.empty_data("hr_app_hire") == {:ok, "hr_app_hire", %{}}
-    assert CardPrint.empty_data("hr_tax_ded") == {:ok, "hr_tax_ded", %{}}
     assert CardPrint.empty_data("hr_order_hire") == {:error, :invalid_form}
+
+    # the empty statement carries no data of a card, but the nine boxes of the deduction lines
+    # (the box belongs to the form: the employee ticks it by hand)
+    assert {:ok, "hr_tax_ded", data} = CardPrint.empty_data("hr_tax_ded")
+
+    assert map_size(data) == 9
+
+    for n <- 1..9 do
+      assert data["tax_deduction_" <> Integer.to_string(n)] == "☐"
+    end
   end
 end

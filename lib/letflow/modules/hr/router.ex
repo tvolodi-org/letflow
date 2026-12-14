@@ -26,6 +26,14 @@ defmodule Letflow.Modules.Hr.Router do
   |---|---|
   | `PUT /employees/:id/deductions` (body: the nine ticks and the date of the statement) | 200 the card; 404 for any id that is not a card of this tenant |
 
+  T-4437 (H3 B6) adds the print of the two card documents of the hiring (the application and the
+  tax-deduction statement), filled and empty:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /employees/:id/print` (query `form`, `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form; 404 for any id that is not a card of this tenant; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
+  | `GET /employees/print-empty` (query `form`, `format`, `lang`) | 200 the empty form of the card document; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
+
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
   | Route | Ok |
@@ -53,9 +61,11 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /orders/print-empty?kind=` (query `format`, `lang`) | 200 the empty form of the kind; 422 `unknown_order_kind`, `invalid_format`, `invalid_lang` |
 
   The print of the filled order and the empty form use the KZ default templates of the kinds
-  (`hr_order_bonus`, `hr_order_cancel`); a `.docx` of a tenant that has an own active copy of the
-  template is filled from that copy (0089 S3), and a template that no longer passes the check is
-  refused (422 `form_template_outdated`), never replaced by the standard form.
+  (`hr_order_bonus`, `hr_order_cancel`, `hr_order_hire`); a `.docx` of a tenant that has an own
+  active copy of the template is filled from that copy (0089 S3), and a template that no longer
+  passes the check is refused (422 `form_template_outdated`), never replaced by the standard form.
+  The two card documents of the hiring have their own templates (`hr_app_hire`, `hr_tax_ded`) and
+  their own two print routes above.
 
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
@@ -408,9 +418,14 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   authz_get "/orders-for-signature/:id", :HrOrdersSignRead, scope: :tenant_wide do
-    case SignatureOrders.get(prefix(conn), id) do
-      {:ok, order} -> Response.ok(conn, order)
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, order} <- SignatureOrders.get(prefix(conn), id, lang) do
+      Response.ok(conn, order)
+    else
       {:error, :not_found} -> Response.not_found(conn)
+      {:error, {:invalid, reason}} -> Response.unprocessable(conn, reason)
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -422,7 +437,7 @@ defmodule Letflow.Modules.Hr.Router do
 
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
-         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id),
+         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id, lang),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
          :ok <-
            SignatureOrders.log_print(

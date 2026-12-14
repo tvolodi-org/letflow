@@ -5,12 +5,15 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
   tax-deduction statement -- and the empty print of the two card documents.
 
   Tests: F-1 the hiring order prints through the route that already exists and carries the
-  position, the unit, the start date in Russian words, the salary in figures and in words and the
-  acquaintance word in the gender of the card; F-2 the application carries the employee, the
-  position, the unit and the dates; F-3 the statement carries the company, the BIN, the IIN, the
-  nine ticks and the citizen word in the gender of the card; F-4 the empty card print carries no
-  employee data; F-5 the refusals: an unknown form is 422, an unknown or foreign card is the same
-  404 (INV-5) and a caller without `:HrAccess` is 403.
+  position, the unit, the start date in Russian words, the salary in figures and in words, the
+  company, the printed number, the signer and the acquaintance word in the gender of the card with
+  an empty signature and date line; F-2 the application carries the request of the employee, the
+  position, the unit and the dates in Russian words; F-3 the statement is the employee's own
+  statement: the company, the BIN, the IIN, the nine ticks as boxes and the citizen word in the
+  gender of the card, signed by the employee and not by the Director; F-4 the empty card print
+  carries no employee data; F-5 the refusals: an unknown form is 422, an unknown or foreign card is
+  the same 404 (INV-5) and a caller without `:HrAccess` is 403; F-6 the director reads the hiring
+  fields of the order that waits for a signature and prints it in the language of the request.
 
   `async: false` (tenant provisioning). Invented people only (D-261).
   """
@@ -62,7 +65,10 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     officer_b = user!(b.schema_name)
     {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
 
-    {:ok, a: a, b: b, o: officer.id, ob: officer_b.id}
+    director = user!(a.schema_name).id
+    {:ok, _} = Officers.put_signers(a.schema_name, [director], "test", %{user_id: director})
+
+    {:ok, a: a, b: b, o: officer.id, ob: officer_b.id, director: director}
   end
 
   defp install(tenant_id, module_id) do
@@ -290,18 +296,33 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     assert text =~ org.unit["name"]
     # the start date in Russian words (the B4 function)
     assert text =~ "15 марта 2026 года"
+    # the date of the order in Russian words as well (design section 6, "Russian words")
+    assert text =~ "10 марта 2026 года"
     # the salary in figures and in Russian words
     assert text =~ "150000"
     assert text =~ "сто пятьдесят тысяч"
+    # the company of the order and the signer (the Director of the company record)
+    assert text =~ org.company["name"]
+    assert text =~ "Invented Director"
     # the acquaintance word in the gender of the card (A-30)
     assert text =~ "Ознакомлен"
     refute text =~ "Ознакомлена"
+    # the acquaintance line carries the word AND an empty signature and date line: the employee
+    # signs the paper by hand (design section 6, "acquaintance line, empty")
+    assert text =~ ~r/Подпись работника:\s+_/
+    assert text =~ ~r/Дата ознакомления:\s+_/
 
     # the data of the print, read from the mapper itself
     {:ok, _form, data} = OrderPrint.data(a.schema_name, order!(a, id))
     assert data["position"] == org.position["name"]
     assert data["unit"] == org.unit["name"]
     assert data["start_date"] == "15 марта 2026 года"
+    # the date of the order in Russian words
+    assert data["order_date"] == "10 марта 2026 года"
+    # the printed number of the order and the company
+    assert data["number"] =~ "№"
+    assert data["org_name"] == org.company["name"]
+    assert data["signer"] == "Invented Director"
     # the salary in figures (the stored amount) and in Russian words (the B4 function)
     assert data["salary"] in ["150000", "150000.00"]
     assert data["salary_words"] == "сто пятьдесят тысяч"
@@ -339,22 +360,29 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     assert conn.status == 200, conn.resp_body
     text = docx_text(conn.resp_body)
     assert text =~ "ЗАЯВЛЕНИЕ о приеме на работу"
+    # the request of the employee: the sentence and the fields it names (design section 6)
+    assert text =~ "Прошу принять меня на работу на следующих условиях:"
     assert text =~ "Testov Aman Qyzmet"
     assert text =~ org.position["name"]
     assert text =~ org.unit["name"]
-    assert text =~ "01.03.2026"
+    # the dates in Russian words (design section 6, "Russian words")
+    assert text =~ "01 марта 2026 года"
+    assert text =~ "15 марта 2026 года"
 
     {:ok, form, data} = CardPrint.data("hr_app_hire", a.schema_name, card, "ru")
     assert form == "hr_app_hire"
     assert data["employee"] == "Testov Aman Qyzmet"
     assert data["position"] == org.position["name"]
     assert data["unit"] == org.unit["name"]
-    assert data["application_date"] == "01.03.2026"
-    assert data["start_date"] == "15.03.2026"
+    assert data["application_date"] == "01 марта 2026 года"
+    assert data["start_date"] == "15 марта 2026 года"
     assert data["org_name"] == org.company["name"]
+    # the application is the employee's document: the citizen word belongs to the statement
+    refute Map.has_key?(data, "citizen")
   end
 
-  test "F-3: the tax-deduction statement prints the company, the IIN and the nine ticks", ctx do
+  test "F-3: the tax-deduction statement is the employee's own statement, with the nine ticks",
+       ctx do
     %{a: a, o: o} = ctx
     org = org!(a.schema_name)
     signer!(ctx, org)
@@ -376,10 +404,21 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     text = docx_text(conn.resp_body)
     assert text =~ "123456789012"
     assert text =~ "Гражданка"
-    assert text =~ "20.03.2026"
-    # the title of the Ministry form (the platform requires a title block of every shipped form:
-    # the tenant's own copy starts from it)
-    assert text =~ "СПРАВКА о налоговом вычете"
+    # the date of the statement in Russian words (design section 6, "Russian words")
+    assert text =~ "20 марта 2026 года"
+    # the title of the employee's statement (the platform requires a title block of every shipped
+    # form: the tenant's own copy starts from it)
+    assert text =~ "ЗАЯВЛЕНИЕ о налоговых вычетах"
+    # the "to / from" lines and the confirmations of the Ministry form
+    assert text =~ "Кому"
+    assert text =~ "От кого"
+    assert text =~ "Подтверждаю"
+    # the EMPLOYEE signs the statement, not the Director of the company
+    assert text =~ "Testov Aman Qyzmet"
+    refute text =~ "Invented Director"
+    # the ticks: a ticked line prints a ticked box, an unticked one an empty box
+    assert text =~ "☑"
+    assert text =~ "☐"
 
     {:ok, form, data} = CardPrint.data("hr_tax_ded", a.schema_name, card, "ru")
     assert form == "hr_tax_ded"
@@ -387,15 +426,15 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     assert data["org_bin"] == org.company["bin"]
     assert data["iin"] == "123456789012"
     assert data["employee"] == "Testov Aman Qyzmet"
-    assert data["statement_date"] == "20.03.2026"
+    assert data["statement_date"] == "20 марта 2026 года"
     assert data["citizen"] == "Гражданка"
-    assert data["signer"] == "Invented Director"
-    assert data["signer_position"] == "Director"
-    # the ticked lines print X, the unticked ones print nothing
-    assert data["tax_deduction_1"] == "X"
-    assert data["tax_deduction_2"] == ""
-    assert data["tax_deduction_3"] == "X"
-    assert data["tax_deduction_4"] == ""
+    # the company signer is not on the employee's statement
+    refute Map.has_key?(data, "signer")
+    # the ticked lines print a ticked box, the unticked ones an empty box
+    assert data["tax_deduction_1"] == "☑"
+    assert data["tax_deduction_2"] == "☐"
+    assert data["tax_deduction_3"] == "☑"
+    assert data["tax_deduction_4"] == "☐"
   end
 
   test "F-4: the empty print of a card document carries no employee data", ctx do
@@ -413,6 +452,23 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     text = docx_text(conn.resp_body)
     refute text =~ "Testov"
     refute text =~ "123456789012"
+    # the nine boxes of the deduction lines are the form's own furniture, so the empty print
+    # carries the empty box of every line
+    assert text =~ "☐"
+    refute text =~ "☑"
+
+    # the empty hiring application through the same route
+    app =
+      hr_call(a, :get, "/employees/print-empty", o, %{}, %{
+        "form" => "hr_app_hire",
+        "format" => "docx"
+      })
+
+    assert app.status == 200, app.resp_body
+    app_text = docx_text(app.resp_body)
+    assert app_text =~ "ЗАЯВЛЕНИЕ о приеме на работу"
+    assert app_text =~ "Прошу принять меня на работу на следующих условиях:"
+    refute app_text =~ "Testov"
 
     # the empty print reads no card: it is the platform template, so it is the same for a card
     # that exists and for one that does not
@@ -459,6 +515,38 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     # another tenant's officer reads nothing of this tenant
     assert hr_call(b, :get, "/employees/#{card}/print", ob, %{}, %{"form" => "hr_app_hire"}).status ==
              404
+  end
+
+  test "F-6: the director reads and prints the hiring order with its own fields", ctx do
+    %{a: a, director: d} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, "male")
+    id = approved_hiring!(ctx, card, org)
+
+    # the order that waits for a signature carries the fields its own print carries
+    conn = hr_call(a, :get, "/orders-for-signature/#{id}", d)
+    assert conn.status == 200, conn.resp_body
+    body = body_of(conn)
+    assert body["kind"] == "hiring"
+    assert body["position"] == org.position["name"]
+    assert body["unit"] == org.unit["name"]
+    assert body["start_date"] == "15 марта 2026 года"
+    assert body["salary_words"] == "сто пятьдесят тысяч"
+    assert body["acquaintance"] == "Ознакомлен"
+
+    # the print of the director is in the language of the request
+    kk =
+      hr_call(a, :post, "/orders-for-signature/#{id}/print", d, %{}, %{
+        "format" => "docx",
+        "lang" => "kk"
+      })
+
+    assert kk.status == 200, kk.resp_body
+    kk_text = docx_text(kk.resp_body)
+    assert kk_text =~ "Бұйрықпен танысу"
+    assert kk_text =~ "Танысқан"
+    refute kk_text =~ "Ознакомлен"
   end
 
   # The order of the tenant, read back for the data of its print.

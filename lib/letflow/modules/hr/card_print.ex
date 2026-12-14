@@ -11,9 +11,12 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   The FILLED print of the application carries the company, its director, the employee of the card,
   the position and the unit the application wishes and its dates. The FILLED print of the
-  statement carries the company and its BIN, the employee and the IIN, the date of the statement,
-  the nine deduction ticks of the card and the signer. The EMPTY print carries no employee data
-  and no number (design 5.1): the layout with every value blank.
+  statement carries the company and its BIN, the employee and the IIN, the date of the statement
+  and the nine deduction ticks of the card (a ticked line prints a ticked box, an unticked one an
+  empty box); the statement is the EMPLOYEE's own document (annex 1 of the order of the Ministry
+  of Finance: "a statement of an individual on tax deductions"), so the employee signs it and the
+  company is the addressee. The EMPTY print carries no employee data and no number (design 5.1):
+  the layout with every value blank.
 
   Nothing is invented: a value the platform does not hold prints blank. The wording of the nine
   deduction lines is not in this repository (the card type says so), so the default template names
@@ -23,7 +26,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Letflow.Documents.FormPrint
+  import Letflow.Modules.Hr.PrintValues,
+    only: [date_words: 1, full_name: 1, name_of: 3, text: 1, word_of: 2]
+
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.ReadApi
@@ -38,12 +43,23 @@ defmodule Letflow.Modules.Hr.CardPrint do
   @company "org_legal_entity"
   @forms ["hr_app_hire", "hr_tax_ded"]
 
+  # The box of a deduction line: the line is ticked by the employee, so the mark is the form's own
+  # furniture and not the data of the card.
+  @box_off "☐"
+  @box_on "☑"
+
   @doc "The forms of a card document, sorted."
   @spec forms() :: [String.t()]
   def forms, do: @forms
 
-  @doc "The form and the data of the EMPTY print: the layout with every value blank."
+  @doc """
+  The form and the data of the EMPTY print: the layout with every value blank.
+
+  The statement carries the nine EMPTY boxes of its deduction lines: the box belongs to the form
+  (the employee ticks it by hand), so it is not the data of a card.
+  """
   @spec empty_data(term()) :: {:ok, String.t(), map()} | {:error, :invalid_form}
+  def empty_data("hr_tax_ded"), do: {:ok, "hr_tax_ded", empty_boxes()}
   def empty_data(form) when form in @forms, do: {:ok, form, %{}}
   def empty_data(_form), do: {:error, :invalid_form}
 
@@ -62,7 +78,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
   def data(form, prefix, id, lang \\ "ru") when is_binary(prefix) do
     with {:ok, card} <- card(prefix, id) do
       case form do
-        "hr_app_hire" -> {:ok, form, application(prefix, card, lang)}
+        "hr_app_hire" -> {:ok, form, application(prefix, card)}
         "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang)}
         _ -> {:error, :invalid_form}
       end
@@ -71,7 +87,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # --- the hiring application -------------------------------------------------------------------
 
-  defp application(prefix, card, lang) do
+  defp application(prefix, card) do
     application = application_of(prefix, card["record_id"])
     company = company(prefix, card)
     signer = signer(prefix, company, application["application_date"])
@@ -82,40 +98,41 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "employee" => full_name(card),
       "position" => name_of(prefix, application["wished_position_id"], @position),
       "unit" => name_of(prefix, application["wished_unit_id"], @unit),
-      "start_date" => date(application["wished_start_date"]),
-      "application_date" => date(application["application_date"]),
+      "start_date" => date_words(application["wished_start_date"]),
+      "application_date" => date_words(application["application_date"]),
       "applicant" => full_name(card),
       "applicant_position" => name_of(prefix, application["wished_position_id"], @position)
     }
-    |> Map.put("citizen", citizen(card, lang))
   end
 
   # --- the tax-deduction statement ---------------------------------------------------------------
 
   defp statement(prefix, card, lang) do
     company = company(prefix, card)
-    signer = signer(prefix, company, card["tax_deduction_statement_date"])
 
     %{
       "org_name" => text(company["name"]),
       "org_bin" => text(company["bin"]),
       "employee" => full_name(card),
       "iin" => text(card["iin"]),
-      "statement_date" => date(card["tax_deduction_statement_date"]),
-      "citizen" => citizen(card, lang),
-      "signer" => text(signer["name"]),
-      "signer_position" => text(signer["title"])
+      "statement_date" => date_words(card["tax_deduction_statement_date"]),
+      "citizen" => citizen(card, lang)
     }
     |> Map.merge(ticks(card))
   end
 
-  # The nine ticks of the card: a ticked line prints "X", an unticked one prints blank.
+  # The nine ticks of the card: a ticked line prints a ticked box, an unticked one an empty box.
   defp ticks(card) do
-    Map.new(1..9, fn n ->
-      key = "tax_deduction_" <> Integer.to_string(n)
-      {key, if(card[key] == true, do: "X", else: "")}
-    end)
+    Map.new(1..9, fn n -> {"tax_deduction_" <> Integer.to_string(n), box(card, n)} end)
   end
+
+  # The empty print carries the nine empty boxes: the box belongs to the form, not to the card.
+  defp empty_boxes do
+    Map.new(1..9, fn n -> {"tax_deduction_" <> Integer.to_string(n), @box_off} end)
+  end
+
+  defp box(card, n),
+    do: if(card["tax_deduction_" <> Integer.to_string(n)] == true, do: @box_on, else: @box_off)
 
   # --- the reads --------------------------------------------------------------------------------
 
@@ -162,21 +179,6 @@ defmodule Letflow.Modules.Hr.CardPrint do
     end
   end
 
-  defp name_of(prefix, id, type) when is_binary(id) do
-    case ReadApi.lookup(prefix, id, [type]) do
-      {:ok, record} -> text(record["name"])
-      _ -> ""
-    end
-  end
-
-  defp name_of(_prefix, _id, _type), do: ""
-
-  defp full_name(card) do
-    [card["surname"], card["name"], card["patronymic"]]
-    |> Enum.filter(&is_binary/1)
-    |> Enum.join(" ")
-  end
-
   # The citizen word in the gender of the card (A-30); the wording is the template's text.
   defp citizen(card, lang) do
     with {:ok, word} <-
@@ -190,27 +192,4 @@ defmodule Letflow.Modules.Hr.CardPrint do
       _ -> ""
     end
   end
-
-  defp word_of(key, lang) do
-    case FormPrint.catalog()[key] do
-      %{"ru" => ru, "kk" => kk} -> if lang == "kk", do: kk, else: ru
-      _ -> ""
-    end
-  end
-
-  # The date of the form: DD.MM.YYYY, the Russian convention of the printed forms.
-  defp date(value) when is_binary(value) and byte_size(value) <= 10 do
-    case Date.from_iso8601(value) do
-      {:ok, day} -> pad(day.day) <> "." <> pad(day.month) <> "." <> Integer.to_string(day.year)
-      _ -> ""
-    end
-  end
-
-  defp date(_value), do: ""
-
-  defp pad(value) when value < 10, do: "0" <> Integer.to_string(value)
-  defp pad(value), do: Integer.to_string(value)
-
-  defp text(value) when is_binary(value), do: value
-  defp text(_value), do: ""
 end

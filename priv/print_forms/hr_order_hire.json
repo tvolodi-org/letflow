@@ -21,6 +21,8 @@
     {"type": "field", "key": "legal_basis", "label": "hr_order_hire.legal_basis"},
     {"type": "field", "key": "basis", "label": "hr_order.basis"},
     {"type": "signature_table", "key": "signer", "label": "hr_order.signed_by", "parts": ["name", "position"]},
-    {"type": "field", "key": "acquaintance", "label": "hr_order_hire.acquaintance"}
+    {"type": "field", "key": "acquaintance", "label": "hr_order_hire.acquaintance"},
+    {"type": "field", "key": "acquaintance_signature", "label": "hr_order_hire.acquaintance_signature"},
+    {"type": "field", "key": "acquaintance_date", "label": "hr_order_hire.acquaintance_date"}
   ]
 }

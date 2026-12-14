@@ -27,13 +27,15 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   reveal action or read log (D-277, postponed). Invented data only (D-261).
   """
 
-  alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
   alias Letflow.Words
+
+  import Letflow.Modules.Hr.PrintValues,
+    only: [date_words: 1, full_name: 1, name_of: 3, text: 1, word_of: 2]
 
   @card "hr_employee_card"
   @employee "org_employee"
@@ -188,13 +190,15 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   # The values the hiring layout names and the other layouts do not: the place of the order, the
   # employee, the position and the unit of the body, the start date and the probation in Russian
   # words, the salary in figures and in words, the legal basis and the acquaintance word. The
-  # layouts that do not name a key ignore it, so one mapper serves every kind.
-  defp hiring(prefix, order, lang) do
+  # date of the hiring order is in Russian words as well (design section 6, "Russian words"); the
+  # orders of the other kinds keep the date of their own layout (H2).
+  defp hiring(prefix, %{"kind" => "hiring"} = order, lang) do
     body = Map.get(order, "body") || %{}
     card = card_of(prefix, order)
 
     %{
       "place" => text(order["place"]),
+      "order_date" => date_words(order["order_date"]),
       "employee" => full_name(card),
       "position" => name_of(prefix, body["position_id"], @position),
       "unit" => name_of(prefix, body["unit_id"], @unit),
@@ -207,6 +211,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     }
   end
 
+  defp hiring(_prefix, _order, _lang), do: %{}
+
   defp card_of(prefix, order) do
     with [id | _] <- List.wrap(order["employees"]),
          {:ok, card} <- ReadApi.lookup(prefix, id, [@card]) do
@@ -216,47 +222,25 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     end
   end
 
-  defp full_name(card) do
-    [card["surname"], card["name"], card["patronymic"]]
-    |> Enum.filter(&is_binary/1)
-    |> Enum.join(" ")
-  end
-
-  defp name_of(prefix, id, type) when is_binary(id) do
-    case ReadApi.lookup(prefix, id, [type]) do
-      {:ok, record} -> text(record["name"])
-      _ -> ""
-    end
-  end
-
-  defp name_of(_prefix, _id, _type), do: ""
-
-  # The date in Russian words ("02 февраля 2026 года"), as the example order prints it.
-  defp date_words(value) when is_binary(value) do
-    case Date.from_iso8601(value) do
-      {:ok, day} ->
-        # `date_in_words/1` answers `{:ok, _}` for every date (its error branch is for a value
-        # that is not a date), so the word is the second element of the answer.
-        elem(Words.date_in_words(day), 1)
-
-      _ ->
-        ""
-    end
-  end
-
-  defp date_words(_value), do: ""
-
   # The salary in figures: the stored decimal as a plain text.
   defp salary_text(%Decimal{} = value), do: Decimal.to_string(value, :normal)
   defp salary_text(value) when is_binary(value), do: value
   defp salary_text(value) when is_integer(value), do: Integer.to_string(value)
   defp salary_text(_value), do: ""
 
-  # The salary in Russian words: a fraction of a tenge is refused, so the line prints blank.
+  # The salary in Russian words. A salary is stored with two decimals, and the words of a
+  # fraction of a tenge are refused (`Letflow.Words.amount_in_words/1`), so the words carry the
+  # whole tenge of the amount (rounded); the exact amount is on the line above.
   defp amount_words(value) do
-    case Words.amount_in_words(decimal(value)) do
-      {:ok, words} -> words
-      {:error, _} -> ""
+    case decimal(value) do
+      nil ->
+        ""
+
+      amount ->
+        case Words.amount_in_words(Decimal.round(amount, 0)) do
+          {:ok, words} -> words
+          {:error, _} -> ""
+        end
     end
   end
 
@@ -295,14 +279,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     end
   end
 
-  defp word_of(key, lang) do
-    case FormPrint.catalog()[key] do
-      %{"ru" => ru, "kk" => kk} -> if lang == "kk", do: kk, else: ru
-      _ -> ""
-    end
-  end
-
-  # The date of the form: DD.MM.YYYY, the Russian convention of the printed forms.
+  # The date of the form of the other kinds: DD.MM.YYYY, the Russian convention of the printed
+  # forms (the hiring order prints its date in Russian words, design section 6).
   defp date(value) when is_binary(value) and byte_size(value) <= 10 do
     case Date.from_iso8601(value) do
       {:ok, day} ->
@@ -317,7 +295,4 @@ defmodule Letflow.Modules.Hr.OrderPrint do
 
   defp pad(value) when value < 10, do: "0" <> Integer.to_string(value)
   defp pad(value), do: Integer.to_string(value)
-
-  defp text(value) when is_binary(value), do: value
-  defp text(_value), do: ""
 end

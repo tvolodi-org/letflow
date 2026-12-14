@@ -9,6 +9,7 @@
     ]},
     {"type": "title", "label": "hr_app_hire.title"},
     {"type": "text", "label": "hr_app_hire.addressee"},
+    {"type": "text", "label": "hr_app_hire.request"},
     {"type": "field", "key": "employee", "label": "hr_app_hire.employee"},
     {"type": "field", "key": "position", "label": "hr_app_hire.position"},
     {"type": "field", "key": "unit", "label": "hr_app_hire.unit"},

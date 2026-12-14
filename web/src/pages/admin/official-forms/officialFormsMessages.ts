@@ -76,7 +76,7 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_hire.code': ['HR-ORDER-HIRE', 'HR-ORDER-HIRE', 'HR-ORDER-HIRE'],
   'officialForms.form.hr_order_hire.name': ['Order on employment', 'Приказ о приеме на работу', 'Жұмысқа қабылдау туралы бұйрық'],
   'officialForms.form.hr_tax_ded.code': ['HR-TAX-DED', 'HR-TAX-DED', 'HR-TAX-DED'],
-  'officialForms.form.hr_tax_ded.name': ['Tax deduction statement', 'Справка о налоговом вычете', 'Салық желіксіздену бойынша анықтама'],
+  'officialForms.form.hr_tax_ded.name': ['Application for tax deductions', 'Заявление о налоговых вычетах', 'Салық шегерімі туралы өтініш'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
