@@ -182,6 +182,9 @@ defmodule Letflow.Routers.MeAccessTest do
       # Roles stage 0 S0-2: every permission except scoped task work (TASK_WORKER's alone).
       # Roles stage 0 S0-3: also excluding the two admin-only switches (TENANT_ADMIN's alone).
       # Roles stage 0 S0-4: and taking a routed task away (TENANT_ADMIN's alone).
+      # HR slice 2 (T-4443, GH #5721): the director's read of the orders waiting for signature is
+      # a tenant-side permission granted per user (the director list), so the platform
+      # administrator holds it no more than the tenant one - as :HrAccess above.
       assert body["permissions"] ==
                (Authorization.permissions() --
                   [
@@ -192,6 +195,7 @@ defmodule Letflow.Routers.MeAccessTest do
                     :LedgerSettingsManage,
                     :ApprovalRoutesManage,
                     :HrAccess,
+                    :HrOrdersSignRead,
                     :TimeCodesManage
                   ])
                |> Enum.map(&Atom.to_string/1)
