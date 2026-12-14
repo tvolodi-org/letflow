@@ -46,7 +46,7 @@
           "type": "SERVICE_TASK"
         },
         {
-          "description": "Writes the lifecycle record of a tenant that came from the provisioner or the sign-up; for an operator-made tenant it does nothing.",
+          "description": "Writes the lifecycle record of the tenant: from the admission of a tenant that came from the provisioner or the sign-up, and for an operator-made tenant the operator row, which carries the marker of the default modules (T-4525).",
           "id": "record_lifecycle",
           "type": "SERVICE_TASK"
         },
@@ -208,7 +208,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:211",
-          "web/src/router.tsx:165",
+          "web/src/router.tsx:166",
           "web/src/router.tsx:129",
           "lib/letflow/routers/tenants.ex:438"
         ],
@@ -244,7 +244,7 @@
         "code_refs": [
           "lib/letflow/routers/tenants.ex:215",
           "lib/letflow/routers/tenants.ex:219",
-          "web/src/router.tsx:166",
+          "web/src/router.tsx:167",
           "lib/letflow/routers/tenants.ex:487",
           "lib/letflow/routers/tenants.ex:521"
         ],
@@ -374,7 +374,7 @@
     "tenant_creating_paths": [
       {
         "n": 1,
-        "path": "POST /api/v1/onboarding, the 'Register tenant' screen (web/src/router.tsx:161)",
+        "path": "POST /api/v1/onboarding, the 'Register tenant' screen (web/src/router.tsx:194)",
         "calls": "lib/letflow/routers/onboarding.ex -> PlatformProcesses.start_register_tenant/2 (T-2704); no create or provision call remains",
         "today": "validates the form and starts platform.register_tenant, answers 202 with the instance id (T-2704)",
         "becomes": "a start of platform.register_tenant, answer 202 with the instance id (G3)",
@@ -391,7 +391,7 @@
       {
         "n": 3,
         "path": "POST /admin/v1/tenants, the portfolio provisioner mount (QA only, decision 0072)",
-        "calls": "lib/letflow/routers/admin_v1.ex:76 TenantProvisioner.create/1 -> lib/letflow/tenant_provisioner.ex:313 create_provisioned_tenant",
+        "calls": "lib/letflow/routers/admin_v1.ex:76 TenantProvisioner.create/1 -> lib/letflow/tenant_provisioner.ex:422 create_provisioned_tenant",
         "today": "chain provision, onboarding record, pending administrator grant, realm probe, default modules; replay by tenant_id",
         "becomes": "a start with tier demo; replay by tenant_id answers the existing instance; the provisioner contract needs one amendment (answer 202, poll the existing GET) (G17)",
         "source": "project/pilot-register-tenant-design.md section 2.j (grep on d888b6d5e)"
@@ -444,7 +444,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:223",
-          "web/src/router.tsx:165",
+          "web/src/router.tsx:166",
           "lib/letflow/routers/tenants.ex:693"
         ],
         "result": "200 with status inactive; platform tenant: 409; unknown: 404"
@@ -462,7 +462,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:231",
-          "web/src/router.tsx:165",
+          "web/src/router.tsx:166",
           "lib/letflow/routers/tenants.ex:722"
         ],
         "result": "200 active again; purged tenant 409 'tenant was purged'"
@@ -480,10 +480,10 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:227",
-          "web/src/router.tsx:165",
+          "web/src/router.tsx:166",
           "lib/letflow/routers/tenants.ex:736"
         ],
-        "result": "200 {tenant_id, status: deleted, purged_at}; not eligible (active or inside retention) 409 not_eligible; unknown or platform tenant 404; a tenant with no lifecycle row (Register Tenant form) is purged when deactivated, test-type and past retention (T-2747)"
+        "result": "200 {tenant_id, status: deleted, purged_at}; not eligible (active or inside retention) 409 not_eligible; unknown or platform tenant 404; an operator tenant (the Register Tenant form: it carries the operator row, T-4525) and a tenant with no lifecycle row at all are purged when deactivated, test-type and past retention (T-2747)"
       },
       {
         "actor": "PLATFORM_ADMIN",
@@ -555,7 +555,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:254",
-          "web/src/router.tsx:166",
+          "web/src/router.tsx:167",
           "lib/letflow/routers/tenants.ex:281"
         ],
         "result": "200 {tenant_id, slug, hostname, onboarding_id, changed}"
@@ -573,7 +573,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:258",
-          "web/src/router.tsx:166",
+          "web/src/router.tsx:167",
           "lib/letflow/routers/tenants.ex:281"
         ],
         "result": "200 with hostname null"
@@ -714,8 +714,8 @@
         ],
         "code_refs": [
           "lib/letflow/routers/onboarding.ex:187",
-          "web/src/router.tsx:161",
           "web/src/router.tsx:162",
+          "web/src/router.tsx:163",
           "lib/letflow/routers/onboarding.ex:254",
           "lib/letflow/routers/onboarding.ex:490",
           "lib/letflow/routers/onboarding.ex:506"
@@ -734,8 +734,8 @@
         ],
         "code_refs": [
           "lib/letflow/routers/onboarding.ex:191",
-          "web/src/router.tsx:163",
           "web/src/router.tsx:164",
+          "web/src/router.tsx:165",
           "lib/letflow/routers/onboarding.ex:703"
         ],
         "result": "the onboarding record and its state"
@@ -751,7 +751,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/onboarding.ex:207",
-          "web/src/router.tsx:161"
+          "web/src/router.tsx:162"
         ],
         "result": "the record of the host given in ?hostname="
       },
@@ -953,7 +953,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_module_rollouts.ex:40",
-          "web/src/router.tsx:168"
+          "web/src/router.tsx:169"
         ],
         "result": "200 the rollout (a repeat returns the same rollout); 404 unknown module; 422 field error"
       },
@@ -970,7 +970,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_module_rollouts.ex:44",
-          "web/src/router.tsx:168"
+          "web/src/router.tsx:169"
         ],
         "result": "200 {rollouts, next_cursor}; page_size 1..200; bad cursor 400"
       },
@@ -987,7 +987,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_module_rollouts.ex:48",
-          "web/src/router.tsx:168"
+          "web/src/router.tsx:169"
         ],
         "result": "200 rollout and outcomes (ids, statuses, codes only); 404"
       },
@@ -1004,7 +1004,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_module_rollouts.ex:55",
-          "web/src/router.tsx:168"
+          "web/src/router.tsx:169"
         ],
         "result": "200; 404; 409 version_superseded"
       }
@@ -1058,7 +1058,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_migrations.ex:84",
-          "web/src/router.tsx:174"
+          "web/src/router.tsx:175"
         ],
         "result": "200 rollout_result; a re-run is a no-op shown by already_current"
       },
@@ -1075,7 +1075,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_migrations.ex:88",
-          "web/src/router.tsx:174"
+          "web/src/router.tsx:175"
         ],
         "result": "200 {rollout, outcomes}; 404 rollout_not_found"
       },
@@ -1092,7 +1092,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_migrations.ex:92",
-          "web/src/router.tsx:174"
+          "web/src/router.tsx:175"
         ],
         "result": "200 rollout_result; 404"
       }
@@ -1145,7 +1145,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/event_retention.ex:67",
-          "web/src/router.tsx:192"
+          "web/src/router.tsx:193"
         ],
         "result": "200 summary map"
       },
@@ -1162,7 +1162,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/event_retention.ex:71",
-          "web/src/router.tsx:192"
+          "web/src/router.tsx:193"
         ],
         "result": "202 retirement; 409 no_eligible_month"
       },
@@ -1179,7 +1179,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/event_retention.ex:75",
-          "web/src/router.tsx:192"
+          "web/src/router.tsx:193"
         ],
         "result": "200 {retirement, outcomes}; 404 retirement_not_found"
       }
@@ -1262,7 +1262,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/metrics_exposition.ex:97",
-          "web/src/router.tsx:160"
+          "web/src/router.tsx:161"
         ],
         "result": "200 Prometheus text; no tenant_id or other per-tenant label"
       },
@@ -1282,7 +1282,7 @@
         "code_refs": [
           "lib/letflow/routers/platform_status.ex:45",
           "lib/letflow/routers/platform_status.ex:49",
-          "web/src/router.tsx:159"
+          "web/src/router.tsx:160"
         ],
         "result": "200 {configured, jobs:[{job,state,ts,age_seconds}]}; the admission counters answer the budget, the refusals and the per-tenant in-flight rows with hashed tenant names"
       },
@@ -1351,7 +1351,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/admin_services.ex:147",
-          "web/src/router.tsx:170"
+          "web/src/router.tsx:171"
         ],
         "result": "200 all entries"
       },
@@ -1368,7 +1368,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/admin_services.ex:151",
-          "web/src/router.tsx:170"
+          "web/src/router.tsx:171"
         ],
         "result": "created entry; 422 endpoint_url_reserved_variable for a URL naming the _sys namespace; generic 422 otherwise"
       },
@@ -1385,7 +1385,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/admin_services.ex:155",
-          "web/src/router.tsx:170"
+          "web/src/router.tsx:171"
         ],
         "result": "scope/owner updated; 404 only means no such service"
       },
@@ -1402,7 +1402,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/admin_services.ex:163",
-          "web/src/router.tsx:170"
+          "web/src/router.tsx:171"
         ],
         "result": "a new version; 400 'version is required'"
       },
@@ -1419,7 +1419,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/admin_services.ex:167",
-          "web/src/router.tsx:170"
+          "web/src/router.tsx:171"
         ],
         "result": "status moves to retired"
       },
@@ -1436,7 +1436,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/admin_services.ex:159",
-          "web/src/router.tsx:170"
+          "web/src/router.tsx:171"
         ],
         "result": "the entry deleted"
       }
@@ -1495,7 +1495,7 @@
         "code_refs": [
           "lib/letflow/routers/platform_problem_reports.ex:17",
           "lib/letflow/routers/platform_problem_reports.ex:22",
-          "web/src/router.tsx:169"
+          "web/src/router.tsx:170"
         ],
         "result": "list (?class=review for review rows) and one report with its thread"
       },
@@ -1512,7 +1512,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_problem_reports.ex:26",
-          "web/src/router.tsx:169"
+          "web/src/router.tsx:170"
         ],
         "result": "the report decided; a review row is a 404 on this route"
       },
@@ -1532,7 +1532,7 @@
         "code_refs": [
           "lib/letflow/routers/platform_problem_reports.ex:33",
           "lib/letflow/routers/platform_problem_reports.ex:45",
-          "web/src/router.tsx:169"
+          "web/src/router.tsx:170"
         ],
         "result": "201 comment; state changed"
       },
@@ -1549,7 +1549,7 @@
         ],
         "code_refs": [
           "lib/letflow/routers/platform_problem_reports.ex:70",
-          "web/src/router.tsx:169"
+          "web/src/router.tsx:170"
         ],
         "result": "the image bytes with its content type"
       },
@@ -1568,7 +1568,7 @@
         "code_refs": [
           "lib/letflow/routers/platform_problem_reports.ex:59",
           "lib/letflow/problem_reports/tracking.ex:1",
-          "web/src/router.tsx:169"
+          "web/src/router.tsx:170"
         ],
         "result": "the tracking instance of the report (202); a second click of the same owner answers the first instance"
       }
@@ -1885,14 +1885,14 @@
           "lib/letflow/routers/event_retention.ex:67",
           "lib/letflow/routers/admin_services.ex:147",
           "lib/letflow/routers/platform_problem_reports.ex:17",
-          "web/src/router.tsx:165",
-          "web/src/router.tsx:161",
-          "web/src/router.tsx:168",
-          "web/src/router.tsx:174",
-          "web/src/router.tsx:192",
+          "web/src/router.tsx:166",
+          "web/src/router.tsx:162",
           "web/src/router.tsx:169",
+          "web/src/router.tsx:175",
+          "web/src/router.tsx:193",
           "web/src/router.tsx:170",
-          "web/src/router.tsx:159"
+          "web/src/router.tsx:171",
+          "web/src/router.tsx:160"
         ],
         "result": "403 on each read, identical for the own slug and an unknown slug"
       },
@@ -4717,7 +4717,7 @@
           "GET /api/v1/time-codes"
         ],
         "code_refs": [
-          "web/src/router.tsx:185",
+          "web/src/router.tsx:186",
           "web/src/components/layout/AppShell.tsx:90",
           "lib/letflow/plugs/api_pipeline.ex:229",
           "lib/letflow/routers/time_codes.ex:26",

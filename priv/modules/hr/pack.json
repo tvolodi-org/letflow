@@ -773,6 +773,56 @@
       "entity_definition_id": "c4529878-d08d-1ffe-e85b-40e1e97d8284",
       "logical_shape_version": "380cd0506287e16be8e156161321a2ff591a283657a4df2ecc3413baad734826",
       "name": "hr_contract_register"
+    },
+    {
+      "definition_json": {
+        "description": "T-4435 / HR slice H3 (design h3-hiring.md section 4, build task B2). One register line per assignment of an employee to a position in a unit (D-225: a register, not a ledger). Opened by the approval of a hiring order, deleted when that order is cancelled; `to_date` stays empty while the employee works (closed by H4). Written only inside the approve or cancel transaction.",
+        "display_name": "HR Assignment Register",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "position_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "from_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "to_date",
+            "type": "date"
+          },
+          {
+            "name": "opening_order_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "closing_order_id",
+            "type": "string"
+          }
+        ],
+        "name": "hr_assignment"
+      },
+      "display_name": "HR Assignment Register",
+      "entity_definition_id": "b5b7dcee-2d12-ff36-bfd7-4d45bb409e54",
+      "logical_shape_version": "27b3a765fb671a7ea49387057c0b77959cd7d5cd294b3e19c36caacc8de59cb2",
+      "name": "hr_assignment"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",
@@ -782,5 +832,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

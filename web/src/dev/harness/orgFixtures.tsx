@@ -209,6 +209,65 @@ export const orgUnitsNewChild: HarnessScreen = {
   ),
 }
 
+/** Clicks the element once it is on screen (and, when `unless` is given, only while that one is not). */
+function ClickWhenShown({ testId, unless }: { testId: string; unless?: string }) {
+  useEffect(() => {
+    let frame = 0
+    let tries = 0
+    const tick = () => {
+      const button = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+      if (button && !(unless && document.querySelector(`[data-testid="${unless}"]`))) button.click()
+      else if (tries++ < 120) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [testId, unless])
+  return null
+}
+
+/** T-4554: an org with no legal company and no site (state `empty`); the create form shows the missing-references notice. */
+export const orgUnitsMissingRefs: HarnessScreen = {
+  name: 'org-units-missing-refs',
+  routes: [queryRoute()],
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId="">
+      <UnitsPage />
+      <ClickWhenShown testId="org-empty-create" />
+    </OrgHarness>
+  ),
+}
+
+/** T-4554: companies and sites exist, none picked yet: the notice without the links. */
+export const orgUnitsRefsUnpicked: HarnessScreen = {
+  name: 'org-units-refs-unpicked',
+  routes: [queryRoute()],
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId="">
+      <UnitsPage />
+      <ClickWhenShown testId="org-create" />
+    </OrgHarness>
+  ),
+}
+
+/** T-4554: the create of a child unit answered 404 (a reference is gone): the form stays and says so. */
+export const orgUnitsCreate404: HarnessScreen = {
+  name: 'org-units-create-404',
+  routes: [
+    queryRoute(),
+    {
+      match: (path, method) => method === 'POST' && path === '/api/v1/modules/org/units',
+      reply: () => ({ status: 404, body: { code: 'problems/not-found', title: 'Not found', status: 404 } }),
+    },
+  ],
+  render: ({ lang, state }) => (
+    <OrgHarness lang={lang} state={state} nodeId="u-acc" then="org-add-child">
+      <UnitsPage />
+      {/* the create form has no "add child" action: Save is clicked only once that form is the one on screen */}
+      <ClickWhenShown testId="org-save" unless="org-add-child" />
+    </OrgHarness>
+  ),
+}
+
 /** The same screens with nothing open (list only): narrow screens show the list, not the empty detail panel (T-1183). */
 const listOnly = (name: string, routes: HarnessScreen['routes'], page: ReactNode): HarnessScreen => ({
   name,

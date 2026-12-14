@@ -1,0 +1,115 @@
+{
+  "id": "BP-HR-21-orders-ui",
+  "bp_entry": "BP-HR-21",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H2, row W1 (BP-HR-21): the Chief HR Officer of the company makes a bonus order, approves it and reads it in the register. The employee is an invented card of the company (D-261): its id comes as an input of the run. The card routes are built (H1 B3: POST /api/v1/modules/hr/employees creates the card in one transaction with the org employee), but a card needs a personnel number and an active org unit of the company, which this run does not create either, and the card screen (H1 row W2) does not exist yet: the id of an invented card is an input of the run. Numbers are never hard-coded: the run reads the register of the К series and compares only the orders it made. The printing and the closing of the order are row B5 (not built): the walk stops at the approval.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the entry of the menu: the register of the orders with its series tabs.",
+      "ui": [
+        { "open": "menu:Приказы" },
+        { "expect_visible": "Номер" },
+        { "expect_visible": "Новый приказ" },
+        { "expect_visible": "К" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Open the form of a new order.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "expect_visible": "Основание" },
+        { "expect_visible": "ID карточки сотрудника" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Write the basis, the reason and the line of the employee with the amount.",
+      "ui": [
+        { "fill": { "Основание": "UAT: план на квартал", "Причина": "UAT: квартальная премия", "ID карточки сотрудника": "${employee_card_id}", "Сумма, тенге": "1500.50" } },
+        { "screenshot": "draft-filled" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Save the draft: it is a draft until it is executed and approved.",
+      "ui": [
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Черновик сохранён." }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Execute and approve the order: it gets the number of its series.",
+      "ui": [
+        { "click": "Исполнить и утвердить" },
+        { "expect_text": "Приказ утверждён и получил номер." }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "Open the register again: the order of the run is there with its state.",
+      "ui": [
+        { "open": "menu:Приказы" },
+        { "expect_row": "Премирование" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "A draft without a basis is refused with a readable sentence under the field.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "click": "Сохранить черновик" },
+        { "expect_readable_refusal": "Основание" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The order of the run stays in the register: an order that took effect is not deleted. The run only reads the register.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
+      "expect": { "status": 200 }
+    }
+  ]
+}

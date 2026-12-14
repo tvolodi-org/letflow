@@ -293,6 +293,7 @@ defmodule Letflow.Api.PlatformScopeAuthorizationTest do
                 :OfficialFormTemplatesManage,
                 :LedgerSettingsManage,
                 :HrAccess,
+                :HrOrdersSignRead,
                 :TimeCodesManage
               ] do
         assert Authorization.has_permission_in_scope?([:PLATFORM_ADMIN], permission, true),

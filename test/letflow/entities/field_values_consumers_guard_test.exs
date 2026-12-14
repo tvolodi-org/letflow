@@ -25,7 +25,7 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
   # version number and the reason the author typed; mes_core/recipes.ex (T-3795): the recipe audit state is the
   # business fields of the recipe, version and line records: codes, ids, status, decimal quantities, no personal data;
   # hr/cards.ex (T-4406): the audit state is the sorted field names of the card, never values;
-  # hr/signers.ex (T-4408): the audit state is the sorted field names of the signer period, never values).
+  # hr/signers.ex (T-4408): the audit state is the sorted field names of the signer period, never values; hr/signature_orders.ex (T-4443): the print log holds the order state and kind only, ids no values).
   @audit_writers_mentioning_field_values [
     "letflow/modules/assets/cards.ex",
     "letflow/modules/assets/count_result.ex",
@@ -38,6 +38,7 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
     "letflow/modules/codes/writes.ex",
     "letflow/modules/exam/snapshot.ex",
     "letflow/modules/hr/cards.ex",
+    "letflow/modules/hr/signature_orders.ex",
     "letflow/modules/hr/signers.ex",
     "letflow/modules/locations/links.ex",
     "letflow/modules/locations/tree.ex",
