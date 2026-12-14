@@ -185,6 +185,11 @@ defmodule Letflow.Routers.MeAccessTest do
       # T-4373 and T-4555 (owner D-276 point 1): the HR permissions are tenant scope and no
       # administrator's catch-all carries them -- the tenant administrator grants them to a role.
       # `:HrOfficersManage` is gone with the Chief HR Officer list (T-4555).
+      # T-4443 (H7-2, D2): the director's read of the orders waiting for signature was a
+      # per-user grant (`Authorization.user_grantable/0`), so no administrator's
+      # catch-all carries it -- PLATFORM_ADMIN included (`priv/permission_matrix/effective.golden`).
+      # T-4555 (owner D-276 point 1) replaced that per-user list with the same role grant as
+      # every other permission: `:HrOrdersSignRead` is granted to a role, never to a person.
       assert body["permissions"] ==
                (Authorization.permissions() --
                   [
