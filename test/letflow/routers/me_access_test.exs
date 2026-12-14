@@ -185,6 +185,9 @@ defmodule Letflow.Routers.MeAccessTest do
       # HR slice 2 (T-4443, GH #5721): the director's read of the orders waiting for signature is
       # a tenant-side permission granted per user (the director list), so the platform
       # administrator holds it no more than the tenant one - as :HrAccess above.
+      # T-4443 (H7-2, D2): the director's read of the orders waiting for signature is a
+      # per-user grant (`Authorization.user_grantable/0`), so no administrator's
+      # catch-all carries it -- PLATFORM_ADMIN included (`priv/permission_matrix/effective.golden`).
       assert body["permissions"] ==
                (Authorization.permissions() --
                   [
