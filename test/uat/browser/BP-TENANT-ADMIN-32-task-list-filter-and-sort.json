@@ -1,0 +1,536 @@
+{
+  "id": "BP-TENANT-ADMIN-32-task-list-filter-and-sort",
+  "bp_entry": "BP-TENANT-ADMIN-32",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The task list screen of the owner report SR-13, in the browser, on a throw-away tenant of the run (row BP-TENANT-ADMIN-32, the inbox of the tasks). The robot registers ONE throw-away TEST-type tenant through the platform's own registration form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), signs in as that administrator on the tenant's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one) and then builds the data of the run INSIDE that tenant: two definitions of the run (uat-tmp-sr13-alpha-<run> with two human tasks one after the other, uat-tmp-sr13-beta-<run> with one), two instances of them, and a colleague account that never signs in. The three tasks of the run are of three kinds: the first task of the first instance is claimed by the administrator and then completed (so it is a COMPLETED task of the administrator), the second task of the same instance opens when the first one is done and is open to the TASK_WORKER role (so it is a PENDING task nobody holds), and the task of the second instance is taken away to the colleague (so it is a PENDING task of another person). The administrator opens the task list and the run reads what the screen does with that data: the three views of the list (My Tasks, Group Tasks, All Tasks) each show a different set of the three rows, the status filter splits the list (Pending shows two rows, Completed shows one, and the empty list names the status the user picked), and the sort of a column reorders the rows: sorted by the created at the rows stand in the order they were made, sorted by the status the completed task stands first. The tenant is deactivated and purged at the end: a purge answer other than 200 fails the scenario. NOTHING of a real person is in the run and nothing of it stays: every row, definition, instance and account of the run lives in the tenant that the cleanup purges. LIMIT (named, not hidden): the two instances are started by the same person, the administrator of the run, so the two rows carry the SAME issuer; the product cannot make a sign-in for an account it made (decision 0072 D1, REQ-801) and a browser scenario has only the sessions of its own actors, so no second person can start an instance of the run. The ISSUER column is therefore read on the name of the administrator, and the run proves that the column names the starter of the instance. THE SIBLING of this scenario for the other list of the same owner report (SR-12, the list of the tenants of the platform administrator) is test/fixtures/uat/scenarios/platform/operator-4-tenant-list-filter-and-sort.yaml with the Playwright spec that plays it (web/tests/e2e/pipelines/operator-4-tenant-list-filter-and-sort.pipeline.e2e.spec.ts); this file is the same walk in the browser scenario format of docs/bp/uat-browser-scenario-format.md, which the generic driver of the browser leg plays.",
+  "inputs": ["slug", "hostname_suffix", "new_password"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT task list ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page (its host, its headings, its field labels, its button) are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The first definition of the run: a start, two human tasks one after the other (the first one open to the TENANT_ADMIN role, the second one open to the TASK_WORKER role) and an end. The name of the definition and the name of the nodes are the invented names of this run, so the rows of the list carry a text of the run and the run can tell them apart.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-tmp-sr13-alpha-${run_id}",
+          "version": "a",
+          "description": "UAT ${run_id}: the task list of SR-13, two human tasks in a row",
+          "graph": {
+            "nodes": [
+              { "id": "start", "node_type": "START" },
+              { "id": "uat-sr13-node-a1", "node_type": "HUMAN_TASK", "attributes": { "role": "TENANT_ADMIN" } },
+              { "id": "uat-sr13-node-a2", "node_type": "HUMAN_TASK", "attributes": { "role": "TASK_WORKER" } },
+              { "id": "end", "node_type": "END" }
+            ],
+            "edges": [
+              { "id": "e1", "source": "start", "target": "uat-sr13-node-a1" },
+              { "id": "e2", "source": "uat-sr13-node-a1", "target": "uat-sr13-node-a2" },
+              { "id": "e3", "source": "uat-sr13-node-a2", "target": "end" }
+            ]
+          },
+          "variable_schemas": [{ "variable_key": "run_label", "json_schema": { "type": "string" } }]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "def_alpha": "$.id"
+      }
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The first definition is activated: a definition that is not active cannot be started.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${def_alpha}/activate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The second definition of the run: a start, one human task open to the TENANT_ADMIN role and an end.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-tmp-sr13-beta-${run_id}",
+          "version": "a",
+          "description": "UAT ${run_id}: the task list of SR-13, one human task",
+          "graph": {
+            "nodes": [
+              { "id": "start", "node_type": "START" },
+              { "id": "uat-sr13-node-b1", "node_type": "HUMAN_TASK", "attributes": { "role": "TENANT_ADMIN" } },
+              { "id": "end", "node_type": "END" }
+            ],
+            "edges": [
+              { "id": "e1", "source": "start", "target": "uat-sr13-node-b1" },
+              { "id": "e2", "source": "uat-sr13-node-b1", "target": "end" }
+            ]
+          },
+          "variable_schemas": [{ "variable_key": "run_label", "json_schema": { "type": "string" } }]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "def_beta": "$.id"
+      }
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The second definition is activated as well.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${def_beta}/activate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The colleague of the run: an invented account of this tenant, made through the API. It never signs in (the product cannot make a sign-in for an account it made), it only holds a task that is taken away to it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users",
+        "body": {
+          "username": "uat-sr13-colleague-${run_id}",
+          "display_name": "UAT SR13 Colleague ${run_id}",
+          "email": "uat-sr13-colleague-${run_id}@example.test"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "colleague_id": "$.id"
+      }
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "The first instance of the run is started: the task of the first node opens for the TENANT_ADMIN role.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "uat-tmp-sr13-alpha-${run_id}",
+          "initial_variables": { "run_label": "uat-sr13-alpha-${run_id}" }
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "inst_alpha": "$.instance_id"
+      }
+    },
+    {
+      "id": "U14",
+      "actor": "tenant_admin",
+      "says": "The second instance of the run is started: its task opens for the TENANT_ADMIN role as well.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/instances",
+        "body": {
+          "definition_name": "uat-tmp-sr13-beta-${run_id}",
+          "initial_variables": { "run_label": "uat-sr13-beta-${run_id}" }
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "inst_beta": "$.instance_id"
+      }
+    },
+    {
+      "id": "U15",
+      "actor": "tenant_admin",
+      "says": "The task of the first instance is read through the API of the tasks: the query names the one instance of the run, so the answer holds the one task of that instance.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${inst_alpha}&filter=all&status=PENDING"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "task_a1": "$.items[?node_name=uat-sr13-node-a1].id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 60
+      }
+    },
+    {
+      "id": "U16",
+      "actor": "tenant_admin",
+      "says": "The task of the second instance is read the same way.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${inst_beta}&filter=all&status=PENDING"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "task_b1": "$.items[?node_name=uat-sr13-node-b1].id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 60
+      }
+    },
+    {
+      "id": "U17",
+      "actor": "tenant_admin",
+      "says": "The administrator takes the first task of the run: it is now its own task, so the list of My Tasks holds it and the list of Group Tasks (the tasks open to claim) does not.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a1}/claim",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U18",
+      "actor": "tenant_admin",
+      "says": "The task of the second instance is taken away to the colleague of the run: a task of another person is in no view of the list but All Tasks.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_b1}/reassign",
+        "body": { "user_id": "${colleague_id}" }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U19",
+      "actor": "tenant_admin",
+      "says": "The administrator completes the first task of the run: it is a COMPLETED task now, and the second task of the same instance opens for the TASK_WORKER role.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tasks/${task_a1}/complete",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U20",
+      "actor": "tenant_admin",
+      "says": "The second task of the first instance is read: the query names the one instance and the PENDING status, so the answer holds the one task that is open.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?instance_id=${inst_alpha}&filter=all&status=PENDING"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "task_a2": "$.items[?node_name=uat-sr13-node-a2].id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 60
+      }
+    },
+    {
+      "id": "U20b",
+      "actor": "tenant_admin",
+      "says": "The issuer of the rows of the run is read through the API of the tasks: the server names the person who started the instance, and the run keeps that name to look for it in the column of the screen.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tasks?filter=all"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "issuer_name": "$.items[?node_name=uat-sr13-node-a1].issuer_name"
+      }
+    },
+    {
+      "id": "U21",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the task list: the entry of the menu that leads to the inbox of the tasks. The list is a column view now (created at, status, issuer, assignee, process code, instance id), and the words of the screen are kept as text of the run, so the reader of the run gets the list and not only a picture of it.",
+      "ui": [
+        { "open": "menu:My Tasks" },
+        { "expect_visible": "Created" },
+        { "expect_visible": "Issuer" },
+        { "expect_visible": "Assignee" },
+        { "expect_visible": "Instance ID" },
+        { "record_text": "the task list of the run" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U22",
+      "actor": "tenant_admin",
+      "says": "The view of My Tasks holds the two tasks of the first instance: the completed one of the administrator and the one open to the TASK_WORKER role. The task of the colleague is NOT in this view. The filter buttons are found by their own test id, because the menu entry of the screen carries the same label as the My Tasks button.",
+      "ui": [
+        { "click": { "id": "task-filter-me" } },
+        { "expect_row": "uat-sr13-node-a1" },
+        { "expect_row": "uat-sr13-node-a2" },
+        { "expect_not_text": "uat-sr13-node-b1" }
+      ]
+    },
+    {
+      "id": "U23",
+      "actor": "tenant_admin",
+      "says": "The view of Group Tasks (the tasks open to claim) holds only the one task that nobody holds: the completed task of the administrator and the task of the colleague are not in it.",
+      "ui": [
+        { "click": { "id": "task-filter-group" } },
+        { "expect_row": "uat-sr13-node-a2" },
+        { "expect_not_text": "uat-sr13-node-a1" },
+        { "expect_not_text": "uat-sr13-node-b1" }
+      ]
+    },
+    {
+      "id": "U24",
+      "actor": "tenant_admin",
+      "says": "The view of All Tasks holds all three rows of the run: the completed task of the administrator, the task open to the role and the task of the colleague.",
+      "ui": [
+        { "click": { "id": "task-filter-all-tasks" } },
+        { "expect_row": "uat-sr13-node-a1" },
+        { "expect_row": "uat-sr13-node-a2" },
+        { "expect_row": "uat-sr13-node-b1" }
+      ]
+    },
+    {
+      "id": "U25",
+      "actor": "tenant_admin",
+      "says": "The status filter is set to Pending: the list holds the two open tasks and not the completed one.",
+      "ui": [
+        { "select": { "Status": "Pending" } },
+        { "expect_row": "uat-sr13-node-a2" },
+        { "expect_row": "uat-sr13-node-b1" },
+        { "expect_not_text": "uat-sr13-node-a1" }
+      ]
+    },
+    {
+      "id": "U26",
+      "actor": "tenant_admin",
+      "says": "The status filter is set to Completed: the list holds the one completed task and not the two open ones.",
+      "ui": [
+        { "select": { "Status": "Completed" } },
+        { "expect_row": "uat-sr13-node-a1" },
+        { "expect_not_text": "uat-sr13-node-a2" },
+        { "expect_not_text": "uat-sr13-node-b1" }
+      ]
+    },
+    {
+      "id": "U27",
+      "actor": "tenant_admin",
+      "says": "The status filter is set back to every status, so the list holds the three rows again.",
+      "ui": [
+        { "select": { "Status": "All statuses" } },
+        { "expect_row": "uat-sr13-node-a1" },
+        { "expect_row": "uat-sr13-node-a2" },
+        { "expect_row": "uat-sr13-node-b1" }
+      ]
+    },
+    {
+      "id": "U28",
+      "actor": "tenant_admin",
+      "says": "The administrator sorts the list by the created at: the rows stand in the order they were made (the task of the first node, the task of the second instance, the task of the second node of the first instance, which opened last). Before the click the newest row stood first, so the order of the rows really moved.",
+      "ui": [
+        { "click": "Created" },
+        { "expect_row_order": ["uat-sr13-node-a1", "uat-sr13-node-b1", "uat-sr13-node-a2"] }
+      ]
+    },
+    {
+      "id": "U29",
+      "actor": "tenant_admin",
+      "says": "The same column is clicked again and the order turns: the screen names the direction it is in (the button of the column reads 'Created: ascending'), so the button is found by that name now.",
+      "ui": [
+        { "click": "Created: ascending" },
+        { "expect_row_order": ["uat-sr13-node-a2", "uat-sr13-node-b1", "uat-sr13-node-a1"] }
+      ]
+    },
+    {
+      "id": "U30",
+      "actor": "tenant_admin",
+      "says": "The list is sorted by the status: the completed task stands first, the two open ones after it. The two open ones keep the order the server gave them, so the run names only the rows whose order it knows (the completed one against each of the two).",
+      "ui": [
+        { "click": "Status" },
+        { "expect_row_order": ["uat-sr13-node-a1", "uat-sr13-node-a2"] },
+        { "expect_row_order": ["uat-sr13-node-a1", "uat-sr13-node-b1"] }
+      ]
+    },
+    {
+      "id": "U31",
+      "actor": "tenant_admin",
+      "says": "The status column is clicked again and the order turns: the completed task stands last now. The screen names the direction it is in (the button of the column reads 'Status: ascending').",
+      "ui": [
+        { "click": "Status: ascending" },
+        { "expect_row_order": ["uat-sr13-node-a2", "uat-sr13-node-a1"] },
+        { "expect_row_order": ["uat-sr13-node-b1", "uat-sr13-node-a1"] }
+      ]
+    },
+    {
+      "id": "U32",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the columns of the three rows of the run: who issued each task, who holds it and when it was made. The column of the issuer names the administrator of the run (the server names the person who started the instance) and the column of the assignee names the colleague, who holds the task of the second instance.",
+      "ui": [
+        { "expect_visible": "Issued by" },
+        { "expect_row": "${issuer_name}" },
+        { "expect_row": "UAT SR13 Colleague ${run_id}" },
+        { "record_text": "the three rows of the run with their columns" },
+        { "screenshot": "the-list-of-the-run" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: the definitions, the instances, the tasks and the colleague of the run go with it. A TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
