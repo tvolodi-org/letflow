@@ -57,8 +57,10 @@ const en: Record<string, string> = {
   'hr.signers.new.title': 'New signer from a date',
   'hr.signers.save': 'Save the signer',
   'hr.signers.saved': 'Saved. The period before it ends the day before this date.',
+  'hr.signers.hint.incomplete': 'To save the signer, fill in: {fields}.',
   'hr.signers.loadError': 'The signer periods could not be loaded.',
   'hr.signers.retry': 'Try again',
+  'hr.signers.companiesLoading': 'The companies of this tenant are loading…',
   'hr.signers.companiesUnavailable':
     'The companies of this tenant cannot be read, so no company can be chosen here. The periods above are unchanged.',
   'hr.signers.openPeriod': 'open',
@@ -182,8 +184,10 @@ const ru: Record<string, string> = {
   'hr.signers.new.title': 'Новый подписант с даты',
   'hr.signers.save': 'Сохранить подписанта',
   'hr.signers.saved': 'Сохранено. Предыдущий период заканчивается накануне этой даты.',
+  'hr.signers.hint.incomplete': 'Чтобы сохранить подписанта, заполните: {fields}.',
   'hr.signers.loadError': 'Не удалось загрузить периоды подписанта.',
   'hr.signers.retry': 'Повторить',
+  'hr.signers.companiesLoading': 'Компании этого тенанта загружаются…',
   'hr.signers.companiesUnavailable':
     'Список компаний этого тенанта прочитать нельзя, поэтому выбрать компанию здесь нельзя. Периоды выше не изменились.',
   'hr.signers.openPeriod': 'открыт',
@@ -308,8 +312,10 @@ const kk: Record<string, string> = {
   'hr.signers.new.title': 'Күннен бастап жаңа қол',
   'hr.signers.save': 'Қолды сақтау',
   'hr.signers.saved': 'Сақталды. Алдыңғы кезең осы күнге дейін аяқталады.',
+  'hr.signers.hint.incomplete': 'Қолды сақтау үшін толтырыңыз: {fields}.',
   'hr.signers.loadError': 'Қол кезеңдерін жүктеу мүмкін болмады.',
   'hr.signers.retry': 'Қайталау',
+  'hr.signers.companiesLoading': 'Осы тенанттың компаниялары жүктелуде…',
   'hr.signers.companiesUnavailable':
     'Осы тенанттың компанияларын оқу мүмкін емес, сондықтан компанияны таңдау мүмкін емес. Жоғарғы кезеңдер өзгерген жоқ.',
   'hr.signers.openPeriod': 'ашық',

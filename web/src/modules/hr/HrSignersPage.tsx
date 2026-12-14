@@ -109,7 +109,16 @@ function HrSignersInner() {
     value: row.record_id,
     label: (row.field_values['name'] as string) || (row.field_values['code'] as string) || row.record_id,
   }))
-  const complete = company !== '' && name.trim() !== '' && title.trim() !== '' && from !== ''
+  // The fields that are still empty. The save is disabled while one of them is, and the hint under
+  // the button names them (a disabled button says why it is disabled); the button points at the hint
+  // so that the reason reaches the assistive tech as well.
+  const missing = [
+    company === '' ? t('hr.signers.field.company') : null,
+    name.trim() === '' ? t('hr.signers.field.name') : null,
+    title.trim() === '' ? t('hr.signers.field.title') : null,
+    from === '' ? t('hr.signers.field.from') : null,
+  ].filter((field): field is string => field !== null)
+  const complete = missing.length === 0
 
   const status = (periods.error as { status?: number } | null | undefined)?.status
   const state: RendererState = periods.isLoading
@@ -156,6 +165,7 @@ function HrSignersInner() {
                 options={companyOptions}
                 placeholder={t('hr.signers.chooseCompany')}
                 onChange={setCompany}
+                hint={companies.isLoading ? t('hr.signers.companiesLoading') : undefined}
                 width="m"
               />
             )}
@@ -216,10 +226,16 @@ function HrSignersInner() {
                 onClick={() => save.mutate()}
                 loading={save.isPending}
                 disabled={!complete}
+                aria-describedby={complete ? undefined : 'hr-signer-save-hint'}
                 data-testid="hr-signer-save"
               >
                 {t('hr.signers.save')}
               </Button>
+              {!complete && (
+                <span className="lf-hint" id="hr-signer-save-hint">
+                  {t('hr.signers.hint.incomplete', { fields: missing.join(', ') })}
+                </span>
+              )}
             </div>
           </div>
         </section>

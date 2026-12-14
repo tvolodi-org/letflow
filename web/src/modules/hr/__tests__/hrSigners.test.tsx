@@ -201,4 +201,37 @@ describe('W3 the Company signer screen', () => {
     fireEvent.change(screen.getByLabelText('Valid from'), { target: { value: '2026-03-01' } })
     await waitFor(() => expect(save).not.toBeDisabled())
   })
+
+  it('says what is missing while the save is disabled', async () => {
+    fakeServer()
+    renderPage()
+
+    // A disabled button says why it is disabled (owner checklist item 13) and the reason is given
+    // to the assistive tech as well (aria-describedby, which Button forwards).
+    const save = screen.getByTestId('hr-signer-save')
+    expect(save).toBeDisabled()
+    expect(
+      screen.getByText('To save the signer, fill in: Company, Name, Title, Valid from.'),
+    ).toBeInTheDocument()
+    expect(save).toHaveAttribute('aria-describedby', 'hr-signer-save-hint')
+  })
+
+  it('names only the fields that are still missing, and says nothing once all are written', async () => {
+    fakeServer()
+    renderPage()
+
+    await chooseCompany('le-1')
+    await screen.findByTestId('hr-signer-name')
+    // the company is chosen: the hint names the three fields that are left
+    expect(screen.getByText('To save the signer, fill in: Name, Title, Valid from.')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByTestId('hr-signer-name'), { target: { value: 'Invented Successor' } })
+    fireEvent.change(screen.getByTestId('hr-signer-title'), { target: { value: 'CEO' } })
+    fireEvent.change(screen.getByLabelText('Valid from'), { target: { value: '2026-03-01' } })
+
+    const save = await screen.findByTestId('hr-signer-save')
+    await waitFor(() => expect(save).not.toBeDisabled())
+    expect(screen.queryByText(/To save the signer/)).not.toBeInTheDocument()
+    expect(save).not.toHaveAttribute('aria-describedby')
+  })
 })

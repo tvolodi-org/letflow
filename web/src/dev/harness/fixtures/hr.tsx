@@ -167,6 +167,28 @@ const signersRoute = (items: unknown[]): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/modules/hr/signers' && method === 'GET',
   reply: () => ({ status: 200, body: { items } }),
 })
+/** The periods never answer: the screen waits for them (its loading state). */
+const signersPendingRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/signers' && method === 'GET',
+  pending: true,
+  reply: () => ({ status: 200, body: { items: [] } }),
+}
+/** The periods answer with a refusal: the load error (500) or the permission denied (403). */
+const signersRefusedRoute = (status: number): FixtureRoute => ({
+  match: (path, method) => path === '/api/v1/modules/hr/signers' && method === 'GET',
+  reply: () => ({
+    status,
+    body: { type: 'about:blank', title: 'Error', status, detail: 'refused' },
+  }),
+})
+/** The companies cannot be read: the warning of the screen. */
+const companiesRefusedRoute: FixtureRoute = {
+  match: (path, method) => method === 'POST' && path === '/api/v1/entities/query',
+  reply: () => ({
+    status: 500,
+    body: { type: 'about:blank', title: 'Error', status: 500, detail: 'refused' },
+  }),
+}
 const createSignerRoute = (status: number, body: unknown): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/modules/hr/signers' && method === 'POST',
   reply: () => ({ status, body }),
@@ -274,6 +296,28 @@ export const hrSignerScreens: HarnessScreen[] = [
       }),
     ],
     render: () => <SignerPage step="save" />,
+  },
+  // The states the screen renders that the picture of the row did not show: the periods load, the
+  // periods fail to load, the companies cannot be read and the periods are refused.
+  {
+    name: 'hr-signers-loading',
+    routes: [companiesRoute, signersPendingRoute],
+    render: () => <SignerPage step="pick" />,
+  },
+  {
+    name: 'hr-signers-loaderror',
+    routes: [companiesRoute, signersRefusedRoute(500)],
+    render: () => <SignerPage step="pick" />,
+  },
+  {
+    name: 'hr-signers-forbidden',
+    routes: [companiesRoute, signersRefusedRoute(403)],
+    render: () => <SignerPage step="pick" />,
+  },
+  {
+    name: 'hr-signers-companies-error',
+    routes: [companiesRefusedRoute, signersRoute([PERIOD])],
+    render: () => <SignerPage step="none" />,
   },
 ]
 
