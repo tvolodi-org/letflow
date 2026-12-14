@@ -90,6 +90,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/maintenance/calendar': 'Maintenance calendar',
       '/maintenance/my-orders': 'My maintenance orders',
       '/admin/procurement/requests': 'Purchase requests',
+      '/admin/hr/orders': 'Orders',
     },
   },
   ru: {
@@ -164,6 +165,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/maintenance/calendar': 'Календарь обслуживания',
       '/maintenance/my-orders': 'Мои наряды на обслуживание',
       '/admin/procurement/requests': 'Заявки на закупку',
+      '/admin/hr/orders': 'Приказы',
     },
   },
   kk: {
@@ -238,6 +240,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/maintenance/calendar': 'Қызмет көрсету күнтізбесі',
       '/maintenance/my-orders': 'Менің қызмет көрсету тапсырмаларым',
       '/admin/procurement/requests': 'Сатып алу өтінімдері',
+      '/admin/hr/orders': 'Бұйрықтар',
     },
   },
 }

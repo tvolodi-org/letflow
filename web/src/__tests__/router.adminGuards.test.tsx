@@ -19,7 +19,10 @@ vi.mock('@/auth/AuthContext', () => ({
   }),
 }))
 
-const PATHS = ['admin/users', 'admin/users/u1', 'admin/groups', 'admin/tokens', 'admin/audit', 'dlq', 'webhooks']
+// T-4513: 'dlq' is not in this list any more. The failed-message queue is a platform tool, so its
+// route is a platform page (the platform tenant is needed as well as the permission) and
+// router.platformGuards.test.tsx covers it.
+const PATHS = ['admin/users', 'admin/users/u1', 'admin/groups', 'admin/tokens', 'admin/audit', 'webhooks']
 
 function renderRoute(path: string, fixture: AccessFixtureName) {
   const root = router.routes.find((r) => r.path === '/')

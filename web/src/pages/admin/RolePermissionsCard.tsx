@@ -31,6 +31,7 @@ const PERMISSION_LABELS: Record<string, string> = {
   AssetsRead: 'Read the asset register, movements and documents',
   AssetsPost: 'Post asset documents',
   HrAccess: 'Work with HR: employee cards, orders and time sheets',
+  HrOrdersSignRead: 'Read the HR orders waiting for signature',
 }
 
 export default function RolePermissionsCard() {

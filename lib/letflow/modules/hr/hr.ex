@@ -32,7 +32,9 @@ defmodule Letflow.Modules.Hr do
   processes and the HR data. The module therefore declares no permission atom of its own any
   more (`:HrOfficersManage` and the two officers routes are gone), and the legacy
   `tenant_modules.settings["hr_officers"]` key of a tenant installed before this change is dropped
-  (it is never read, so it can widen nobody).
+  (it is never read, so it can widen nobody). The director's right of H7-2 follows the same rule:
+  the second per-user list (`hr_order_signers`) is gone with it, and `:HrOrdersSignRead` is
+  granted to a role like every other permission.
   ## H2 order types (T-4424, build task B1)
 
   Version 0.2.0 adds the order type `hr_order` and the three series registers
@@ -58,8 +60,15 @@ defmodule Letflow.Modules.Hr do
 
   ## H7-1 (T-4442), no version change
 
-  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
+  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
   and the route `GET /employees/:id/documents` (the orders of one card).
+
+  ## H7-2 (T-4443), no version change
+
+  Adds the module permission `:HrOrdersSignRead` (the director's read of orders waiting for
+  signature; never by an administrator's catch-all) and the three routes under
+  `/orders-for-signature` (list, one order, print without a state change). Since T-4555 the
+  permission is granted to a role through the tenant overlay, not through a per-user list.
 
   ## H3 B5 (T-4434), version 0.3.0
 
@@ -95,6 +104,10 @@ defmodule Letflow.Modules.Hr do
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
   @series_defs [{"ls", "none", "Л/С"}, {"k", "year", "К"}, {"p", "year", "П"}]
 
+  # T-4555: the per-user lists of the earlier HR build (the Chief HR Officers and the director's
+  # order signers). They are gone with the permissions they carried; the install drops the keys.
+  @legacy_keys ["hr_officers", "hr_order_signers"]
+
   @doc "The entity types of the module (also the types restricted at install)."
   @spec entity_types() :: [String.t()]
   def entity_types, do: @types
@@ -106,11 +119,22 @@ defmodule Letflow.Modules.Hr do
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [],
+    permissions: [:HrOrdersSignRead],
     role_grants: %{},
+    # T-4555 (owner D-276 point 1): the Chief HR Officer list and its permission `:HrOfficersManage`
+    # are gone, so the two roles that held it through the administrator catch-alls lose it. The
+    # narrowing is declared here (GH #2586 / REQ-498, decision 0055 D7).
+    widens_grants: [
+      {:PLATFORM_ADMIN, :HrOfficersManage},
+      {:TENANT_ADMIN, :HrOfficersManage}
+    ],
     required_roles: [],
     settings_schema: nil,
-    route_policies: [],
+    route_policies: [
+      {"GET", "/orders-for-signature", :HrOrdersSignRead},
+      {"GET", "/orders-for-signature/:id", :HrOrdersSignRead},
+      {"POST", "/orders-for-signature/:id/print", :HrOrdersSignRead}
+    ],
     manages_entity_types: [
       "hr_employee_card",
       "hr_company_signer",
@@ -153,15 +177,18 @@ defmodule Letflow.Modules.Hr do
     end
   end
 
-  # T-4555: the Chief HR Officer list is gone; the legacy key of a tenant installed before this
-  # change is dropped here (the product has no per-module upgrade hook, so the install is the
-  # step that cleans the row). The key is never read any more, so it can widen nobody.
+  # T-4555: the Chief HR Officer list is gone, and so is the director's order-signers list with
+  # it; the legacy keys of a tenant installed before this change are dropped here (the product has
+  # no per-module upgrade hook, so the install is the step that cleans the row). The keys are never
+  # read any more, so they can widen nobody.
   defp drop_legacy_officers(prefix) do
     case Repo.get_by(TenantModule, [module_id: "hr", status: :active], prefix: prefix) do
       %TenantModule{settings: settings} = row ->
-        if is_map(settings) and Map.has_key?(settings, "hr_officers") do
+        if is_map(settings) and Enum.any?(@legacy_keys, &Map.has_key?(settings, &1)) do
+          settings = Enum.reduce(@legacy_keys, settings, &Map.delete(&2, &1))
+
           row
-          |> TenantModule.settings_changeset(%{settings: Map.delete(settings, "hr_officers")})
+          |> TenantModule.settings_changeset(%{settings: settings})
           |> Repo.update(prefix: prefix)
           |> case do
             {:ok, _} -> :ok

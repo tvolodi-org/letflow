@@ -7,7 +7,8 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
   Tests: R-1 the closed set of grantable roles and permissions; R-2 a user whose role carries
   `:HrAccess` passes the edge of an `:HrAccess` route; R-3 the tenant administrator does NOT get HR
   by catch-all; R-4 the grant is per tenant; R-5 the store refuses an atom outside the closed set
-  and a platform role, and writes one audit line; R-6 the officers routes are gone.
+  and a platform role, and writes one audit line; R-6 the officers routes are gone; R-7 the
+  director's right (`:HrOrdersSignRead`, T-4443) is a role permission like every other one.
 
   `async: false`: tenant provisioning switches the sandbox to `:auto` and the install runs DDL.
   Invented users only (D-261).
@@ -124,6 +125,18 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
         ],
         do: assert(:HrAccess in Map.fetch!(Authorization.grantable(), role), inspect(role))
 
+    # the director's right is grantable to the same roles (T-4555)
+    for role <- [
+          :TENANT_ADMIN,
+          :TENANT_AUDITOR,
+          :STOREKEEPER,
+          :PROCESS_DESIGNER,
+          :PROCESS_OPERATOR,
+          :TASK_WORKER
+        ],
+        do:
+          assert(:HrOrdersSignRead in Map.fetch!(Authorization.grantable(), role), inspect(role))
+
     for role <- [:PLATFORM_ADMIN, :AGENT_RUNNER, :CANDIDATE],
         do: refute(Map.has_key?(Authorization.grantable(), role), inspect(role))
 
@@ -131,7 +144,8 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
     assert Map.fetch!(Authorization.grantable(), :STOREKEEPER) == [
              :AssetsRead,
              :AssetsPost,
-             :HrAccess
+             :HrAccess,
+             :HrOrdersSignRead
            ]
 
     refute :AssetsRead in Map.fetch!(Authorization.grantable(), :TASK_WORKER)
@@ -147,7 +161,7 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
         ],
         do: refute(Authorization.role_allows?(role, :HrAccess), inspect(role))
 
-    assert TenantGrants.grantable_for(:TASK_WORKER, ["hr"]) == ["HrAccess"]
+    assert TenantGrants.grantable_for(:TASK_WORKER, ["hr"]) == ["HrAccess", "HrOrdersSignRead"]
     assert TenantGrants.grantable_for(:TASK_WORKER, []) == []
     assert TenantGrants.grantable_for(:PLATFORM_ADMIN, ["hr"]) == nil
     assert TenantGrants.role_from_string("TASK_WORKER") == :TASK_WORKER
@@ -232,12 +246,28 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
     assert [_, _] = audit_lines(a)
   end
 
+  test "R-7 the director's right is a role permission like every other one", %{a: a, u1: u1} do
+    # no grant: the concealed key answers 404 (INV-5), never the list
+    assert hr(a, :get, "/orders-for-signature", ["PROCESS_OPERATOR"], %{}, u1.id).status == 404
+
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :PROCESS_OPERATOR, ["HrOrdersSignRead"], %{
+        user_id: u1.id
+      })
+
+    assert hr(a, :get, "/orders-for-signature", ["PROCESS_OPERATOR"], %{}, u1.id).status == 200
+    assert TenantGrants.load(a.schema_name)[:PROCESS_OPERATOR] == [:HrOrdersSignRead]
+
+    # the grant of another role does not reach him
+    assert hr(a, :get, "/orders-for-signature", ["TASK_WORKER"], %{}, u1.id).status == 404
+  end
+
   test "R-6 the officers list and its routes are gone", %{a: a, u1: u1} do
     {:ok, _} = TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: u1.id})
 
     # no route answers the old path any more (the ordinary unmatched answer, never the list)
     conn = hr(a, :get, "/officers", ["TASK_WORKER"], %{}, u1.id)
     refute conn.status == 200
-    assert conn.status == 403
+    assert conn.status == 404
   end
 end

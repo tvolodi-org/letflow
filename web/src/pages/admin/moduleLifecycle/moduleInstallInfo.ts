@@ -78,7 +78,7 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstall: 'Uninstall',
     uninstallTitle: (id) => `Uninstall ${id}?`,
     moduleName: { org: 'Organisation', locations: 'Locations', catalog_items: 'Catalogue items', codes: 'Codes', stock: 'Stock', assets: 'Assets', maintenance: 'Maintenance', hr: 'HR', procurement: 'Procurement' },
-    access: { org: 'A group with the organisation access (structure, employees)', locations: 'A group with the locations access (read, write)', catalog_items: 'A group with the catalogue access (items, lots, conversions)', codes: 'Nothing to give', stock: 'Role "Storekeeper"', assets: 'A group with the assets access (read, post)', maintenance: 'A group with the maintenance access (read, orders)', hr: 'A group with the HR officers access', procurement: 'A group with the purchase requests access (read, write)' },
+    access: { org: 'A group with the organisation access (structure, employees)', locations: 'A group with the locations access (read, write)', catalog_items: 'A group with the catalogue access (items, lots, conversions)', codes: 'Nothing to give', stock: 'Role "Storekeeper"', assets: 'A group with the assets access (read, post)', maintenance: 'A group with the maintenance access (read, orders)', hr: 'A role with the HR access', procurement: 'A group with the purchase requests access (read, write)' },
   },
   ru: {
     installHeading: 'Установка модулей',
@@ -103,7 +103,7 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstall: 'Удалить',
     uninstallTitle: (id) => `Удалить ${id}?`,
     moduleName: { org: 'Организация', locations: 'Локации', catalog_items: 'Номенклатура', codes: 'Коды', stock: 'Склад', assets: 'Активы', maintenance: 'Обслуживание', hr: 'Кадры', procurement: 'Закупки' },
-    access: { org: 'Группа с доступом к организации (структура, сотрудники)', locations: 'Группа с доступом к локациям (чтение, запись)', catalog_items: 'Группа с доступом к номенклатуре (позиции, партии, пересчёты)', codes: 'Ничего назначать не нужно', stock: 'Роль «Кладовщик»', assets: 'Группа с доступом к активам (чтение, проведение)', maintenance: 'Группа с доступом к обслуживанию (чтение, заказы)', hr: 'Группа с доступом кадровых специалистов', procurement: 'Группа с доступом к заявкам на закупку (чтение, запись)' },
+    access: { org: 'Группа с доступом к организации (структура, сотрудники)', locations: 'Группа с доступом к локациям (чтение, запись)', catalog_items: 'Группа с доступом к номенклатуре (позиции, партии, пересчёты)', codes: 'Ничего назначать не нужно', stock: 'Роль «Кладовщик»', assets: 'Группа с доступом к активам (чтение, проведение)', maintenance: 'Группа с доступом к обслуживанию (чтение, заказы)', hr: 'Роль с доступом к кадрам', procurement: 'Группа с доступом к заявкам на закупку (чтение, запись)' },
   },
   kk: {
     installHeading: 'Модульдерді орнату',
@@ -128,6 +128,6 @@ export const moduleLifecycleMessages: Record<UiLocale, ModuleLifecycleMessages> 
     uninstall: 'Жою',
     uninstallTitle: (id) => `${id} жою керек пе?`,
     moduleName: { org: 'Ұйым', locations: 'Локациялар', catalog_items: 'Номенклатура', codes: 'Кодтар', stock: 'Қойма', assets: 'Активтер', maintenance: 'Қызмет көрсету', hr: 'Кадрлар', procurement: 'Сатып алу' },
-    access: { org: 'Ұйымға қолжетімділігі бар топ (құрылым, қызметкерлер)', locations: 'Локацияларға қолжетімділігі бар топ (оқу, жазу)', catalog_items: 'Номенклатураға қолжетімділігі бар топ (позициялар, партиялар, қайта есептеулер)', codes: 'Ештеңе тағайындау қажет емес', stock: '«Қоймашы» рөлі', assets: 'Активтерге қолжетімділігі бар топ (оқу, өткізу)', maintenance: 'Қызмет көрсетуге қолжетімділігі бар топ (оқу, тапсырыстар)', hr: 'Кадр мамандарының қолжетімділігі бар топ', procurement: 'Сатып алу өтініштеріне қолжетімділігі бар топ (оқу, жазу)' },
+    access: { org: 'Ұйымға қолжетімділігі бар топ (құрылым, қызметкерлер)', locations: 'Локацияларға қолжетімділігі бар топ (оқу, жазу)', catalog_items: 'Номенклатураға қолжетімділігі бар топ (позициялар, партиялар, қайта есептеулер)', codes: 'Ештеңе тағайындау қажет емес', stock: '«Қоймашы» рөлі', assets: 'Активтерге қолжетімділігі бар топ (оқу, өткізу)', maintenance: 'Қызмет көрсетуге қолжетімділігі бар топ (оқу, тапсырыстар)', hr: 'Кадрларға қолжетімділігі бар рөл', procurement: 'Сатып алу өтініштеріне қолжетімділігі бар топ (оқу, жазу)' },
   },
 }

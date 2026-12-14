@@ -61,6 +61,12 @@ defmodule Letflow.Modules.Hr.Router do
   `print_not_available`, `card_read_only` (a dismissed card is read-only:
   `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
+  T-4443 (H7-2) adds the director's read, guarded by `:HrOrdersSignRead` (granted to a role
+  through the tenant overlay, never by an administrator's catch-all): `GET /orders-for-signature`
+  (approved and printed orders, oldest first), `GET /orders-for-signature/:id` (the printed
+  fields only) and `POST /orders-for-signature/:id/print` (the printed form; the state is NOT
+  changed; one print log line). Every refusal answers the plain 404 (INV-5).
+
   `:HrOfficersManage` is gone with the Chief HR Officer list (T-4555, owner D-276 point 1,
   14 Dec 2026): the HR module follows the normal model, so `:HrAccess` is granted to a ROLE
   through the tenant overlay (`Letflow.Api.TenantGrants`), and every user who holds that role
@@ -79,6 +85,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.RouterKit
   alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Orders
+  alias Letflow.Modules.Hr.SignatureOrders
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.Signers
 
@@ -339,6 +346,45 @@ defmodule Letflow.Modules.Hr.Router do
     case Orders.close(prefix(conn), id, opts(conn)) do
       {:ok, order} -> Response.ok(conn, order)
       {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  # T-4443 (H7-2): the director's read of the orders waiting for signature (`:HrOrdersSignRead`,
+  # held through the per-user list `hr_order_signers` or by an officer). Every refusal, the missing
+  # permission at the edge included, is the plain 404 of a record that does not exist (INV-5).
+  authz_get "/orders-for-signature", :HrOrdersSignRead, scope: :tenant_wide do
+    {:ok, %{items: items, truncated: truncated}} = SignatureOrders.list(prefix(conn))
+    Response.ok(conn, %{"items" => items, "truncated" => truncated})
+  end
+
+  authz_get "/orders-for-signature/:id", :HrOrdersSignRead, scope: :tenant_wide do
+    case SignatureOrders.get(prefix(conn), id) do
+      {:ok, order} -> Response.ok(conn, order)
+      {:error, :not_found} -> Response.not_found(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  # The director's print: the same template as `POST /orders/:id/print`, but the state of the order
+  # is NOT changed; the print log line is written once the form has been built.
+  authz_post "/orders-for-signature/:id/print", :HrOrdersSignRead, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         :ok <-
+           SignatureOrders.log_print(
+             prefix(conn),
+             order,
+             conn.assigns.auth_context.user_id,
+             conn.assigns[:trace_id]
+           ) do
+      send_form(conn, bin, format, file_stem(data))
+    else
+      {:error, :not_found} -> Response.not_found(conn)
+      {:error, reason} -> print_error(conn, reason)
     end
   end
 

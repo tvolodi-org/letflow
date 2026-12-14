@@ -341,7 +341,7 @@ function TimeCodesInner({ initialEditKind, submitOnMount }: TimeCodesPageProps) 
           </Banner>
         )}
         {/* A save the server refuses without naming a field has no field to sit under: it is a banner of the
-            screen (the shape of the sibling HR officers screen), so the Save button is never a dead button. */}
+            screen (the shape of the sibling role permissions card), so the Save button is never a dead button. */}
         {save.isError && !saveRefusal.field && <Banner tone="danger">{errorText(save.error, saveRefusal)}</Banner>}
         {!list.isError && (
           <DataTable

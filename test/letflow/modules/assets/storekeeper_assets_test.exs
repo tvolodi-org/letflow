@@ -119,15 +119,15 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     |> Letflow.Repo.update!(prefix: schema)
   end
 
-  defp off!(schema), do: set_settings!(schema, &Map.delete(&1, "role_grants"))
+  defp off!(schema), do: set_settings!(schema, &Map.delete(&1, "storekeeper_grants"))
 
   # T-4555: the overlay is per ROLE now (the owner rule of 14 Dec 2026).
-  defp grants_json(conn), do: S.json(conn)["roles"]["STOREKEEPER"]
+  defp grants_json(conn), do: Map.get(S.json(conn)["roles"] || %{}, "STOREKEEPER", [])
 
   test "G1 a tenant that installs assets now gets read and post for the storekeeper only", ctx do
     seed!(ctx.a.schema_name)
     row = Letflow.Repo.get_by!(TenantModule, [module_id: "assets"], prefix: ctx.a.schema_name)
-    assert row.settings["role_grants"] == %{"STOREKEEPER" => ["AssetsRead", "AssetsPost"]}
+    assert row.settings["storekeeper_grants"] == ["AssetsRead", "AssetsPost"]
 
     for path <- ["/balances", "/movements", "/documents"] do
       conn = call(:get, path, ctx.sk_a)
@@ -234,7 +234,7 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
 
     assert api(:put, "/tenant/role-grants", admin, %{"x" => 1}).status == 422
     row = Letflow.Repo.get_by!(TenantModule, [module_id: "assets"], prefix: ctx.a.schema_name)
-    assert row.settings["role_grants"] == %{"STOREKEEPER" => ["AssetsRead", "AssetsPost"]}
+    assert row.settings["storekeeper_grants"] == ["AssetsRead", "AssetsPost"]
   end
 
   test "G10 only a tenant administrator may read or switch the grant", ctx do
@@ -248,7 +248,7 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     end
 
     row = Letflow.Repo.get_by!(TenantModule, [module_id: "assets"], prefix: ctx.a.schema_name)
-    assert row.settings["role_grants"] == %{"STOREKEEPER" => ["AssetsRead", "AssetsPost"]}
+    assert row.settings["storekeeper_grants"] == ["AssetsRead", "AssetsPost"]
   end
 
   test "G10b assets not installed: 404", ctx do
@@ -260,10 +260,15 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
 
     admin = S.token(ctx, :a, ["TENANT_ADMIN"], sub: "admin-a")
 
-    assert api(:put, "/tenant/role-grants", admin, %{"role" => "STOREKEEPER", "permissions" => []}).status in [
-             404,
-             409
-           ]
+    # a permission of a module the tenant has not installed is refused (404)
+    assert api(:put, "/tenant/role-grants", admin, %{
+             "role" => "STOREKEEPER",
+             "permissions" => ["AssetsRead"]
+           }).status in [404, 409]
+
+    # an empty list asks for nothing, so it is never refused for a missing module
+    assert api(:put, "/tenant/role-grants", admin, %{"role" => "STOREKEEPER", "permissions" => []}).status ==
+             200
   end
 
   test "G7 INV-10 A on, B off: B's storekeeper is refused; A's admin cannot reach B", ctx do
@@ -289,7 +294,7 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     assert call(:get, "/balances", ctx.sk_b).status == 403
 
     brow = Letflow.Repo.get_by!(TenantModule, [module_id: "assets"], prefix: ctx.b.schema_name)
-    refute Map.has_key?(brow.settings, "role_grants")
+    refute Map.has_key?(brow.settings, "storekeeper_grants")
 
     # a tenant-A token for the realm of A cannot read B's overlay by any body field
     conn =
@@ -300,7 +305,7 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
 
     assert conn.status == 200
     brow = Letflow.Repo.get_by!(TenantModule, [module_id: "assets"], prefix: ctx.b.schema_name)
-    refute Map.has_key?(brow.settings, "role_grants")
+    refute Map.has_key?(brow.settings, "storekeeper_grants")
   end
 
   test "G11 /me/access (and so the sidebar) follows the grant", ctx do

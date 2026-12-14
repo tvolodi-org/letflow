@@ -188,8 +188,8 @@ nightly verdict of each browser file goes to the PM (D-275).
 
 1. The grant of an HR permission is a ROLE grant (T-4555, owner D-276 point 1: the Chief HR Officer
    list is gone); D2 reuses it with the permission `:HrOrdersSignRead` -- NOT with a second list
-   `hr_order_signers`. The atom is not on main yet; H7-2 adds it to the closed set and reads the
-   overlay at the request edge.
+   `hr_order_signers`. The atom is on main since H7-2 (T-4443, merged 14 Dec 2026); T-4555 reads it
+   from the same role overlay at the request edge (the per-user list that carried it is gone).
 2. The HR process record of H3 must carry kind, employee, state, current step and starter (D4); this page asks the H3 design to
    state it.
 3. The Labour Code articles on personnel documents and the COSO and WfMC references are UNVERIFIED (section 4); a person with access

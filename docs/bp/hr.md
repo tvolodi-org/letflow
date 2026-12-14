@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 18 process(es): 6 partial, 12 planned. Executed by: 18 direct, 0 definition.
+The area `hr` has 18 process(es): 7 partial, 11 planned. Executed by: 18 direct, 0 definition.
 
 ## The processes of the area
 
@@ -27,12 +27,12 @@ The area `hr` has 18 process(es): 6 partial, 12 planned. Executed by: 18 direct,
 | BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 | BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user whose role carries the HR permission), TENANT_ADMIN | planned | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
-| BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | planned | direct | no | no | see report |
+| BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 
 ## BP-HR-01 -- Install the HR module in a company
 
-The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex:19-28). After install nobody holds the HR permission: the Chief HR Officer list is empty (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex:151-152); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs:72-83 lists the compiled modules; web/src/modules/registry.ts:23-34). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex:19-28). After install nobody holds the HR permission: no role carries the grant yet (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex:151-152); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs:72-83 lists the compiled modules; web/src/modules/registry.ts:23-34). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -61,7 +61,7 @@ The tenant administrator installs the common HR module (id hr, needs the org mod
 
 ## BP-HR-02 -- Give a role the HR permission of the company
 
-The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the HR data (owner D-276 point 1, 14 Dec 2026, task T-4555: the HR module follows the NORMAL model, there is no parallel list of people; the Chief HR Officer list of task B2 is gone). The grant is stored per tenant in the hr module's tenant row (key role_grants) and read at the request edge from the platform's per-role overlay (lib/letflow/api/tenant_grants.ex); a missing, uninstalled or unreadable row is no grant (fail closed). HrAccess is grantable to every tenant-assignable role (Authorization.grantable/0) and to no platform role; no built-in role holds it by itself, so the tenant administrator has no HR access until he grants it to a role he holds himself. Every change writes one audit line. CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: which role carries the HR permission (upgrade-safe, never written by an upgrade). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the HR data (owner D-276 point 1, 14 Dec 2026, task T-4555: the HR module follows the NORMAL model, there is no parallel list of people; the Chief HR Officer list of task B2 is gone). The grant is stored per tenant in the hr module's tenant row (key role_grants) and read at the request edge from the platform's per-role overlay (lib/letflow/api/tenant_grants.ex); a missing, uninstalled or unreadable row is no grant (fail closed). HrAccess and HrOrdersSignRead (the director's read of the orders waiting for signature) are grantable to every tenant-assignable role (Authorization.grantable/0) and to no platform role; no built-in role holds it by itself, so the tenant administrator has no HR access until he grants it to a role he holds himself. Every change writes one audit line. CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: which role carries the HR permission (upgrade-safe, never written by an upgrade). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -69,7 +69,7 @@ The tenant administrator gives the HR permission to a ROLE, and every user who h
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `Roles and permissions (admin groups)`, call `PUT /api/v1/tenant/role-grants`, function `the per-role grant overlay (task T-4555, built)`, `the screen of the tenant administrator: the role picker, the permission boxes and the save that replaces the list of the role whole (task T-4555, built)`, `HrAccess (existing permission)`
+1. **TENANT_ADMIN**: screen `Roles and permissions (admin groups)`, call `PUT /api/v1/tenant/role-grants`, function `the per-role grant overlay (task T-4555, built)`, `the screen of the tenant administrator: the role picker, the permission boxes and the save that replaces the list of the role whole (task T-4555, built)`, `HrAccess and HrOrdersSignRead (existing permissions)`
    Result: every user who holds the role holds HrAccess in this tenant only; one audit line per change
 
 **Refusals.**
@@ -155,7 +155,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 ## BP-HR-21 -- Make, approve and print a personnel order
 
-The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -183,7 +183,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 ## BP-HR-22 -- Cancel an order by a cancelling order
 
-The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -210,7 +210,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 ## BP-HR-23 -- Read the order register
 
-The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -488,7 +488,7 @@ On the employee card tab Documents the Chief HR Officer sees the orders that nam
 
 ## BP-HR-72 -- The director reads and prints the HR orders waiting for signature
 
-The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). The three routes and the permission HrOrdersSignRead are built (task H7-2, lib/letflow/modules/hr/signature_orders.ex); the screen comes with H7-5. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -496,8 +496,8 @@ The director reads the orders in states approved and printed, one order with the
 
 **Steps.**
 
-1. **Director**: screen `nav: Orders for signature`, call `GET /api/v1/modules/hr/orders-for-signature (planned)`, `GET .../orders-for-signature/:id (planned)`, `POST .../orders-for-signature/:id/print (planned)`, function `active_for_print/3`, `print log line`
-   Result: planned: the director has read and printed; the order state is unchanged
+1. **Director**: screen `nav: Orders for signature`, call `GET /api/v1/modules/hr/orders-for-signature`, `GET /api/v1/modules/hr/orders-for-signature/:id`, `POST /api/v1/modules/hr/orders-for-signature/:id/print`, function `active_for_print/3`, `print log line`
+   Result: the director has read and printed; the order state is unchanged
 
 **Refusals.**
 
@@ -509,7 +509,7 @@ The director reads the orders in states approved and printed, one order with the
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-72-director-orders-ui.json (written by task H7-5); the Chief HR Officer sets up the data. Not walked until built.
 - security: no
 

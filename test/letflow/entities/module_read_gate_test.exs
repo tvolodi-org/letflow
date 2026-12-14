@@ -55,7 +55,7 @@ defmodule Letflow.Entities.ModuleReadGateTest do
 
     row
     |> TenantModule.settings_changeset(%{
-      settings: Map.delete(row.settings, "role_grants")
+      settings: Map.delete(row.settings, "storekeeper_grants")
     })
     |> Letflow.Repo.update!(prefix: schema)
   end

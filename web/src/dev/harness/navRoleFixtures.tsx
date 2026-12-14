@@ -20,6 +20,15 @@ const screen = (role: NavRole): HarnessScreen => {
   return { name, routes, render: ({ state }) => <Suspense fallback={null}><Shell screen={name} role={role} state={state} /></Suspense> }
 }
 
+/** T-4513: the platform operator's side bar. The access set is the platform tenant's own (the product's platform access
+ *  fixture), so the group Platform is visible and holds the platform tools - Promotion Reviews and DLQ among them. The
+ *  role's own set does not apply to this screen: the `platform` flag replaces it. */
+const platformScreen = (name: string): HarnessScreen => ({
+  name,
+  routes,
+  render: ({ state }) => <Suspense fallback={null}><Shell screen={name} role="admin" state={state} platform /></Suspense>,
+})
+
 /** T-2216: phone drawer on the page that is already shown (Instances). `nav-drawer-open` = menu opened; `nav-drawer-tapped` =
  *  the entry of the shown page tapped afterwards, the drawer closed and the page visible. Same real AppShell and route tree. */
 const drawerScreen = (name: string, drawer: 'open' | 'tapped'): HarnessScreen => ({
@@ -82,6 +91,7 @@ export const navRoleScreens: HarnessScreen[] = [
   startScreen('nav-start-error', 'leave_request', 'none', { reply: () => ({ status: 500, body: { title: 'error' } }) }),
   startScreen('nav-start-cut', 'leave_request', 'open', { reply: () => ({ status: 200, body: { ...STARTABLE_SAMPLE, truncated: true } }) }),
   ...(['admin', 'storekeeper', 'worker', 'scoped'] as const).map(screen),
+  platformScreen('nav-role-platform'),
   drawerScreen('nav-drawer-open', 'open'),
   drawerScreen('nav-drawer-tapped', 'tapped'),
   pageScreen('nav-role-storekeeper-quick-count', 'storekeeper', '/admin/stock/quick-count'),

@@ -113,7 +113,7 @@ defmodule Letflow.Plugs.Authorize do
   # depend on the caller's grant, never on the resource.
   # REQ-561: every scheduled-jobs route, because a 403 would tell a non-admin that the feature is
   # switched on and which ids exist.
-  @concealed_keys [:ScriptRulesAuditRead, :ScheduledJobsManage]
+  @concealed_keys [:ScriptRulesAuditRead, :ScheduledJobsManage, :HrOrdersSignRead]
 
   defp deny(conn, policy_key) when policy_key in @concealed_keys,
     do: conn |> Response.not_found() |> halt()

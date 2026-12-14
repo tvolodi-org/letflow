@@ -2214,19 +2214,21 @@ defmodule Letflow.Api.Authorization do
   tenant-assignable role, so the HR module follows the NORMAL model -- the tenant administrator
   gives a ROLE a permission and every user who holds that role gets the HR menu, the HR processes
   and the HR data. There is no parallel list of people (the Chief HR Officer list of T-4405 is
-  gone). AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite stay
+  gone, and so is the director's order-signers list of T-4443: the director's read of the orders
+  waiting for signature, `:HrOrdersSignRead`, is granted to a role like every other permission).
+  AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite stay
   administrator-only. This constant, not stored data, decides what can ever be granted; a stored
   atom outside it is dropped (`sanitize_overlay/1`) and a PUT of one is refused.
   """
   @spec grantable() :: %{role() => [atom()]}
   def grantable do
     %{
-      TENANT_ADMIN: [:HrAccess],
-      TENANT_AUDITOR: [:HrAccess],
-      STOREKEEPER: [:AssetsRead, :AssetsPost, :HrAccess],
-      PROCESS_DESIGNER: [:HrAccess],
-      PROCESS_OPERATOR: [:HrAccess],
-      TASK_WORKER: [:HrAccess]
+      TENANT_ADMIN: [:HrAccess, :HrOrdersSignRead],
+      TENANT_AUDITOR: [:HrAccess, :HrOrdersSignRead],
+      STOREKEEPER: [:AssetsRead, :AssetsPost, :HrAccess, :HrOrdersSignRead],
+      PROCESS_DESIGNER: [:HrAccess, :HrOrdersSignRead],
+      PROCESS_OPERATOR: [:HrAccess, :HrOrdersSignRead],
+      TASK_WORKER: [:HrAccess, :HrOrdersSignRead]
     }
   end
 
@@ -2265,6 +2267,10 @@ defmodule Letflow.Api.Authorization do
   # administrator grants it explicitly (overlay, `grantable/0`).
   defp core_role_allows?(:PLATFORM_ADMIN, :HrAccess), do: false
 
+  # H7-2 (D2): the director's read of HR orders is a module permission held through a per-user
+  # list only; no administrator's catch-all carries it.
+  defp core_role_allows?(:PLATFORM_ADMIN, :HrOrdersSignRead), do: false
+
   # Roles stage 0 S0-3, ruling 2 (docs/design/roles-stage0-security-rulings.md): the two admin-only
   # switches stay refused to a platform-tenant PLATFORM_ADMIN without TENANT_ADMIN.
   defp core_role_allows?(:PLATFORM_ADMIN, :TenantSecurityManage), do: false
@@ -2291,6 +2297,7 @@ defmodule Letflow.Api.Authorization do
 
   # T-4373 (P-1, D-276): no HR access by default; only an explicit grant (overlay) adds it.
   defp core_role_allows?(:TENANT_ADMIN, :HrAccess), do: false
+  defp core_role_allows?(:TENANT_ADMIN, :HrOrdersSignRead), do: false
 
   # REQ-447 (design req447-tenant-admin-role.md section 3.1): TENANT_ADMIN holds
   # exactly the tenant-scope permissions (except the explicit false clause above). permission_scope/1 classifies every
