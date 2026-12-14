@@ -393,7 +393,7 @@
         "code_refs": [
           "lib/letflow/routers/solution_packs.ex:196",
           "lib/letflow/routers/solution_packs.ex:200",
-          "web/src/router.tsx:181"
+          "web/src/router.tsx:182"
         ],
         "result": "a pack is exported and installed"
       },
@@ -410,7 +410,7 @@
         "code_refs": [
           "lib/letflow/routers/solution_packs.ex:213",
           "lib/letflow/routers/solution_packs.ex:217",
-          "web/src/router.tsx:182"
+          "web/src/router.tsx:183"
         ],
         "result": "the update plan is read and applied; an override conflict also needs SolutionOverridesManage"
       },
@@ -433,7 +433,7 @@
           "lib/letflow/routers/solution_packs.ex:232",
           "lib/letflow/routers/solution_packs.ex:241",
           "lib/letflow/routers/solution_packs.ex:236",
-          "web/src/router.tsx:185"
+          "web/src/router.tsx:186"
         ],
         "result": "tenant overrides are listed, created, versioned, activated and retired"
       }
@@ -587,7 +587,7 @@
         "code_refs": [
           "lib/letflow/routers/entities.ex:420",
           "lib/letflow/routers/entities.ex:433",
-          "web/src/router.tsx:196"
+          "web/src/router.tsx:197"
         ],
         "result": "records are queried and aggregated (restricted fields hidden)"
       },
@@ -600,8 +600,8 @@
         "functions": [],
         "route": [],
         "code_refs": [
-          "web/src/router.tsx:199",
-          "web/src/router.tsx:208"
+          "web/src/router.tsx:200",
+          "web/src/router.tsx:209"
         ],
         "result": "reports are built over the entity type"
       },
@@ -744,7 +744,7 @@
         "code_refs": [
           "lib/letflow/routers/entity_views.ex:41",
           "lib/letflow/routers/entity_views.ex:45",
-          "web/src/router.tsx:196"
+          "web/src/router.tsx:197"
         ],
         "result": "views are listed and opened"
       },
@@ -1400,7 +1400,7 @@
         "code_refs": [
           "lib/letflow/routers/dlq.ex:91",
           "lib/letflow/routers/dlq.ex:95",
-          "web/src/router.tsx:193"
+          "web/src/router.tsx:194"
         ],
         "result": "the queue and one entry"
       },
@@ -1459,7 +1459,7 @@
         "code_refs": [
           "lib/letflow/routers/webhooks.ex:127",
           "lib/letflow/routers/webhooks.ex:143",
-          "web/src/router.tsx:194"
+          "web/src/router.tsx:195"
         ],
         "result": "the list and the delivery log"
       },
@@ -1527,7 +1527,7 @@
           "lib/letflow/routers/integration_mappings.ex:36",
           "lib/letflow/routers/integration_mappings.ex:43",
           "lib/letflow/routers/integration_mappings.ex:55",
-          "web/src/router.tsx:170"
+          "web/src/router.tsx:171"
         ],
         "result": "a mapping is created, listed, read, changed, deleted"
       }

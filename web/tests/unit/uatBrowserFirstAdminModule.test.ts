@@ -44,6 +44,14 @@ describe('the browser scenario of the first administrator installs a module', ()
     expect(words(scenario(), 'U8')).toContain('Module lifecycle')
   })
 
+  it('T-4513: the first administrator sees the company group and no platform tool', () => {
+    const w = words(scenario(), 'U8')
+    expect(w).toContain('"expect_visible":"Company administration"')
+    expect(w).toContain('"expect_not_text":"Promotion Reviews"')
+    expect(w).toContain('"expect_not_text":"DLQ"')
+    expect(w).toContain('"expect_not_text":"Platform"')
+  })
+
   it('installs one module', () => {
     const w = words(scenario(), 'U10')
     expect(w).toContain('install-assets')

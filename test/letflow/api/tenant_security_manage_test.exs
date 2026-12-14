@@ -103,13 +103,14 @@ defmodule Letflow.Api.TenantSecurityManageTest do
               :ApprovalRoutesManage,
               :LedgerSettingsManage,
               :HrAccess,
+              :HrOrdersSignRead,
               :TimeCodesManage
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)
     end
 
     # TENANT_ADMIN holds exactly the tenant-scope permissions, except TasksWorkInScope (ruling 1)
-    for p <- Authorization.permissions() -- [:TasksWorkInScope, :HrAccess] do
+    for p <- Authorization.permissions() -- [:TasksWorkInScope, :HrAccess, :HrOrdersSignRead] do
       assert Authorization.role_allows?(:TENANT_ADMIN, p) ==
                (Authorization.permission_scope(p) == :tenant),
              inspect(p)

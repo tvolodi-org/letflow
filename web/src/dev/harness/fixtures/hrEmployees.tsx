@@ -6,7 +6,7 @@ import { useIntl } from 'react-intl'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
-import { useToast } from '@/hooks/useToast'
+import { dismissToast, getToastSnapshot, useToast } from '@/hooks/useToast'
 import HrEmployeeCardPage from '@/modules/hr/HrEmployeeCardPage'
 import HrEmployeeCreatePage from '@/modules/hr/HrEmployeeCreatePage'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
@@ -92,13 +92,29 @@ const orgUnitPagedRoute: FixtureRoute = {
 
 /** The warning of the server after a create that another card of the company has the same full name (A-31).
  *  The create page fires this toast itself when the answer of the server carries the warning; the shot tool
- *  cannot press the Save button, so the fixture fires the same toast, in the language of the screen. */
+ *  cannot press the Save button, so the fixture fires the same toast, in the language of the screen.
+ *
+ *  The toast of the shell closes itself after four seconds, while the shot tool takes its picture at a moment
+ *  of its own: the fixture keeps ONE warning on the screen (the previous one is dismissed before the next is
+ *  fired) instead of losing it before the picture. The picture is of the shell's own toast, unchanged. */
 function ServerWarningToast(): ReactElement {
   const toast = useToast()
   const intl = useIntl()
+  const message = intl.formatMessage({ id: 'hr.employees.warning.sameFullName' })
   useEffect(() => {
-    toast.warning(intl.formatMessage({ id: 'hr.employees.warning.sameFullName' }))
-  }, [intl, toast])
+    let current: string | undefined
+    const fire = () => {
+      if (current) dismissToast(current)
+      toast.warning(message)
+      current = getToastSnapshot()[0]?.id
+    }
+    fire()
+    const timer = window.setInterval(fire, 1500)
+    return () => {
+      window.clearInterval(timer)
+      if (current) dismissToast(current)
+    }
+  }, [message, toast])
   return <ToastContainer />
 }
 

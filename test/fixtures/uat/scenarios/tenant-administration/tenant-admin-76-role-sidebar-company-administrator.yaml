@@ -4,10 +4,12 @@
 # allows it; platform-only entries also need the platform company), web/src/components/layout/navMessages.ts (English entry names), web/src/router.tsx (the
 # platform pages sit behind a platform-only permission guard), web/src/components/ui/feedbackMessages.ts (English refusal text), web/src/auth/access/fixtures.ts
 # (the permissions of TENANT_ADMIN), test/fixtures/uat/actors.yaml (actor-swiftroute-alice holds TENANT_ADMIN, no PLATFORM_ADMIN), docs/roles.md.
-# Completeness (EO-002, EO-006): the thirteen core entries must all be present; "Import data" and "Module lifecycle" are conditional (an importable list type exists; the
+# Completeness (EO-002, EO-006): the eleven core entries must all be present; "Import data" and "Module lifecycle" are conditional (an importable list type exists; the
 # feature switch is on, default off); module entries appear only for modules SwiftRoute has installed and are checked against the closed list in web/src/modules/*/index.ts
 # (navItems). Which modules are installed on QA is not fixed by the roster, so a precondition has the tester record the installed modules; every entry of an installed module must be present and no entry of a module
 # that is not installed may be shown.
+# T-4513 (owner, 12 Dec 2026): Promotion Reviews and DLQ left the group Company administration - they are tools of the platform and need the platform company, so a company
+# administrator sees neither of them (they are listed in the group Platform of the platform operator, scenario platform-role-sidebar-platform-operator).
 # UAT assumption, to be confirmed by the process owner: the English names of the entries are those of navMessages.ts and the browser language is English.
 # STOREKEEPER GAP: see scenario tenant-admin-77; the roster has no storekeeper actor (BLOCKED until an account is added).
 ---
@@ -79,7 +81,7 @@ expected_outcomes:
     description: The group Company administration holds the entries the administrator may use.
     verification:
       method: gui_screen
-      detail: In the menu screen the group Company administration lists Promotion Reviews, DLQ, Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs, and Number sequences when the administrator holds the permission to manage number sequences, and Approval routes when the administrator holds the permission to manage approval routes.
+      detail: In the menu screen the group Company administration lists Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs, and Number sequences when the administrator holds the permission to manage number sequences, and Approval routes when the administrator holds the permission to manage approval routes.
       evidence: menu_screen.
     on_fail:
       severity: MAJOR
@@ -90,8 +92,8 @@ expected_outcomes:
     verification:
       method: gui_screen
       detail: >
-        Every entry in the menu screen is one of three kinds and nothing else. (a) The thirteen core entries Instances, My Tasks, Definitions, Promotion Reviews, DLQ,
-        Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs; all thirteen are present. (b) The conditional entries Number sequences (only when the administrator holds the permission to manage number sequences), Approval routes (only when the administrator holds the permission to manage approval routes), Import data (only when the
+        Every entry in the menu screen is one of three kinds and nothing else. (a) The eleven core entries Instances, My Tasks, Definitions,
+        Webhooks, Users, Groups, Tokens, Audit, Print Templates, Metrics and Solution Packs; all eleven are present. (b) The conditional entries Number sequences (only when the administrator holds the permission to manage number sequences), Approval routes (only when the administrator holds the permission to manage approval routes), Import data (only when the
         company has at least one list type it may import) and Module lifecycle (only when its feature switch is on, default off); with the switch off Module lifecycle is absent.
         (c) Module entries, only for modules installed in SwiftRoute, drawn from this closed list: Items, Lots, Codes, Locations, Location links, Legal companies, Sites, Org units, Positions, Employees, Stock documents, Balances, Movements, Counts, Asset cards, Asset documents, Asset balances, Asset movements, Exams, Question Bank, Grading and Exam builder, all listed under the group Work. Positive presence: for every module on the recorded installed list, all entries of that module are present under the group Work (module table: Catalog items = Items, Lots; Codes = Codes; Locations = Locations, Location links; Org = Legal companies, Sites, Org units, Positions, Employees; Stock = Stock documents, Balances, Movements, Counts; Assets = Asset cards, Asset documents, Asset balances, Asset movements; Exam = Exams, Question Bank, Grading, Exam builder); Import data is present when the company has an importable list type and absent otherwise; Module lifecycle is present when its switch is on. An entry named outside (a), (b) and (c),
         or a module entry of a module that is not installed, fails the outcome.
@@ -104,7 +106,7 @@ expected_outcomes:
     description: No platform entry is in the menu.
     verification:
       method: gui_screen
-      detail: In the menu screen there is no group called Platform and none of Health, Register Tenant, Tenants, Services, Platform Migrations or Event Retention is listed anywhere.
+      detail: In the menu screen there is no group called Platform and none of Health, Register Tenant, Tenants, Services, Platform Migrations, Event Retention, Promotion Reviews or DLQ is listed anywhere.
       evidence: menu_screen and menu_after_screen.
     on_fail:
       severity: BLOCKER

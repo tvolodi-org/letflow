@@ -35,6 +35,10 @@ export interface ButtonProps {
   className?: string
   /** Id of the element that explains the button (for example why it is disabled). */
   'aria-describedby'?: string
+  /** State of a control that opens and closes a part of the screen (a section). */
+  'aria-expanded'?: boolean
+  /** Id of the part of the screen the button opens and closes. */
+  'aria-controls'?: string
 }
 
 /** Intentionally empty. Without any mouse handler on the button, user-event's click in
@@ -81,6 +85,8 @@ export function Button(props: ButtonProps): React.ReactElement {
       aria-busy={loading || undefined}
       aria-label={iconOnly ? label : undefined}
       aria-describedby={props['aria-describedby']}
+      aria-expanded={props['aria-expanded']}
+      aria-controls={props['aria-controls']}
       onMouseEnter={noop}
     >
       {loading && <span data-testid="ds-button-spinner" aria-hidden="true" />}

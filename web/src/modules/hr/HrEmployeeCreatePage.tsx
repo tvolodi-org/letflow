@@ -117,6 +117,15 @@ function HrEmployeeCreateInner() {
             </h3>
           </div>
           <div className="lf-card__body">
+            {/* The read of the units and of the positions stopped at its bound: the screen says that the lists
+                are a part of the company (owner checklist 15: a limit is shown, not hidden). The notice stands
+                ABOVE the form, next to the pickers it is about: under a long form it would lie below the fold
+                and the officer would not read it. */}
+            {(org.unitsTruncated || org.positionsTruncated) && (
+              <p className="lf-hint" data-testid="hr-employee-create-org-limited">
+                {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+              </p>
+            )}
             <HrEmployeeForm
               values={values}
               onChange={change}
@@ -128,13 +137,6 @@ function HrEmployeeCreateInner() {
               fieldError={fieldError}
               disabled={create.isPending}
             />
-            {/* The read of the units and of the positions stopped at its bound: the screen says that the lists
-                are a part of the company (owner checklist 15: a limit is shown, not hidden). */}
-            {(org.unitsTruncated || org.positionsTruncated) && (
-              <p className="lf-hint" data-testid="hr-employee-create-org-limited">
-                {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
-              </p>
-            )}
             {blockers.length > 0 && (
               <p className="lf-hint" id="hr-employee-create-blockers" data-testid="hr-employee-create-blockers">
                 {blockers.join(' ')}

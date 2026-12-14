@@ -48,7 +48,9 @@ interface GuardedRoute {
 
 // Each entry: the permission and platformOnly flag that its nav entry (AppShell NAV_ITEMS) uses.
 // /admin/onboarding and /admin/tenants/:slug/edit render the same platform pages as their nav
-// targets, so they carry the same guard.
+// targets, so they carry the same guard. T-4513: the promotion-review list and the failed-message
+// queue joined the platform group (the owner's ruling of 12 Dec 2026), so their pages are platform
+// pages too and are listed here.
 const GUARDED_ROUTES: GuardedRoute[] = [
   { path: 'admin/tenants', url: '/admin/tenants', permission: P.TenantsManage },
   { path: 'admin/onboarding/new', url: '/admin/onboarding/new', permission: P.TenantsManage },
@@ -60,6 +62,8 @@ const GUARDED_ROUTES: GuardedRoute[] = [
   { path: 'admin/module-rollouts', url: '/admin/module-rollouts', permission: P.ModuleRolloutsManage },
   { path: 'admin/problem-reports', url: '/admin/problem-reports', permission: P.ProblemReportsManage },
   { path: 'admin/services', url: '/admin/services', permission: P.PlatformServicesManage },
+  { path: 'promotions', url: '/promotions', permission: P.PromotionsRead },
+  { path: 'dlq', url: '/dlq', permission: P.DlqOperate },
 ]
 
 function rootChildren() {
@@ -105,6 +109,12 @@ afterEach(() => {
 describe('GH 2238 slice 2a — platform route guards', () => {
   it.each(GUARDED_ROUTES)('$path: non-platform tenant admin gets PermissionDenied and no request', (route) => {
     renderRoute(route, 'tenantAdmin')
+    expect(screen.getByText(/do not have access to this area/)).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it.each(GUARDED_ROUTES)('$path: a caller without the permission gets PermissionDenied and no request', (route) => {
+    renderRoute(route, 'storekeeper')
     expect(screen.getByText(/do not have access to this area/)).toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
