@@ -415,6 +415,29 @@ defmodule Letflow.Modules.Hr.HiringTest do
     assert hr_call(b, :post, "/orders/#{id}/approve", ob).status == 404
   end
 
+  test "H-9: a hiring draft can be edited; a copied key is still refused", ctx do
+    %{a: a, o: o, cand: cand} = ctx
+    pos = Ecto.UUID.generate()
+    k = contract!(a.schema_name, cand, "approved", pos)
+    order = create_hiring!(a, o, cand, k)
+    path = "/orders/" <> order["record_id"]
+
+    conn = hr_call(a, :patch, path, o, %{"basis" => "Edited basis"})
+    assert conn.status == 200, conn.resp_body
+    edited = body_of(conn)
+    assert edited["basis"] == "Edited basis"
+    assert edited["body"]["position_id"] == pos
+    assert edited["body"]["contract_id"] == k
+
+    k2 = contract!(a.schema_name, cand, "approved", Ecto.UUID.generate())
+    conn = hr_call(a, :patch, path, o, %{"body" => %{"contract_id" => k2}})
+    assert conn.status == 200, conn.resp_body
+    assert body_of(conn)["body"]["contract_id"] == k2
+
+    conn = hr_call(a, :patch, path, o, %{"body" => %{"contract_id" => k, "salary" => 1}})
+    assert conn.status == 422
+  end
+
   test "H-8: without HrAccess the hiring routes answer 403", ctx do
     %{a: a, other: other, cand: cand} = ctx
     k = contract!(a.schema_name, cand, "approved", Ecto.UUID.generate())

@@ -71,7 +71,7 @@ defmodule Letflow.Modules.Hr.Orders do
          {:ok, order} <- get(prefix, id),
          :ok <- check_keys(attrs, update_keys(order)),
          :ok <- check_draft(order),
-         fv = order |> Map.drop(["record_id", "entity_type"]) |> Map.merge(attrs),
+         fv = order |> Map.drop(["record_id", "entity_type"]) |> unexpand() |> Map.merge(attrs),
          :ok <- validate(prefix, fv),
          {:ok, fv} <- expand(prefix, fv) do
       write(:update, prefix, order["record_id"], fv, opts)
@@ -461,6 +461,13 @@ defmodule Letflow.Modules.Hr.Orders do
   # The hiring kind copies position, unit, start date, salary and probation from its contract.
   defp expand(prefix, %{"kind" => "hiring"} = fv), do: Hr.Hiring.expand(prefix, fv)
   defp expand(_prefix, fv), do: {:ok, fv}
+
+  # The stored body of a hiring draft is already expanded; an edit starts from `contract_id` only
+  # and is expanded again (a body the caller sends replaces it whole and is validated as sent).
+  defp unexpand(%{"kind" => "hiring", "body" => %{"contract_id" => cid}} = fv),
+    do: Map.put(fv, "body", %{"contract_id" => cid})
+
+  defp unexpand(fv), do: fv
 
   defp check_draft(%{"state" => "draft"}), do: :ok
   defp check_draft(_), do: {:error, :order_not_draft}
