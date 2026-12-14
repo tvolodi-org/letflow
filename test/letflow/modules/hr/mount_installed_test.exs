@@ -1,8 +1,16 @@
 defmodule Letflow.Modules.Hr.MountInstalledTest do
   @moduledoc """
   T-4554 (owner SR-14, step 4): a tenant that installed `org` and `hr` through the install
-  route reaches an hr write route through the FULL pipeline and the module mount: the answer
+  route reaches an hr route through the FULL pipeline and the module mount: the answer
   is not the mount's INV-5 404.
+
+  T-4555 (owner D-276 point 1, 14 Dec 2026): the probe route of the original test was the HR
+  officers route (`PUT /api/v1/modules/hr/officers`), which is GONE with the per-user list it
+  belonged to. The probe is the employees route of the module now, and the caller holds
+  `:HrAccess` through a ROLE (the normal model): the tenant administrator holds no HR
+  permission until the tenant grants it to a role, so the test proves both halves -- without
+  the grant the mount answers 403 (the module IS mounted, only the permission is missing) and
+  with the grant it answers the route's own answer.
   """
 
   use Letflow.DataCase, async: false
@@ -11,6 +19,7 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
   import Plug.Conn
   import Plug.Test
 
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -23,7 +32,7 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
 
   @install_opts Letflow.Routers.TenantModules.init([])
 
-  test "hr installed through the route: PUT /officers through the mount is not 404" do
+  test "hr installed through the route: an hr route through the mount is not 404" do
     t = TenantFixture.provisioned_tenant!(slug_prefix: "t4554hr")
 
     on_exit(fn ->
@@ -59,14 +68,25 @@ defmodule Letflow.Modules.Hr.MountInstalledTest do
       slug: Repo.get!(Letflow.Identity.Tenant, t.tenant_id).slug
     }
 
-    body = %{
-      "officers" => [user.id],
-      "reason" => "t4554",
-      "idempotency_key" => "k-" <> Ecto.UUID.generate()
-    }
+    # The tenant administrator holds no HR permission until the tenant grants it to a role
+    # (owner D-276 point 1). Without the grant the module IS mounted and the edge answers 403,
+    # never the mount's INV-5 404.
+    without = M.call(:get, "/api/v1/modules/hr", "/employees", admin, %{}, "t-4554")
+    assert without.status == 403, "expected 403, got #{without.status}: #{without.resp_body}"
 
-    conn = M.call(:put, "/api/v1/modules/hr", "/officers", admin, body, "t-4554")
-    assert conn.status == 200, "expected 200, got #{conn.status}: #{conn.resp_body}"
+    {:ok, _} =
+      TenantGrants.put_role(t.schema_name, :TENANT_ADMIN, ["HrAccess"], %{user_id: user.id})
+
+    listed = M.call(:get, "/api/v1/modules/hr", "/employees", admin, %{}, "t-4554")
+
+    assert listed.status == 200, "expected 200, got #{listed.status}: #{listed.resp_body}"
+    assert M.json(listed)["items"] == []
+
+    # A write route of the same mount answers its own refusal (the card wants its fields), not
+    # the mount's 404 and not the permission's 403.
+    created = M.call(:post, "/api/v1/modules/hr", "/employees", admin, %{}, "t-4554")
+
+    assert created.status == 422, "expected 422, got #{created.status}: #{created.resp_body}"
   end
 
   defp install(tenant_id, module_id) do
