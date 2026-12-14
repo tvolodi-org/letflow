@@ -204,13 +204,11 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       onError: (e) => toast.error(taskErrorText(e, kind, m)),
     })
   const doComplete = () =>
-    complete.mutate(
-      { id: taskId, body: { output_variables: formValues } },
-      {
-        onSuccess: () => toast.success(m.done[kind] ?? m.done['other']),
-        onError: (e) => { if (!tenantDataRefusal(e, m)) toast.error(taskErrorText(e, kind, m)) },
-      },
-    )
+    // T-4523: the success toast is raised by `onCompleted`, which the hook calls before it awaits the re-read of the
+    // instance (the answer of mutate() / mutateAsync() resolves only after that re-read, seconds late on a busy QA).
+    complete
+      .mutateAsync({ id: taskId, body: { output_variables: formValues }, onCompleted: () => toast.success(m.done[kind] ?? m.done['other']) })
+      .catch((e: unknown) => { if (!tenantDataRefusal(e, m)) toast.error(taskErrorText(e, kind, m)) })
 
   // T-3303: the Cancel action on the first task of an instance the caller started. The instance
   // itself is cancelled (the existing `POST /instances/:id/cancel`), so the task ends with it; the
@@ -312,7 +310,7 @@ export function TaskDetail({ taskId, onClose, m, locale, userId }: {
       </dl>
 
       {Object.keys(properties).length > 0 && (
-        <div className="lf-form__section">
+        <div className="lf-form__section lf-taskvalues">
           <h3 className="lf-form__title">{m.taskForm}</h3>
           {completed ? (
             <dl className="lf-dl" data-testid="task-form-submitted">
