@@ -161,6 +161,7 @@ import { startFormScreens } from './fixtures/startForm'
 import { taskStarterCancelScreens } from './fixtures/taskStarterCancel'
 import { taskTenantDataHintsScreens } from './fixtures/taskTenantDataHints'
 import { hrScreens } from './fixtures/hr'
+import { hrOrdersScreens } from './fixtures/hrOrders'
 import { timeCodesScreens } from './fixtures/timeCodes'
 import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
@@ -524,6 +525,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...lowStockScreens,
     ...hrScreens,
     ...timeCodesScreens,
+    ...hrOrdersScreens,
     ...tenantsPageScreens,
     ...moduleInstallScreens,
     ...tenantsFirstAdminScreens,
