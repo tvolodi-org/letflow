@@ -87,12 +87,12 @@
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
           "web/src/modules/hr/index.ts:13",
-          "lib/letflow/modules/hr/router.ex:103",
-          "lib/letflow/modules/hr/router.ex:107",
+          "lib/letflow/modules/hr/router.ex:108",
+          "lib/letflow/modules/hr/router.ex:112",
           "lib/letflow/api/tenant_grants.ex:60",
-          "web/src/modules/hr/hrRoutes.tsx:21",
-          "web/src/modules/hr/hrRoutes.tsx:24",
-          "web/src/modules/hr/hrRoutes.tsx:26",
+          "web/src/modules/hr/hrRoutes.tsx:20",
+          "web/src/modules/hr/hrRoutes.tsx:22",
+          "web/src/modules/hr/hrRoutes.tsx:25",
           "web/src/modules/hr/index.ts:18"
         ],
         "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
@@ -150,9 +150,9 @@
         ],
         "code_refs": [
           "lib/letflow/modules/org/org.ex:343",
-          "lib/letflow/modules/hr/cards.ex:125",
-          "lib/letflow/modules/hr/router.ex:123",
-          "lib/letflow/modules/hr/router.ex:132"
+          "lib/letflow/modules/hr/cards.ex:128",
+          "lib/letflow/modules/hr/router.ex:128",
+          "lib/letflow/modules/hr/router.ex:137"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -173,11 +173,11 @@
         "code_refs": [
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:433",
-          "lib/letflow/modules/hr/cards.ex:169",
-          "lib/letflow/modules/hr/cards.ex:211",
-          "lib/letflow/modules/hr/router.ex:145",
-          "lib/letflow/modules/hr/router.ex:155",
-          "lib/letflow/modules/hr/router.ex:168"
+          "lib/letflow/modules/hr/cards.ex:172",
+          "lib/letflow/modules/hr/cards.ex:214",
+          "lib/letflow/modules/hr/router.ex:150",
+          "lib/letflow/modules/hr/router.ex:160",
+          "lib/letflow/modules/hr/router.ex:173"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -238,8 +238,8 @@
           "lib/letflow/modules/hr/signers.ex:87",
           "lib/letflow/modules/hr/signers.ex:105",
           "lib/letflow/modules/hr/signers.ex:159",
-          "lib/letflow/modules/hr/router.ex:196",
-          "lib/letflow/modules/hr/router.ex:205"
+          "lib/letflow/modules/hr/router.ex:201",
+          "lib/letflow/modules/hr/router.ex:210"
         ],
         "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)"
       }
@@ -301,13 +301,13 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:228",
-          "lib/letflow/modules/hr/router.ex:258",
-          "lib/letflow/modules/hr/router.ex:265",
-          "lib/letflow/modules/hr/router.ex:289",
-          "lib/letflow/modules/hr/router.ex:385",
-          "lib/letflow/modules/hr/router.ex:402",
-          "lib/letflow/modules/hr/router.ex:238",
+          "lib/letflow/modules/hr/router.ex:233",
+          "lib/letflow/modules/hr/router.ex:263",
+          "lib/letflow/modules/hr/router.ex:270",
+          "lib/letflow/modules/hr/router.ex:294",
+          "lib/letflow/modules/hr/router.ex:317",
+          "lib/letflow/modules/hr/router.ex:334",
+          "lib/letflow/modules/hr/router.ex:243",
           "lib/letflow/modules/hr/orders.ex:55",
           "lib/letflow/modules/hr/orders.ex:100",
           "lib/letflow/modules/hr/orders.ex:136",
@@ -370,10 +370,10 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:296",
+          "lib/letflow/modules/hr/router.ex:301",
           "lib/letflow/modules/hr/orders.ex:186",
           "lib/letflow/modules/hr/orders.ex:215",
-          "lib/letflow/modules/hr/router.ex:289"
+          "lib/letflow/modules/hr/router.ex:294"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk"
       }
@@ -427,8 +427,8 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:218",
-          "lib/letflow/modules/hr/router.ex:251",
+          "lib/letflow/modules/hr/router.ex:223",
+          "lib/letflow/modules/hr/router.ex:256",
           "lib/letflow/modules/hr/orders.ex:349",
           "lib/letflow/modules/hr/orders.ex:340",
           "web/src/modules/hr/hrRoutes.tsx:33",
@@ -602,7 +602,7 @@
     "id": "BP-HR-31",
     "area": "hr",
     "title": "Hire an employee in five steps",
-    "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and \"not needed\" routes, and the completion of step 3 when the hiring order is approved. PLANNED: the screens, the application and contract forms and their routes, the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -619,19 +619,40 @@
           "Hirings list /hr/hirings (start of hr_hiring)",
           "hiring process view",
           "application form",
-          "hiring order (H2 order form)"
+          "hiring order (H2 order form)",
+          "hr_hiring/application",
+          "hr_hiring/contract",
+          "hr_hiring/hiring_order",
+          "hr_hiring/deductions",
+          "hr_hiring/personal_sheet"
         ],
         "functions": [
-          "create candidate, same-name check",
-          "Л/С number allocate at approval",
-          "assignment posting",
-          "next step offered"
+          "start of hr_hiring, list and read (built)",
+          "step completion with the evidence of the step, \"not needed\" with a reason, next step offered (built)",
+          "step 3 completed by the approval of the hiring order (built)",
+          "create candidate, same-name check (built, BP-HR-03)",
+          "Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)"
         ],
         "route": [
-          "planned"
+          "GET /api/v1/modules/hr/hirings",
+          "POST /api/v1/modules/hr/hirings",
+          "GET /api/v1/modules/hr/hirings/:id",
+          "POST /api/v1/modules/hr/hirings/:id/steps/:step/complete",
+          "POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed"
         ],
-        "code_refs": [],
-        "result": "planned: employee working, one contract row, one assignment row, one Л/С order"
+        "code_refs": [
+          "lib/letflow/modules/hr/hiring_process.ex:60",
+          "lib/letflow/modules/hr/hiring_process.ex:97",
+          "lib/letflow/modules/hr/hiring_process.ex:103",
+          "lib/letflow/modules/hr/hiring_process.ex:136",
+          "lib/letflow/modules/hr/router.ex:466",
+          "lib/letflow/modules/hr/router.ex:471",
+          "lib/letflow/modules/hr/router.ex:478",
+          "lib/letflow/modules/hr/router.ex:485",
+          "lib/letflow/modules/hr/router.ex:489",
+          "priv/modules/hr/generate_pack.exs:202"
+        ],
+        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; planned: the screens"
       }
     ],
     "inputs": [
@@ -649,12 +670,14 @@
     ],
     "refusals": [
       "marking step 3 not needed is refused with a readable sentence",
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
+      "the generic task routes (claim, assign, reassign, complete) answer 404 for a hiring step and POST /instances answers 404 for hr_hiring, for a tenant administrator too: only the HR routes start and move a hiring"
     ],
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial",
+    "executed_by": "definition:hr_hiring"
   },
   {
     "id": "BP-HR-32",
@@ -687,7 +710,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/contract_rules.ex:34",
-          "lib/letflow/modules/hr/hr.ex:151",
+          "lib/letflow/modules/hr/hr.ex:156",
           "priv/modules/hr/entity_definitions/hr_contract.json:1",
           "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
         ],
@@ -716,7 +739,7 @@
     "id": "BP-HR-33",
     "area": "hr",
     "title": "Record the tax-deduction ticks and the probation result on the card",
-    "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is still PLANNED (H3 build task B3): a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is built (H3 build task B3, T-4436): the card carries probation_end_date (copied from the approved hiring order) and POST /api/v1/modules/hr/employees/:id/probation-passed records the date and who, once, only on a working card with a probation. The screens are planned. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -737,18 +760,20 @@
           "Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)",
           "the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values",
           "change log: the version event of the write (the record's own history)",
-          "probation passed mark (planned: H3 build task B3)"
+          "Letflow.Modules.Hr.Cards.mark_probation_passed/3 and the audit line hr_employee_card.probation_passed (built, H3 build task B3)"
         ],
         "route": [
           "PUT /api/v1/modules/hr/employees/:id/deductions",
-          "planned (the probation mark, H3 build task B3)"
+          "POST /api/v1/modules/hr/employees/:id/probation-passed"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/cards.ex:248",
+          "lib/letflow/modules/hr/cards.ex:307",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
-          "lib/letflow/modules/hr/router.ex:179"
+          "lib/letflow/modules/hr/router.ex:192",
+          "lib/letflow/modules/hr/cards.ex:233",
+          "lib/letflow/modules/hr/router.ex:493"
         ],
-        "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; planned (B3): the probation mark in the change log"
+        "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log"
       }
     ],
     "inputs": [
@@ -757,18 +782,19 @@
     ],
     "outputs": [
       "the ticked card",
-      "the mark (planned)"
+      "the probation passed mark"
     ],
     "refusals": [
       "a caller without HrAccess gets 403 on the route and the same 404 as for an unknown id; nothing changes",
       "a tick that is not true or false, a date that is not an ISO date and a date in the future are refused 422; nothing is written",
       "a key that is neither a tick nor the date of the statement is refused 422",
-      "a dismissed card is read-only: refused 422, nothing is written"
+      "a dismissed card is read-only: refused 422, nothing is written",
+      "the mark on a card that is not working, has no probation or already carries the mark is refused 422; nothing is written"
     ],
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-33-card-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-34",
@@ -899,7 +925,7 @@
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:275",
+          "lib/letflow/modules/hr/router.ex:280",
           "lib/letflow/modules/hr/orders.ex:383",
           "lib/letflow/modules/hr/settings.ex:27"
         ],
@@ -954,9 +980,9 @@
           "POST /api/v1/modules/hr/orders-for-signature/:id/print"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:412",
-          "lib/letflow/modules/hr/router.ex:417",
-          "lib/letflow/modules/hr/router.ex:427",
+          "lib/letflow/modules/hr/router.ex:351",
+          "lib/letflow/modules/hr/router.ex:356",
+          "lib/letflow/modules/hr/router.ex:403",
           "lib/letflow/modules/hr/signature_orders.ex:45",
           "lib/letflow/modules/hr/signature_orders.ex:97"
         ],
