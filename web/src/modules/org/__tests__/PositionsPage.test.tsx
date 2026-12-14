@@ -5,6 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeServer, problem, queryBodies, rec, renderOrg, withEmployeesAtom, writeCalls } from './orgTestKit'
 import { orgMessages } from '../orgMessages'
+import { uiMessages } from '@/components/ui/uiMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -128,7 +129,9 @@ describe('E1 E3 refusals', () => {
     err = problem(404, {})
     const before = queryBodies(clientMock, 'org_position').length
     fireEvent.click(screen.getByTestId('org-save'))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(orgMessages.en['org.error.notFound']))
+    // T-4553: a create has no record to be gone, so its 404 is the module route
+    const notInstalled = uiMessages.en.moduleNotInstalled.replace('{module}', 'org')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(notInstalled))
     await waitFor(() => expect(queryBodies(clientMock, 'org_position').length).toBeGreaterThan(before))
   })
 })
