@@ -140,7 +140,10 @@ describe('W1 list and state pills', () => {
     expect(within(list).getAllByRole('row')).toHaveLength(OFFICIAL_TEMPLATE_FORMS.length + 1)
     expect(within(list).getByText('Draft v4')).toBeInTheDocument()
     expect(within(list).getByText('Own template kk v2')).toBeInTheDocument()
-    expect(within(list).getAllByText('Standard')).toHaveLength(OFFICIAL_TEMPLATE_FORMS.length - 2)
+    // The forms that carry an active or a draft row in the fixture are the ones that are not Standard;
+    // the count is derived from the fixture, so a form added to the registry does not move the pin.
+    const ownTemplateForms = new Set(rows.filter((r) => r.status === 'active' || r.status === 'draft').map((r) => r.form)).size
+    expect(within(list).getAllByText('Standard')).toHaveLength(OFFICIAL_TEMPLATE_FORMS.length - ownTemplateForms)
     expect(screen.getByTestId('official-forms-notice')).toHaveTextContent(/Word prints use the active template of your company/)
     expect(screen.getByTestId('detail-header')).toHaveTextContent('DA-1')
   })
