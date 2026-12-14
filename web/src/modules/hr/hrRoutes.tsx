@@ -7,14 +7,13 @@ import type { RouteObject } from 'react-router-dom'
 import { useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import HrOfficersPage from './HrOfficersPage'
-import HrOrderPage from './HrOrderPage'
 import HrOrdersPage from './HrOrdersPage'
 import { HR_ACCESS, HR_OFFICERS_MANAGE } from './hrPermissions'
 
-/** The order of the route: its id is the record id of the order. */
+/** The order of the route: its id is the record id of the order. The register opens it in its detail pane. */
 function HrOrderRoute(): ReactElement {
   const { id } = useParams()
-  return <HrOrderPage orderId={id} />
+  return <HrOrdersPage orderId={id} />
 }
 
 export const hrRouteObjects: RouteObject[] = [
@@ -41,7 +40,7 @@ export const hrRouteObjects: RouteObject[] = [
         path: 'orders/new',
         element: (
           <RequirePermission permission={HR_ACCESS}>
-            <HrOrderPage />
+            <HrOrdersPage newOrder />
           </RequirePermission>
         ),
       },

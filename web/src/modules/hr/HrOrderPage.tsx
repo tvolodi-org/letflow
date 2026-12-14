@@ -1,6 +1,7 @@
 /** HrOrderPage — one order (HR slice H2, build row W1; design `docs/bp/hr/h2-order-engine.md` 5 and 6,
- *  BP-HR-21 and BP-HR-22). The same screen is the draft form of a new order and the screen of a saved
- *  one: the route without an id is "new order", the route with an id is that order.
+ *  BP-HR-21 and BP-HR-22). The same component is the draft form of a new order and the record of a saved
+ *  one: the order register opens it in its detail pane (the rule 2a of the design system: one record is
+ *  read and written in the pane of the list, never on a page of its own).
  *
  *  A draft can be changed and deleted; "Execute and approve" gives it the number of its series and
  *  moves it to `approved`; an approved, printed or closed order is cancelled by another order (the
@@ -16,15 +17,15 @@ import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
+import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { useToast } from '@/hooks/useToast'
 import { dayIsoInZone } from '@/i18n/format'
 import { hrApi, type HrOrder } from './hr.api'
-import { HrIntlProvider } from './hrMessages'
 
 /** The states of an order (design 5.1) and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -73,7 +74,7 @@ function refusalId(err: unknown): string {
   return 'hr.order.refusal.failed'
 }
 
-function HrOrderInner({ orderId }: { orderId?: string }) {
+export default function HrOrderPage({ orderId }: { orderId?: string }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const keys = useTenantScopedQueryKeys()
@@ -220,15 +221,22 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
 
   return (
     <>
-      <PageHeader
-        eyebrow={t('hr.eyebrow')}
+      <DetailHeader
         title={t('hr.order.title')}
-        lede={t('hr.order.lede')}
+        path={loaded ? t(`hr.orders.series.${loaded.series}`) : undefined}
+        status={
+          loaded ? (
+            <StatusPill tone={TONES[loaded.state] ?? 'neutral'} data-testid="hr-order-state">
+              {t(`hr.orders.state.${loaded.state}`)}
+            </StatusPill>
+          ) : undefined
+        }
         actions={
           <>
             {isDraft && !isNew && (
               <Button
-                variant="secondary"
+                variant="ghost"
+                size="sm"
                 onClick={() => remove.mutate()}
                 loading={remove.isPending}
                 data-testid="hr-order-delete"
@@ -238,7 +246,8 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
             )}
             {isDraft && (
               <Button
-                variant="primary"
+                variant="secondary"
+                size="sm"
                 onClick={saveOrder}
                 loading={save.isPending}
                 data-testid="hr-order-save"
@@ -260,10 +269,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
           <div className="lf-card__body lf-form">
             {loaded && (
               <p className="lf-hint">
-                <span data-testid="hr-order-kind">{t(`hr.orders.kind.${loaded.kind}`)}</span> ·{' '}
-                <StatusPill tone={TONES[loaded.state] ?? 'neutral'} data-testid="hr-order-state">
-                  {t(`hr.orders.state.${loaded.state}`)}
-                </StatusPill>
+                <span data-testid="hr-order-kind">{t(`hr.orders.kind.${loaded.kind}`)}</span>
                 {loaded.number && (
                   <>
                     {' · '}
@@ -335,10 +341,9 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
             </Field>
 
             {!isCancellation && (
-              <fieldset className="lf-form">
-                <legend>{t('hr.orders.column.employees')}</legend>
+              <FormSection title={t('hr.orders.column.employees')}>
                 {lines.map((line, index) => (
-                  <div className="lf-form__row" key={index}>
+                  <FormRow key={index}>
                     <Field label={t('hr.order.field.card')} width="m">
                       <input
                         name={`hr-order-employee-${index}`}
@@ -371,7 +376,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                       <span aria-hidden="true">{t('hr.order.removeLine')}</span>
                       <span className="sr-only">{t('hr.order.removeLineOf', { n: index + 1 })}</span>
                     </Button>
-                  </div>
+                  </FormRow>
                 ))}
                 <div className="lf-btn-row">
                   <Button
@@ -386,7 +391,7 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
                     {t('hr.order.addLine')}
                   </Button>
                 </div>
-              </fieldset>
+              </FormSection>
             )}
 
             {isDraft && !isNew && (
@@ -419,45 +424,38 @@ function HrOrderInner({ orderId }: { orderId?: string }) {
             )}
 
             {cancelling && (
-              <fieldset className="lf-form" id="hr-order-cancel-section">
-                <legend>{t('hr.order.cancelSection')}</legend>
-                <Field label={t('hr.order.field.reason')} width="m">
-                  <input
-                    id="hr-order-cancel-reason"
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                  />
-                </Field>
-                <Field label={t('hr.order.field.basis')} width="m">
-                  <input
-                    id="hr-order-cancel-basis"
-                    value={cancelBasis}
-                    onChange={(e) => setCancelBasis(e.target.value)}
-                  />
-                </Field>
-                <div className="lf-btn-row">
-                  <Button
-                    variant="primary"
-                    onClick={() => cancel.mutate()}
-                    loading={cancel.isPending}
-                    data-testid="hr-order-cancel-save"
-                  >
-                    {t('hr.order.confirmCancel')}
-                  </Button>
-                </div>
-              </fieldset>
+              <div id="hr-order-cancel-section">
+                <FormSection title={t('hr.order.cancelSection')}>
+                  <Field label={t('hr.order.field.reason')} width="m">
+                    <input
+                      id="hr-order-cancel-reason"
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value)}
+                    />
+                  </Field>
+                  <Field label={t('hr.order.field.basis')} width="m">
+                    <input
+                      id="hr-order-cancel-basis"
+                      value={cancelBasis}
+                      onChange={(e) => setCancelBasis(e.target.value)}
+                    />
+                  </Field>
+                  <div className="lf-btn-row">
+                    <Button
+                      variant="primary"
+                      onClick={() => cancel.mutate()}
+                      loading={cancel.isPending}
+                      data-testid="hr-order-cancel-save"
+                    >
+                      {t('hr.order.confirmCancel')}
+                    </Button>
+                  </div>
+                </FormSection>
+              </div>
             )}
           </div>
         </section>
       </QueryStateBoundary>
     </>
-  )
-}
-
-export default function HrOrderPage({ orderId }: { orderId?: string }) {
-  return (
-    <HrIntlProvider>
-      <HrOrderInner orderId={orderId} />
-    </HrIntlProvider>
   )
 }

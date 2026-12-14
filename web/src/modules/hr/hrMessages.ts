@@ -39,6 +39,7 @@ const en: Record<string, string> = {
   // H2 row W1 (BP-HR-21 to BP-HR-23): the order register and the order screen.
   'hr.orders.title': 'Orders',
   'hr.orders.lede': 'The orders of this company by series: the number, the date, the kind, the employees and the state.',
+  'hr.orders.listPane': 'Orders',
   'hr.orders.new': 'New order',
   'hr.orders.column.number': 'Number',
   'hr.orders.column.date': 'Date',
@@ -131,6 +132,7 @@ const ru: Record<string, string> = {
   'hr.officers.refusal.failed': 'Не удалось сохранить список. Ничего не изменено.',
   'hr.orders.title': 'Приказы',
   'hr.orders.lede': 'Приказы компании по сериям: номер, дата, вид, сотрудники и состояние.',
+  'hr.orders.listPane': 'Приказы',
   'hr.orders.new': 'Новый приказ',
   'hr.orders.column.number': 'Номер',
   'hr.orders.column.date': 'Дата',
@@ -223,6 +225,7 @@ const kk: Record<string, string> = {
   'hr.officers.refusal.failed': 'Тізімді сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
   'hr.orders.title': 'Бұйрықтар',
   'hr.orders.lede': 'Компанияның бұйрықтары серия бойынша: нөмір, күні, түрі, қызметкерлері және күйі.',
+  'hr.orders.listPane': 'Бұйрықтар',
   'hr.orders.new': 'Жаңа бұйрық',
   'hr.orders.column.number': 'Нөмір',
   'hr.orders.column.date': 'Күні',

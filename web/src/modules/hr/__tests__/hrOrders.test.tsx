@@ -136,6 +136,26 @@ describe('W1 the order register', () => {
     renderPage('/admin/hr/orders')
     expect(await screen.findByText('No order yet')).toBeInTheDocument()
   })
+
+  it('opens the order of a row in the detail pane of the one shell', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    // the register is the shell of the design system: the list on the left, the record on the right
+    expect(screen.getByTestId('registry')).toBeInTheDocument()
+    fireEvent.click(screen.getAllByTestId('datatable-row')[0]!)
+    // the order opens in the pane of the register, never on a page of its own
+    const record = await screen.findByTestId('hr-order-kind')
+    expect(screen.getByTestId('registry-details')).toContainElement(record)
+  })
+
+  it('opens the new draft in the detail pane of the register', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    fireEvent.click(screen.getByTestId('hr-orders-new'))
+    expect(await screen.findByLabelText('Basis')).toBeInTheDocument()
+  })
 })
 
 describe('W1 the order screen', () => {
@@ -270,6 +290,9 @@ describe('W1 the order screen', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle).toHaveAttribute('aria-controls', 'hr-order-cancel-section')
     expect(document.getElementById('hr-order-cancel-section')).toBeTruthy()
+    // the titled group of the design system, not a hand-rolled fieldset with a legend of the browser
+    expect(document.querySelectorAll('.lf-form__section .lf-form__title').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('fieldset.lf-form')).toHaveLength(0)
   })
 
   it('writes the number of the order in the mono style of the design system', async () => {

@@ -9,7 +9,6 @@ import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
-import HrOrderPage from '@/modules/hr/HrOrderPage'
 import HrOrdersPage from '@/modules/hr/HrOrdersPage'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -137,12 +136,12 @@ export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-order-draft',
     routes: [listRoute(ORDERS), orderRoute, settingsRoute],
-    render: () => page(<HrOrderPage orderId="o-2" />),
+    render: () => page(<HrOrdersPage orderId="o-2" />),
   },
   {
     name: 'hr-order-approved',
     routes: [listRoute(ORDERS), orderRoute, settingsRoute],
-    render: () => page(<HrOrderPage orderId="o-1" />),
+    render: () => page(<HrOrdersPage orderId="o-1" />),
   },
   {
     name: 'hr-order-cancelling',
@@ -150,7 +149,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
     render: () =>
       page(
         <ClickTestIds ids={['hr-order-cancel']}>
-          <HrOrderPage orderId="o-1" />
+          <HrOrdersPage orderId="o-1" />
         </ClickTestIds>,
       ),
   },
@@ -172,7 +171,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-order-denied',
     routes: [listRoute(ORDERS), deniedOrderRoute, settingsRoute],
-    render: () => page(<HrOrderPage orderId="o-1" />),
+    render: () => page(<HrOrdersPage orderId="o-1" />),
   },
   {
     name: 'hr-order-refusal',
@@ -180,7 +179,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
     render: () =>
       page(
         <ClickTestIds ids={['hr-order-save']}>
-          <HrOrderPage orderId="o-3" />
+          <HrOrdersPage orderId="o-3" />
         </ClickTestIds>,
       ),
   },
