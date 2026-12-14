@@ -168,7 +168,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/maintenance/my-orders': 'Мои наряды на обслуживание',
       '/admin/procurement/requests': 'Заявки на закупку',
       '/admin/hr/officers': 'Ответственные за HR',
-      '/admin/hr/employees': 'Работники (HR)',
+      '/admin/hr/employees': 'Сотрудники (HR)',
       '/admin/hr/orders': 'Приказы',
     },
   },

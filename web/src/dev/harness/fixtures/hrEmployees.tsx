@@ -38,6 +38,25 @@ const CARD = {
 
 const CARDS = [CARD, { ...CARD, record_id: 'card-2', personnel_number: '000002', surname: 'Invented', name: 'Second' }]
 
+/** A card with the long texts a user meets (the design system, rule 3: long text): a long surname, a long
+ *  name and a long address, about 120 characters each. The values are invented (D-261) and deliberately
+ *  long: the cell of the list and the value of the card wrap inside their column, nothing is cut. */
+const LONG_CARD = {
+  ...CARD,
+  record_id: 'card-long',
+  personnel_number: '000003',
+  surname: 'Zayonchkovskiy-Petrovich-Alexandrovich-Nikolaevich-Maksimovich-Dominikovich-Stanislavovich-Vladimirovich-Antropovich',
+  name: 'Aleksandrovna-Vladimirovna-Konstantinopolovna-Ekaterinovna-Mikhailovna-Antonovna-Belozerskovalnaya-Artemovna',
+  patronymic: 'Inventedovich',
+  registration_address:
+    'Republic of Inventedland, Almaty region, Tbilisi microdistrict, Abylai avenue 12345678901234, apartment 98765432109876',
+  residence_address:
+    'Republic of Inventedland, Almaty region, Tbilisi microdistrict, Abylai avenue 12345678901234, apartment 98765432109876',
+}
+
+/** A dismissed card: read-only (design 4.2, В9). The screen says so and offers no change of the card. */
+const DISMISSED_CARD = { ...CARD, record_id: 'card-dismissed', personnel_number: '000004', status: 'dismissed' }
+
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
 
@@ -48,6 +67,14 @@ const employeesRoute = (cards: unknown[]): FixtureRoute => ({
 const cardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-1' && method === 'GET',
   reply: () => ({ status: 200, body: CARD }),
+}
+const longCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-long' && method === 'GET',
+  reply: () => ({ status: 200, body: LONG_CARD }),
+}
+const dismissedCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-dismissed' && method === 'GET',
+  reply: () => ({ status: 200, body: DISMISSED_CARD }),
 }
 const historyRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/history' && method === 'GET',
@@ -147,6 +174,14 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routes: [employeesRoute([]), orgUnitRoute],
     render: () => page(<HrEmployeesPage initialSearch={{ by: 'surname', value: 'NoSuchEmployee' }} />),
   },
+  {
+    // The long text: the list of a company whose card carries a long name. The cell of the name wraps inside
+    // its column; nothing is cut and nothing overflows the table. The long card is the FIRST row of the list:
+    // in the narrow window of the phone the second row lies below the fold, and the state would not be seen.
+    name: 'hr-employees-long',
+    routes: [employeesRoute([LONG_CARD, CARD]), orgUnitRoute],
+    render: () => page(<HrEmployeesPage />),
+  },
   { name: 'hr-employees-create', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeeCreatePage />) },
   {
     // The create form after a save that the server answered with the warning of the same full name (A-31).
@@ -181,5 +216,22 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routePattern: '/admin/hr/employees/:id',
     routes: [cardRoute, historyRoute, orgUnitRoute],
     render: () => page(<HrEmployeeCardPage initialTab="history" />),
+  },
+  {
+    // The long text: the card of an employee whose surname, name and address are long. The value of every
+    // field wraps inside the sheet; nothing is cut.
+    name: 'hr-employee-card-long',
+    initialPath: '/admin/hr/employees/card-long',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [longCardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeeCardPage />),
+  },
+  {
+    // A dismissed card is read-only: the screen says so and offers no change of the card.
+    name: 'hr-employee-card-dismissed',
+    initialPath: '/admin/hr/employees/card-dismissed',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [dismissedCardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeeCardPage />),
   },
 ]
