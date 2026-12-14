@@ -36,8 +36,10 @@ import { AppShell } from '@/components/layout/AppShell'
 
 afterEach(cleanup)
 
-const PLATFORM_ENTRIES = ['Tenants', 'Register Tenant', 'Services', 'Health', 'Platform Migrations', 'Event Retention']
-const ADMIN_ENTRIES = ['Users', 'Groups', 'Tokens', 'Webhooks', 'DLQ', 'Audit', 'Metrics', 'Business processes', 'Instances', 'My Tasks']
+// T-4513: Promotion Reviews and DLQ are tools of the platform (owner, 12 Dec 2026), so they sit in the
+// Platform group and a company tenant does not see them.
+const PLATFORM_ENTRIES = ['Tenants', 'Register Tenant', 'Services', 'Health', 'Platform Migrations', 'Event Retention', 'Promotion Reviews', 'DLQ']
+const ADMIN_ENTRIES = ['Users', 'Groups', 'Tokens', 'Webhooks', 'Audit', 'Metrics', 'Business processes', 'Instances', 'My Tasks']
 
 function renderShell(state: AccessState) {
   return render(
@@ -76,14 +78,14 @@ describe('AppShell nav from /me/access', () => {
     const labels = navLabels()
     expect(labels).toContain('Audit')
     expect(labels).toContain('Metrics')
-    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'DLQ', ...PLATFORM_ENTRIES]) expect(labels).not.toContain(l)
+    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'Promotion Reviews', ...PLATFORM_ENTRIES]) expect(labels).not.toContain(l)
   })
 
   it('task worker: no admin entries', () => {
     renderShell(accessState('taskWorker'))
     const labels = navLabels()
     expect(labels).toContain('My Tasks')
-    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'DLQ', 'Audit', ...PLATFORM_ENTRIES]) {
+    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'Promotion Reviews', 'Audit', ...PLATFORM_ENTRIES]) {
       expect(labels).not.toContain(l)
     }
   })
@@ -92,7 +94,7 @@ describe('AppShell nav from /me/access', () => {
     renderShell(accessState('storekeeper'))
     const labels = navLabels()
     expect(labels).toContain('My Tasks')
-    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'DLQ', 'Audit', 'Business processes', 'Instances', ...PLATFORM_ENTRIES]) {
+    for (const l of ['Users', 'Groups', 'Tokens', 'Webhooks', 'Promotion Reviews', 'Audit', 'Business processes', 'Instances', ...PLATFORM_ENTRIES]) {
       expect(labels).not.toContain(l)
     }
   })
@@ -161,14 +163,15 @@ describe('AppShell nav groups from /me/access (GH 2238 slice 2b)', () => {
   it('platform-tenant platform admin: all three groups with their entries', () => {
     renderShell(accessState('platformAdmin'))
     expect(linksIn(WORK)).toEqual(['Instances', 'My Tasks', 'Business processes', 'Reports'])
-    expect(linksIn(TENANT_ADMIN)).toEqual(expect.arrayContaining(['Users', 'Tokens', 'Audit', 'Promotion Reviews']))
-    expect(linksIn(PLATFORM)).toEqual(expect.arrayContaining(PLATFORM_ENTRIES))
+    expect(linksIn(TENANT_ADMIN)).toEqual(expect.arrayContaining(['Users', 'Tokens', 'Audit']))
+    // T-4513: Promotion Reviews and DLQ are in the Platform group for the platform operator.
+    expect(linksIn(PLATFORM)).toEqual(expect.arrayContaining([...PLATFORM_ENTRIES, 'Promotion Reviews', 'DLQ']))
   })
 
   it('auditor: read pages only (no write-surface entries, no Platform group)', () => {
     renderShell(accessState('auditor'))
     expect(linksIn(WORK)).toEqual(['Instances', 'My Tasks', 'Business processes', 'Reports'])
-    expect(linksIn(TENANT_ADMIN)).toEqual(['Promotion Reviews', 'Audit', 'Process metrics', 'Metrics'])
+    expect(linksIn(TENANT_ADMIN)).toEqual(['Audit', 'Process metrics', 'Metrics'])
   })
 
   it('task worker: neither admin group', () => {

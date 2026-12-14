@@ -382,6 +382,10 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/orders/:id/print", :tenant_wide},
                  {"GET", "/orders/print-empty", :tenant_wide},
                  {"POST", "/orders/:id/close", :tenant_wide},
+                 # T-4443 (H7-2): the director's orders-for-signature read and print, tenant-wide
+                 {"GET", "/orders-for-signature", :tenant_wide},
+                 {"GET", "/orders-for-signature/:id", :tenant_wide},
+                 {"POST", "/orders-for-signature/:id/print", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},
