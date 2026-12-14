@@ -498,7 +498,7 @@ defmodule Letflow.Routers.Tasks do
     # one, and the routing-role errors below stay as they were (AC 14).
     output_variables = unwrap_output_variables(conn.body_params)
 
-    with :ok <- Tasks.in_scope(id, scope, opts),
+    with :ok <- generic_scope(id, scope, opts),
          :ok <-
            Tasks.authorize_completion(
              id,
@@ -835,7 +835,7 @@ defmodule Letflow.Routers.Tasks do
     {conn, scope} = ScopeGate.scope_set_for_holders(conn, :TasksComplete, :TasksWorkInScope)
     {conn, f1} = ScopeGate.f1_principal(conn, :TasksComplete)
 
-    case Tasks.in_scope(id, scope, opts) do
+    case generic_scope(id, scope, opts) do
       :ok ->
         id
         |> Tasks.claim_task(
@@ -910,7 +910,7 @@ defmodule Letflow.Routers.Tasks do
         # both answer the validation error, a valid body both answer 404 (no existence oracle).
         {conn, scope} = ScopeGate.scope_set(conn, :TasksAssign)
 
-        with :ok <- Tasks.in_scope(id, scope, opts) do
+        with :ok <- generic_scope(id, scope, opts) do
           id
           |> Tasks.assign_task(%{user_id: user_id}, opts)
           |> handle_assign_result(conn, opts)
@@ -928,7 +928,7 @@ defmodule Letflow.Routers.Tasks do
       {:ok, %{"user_id" => user_id}} ->
         {conn, scope} = ScopeGate.scope_set(conn, :TasksReassign)
 
-        with :ok <- Tasks.in_scope(id, scope, opts) do
+        with :ok <- generic_scope(id, scope, opts) do
           id
           |> Tasks.reassign_task(
             %{
@@ -1161,5 +1161,11 @@ defmodule Letflow.Routers.Tasks do
     if Letflow.PlatformTenant.platform_tenant?(Map.get(auth_context, :tenant_id)),
       do: HiddenLabels.load_platform_hidden_labels(prefix),
       else: HiddenLabels.load_hidden_labels(auth_context.user_id, prefix)
+  end
+
+  # The gate of the four routes that move a task: the caller's scope, then T-4436 (a module's own
+  # step answers as a missing task).
+  defp generic_scope(id, scope, opts) do
+    with :ok <- Tasks.in_scope(id, scope, opts), do: Tasks.generic_access(id, opts)
   end
 end

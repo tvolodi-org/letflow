@@ -192,17 +192,45 @@ packed =
     }
   end)
 
+# T-4436 (H3 B3): the hiring process, five user tasks in order. The role is the officer's name only:
+# the officers are a per-user list, not a role. `module_task`: only the HR routes move the tasks.
+hiring_steps = Letflow.Modules.Hr.HiringProcess.steps()
+hiring_nodes = ["start"] ++ hiring_steps ++ ["end"]
+
+hiring_definition = %{
+  "definition_id" => "00501000-0000-0040-0090-000000004436",
+  "process_key" => "hr_hiring",
+  "version" => "1.0.0",
+  "graph" => %{
+    "nodes" =>
+      [%{"id" => "start", "node_type" => "START"}] ++
+        Enum.map(hiring_steps, fn step ->
+          %{
+            "id" => step,
+            "node_type" => "HUMAN_TASK",
+            "attributes" => %{"role" => "HR_CHIEF_OFFICER", "module_task" => true}
+          }
+        end) ++ [%{"id" => "end", "node_type" => "END"}],
+    "edges" =>
+      hiring_nodes
+      |> Enum.chunk_every(2, 1, :discard)
+      |> Enum.with_index(1)
+      |> Enum.map(fn {[source, target], n} ->
+        %{"id" => "e#{n}", "source" => source, "target" => target}
+      end)
+  }
+}
+
 document = %{
   "pack_id" => "letflow-hr",
-  "version" => "0.6.0",
+  "version" => "0.7.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   # Carried for symmetry with export/3's output, which emits it.
   # parse_document/1 never reads this key -- a document omitting it still
   # parses. Fixed, not DateTime.utc_now/0, so regeneration from unchanged
   # sources is byte-identical and a spurious diff never appears.
   "exported_at" => "2026-10-19T00:00:00Z",
-  # Process definitions are the next P2 deliverable, not this pack's.
-  "definitions" => [],
+  "definitions" => [hiring_definition],
   "variable_schemas" => [],
   # MUST stay []. decision 0027 makes a non-empty array permanently rejected by
   # check_unsupported_sections/1 with {:error, :unsupported_pack_section}.
