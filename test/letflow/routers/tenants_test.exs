@@ -218,7 +218,7 @@ defmodule Letflow.Routers.TenantsTest do
   # ── GET /tenants/:slug, PATCH /tenants/:slug — PLATFORM_ADMIN happy paths ──
 
   describe "GET /tenants/:slug as PLATFORM_ADMIN" do
-    test "returns the allowlisted 9-key shape" do
+    test "returns the allowlist of tenant_map/1 plus the administrator address (T-4484)" do
       tenant = TenantFixture.provisioned_tenant!(slug_prefix: "req075-get")
 
       resp =
