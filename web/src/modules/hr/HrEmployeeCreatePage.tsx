@@ -45,6 +45,12 @@ function HrEmployeeCreateInner() {
     mutationFn: (attrs: Record<string, unknown>) => hrEmployeesApi.create(attrs),
     onSuccess: card => {
       toast.success(t('hr.employees.created'))
+      // The warning of the server (another card of the company with the same full name) is a warning, not a
+      // refusal (A-31): the officer reads it and decides. The toast of the shell stands above the screen, so
+      // the warning is there after the navigation to the card.
+      if ((card.warnings ?? []).includes('same_full_name')) {
+        toast.warning(t('hr.employees.warning.sameFullName'))
+      }
       navigate(`/admin/hr/employees/${card.record_id}`)
     },
   })
@@ -122,6 +128,13 @@ function HrEmployeeCreateInner() {
               fieldError={fieldError}
               disabled={create.isPending}
             />
+            {/* The read of the units and of the positions stopped at its bound: the screen says that the lists
+                are a part of the company (owner checklist 15: a limit is shown, not hidden). */}
+            {(org.unitsTruncated || org.positionsTruncated) && (
+              <p className="lf-hint" data-testid="hr-employee-create-org-limited">
+                {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+              </p>
+            )}
             {blockers.length > 0 && (
               <p className="lf-hint" id="hr-employee-create-blockers" data-testid="hr-employee-create-blockers">
                 {blockers.join(' ')}

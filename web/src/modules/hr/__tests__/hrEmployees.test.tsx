@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
+import { clearAllToasts } from '@/hooks/useToast'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
 
@@ -117,6 +118,9 @@ beforeEach(() => {
   clientMock.patch.mockReset()
   entitiesMock.queryRecords.mockReset()
   useUiLocaleStore.getState().setLocaleTransient(null)
+  // The store of the toasts is a module-level one: a toast of the previous test would still stand on the
+  // screen of the next one.
+  clearAllToasts()
 })
 afterEach(() => cleanup())
 
@@ -175,6 +179,89 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     })
     // the card of the new employee opens
     expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+  })
+
+  it('shows the warning of the server when another card has the same full name', async () => {
+    fakeServer()
+    // The server answers a warning, not a refusal (A-31): another card of the company has the same full name.
+    clientMock.post.mockImplementation(async () => ({ ...CARD, warnings: ['same_full_name'] }))
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'pos-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    // The warning stands on the screen the officer lands on (the card), and the card still opens.
+    expect(await screen.findByText('Another card of this company has the same full name.')).toBeInTheDocument()
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+  })
+
+  it('shows no warning when the server names none', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+    expect(screen.queryByText('Another card of this company has the same full name.')).not.toBeInTheDocument()
+  })
+
+  it('shows the warning of the server after a change of the card', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => ({ ...CARD, warnings: ['same_full_name'] }))
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Invented Street 2' },
+    })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    expect(await screen.findByText('Another card of this company has the same full name.')).toBeInTheDocument()
+  })
+
+  it('says that the lists of the units and of the positions are a part of the company', async () => {
+    fakeServer()
+    // The server always has a next page: the read stops at its bound and the screen says so.
+    entitiesMock.queryRecords.mockImplementation(async () => ({ items: [UNIT], next_cursor: 'more' }))
+    renderPage('/admin/hr/employees/new')
+
+    const notice = await screen.findByTestId('hr-employee-create-org-limited')
+    expect(notice).toHaveTextContent('Only the first')
+    // the read paged instead of stopping at the first page of 200 rows
+    expect(entitiesMock.queryRecords.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('shows a value with a shape in the change log as its JSON and not as "[object Object]"', async () => {
+    fakeServer({
+      history: [
+        {
+          field: 'family_data',
+          old_value: { name: 'Invented' },
+          new_value: [{ name: 'Invented' }],
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findByText('{"name":"Invented"}')).toBeInTheDocument()
+    expect(screen.getByText('[{"name":"Invented"}]')).toBeInTheDocument()
+    expect(screen.queryByText('[object Object]')).not.toBeInTheDocument()
   })
 
   it('shows the refusal of the server under the field it names', async () => {

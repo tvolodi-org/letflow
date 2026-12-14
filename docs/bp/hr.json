@@ -142,7 +142,7 @@
         "functions": [
           "Letflow.Modules.Hr.Cards create and list (task B3, built)",
           "Letflow.Modules.Org.create_employee/3 (existing)",
-          "the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; a search that matched nobody says so and offers to clear the search, and the empty state of a company without employees is a different sentence; the create form writes the org employee and the card in one call, marks the four fields the server insists on and says why the create button is disabled)"
+          "the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; a search that matched nobody says so and offers to clear the search, and the empty state of a company without employees is a different sentence; the create form writes the org employee and the card in one call, marks the four fields the server insists on, says why the create button is disabled and shows the warning of the server when another card of the company has the same full name (A-31))"
         ],
         "route": [
           "GET /api/v1/modules/hr/employees",
@@ -183,8 +183,8 @@
           "lib/letflow/modules/hr/router.ex:137",
           "lib/letflow/modules/hr/router.ex:147",
           "lib/letflow/modules/hr/router.ex:160",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:56",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:62",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:68",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:74",
           "web/src/modules/hr/index.ts:19",
           "web/src/modules/hr/hrRoutes.tsx:32"
         ],
@@ -210,7 +210,7 @@
       "nothing is written on any refusal"
     ],
     "scenario": null,
-    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).",
+    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
     "browser_scenario": "yes: test/uat/browser/BP-HR-03-hr-employee-create.json; test/uat/browser/BP-HR-03-hr-employee-card.json"

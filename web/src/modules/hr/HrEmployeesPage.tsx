@@ -227,6 +227,14 @@ function HrEmployeesInner({ initialSearch }: { initialSearch?: HrEmployeeSearch 
                     },
                   ]}
                 />
+                {/* The read of the units and of the positions stopped at its bound: a row whose unit is behind
+                    the bound is shown without a unit, so the screen says that the list is a part of the
+                    company (owner checklist 15: a limit is shown, not hidden). */}
+                {(org.unitsTruncated || org.positionsTruncated) && (
+                  <p className="lf-hint" data-testid="hr-employees-org-limited">
+                    {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+                  </p>
+                )}
               </div>
             </section>
           </>

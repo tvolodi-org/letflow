@@ -86,6 +86,8 @@ const en: Record<string, string> = {
   'hr.employees.history.newValue': 'New value',
   'hr.employees.history.truncated': 'The log is cut: it holds more changes than this page shows.',
   'hr.employees.warning.sameFullName': 'Another card of this company has the same full name.',
+  'hr.employees.options.truncated':
+    'Only the first {units} units and {positions} positions of the company are listed here.',
   'hr.employees.refusal.forbidden': 'You may not change the employee cards of this company.',
   'hr.employees.refusal.field_invalid': 'This value is not accepted.',
   'hr.employees.refusal.field_not_allowed': 'This field cannot be changed here.',
@@ -212,6 +214,8 @@ const ru: Record<string, string> = {
   'hr.employees.history.newValue': 'Стало',
   'hr.employees.history.truncated': 'Журнал обрезан: изменений больше, чем показано на этой странице.',
   'hr.employees.warning.sameFullName': 'В этой компании есть другая карточка с таким же полным именем.',
+  'hr.employees.options.truncated':
+    'Здесь показаны только первые {units} подразделений и {positions} должностей компании.',
   'hr.employees.refusal.forbidden': 'Вы не можете менять карточки работников этой компании.',
   'hr.employees.refusal.field_invalid': 'Это значение не принимается.',
   'hr.employees.refusal.field_not_allowed': 'Это поле здесь не меняется.',
@@ -338,6 +342,8 @@ const kk: Record<string, string> = {
   'hr.employees.history.newValue': 'Жаңа',
   'hr.employees.history.truncated': 'Журнал қиылды: осы бетте көрсетілгеннен көп өзгеріс бар.',
   'hr.employees.warning.sameFullName': 'Осы компанияда бірдей толық аты бар басқа карточка бар.',
+  'hr.employees.options.truncated':
+    'Мұнда компанияның алғашқы {units} бөлімі мен {positions} лауазымы ғана көрсетілген.',
   'hr.employees.refusal.forbidden': 'Сіз осы компаниядағы қызметкер карточкаларын өзгерте алмайсыз.',
   'hr.employees.refusal.field_invalid': 'Бұл мән қабылданбайды.',
   'hr.employees.refusal.field_not_allowed': 'Бұл өріс мұнда өзгертілмейді.',

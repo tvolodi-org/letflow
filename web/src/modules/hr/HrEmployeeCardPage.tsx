@@ -36,6 +36,19 @@ function rawValue(card: HrCard, key: string): string | boolean {
   return String(value)
 }
 
+/** The value of the change log as the officer reads it: a scalar as its text, a value with a shape as its
+ *  JSON. A value that is neither is never "[object Object]" (the text of `String/1` on an object). */
+function historyValue(value: unknown): string {
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  try {
+    return JSON.stringify(value) ?? '—'
+  } catch {
+    return '—'
+  }
+}
+
 function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'history' }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -65,8 +78,13 @@ function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'h
 
   const save = useMutation({
     mutationFn: (attrs: Record<string, unknown>) => hrEmployeesApi.update(id, attrs),
-    onSuccess: () => {
+    onSuccess: answer => {
       toast.success(t('hr.employees.card.saved'))
+      // The answer of a change carries the same warning of the same full name as the answer of a create
+      // (A-31): it is a warning, not a refusal.
+      if ((answer.warnings ?? []).includes('same_full_name')) {
+        toast.warning(t('hr.employees.warning.sameFullName'))
+      }
       setEditing(false)
       void queryClient.invalidateQueries({ queryKey: keys.hr.employee(id) })
       void queryClient.invalidateQueries({ queryKey: keys.hr.employeeHistory(id) })
@@ -175,6 +193,13 @@ function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'h
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}
+            {/* The read of the units and of the positions stopped at its bound: the card names its unit from
+                that list, so the screen says that the list is a part of the company (owner checklist 15). */}
+            {(org.unitsTruncated || org.positionsTruncated) && (
+              <p className="lf-hint" data-testid="hr-employee-card-org-limited">
+                {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+              </p>
+            )}
 
             <Tabs
               items={[
@@ -266,12 +291,12 @@ function HrEmployeeCardInner({ initialTab = 'card' }: { initialTab?: 'card' | 'h
                       {
                         key: 'old_value',
                         label: t('hr.employees.history.oldValue'),
-                        render: row => (row.old_value === null || row.old_value === undefined ? '—' : String(row.old_value)),
+                        render: row => historyValue(row.old_value),
                       },
                       {
                         key: 'new_value',
                         label: t('hr.employees.history.newValue'),
-                        render: row => (row.new_value === null || row.new_value === undefined ? '—' : String(row.new_value)),
+                        render: row => historyValue(row.new_value),
                       },
                     ]}
                   />

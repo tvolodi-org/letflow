@@ -1,12 +1,16 @@
 /** Harness fixtures of the employee screens (HR slice H1, build row W2; BP-HR-03): the list of the cards, the
  *  empty list, the create form, the card and the change log of the card. Invented employees only (D-261):
  *  no name of a real person is in this file. Own file (one registry line). */
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
+import { useIntl } from 'react-intl'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ToastContainer } from '@/components/ui/Toast'
+import { useToast } from '@/hooks/useToast'
 import HrEmployeeCardPage from '@/modules/hr/HrEmployeeCardPage'
 import HrEmployeeCreatePage from '@/modules/hr/HrEmployeeCreatePage'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
+import { HrIntlProvider } from '@/modules/hr/hrMessages'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
@@ -72,6 +76,32 @@ const orgUnitRoute: FixtureRoute = {
   }),
 }
 
+/** The lists of the units and of the positions are a part of the company: the read of the screen stops at its
+ *  bound and the screen says so (owner checklist 15). The fixture answers a next page for ever, so the read
+ *  of the hook reaches its bound. */
+const orgUnitPagedRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: (_state, _path, body) => ({
+    status: 200,
+    body: {
+      items: (body as { entity_type?: string })?.entity_type === 'org_position' ? [POSITION] : [UNIT],
+      next_cursor: 'next-page',
+    },
+  }),
+}
+
+/** The warning of the server after a create that another card of the company has the same full name (A-31).
+ *  The create page fires this toast itself when the answer of the server carries the warning; the shot tool
+ *  cannot press the Save button, so the fixture fires the same toast, in the language of the screen. */
+function ServerWarningToast(): ReactElement {
+  const toast = useToast()
+  const intl = useIntl()
+  useEffect(() => {
+    toast.warning(intl.formatMessage({ id: 'hr.employees.warning.sameFullName' }))
+  }, [intl, toast])
+  return <ToastContainer />
+}
+
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
@@ -102,6 +132,26 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     render: () => page(<HrEmployeesPage initialSearch={{ by: 'surname', value: 'NoSuchEmployee' }} />),
   },
   { name: 'hr-employees-create', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeeCreatePage />) },
+  {
+    // The create form after a save that the server answered with the warning of the same full name (A-31).
+    name: 'hr-employees-create-warning',
+    routes: [employeesRoute(CARDS), orgUnitRoute],
+    render: () => (
+      <>
+        {page(<HrEmployeeCreatePage />)}
+        <HrIntlProvider>
+          <ServerWarningToast />
+        </HrIntlProvider>
+      </>
+    ),
+  },
+  {
+    // The create form of a company whose lists of the units and of the positions are longer than the read of
+    // the screen: the screen says that the lists are a part.
+    name: 'hr-employees-create-limited',
+    routes: [employeesRoute(CARDS), orgUnitPagedRoute],
+    render: () => page(<HrEmployeeCreatePage />),
+  },
   {
     name: 'hr-employee-card',
     initialPath: '/admin/hr/employees/card-1',
