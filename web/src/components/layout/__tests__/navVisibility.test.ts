@@ -54,6 +54,7 @@ function view(permissions: Set<string>, isPlatformTenant = false) {
     labels: groups.flatMap((g) => g.items.map((i) => i.label)),
     importTypes: importTypes.map((t) => t.entityType),
     items: groups.flatMap((g) => g.items),
+    byGroup: Object.fromEntries(groups.map((g) => [g.id, g.items.map((i) => i.label)])),
   }
 }
 
@@ -71,7 +72,7 @@ describe('role-based sidebar (golden-backed)', () => {
       'Asset cards', 'Asset documents', 'Asset balances', 'Asset movements', 'Asset counts', 'Asset settings',
       'Maintenance requests', 'Maintenance orders', 'Maintenance calendar', 'My maintenance orders',
       'Purchase requests', 'HR officers',
-      'Promotion Reviews', 'DLQ', 'Webhooks', 'Users', 'Groups', 'Tokens', 'Audit', 'Process metrics', 'Print Templates', 'Notification templates',
+      'Webhooks', 'Users', 'Groups', 'Tokens', 'Audit', 'Process metrics', 'Print Templates', 'Notification templates',
       'Official forms', 'Currencies', 'Integration mappings', 'Approval rules', 'Approval routes', 'Scheduled jobs', 'Negative balances', 'Number sequences', 'Time codes', 'Import data', 'Module lifecycle', 'Metrics', 'Solution Packs',
     ])
     expect(v.importTypes).toEqual([
@@ -79,6 +80,20 @@ describe('role-based sidebar (golden-backed)', () => {
       'catalog_uom', 'catalog_item', 'catalog_counterparty', 'catalog_lot', 'stock_opening_line',
       'assets_card', 'assets_opening_line',
     ])
+  })
+
+  it('N1b T-4513: the company administrator sees no platform tool and no Platform group', () => {
+    const v = view(setFor('tenantAdmin'))
+    // The company's administration group holds only the company's own tools. Promotion Reviews (a
+    // definition promoted from one tenant to another) and DLQ (the failed-message queue) are tools of
+    // the platform, so they need the platform tenant (owner, 12 Dec 2026) and a company administrator
+    // sees neither of them.
+    expect(v.labels).not.toContain('Promotion Reviews')
+    expect(v.labels).not.toContain('DLQ')
+    expect(v.byGroup.tenantAdmin).not.toContain('Promotion Reviews')
+    expect(v.byGroup.tenantAdmin).not.toContain('DLQ')
+    expect(v.groups).not.toContain('platform')
+    expect(v.byGroup.platform).toBeUndefined()
   })
 
   it('N2 storekeeper: stock screens, Quick count and My Tasks; Import data with exactly stock_opening_line; no org/users entry', () => {
@@ -128,6 +143,12 @@ describe('role-based sidebar (golden-backed)', () => {
     expect(view(perms, true).groups).toContain('platform')
     // T-4512: the company group of the platform company reads 'Company administration' too.
     expect(view(perms, true).groupLabels).toEqual(['Work', 'Company administration', 'Platform'])
+    // T-4513: the two tools that moved into the platform group are in it for the platform operator.
+    const v = view(perms, true)
+    expect(v.byGroup.platform).toContain('Promotion Reviews')
+    expect(v.byGroup.platform).toContain('DLQ')
+    expect(v.byGroup.tenantAdmin).not.toContain('Promotion Reviews')
+    expect(v.byGroup.tenantAdmin).not.toContain('DLQ')
   })
 
   it('N7 for each role, every visible entry carries a permission that role holds (no entry leads to a refused page)', () => {
