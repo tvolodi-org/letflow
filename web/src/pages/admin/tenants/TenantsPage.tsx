@@ -684,7 +684,11 @@ function FirstAdminResult({
             <div className="lf-form">
               <div>
                 {f({ id: 'tenants.firstAdmin.passwordLabel' })}:{' '}
-                <code data-testid="tenant-first-admin-password">{password}</code>
+                {/* T-4485: `data-secret` marks the value as a secret, so every picture of the UAT
+                    browser run masks it (the convention of web/src/lib/problemReport/screenShot.ts). */}
+                <code data-testid="tenant-first-admin-password" data-secret>
+                  {password}
+                </code>
               </div>
               <div>
                 <Button

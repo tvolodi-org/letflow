@@ -1,0 +1,135 @@
+{
+  "id": "BP-PLATFORM-01-first-admin-reset-ui",
+  "bp_entry": "BP-PLATFORM-01",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "T-4485: a platform administrator RESETS the first administrator of a throw-away TEST-type tenant and sees the one-time password, because the mail is refused. The tenant is registered by this run (the Register tenant form of the platform menu): its first administrator has a made-up address uat-tmp-<id>@gmail.com (never a real mailbox) and its domain is NOT on the outbound allow-list of the platform tenant, so the invitation the action sends is REFUSED and the result panel shows the new one-time password ONCE, with the warning that it is not shown again. The password value itself never reaches the run: the step that reads it asserts only that a value of the right shape is shown (the verb expect_value_shape), the element that holds it carries data-secret (the convention of web/src/lib/problemReport/screenShot.ts), so every picture of the run masks it, and the words of the screen are kept with it masked out of them. The action needs the QA provisioner to answer POST /v1/realms/{tenant_id}/first-admin/reset (infra; the product's part is the route POST /api/v1/tenants/:slug/first-admin/reset of BP-PLATFORM-01). The cleanup deactivates and then purges the tenant; a purge answer other than 200 fails the scenario.",
+  "inputs": ["slug", "hostname_suffix"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Open the Register tenant entry of the menu: the start form opens with its fields.",
+      "ui": [
+        {"open": "menu:Register tenant"},
+        {"expect_visible": "Slug"},
+        {"expect_visible": "Administrator e-mail"}
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "Fill every field of the form. The administrator address is a made-up one on gmail.com (never a real mailbox), so the mail of this tenant is refused by the allow-list of the platform tenant. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "ui": [
+        {"fill": {"Slug": "${slug}"}},
+        {"fill": {"Name": "UAT first admin reset ${slug}"}},
+        {"fill": {"Hostname": "${slug}.${hostname_suffix}"}},
+        {"fill": {"Administrator e-mail": "${slug}@gmail.com"}},
+        {"fill": {"Tenant type": "test"}},
+        {"fill": {"Invitation language": "en"}},
+        {"screenshot": "form-filled"}
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "Complete the task: the user sees the success text and no generic failure.",
+      "ui": [
+        {"click": "Complete"},
+        {"expect_text": "Task completed"},
+        {"expect_not_text": "The action failed"}
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (the last provisioning step binds it). The record is read through the tenant registry, as the user's own session sees it.",
+      "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"},
+      "expect": {"status": 200},
+      "save": {"realm": "$.idp_realm_id"},
+      "poll": {"every_s": 5, "for_s": 150}
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "Open the Tenants list and look for THIS tenant: the list holds twenty tenants per page and the new one is the last, so the search field narrows the list to it (the row of the throw-away tenant is the one the action is run on).",
+      "ui": [
+        {"open": "menu:Tenants"},
+        {"expect_visible": "Tenants"},
+        {"fill": {"Search": "${slug}"}},
+        {"expect_row": "${slug}"}
+      ],
+      "poll": {"every_s": 5, "for_s": 60},
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "admin",
+      "says": "The row action opens the confirm step: it names the action in full, the tenant and the administrator address the invitation goes to. Nothing is sent before the operator confirms.",
+      "ui": [
+        {"click": "Resend invitation"},
+        {"expect_visible": "Resend invitation / reset first administrator"},
+        {"expect_visible": "Tenant"},
+        {"expect_visible": "Administrator address"},
+        {"expect_visible": "${slug}@gmail.com"},
+        {"screenshot": "confirm-step"}
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "admin",
+      "says": "The operator confirms: the result panel says that the invitation was NOT sent (the address of this tenant is not on the allow-list, so the mail is refused) and shows the one-time password with the warning that it is not shown again. The generic failure is not there.",
+      "ui": [
+        {"click": "Send invitation"},
+        {"expect_visible": "Invitation not sent"},
+        {"expect_visible": "One-time password"},
+        {"expect_visible": "This password is shown once and will not be shown again"},
+        {"expect_not_text": "The action failed"},
+        {"screenshot": "result-refused"}
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U8",
+      "actor": "admin",
+      "says": "The password is of the right shape: a value is shown where the label says so, and it is a run of at least eight characters without a space (the shape of the one-time password the provisioner issues -- the product does not fix its content, so only its shape is asserted). The VALUE is never written to the run: this verb reads it, checks the shape and forgets it; the element that holds it carries data-secret, so every picture of the run masks it. The element is found by its test id because a secret has no visible text of its own to look for.",
+      "ui": [
+        {"expect_value_shape": {"id": "tenant-first-admin-password", "pattern": "^\\S{8,}$"}}
+      ]
+    },
+    {
+      "id": "U9",
+      "actor": "admin",
+      "says": "The password is shown once: closing the panel and opening the action again shows the confirm step, never the password.",
+      "ui": [
+        {"click": "Close"},
+        {"click": "Resend invitation"},
+        {"expect_not_text": "One-time password"}
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}},
+      "expect": {"status": 200}
+    }
+  ]
+}
