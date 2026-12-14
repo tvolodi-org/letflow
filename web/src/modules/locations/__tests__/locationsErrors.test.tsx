@@ -5,6 +5,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { fakeServer, problem, queryBodies, rec, renderLocations } from './locationsTestKit'
 import { locationsMessages } from '../locationsMessages'
+import { uiMessages } from '@/components/ui/uiMessages'
 import { LOCATION_REASONS } from '../locationsModel'
 
 expect.extend(jestDomMatchers)
@@ -92,10 +93,39 @@ describe('E2 generic answers', () => {
     }
   })
 
-  it('a node 404 shows the not-found text, closes the form and reloads the list', async () => {
+  it('a node 404 shows the not-found text, keeps the form and reloads the list', async () => {
     await saveNodeWith(problem(404, {}))
     expect(await screen.findByRole('alert')).toHaveTextContent(en['locations.error.notFound'])
-    await waitFor(() => expect(screen.queryByTestId('loc-save')).not.toBeInTheDocument())
     await waitFor(() => expect(queryBodies(clientMock, 'location_node').length).toBeGreaterThan(1))
+    expect(screen.getByTestId('loc-save')).toBeInTheDocument()
+  })
+
+  it('keeps the form and the typed values when the reload no longer lists the node (T-4553)', async () => {
+    const data = { ...DATA }
+    fakeServer(clientMock, data, () => {
+      data.location_node = []
+      throw problem(404, {})
+    })
+    renderLocations('/admin/locations')
+    fireEvent.click(await screen.findByTitle('L1'))
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
+    fireEvent.click(screen.getByTestId('loc-save'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(en['locations.error.notFound'])
+    await waitFor(() => expect(screen.queryByTitle('L1')).not.toBeInTheDocument())
+    expect(screen.getByLabelText('Name')).toHaveValue('Renamed')
+  })
+
+  it('a create answered 404 says the module is not installed and keeps the form (T-4553)', async () => {
+    fakeServer(clientMock, DATA, () => {
+      throw problem(404, {})
+    })
+    renderLocations('/admin/locations')
+    await screen.findByTitle('L1')
+    fireEvent.click(screen.getAllByRole('button', { name: en['locations.common.create'] })[0]!)
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: 'L9' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nine' } })
+    fireEvent.click(screen.getByTestId('loc-save'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(uiMessages.en.moduleNotInstalled.replace('{module}', 'locations'))
+    expect(screen.getByLabelText('Name')).toHaveValue('Nine')
   })
 })
