@@ -153,8 +153,9 @@ export const appRoutes: RouteObject[] = [
       { path: 'definitions/:id/rollback', element: <DefinitionRollbackPage /> },
       // REQ-398: top-level promotion-review list/queue page, sibling to
       // /definitions and /instances — not nested under definitions/*
-      // since it browses reviews across every definition.
-      { path: 'promotions', element: <PromotionReviewListPage /> },
+      // since it browses reviews across every definition. T-4513: a platform
+      // tool, so the page needs the platform tenant like its nav entry.
+      { path: 'promotions', element: platformPage(P.PromotionsRead, <PromotionReviewListPage />) },
       { path: 'instances', element: <InstanceBoardPage /> },
       { path: 'instances/:id', element: <InstanceDetailPage /> },
       { path: 'instances/:id/attachments/:attachmentId', element: <AttachmentViewerPage /> },
@@ -221,7 +222,9 @@ export const appRoutes: RouteObject[] = [
         ),
       },
       { path: 'admin/event-retention', element: platformPage(P.TenantsManage, <EventRetentionPage />) },
-      { path: 'dlq', element: <RequirePermission permission={P.DlqOperate}><DlqPage /></RequirePermission> },
+      // T-4513: the failed-message queue is a platform tool, so the page needs the
+      // platform tenant like its nav entry (the server's own rules do not change).
+      { path: 'dlq', element: platformPage(P.DlqOperate, <DlqPage />) },
       { path: 'webhooks', element: <RequirePermission permission={P.WebhooksManage}><WebhooksPage /></RequirePermission> },
       // REQ-393: tenant-agnostic entity-list browse screen (filter/sort/page-size)
       { path: 'entities/:entityType', element: <EntityListBrowserPage /> },

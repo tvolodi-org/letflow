@@ -65,11 +65,11 @@ export const NAV_ITEMS: NavItem[] = [
   // PromotionReviewPage.tsx, now that REQ-397's list endpoint exists --
   // that decision's own stated rationale ("no list endpoint exists") no
   // longer holds, and this is a global nav entry to a list page, not the
-  // contextual per-definition link ISS-0730 §1 separately declined. Same
-  // platform-admin role-only class as REQ-397's server-side authorization and
-  // this page's own client-side redirect (ISS-0730 §3.1 pattern, reused).
-  { to: '/promotions', group: 'tenantAdmin', label: 'Promotion Reviews', permission: P.PromotionsRead },
-  { to: '/dlq', group: 'tenantAdmin', label: 'DLQ', permission: P.DlqOperate },
+  // contextual per-definition link ISS-0730 §1 separately declined. T-4513
+  // (owner, 12 Dec 2026): both entries below are platform tools, so the group
+  // is Platform and the platform tenant is needed (no server change).
+  { to: '/promotions', group: 'platform', label: 'Promotion Reviews', permission: P.PromotionsRead, platformOnly: true },
+  { to: '/dlq', group: 'platform', label: 'DLQ', permission: P.DlqOperate, platformOnly: true },
   { to: '/webhooks', group: 'tenantAdmin', label: 'Webhooks', permission: P.WebhooksManage },
   { to: '/admin/users', group: 'tenantAdmin', label: 'Users', permission: P.UsersGroupsRolesManage },
   { to: '/admin/groups', group: 'tenantAdmin', label: 'Groups', permission: P.UsersGroupsRolesManage },

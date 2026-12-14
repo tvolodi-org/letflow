@@ -44,7 +44,7 @@ defmodule Letflow.Api.AuthorizationTenantAdminTest do
 
       # Roles stage 0 S0-2, ruling 1 (docs/design/roles-stage0-security-rulings.md): scoped task
       # work is TASK_WORKER's alone; the one explicit exception to the derived rule.
-      not_tenant_admin = [:TasksWorkInScope, :HrAccess]
+      not_tenant_admin = [:TasksWorkInScope, :HrAccess, :HrOrdersSignRead]
 
       for permission <- permissions do
         expected =
@@ -71,17 +71,19 @@ defmodule Letflow.Api.AuthorizationTenantAdminTest do
                  :ModuleRolloutsManage,
                  :ProblemReportsManage,
                  :TasksWorkInScope,
-                 :HrAccess
+                 :HrAccess,
+                 :HrOrdersSignRead
                ])
 
-      assert length(granted) == length(permissions) - 6
+      assert length(granted) == length(permissions) - 7
     end
 
     test "Catalog (module) permissions are granted to TENANT_ADMIN: tenant scope, independent of any manifest role_grants" do
       catalog = Catalog.permissions()
       assert :FixtureRead in catalog
 
-      for permission <- catalog do
+      # :HrOrdersSignRead is the director's per-user permission: the explicit false clause.
+      for permission <- catalog -- [:HrOrdersSignRead] do
         assert Authorization.role_allows?(:TENANT_ADMIN, permission),
                "TENANT_ADMIN must hold the Catalog permission #{inspect(permission)}"
       end

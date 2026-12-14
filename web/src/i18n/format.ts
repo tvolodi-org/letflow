@@ -221,6 +221,22 @@ export function formatDateInZone(value: Date | string | number | null | undefine
   return usesDayFirstDashes(o.locale) ? `${p.day}-${p.month}-${p.year}` : enDate(p)
 }
 
+/** The day of `value` in a fixed zone as `YYYY-MM-DD` — the VALUE of a date input, not a display: the day of
+ *  the tenant (the zone of the settings) and not the day of the browser, so that a document dated today is
+ *  dated today on the server too. Empty for a blank value, an unparsable value or a zone the browser does not
+ *  know (the caller decides what it does then). */
+export function dayIsoInZone(value: Date | string | number | null | undefined, timeZone: string): string {
+  if (isBlank(value)) return ''
+  try {
+    const p = partsOf(value as Date | string | number, timeZone)
+    if (!p) return ''
+    return `${p.year}-${p.month}-${p.day}`
+  } catch {
+    // an unknown zone is not a reason to refuse the screen
+    return ''
+  }
+}
+
 /** The raw value of a native date / datetime-local input (`YYYY-MM-DD`, `YYYY-MM-DDTHH:mm`, already local) shown
  *  in the UI language's format. Regex, no `Date`: the day never moves. Empty or malformed -> ''. For en the value is
  *  returned as `YYYY-MM-DD[ HH:mm]`. */
