@@ -62,7 +62,7 @@ const en: Record<string, string> = {
   'hr.signers.retry': 'Try again',
   'hr.signers.companiesLoading': 'The companies of this tenant are loading…',
   'hr.signers.companiesUnavailable':
-    'The companies of this tenant cannot be read, so no company can be chosen here. The periods above are unchanged.',
+    'The companies of this tenant cannot be read, so no company can be chosen here and no signer period can be shown. Ask the administrator of the company for the access to the companies.',
   'hr.signers.openPeriod': 'open',
   'hr.signers.refusal.overlap':
     'The periods of one company may not overlap. Choose a date after the period that is open.',
@@ -189,7 +189,7 @@ const ru: Record<string, string> = {
   'hr.signers.retry': 'Повторить',
   'hr.signers.companiesLoading': 'Компании этого тенанта загружаются…',
   'hr.signers.companiesUnavailable':
-    'Список компаний этого тенанта прочитать нельзя, поэтому выбрать компанию здесь нельзя. Периоды выше не изменились.',
+    'Список компаний этого тенанта прочитать нельзя, поэтому здесь нельзя выбрать компанию и показать периоды подписанта. Попросите администратора компании дать доступ к компаниям.',
   'hr.signers.openPeriod': 'открыт',
   'hr.signers.refusal.overlap':
     'Периоды одной компании не могут пересекаться. Выберите дату позже открытого периода.',
@@ -317,7 +317,7 @@ const kk: Record<string, string> = {
   'hr.signers.retry': 'Қайталау',
   'hr.signers.companiesLoading': 'Осы тенанттың компаниялары жүктелуде…',
   'hr.signers.companiesUnavailable':
-    'Осы тенанттың компанияларын оқу мүмкін емес, сондықтан компанияны таңдау мүмкін емес. Жоғарғы кезеңдер өзгерген жоқ.',
+    'Осы тенанттың компанияларын оқу мүмкін емес, сондықтан компанияны таңдау және қол кезеңдерін көрсету мүмкін емес. Компанияларға қолжетімділік беру үшін компания әкімшісінен сұраңыз.',
   'hr.signers.openPeriod': 'ашық',
   'hr.signers.refusal.overlap':
     'Бір компанияның кезеңдері қабаттаспауы керек. Ашық кезеңнен кейінгі күнді таңдаңыз.',

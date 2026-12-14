@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W3 (BP-HR-04): the Chief HR Officer keeps the Company signer. The run names the administrator of the company a Chief HR Officer (the per-user list of row B2; the owner allows granting it to himself, D-276), creates an invented company, names a signer of it from a date, names a second one from a later date and sees that the first period ends the day before the second; an overlapping date is refused with a readable sentence. The data is invented (D-261): the company and the signers of the run carry the run id. The screen is the one of row W3: the menu entry 'Подписант компании' opens /hr/signers, the company is chosen in the picker and the periods of the company are read from GET /api/v1/modules/hr/signers. Preconditions for the nightly run: the hr module is installed in the company and the administrator account of the inputs is a tenant administrator of it (the org module is installed as well: the company of the run is a legal company of the org module).",
+  "description": "HR slice H1, row W3 (BP-HR-04): the Chief HR Officer keeps the Company signer. The run names the account of the run a Chief HR Officer THROUGH THE OFFICERS SCREEN (the per-user list of row B2; the owner allows granting it to himself, D-276), creates an invented company, names a signer of it from a date, names a second one from a later date and sees that the first period ends the day before the second; an overlapping date is refused with a readable sentence. The data is invented (D-261): the company and the signers of the run carry the run id. The screen is the one of row W3: the menu entry 'Подписант компании' opens /hr/signers, the company is chosen in the picker and the periods of the company are read from GET /api/v1/modules/hr/signers. THE OFFICERS LIST IS NEVER REPLACED BY A PUT: the run names the account of the run through the officers screen, which reads the list of the company, adds that one account and saves it, so the officers already named stay named; the last step of the run removes that one account again through the same screen. The list is a per-user list of the company and the run touches only its own account. Preconditions for the nightly run: the hr module is installed in the company, the administrator account of the inputs is a tenant administrator of it (the org module is installed as well: the company of the run is a legal company of the org module), and the account of the run is NOT a Chief HR Officer already (a run that failed before its last step leaves it one; the picker of the officers screen then has no such account to name, and the officer is removed through the screen).",
   "inputs": ["tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password"],
   "defaults": {
     "tenant_slug": "sss-co",
@@ -30,16 +30,27 @@
     {
       "id": "U2",
       "actor": "officer",
-      "says": "Name that user a Chief HR Officer with a reason; the list of the company is written to the audit log with the change.",
-      "do": {
-        "api": "PUT",
-        "path": "/api/v1/modules/hr/officers",
-        "body": { "officers": ["${officer_id}"], "reason": "UAT: назначение ответственного за HR" }
-      },
-      "expect": { "status": 200 }
+      "says": "Read the address the company knows that account by: the picker of the officers screen names a user by the address.",
+      "do": { "api": "GET", "path": "/api/v1/identity/users/${officer_id}" },
+      "expect": { "status": 200 },
+      "save": { "officer_email": "$.email" }
     },
     {
       "id": "U3",
+      "actor": "officer",
+      "says": "Name that account a Chief HR Officer through the officers screen: the screen reads the list of the company, adds that one account and saves it, so the officers already named stay named.",
+      "ui": [
+        { "open": "menu:Ответственные за HR" },
+        { "select": { "Пользователь": "${officer_email}" } },
+        { "click": "Назначить" },
+        { "fill": { "Причина": "UAT: назначение ответственного за HR" } },
+        { "click": "Сохранить список" },
+        { "expect_row": "${officer_email}" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
       "actor": "officer",
       "says": "Create the company of this run: an invented legal company, never a real one.",
       "do": {
@@ -56,7 +67,7 @@
       "save": { "company_id": "$.record_id" }
     },
     {
-      "id": "U4",
+      "id": "U5",
       "actor": "officer",
       "says": "Open the Company signer entry of the menu: the screen of the signer periods.",
       "ui": [
@@ -69,7 +80,7 @@
       "wait_s": 60
     },
     {
-      "id": "U5",
+      "id": "U6",
       "actor": "officer",
       "says": "Choose the company of the run: it has no signer yet.",
       "ui": [
@@ -79,7 +90,7 @@
       "wait_s": 60
     },
     {
-      "id": "U6",
+      "id": "U7",
       "actor": "officer",
       "says": "Name the first signer of the company from the first of March 2026 and save: the period opens on that date.",
       "ui": [
@@ -92,7 +103,7 @@
       "wait_s": 60
     },
     {
-      "id": "U7",
+      "id": "U8",
       "actor": "officer",
       "says": "Name the second signer from the first of June 2026: the first period ends the day before, in the same write.",
       "ui": [
@@ -106,7 +117,7 @@
       "wait_s": 60
     },
     {
-      "id": "U8",
+      "id": "U9",
       "actor": "officer",
       "says": "Try a date inside the period that is open: the server refuses the overlapping periods and the screen says so in words.",
       "ui": [
@@ -115,6 +126,18 @@
         { "fill": { "Действует с": "15-04-2026" } },
         { "click": "Сохранить подписанта" },
         { "expect_text": "Периоды одной компании не могут пересекаться" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "officer",
+      "says": "Take that account off the officers list again through the same screen: only that account is removed, the officers already named stay named.",
+      "ui": [
+        { "open": "menu:Ответственные за HR" },
+        { "click": { "id": "hr-officers-remove-${officer_id}" } },
+        { "fill": { "Причина": "UAT: отзыв назначения" } },
+        { "click": "Сохранить список" }
       ],
       "wait_s": 60
     }
@@ -134,11 +157,10 @@
     {
       "id": "c2",
       "actor": "officer",
-      "says": "The list of the officers is back to its start value: the run named nobody.",
+      "says": "Read the list of the officers of the company: the run wrote the list twice through the screen and the officers already named are still there.",
       "do": {
-        "api": "PUT",
-        "path": "/api/v1/modules/hr/officers",
-        "body": { "officers": [], "reason": "UAT: отзыв назначения" }
+        "api": "GET",
+        "path": "/api/v1/modules/hr/officers"
       },
       "expect": { "status": 200 }
     }

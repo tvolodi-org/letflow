@@ -10,8 +10,8 @@
  *  caller without it, so the screen never shows data it may not show.
  *
  *  The companies are read through the generic entity query (the legal companies of the org module;
- *  the `hr` module depends on `org` in the backend manifest). A caller who may not read them still
- *  sees the periods and is told that no company can be named here.
+ *  the `hr` module depends on `org` in the backend manifest). A caller who may not read them cannot
+ *  choose a company: the screen says so and shows no period, because a period belongs to a company.
  *
  *  States: loading, load error with a retry, no company chosen, the periods of the company, the empty
  *  state (this company has no signer yet), the form, the refusal of the save and the saved period.
@@ -126,6 +126,12 @@ function HrSignersInner() {
     : status === 401 || status === 403
       ? 'permission-denied'
       : 'success'
+  // The table is drawn only when there is something to show: the periods of a company that could be
+  // chosen. A failed load of the periods (the banner with its retry above) and a failed load of the
+  // companies (the warning in place of the picker) both leave the table out: an empty table would
+  // say that the company has no signer, or ask for a company to choose, and neither is true in those
+  // states.
+  const noTable = periods.isError || companies.isError
 
   return (
     <>
@@ -169,22 +175,30 @@ function HrSignersInner() {
                 width="m"
               />
             )}
-            <DataTable
-              data={rows}
-              getRowId={(row) => row.record_id}
-              emptyMessage={company === '' ? t('hr.signers.chooseCompany') : t('hr.signers.empty.title')}
-              emptyText={company === '' ? undefined : t('hr.signers.empty.text')}
-              columns={[
-                { key: 'name', label: t('hr.signers.column.name'), render: (row) => row.name },
-                { key: 'title', label: t('hr.signers.column.title'), render: (row) => row.title },
-                { key: 'valid_from', label: t('hr.signers.column.from'), render: (row) => row.valid_from },
-                {
-                  key: 'valid_to',
-                  label: t('hr.signers.column.to'),
-                  render: (row) => row.valid_to || t('hr.signers.openPeriod'),
-                },
-              ]}
-            />
+            {!noTable && (
+              <DataTable
+                data={rows}
+                getRowId={(row) => row.record_id}
+                emptyMessage={company === '' ? t('hr.signers.chooseCompany') : t('hr.signers.empty.title')}
+                emptyText={company === '' ? undefined : t('hr.signers.empty.text')}
+                columns={[
+                  { key: 'name', label: t('hr.signers.column.name'), render: (row) => row.name },
+                  { key: 'title', label: t('hr.signers.column.title'), render: (row) => row.title },
+                  {
+                    key: 'valid_from',
+                    label: t('hr.signers.column.from'),
+                    mono: true,
+                    render: (row) => row.valid_from,
+                  },
+                  {
+                    key: 'valid_to',
+                    label: t('hr.signers.column.to'),
+                    mono: true,
+                    render: (row) => row.valid_to || t('hr.signers.openPeriod'),
+                  },
+                ]}
+              />
+            )}
           </div>
         </section>
 

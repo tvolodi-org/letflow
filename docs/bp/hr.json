@@ -56,7 +56,6 @@
     "area": "hr",
     "title": "Name the Chief HR Officers of the company (the HR permission)",
     "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2216 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
-    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2203 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -244,7 +243,7 @@
           "web/src/modules/hr/HrSignersPage.tsx:91",
           "web/src/modules/hr/hrRoutes.tsx:62",
           "web/src/modules/hr/hrRoutes.tsx:65",
-          "web/src/modules/hr/index.ts:22",
+          "web/src/modules/hr/index.ts:24",
           "lib/letflow/routers/me.ex:420"
         ],
         "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen of the officer is built (task W3): the periods of the chosen company and the form that names a signer from a date"
@@ -265,7 +264,7 @@
       "a valid from before the start of the open period is refused 422"
     ],
     "scenario": null,
-    "uat": "browser scenario (written by task W3 as test/uat/browser/BP-HR-04-hr-signer.json, D-275): the administrator names himself a Chief HR Officer, the run creates an invented company, adds a signer from a date, adds a second from a later date (the first period ends the day before), and an overlapping date shows a readable refusal; the cleanup restores the officer list and retires the company.",
+    "uat": "browser scenario (written by task W3 as test/uat/browser/BP-HR-04-hr-signer.json, D-275): the run names the account of the run a Chief HR Officer through the officers screen (the screen reads the list of the company and adds that one account, so the officers already named stay named) and takes that account off the list again at the end of the run; it creates an invented company, adds a signer from a date, adds a second from a later date (the first period ends the day before), and an overlapping date shows a readable refusal; the cleanup retires the company and reads the list of the officers. The list is never replaced by a PUT.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
     "browser_scenario": "yes: test/uat/browser/BP-HR-04-hr-signer.json"
@@ -311,9 +310,9 @@
           "lib/letflow/modules/hr/router.ex:220",
           "lib/letflow/modules/hr/router.ex:250",
           "lib/letflow/modules/hr/router.ex:257",
-          "lib/letflow/modules/hr/router.ex:281",
-          "lib/letflow/modules/hr/router.ex:340",
-          "lib/letflow/modules/hr/router.ex:357",
+          "lib/letflow/modules/hr/router.ex:264",
+          "lib/letflow/modules/hr/router.ex:347",
+          "lib/letflow/modules/hr/router.ex:364",
           "lib/letflow/modules/hr/router.ex:230",
           "lib/letflow/modules/hr/orders.ex:55",
           "lib/letflow/modules/hr/orders.ex:100",
@@ -380,7 +379,7 @@
           "lib/letflow/modules/hr/router.ex:288",
           "lib/letflow/modules/hr/orders.ex:186",
           "lib/letflow/modules/hr/orders.ex:215",
-          "lib/letflow/modules/hr/router.ex:280"
+          "lib/letflow/modules/hr/router.ex:295"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk"
       }

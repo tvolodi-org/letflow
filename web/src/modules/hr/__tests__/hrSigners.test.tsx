@@ -53,14 +53,25 @@ const OTHER_PERIOD = {
   valid_to: null,
 }
 
-/** The fake server: the companies of the tenant, the periods of the company and the write. */
-function fakeServer(items: unknown[] = [PERIOD], onPost?: (body: unknown) => unknown) {
+/** The fake server: the companies of the tenant, the periods of the company and the write.
+ *  `fail.signers` makes the read of the periods fail, `fail.companies` the read of the companies. */
+function fakeServer(
+  items: unknown[] = [PERIOD],
+  onPost?: (body: unknown) => unknown,
+  fail: { signers?: unknown; companies?: unknown } = {},
+) {
   clientMock.get.mockImplementation(async (path: string) => {
-    if (path === SIGNERS_PATH) return { items }
+    if (path === SIGNERS_PATH) {
+      if (fail.signers) throw fail.signers
+      return { items }
+    }
     return {}
   })
   clientMock.post.mockImplementation(async (path: string, body: unknown) => {
-    if (path === QUERY_PATH) return { items: [COMPANY, OTHER_COMPANY], next_cursor: null }
+    if (path === QUERY_PATH) {
+      if (fail.companies) throw fail.companies
+      return { items: [COMPANY, OTHER_COMPANY], next_cursor: null }
+    }
     if (path === SIGNERS_PATH) return onPost ? onPost(body) : PERIOD
     return {}
   })
@@ -233,5 +244,79 @@ describe('W3 the Company signer screen', () => {
     await waitFor(() => expect(save).not.toBeDisabled())
     expect(screen.queryByText(/To save the signer/)).not.toBeInTheDocument()
     expect(save).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('says that the periods could not be loaded and offers a retry, without an empty state', async () => {
+    fakeServer([], undefined, { signers: problem(500, 'internal_error') })
+    renderPage()
+    await chooseCompany('le-1')
+
+    expect(await screen.findByText('The signer periods could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByText('Try again')).toBeInTheDocument()
+    // The screen does not claim that the company has no signer: it does not know that.
+    expect(screen.queryByText('No signer yet')).not.toBeInTheDocument()
+  })
+
+  it('says that the companies cannot be read and shows no period', async () => {
+    fakeServer([], undefined, { companies: problem(500, 'internal_error') })
+    renderPage()
+
+    expect(
+      await screen.findByText(
+        'The companies of this tenant cannot be read, so no company can be chosen here and no signer period can be shown. Ask the administrator of the company for the access to the companies.',
+      ),
+    ).toBeInTheDocument()
+    // The screen does not ask for a company whose periods it cannot show.
+    expect(screen.queryByText('Choose a company to see its periods')).not.toBeInTheDocument()
+  })
+
+  it('says that the caller may not read the periods of the company', async () => {
+    fakeServer([], undefined, { signers: problem(403, 'forbidden') })
+    renderPage()
+    await chooseCompany('le-1')
+
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+  })
+
+  it('shows the refusal of a caller who may not keep the signer', async () => {
+    fakeServer([PERIOD], () => {
+      throw problem(403, 'forbidden')
+    })
+    renderPage()
+    await nameASigner()
+
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    expect(
+      await screen.findByText('You may not keep the company signer of this tenant.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the refusal of a company that is not a company of this tenant', async () => {
+    fakeServer([PERIOD], () => {
+      throw problem(404, 'legal_entity_not_found')
+    })
+    renderPage()
+    await nameASigner()
+
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    expect(
+      await screen.findByText('That company is not a company of this tenant, or it is retired.'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the refusal of a field the server refuses', async () => {
+    fakeServer([PERIOD], () => {
+      throw problem(422, 'field_invalid')
+    })
+    renderPage()
+    await nameASigner()
+
+    fireEvent.click(screen.getByTestId('hr-signer-save'))
+
+    expect(
+      await screen.findByText('One of the fields is not valid. Check the name, the title and the date.'),
+    ).toBeInTheDocument()
   })
 })
