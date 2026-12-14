@@ -377,6 +377,9 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     assert text =~ "123456789012"
     assert text =~ "Гражданка"
     assert text =~ "20.03.2026"
+    # the title of the Ministry form (the platform requires a title block of every shipped form:
+    # the tenant's own copy starts from it)
+    assert text =~ "СПРАВКА о налоговом вычете"
 
     {:ok, form, data} = CardPrint.data("hr_tax_ded", a.schema_name, card, "ru")
     assert form == "hr_tax_ded"

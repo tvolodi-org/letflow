@@ -11,6 +11,7 @@
       {"key": "iin", "label": "hr_tax_ded.iin"},
       {"key": "statement_date", "label": "hr_tax_ded.statement_date"}
     ]},
+    {"type": "title", "label": "hr_tax_ded.title"},
     {"type": "field", "key": "citizen", "label": "hr_tax_ded.citizen"},
     {"type": "field", "key": "tax_deduction_1", "label": "hr_tax_ded.line1"},
     {"type": "field", "key": "tax_deduction_2", "label": "hr_tax_ded.line2"},

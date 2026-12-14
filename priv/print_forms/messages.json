@@ -456,6 +456,7 @@
   "hr_tax_ded.citizen_male": {"ru": "Гражданин", "kk": "Азамат", "kk_status": "machine_draft"},
   "hr_tax_ded.citizen_female": {"ru": "Гражданка", "kk": "Азаматша", "kk_status": "machine_draft"},
   "hr_tax_ded.statement_date": {"ru": "Дата справки", "kk": "Құжат күні", "kk_status": "machine_draft"},
+  "hr_tax_ded.title": {"ru": "СПРАВКА о налоговом вычете", "kk": "Салық желіксіздену бойынша анықтама", "kk_status": "machine_draft"},
   "hr_tax_ded.line1": {"ru": "Вычет 1", "kk": "Шегерім 1", "kk_status": "machine_draft"},
   "hr_tax_ded.line2": {"ru": "Вычет 2", "kk": "Шегерім 2", "kk_status": "machine_draft"},
   "hr_tax_ded.line3": {"ru": "Вычет 3", "kk": "Шегерім 3", "kk_status": "machine_draft"},
