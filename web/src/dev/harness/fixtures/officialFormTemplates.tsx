@@ -149,6 +149,10 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),
   // T-4544: an HR order form of the list (the print of a bonus order), the tenant's own copy of it.
   mkScreen('official-forms-hr-order', { props: { initialSelectedKey: 'hr_order_bonus' } }),
+  // T-4437: the hiring order of the list (one of the three hiring forms this task ships). The
+  // screen shows the code and the name of the form, so the shot carries the new names of the
+  // catalog of the screen.
+  mkScreen('official-forms-hr-hire', { props: { initialSelectedKey: 'hr_order_hire' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {

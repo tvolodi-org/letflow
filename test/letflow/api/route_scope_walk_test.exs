@@ -367,6 +367,10 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/signers", :tenant_wide},
                  # T-4434: the tax-deduction ticks of the card (H3 B5), declared tenant-wide
                  {"PUT", "/employees/:id/deductions", :tenant_wide},
+                 # T-4437: the print of a card document and the empty form of a card print (H3 B6),
+                 # declared tenant-wide
+                 {"GET", "/employees/print-empty", :tenant_wide},
+                 {"GET", "/employees/:id/print", :tenant_wide},
                  # T-4426: Execute and approve (mode one person), tenant-wide
                  {"POST", "/orders/:id/approve", :tenant_wide},
                  # T-4427: cancel by a cancelling order, tenant-wide
