@@ -4,22 +4,26 @@
  *  employee. The server writes the org employee and the card in one transaction (`Letflow.Modules.Hr.Cards.create/3`),
  *  so a refusal of either writes nothing; the screen shows the refusal of the server under the field that caused it.
  *
+ *  The form is the detail pane of the list of the cards (the rule 2a of the design system: one record is written
+ *  in the pane of the list, never on a page of its own). The route `hr/employees/new` opens it in that pane.
+ *
  *  The warning of the server (another card with the same full name) is a warning, not a refusal (A-31): the screen
  *  says it and lets the officer decide.
  *
  *  Invented people only (D-261). */
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { DetailHeader } from '@/components/ui/DetailHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import HrEmployeeForm, { type HrEmployeeValues } from './HrEmployeeForm'
-import { hrEmployeesApi, hrFieldRefusalId, hrRefusal, hrRefusalId } from './hrEmployees.api'
+import { hrCreateRefusal, hrEmployeesApi } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
 
 /** The body of the create: the fields that carry a value. An empty field is left out, never sent empty. */
@@ -32,12 +36,19 @@ function body(values: HrEmployeeValues): Record<string, unknown> {
   return out
 }
 
-function HrEmployeeCreateInner() {
+/** The fields the server insists on: the personnel number and the unit of the org employee, the three fields of
+ *  the personal sheet that the card refuses without (`Letflow.Modules.Hr.Cards.check_card/1`,
+ *  `Letflow.Modules.Org.People.prepare_create_employee/3`). */
+const REQUIRED = ['code', 'surname', 'name', 'gender', 'status', 'org_unit_id']
+
+function HrEmployeeCreateInner({ onCancel }: { onCancel: () => void }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
   const navigate = useNavigate()
   const org = useHrOrgOptions()
+  const keys = useTenantScopedQueryKeys()
+  const queryClient = useQueryClient()
 
   const [values, setValues] = useState<HrEmployeeValues>({ gender: '', status: 'candidate' })
 
@@ -51,6 +62,9 @@ function HrEmployeeCreateInner() {
       if ((card.warnings ?? []).includes('same_full_name')) {
         toast.warning(t('hr.employees.warning.sameFullName'))
       }
+      // The list of the cards shows the new employee at once: the queries of the list are invalidated, every
+      // filter of them (the key of the list carries the filter).
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employeesAll() })
       navigate(`/admin/hr/employees/${card.record_id}`)
     },
   })
@@ -63,13 +77,11 @@ function HrEmployeeCreateInner() {
     create.mutate(body(values))
   }
 
-  const refusal = hrRefusal(create.error)
-  // A refusal that names a field stands under that field; the rest stands above the form.
-  const fieldError = refusal.field
-    ? { key: refusal.field, text: t(hrFieldRefusalId(create.error)) }
-    : null
-  const required = ['surname', 'name', 'gender', 'status']
-  const missing = required.filter(key => values[key] === '' || values[key] === undefined)
+  // The refusal of the server: it names the control it belongs to (the personnel number, the unit or the
+  // position); a refusal without a control stands in the banner above the form.
+  const refusal = hrCreateRefusal(create.error)
+  const errors = refusal.field ? { [refusal.field]: t(refusal.id) } : {}
+  const missing = REQUIRED.filter(key => values[key] === '' || values[key] === undefined)
   // A disabled button says why it is disabled (owner checklist 13 and 23): the hint names the fields that are
   // still empty, and the lists that could not be read are named by the form itself (the accessible description
   // of the button names both).
@@ -80,6 +92,10 @@ function HrEmployeeCreateInner() {
         fields: missing.map(key => t(`hr.card.field.${key}`)).join(', '),
       }),
     )
+  }
+  // The button is disabled while the write is in flight: the screen says why (owner checklist 13 and 23).
+  if (create.isPending) {
+    blockers.push(t('hr.employees.create.hint.pending'))
   }
   const describedBy =
     [
@@ -96,19 +112,17 @@ function HrEmployeeCreateInner() {
 
   return (
     <>
-      <PageHeader
-        eyebrow={t('hr.employees.eyebrow')}
+      <DetailHeader
         title={t('hr.employees.create.title')}
-        lede={t('hr.employees.create.lede')}
         actions={
-          <Link to="/admin/hr/employees" className="lf-btn lf-btn--ghost" data-testid="hr-employee-create-cancel">
+          <Button variant="ghost" size="sm" onClick={onCancel} data-testid="hr-employee-create-cancel">
             {t('hr.employees.create.cancel')}
-          </Link>
+          </Button>
         }
       />
       <QueryStateBoundary state={state} onRetry={() => undefined}>
         {create.isError && !refusal.field && (
-          <Banner tone="danger">{t(hrRefusalId(create.error))}</Banner>
+          <Banner tone="danger">{t(refusal.id)}</Banner>
         )}
         <section className="lf-card" aria-labelledby="hr-employee-create-title">
           <div className="lf-card__head">
@@ -134,7 +148,7 @@ function HrEmployeeCreateInner() {
               unitsUnavailable={org.unitsUnavailable}
               positionsUnavailable={org.positionsUnavailable}
               withOrg
-              fieldError={fieldError}
+              errors={errors}
               disabled={create.isPending}
             />
             {blockers.length > 0 && (
@@ -161,10 +175,10 @@ function HrEmployeeCreateInner() {
   )
 }
 
-export default function HrEmployeeCreatePage() {
+export default function HrEmployeeCreatePage({ onCancel }: { onCancel?: () => void } = {}) {
   return (
     <HrIntlProvider>
-      <HrEmployeeCreateInner />
+      <HrEmployeeCreateInner onCancel={onCancel ?? (() => undefined)} />
     </HrIntlProvider>
   )
 }

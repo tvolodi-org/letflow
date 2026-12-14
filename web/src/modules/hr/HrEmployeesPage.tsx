@@ -4,27 +4,39 @@
  *  surname or the IIN, and the way to a new employee. The rows show readable values (the personnel number, the
  *  name, the unit and the position by name), never a raw id.
  *
+ *  The screen is the list of the design system's ListDetail (the rule 2a: one record is read and written in
+ *  the pane of the list, never on a page of its own): the list pane holds the table of the cards, the detail
+ *  pane holds the card that is open — the one the route names, the one the reader clicks, or the new employee
+ *  the officer writes. The route of the card is the way back to it.
+ *
  *  The permission of the list is `HrAccess`, which the Chief HR Officer list grants at the request edge
  *  (`Letflow.Api.HrOfficers`). A caller without it gets the same 404 as for an unknown card (INV-5): the screen
  *  says the card does not exist and shows nothing of the company.
  *
  *  Invented people only (D-261): the screen carries no name of a real person. */
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { Field } from '@/components/ui/Field'
+import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import HrEmployeeCardPage from './HrEmployeeCardPage'
+import HrEmployeeCreatePage from './HrEmployeeCreatePage'
 import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
+
+/** The page of the list: the server caps a page at 50 rows and answers the cursor of the next one, so the
+ *  officer pages through the list with the button under it. */
+const PAGE_SIZE = 50
 
 /** The tone of a status pill: the word carries the meaning, the colour only supports it. */
 function statusTone(status: string | null | undefined): StatusTone {
@@ -44,7 +56,17 @@ export interface HrEmployeeSearch {
   value: string
 }
 
-function HrEmployeesInner({ initialSearch }: { initialSearch?: HrEmployeeSearch }) {
+function HrEmployeesInner({
+  employeeId,
+  newEmployee,
+  initialSearch,
+  initialTab,
+}: {
+  employeeId?: string
+  newEmployee?: boolean
+  initialSearch?: HrEmployeeSearch
+  initialTab?: 'card' | 'history'
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const keys = useTenantScopedQueryKeys()
@@ -54,15 +76,32 @@ function HrEmployeesInner({ initialSearch }: { initialSearch?: HrEmployeeSearch 
   const [by, setBy] = useState<HrEmployeeSearch['by']>(initialSearch?.by ?? 'code')
   const [value, setValue] = useState(initialSearch?.value ?? '')
   const [applied, setApplied] = useState<HrEmployeeSearch>(initialSearch ?? { by: 'code', value: '' })
+  /** The card that is open in the detail pane: the one the route names, the one the reader clicks. */
+  const [picked, setPicked] = useState<string | null>(employeeId ?? null)
+  /** True while the officer writes a new employee in the detail pane. */
+  const [creating, setCreating] = useState(newEmployee ?? false)
+
+  // The route names the card that is open: the route of a card opens it, the route of a new employee opens
+  // the form of a new employee.
+  useEffect(() => {
+    if (employeeId) setPicked(employeeId)
+  }, [employeeId])
+  useEffect(() => {
+    setCreating(newEmployee ?? false)
+  }, [newEmployee])
 
   const filter = applied.value === '' ? {} : { [applied.by]: applied.value }
-  const list = useQuery({
+  const list = useInfiniteQuery({
     queryKey: keys.hr.employees(`${applied.by}:${applied.value}`),
-    queryFn: () => hrEmployeesApi.list(filter),
+    queryFn: ({ pageParam }) => hrEmployeesApi.list(filter, { limit: PAGE_SIZE, cursor: pageParam }),
+    initialPageParam: null as string | null,
+    getNextPageParam: page => page.next_cursor ?? undefined,
     retry: false,
   })
 
-  const items = list.data?.items ?? []
+  const items = list.data?.pages.flatMap(page => page.items) ?? []
+  const lastPage = list.data?.pages[list.data.pages.length - 1]
+  const nextCursor = lastPage?.next_cursor ?? null
   const unitName = (id: string | null | undefined): string =>
     org.units.find(u => u.id === id)?.label ?? '—'
   const positionName = (id: string | null | undefined): string =>
@@ -94,9 +133,34 @@ function HrEmployeesInner({ initialSearch }: { initialSearch?: HrEmployeeSearch 
     setApplied({ by, value: '' })
   }
 
+  /** A card of a row opens in the detail pane, and the route names it. */
+  const open = (id: string): void => {
+    setPicked(id)
+    setCreating(false)
+    navigate(`/admin/hr/employees/${id}`)
+  }
+  /** The detail pane closes: the route names the list alone. */
+  const close = (): void => {
+    setPicked(null)
+    setCreating(false)
+    navigate('/admin/hr/employees')
+  }
+  /** The new employee opens in the detail pane of the list. */
+  const startNew = (): void => {
+    setPicked(null)
+    setCreating(true)
+    navigate('/admin/hr/employees/new')
+  }
+
   // A search that matched nobody is not an empty company: the screen says that the search found nothing and
   // offers to clear it.
   const filtered = applied.value !== ''
+
+  const detail = creating ? (
+    <HrEmployeeCreatePage onCancel={close} />
+  ) : picked != null ? (
+    <HrEmployeeCardPage id={picked} initialTab={initialTab} />
+  ) : null
 
   return (
     <>
@@ -105,84 +169,80 @@ function HrEmployeesInner({ initialSearch }: { initialSearch?: HrEmployeeSearch 
         title={t('hr.employees.title')}
         lede={t('hr.employees.lede')}
         actions={
-          <Link
-            to="/admin/hr/employees/new"
-            className="lf-btn lf-btn--primary"
-            data-testid="hr-employees-new"
-          >
+          <Button variant="primary" onClick={startNew} data-testid="hr-employees-new">
             {t('hr.employees.new')}
-          </Link>
+          </Button>
         }
       />
       <QueryStateBoundary state={state} onRetry={() => void list.refetch()}>
-        {notFound && <Banner tone="danger">{t('hr.employees.notFound')}</Banner>}
-        {list.isError && !forbidden && !notFound && (
-          <Banner
-            tone="danger"
-            action={
-              <Button variant="secondary" size="sm" onClick={() => void list.refetch()}>
-                {t('hr.employees.retry')}
-              </Button>
-            }
-          >
-            {invalidFilter ? t('hr.employees.refusal.invalid_filter') : t('hr.employees.loadError')}
-          </Banner>
-        )}
-
-        {!list.isError && (
-          <>
-            <section className="lf-card" aria-labelledby="hr-employees-search-title">
-              <div className="lf-card__head">
-                <h3 className="lf-card__title" id="hr-employees-search-title">
-                  {t('hr.employees.searchTitle')}
-                </h3>
-              </div>
-              <div className="lf-card__body lf-form">
-                <Select
-                  name="hr-employees-search-by"
-                  label={t('hr.employees.search.by')}
-                  value={by}
-                  options={[
-                    { value: 'code', label: t('hr.employees.search.personnelNumber') },
-                    { value: 'surname', label: t('hr.employees.search.surname') },
-                    { value: 'iin', label: t('hr.employees.search.iin') },
-                  ]}
-                  onChange={v => setBy(v as 'code' | 'surname' | 'iin')}
-                  width="m"
+        <ListDetail
+          screen="hr.employees"
+          listLabel={t('hr.employees.listPane')}
+          listDefault={55}
+          listMin={360}
+          defaultSelectId={items[0]?.record_id ?? null}
+          // The first card of the list opens in the pane without changing the address (the order register of
+          // the module does the same): the address names the card the reader opened.
+          onDefaultSelect={id => {
+            setPicked(id)
+            setCreating(false)
+          }}
+          detailOpen={detail != null}
+          onClose={close}
+          empty={<p className="lf-hint">{t('hr.employees.card.empty')}</p>}
+          tools={
+            <div className="lf-toolbar">
+              <Select
+                name="hr-employees-search-by"
+                label={t('hr.employees.search.by')}
+                value={by}
+                options={[
+                  { value: 'code', label: t('hr.employees.search.personnelNumber') },
+                  { value: 'surname', label: t('hr.employees.search.surname') },
+                  { value: 'iin', label: t('hr.employees.search.iin') },
+                ]}
+                onChange={v => setBy(v as 'code' | 'surname' | 'iin')}
+                width="s"
+              />
+              <Field label={t('hr.employees.search.value')} width="m">
+                <input
+                  name="hr-employees-search-value"
+                  value={value}
+                  maxLength={200}
+                  onChange={e => setValue(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') search()
+                  }}
                 />
-                <Field label={t('hr.employees.search.value')} width="m">
-                  <input
-                    name="hr-employees-search-value"
-                    value={value}
-                    maxLength={200}
-                    onChange={e => setValue(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') search()
-                    }}
-                  />
-                </Field>
-                <div className="lf-btn-row">
-                  <Button variant="primary" size="sm" onClick={search} data-testid="hr-employees-search">
-                    {t('hr.employees.search.button')}
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={clear} data-testid="hr-employees-clear">
-                    {t('hr.employees.search.clear')}
-                  </Button>
-                </div>
-              </div>
-            </section>
-
-            <section className="lf-card" aria-labelledby="hr-employees-list-title">
-              <div className="lf-card__head">
-                <h3 className="lf-card__title" id="hr-employees-list-title">
-                  {t('hr.employees.listTitle')}
-                </h3>
-              </div>
-              <div className="lf-card__body">
+              </Field>
+              <Button variant="primary" size="sm" onClick={search} data-testid="hr-employees-search">
+                {t('hr.employees.search.button')}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={clear} data-testid="hr-employees-clear">
+                {t('hr.employees.search.clear')}
+              </Button>
+            </div>
+          }
+          list={
+            <QueryStateBoundary state={list.isLoading ? 'loading' : 'success'} onRetry={() => void list.refetch()}>
+              {notFound && <Banner tone="danger">{t('hr.employees.notFound')}</Banner>}
+              {list.isError && !forbidden && !notFound && (
+                <Banner
+                  tone="danger"
+                  action={
+                    <Button variant="secondary" size="sm" onClick={() => void list.refetch()}>
+                      {t('hr.employees.retry')}
+                    </Button>
+                  }
+                >
+                  {invalidFilter ? t('hr.employees.refusal.invalid_filter') : t('hr.employees.loadError')}
+                </Banner>
+              )}
+              {!list.isError && (
                 <DataTable
                   data={items}
                   getRowId={row => row.record_id}
-                  onRowClick={row => navigate(`/admin/hr/employees/${row.record_id}`)}
+                  onRowClick={row => open(row.record_id)}
                   emptyMessage={filtered ? t('hr.employees.noMatch.title') : t('hr.employees.empty.title')}
                   emptyText={
                     filtered ? t('hr.employees.noMatch.text', { value: applied.value }) : t('hr.employees.empty.text')
@@ -227,27 +287,63 @@ function HrEmployeesInner({ initialSearch }: { initialSearch?: HrEmployeeSearch 
                     },
                   ]}
                 />
-                {/* The read of the units and of the positions stopped at its bound: a row whose unit is behind
-                    the bound is shown without a unit, so the screen says that the list is a part of the
-                    company (owner checklist 15: a limit is shown, not hidden). */}
-                {(org.unitsTruncated || org.positionsTruncated) && (
-                  <p className="lf-hint" data-testid="hr-employees-org-limited">
-                    {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
-                  </p>
-                )}
-              </div>
-            </section>
-          </>
-        )}
+              )}
+            </QueryStateBoundary>
+          }
+          listFooter={
+            <>
+              {/* The read of the units and of the positions stopped at its bound: a row whose unit is behind
+                  the bound is shown without a unit, so the screen says that the list is a part of the
+                  company (owner checklist 15: a limit is shown, not hidden). */}
+              {(org.unitsTruncated || org.positionsTruncated) && (
+                <p className="lf-hint" data-testid="hr-employees-org-limited">
+                  {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+                </p>
+              )}
+              {/* The list of the server is a page: the officer reads the rest with the button under the list
+                  (the page is named, so the limit is not hidden). */}
+              {nextCursor && (
+                <div className="lf-btn-row">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void list.fetchNextPage()}
+                    loading={list.isFetchingNextPage}
+                    data-testid="hr-employees-more"
+                  >
+                    {t('hr.employees.list.more')}
+                  </Button>
+                  <span className="lf-hint">{t('hr.employees.list.shown', { shown: items.length })}</span>
+                </div>
+              )}
+            </>
+          }
+          detail={detail}
+        />
       </QueryStateBoundary>
     </>
   )
 }
 
-export default function HrEmployeesPage({ initialSearch }: { initialSearch?: HrEmployeeSearch } = {}) {
+export default function HrEmployeesPage({
+  employeeId,
+  newEmployee,
+  initialSearch,
+  initialTab,
+}: {
+  employeeId?: string
+  newEmployee?: boolean
+  initialSearch?: HrEmployeeSearch
+  initialTab?: 'card' | 'history'
+} = {}) {
   return (
     <HrIntlProvider>
-      <HrEmployeesInner initialSearch={initialSearch} />
+      <HrEmployeesInner
+        employeeId={employeeId}
+        newEmployee={newEmployee}
+        initialSearch={initialSearch}
+        initialTab={initialTab}
+      />
     </HrIntlProvider>
   )
 }

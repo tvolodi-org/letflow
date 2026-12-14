@@ -50,14 +50,23 @@ const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code:
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
 
 /** The fake server: the list, one card, the change log and the org options. */
-function fakeServer(options: { cards?: typeof CARD[]; card?: typeof CARD; history?: unknown[] } = {}) {
+function fakeServer(
+  options: {
+    cards?: typeof CARD[]
+    card?: typeof CARD
+    history?: unknown[]
+    nextCursor?: string | null
+  } = {},
+) {
   const cards = options.cards ?? [CARD]
   clientMock.get.mockImplementation(async (path: string) => {
-    if (path === `${EMPLOYEES_PATH}?` || path === EMPLOYEES_PATH) return { items: cards, next_cursor: null }
-    if (path === `${EMPLOYEES_PATH}/card-1/history`) {
+    const p = String(path)
+    if (p.startsWith(`${EMPLOYEES_PATH}/card-1/history`)) {
       return { items: options.history ?? [], truncated: false }
     }
-    if (path === `${EMPLOYEES_PATH}/card-1`) return options.card ?? CARD
+    if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return options.card ?? CARD
+    // The list is a page: the query carries the page size and the cursor of the next page.
+    if (p.startsWith(EMPLOYEES_PATH)) return { items: cards, next_cursor: options.nextCursor ?? null }
     return {}
   })
   entitiesMock.queryRecords.mockImplementation(async (type: string) => ({
@@ -147,7 +156,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await waitFor(() => {
       const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
       expect(calls.length).toBeGreaterThan(1)
-      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Invented' })
+      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Invented', limit: '50' })
     })
   })
 
@@ -157,8 +166,9 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'unit-1' } })
-    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'pos-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -169,6 +179,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     const [path, body] = clientMock.post.mock.calls[0]
     expect(path).toBe(EMPLOYEES_PATH)
     expect(body).toMatchObject({
+      // The server requires the personnel number of the employee (`code`): a create without it is refused.
+      code: '000002',
       org_unit_id: 'unit-1',
       position_id: 'pos-1',
       surname: 'Invented',
@@ -188,8 +200,9 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
-    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'unit-1' } })
-    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'pos-1' } })
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -206,6 +219,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -272,6 +287,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -290,6 +307,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -306,6 +325,8 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/new')
     await screen.findByLabelText(/^Surname/)
 
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
     fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
     fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
@@ -360,9 +381,9 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
 
-    // the gender and the status are the texts of the catalogue
+    // the gender and the status are the texts of the catalogue (the status stands in the list and in the card)
     expect(screen.getByText('Male')).toBeInTheDocument()
-    expect(screen.getByText('Working')).toBeInTheDocument()
+    expect(screen.getAllByText('Working').length).toBeGreaterThan(0)
     // the two flags are the texts of the catalogue too
     expect(screen.getByText('Yes')).toBeInTheDocument()
     expect(screen.getByText('No')).toBeInTheDocument()
@@ -378,7 +399,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
 
     expect(screen.getByText('Мужчина')).toBeInTheDocument()
-    expect(screen.getByText('Работает')).toBeInTheDocument()
+    expect(screen.getAllByText('Работает').length).toBeGreaterThan(0)
     expect(screen.getByText('Да')).toBeInTheDocument()
     expect(screen.getByText('Нет')).toBeInTheDocument()
     expect(screen.queryByText('male')).not.toBeInTheDocument()
@@ -398,6 +419,9 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(hint.textContent).toContain('Surname')
     expect(hint.textContent).toContain('Name')
     expect(hint.textContent).toContain('Gender')
+    // The server refuses a create without the personnel number and without the unit.
+    expect(hint.textContent).toContain('Personnel number')
+    expect(hint.textContent).toContain('Unit')
   })
 
   it('shows an empty enum field as empty and not as the first option of the list', async () => {
@@ -434,7 +458,7 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
       await screen.findByText('The positions of this company cannot be read, so no employee can be created here.'),
     ).toBeInTheDocument()
     // the empty picker is not offered
-    expect(screen.queryByLabelText('Position')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Position/)).not.toBeInTheDocument()
     const save = screen.getByTestId('hr-employee-create-save')
     expect(save).toBeDisabled()
     expect(save.getAttribute('aria-describedby')).toContain('hr-card-positions-unavailable')
@@ -516,5 +540,188 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByText('That employee card does not exist.')).toBeInTheDocument()
     expect(screen.queryByText('Invented Street 1')).not.toBeInTheDocument()
+  })
+  it('keeps the create button disabled until the personnel number and the unit are filled in', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    // The server refuses a create without the personnel number (`code`) and without the unit.
+    const save = screen.getByTestId('hr-employee-create-save')
+    expect(save).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    // The unit is still missing: the button stays disabled.
+    expect(save).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    expect(save).not.toBeDisabled()
+  })
+
+  it('names the refusal of the unit and of the position under their pickers', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'position_not_in_unit')
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    // The refusal of the server has its own sentence, under the picker it is about.
+    const position = await screen.findByLabelText(/^Position/)
+    expect(position.getAttribute('aria-invalid')).toBe('true')
+    expect(
+      await screen.findByText('That position does not belong to the chosen unit.'),
+    ).toBeInTheDocument()
+  })
+
+  it('names the refusal of a personnel number that is taken under the field of it', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'record_payload_invalid', { fields: ['code'] })
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByText('This personnel number is taken. Choose another one.')).toBeInTheDocument()
+  })
+
+  it('does not offer a retired unit or position in the pickers of the create', async () => {
+    fakeServer()
+    entitiesMock.queryRecords.mockImplementation(async (type: string) => ({
+      items:
+        type === 'org_unit'
+          ? [UNIT, { record_id: 'unit-old', field_values: { name: 'Retired Unit', code: 'U-0', active: false } }]
+          : [POSITION, { record_id: 'pos-old', field_values: { name: 'Retired Position', code: 'P-0', active: false } }],
+      next_cursor: null,
+    }))
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    const unit = screen.getByLabelText(/^Unit/) as HTMLSelectElement
+    const unitLabels = Array.from(unit.options).map(option => option.textContent)
+    expect(unitLabels).toContain('Invented Unit (U-1)')
+    expect(unitLabels).not.toContain('Retired Unit (U-0)')
+  })
+
+  it('clears a field the officer emptied and does not report a change the server refused', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    // The residence address is emptied: the server accepts an empty value for it.
+    fireEvent.change(await screen.findByLabelText('Residence address'), { target: { value: '' } })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    const [, body] = clientMock.patch.mock.calls[0]
+    expect(body).toMatchObject({ residence_address: '' })
+  })
+
+  it('refuses to empty a field the server refuses to empty and says why', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('000000000001')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    // The IIN is emptied: the server refuses an empty value for it.
+    fireEvent.change(await screen.findByLabelText('IIN'), { target: { value: '' } })
+
+    expect(await screen.findByText('This value cannot be emptied.')).toBeInTheDocument()
+    const save = screen.getByTestId('hr-employee-card-save')
+    expect(save).toBeDisabled()
+    expect(save.getAttribute('aria-describedby')).toBe('hr-employee-card-cannot-clear')
+    expect(clientMock.patch).not.toHaveBeenCalled()
+  })
+
+  it('shows the rest of the list when the server has more cards behind the page', async () => {
+    fakeServer({ nextCursor: 'card-2' })
+    renderPage('/admin/hr/employees')
+    await screen.findByText('000001')
+
+    // The list is a page: the officer reads the rest with the button under it.
+    const more = await screen.findByTestId('hr-employees-more')
+    expect(more).toBeInTheDocument()
+    fireEvent.click(more)
+    await waitFor(() => {
+      const calls = clientMock.get.mock.calls.filter(call => call[1]?.cursor === 'card-2')
+      expect(calls.length).toBeGreaterThan(0)
+    })
+  })
+
+  it('reads the list of the cards again after a change of a card', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    const listCallsBefore = clientMock.get.mock.calls.filter(call => call[0] === EMPLOYEES_PATH).length
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Invented Street 2' },
+    })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    // The list of the cards is read again: the change of a card is in it (the key of the list carries the
+    // filter, so every filter of it is read again).
+    await waitFor(() => {
+      const listCallsAfter = clientMock.get.mock.calls.filter(call => call[0] === EMPLOYEES_PATH).length
+      expect(listCallsAfter).toBeGreaterThan(listCallsBefore)
+    })
+  })
+
+  it('shows the change log in the language of the screen, never the codes of the server', async () => {
+    fakeServer({
+      history: [
+        {
+          field: 'status',
+          old_value: 'candidate',
+          new_value: 'working',
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findByText('Candidate')).toBeInTheDocument()
+    expect(screen.getAllByText('Working').length).toBeGreaterThan(0)
+    expect(screen.queryByText('candidate')).not.toBeInTheDocument()
+  })
+
+  it('says that the change log could not be read and offers to read it again', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const p = String(path)
+      if (p.includes('/history')) throw new Error('the log cannot be read')
+      if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return CARD
+      if (p.startsWith(EMPLOYEES_PATH)) return { items: [CARD], next_cursor: null }
+      return {}
+    })
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findByText('The employee cards could not be loaded.')).toBeInTheDocument()
   })
 })

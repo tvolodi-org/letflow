@@ -7,8 +7,6 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { dismissToast, getToastSnapshot, useToast } from '@/hooks/useToast'
-import HrEmployeeCardPage from '@/modules/hr/HrEmployeeCardPage'
-import HrEmployeeCreatePage from '@/modules/hr/HrEmployeeCreatePage'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
 import { HrIntlProvider } from '@/modules/hr/hrMessages'
 import type { UserSession } from '@/types/api'
@@ -61,7 +59,9 @@ const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code:
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
 
 const employeesRoute = (cards: unknown[]): FixtureRoute => ({
-  match: (path, method) => path === '/api/v1/modules/hr/employees' && method === 'GET',
+  // The list of the cards is a page: the request carries the page size and the cursor of the next page, so the
+  // match reads the path without its query.
+  match: (path, method) => path.split('?')[0] === '/api/v1/modules/hr/employees' && method === 'GET',
   reply: () => ({ status: 200, body: { items: cards, next_cursor: null } }),
 })
 const cardRoute: FixtureRoute = {
@@ -182,14 +182,14 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routes: [employeesRoute([LONG_CARD, CARD]), orgUnitRoute],
     render: () => page(<HrEmployeesPage />),
   },
-  { name: 'hr-employees-create', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeeCreatePage />) },
+  { name: 'hr-employees-create', routes: [employeesRoute(CARDS), orgUnitRoute], render: () => page(<HrEmployeesPage newEmployee />) },
   {
     // The create form after a save that the server answered with the warning of the same full name (A-31).
     name: 'hr-employees-create-warning',
     routes: [employeesRoute(CARDS), orgUnitRoute],
     render: () => (
       <>
-        {page(<HrEmployeeCreatePage />)}
+        {page(<HrEmployeesPage newEmployee />)}
         <HrIntlProvider>
           <ServerWarningToast />
         </HrIntlProvider>
@@ -201,21 +201,21 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     // the screen: the screen says that the lists are a part.
     name: 'hr-employees-create-limited',
     routes: [employeesRoute(CARDS), orgUnitPagedRoute],
-    render: () => page(<HrEmployeeCreatePage />),
+    render: () => page(<HrEmployeesPage newEmployee />),
   },
   {
     name: 'hr-employee-card',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
     routes: [cardRoute, historyRoute, orgUnitRoute],
-    render: () => page(<HrEmployeeCardPage />),
+    render: () => page(<HrEmployeesPage employeeId="card-1" />),
   },
   {
     name: 'hr-employee-card-history',
     initialPath: '/admin/hr/employees/card-1',
     routePattern: '/admin/hr/employees/:id',
     routes: [cardRoute, historyRoute, orgUnitRoute],
-    render: () => page(<HrEmployeeCardPage initialTab="history" />),
+    render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="history" />),
   },
   {
     // The long text: the card of an employee whose surname, name and address are long. The value of every
@@ -224,7 +224,7 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     initialPath: '/admin/hr/employees/card-long',
     routePattern: '/admin/hr/employees/:id',
     routes: [longCardRoute, orgUnitRoute],
-    render: () => page(<HrEmployeeCardPage />),
+    render: () => page(<HrEmployeesPage employeeId="card-long" />),
   },
   {
     // A dismissed card is read-only: the screen says so and offers no change of the card.
@@ -232,6 +232,6 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     initialPath: '/admin/hr/employees/card-dismissed',
     routePattern: '/admin/hr/employees/:id',
     routes: [dismissedCardRoute, orgUnitRoute],
-    render: () => page(<HrEmployeeCardPage />),
+    render: () => page(<HrEmployeesPage employeeId="card-dismissed" />),
   },
 ]

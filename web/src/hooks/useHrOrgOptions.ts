@@ -21,6 +21,11 @@ import type { EntityRecord } from '@/types/api'
 export interface HrOrgOption {
   id: string
   label: string
+  /** The unit or the position is retired (`active` false): the pickers of the create form do not offer it (the
+   *  server refuses it), but the card of an employee still names the retired unit it belongs to. */
+  active: boolean
+  /** The unit of a position (`org_unit_id`): the picker offers the positions of the chosen unit only. */
+  unitId?: string
 }
 
 /** The page of the read: the maximum the server accepts (`Letflow.Api.Pagination.max_page_size/0`). */
@@ -40,6 +45,17 @@ function label(record: EntityRecord): string {
   const code = text(record, 'code')
   if (name && code) return `${name} (${code})`
   return name || code
+}
+
+/** One option of a picker: the unit or the position, its name and its code, and whether it is retired. */
+function option(record: EntityRecord): HrOrgOption {
+  return {
+    id: record.record_id,
+    label: label(record),
+    // A record that does not carry the flag is an active one: only an explicit `false` is a retired record.
+    active: record.field_values['active'] !== false,
+    unitId: text(record, 'org_unit_id') || undefined,
+  }
 }
 
 /** One read of a list: the rows and whether the read stopped at the bound with rows behind it. */
@@ -72,7 +88,7 @@ export function useHrOrgOptions() {
     queryKey: keys.hr.orgUnits(),
     queryFn: async () => {
       const read = await load('org_unit')
-      return { options: read.records.map(r => ({ id: r.record_id, label: label(r) })), truncated: read.truncated }
+      return { options: read.records.map(option), truncated: read.truncated }
     },
     retry: false,
   })
@@ -80,7 +96,7 @@ export function useHrOrgOptions() {
     queryKey: keys.hr.orgPositions(),
     queryFn: async () => {
       const read = await load('org_position')
-      return { options: read.records.map(r => ({ id: r.record_id, label: label(r) })), truncated: read.truncated }
+      return { options: read.records.map(option), truncated: read.truncated }
     },
     retry: false,
   })

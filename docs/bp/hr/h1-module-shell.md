@@ -164,12 +164,20 @@ these labels exists in `web/src` today, so no browser scenario may be written as
 |---|---|---|---|
 | `admin/hr/officers` | "HR officers" | `RoleGrantsManage` | `GET` and `PUT /api/v1/modules/hr/officers` |
 | `hr/employees` (list, search by personnel number, surname or IIN as a plain exact match) | "Employees (HR)" | `HrAccess` | `GET /api/v1/modules/hr/employees` |
-| `hr/employees/new` (create: unit, position, the required card fields) | - (from the list) | `HrAccess` | `POST /api/v1/modules/hr/employees` |
+| `hr/employees/new` (create: the personnel number, the unit, the position, the required card fields) | - (from the list) | `HrAccess` | `POST /api/v1/modules/hr/employees` |
 | `hr/employees/:id` (card, tabs "Card" and "History") | - (from the list) | `HrAccess` | `GET`, `PATCH /api/v1/modules/hr/employees/:id`, `GET .../:id/history` |
+
+The three routes are ONE screen (owner order of 14 Dec 2026, the rule 2a of the design system): the list of the cards is
+the ListDetail of the platform, the card and the create form are its detail pane. The route names what the pane holds:
+`hr/employees` shows the list alone, `hr/employees/new` opens the create form in the pane, `hr/employees/:id` opens the card
+of that id in the pane, so a link and a reload keep the record open. The create needs the personnel number of the employee
+(`code`): the server refuses a create without it (`Letflow.Modules.Org.People.prepare_create_employee/3`), and the unit is
+required as well.
 | `hr/signers` (per company: periods, "New signer from a date") | "Company signer" | `HrAccess` | `GET`, `POST /api/v1/modules/hr/signers` |
 | Install | (existing) the modules screen of the tenant administrator | `ModulesManage` | `POST /api/v1/tenant/modules` (`lib/letflow/routers/tenant_modules.ex:64`, mounted at `lib/letflow/plugs/api_pipeline.ex:248`, on main) |
 
 Detail and new routes go into `docs/design-system/navigation-exceptions.md` in the web task (only list routes are in the nav).
+The two routes of the employee cards are there: they open a pane of the list screen, not a screen of their own.
 Answers: a caller without `HrAccess` gets 403 on the list routes and 404 on a card id, the same 404 as an unknown id (INV-5).
 
 The approval setting of the module (D-262, controls.md section 3) needs nothing in H1: the existing per-module approval route

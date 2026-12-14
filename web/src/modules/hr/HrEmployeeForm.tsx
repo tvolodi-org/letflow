@@ -66,8 +66,8 @@ export interface HrEmployeeFormProps {
   positionsUnavailable?: boolean
   /** The create form names the unit and the position; the change form does not (the server refuses them). */
   withOrg?: boolean
-  /** The refusal of the server under one field. */
-  fieldError?: { key: string; text: string } | null
+  /** The refusal of the server under a field: the key of the field and the sentence under it. */
+  errors?: Record<string, string>
   disabled?: boolean
 }
 
@@ -80,7 +80,7 @@ export function hrValue(values: HrEmployeeValues, key: string): string | boolean
 export default function HrEmployeeForm(props: HrEmployeeFormProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const { values, onChange, units = [], positions = [], unitsUnavailable, positionsUnavailable, withOrg, fieldError, disabled } =
+  const { values, onChange, units = [], positions = [], unitsUnavailable, positionsUnavailable, withOrg, errors, disabled } =
     props
 
   const genderOptions = [
@@ -93,13 +93,36 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
     { value: 'dismissed', label: t('hr.card.status.dismissed') },
   ]
 
-  const errorOf = (key: string): string | undefined =>
-    fieldError && fieldError.key === key ? fieldError.text : undefined
+  const errorOf = (key: string): string | undefined => errors?.[key]
+
+  // A retired unit or position is not offered: the server refuses it (`unit_inactive`, `position_inactive`).
+  // The card of an employee still names the retired unit it belongs to (the list of the units is whole).
+  const activeUnits = units.filter(u => u.active)
+  // The positions of the chosen unit only: a position of another unit is refused by the server
+  // (`position_not_in_unit`). A list of positions that does not name its unit is shown whole (the read of the
+  // screen may not carry the field); the refusal then has its own sentence.
+  const chosenUnit = String(hrValue(values, 'org_unit_id'))
+  const positionsWithUnit = positions.filter(p => p.unitId !== undefined)
+  const activePositions = positionsWithUnit.length > 0 ? positionsWithUnit : positions
+  const positionOptions = activePositions.filter(
+    p => p.active && (chosenUnit === '' || p.unitId === undefined || p.unitId === chosenUnit),
+  )
 
   return (
     <div className="lf-form">
       {withOrg && (
         <>
+          {/* The personnel number of the org employee: the server requires it (`code`), the card itself does
+              not carry it (the change of a card does not touch the org employee). */}
+          <Field label={`${t('hr.card.field.code')} *`} error={errorOf('code')} width="m" mono>
+            <input
+              name="code"
+              value={String(hrValue(values, 'code'))}
+              maxLength={100}
+              onChange={e => onChange('code', e.target.value)}
+              disabled={disabled}
+            />
+          </Field>
           {unitsUnavailable ? (
             <p className="lf-hint" id="hr-card-units-unavailable">
               {t('hr.card.unitsUnavailable')}
@@ -107,9 +130,10 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
           ) : (
             <Select
               name="hr-org-unit"
-              label={t('hr.card.field.org_unit_id')}
+              label={`${t('hr.card.field.org_unit_id')} *`}
+              error={errorOf('org_unit_id')}
               value={String(hrValue(values, 'org_unit_id'))}
-              options={units.map(u => ({ value: u.id, label: u.label }))}
+              options={activeUnits.map(u => ({ value: u.id, label: u.label }))}
               placeholder={t('hr.card.chooseUnit')}
               onChange={v => onChange('org_unit_id', v)}
               width="m"
@@ -124,8 +148,9 @@ export default function HrEmployeeForm(props: HrEmployeeFormProps) {
             <Select
               name="hr-org-position"
               label={t('hr.card.field.position_id')}
+              error={errorOf('position_id')}
               value={String(hrValue(values, 'position_id'))}
-              options={positions.map(p => ({ value: p.id, label: p.label }))}
+              options={positionOptions.map(p => ({ value: p.id, label: p.label }))}
               placeholder={t('hr.card.choosePosition')}
               onChange={v => onChange('position_id', v)}
               width="m"

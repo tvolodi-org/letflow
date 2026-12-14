@@ -125,8 +125,70 @@ export function hrFieldRefusalId(err: unknown): string {
     : 'hr.employees.refusal.field_invalid'
 }
 
+/** The refusal of the create, as the create form needs it: the sentence of the server and the control the
+ *  refusal belongs to.
+ *
+ *  The create writes the org employee and the card in one transaction, so the refusals of the org employee are
+ *  the refusals of the create: the personnel number (`code`) is required, the unit and the position are checked
+ *  against the org (`Letflow.Modules.Org.People`), and the personnel number of another employee is refused by
+ *  the unique constraint of the org record (`record_payload_invalid` with the field names).
+ *
+ *  A 404 of the create is NOT a missing card: the card does not exist yet, so a 404 is a unit or a position the
+ *  server did not find (`Letflow.Modules.Hr.Router` maps both to the 404). The create screen says so. */
+export interface HrCreateRefusal {
+  /** The message id of the sentence of the refusal. */
+  id: string
+  /** The control of the form the refusal belongs to; a refusal without one stands in the banner. */
+  field?: string
+}
+
+export function hrCreateRefusal(err: unknown): HrCreateRefusal {
+  const e = err as { status?: number; details?: Record<string, unknown> } | null | undefined
+  const details = e?.details ?? {}
+  const reason = typeof details['reason'] === 'string' ? details['reason'] : ''
+  const field = typeof details['field'] === 'string' ? details['field'] : undefined
+  const fields = Array.isArray(details['fields']) ? (details['fields'] as string[]) : []
+
+  if (e?.status === 403) return { id: 'hr.employees.refusal.forbidden' }
+  if (e?.status === 404) return { id: 'hr.employees.refusal.create.not_found' }
+
+  switch (reason) {
+    case 'field_invalid':
+      if (field === 'org_unit_id') return { id: 'hr.employees.refusal.unit_not_found', field: 'org_unit_id' }
+      if (field === 'position_id') return { id: 'hr.employees.refusal.position_not_found', field: 'position_id' }
+      return { id: 'hr.employees.refusal.field_invalid', ...(field ? { field } : {}) }
+    case 'field_not_allowed':
+      return { id: 'hr.employees.refusal.field_not_allowed', ...(field ? { field } : {}) }
+    case 'card_read_only':
+      return { id: 'hr.employees.refusal.card_read_only' }
+    case 'unit_not_found':
+      return { id: 'hr.employees.refusal.unit_not_found', field: 'org_unit_id' }
+    case 'unit_inactive':
+      return { id: 'hr.employees.refusal.unit_inactive', field: 'org_unit_id' }
+    case 'position_not_found':
+      return { id: 'hr.employees.refusal.position_not_found', field: 'position_id' }
+    case 'position_inactive':
+      return { id: 'hr.employees.refusal.position_inactive', field: 'position_id' }
+    case 'position_not_in_unit':
+      return { id: 'hr.employees.refusal.position_not_in_unit', field: 'position_id' }
+    case 'record_payload_invalid':
+      // The unique constraint of the org employee: the personnel number is taken by another employee.
+      if (fields.includes('code')) return { id: 'hr.employees.refusal.duplicate_code', field: 'code' }
+      return { id: 'hr.employees.refusal.failed' }
+    default:
+      return { id: 'hr.employees.refusal.failed' }
+  }
+}
+
 export const hrEmployeesApi = {
-  list: (filter: HrEmployeeFilter) => client.get<HrEmployeePage>(`${BASE}/employees`, { ...filter }),
+  /** One page of the list. The server caps the page at 50 rows by default and answers the cursor of the next
+   *  page; the screen pages on it (`next_cursor`), so the officer sees the whole list. */
+  list: (filter: HrEmployeeFilter, page?: { limit?: number; cursor?: string | null }) =>
+    client.get<HrEmployeePage>(`${BASE}/employees`, {
+      ...filter,
+      ...(page?.limit ? { limit: String(page.limit) } : {}),
+      ...(page?.cursor ? { cursor: page.cursor } : {}),
+    }),
   create: (attrs: Record<string, unknown>) => client.post<HrCard>(`${BASE}/employees`, attrs),
   read: (id: string) => client.get<HrCard>(`${BASE}/employees/${seg(id)}`),
   update: (id: string, attrs: Record<string, unknown>) => client.patch<HrCard>(`${BASE}/employees/${seg(id)}`, attrs),
