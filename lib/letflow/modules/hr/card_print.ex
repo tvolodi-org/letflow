@@ -10,13 +10,14 @@ defmodule Letflow.Modules.Hr.CardPrint do
   an own active copy of the template is filled from that copy (0089 S3).
 
   The FILLED print of the application carries the company, its director, the employee of the card,
-  the position and the unit the application wishes and its dates. The FILLED print of the
-  statement carries the company and its BIN, the employee and the IIN, the date of the statement
-  and the nine deduction ticks of the card (a ticked line prints a ticked box, an unticked one an
-  empty box); the statement is the EMPLOYEE's own document (annex 1 of the order of the Ministry
-  of Finance: "a statement of an individual on tax deductions"), so the employee signs it and the
-  company is the addressee. The EMPTY print carries no employee data and no number (design 5.1):
-  the layout with every value blank.
+  the position and the unit the application wishes and its dates in Russian words ("02 февраля
+  2026 года", design section 6). The FILLED print of the statement carries the company and its
+  BIN, the employee and the IIN, the date of the statement in Russian words and the nine
+  deduction ticks of the card (a ticked line prints a ticked box, an unticked one an empty box);
+  the statement is the EMPLOYEE's own document (annex 1 of the order of the Ministry of Finance:
+  "a statement of an individual on tax deductions"), so the employee signs it and the company is
+  the addressee. The EMPTY print carries no employee data and no number (design 5.1): the layout
+  with every value blank.
 
   Nothing is invented: a value the platform does not hold prints blank. The wording of the nine
   deduction lines is not in this repository (the card type says so), so the default template names

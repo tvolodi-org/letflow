@@ -16,10 +16,10 @@ defmodule Letflow.Modules.Hr.OrderPrint do
 
   T-4437 (HR slice H3, build task B6; design `docs/bp/hr/h3-hiring.md` section 6) adds the layout
   of the HIRING order (`priv/print_forms/hr_order_hire.json`) and its data: the position and the
-  unit of the order's body, the start date and the probation dates in Russian words, the salary in
-  figures and in Russian words (`Letflow.Words`, the B4 function), and the acquaintance word in the
-  gender of the employee card (A-30). The wording of the word is the template's text (the message
-  catalog), so the tenant's own copy carries it.
+  unit of the order's body, the date of the order, the start date and the probation dates in
+  Russian words, the salary in figures and in Russian words (`Letflow.Words`, the B4 function), and
+  the acquaintance word in the gender of the employee card (A-30). The wording of the word is the
+  template's text (the message catalog), so the tenant's own copy carries it.
 
   Nothing is invented: a value the platform does not hold prints blank. The company name and BIN are
   the legal entity of the unit of the order's employees; the signer's name and title are the Company
