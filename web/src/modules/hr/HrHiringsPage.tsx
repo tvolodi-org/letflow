@@ -56,6 +56,9 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
   const navigate = useNavigate()
   /** The hiring that is open in the detail pane: the one the route names, the one the reader clicks. */
   const [picked, setPicked] = useState<string | null>(hiringId ?? null)
+  /** True while the form of the panel holds an unsaved change: the Escape key belongs to the form then, not
+   *  to the pane (a close would drop what the officer wrote). */
+  const [formDirty, setFormDirty] = useState(false)
 
   // The route names the hiring that is open.
   useEffect(() => {
@@ -121,6 +124,9 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
           onDefaultSelect={(id) => setPicked(id)}
           detailOpen={picked != null}
           onClose={close}
+          // An unsaved form owns the Escape key: the pane stays open while the officer writes, so nothing he
+          // typed is dropped by a key he pressed to leave a field.
+          escapeCloses={!formDirty}
           list={
             <QueryStateBoundary state={list.isLoading ? 'loading' : 'success'} onRetry={() => void list.refetch()}>
               {list.isError ? (
@@ -170,7 +176,14 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
           listFooter={
             list.data?.truncated ? <TruncatedNotice messageId="hr.hirings.truncated" count={LIST_CAP} /> : undefined
           }
-          detail={picked != null ? <HrHiringPage hiringId={picked} /> : null}
+          detail={
+            picked != null ? (
+              // The key is the hiring that is open: the panel is remounted for the next hiring, so the
+              // application the officer has not sent never carries into the next hiring (the form of the
+              // panel keeps its own state).
+              <HrHiringPage key={picked} hiringId={picked} onDirtyChange={setFormDirty} />
+            ) : null
+          }
         />
       </QueryStateBoundary>
     </>

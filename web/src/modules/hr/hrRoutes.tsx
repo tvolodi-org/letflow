@@ -9,7 +9,9 @@
  *  and live in docs/design-system/navigation-exceptions.md.
  *
  *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
- *  are the panes of one screen, and the screen stays mounted when the address changes.
+ *  are the panes of one screen, and the screen stays mounted when the address changes. The two hiring routes
+ *  render ONE element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the
+ *  two panes of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
  *
  *  The employee routes carry no `RequirePermission`: the HR permission of the Chief HR Officer is granted per
  *  user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA (`GET /me/access`) does
@@ -31,8 +33,12 @@ function HrOrderRoute(): ReactElement {
   return <HrOrdersPage orderId={id} />
 }
 
-/** The hiring of the route: its id is the id of the hiring process. The list opens it in its detail pane. */
-function HrHiringRoute(): ReactElement {
+/** The hirings of the Chief HR Officer: the list and the hiring that is open are ONE screen (the rule 2a of
+ *  the design system: one record is read and written in the pane of the list, never on a page of its own).
+ *  Both routes render THIS element, so the screen stays mounted when the address changes: the list, its
+ *  columns and its loaded rows survive a click on a row, and the panel of the hiring is the pane of the list
+ *  (the employee routes of build row W2 do the same). */
+function HrHiringsRoute(): ReactElement {
   const { id } = useParams()
   return <HrHiringsPage hiringId={id} />
 }
@@ -97,7 +103,7 @@ export const hrRouteObjects: RouteObject[] = [
         path: 'hirings',
         element: (
           <RequirePermission permission={HR_ACCESS}>
-            <HrHiringsPage />
+            <HrHiringsRoute />
           </RequirePermission>
         ),
       },
@@ -105,7 +111,7 @@ export const hrRouteObjects: RouteObject[] = [
         path: 'hirings/:id',
         element: (
           <RequirePermission permission={HR_ACCESS}>
-            <HrHiringRoute />
+            <HrHiringsRoute />
           </RequirePermission>
         ),
       },

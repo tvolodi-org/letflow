@@ -166,9 +166,8 @@ for an actor that does not exist.
 
 | Screen (planned route) | What it shows | Browser scenario (planned file) | Outline (business words) |
 |---|---|---|---|
-| Hirings list `/hr/hirings` | open and closed hiring processes, button "New hiring" | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after |
-| Hiring process `/hr/hirings/:id` | the 5 steps, their state, "next step" button, "not needed" with reason | `BP-HR-31-hiring-ui.json` | walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal |
-| Application form (step 1) | candidate name fields, gender, position, unit, wished start | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
+| Hirings (ListDetail) `/admin/hr/hirings` | ONE screen: the list of the open and closed hiring processes on the left (button "New hiring"), the hiring that is open in the pane on the right — its 5 steps with their state, the "next step" button and "not needed" with reason; the address names the open hiring (`/admin/hr/hirings/:id`) | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after; walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal |
+| Application form (step 1) | candidate name fields, gender, position, unit, wished start — INSIDE the pane of the hiring, not a page of its own | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
 | Contract form (step 2) | section 4 fields, probation | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; "Execute and approve"; the contract number shown follows the last one of the contract register read at the start |
 | Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
 | Tax-deduction ticks (step 4) | nine ticks, date | `BP-HR-33-card-hiring-ui.json` | tick two lines; print filled; the change log shows the two ticks |
@@ -183,6 +182,33 @@ grant) opens the hirings list and a hiring process: refused, identical answers, 
 reversed, the Л/С number stays used or returns only if it is the last of its series, В2); after the cancel the card of the run's
 candidate returns to `candidate` (BA decision for B2); the employees of the run carry invented names only. A Л/С number
 used by a run cannot be returned if a later order exists: the scenario header says so (no way back for that number).
+
+### What the platform already has for this
+
+The hiring screens are ONE screen on the shell the platform already has (the rule 2a of the design system, the master-detail
+verdict D-136: a record is read and written in the pane of the list, never on a page of its own). This section names what is
+REUSED and what DEVIATES, with the file that carries it.
+
+**REUSED**
+
+| What | File | Why it is reused |
+|---|---|---|
+| The shell of the list and the record (the divider, the pane of the list, the pane of the record, the back button under 900 px, the Escape key) | `web/src/components/ui/listDetail/ListDetail.tsx` | the one shell of the platform for a list with a record next to it; the divider, the remembered size of the pane and the narrow-host rule come with it |
+| The list + the record as ONE screen, with the address naming the record | `web/src/modules/hr/HrEmployeesPage.tsx` (the employee cards, build row W2) and `web/src/modules/hr/hrRoutes.tsx` (one route element `HrEmployeesRoute` for the three addresses) | the pattern the owner named for the hirings: every address of the screen renders ONE element, so the screen stays mounted when the address changes (the list, its columns and its rows survive a click on a row) |
+| The panel keyed by the record it shows | `web/src/modules/hr/HrEmployeesPage.tsx` (`key={picked}`) | an unsaved form never carries into the next record; the hirings panel carries the key of the hiring the same way |
+| The Escape key guarded while a form holds something unsent | `web/src/modules/hr/HrEmployeesPage.tsx` (`escapeCloses={!formDirty}`, the card reports it through `onDirtyChange`) | the same rule: a close would drop what the officer wrote |
+| The register of the module with its filters in the pane of the list | `web/src/modules/hr/HrOrdersPage.tsx` + `web/src/modules/hr/HrOrderPage.tsx` (build row W1 of H2) | the sibling screen of the same module: the filters and the table live in the pane of the list, the order in the pane of the record |
+| The table, the page header, the states (the skeleton, the empty state, the banner with the retry, the refusal), the pill of the state, the fields of the form, the notice of a truncated list | `web/src/components/ui/DataTable.tsx`, `PageHeader.tsx`, `QueryStateBoundary.tsx`, `StatusPill.tsx`, `Field.tsx`, `Select.tsx`, `FormSection.tsx`, `DetailHeader.tsx`, `TruncatedNotice.tsx` | the shared components of the design system; a screen of the module that hand-rolled a table or a form would break the rules of the system |
+| A document list with a record in the pane, outside HR | `web/src/modules/stock/documents/` and `web/src/modules/assets/AssetCardsPage.tsx` | the second module to compare with (the rule 2a is a rule of the platform, not of the HR module): the rows carry the number and the name of the document, the record opens in the pane |
+
+**DEVIATES**
+
+| What | Why it deviates |
+|---|---|
+| The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:301-331`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
+| The list of the hirings has NO server-side filter and NO sort control | the route `GET /api/v1/modules/hr/hirings` takes no filter (`lib/letflow/modules/hr/router.ex:428`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a filter would be a backend change of another row. The list shows the open and closed hirings in one table, each row with its state (the design, section 7). |
+| The panel of a hiring shows the steps and the form of the OPEN step only | the forms of the steps 2 to 5 (the contract, the ticks, the probation) come with build row B9; they go into the SAME panel, not into pages of their own. |
+| No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
 
 ## 8. Process-map rows (BP docs)
 

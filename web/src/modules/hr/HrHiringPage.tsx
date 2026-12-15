@@ -1,6 +1,11 @@
 /** HrHiringPage — one hiring process (HR slice H3, build row B8; design `docs/bp/hr/h3-hiring.md` 3 and 7,
  *  BP-HR-31). The five steps in order, the state of each and the step that is open.
  *
+ *  It is the PANEL of the hirings list, not a page of its own (the rule 2a of the design system: one record
+ *  is read and written in the pane of the list; the owner rule of 15 Dec 2026: no separate page for a
+ *  hiring). The forms of the steps live inside the panel too (the application form of step 1 here, the
+ *  contract form, the tax-deduction ticks and the probation block with the next slice of the screens).
+ *
  *  The open step is done with one action: the application form of step 1 (the candidate is created and
  *  the step is completed with its card), or the button that completes the step (the server refuses when
  *  the evidence of the step is missing — the forms of the steps 2 to 5 come with the next slice of the
@@ -10,7 +15,7 @@
  *  The card of the candidate is never shown here: it belongs to the employee card screen, and this slice
  *  builds only the hiring. No masking, no encryption, no reveal action, no read log (D-277, postponed).
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Banner } from '@/components/ui/Banner'
@@ -72,9 +77,11 @@ const ACTIVE: EntityQueryFilterClause = { field: 'active', op: 'eq', value: true
 function ApplicationForm({
   hiring,
   onCreated,
+  onDirtyChange,
 }: {
   hiring: HrHiring
   onCreated: () => void
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -107,6 +114,16 @@ function ApplicationForm({
 
   const units = refs.data?.units ?? []
   const positions = (refs.data?.positions ?? []).filter((p) => textOf(p, 'org_unit_id') === unitId)
+
+  /** What the officer has typed and not sent: the pane of the list keeps the Escape key while it does (a
+   *  close would drop the application). */
+  const dirty = [surname, name, patronymic, gender, personnelNumber, unitId, positionId].some(
+    value => value.trim() !== '',
+  )
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
 
   const create = useMutation({
     mutationFn: async () => {
@@ -258,7 +275,13 @@ function StepRow({ step, t }: { step: HrHiringStep; t: (id: string) => string })
   )
 }
 
-export default function HrHiringPage({ hiringId }: { hiringId: string }) {
+export default function HrHiringPage({
+  hiringId,
+  onDirtyChange,
+}: {
+  hiringId: string
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
@@ -269,6 +292,16 @@ export default function HrHiringPage({ hiringId }: { hiringId: string }) {
   /** The refusal of the server under the field of the reason (the rule 3 of the design system: a write
    *  error stands next to the field the officer wrote in). */
   const [reasonError, setReasonError] = useState<string | null>(null)
+  /** What the application form of the open step holds and has not sent. */
+  const [formDirty, setFormDirty] = useState(false)
+
+  /** The pane of the list keeps the Escape key while the panel holds something unsent (a close would drop
+   *  it): the typed application of the step, or the typed reason of a step marked not needed. */
+  const dirty = formDirty || reason.trim() !== ''
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
 
   const hiring = useQuery({
     queryKey: keys.hr.hiring(hiringId),
@@ -344,7 +377,11 @@ export default function HrHiringPage({ hiringId }: { hiringId: string }) {
             {openStep === 'application' && (
               <section className="lf-card">
                 <div className="lf-card__body lf-form">
-                  <ApplicationForm hiring={loaded} onCreated={() => void hiring.refetch()} />
+                  <ApplicationForm
+                    hiring={loaded}
+                    onCreated={() => void hiring.refetch()}
+                    onDirtyChange={setFormDirty}
+                  />
                 </div>
               </section>
             )}

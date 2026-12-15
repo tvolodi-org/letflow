@@ -58,6 +58,8 @@ const CONTRACT_HIRING = {
 }
 const UNIT = { record_id: 'u-1', field_values: { code: 'HR', name: 'Human resources', active: true } }
 const POSITION = { record_id: 'p-1', field_values: { code: 'HR-SPEC', name: 'HR specialist', org_unit_id: 'u-1', active: true } }
+/** A second invented hiring: the list of the company carries more than one hiring. */
+const SECOND_HIRING = { ...OPEN_HIRING, id: 'h-2', started_at: '2026-12-14T08:00:00Z' }
 
 function problem(status: number, detail: string) {
   return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
@@ -246,5 +248,81 @@ describe('B8 the hiring process', () => {
         'The hiring order cannot be marked not needed: a hiring without it is not a hiring.',
       ),
     ).toBeInTheDocument()
+  })
+})
+
+/** The hirings are ONE screen (the rule 2a of the design system, the owner rule of 15 Dec 2026): the list on
+ *  the left, the hiring that is open in the pane on the right, and the address names the open hiring. */
+describe('B8 the hirings are one screen', () => {
+  /** The fake server of two hirings: the list of the company and each hiring by its id. */
+  function twoHirings() {
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING, SECOND_HIRING], truncated: false }
+      if (path.endsWith('/h-1')) return OPEN_HIRING
+      if (path.endsWith('/h-2')) return SECOND_HIRING
+      return {}
+    })
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+      if (path === ENTITIES) {
+        const type = (body as { entity_type?: string } | undefined)?.entity_type
+        return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+      }
+      return OPEN_HIRING
+    })
+  }
+
+  it('keeps the list on the screen when the address names a hiring', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings')
+    await screen.findByText('2026-12-15')
+    const listNode = screen.getByTestId('registry').querySelector('.lf-reg__list')
+    expect(listNode).not.toBeNull()
+
+    fireEvent.click(screen.getByText('2026-12-14'))
+
+    await screen.findByTestId('hr-hiring-step-application')
+    // The same DOM node of the list: the screen was not remounted by the change of the address, so the
+    // list keeps its rows, its columns and its scroll (the employee screens of the module behave so).
+    expect(screen.getByTestId('registry').querySelector('.lf-reg__list')).toBe(listNode)
+  })
+
+  it('does not carry an unsaved application into the next hiring', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings')
+    // Both hirings are opened once, so the server has them and the panel of the next one opens at once
+    // (no skeleton in between: a panel that opens at once keeps the form it had).
+    fireEvent.click(await screen.findByText('2026-12-15'))
+    await screen.findByTestId('hr-hiring-surname')
+    fireEvent.click(screen.getByText('2026-12-14'))
+    await screen.findByTestId('hr-hiring-surname')
+    fireEvent.click(screen.getByText('2026-12-15'))
+    await screen.findByTestId('hr-hiring-surname')
+
+    // The officer types the surname of the candidate and opens the other hiring.
+    fireEvent.change(screen.getByTestId('hr-hiring-surname'), { target: { value: 'Aibyn' } })
+    fireEvent.click(screen.getByText('2026-12-14'))
+
+    await waitFor(() => expect(screen.getByTestId('hr-hiring-surname')).toHaveValue(''))
+  })
+
+  it('keeps the panel open while the form holds something unsent', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings/h-1')
+    const field = await screen.findByTestId('hr-hiring-surname')
+    fireEvent.change(field, { target: { value: 'Aibyn' } })
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+
+    expect(screen.getByTestId('hr-hiring-step-application')).toBeInTheDocument()
+  })
+
+  it('closes the panel with the Escape key when nothing is unsent', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings/h-1')
+    await screen.findByTestId('hr-hiring-step-application')
+
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-step-application')).not.toBeInTheDocument())
   })
 })
