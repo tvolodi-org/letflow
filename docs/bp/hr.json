@@ -31,7 +31,10 @@
           "lib/letflow/plugs/api_pipeline.ex:248",
           "lib/letflow/modules/org/org.ex:168"
         ],
-        "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet"
+        "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -87,7 +90,10 @@
           "lib/letflow/routers/tenant_role_grants.ex:38",
           "web/src/modules/hr/hrPermissions.ts:8"
         ],
-        "result": "every user who holds the role holds HrAccess in this tenant only; one audit line per change"
+        "result": "every user who holds the role holds HrAccess in this tenant only; one audit line per change",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -143,18 +149,21 @@
           "POST /api/v1/modules/hr/employees"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:54",
+          "web/src/modules/hr/hrRoutes.tsx:55",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
           "lib/letflow/modules/hr/router.ex:139",
           "lib/letflow/modules/hr/router.ex:148",
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:57",
-          "web/src/modules/hr/hrRoutes.tsx:65",
-          "web/src/modules/hr/hrRoutes.tsx:67"
+          "web/src/modules/hr/hrRoutes.tsx:58",
+          "web/src/modules/hr/hrRoutes.tsx:66",
+          "web/src/modules/hr/hrRoutes.tsx:68"
         ],
-        "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
+        "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       },
       {
         "actor": "Chief HR Officer",
@@ -172,7 +181,7 @@
           "GET /api/v1/modules/hr/employees/:id/history"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:54",
+          "web/src/modules/hr/hrRoutes.tsx:55",
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:433",
           "lib/letflow/modules/hr/cards.ex:172",
@@ -183,9 +192,13 @@
           "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
           "web/src/modules/hr/index.ts:24",
-          "web/src/modules/hr/hrRoutes.tsx:73"
+          "web/src/modules/hr/hrRoutes.tsx:74",
+          "web/src/modules/hr/hrRoutes.tsx:79"
         ],
-        "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
+        "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -231,10 +244,12 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Company signer (planned: hr/signers)"
+          "Company signer (planned: hr/signers)",
+          "Company signer (the tab Signers of the legal-company record)"
         ],
         "functions": [
-          "Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)"
+          "Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)",
+          "the panel of the Chief HR Officer on the legal-company record: the periods of that company and the form that names a signer from a date (task W3, built)"
         ],
         "route": [
           "GET /api/v1/modules/hr/signers",
@@ -248,7 +263,10 @@
           "lib/letflow/modules/hr/router.ex:193",
           "lib/letflow/modules/hr/router.ex:202"
         ],
-        "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)"
+        "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -320,12 +338,15 @@
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
           "lib/letflow/modules/hr/order_print.ex:55",
-          "web/src/modules/hr/hrRoutes.tsx:89",
-          "web/src/modules/hr/hrRoutes.tsx:97",
-          "web/src/modules/hr/hrRoutes.tsx:110",
+          "web/src/modules/hr/hrRoutes.tsx:90",
+          "web/src/modules/hr/hrRoutes.tsx:98",
+          "web/src/modules/hr/hrRoutes.tsx:111",
           "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
-        "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk"
+        "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -383,7 +404,10 @@
           "lib/letflow/modules/hr/orders.ex:217",
           "lib/letflow/modules/hr/router.ex:286"
         ],
-        "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk"
+        "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -439,11 +463,18 @@
           "lib/letflow/modules/hr/router.ex:248",
           "lib/letflow/modules/hr/orders.ex:352",
           "lib/letflow/modules/hr/orders.ex:343",
-          "web/src/modules/hr/hrRoutes.tsx:81",
-          "web/src/modules/hr/HrOrdersPage.tsx:56"
-
+          "web/src/modules/hr/hrRoutes.tsx:87",
+          "web/src/modules/hr/HrOrdersPage.tsx:56",
+          "lib/letflow/modules/hr/router.ex:242",
+          "lib/letflow/modules/hr/router.ex:275",
+          "lib/letflow/modules/hr/orders.ex:354",
+          "lib/letflow/modules/hr/orders.ex:345",
+          "web/src/modules/hr/hrRoutes.tsx:87"
         ],
-        "result": "built: the list; no IIN"
+        "result": "built: the list; no IIN",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -492,7 +523,10 @@
           "planned: HR route of h2-order-engine.md section 3"
         ],
         "code_refs": [],
-        "result": "planned: the next number of the series is the set value plus one"
+        "result": "planned: the next number of the series is the set value plus one",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -541,7 +575,10 @@
           "as BP-HR-21 (planned)"
         ],
         "code_refs": [],
-        "result": "planned: bonus order in the К register"
+        "result": "planned: bonus order in the К register",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -589,7 +626,10 @@
           "planned"
         ],
         "code_refs": [],
-        "result": "planned: the order is approved by the route, then numbered"
+        "result": "planned: the order is approved by the route, then numbered",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -633,7 +673,10 @@
           "hr_hiring/contract",
           "hr_hiring/hiring_order",
           "hr_hiring/deductions",
-          "hr_hiring/personal_sheet"
+          "hr_hiring/personal_sheet",
+          "Hirings list /hr/hirings (start of hr_hiring)",
+          "hiring process view",
+          "application form"
         ],
         "functions": [
           "start of hr_hiring, list and read (built)",
@@ -663,12 +706,15 @@
           "web/src/modules/hr/HrHiringsPage.tsx:1",
           "web/src/modules/hr/HrHiringPage.tsx:1",
           "web/src/modules/hr/hr.api.ts:1",
-          "web/src/modules/hr/hrRoutes.tsx:105",
-          "web/src/modules/hr/hrRoutes.tsx:109",
-          "web/src/modules/hr/hrRoutes.tsx:118",
-          "web/src/modules/hr/hrRoutes.tsx:126"
+          "web/src/modules/hr/hrRoutes.tsx:106",
+          "web/src/modules/hr/hrRoutes.tsx:110",
+          "web/src/modules/hr/hrRoutes.tsx:119",
+          "web/src/modules/hr/hrRoutes.tsx:127"
         ],
-        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)"
+        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -729,9 +775,13 @@
           "lib/letflow/modules/hr/contract_rules.ex:34",
           "lib/letflow/modules/hr/hr.ex:162",
           "priv/modules/hr/entity_definitions/hr_contract.json:1",
-          "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
+          "priv/modules/hr/entity_definitions/hr_contract_register.json:1",
+          "lib/letflow/modules/hr/hr.ex:160"
         ],
-        "result": "planned: contract number and register row (document kinds, series and save rules built; approval and posting not yet)"
+        "result": "planned: contract number and register row (document kinds, series and save rules built; approval and posting not yet)",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -790,7 +840,10 @@
           "lib/letflow/modules/hr/cards.ex:233",
           "lib/letflow/modules/hr/router.ex:449"
         ],
-        "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log"
+        "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -841,7 +894,10 @@
           "planned"
         ],
         "code_refs": [],
-        "result": "planned: the rows of the run"
+        "result": "planned: the rows of the run",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -909,7 +965,10 @@
           "priv/print_forms/hr_contract.json:1",
           "priv/print_forms/hr_pers_sheet.json:1"
         ],
-        "result": "built (B6, B7): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are planned (B10)"
+        "result": "built (B6, B7): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are planned (B10)",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -966,7 +1025,10 @@
           "lib/letflow/modules/hr/leave.ex:125",
           "lib/letflow/modules/hr/leave.ex:143"
         ],
-        "result": "built (API only): a numbered K order that carries its counted days"
+        "result": "built (API only): a numbered K order that carries its counted days",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -1031,9 +1093,14 @@
           "web/src/modules/hr/HrEmployeeCardPage.tsx:193",
           "web/src/modules/hr/hrEmployees.api.ts:219",
           "web/src/modules/hr/HrOrderPage.tsx:130",
-          "web/src/modules/hr/HrOrdersPage.tsx:65"
+          "web/src/modules/hr/HrOrdersPage.tsx:65",
+          "lib/letflow/modules/hr/router.ex:340",
+          "lib/letflow/modules/hr/orders.ex:388"
         ],
-        "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line"
+        "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -1090,9 +1157,15 @@
           "lib/letflow/modules/hr/router.ex:348",
           "lib/letflow/modules/hr/router.ex:358",
           "lib/letflow/modules/hr/signature_orders.ex:46",
-          "lib/letflow/modules/hr/signature_orders.ex:99"
+          "lib/letflow/modules/hr/signature_orders.ex:99",
+          "lib/letflow/modules/hr/router.ex:403",
+          "lib/letflow/modules/hr/router.ex:408",
+          "lib/letflow/modules/hr/router.ex:418"
         ],
-        "result": "the director has read and printed; the order state is unchanged"
+        "result": "the director has read and printed; the order state is unchanged",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [
@@ -1139,7 +1212,10 @@
           "GET /api/v1/modules/hr/processes/mine (planned)"
         ],
         "code_refs": [],
-        "result": "planned: the officer is on the next step of the chosen process"
+        "result": "planned: the officer is on the next step of the chosen process",
+        "inputs": [],
+        "outputs": [],
+        "refusals": []
       }
     ],
     "inputs": [

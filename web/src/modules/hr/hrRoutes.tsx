@@ -8,9 +8,10 @@
  *  and the new order are actions of the register and live in docs/design-system/navigation-exceptions.md.
  *
  *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
- *  are the panes of one screen, and the screen stays mounted when the address changes. The two hiring routes
- *  render ONE element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the
- *  two panes of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
+ *  are the panes of one screen, and the screen stays mounted when the address changes (the rule 2a of the
+ *  design system: one record is read and written in the pane of the list). The two hiring routes render ONE
+ *  element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the two panes
+ *  of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
  *
  *  The employee routes and the hiring routes carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
  *  rule of this change the HR access is a ROLE grant, and the access list of the SPA (`GET /me/access`) DOES

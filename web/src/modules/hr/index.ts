@@ -11,7 +11,11 @@
  *  module has no officers route and no officers nav item. All entries below are gated on the HR access, so a
  *  caller whose ROLE carries it sees all of them and a caller without it sees neither.
  *  `depends_on` is empty on purpose: the SPA module imports no other module's code (the backend manifest of the
- *  module depends on org). */
+ *  module depends on org).
+ *
+ *  The Company signer (build row W3, BP-HR-04) has no route and no menu entry of its own (owner rule of 15 Dec
+ *  2026): it is the tab `Signers` of the legal-entity record of the org module
+ *  (`web/src/modules/hr/recordPanels.tsx`), gated on the same HR access. */
 import type { ModuleDefinition } from '@/modules/types'
 import { HR_ACCESS } from './hrPermissions'
 import { hrRouteObjects } from './hrRoutes'

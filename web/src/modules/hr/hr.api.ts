@@ -1,9 +1,9 @@
-/** hr.api — calls of the order routes of slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6;
- *  BP-HR-21 to BP-HR-23) and of the hiring routes of slice H3 (build row B8; BP-HR-31). The orders: the register (a read with filters), one order, the draft writes
- *  (create, edit, delete), the approval and the cancelling draft, and the print of an order (filled, or the
- *  empty form of a kind). The Chief HR Officer list has no call any more (T-4555, owner D-276 point 1: the
- *  HR access is a role permission now, not a list of people).
- *  No call sends a tenant identifier: the server reads the tenant from the session, so the data of
+/**
+ * hr.api — calls of the Company signer routes (HR slice H1, build row W3; BP-HR-04), of the order routes of
+ *  slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23) and of the hiring
+ *  routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31). The Chief HR Officer list
+ *  has no call any more (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of
+ *  people). No call sends a tenant identifier: the server reads the tenant from the session, so the data of
  *  one company can never reach another (INV-10). */
 import { client } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
@@ -21,6 +21,28 @@ export const HR_ORDER_TONES: Record<string, StatusTone> = {
   printed: 'current',
   closed: 'neutral',
   cancelled: 'danger',
+}
+
+/** One signer period of one company (BP-HR-04). An empty `valid_to` means the period is open. */
+export interface HrSignerPeriod {
+  record_id: string
+  legal_entity_id: string
+  name: string
+  title: string
+  valid_from: string
+  valid_to: string | null
+}
+
+export interface HrSignerList {
+  items: HrSignerPeriod[]
+}
+
+/** The body of a new signer: the company, the name, the title and the date the period starts. */
+export interface HrSignerBody {
+  legal_entity_id: string
+  name: string
+  title: string
+  valid_from: string
 }
 
 /** One order of the register. `number` is there only after the approval (the server adds it). */
@@ -93,6 +115,12 @@ export interface HrCandidate {
 }
 
 export const hrApi = {
+  /** The signer periods of one company (the panel of the legal-entity record reads the periods of the
+   *  company it belongs to; the server filters them, so the panel never holds another company's). */
+  signers: (legalEntityId: string) =>
+    client.get<HrSignerList>(`${BASE}/signers`, { legal_entity_id: legalEntityId }),
+  /** Names a signer of a company from a date; the server closes the open period the day before. */
+  createSigner: (body: HrSignerBody) => client.post<HrSignerPeriod>(`${BASE}/signers`, body),
   /** The register. The server reads the filters it knows and refuses an unknown value (422 `field_invalid`). */
   orders: (filters: HrOrderFilters) =>
     client.get<HrOrderList>(`${BASE}/orders`, {
