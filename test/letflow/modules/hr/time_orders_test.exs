@@ -9,7 +9,8 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
   basis is the consent); TO-3 the checks of a business trip order and its calendar days; TO-4 a
   draft is edited and deleted through the routes and every refusal is a 422 that writes nothing;
   TO-5 approval numbers the order, writes no time row, prints the filled form and a cancelling
-  order cancels it; TO-6 another tenant's card is refused (INV-10).
+  order cancels it; TO-6 another tenant's card is refused (INV-10); TO-7 the empty print of each of
+  the three kinds builds a pdf and a docx.
 
   Invented people only (D-261). `async: false`: tenant provisioning switches the sandbox to `:auto`.
   """
@@ -274,6 +275,14 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
     query = from(r in Latest, where: r.entity_type == "hr_time_record" and not r.deleted)
     assert Repo.all(query, prefix: ctx.a.schema_name) == []
+  end
+
+  test "TO-7: the empty print of each of the three kinds builds a pdf and a docx", ctx do
+    for kind <- ~w(weekend_work overtime business_trip), format <- ["pdf", "docx"] do
+      conn = hr_call(ctx, :get, "/orders/print-empty", %{}, %{"kind" => kind, "format" => format})
+      assert conn.status == 200
+      assert byte_size(conn.resp_body) > 0
+    end
   end
 
   test "TO-6: a card of another tenant is refused (INV-10)", ctx do

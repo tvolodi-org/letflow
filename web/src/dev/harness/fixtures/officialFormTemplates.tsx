@@ -160,6 +160,12 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // the fold of the list (the list is a scroll container), so the detail header is the place
   // where a shot shows its code and its name.
   mkScreen('official-forms-hr-app', { props: { initialSelectedKey: 'hr_app_hire' } }),
+  // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).
+  // The screen shows the code and the name of the selected form, so the shot carries the new
+  // names of the catalog of the screen.
+  mkScreen('official-forms-hr-weekend', { props: { initialSelectedKey: 'hr_order_weekend_work' } }),
+  mkScreen('official-forms-hr-overtime', { props: { initialSelectedKey: 'hr_order_overtime' } }),
+  mkScreen('official-forms-hr-trip', { props: { initialSelectedKey: 'hr_order_business_trip' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {
