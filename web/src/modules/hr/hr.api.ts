@@ -1,9 +1,12 @@
-/** hr.api — calls of the HR module routes (HR slice H1, build row W1; BP-HR-02) and of the order routes
- *  of slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23). The Chief HR
+/** hr.api — calls of the HR module routes (HR slice H1, build row W1; BP-HR-02), of the order routes
+ *  of slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23) and of the
+ *  hiring routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31). The Chief HR
  *  Officer list: a read of the stored list and a write that replaces it whole. The orders: the register (a
  *  read with filters), one order, the draft writes (create, edit, delete), the approval and the cancelling
- *  draft, and the print of an order (filled, or the empty form of a kind). No call sends a tenant identifier: the server reads the tenant from the session, so the data of
- *  one company can never reach another (INV-10). */
+ *  draft, and the print of an order (filled, or the empty form of a kind). The hirings: the list, one
+ *  hiring, the start of a hiring, the completion of a step and the "not needed" of a step with its reason.
+ *  No call sends a tenant identifier: the server reads the tenant from the session, so the data of one
+ *  company can never reach another (INV-10). */
 import { client } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
 import type { PrintFormat, PrintLang } from './hrPrint'
@@ -66,6 +69,44 @@ export interface HrRegisterPrint {
   lang?: string
 }
 
+/** One step of a hiring: its state (`open`, `done`, `not_needed`, `pending`) and the reason of a step
+ *  that was marked not needed. */
+export interface HrHiringStep {
+  step: string
+  state: string
+  reason?: string | null
+}
+
+/** One hiring process: the five steps in order, the state of the hiring and the step that is open. */
+export interface HrHiring {
+  id: string
+  state: string
+  steps: HrHiringStep[]
+  next_step?: string | null
+  employee_id?: string | null
+  started_by?: string | null
+  started_at: string
+}
+
+/** The hirings, newest first; `truncated` says when more exist than the server read. */
+export interface HrHiringList {
+  items: HrHiring[]
+  truncated: boolean
+}
+
+/** The card of a candidate: the names, the gender, the status and the personnel number. The create
+ *  answers the `warnings` of the same names (A-31): the screen shows them, they are not a refusal. */
+export interface HrCandidate {
+  record_id: string
+  surname?: string
+  name?: string
+  patronymic?: string
+  gender?: string
+  status?: string
+  personnel_number?: string
+  warnings?: string[]
+}
+
 export const hrApi = {
   officers: () => client.get<HrOfficerList>(`${BASE}/officers`),
   /** Replaces the whole list; the server writes one audit line (who, when, the ids added and removed, the reason). */
@@ -107,4 +148,20 @@ export const hrApi = {
       year: filters.year,
       lang: filters.lang,
     }),
+  /** The hirings of the company, newest first. */
+  hirings: () => client.get<HrHiringList>(`${BASE}/hirings`),
+  /** One hiring with its five steps. */
+  hiring: (id: string) => client.get<HrHiring>(`${BASE}/hirings/${id}`),
+  /** Starts one hiring: the first step is open. The server refuses when the definition is not active. */
+  startHiring: () => client.post<HrHiring>(`${BASE}/hirings`, {}),
+  /** Completes the open step of a hiring. The body carries the evidence of the step (`employee_id` of
+   *  the candidate for the application step); the server refuses when the evidence is missing. */
+  completeHiringStep: (id: string, step: string, attrs: Record<string, unknown>) =>
+    client.post<HrHiring>(`${BASE}/hirings/${id}/steps/${step}/complete`, attrs),
+  /** Marks the open step not needed with a typed reason. The hiring order refuses it (`:step_required`). */
+  notNeededHiringStep: (id: string, step: string, reason: string) =>
+    client.post<HrHiring>(`${BASE}/hirings/${id}/steps/${step}/not-needed`, { reason }),
+  /** Creates the card of the candidate (the application step): the org employee and its card in one
+   *  transaction. The answer carries the warning of the same names (A-31). */
+  createCandidate: (attrs: Record<string, unknown>) => client.post<HrCandidate>(`${BASE}/employees`, attrs),
 }
