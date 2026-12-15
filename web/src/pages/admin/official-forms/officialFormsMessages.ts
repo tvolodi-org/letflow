@@ -68,6 +68,15 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_bonus.name': ['Order on the bonus of employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
   'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
   'officialForms.form.hr_order_cancel.name': ['Order on the cancellation of an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
+  // The three hiring forms (T-4437): the hiring application, the hiring order and the tax-deduction
+  // statement. Their kk wording of the FORMS is a machine draft (`priv/print_forms/messages.json`),
+  // so the screen shows the same short code in every language and the name of the printed title.
+  'officialForms.form.hr_app_hire.code': ['HR-APP-HIRE', 'HR-APP-HIRE', 'HR-APP-HIRE'],
+  'officialForms.form.hr_app_hire.name': ['Application for employment', 'Заявление о приеме на работу', 'Жұмысқа қабылдау туралы өтініш'],
+  'officialForms.form.hr_order_hire.code': ['HR-ORDER-HIRE', 'HR-ORDER-HIRE', 'HR-ORDER-HIRE'],
+  'officialForms.form.hr_order_hire.name': ['Order on employment', 'Приказ о приеме на работу', 'Жұмысқа қабылдау туралы бұйрық'],
+  'officialForms.form.hr_tax_ded.code': ['HR-TAX-DED', 'HR-TAX-DED', 'HR-TAX-DED'],
+  'officialForms.form.hr_tax_ded.name': ['Application for tax deductions', 'Заявление о налоговых вычетах', 'Салық шегерімі туралы өтініш'],
 
   // The month sheet (T-4415): the third HR form, with no ministry form code either (the catalog holds
   // `hr_timesheet.title`, no `<form>.form_code`), so the screen shows the platform's own short code.

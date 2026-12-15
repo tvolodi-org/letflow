@@ -82,21 +82,21 @@
           "PUT /api/v1/modules/hr/officers"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2233",
+          "lib/letflow/api/authorization.ex:2238",
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
           "web/src/modules/hr/index.ts:16",
-          "lib/letflow/modules/hr/router.ex:116",
-          "lib/letflow/modules/hr/router.ex:120",
+          "lib/letflow/modules/hr/router.ex:127",
+          "lib/letflow/modules/hr/router.ex:131",
           "lib/letflow/api/tenant_grants.ex:60",
           "web/src/modules/hr/hrRoutes.tsx:52",
           "web/src/modules/hr/hrRoutes.tsx:55",
           "web/src/modules/hr/hrRoutes.tsx:57",
           "web/src/modules/hr/index.ts:21",
           "web/src/modules/hr/hrRoutes.tsx:50",
-          "lib/letflow/modules/hr/router.ex:108",
-          "lib/letflow/modules/hr/router.ex:112"
+          "lib/letflow/modules/hr/router.ex:119",
+          "lib/letflow/modules/hr/router.ex:123"
         ],
         "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
@@ -155,13 +155,13 @@
         "code_refs": [
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
-          "lib/letflow/modules/hr/router.ex:145",
+          "lib/letflow/modules/hr/router.ex:156",
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
           "web/src/modules/hr/hrRoutes.tsx:62",
           "web/src/modules/hr/hrRoutes.tsx:63",
-          "lib/letflow/modules/hr/router.ex:128",
-          "lib/letflow/modules/hr/router.ex:137"
+          "lib/letflow/modules/hr/router.ex:139",
+          "lib/letflow/modules/hr/router.ex:148"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -185,16 +185,16 @@
           "lib/letflow/modules/org/masters.ex:433",
           "lib/letflow/modules/hr/cards.ex:172",
           "lib/letflow/modules/hr/cards.ex:214",
-          "lib/letflow/modules/hr/router.ex:158",
-          "lib/letflow/modules/hr/router.ex:168",
-          "lib/letflow/modules/hr/router.ex:181",
+          "lib/letflow/modules/hr/router.ex:182",
+          "lib/letflow/modules/hr/router.ex:209",
+          "lib/letflow/modules/hr/router.ex:222",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
           "web/src/modules/hr/index.ts:22",
           "web/src/modules/hr/hrRoutes.tsx:64",
-          "lib/letflow/modules/hr/router.ex:150",
-          "lib/letflow/modules/hr/router.ex:160",
-          "lib/letflow/modules/hr/router.ex:173"
+          "lib/letflow/modules/hr/router.ex:161",
+          "lib/letflow/modules/hr/router.ex:184",
+          "lib/letflow/modules/hr/router.ex:214"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -256,8 +256,8 @@
           "lib/letflow/modules/hr/signers.ex:87",
           "lib/letflow/modules/hr/signers.ex:105",
           "lib/letflow/modules/hr/signers.ex:159",
-          "lib/letflow/modules/hr/router.ex:201",
-          "lib/letflow/modules/hr/router.ex:210"
+          "lib/letflow/modules/hr/router.ex:218",
+          "lib/letflow/modules/hr/router.ex:251"
         ],
         "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)"
       }
@@ -319,14 +319,14 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:233",
-          "lib/letflow/modules/hr/router.ex:271",
-          "lib/letflow/modules/hr/router.ex:278",
-          "lib/letflow/modules/hr/router.ex:294",
-          "lib/letflow/modules/hr/router.ex:243",
+          "lib/letflow/modules/hr/router.ex:274",
+          "lib/letflow/modules/hr/router.ex:312",
+          "lib/letflow/modules/hr/router.ex:319",
+          "lib/letflow/modules/hr/router.ex:335",
+          "lib/letflow/modules/hr/router.ex:284",
           "lib/letflow/modules/hr/orders.ex:55",
           "lib/letflow/modules/hr/orders.ex:100",
-          "lib/letflow/modules/hr/order_print.ex:55",
+          "lib/letflow/modules/hr/order_print.ex:74",
           "web/src/modules/hr/hrRoutes.tsx:74",
           "web/src/modules/hr/hrRoutes.tsx:82",
           "web/src/modules/hr/HrOrderPage.tsx:85"
@@ -384,9 +384,9 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:313",
+          "lib/letflow/modules/hr/router.ex:354",
           "lib/letflow/modules/hr/orders.ex:186",
-          "lib/letflow/modules/hr/router.ex:294"
+          "lib/letflow/modules/hr/router.ex:335"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk"
       }
@@ -440,8 +440,8 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:223",
-          "lib/letflow/modules/hr/router.ex:256",
+          "lib/letflow/modules/hr/router.ex:264",
+          "lib/letflow/modules/hr/router.ex:297",
           "lib/letflow/modules/hr/orders.ex:349",
           "lib/letflow/modules/hr/orders.ex:340",
           "web/src/modules/hr/hrRoutes.tsx:66",
@@ -658,11 +658,11 @@
           "lib/letflow/modules/hr/hiring_process.ex:97",
           "lib/letflow/modules/hr/hiring_process.ex:103",
           "lib/letflow/modules/hr/hiring_process.ex:136",
-          "lib/letflow/modules/hr/router.ex:466",
-          "lib/letflow/modules/hr/router.ex:471",
-          "lib/letflow/modules/hr/router.ex:478",
-          "lib/letflow/modules/hr/router.ex:485",
-          "lib/letflow/modules/hr/router.ex:489",
+          "lib/letflow/modules/hr/router.ex:512",
+          "lib/letflow/modules/hr/router.ex:517",
+          "lib/letflow/modules/hr/router.ex:524",
+          "lib/letflow/modules/hr/router.ex:531",
+          "lib/letflow/modules/hr/router.ex:535",
           "priv/modules/hr/generate_pack.exs:202"
         ],
         "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; planned: the screens"
@@ -782,9 +782,9 @@
         "code_refs": [
           "lib/letflow/modules/hr/cards.ex:307",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
-          "lib/letflow/modules/hr/router.ex:192",
+          "lib/letflow/modules/hr/router.ex:233",
           "lib/letflow/modules/hr/cards.ex:233",
-          "lib/letflow/modules/hr/router.ex:493"
+          "lib/letflow/modules/hr/router.ex:539"
         ],
         "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log"
       }
@@ -858,7 +858,7 @@
     "id": "BP-HR-35",
     "area": "hr",
     "title": "Print the hiring documents, filled or empty",
-    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print today -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). PLANNED: the labour contract and the personal sheet (B7). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -886,10 +886,24 @@
           "Russian words function"
         ],
         "route": [
-          "planned"
+          "GET /api/v1/modules/hr/employees/:id/print",
+          "GET /api/v1/modules/hr/employees/print-empty",
+          "POST /api/v1/modules/hr/orders/:id/print",
+          "GET /api/v1/modules/hr/orders/print-empty",
+          "planned (the contract and the personal sheet, B7)"
         ],
-        "code_refs": [],
-        "result": "planned: the docx of each form"
+        "code_refs": [
+          "lib/letflow/modules/hr/order_print.ex:72",
+          "lib/letflow/modules/hr/order_print.ex:195",
+          "lib/letflow/modules/hr/card_print.ex:79",
+          "lib/letflow/modules/hr/router.ex:192",
+          "lib/letflow/modules/hr/router.ex:405",
+          "lib/letflow/words.ex:128",
+          "priv/print_forms/hr_order_hire.json:1",
+          "priv/print_forms/hr_app_hire.json:1",
+          "priv/print_forms/hr_tax_ded.json:1"
+        ],
+        "result": "partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7"
       }
     ],
     "inputs": [
@@ -905,7 +919,7 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-71",
@@ -938,7 +952,7 @@
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:280",
+          "lib/letflow/modules/hr/router.ex:321",
           "lib/letflow/modules/hr/orders.ex:383",
           "lib/letflow/modules/hr/settings.ex:27"
         ],
@@ -993,11 +1007,11 @@
           "POST /api/v1/modules/hr/orders-for-signature/:id/print"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:351",
-          "lib/letflow/modules/hr/router.ex:356",
-          "lib/letflow/modules/hr/router.ex:403",
-          "lib/letflow/modules/hr/signature_orders.ex:45",
-          "lib/letflow/modules/hr/signature_orders.ex:97"
+          "lib/letflow/modules/hr/router.ex:392",
+          "lib/letflow/modules/hr/router.ex:397",
+          "lib/letflow/modules/hr/router.ex:407",
+          "lib/letflow/modules/hr/signature_orders.ex:46",
+          "lib/letflow/modules/hr/signature_orders.ex:107"
         ],
         "result": "the director has read and printed; the order state is unchanged"
       }

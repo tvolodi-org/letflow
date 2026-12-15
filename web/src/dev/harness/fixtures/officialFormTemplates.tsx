@@ -149,7 +149,18 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),
   // T-4544: an HR order form of the list (the print of a bonus order), the tenant's own copy of it.
   mkScreen('official-forms-hr-order', { props: { initialSelectedKey: 'hr_order_bonus' } }),
-  // T-4415: the month sheet (the print of the working-hours sheet), the third HR form of the list.
+  // T-4437: the hiring order of the list (one of the three hiring forms this task ships). The
+  // screen shows the code and the name of the form, so the shot carries the new names of the
+  // catalog of the screen.
+  mkScreen('official-forms-hr-hire', { props: { initialSelectedKey: 'hr_order_hire' } }),
+  // T-4437 (the rework): the tax-deduction statement of the list, selected: its name in the
+  // catalog of the screen is the name of the employee's own statement.
+  mkScreen('official-forms-hr-tax', { props: { initialSelectedKey: 'hr_tax_ded' } }),
+  // T-4437 (the gui review): the hiring application of the list, selected. Its row stands below
+  // the fold of the list (the list is a scroll container), so the detail header is the place
+  // where a shot shows its code and its name.
+  mkScreen('official-forms-hr-app', { props: { initialSelectedKey: 'hr_app_hire' } }),
+  // T-4415: the month sheet (the print of the working-hours sheet), the month sheet of the list.
   mkScreen('official-forms-hr-timesheet', { props: { initialSelectedKey: 'hr_timesheet' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),

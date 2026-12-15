@@ -261,11 +261,10 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
 
   # -- the wording -------------------------------------------------------------------------------
 
-  # The title of the sheet: the month and the year ("декабрь 2026"). The name of the month is
-  # platform wording of the print catalog (the Kazakh text of the template is out of this slice,
-  # design section 9).
-  # The month and the year of the sheet. The title of the sheet itself is the wording of the
-  # catalog ("Табель"), a title block prints a fixed text; the month and the year are the data.
+  # The month and the year of the sheet ("декабрь 2026"). The title of the sheet itself is the
+  # wording of the catalog ("Табель"), a title block prints a fixed text; the month and the year
+  # are the data. The name of the month is platform wording of the print catalog (the Kazakh
+  # text of the template is out of this slice, design section 9).
   defp month_year(sheet, lang) do
     month = catalog_text("hr_timesheet.month.#{sheet["month"]}", lang)
     year = Integer.to_string(sheet["year"])
