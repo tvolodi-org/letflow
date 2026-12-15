@@ -43,7 +43,7 @@ accounting, README A-1); the employee's own-data view (H8).
 | Need | What exists on main (read) | From which earlier slice |
 |---|---|---|
 | The HR permission | `:HrAccess`, the Chief HR Officer permission, held by no built-in role, outside both administrator catch-alls (`lib/letflow/api/authorization.ex:159`, `:2213`); grantable to TENANT_ADMIN through the overlay (`:2154`); the overlay has no store for it yet (`lib/letflow/api/tenant_grants.ex:53`) | P-1 (done, T-4373). The store of the grant and the grant to a NAMED user: H1 (design merged: `h1-module-shell.md` 3.2, task B2) |
-| The order engine and the bonus order kind | the generic versioned-documents service: draft (`lib/letflow/documents.ex:299`), issue with gap-free numbering (`:576`), cancel (`:1035`); number sequences with a yearly period in the tenant's zone (`lib/letflow/number_sequences.ex:251`). The HR orders, their states, the К series, the kind `bonus` and the routes `/api/v1/modules/hr/orders...`: planned, not yet on main (`h2-order-engine.md` sections 4 to 6) | H2 (B1 to B5, W1) |
+| The order engine and the bonus order kind | the generic versioned-documents service: draft (`lib/letflow/documents.ex:299`), issue with gap-free numbering (`:576`), cancel (`:1035`); number sequences with a yearly period in the tenant's zone (`lib/letflow/number_sequences.ex:278-299` `period_for`). The HR orders, their states, the К series, the kind `bonus` and the routes `/api/v1/modules/hr/orders...`: planned, not yet on main (`h2-order-engine.md` sections 4 to 6) | H2 (B1 to B5, W1) |
 | The employee card screen and the employee record | the org employee record (`priv/modules/org/entity_definitions/org_employee.json:4`); the HR card: none yet | H1 (the card), H3 (the "working" status) |
 | A print of an order | the tenant's active copy of a country default template (`lib/letflow/documents/official_form_templates.ex:209`); the printed signer from the tenant settings `signatory_name`, `signatory_title` (`lib/letflow/identity/tenant_settings.ex:39`) | H1 (the signer with a date range), H2 (print of an order, the template `hr_order_bonus`) |
 | The started-by person of a process | a platform instance keeps `started_by` (`lib/letflow/event_store/instance_projection.ex:191`, section at `:134`); `GET /instances` filters by status, definition, correlation key, parent and start time, NOT by who started it (`lib/letflow/routers/instances.ex:157`) | H3 decides what an HR process record is (D4 below states what H7 needs from it) |
@@ -51,6 +51,37 @@ accounting, README A-1); the employee's own-data view (H8).
 
 **Dependency rule for the operator.** H7 builds nothing before H2 is merged (the documents it lists and the bonus form it opens are
 H2's). Part D also waits for H3 (an HR process exists only from H3 on). The build tasks in section 6 carry these `after` lines.
+
+### 2.1 What the platform already has for this
+
+For the Documents tab and "New document" of build row H7-3. Read on origin/main of 15 Dec 2026 (commit `533ebe259`, the trunk this
+branch now holds) and in the tree of this branch, where row H7-3 is built. Every pointer below was re-read at `533ebe259`: the trunk
+moved twice under the branch (from `031e10931` to `f8f306406`, a stock guide, and to `533ebe259`, the stock conclusions register), and
+no pointer of this section moved with either commit. The pointers into the files of this branch
+(`web/src/modules/hr/HrEmployeeCardPage.tsx`, `web/src/modules/hr/HrOrdersPage.tsx`, `web/src/modules/hr/HrOrderPage.tsx`) hold in
+the tree the branch ships with, where row H7-3 is built.
+
+Two modules solve the same kind of problem today. **stock** and **assets** keep their documents in a register of their own: the list in the
+pane of the document workspace (`DocLayout`), a "New" menu in the header of that screen
+(`web/src/modules/stock/documents/DocumentsWorkspace.tsx:345`, `web/src/modules/assets/documents/DocumentsWorkspace.tsx:76`) and a draft
+form of a kind at `.../new?kind=<kind>`. **assets** starts a document FROM a card as well: the card's action menu opens the draft form
+with the card as its line (`web/src/modules/assets/AssetCardActionsMenu.tsx:3`). **org** puts a record-scoped creation in the panel of the
+chosen record (`web/src/modules/org/UnitsPage.tsx:164`). The pattern this row follows: the documents of a record are a tab of that record's
+panel, the kinds come from the platform's one "New" menu, and the draft form of a kind opens with the record in the address.
+
+| What the platform has | Where | Reused or Deviates |
+|---|---|---|
+| One screen, the list beside the record | `web/src/components/ui/listDetail/ListDetail.tsx:73`; the employees screen `web/src/modules/hr/HrEmployeesPage.tsx:187`, the asset cards `web/src/modules/assets/AssetCardsPage.tsx:417` | Reused: the Documents tab is a tab of the card panel, the detail pane of the employees screen; it is not a screen and not a route of its own (baseline item 2) |
+| The tabs of a detail pane | the strip `web/src/components/ui/Tabs.tsx:24` and the tabs of a detail pane `web/src/components/ui/listDetail/DetailTabs.tsx:24` (the asset card `web/src/modules/assets/AssetCardsPage.tsx:320`); the card `web/src/modules/hr/HrEmployeeCardPage.tsx:371` | Reused: the Documents tab is the third tab of the strip the card already had (`web/src/modules/hr/HrEmployeeCardPage.tsx:374`), so the card carries one tab mechanism and not two; it keeps the shape of that screen, one panel at a time, because its panels are forms with their own state (`web/src/modules/hr/HrEmployeeCardPage.tsx:206`), which is not the assets module's variant (every panel stays mounted) |
+| The rows of a list | `web/src/components/ui/DataTable.tsx:127` | Reused: the rows of the tab are a `DataTable` with the columns of the H2 register (kind, number, date, state) |
+| The states of a list (loading, empty, error with a retry) | `web/src/components/ui/QueryStateBoundary.tsx:38` | Reused: the tab reads through that boundary and shows the error with a retry of its own |
+| The notice of a longer list | `web/src/components/ui/TruncatedNotice.tsx:5`; the assets shell `web/src/modules/assets/AssetsShell.tsx:149` | Reused: the server caps the list and the tab says so instead of hiding the cap |
+| The state of a row | `web/src/components/ui/StatusPill.tsx:27` | Reused: the state column is a pill with the tone of the order state |
+| The one "New" menu of a screen (R3 of `docs/design-system/page-header-actions.md`) | `web/src/components/ui/NewMenu.tsx:31`; the stock documents workspace `web/src/modules/stock/documents/DocumentsWorkspace.tsx:345` | Reused: the menu of the tab is that component, labelled "New document"; an item opens the draft form of its kind (`web/src/modules/hr/HrEmployeeCardPage.tsx:193`) |
+| One button per kind while the kinds are few (the same R3) | the start value of the kinds `lib/letflow/modules/hr/settings.ex:19` | Deviates because the kinds are a tenant setting read at runtime (`lib/letflow/modules/hr/settings.ex:27`), so the screen cannot know their number before the read; the menu takes the kinds of the server's answer (`web/src/modules/hr/HrEmployeeCardPage.tsx:202`) |
+| Where a creation action sits (R2 of the same page) | the panel of the record: the org unit `web/src/modules/org/UnitsPage.tsx:164`, the location `web/src/modules/locations/LocationTreePage.tsx:386` | Reused: a record-scoped creation stays in the panel of its record (the exception R2 names); the menu sits in the head of the tab that lists the documents (`web/src/modules/hr/HrEmployeeCardPage.tsx:454`) |
+| Starting a document of a kind from a record | the assets module: the card's action menu opens the draft form with the card as its line (`web/src/modules/assets/AssetCardActionsMenu.tsx:3`), the address carries the ids (`web/src/modules/assets/cardActions.ts:131`), the form prefills its lines (`web/src/modules/assets/documents/DocumentForm.tsx:61`) | Reused: the HR tab does the same, the address of the draft form carries the kind and the employee (`web/src/modules/hr/HrOrdersPage.tsx:65`), and the first line starts with that employee (`web/src/modules/hr/HrOrderPage.tsx:130`) |
+| The permission of the read | `web/src/modules/hr/hrPermissions.ts:10`; the route `lib/letflow/modules/hr/router.ex:328` | Reused: the tab is read with the module's own permission `HrAccess`, the atom the employee and order screens use; the route carries it and answers as not found for any other id |
 
 ## 3. Decisions (BA, by the documents; UNVERIFIED where marked)
 
@@ -68,13 +99,15 @@ H2's). Part D also waits for H3 (an HR process exists only from H3 on). The buil
 
 **D2. The director's permission.** A new HR module permission `HrOrdersSignRead` (name proposal; the module manifest declares it,
 as the maintenance and assets modules declare theirs, `docs/roles.md` rows "Module maintenance" and "Module assets"). It is NOT
-`:HrAccess` and does not include it. The director gets it the SAME way the Chief HR Officer gets `:HrAccess` for a named user; that
-grant mechanism is H1's (today the overlay is per role and has no store for HR, `lib/letflow/api/tenant_grants.ex:53`). The H1
-design (merged, [h1-module-shell.md](h1-module-shell.md) section 3.2, task B2) settles it as a per-user list in the `hr` module's
-tenant row (`tenant_modules.settings`, key `hr_officers`), read at the request edge, empty after install, kept by the tenant
-administrator under `RoleGrantsManage`, one audit line per change. H7 follows the same path: a second list `hr_order_signers` in the
-same row gives `HrOrdersSignRead` at the request edge (planned, not yet on main; the code of H1 B2 is not on main either, so task
-H7-2 reads H1 B2's merged code first and reuses its reader, it invents no other path). Whether the tenant administrator holds `HrOrdersSignRead` through the catch-all: NO, same carve-out as `:HrAccess` (the
+`:HrAccess` and does not include it. The director gets it the SAME way any user gets `:HrAccess`: through a ROLE (T-4555, owner D-276
+point 1, 14 Dec 2026: the HR module follows the NORMAL model, there is no parallel list of people;
+the Chief HR Officer list of H1 B2 is GONE). The overlay is per role
+(`lib/letflow/api/tenant_grants.ex`), the grantable set is `Authorization.grantable/0`, and the
+tenant administrator keeps it on the groups page under `UsersGroupsRolesManage`, one audit line per
+change. H7 follows the same path and NOT a list: the director's signing right is a PERMISSION
+(`:HrOrdersSignRead`), grantable to a role like every other permission (planned, not yet on main).
+H7-2 must therefore add the permission atom to the closed set and read the overlay at the request
+edge; it invents no list and no other path. Whether the tenant administrator holds `HrOrdersSignRead` through the catch-all: NO, same carve-out as `:HrAccess` (the
 director's list shows order content of employees; `controls.md` section 4 says the tenant administrator has no HR data rights). A
 holder of `:HrAccess` reads the director's list too (the Chief HR Officer sees everything in HR, `controls.md` section 4).
 
@@ -184,8 +217,10 @@ nightly verdict of each browser file goes to the PM (D-275).
 
 ## 7. Open points (none blocks the build; the PM is told)
 
-1. The grant of an HR permission to a named user is H1's design (`h1-module-shell.md` 3.2, task B2); D2 reuses it with a second
-   list `hr_order_signers`. The code is not on main yet; H7-2 waits for H1 B2.
+1. The grant of an HR permission is a ROLE grant (T-4555, owner D-276 point 1: the Chief HR Officer
+   list is gone); D2 reuses it with the permission `:HrOrdersSignRead` -- NOT with a second list
+   `hr_order_signers`. The atom is on main since H7-2 (T-4443, merged 14 Dec 2026); T-4555 reads it
+   from the same role overlay at the request edge (the per-user list that carried it is gone).
 2. The HR process record of H3 must carry kind, employee, state, current step and starter (D4); this page asks the H3 design to
    state it.
 3. The Labour Code articles on personnel documents and the COSO and WfMC references are UNVERIFIED (section 4); a person with access

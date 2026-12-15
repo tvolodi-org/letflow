@@ -22,10 +22,25 @@ defmodule Letflow.Modules.Hr do
   postponed by the owner). The insert is idempotent (`on_conflict: :nothing`).
 
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
-  (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Api.HrOfficers`, a per-user
-  list in the module's tenant row; the only source of `:HrAccess` for a user, read at the request
-  edge by `Letflow.Plugs.Authorize`) and the two officers routes (`Letflow.Modules.Hr.Router`),
-  guarded by the module permission `:HrOfficersManage` (tenant scope, so the tenant administrator holds it; it is not `:HrAccess`). 
+  (T-4373).
+
+  ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.8.0
+
+  The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
+  `:HrAccess` is granted to a ROLE through the tenant overlay (`Letflow.Api.TenantGrants`,
+  `Authorization.grantable/0`) and every user who holds that role gets the HR menu, the HR
+  processes and the HR data. The module therefore declares no permission atom of its own for the
+  list (`:HrOfficersManage` and the two officers routes are gone), and the legacy
+  `tenant_modules.settings["hr_officers"]` key of a tenant installed before this change is dropped
+  (it is never read, so it can widen nobody). The director's right of H7-2 follows the same rule:
+  the second per-user list (`hr_order_signers`) is gone with it, and `:HrOrdersSignRead` (the one
+  atom the module still declares) is granted to a role like every other permission.
+
+  The module version moves to 0.8.0 because the permission atom leaves the platform: the two
+  administrator catch-alls lose `:HrOfficersManage`, and the narrowing is declared in
+  `widens_grants` (GH #2586 / decision 0055 D7) -- a declaration is inert unless the module
+  version moves.
+
   ## H2 order types (T-4424, build task B1)
 
   Version 0.2.0 adds the order type `hr_order` and the three series registers
@@ -59,17 +74,21 @@ defmodule Letflow.Modules.Hr do
   The pack ships the process `hr_hiring` (`Letflow.Modules.Hr.HiringProcess`) and the card gets the
   probation fields: the end date (from the approved hiring order) and the "passed" mark.
 
+  ## H5-2 leave documents (T-4457), version 0.7.0
+
+  Adds the type `hr_leave_application` and the order kind `leave` (`Letflow.Modules.Hr.Leave`).
+
   ## H7-1 (T-4442), no version change
 
-  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
+  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
   and the route `GET /employees/:id/documents` (the orders of one card).
 
   ## H7-2 (T-4443), no version change
 
   Adds the module permission `:HrOrdersSignRead` (the director's read of orders waiting for
-  signature; held through the per-user list `hr_order_signers` or by an officer, never by an
-  administrator's catch-all) and the three routes under `/orders-for-signature` (list, one order,
-  print without a state change).
+  signature; never by an administrator's catch-all) and the three routes under
+  `/orders-for-signature` (list, one order, print without a state change). Since T-4555 the
+  permission is granted to a role through the tenant overlay, not through a per-user list.
 
   ## H3 B5 (T-4434), version 0.3.0
 
@@ -83,6 +102,7 @@ defmodule Letflow.Modules.Hr do
 
   alias Letflow.Modules.EntityActivation
   alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.TenantModule
   alias Letflow.NumberSequences
   alias Letflow.Repo
 
@@ -99,11 +119,16 @@ defmodule Letflow.Modules.Hr do
     "hr_hiring_application",
     "hr_contract",
     "hr_contract_register",
-    "hr_assignment"
+    "hr_assignment",
+    "hr_leave_application"
   ]
 
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
   @series_defs [{"ls", "none", "Л/С"}, {"k", "year", "К"}, {"p", "year", "П"}]
+
+  # T-4555: the per-user lists of the earlier HR build (the Chief HR Officers and the director's
+  # order signers). They are gone with the permissions they carried; the install drops the keys.
+  @legacy_keys ["hr_officers", "hr_order_signers"]
 
   @doc "The entity types of the module (also the types restricted at install)."
   @spec entity_types() :: [String.t()]
@@ -112,17 +137,22 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.6.0",
+    version: "0.8.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [:HrOfficersManage, :HrOrdersSignRead],
+    permissions: [:HrOrdersSignRead],
     role_grants: %{},
+    # T-4555 (owner D-276 point 1): the Chief HR Officer list and its permission `:HrOfficersManage`
+    # are gone, so the two roles that held it through the administrator catch-alls lose it. The
+    # narrowing is declared here (GH #2586 / REQ-498, decision 0055 D7).
+    widens_grants: [
+      {:PLATFORM_ADMIN, :HrOfficersManage},
+      {:TENANT_ADMIN, :HrOfficersManage}
+    ],
     required_roles: [],
     settings_schema: nil,
     route_policies: [
-      {"GET", "/officers", :HrOfficersManage},
-      {"PUT", "/officers", :HrOfficersManage},
       {"GET", "/orders-for-signature", :HrOrdersSignRead},
       {"GET", "/orders-for-signature/:id", :HrOrdersSignRead},
       {"POST", "/orders-for-signature/:id/print", :HrOrdersSignRead}
@@ -139,7 +169,8 @@ defmodule Letflow.Modules.Hr do
       "hr_hiring_application",
       "hr_contract",
       "hr_contract_register",
-      "hr_assignment"
+      "hr_assignment",
+      "hr_leave_application"
     ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -153,7 +184,8 @@ defmodule Letflow.Modules.Hr do
       "hr_hiring_application" => :tenant_wide,
       "hr_contract" => :tenant_wide,
       "hr_contract_register" => :tenant_wide,
-      "hr_assignment" => :tenant_wide
+      "hr_assignment" => :tenant_wide,
+      "hr_leave_application" => :tenant_wide
     },
     import_functions: []
   )
@@ -165,7 +197,35 @@ defmodule Letflow.Modules.Hr do
   def on_install(prefix, _settings, ctx) do
     with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
          :ok <- create_series(prefix) do
-      with :ok <- create_contract_series(prefix), do: restrict_types(prefix)
+      with :ok <- create_contract_series(prefix) do
+        with :ok <- drop_legacy_officers(prefix), do: restrict_types(prefix)
+      end
+    end
+  end
+
+  # T-4555: the Chief HR Officer list is gone, and so is the director's order-signers list with
+  # it; the legacy keys of a tenant installed before this change are dropped here (the product has
+  # no per-module upgrade hook, so the install is the step that cleans the row). The keys are never
+  # read any more, so they can widen nobody.
+  defp drop_legacy_officers(prefix) do
+    case Repo.get_by(TenantModule, [module_id: "hr", status: :active], prefix: prefix) do
+      %TenantModule{settings: settings} = row ->
+        if is_map(settings) and Enum.any?(@legacy_keys, &Map.has_key?(settings, &1)) do
+          settings = Enum.reduce(@legacy_keys, settings, &Map.delete(&2, &1))
+
+          row
+          |> TenantModule.settings_changeset(%{settings: settings})
+          |> Repo.update(prefix: prefix)
+          |> case do
+            {:ok, _} -> :ok
+            {:error, reason} -> {:error, reason}
+          end
+        else
+          :ok
+        end
+
+      nil ->
+        :ok
     end
   end
 

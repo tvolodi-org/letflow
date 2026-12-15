@@ -60,6 +60,10 @@ const en: Record<string, string> = {
   'org.units.place': 'Place in the structure',
   'org.legal.bin': 'BIN',
   'org.legal.binHint': 'The BIN is 12 digits.',
+  // The tabs of the record of a legal company (T-4411): the data of the company and the panels that the
+  // other modules contribute to it (the Company signer).
+  'org.legal.tabs': 'Sections of the legal company',
+  'org.legal.tab.main': 'Main',
   'org.sites.company': 'Legal company',
   'org.units.company': 'Legal company',
   'org.units.site': 'Site',
@@ -185,6 +189,8 @@ const ru: Record<string, string> = {
   'org.units.place': 'Место в структуре',
   'org.legal.bin': 'БИН',
   'org.legal.binHint': 'БИН состоит из 12 цифр.',
+  'org.legal.tabs': 'Разделы юридического лица',
+  'org.legal.tab.main': 'Основное',
   'org.sites.company': 'Юридическое лицо',
   'org.units.company': 'Юридическое лицо',
   'org.units.site': 'Площадка',
@@ -310,6 +316,8 @@ const kk: Record<string, string> = {
   'org.units.place': 'Құрылымдағы орны',
   'org.legal.bin': 'БСН',
   'org.legal.binHint': 'БСН 12 саннан тұрады.',
+  'org.legal.tabs': 'Заңды тұлға бөлімдері',
+  'org.legal.tab.main': 'Негізгі',
   'org.sites.company': 'Заңды тұлға',
   'org.units.company': 'Заңды тұлға',
   'org.units.site': 'Алаң',

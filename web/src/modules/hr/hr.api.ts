@@ -1,16 +1,48 @@
-/** hr.api — calls of the HR module routes (HR slice H1, build row W1; BP-HR-02) and of the order routes
- *  of slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23). The Chief HR
- *  Officer list: a read of the stored list and a write that replaces it whole. The orders: the register (a
- *  read with filters), one order, the draft writes (create, edit, delete), the approval and the cancelling
- *  draft. No call sends a tenant identifier: the server reads the tenant from the session, so the data of
+/**
+ * hr.api — calls of the Company signer routes (HR slice H1, build row W3; BP-HR-04), of the order routes of
+ *  slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23) and of the hiring
+ *  routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31). The Chief HR Officer list
+ *  has no call any more (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of
+ *  people). No call sends a tenant identifier: the server reads the tenant from the session, so the data of
  *  one company can never reach another (INV-10). */
 import { client } from '@/api/client'
+import type { StatusTone } from '@/components/ui/StatusPill'
+import type { PrintFormat, PrintLang } from './hrPrint'
 
 const BASE = '/api/v1/modules/hr'
 
-/** The stored Chief HR Officer list: the user ids of the tenant that hold the HR permission. */
-export interface HrOfficerList {
-  officers: string[]
+/** The tone of the pill of an order state (HR slice H2, design 5.1): the word carries the meaning, the
+ *  colour only supports it. The screens of the orders and the Documents tab of the employee card share it,
+ *  so the state of an order looks the same wherever it is shown. */
+export const HR_ORDER_TONES: Record<string, StatusTone> = {
+  draft: 'neutral',
+  executed: 'info',
+  approved: 'success',
+  printed: 'current',
+  closed: 'neutral',
+  cancelled: 'danger',
+}
+
+/** One signer period of one company (BP-HR-04). An empty `valid_to` means the period is open. */
+export interface HrSignerPeriod {
+  record_id: string
+  legal_entity_id: string
+  name: string
+  title: string
+  valid_from: string
+  valid_to: string | null
+}
+
+export interface HrSignerList {
+  items: HrSignerPeriod[]
+}
+
+/** The body of a new signer: the company, the name, the title and the date the period starts. */
+export interface HrSignerBody {
+  legal_entity_id: string
+  name: string
+  title: string
+  valid_from: string
 }
 
 /** One order of the register. `number` is there only after the approval (the server adds it). */
@@ -44,11 +76,51 @@ export interface HrOrderFilters {
   year?: string
 }
 
+/** One step of a hiring: its state (`open`, `done`, `not_needed`, `pending`) and the reason of a step
+ *  that was marked not needed. */
+export interface HrHiringStep {
+  step: string
+  state: string
+  reason?: string | null
+}
+
+/** One hiring process: the five steps in order, the state of the hiring and the step that is open. */
+export interface HrHiring {
+  id: string
+  state: string
+  steps: HrHiringStep[]
+  next_step?: string | null
+  employee_id?: string | null
+  started_by?: string | null
+  started_at: string
+}
+
+/** The hirings, newest first; `truncated` says when more exist than the server read. */
+export interface HrHiringList {
+  items: HrHiring[]
+  truncated: boolean
+}
+
+/** The card of a candidate: the names, the gender, the status and the personnel number. The create
+ *  answers the `warnings` of the same names (A-31): the screen shows them, they are not a refusal. */
+export interface HrCandidate {
+  record_id: string
+  surname?: string
+  name?: string
+  patronymic?: string
+  gender?: string
+  status?: string
+  personnel_number?: string
+  warnings?: string[]
+}
+
 export const hrApi = {
-  officers: () => client.get<HrOfficerList>(`${BASE}/officers`),
-  /** Replaces the whole list; the server writes one audit line (who, when, the ids added and removed, the reason). */
-  putOfficers: (officers: string[], reason: string) =>
-    client.put<HrOfficerList>(`${BASE}/officers`, { officers, reason }),
+  /** The signer periods of one company (the panel of the legal-entity record reads the periods of the
+   *  company it belongs to; the server filters them, so the panel never holds another company's). */
+  signers: (legalEntityId: string) =>
+    client.get<HrSignerList>(`${BASE}/signers`, { legal_entity_id: legalEntityId }),
+  /** Names a signer of a company from a date; the server closes the open period the day before. */
+  createSigner: (body: HrSignerBody) => client.post<HrSignerPeriod>(`${BASE}/signers`, body),
   /** The register. The server reads the filters it knows and refuses an unknown value (422 `field_invalid`). */
   orders: (filters: HrOrderFilters) =>
     client.get<HrOrderList>(`${BASE}/orders`, {
@@ -67,4 +139,26 @@ export const hrApi = {
   /** Creates the cancelling draft of an approved, printed or closed order. */
   cancelOrder: (id: string, attrs: { reason: string; basis: string; order_date?: string }) =>
     client.post<HrOrder>(`${BASE}/orders/${id}/cancel`, attrs),
+  /** The filled form of an approved or printed order; the server moves the order to `printed`. */
+  printOrder: (id: string, format: PrintFormat, lang: PrintLang) =>
+    client.postFile(`${BASE}/orders/${encodeURIComponent(id)}/print?format=${format}&lang=${lang}`, {}),
+  /** The empty form of a kind; it changes nothing. */
+  printEmptyOrder: (kind: string, format: PrintFormat, lang: PrintLang) =>
+    client.getBlob(`${BASE}/orders/print-empty`, { kind, format, lang }),
+  /** The hirings of the company, newest first. */
+  hirings: () => client.get<HrHiringList>(`${BASE}/hirings`),
+  /** One hiring with its five steps. */
+  hiring: (id: string) => client.get<HrHiring>(`${BASE}/hirings/${id}`),
+  /** Starts one hiring: the first step is open. The server refuses when the definition is not active. */
+  startHiring: () => client.post<HrHiring>(`${BASE}/hirings`, {}),
+  /** Completes the open step of a hiring. The body carries the evidence of the step (`employee_id` of
+   *  the candidate for the application step); the server refuses when the evidence is missing. */
+  completeHiringStep: (id: string, step: string, attrs: Record<string, unknown>) =>
+    client.post<HrHiring>(`${BASE}/hirings/${id}/steps/${step}/complete`, attrs),
+  /** Marks the open step not needed with a typed reason. The hiring order refuses it (`:step_required`). */
+  notNeededHiringStep: (id: string, step: string, reason: string) =>
+    client.post<HrHiring>(`${BASE}/hirings/${id}/steps/${step}/not-needed`, { reason }),
+  /** Creates the card of the candidate (the application step): the org employee and its card in one
+   *  transaction. The answer carries the warning of the same names (A-31). */
+  createCandidate: (attrs: Record<string, unknown>) => client.post<HrCandidate>(`${BASE}/employees`, attrs),
 }

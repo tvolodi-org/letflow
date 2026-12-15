@@ -1,0 +1,126 @@
+{
+  "id": "BP-HR-31-hiring-ui",
+  "bp_entry": "BP-HR-31",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H3, row B8 (BP-HR-31): the Chief HR Officer of the company starts a hiring, fills the application of the candidate and completes the first step of the hiring, sees the readable refusal of a step whose evidence is missing, and marks the open step not needed with a typed reason. The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit is an input of the run too: the run does not create the org structure, and the card of the candidate belongs to a unit. The forms of the steps 2 to 5 come with the next slice of the hiring screens (B9): until then the server refuses the completion of a step whose evidence is missing, and the run proves that refusal. The hiring of the run stays in the register: a hiring is not deleted, so the cleanup only reads the register.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "org_unit_name",
+    "personnel_number"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Read the register of the hirings before the run: the hirings that are already there are not the hiring of this run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the entry of the menu: the list of the hirings with its columns.",
+      "ui": [
+        { "open": "menu:Наймы" },
+        { "expect_visible": "Новый найм" },
+        { "expect_visible": "Текущий шаг" },
+        { "expect_visible": "Начат" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Start a new hiring: it opens with its five steps and the application step open.",
+      "ui": [
+        { "click": "Новый найм" },
+        { "expect_visible": "Заявка" },
+        { "expect_visible": "Трудовой договор" },
+        { "expect_visible": "Приказ о приёме" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Read the register again: the hiring of this run is the newest open one, and its id is kept for the last step of the run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200 },
+      "save": { "new_hiring_id": "$.items[?state=open].id" }
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done.",
+      "ui": [
+        {
+          "fill": {
+            "Фамилия": "Айбын",
+            "Имя": "Алия",
+            "Отчество": "Сериковна",
+            "Табельный номер": "${personnel_number}"
+          }
+        },
+        { "select": { "Пол": "Женский" } },
+        { "select": { "Структурное подразделение": "${org_unit_name}" } },
+        { "screenshot": "application-filled" },
+        { "click": "Создать кандидата и выполнить шаг" },
+        { "expect_text": "Карточка кандидата создана, шаг заявки выполнен." }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "The next step is the contract: its form comes with the next slice of the screens, so the server refuses the completion with a readable sentence.",
+      "ui": [
+        { "expect_visible": "К выполнению" },
+        { "click": "Выполнить шаг" },
+        { "expect_text": "Нет подтверждения этого шага: сначала заполните его форму." }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "Mark the open step not needed with a typed reason: the hiring moves on.",
+      "ui": [
+        { "click": "Отметить «не требуется»" },
+        { "fill": { "Причина": "UAT: договор подписан вне компании." } },
+        { "click": "Отметить шаг «не требуется»" },
+        { "expect_text": "Шаг отмечен «не требуется»." }
+      ]
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "The hiring of the run is in the register and is still open: the run read it by its id.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200, "json": { "$.items[?id=${new_hiring_id}].state": "open" } }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The hiring of the run stays in the register: a hiring is not deleted. The run only reads the register.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200 }
+    }
+  ]
+}

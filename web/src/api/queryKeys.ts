@@ -256,11 +256,12 @@ export const queryKeys = {
     shares: (tenantId: string, moduleId: string) => [...queryKeys.modules.all(tenantId), 'shares', moduleId] as const,
   },
 
-  /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. Tenant-scoped like every other group:
-   *  the tenant id leads the key and is only a cache part, never a request field. */
+  /** HR slice H2 (row W1): the order register of the HR module. Tenant-scoped like every other group:
+   *  the tenant id leads the key and is only a cache part, never a request field. The Chief HR Officer
+   *  list of H1 is gone (T-4555): the HR access is a role permission now, and its key lives with the
+   *  other admin keys (admin.roleGrants). */
   hr: {
     all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
-    officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
     /** HR slice H1 (row W2): the employee cards of the tenant and the org options of the create form. */
     employees: (tenantId: string, filter: string) => [...queryKeys.hr.all(tenantId), 'employees', filter] as const,
     /** The prefix of every list of the employee cards: a change of a card invalidates the list whatever its
@@ -268,12 +269,24 @@ export const queryKeys = {
     employeesAll: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'employees'] as const,
     employee: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'one', id] as const,
     employeeHistory: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'history', id] as const,
+    /** HR slice H7 (row H7-3): the documents of one employee (the orders that name the employee or carry
+     *  it in a line) and the kinds the company offers under "New document". */
+    employeeDocuments: (tenantId: string, id: string) =>
+      [...queryKeys.hr.all(tenantId), 'employees', 'documents', id] as const,
     orgUnits: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-units'] as const,
     orgPositions: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-positions'] as const,
+    /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
+    signers: (tenantId: string, legalEntityId: string) =>
+      [...queryKeys.hr.all(tenantId), 'signers', legalEntityId] as const,
     /** HR slice H2 (row W1): the order register and one order of it. */
     orders: (tenantId: string, filters?: Record<string, string>) =>
       [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,
     order: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'orders', id] as const,
+    /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
+    hirings: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'hirings'] as const,
+    hiring: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'hirings', id] as const,
+    /** The org units and positions the application form of the hiring offers (row B8). */
+    orgRefs: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-refs'] as const,
   },
 
   /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */

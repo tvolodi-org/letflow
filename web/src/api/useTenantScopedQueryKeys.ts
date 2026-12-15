@@ -127,18 +127,27 @@ export function useTenantScopedQueryKeys() {
     /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. */
     hr: {
       all: () => queryKeys.hr.all(tenantId),
-      officers: () => queryKeys.hr.officers(tenantId),
       /** HR slice H1 (row W2): the employee cards, the card of one employee and the org options. */
       employees: (filter: string) => queryKeys.hr.employees(tenantId, filter),
       /** Every list of the employee cards, whatever its filter: a create or a change invalidates them all. */
       employeesAll: () => queryKeys.hr.employeesAll(tenantId),
       employee: (id: string) => queryKeys.hr.employee(tenantId, id),
       employeeHistory: (id: string) => queryKeys.hr.employeeHistory(tenantId, id),
+      /** HR slice H7 (row H7-3): the documents of one employee (the orders that name the employee or carry
+       *  it in a line). */
+      employeeDocuments: (id: string) => queryKeys.hr.employeeDocuments(tenantId, id),
       orgUnits: () => queryKeys.hr.orgUnits(tenantId),
       orgPositions: () => queryKeys.hr.orgPositions(tenantId),
+      /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
+      signers: (legalEntityId: string) => queryKeys.hr.signers(tenantId, legalEntityId),
       /** HR slice H2 (row W1): the order register (the filters are part of the key) and one order. */
       orders: (filters?: Record<string, string>) => queryKeys.hr.orders(tenantId, filters),
       order: (id: string) => queryKeys.hr.order(tenantId, id),
+      /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
+      hirings: () => queryKeys.hr.hirings(tenantId),
+      hiring: (id: string) => queryKeys.hr.hiring(tenantId, id),
+      /** The org units and positions the application form of the hiring offers (row B8). */
+      orgRefs: () => queryKeys.hr.orgRefs(tenantId),
     },
     /** HR slice 5 (T-4402): the tenant's table of the kinds of time. */
     timeCodes: {

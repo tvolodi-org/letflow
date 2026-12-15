@@ -13,7 +13,8 @@ import VerifyCertificatePage from '@/pages/VerifyCertificatePage'
 import CodesPage, { type CodesInitial } from '@/modules/codes/CodesPage'
 import { topbarLanguage } from './topbarFixtures'
 import { roleLabelsScreens } from './roleLabelsFixtures'
-import { storekeeperGrantScreens } from './storekeeperGrantFixtures'
+import { roleGrantScreens } from './roleGrantFixtures'
+import { hrNavScreens } from './fixtures/hrNav'
 import { groupsT1610Screens } from './fixtures/groupsT1610'
 import { catalogItemsScreens } from './fixtures/catalogItems'
 import { recordCodesScreens } from './fixtures/recordCodes'
@@ -160,9 +161,10 @@ import { starterAssigneeScreens } from './fixtures/starterAssignee'
 import { startFormScreens } from './fixtures/startForm'
 import { taskStarterCancelScreens } from './fixtures/taskStarterCancel'
 import { taskTenantDataHintsScreens } from './fixtures/taskTenantDataHints'
-import { hrScreens } from './fixtures/hr'
 import { hrEmployeeScreens } from './fixtures/hrEmployees'
+import { hrCardDocumentScreens } from './fixtures/hrCardDocuments'
 import { hrOrdersScreens } from './fixtures/hrOrders'
+import { hrHiringsScreens } from './fixtures/hrHirings'
 import { timeCodesScreens } from './fixtures/timeCodes'
 import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
@@ -452,7 +454,8 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...metricsScreens,
     ...auditLogScreens,
     ...roleLabelsScreens,
-    ...storekeeperGrantScreens,
+    ...roleGrantScreens,
+    ...hrNavScreens,
     ...groupsT1610Screens,
     ...taskInboxScreens,
     ...taskInboxAssetsScreens,
@@ -527,10 +530,11 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...taskTenantDataHintsScreens,
     ...approvalRoutesScreens,
     ...lowStockScreens,
-    ...hrScreens,
     ...hrEmployeeScreens,
+    ...hrCardDocumentScreens,
     ...timeCodesScreens,
     ...hrOrdersScreens,
+    ...hrHiringsScreens,
     ...tenantsPageScreens,
     ...moduleInstallScreens,
     ...tenantsFirstAdminScreens,

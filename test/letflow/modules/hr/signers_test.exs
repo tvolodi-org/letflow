@@ -54,8 +54,7 @@ defmodule Letflow.Modules.Hr.SignersTest do
     end
 
     officer = user!(a.schema_name)
-    body = %{"officers" => [officer.id], "reason" => "named"}
-    assert hr(a, :put, "/officers", ["TENANT_ADMIN"], body).status == 200
+    grant!(a.schema_name, :TASK_WORKER, ["HrAccess"])
 
     company = company!(a.schema_name, "C-A", "123456789012")
     other_company = company!(b.schema_name, "C-B", "123456789013")
@@ -88,6 +87,16 @@ defmodule Letflow.Modules.Hr.SignersTest do
     |> Repo.insert!(prefix: schema)
   end
 
+  # The tenant administrator grants a role its permissions (T-4555: the normal model).
+  defp grant!(schema, role, permissions) do
+    {:ok, _} =
+      Letflow.Api.TenantGrants.put_role(schema, role, permissions, %{
+        user_id: Ecto.UUID.generate(),
+        credential: "test",
+        trace_id: "t4408-grant-trace"
+      })
+  end
+
   defp company!(schema, code, bin) do
     {:ok, company} =
       Org.create_legal_entity(
@@ -111,7 +120,7 @@ defmodule Letflow.Modules.Hr.SignersTest do
   end
 
   defp as_officer(ctx, method, path, body \\ %{}),
-    do: hr(ctx.a, method, path, [], body, ctx.officer.id)
+    do: hr(ctx.a, method, path, ["TASK_WORKER"], body, ctx.officer.id)
 
   defp json(conn), do: Letflow.ModuleConnCase.json(conn)
 
@@ -260,12 +269,11 @@ defmodule Letflow.Modules.Hr.SignersTest do
     end
 
     other = user!(ctx.b.schema_name)
-    body = %{"officers" => [other.id], "reason" => "named"}
-    assert hr(ctx.b, :put, "/officers", ["TENANT_ADMIN"], body).status == 200
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
 
-    assert json(hr(ctx.b, :get, "/signers", [], %{}, other.id))["items"] == []
+    assert json(hr(ctx.b, :get, "/signers", ["TASK_WORKER"], %{}, other.id))["items"] == []
 
-    assert hr(ctx.b, :post, "/signers", [], signer(ctx), other.id).status == 404
+    assert hr(ctx.b, :post, "/signers", ["TASK_WORKER"], signer(ctx), other.id).status == 404
     assert count(ctx.a, "hr_company_signer") == 1
     assert count(ctx.b, "hr_company_signer") == 0
   end
