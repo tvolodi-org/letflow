@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 18 process(es): 6 partial, 12 planned. Executed by: 18 direct, 0 definition.
+The area `hr` has 18 process(es): 9 partial, 9 planned. Executed by: 17 direct, 1 definition.
 
 ## The processes of the area
 
@@ -21,13 +21,13 @@ The area `hr` has 18 process(es): 6 partial, 12 planned. Executed by: 18 direct,
 | BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-25 | Issue a bonus order for several employees | The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-26 | Approve an order by process roles | An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after... | executor and approver | planned | direct | no | no | see report |
-| BP-HR-31 | Hire an employee in five steps | The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
+| BP-HR-31 | Hire an employee in five steps | The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at... | Chief HR Officer (a user in the hr_officers list) | partial | definition:hr_hiring | no | no | see report |
 | BP-HR-32 | Conclude a labour contract with probation | The Chief HR Officer fills the contract form, approves it and prints it (H3). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
-| BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
+| BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
 | BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user in the hr_officers list), TENANT_ADMIN | planned | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
-| BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | planned | direct | no | no | see report |
+| BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 
 ## BP-HR-01 -- Install the HR module in a company
@@ -61,7 +61,7 @@ The tenant administrator installs the common HR module (id hr, needs the org mod
 
 ## BP-HR-02 -- Name the Chief HR Officers of the company (the HR permission)
 
-The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2197 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2229 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -91,7 +91,7 @@ The tenant administrator names the users who are Chief HR Officers, himself or o
 
 ## BP-HR-03 -- Keep the HR card of an employee and read its change history
 
-The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens are planned (task W2). Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers); the access list of the SPA (GET /me/access) does not carry that per-user grant, so the screens are server-guarded (the list answers 403, a card answers the same 404 as an unknown card) and the menu entry of the list appears only when the access list carries the grant. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -99,9 +99,9 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `Employees (HR) list (planned: hr/employees)`, `New employee (planned: hr/employees/new)`, call `GET /api/v1/modules/hr/employees`, `POST /api/v1/modules/hr/employees`, function `Letflow.Modules.Hr.Cards create and list (task B3, built)`, `Letflow.Modules.Org.create_employee/3 (existing)`
+1. **Chief HR Officer**: screen `Employees (HR) list (admin/hr/employees)`, `New employee (admin/hr/employees/new)`, call `GET /api/v1/modules/hr/employees`, `POST /api/v1/modules/hr/employees`, function `Letflow.Modules.Hr.Cards create and list (task B3, built)`, `Letflow.Modules.Org.create_employee/3 (existing)`, `the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; a search that matched nobody says so and offers to clear the search, and the empty state of a company without employees is a different sentence; the create form writes the org employee and the card in one call, marks the six fields the server insists on, says why the create button is disabled and shows the warning of the server when another card of the company has the same full name (A-31))`
    Result: built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status
-2. **Chief HR Officer**: screen `Employee card, tabs Card and History (planned: hr/employees/:id)`, call `GET /api/v1/modules/hr/employees/:id`, `PATCH /api/v1/modules/hr/employees/:id`, `GET /api/v1/modules/hr/employees/:id/history`, function `Letflow.Modules.Hr.Cards update and history (task B4, built)`, `Letflow.Entities.RecordHistory.events_page/5 (existing)`
+2. **Chief HR Officer**: screen `Employee card, tabs Card and History (admin/hr/employees/:id)`, call `GET /api/v1/modules/hr/employees/:id`, `PATCH /api/v1/modules/hr/employees/:id`, `GET /api/v1/modules/hr/employees/:id/history`, function `Letflow.Modules.Hr.Cards update and history (task B4, built)`, `Letflow.Entities.RecordHistory.events_page/5 (existing)`, `the screen of the card with its tabs and the change form (task W2, built: the read view shows the texts of the catalogue in the language of the screen, never the codes of the server, and the change log names the changed field the way the card names it)`
    Result: built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values
 
 **Refusals.**
@@ -120,7 +120,7 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Employee A'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).
+- UAT: browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).
 - security: no
 
 ## BP-HR-04 -- Keep the company signer with a date range
@@ -154,7 +154,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 ## BP-HR-21 -- Make, approve and print a personnel order
 
-The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -182,7 +182,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 ## BP-HR-22 -- Cancel an order by a cancelling order
 
-The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -209,7 +209,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 ## BP-HR-23 -- Read the order register
 
-The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). PLANNED: the screens (task W1) and the walk. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -318,7 +318,7 @@ An executor and an approver (HrAccess) approve an order by a stored hr route ins
 
 ## BP-HR-31 -- Hire an employee in five steps
 
-The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and "not needed" routes, and the completion of step 3 when the hiring order is approved. PLANNED: the screens, the application and contract forms and their routes, the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -326,13 +326,14 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, `hiring order (H2 order form)`, call `planned`, function `create candidate, same-name check`, `Л/С number allocate at approval`, `assignment posting`, `next step offered`
-   Result: planned: employee working, one contract row, one assignment row, one Л/С order
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
+   Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; planned: the screens
 
 **Refusals.**
 
 - marking step 3 not needed is refused with a readable sentence
 - a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- the generic task routes (claim, assign, reassign, complete) answer 404 for a hiring step and POST /instances answers 404 for hr_hiring, for a tenant administrator too: only the HR routes start and move a hiring
 
 **Runner scenario.**
 
@@ -340,7 +341,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
 - security: no
 
@@ -375,7 +376,7 @@ The Chief HR Officer fills the contract form, approves it and prints it (H3). PA
 
 ## BP-HR-33 -- Record the tax-deduction ticks and the probation result on the card
 
-The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is still PLANNED (H3 build task B3): a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is built (H3 build task B3, T-4436): the card carries probation_end_date (copied from the approved hiring order) and POST /api/v1/modules/hr/employees/:id/probation-passed records the date and who, once, only on a working card with a probation. The screens are planned. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -383,8 +384,8 @@ The Chief HR Officer ticks the tax-deduction lines and sets the probation passed
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `ticks form (planned: hr/employees/:id/deductions)`, `employee card: probation block`, call `PUT /api/v1/modules/hr/employees/:id/deductions`, `planned (the probation mark, H3 build task B3)`, function `Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)`, `the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values`, `change log: the version event of the write (the record's own history)`, `probation passed mark (planned: H3 build task B3)`
-   Result: built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; planned (B3): the probation mark in the change log
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `ticks form (planned: hr/employees/:id/deductions)`, `employee card: probation block`, call `PUT /api/v1/modules/hr/employees/:id/deductions`, `POST /api/v1/modules/hr/employees/:id/probation-passed`, function `Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)`, `the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values`, `change log: the version event of the write (the record's own history)`, `Letflow.Modules.Hr.Cards.mark_probation_passed/3 and the audit line hr_employee_card.probation_passed (built, H3 build task B3)`
+   Result: built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log
 
 **Refusals.**
 
@@ -392,6 +393,7 @@ The Chief HR Officer ticks the tax-deduction lines and sets the probation passed
 - a tick that is not true or false, a date that is not an ISO date and a date in the future are refused 422; nothing is written
 - a key that is neither a tick nor the date of the statement is refused 422
 - a dismissed card is read-only: refused 422, nothing is written
+- the mark on a card that is not working, has no probation or already carries the mark is refused 422; nothing is written
 
 **Runner scenario.**
 
@@ -399,7 +401,7 @@ The Chief HR Officer ticks the tax-deduction lines and sets the probation passed
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-33-card-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
 - security: no
 
@@ -487,7 +489,7 @@ On the employee card tab Documents the Chief HR Officer sees the orders that nam
 
 ## BP-HR-72 -- The director reads and prints the HR orders waiting for signature
 
-The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). The three routes and the permission HrOrdersSignRead are built (task H7-2, lib/letflow/modules/hr/signature_orders.ex); the screen comes with H7-5. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -495,8 +497,8 @@ The director reads the orders in states approved and printed, one order with the
 
 **Steps.**
 
-1. **Director**: screen `nav: Orders for signature`, call `GET /api/v1/modules/hr/orders-for-signature (planned)`, `GET .../orders-for-signature/:id (planned)`, `POST .../orders-for-signature/:id/print (planned)`, function `active_for_print/3`, `print log line`
-   Result: planned: the director has read and printed; the order state is unchanged
+1. **Director**: screen `nav: Orders for signature`, call `GET /api/v1/modules/hr/orders-for-signature`, `GET /api/v1/modules/hr/orders-for-signature/:id`, `POST /api/v1/modules/hr/orders-for-signature/:id/print`, function `active_for_print/3`, `print log line`
+   Result: the director has read and printed; the order state is unchanged
 
 **Refusals.**
 
@@ -508,7 +510,7 @@ The director reads the orders in states approved and printed, one order with the
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-72-director-orders-ui.json (written by task H7-5); the Chief HR Officer sets up the data. Not walked until built.
 - security: no
 

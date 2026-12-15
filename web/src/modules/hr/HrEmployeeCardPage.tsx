@@ -1,0 +1,490 @@
+/** HrEmployeeCardPage — the card of one employee (HR slice H1, build row W2; BP-HR-03).
+ *
+ *  The card of the Chief HR Officer: the personal sheet of the employee, the change of it, and the change log
+ *  (who, when, field, old value, new value). The change log is the record's own event history, served by the
+ *  HR route to the HR role only (design `docs/bp/hr/h1-module-shell.md` section 4.3).
+ *
+ *  The card is the detail pane of the list of the cards (the rule 2a of the design system: one record is read
+ *  and written in the pane of the list, never on a page of its own). The route `hr/employees/:id` opens it in
+ *  that pane, and the id of the record stays in the address: a link and a reload keep the card open.
+ *
+ *  A dismissed card is read-only (design 4.2, В9: no erase function; the data stays). A caller without the HR
+ *  permission gets the same 404 as for an unknown card (INV-5): the screen says the card does not exist and
+ *  shows nothing of it.
+ *
+ *  Invented people only (D-261). */
+import { Fragment, useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIntl } from 'react-intl'
+import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { Banner } from '@/components/ui/Banner'
+import { Button } from '@/components/ui/Button'
+import { DataTable } from '@/components/ui/DataTable'
+import { DetailHeader } from '@/components/ui/DetailHeader'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
+import { Tabs } from '@/components/ui/Tabs'
+import { useToast } from '@/hooks/useToast'
+import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { formatDate, formatDateTime } from '@/i18n/format'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
+import { hrEmployeesApi, hrFieldRefusalId, hrRefusal, hrRefusalId, type HrCard } from './hrEmployees.api'
+import { HrIntlProvider } from './hrMessages'
+
+/** The raw value of a card field: what the change form fills its fields with. */
+function rawValue(card: HrCard, key: string): string | boolean {
+  const value = (card as unknown as Record<string, unknown>)[key]
+  if (value === undefined || value === null || value === '') return ''
+  if (typeof value === 'boolean') return value
+  return String(value)
+}
+
+/** The fields the server accepts an empty value for: the text fields of the card, except the two the card
+ *  requires (the surname and the name) and the IIN (the server matches it against its pattern, so an empty
+ *  value is refused). The two dates are refused as well (`Letflow.Modules.Hr.Cards.check_card/1` parses them).
+ *  A field outside this list cannot be emptied from the screen, and the screen says so instead of reporting a
+ *  change that the server did not write. */
+const CLEARABLE = new Set([
+  'patronymic',
+  'birth_place',
+  'citizenship',
+  'id_doc_kind',
+  'id_doc_number',
+  'id_doc_issuer',
+  'registration_address',
+  'residence_address',
+  'family_data',
+  'education',
+])
+
+/** The tone of a status pill: the word carries the meaning, the colour only supports it. */
+function statusTone(status: string | null | undefined): StatusTone {
+  if (status === 'working') return 'success'
+  if (status === 'candidate') return 'info'
+  return 'neutral'
+}
+
+/** The fields of the statement of the tax deductions (H3, build task B5; `Letflow.Modules.Hr.Cards`): the nine
+ *  ticks of the Ministry form and the date of the statement. They are not part of the personal sheet of H1
+ *  (`HR_CARD_FIELDS`), but the change log of the card carries them (the log compares every field the card
+ *  document holds), so the log names them the way the screen names the other fields and reads their values the
+ *  same way: a tick reads "yes" or "no", the date reads as a date. */
+const DEDUCTION_KINDS: Record<string, HrFieldSpec['kind']> = {
+  tax_deduction_1: 'bool',
+  tax_deduction_2: 'bool',
+  tax_deduction_3: 'bool',
+  tax_deduction_4: 'bool',
+  tax_deduction_5: 'bool',
+  tax_deduction_6: 'bool',
+  tax_deduction_7: 'bool',
+  tax_deduction_8: 'bool',
+  tax_deduction_9: 'bool',
+  tax_deduction_statement_date: 'date',
+}
+
+/** The kind of a field of the card: the personal sheet of H1, or the statement of the tax deductions of H3. */
+function fieldKind(field: string): HrFieldSpec['kind'] | undefined {
+  const spec = HR_CARD_FIELDS.find(f => f.key === field)
+  if (spec) return spec.kind
+  return DEDUCTION_KINDS[field]
+}
+
+function HrEmployeeCardInner({
+  id,
+  initialTab = 'card',
+  onDirtyChange,
+}: {
+  id: string
+  initialTab?: 'card' | 'history'
+  onDirtyChange?: (dirty: boolean) => void
+}) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const toast = useToast()
+  const locale = useUiLocale()
+  const org = useHrOrgOptions()
+  const keys = useTenantScopedQueryKeys()
+  const queryClient = useQueryClient()
+
+  const [tab, setTab] = useState<string>(initialTab)
+  const [editing, setEditing] = useState(false)
+  const [values, setValues] = useState<HrEmployeeValues>({})
+
+  const card = useQuery({
+    queryKey: keys.hr.employee(id),
+    queryFn: () => hrEmployeesApi.read(id),
+    enabled: id !== '',
+    retry: false,
+  })
+  const history = useQuery({
+    queryKey: keys.hr.employeeHistory(id),
+    queryFn: () => hrEmployeesApi.history(id),
+    enabled: tab === 'history' && id !== '',
+    retry: false,
+  })
+
+  const save = useMutation({
+    mutationFn: (attrs: Record<string, unknown>) => hrEmployeesApi.update(id, attrs),
+    onSuccess: answer => {
+      toast.success(t('hr.employees.card.saved'))
+      // The answer of a change carries the same warning of the same full name as the answer of a create
+      // (A-31): it is a warning, not a refusal.
+      if ((answer.warnings ?? []).includes('same_full_name')) {
+        toast.warning(t('hr.employees.warning.sameFullName'))
+      }
+      setEditing(false)
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employee(id) })
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employeeHistory(id) })
+      // The list of the cards shows the change at once: the list carries the filter in its key, so every
+      // filter of it is invalidated.
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employeesAll() })
+    },
+  })
+
+  function startEditing(): void {
+    const current = card.data
+    const next: HrEmployeeValues = {}
+    for (const field of HR_CARD_FIELDS) {
+      next[field.key] = rawValue(current ?? ({} as HrCard), field.key)
+    }
+    setValues(next)
+    setEditing(true)
+  }
+
+  function change(key: string, value: string | boolean): void {
+    setValues(prev => ({ ...prev, [key]: value }))
+  }
+
+  const current = card.data
+
+  /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
+   *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
+  const dirty = editing
+    ? HR_CARD_FIELDS.some(field => {
+        const typed = values[field.key]
+        const stored = rawValue(current ?? ({} as HrCard), field.key)
+        const typedText = typed === undefined || typed === null ? '' : String(typed)
+        const storedText = String(stored)
+        return typedText !== storedText
+      })
+    : false
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+
+  /** The fields the officer emptied that the server refuses to empty: the screen says so under the field and
+   *  does not report a change the server did not write. */
+  const cannotClear: string[] = editing
+    ? HR_CARD_FIELDS.filter(field => {
+        const value = values[field.key]
+        const stored = rawValue(current ?? ({} as HrCard), field.key)
+        const emptied = value === '' || value === undefined || value === null
+        return emptied && stored !== '' && !CLEARABLE.has(field.key)
+      }).map(field => field.key)
+    : []
+
+  function submit(): void {
+    if (cannotClear.length > 0) return
+    const attrs: Record<string, unknown> = {}
+    for (const field of HR_CARD_FIELDS) {
+      const value = values[field.key]
+      if (value === '' || value === undefined || value === null) {
+        // A field the officer emptied: the server keeps the old value when the field is left out, so the
+        // empty value is sent for the fields the server accepts empty.
+        const stored = rawValue(current ?? ({} as HrCard), field.key)
+        if (stored !== '' && CLEARABLE.has(field.key)) attrs[field.key] = ''
+        continue
+      }
+      attrs[field.key] = value
+    }
+    save.mutate(attrs)
+  }
+
+  const refusal = hrRefusal(save.error)
+  const serverError = refusal.field ? { [refusal.field]: t(hrFieldRefusalId(save.error)) } : {}
+  // The error of a field the server refuses to empty stands under that field.
+  const errors: Record<string, string> = { ...serverError }
+  for (const key of cannotClear) errors[key] = t('hr.employees.card.cannotClear')
+
+  const dismissed = current?.status === 'dismissed'
+  const status = (card.error as { status?: number } | null | undefined)?.status
+  // A card the caller may not see answers the same 404 as an unknown card (INV-5): the screen says that the
+  // card does not exist and shows nothing of it.
+  const notFound = card.isError && (status === 404 || status === 403)
+  const state = card.isLoading ? 'loading' : 'success'
+
+  // A value the catalogue does not hold (an enum code the server may add) is shown as it is: the screen never
+  // shows a missing message in place of a value.
+  const known = (id: string): boolean => id in intl.messages
+  const text = (id: string, fallback: string): string => (known(id) ? t(id) : fallback)
+
+  /** The value of a card field as the screen shows it: the flags and the enum codes are the texts of the
+   *  catalogue in the language of the screen, never the code of the server. The change log reads the same
+   *  values (a change of the status reads "working", not the code of the server). */
+  const displayValue = (kind: HrFieldSpec['kind'] | undefined, raw: unknown): string => {
+    if (raw === undefined || raw === null || raw === '') return ''
+    const value = typeof raw === 'boolean' ? raw : String(raw)
+    // A flag is a flag wherever it stands: a tick of the statement of the tax deductions reads "yes" or "no",
+    // never "true" or "false".
+    if (kind === 'bool' || typeof raw === 'boolean') {
+      return text(`hr.card.flag.${value ? 'yes' : 'no'}`, value ? 'yes' : 'no')
+    }
+    if (kind === 'gender') return text(`hr.card.gender.${value}`, String(value))
+    if (kind === 'status') return text(`hr.card.status.${value}`, String(value))
+    if (kind === 'date') return formatDate(String(value), undefined, locale)
+    return String(value)
+  }
+
+  /** The value of a row of the change log: the same mapping as the card itself, so a change of the status or
+   *  of the gender reads in the language of the screen. */
+  const historyValue = (field: string, raw: unknown): string => {
+    if (raw === null || raw === undefined) return '—'
+    if (typeof raw === 'string' || typeof raw === 'boolean') {
+      // A value of a field of the card: the flags and the enum codes are the texts of the catalogue.
+      return displayValue(fieldKind(field), raw) || '—'
+    }
+    // A value with a shape: its JSON, never the text of `String/1` on an object.
+    if (typeof raw === 'number') return String(raw)
+    try {
+      return JSON.stringify(raw) ?? '—'
+    } catch {
+      return '—'
+    }
+  }
+
+  const rows: [string, string, boolean][] = current
+    ? [
+        [t('hr.employees.column.personnelNumber'), current.personnel_number ?? '', true],
+        [t('hr.card.field.org_unit_id'), org.units.find(u => u.id === current.org_unit_id)?.label ?? '', false],
+        [t('hr.card.field.position_id'), org.positions.find(p => p.id === current.position_id)?.label ?? '', false],
+        ...HR_CARD_FIELDS.map(field => [
+          t(`hr.card.field.${field.key}`),
+          displayValue(field.kind, (current as unknown as Record<string, unknown>)[field.key]),
+          field.mono === true,
+        ] as [string, string, boolean]),
+      ]
+    : []
+
+  const name = current ? [current.surname, current.name, current.patronymic].filter(Boolean).join(' ') : ''
+
+  return (
+    <>
+      <DetailHeader
+        title={name || t('hr.employees.card.title')}
+        path={t('hr.employees.card.title')}
+        status={
+          current ? (
+            <StatusPill tone={statusTone(current.status)} data-testid="hr-employee-card-status">
+              {text(`hr.card.status.${current.status ?? 'candidate'}`, current.status ?? 'candidate')}
+            </StatusPill>
+          ) : undefined
+        }
+        actions={
+          current && !dismissed && !editing ? (
+            <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
+              {t('hr.employees.card.edit')}
+            </Button>
+          ) : undefined
+        }
+      />
+      <QueryStateBoundary state={state} onRetry={() => void card.refetch()}>
+        {notFound && <Banner tone="danger">{t('hr.employees.notFound')}</Banner>}
+        {card.isError && !notFound && (
+          <Banner
+            tone="danger"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void card.refetch()}>
+                {t('hr.employees.retry')}
+              </Button>
+            }
+          >
+            {t('hr.employees.loadError')}
+          </Banner>
+        )}
+
+        {current && (
+          <>
+            {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {save.isError && !refusal.field && (
+              <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
+            )}
+            {/* The units and the positions could not be read: the card cannot name the unit of the employee, so
+                the screen says that the lists are unreadable (the '—' of the sheet is not a value). */}
+            {(org.unitsUnavailable || org.positionsUnavailable) && (
+              <p className="lf-hint" data-testid="hr-employee-card-org-unavailable">
+                {t('hr.employees.options.unavailable')}
+              </p>
+            )}
+            {/* The read of the units and of the positions stopped at its bound: the card names its unit from
+                that list, so the screen says that the list is a part of the company (owner checklist 15). */}
+            {(org.unitsTruncated || org.positionsTruncated) && (
+              <p className="lf-hint" data-testid="hr-employee-card-org-limited">
+                {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+              </p>
+            )}
+
+            <Tabs
+              items={[
+                { id: 'card', label: t('hr.employees.card.tab') },
+                { id: 'history', label: t('hr.employees.card.historyTab') },
+              ]}
+              selected={tab}
+              onChange={setTab}
+              idPrefix="hr-employee"
+            />
+
+            {tab === 'card' && (
+              <section className="lf-card" aria-labelledby="hr-employee-card-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-card-title">
+                    {t('hr.employees.card.title')}
+                  </h3>
+                </div>
+                <div className="lf-card__body">
+                  {editing ? (
+                    <>
+                      <HrEmployeeForm
+                        values={values}
+                        onChange={change}
+                        errors={errors}
+                        disabled={save.isPending}
+                      />
+                      {cannotClear.length > 0 && (
+                        <p className="lf-hint" data-testid="hr-employee-card-cannot-clear">
+                          {t('hr.employees.card.hint.cannotClear', {
+                            fields: cannotClear.map(key => t(`hr.card.field.${key}`)).join(', '),
+                          })}
+                        </p>
+                      )}
+                      <div className="lf-btn-row">
+                        <Button
+                          variant="primary"
+                          onClick={submit}
+                          loading={save.isPending}
+                          disabled={cannotClear.length > 0}
+                          aria-describedby={
+                            cannotClear.length > 0 ? 'hr-employee-card-cannot-clear' : undefined
+                          }
+                          data-testid="hr-employee-card-save"
+                        >
+                          {t('hr.employees.card.save')}
+                        </Button>
+                        {/* Cancel leaves the edit: the refusal of a refused save does not stay over the sheet. */}
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            setEditing(false)
+                            save.reset()
+                          }}
+                        >
+                          {t('hr.employees.card.cancel')}
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <dl className="lf-dl" data-testid="hr-employee-card-facts">
+                      {rows.map(([label, value, mono]) => (
+                        <Fragment key={label}>
+                          <dt>{label}</dt>
+                          <dd className={mono ? 'mono' : undefined}>{value === '' ? '—' : value}</dd>
+                        </Fragment>
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'history' && (
+              <section className="lf-card" aria-labelledby="hr-employee-history-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-history-title">
+                    {t('hr.employees.card.historyTab')}
+                  </h3>
+                </div>
+                <div className="lf-card__body">
+                  <QueryStateBoundary
+                    state={history.isLoading ? 'loading' : 'success'}
+                    onRetry={() => void history.refetch()}
+                  >
+                    {history.isError && (
+                      <Banner
+                        tone="danger"
+                        action={
+                          <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
+                            {t('hr.employees.retry')}
+                          </Button>
+                        }
+                      >
+                        {t('hr.employees.loadError')}
+                      </Banner>
+                    )}
+                    {history.data && (
+                      <>
+                        <DataTable
+                          data={history.data.items.map((row, index) => ({ ...row, key: `${index}` }))}
+                          getRowId={row => row.key}
+                          emptyMessage={t('hr.employees.history.empty')}
+                          columns={[
+                            {
+                              key: 'actor_display_name',
+                              label: t('hr.employees.history.actor'),
+                              render: row => row.actor_display_name ?? '—',
+                            },
+                            {
+                              key: 'changed_at',
+                              label: t('hr.employees.history.when'),
+                              render: row => formatDateTime(row.changed_at ?? null, undefined, locale),
+                            },
+                            {
+                              key: 'field',
+                              label: t('hr.employees.history.field'),
+                              render: row => {
+                                const id = `hr.card.field.${row.field}`
+                                // A field the catalogue does not hold keeps its key: a raw key in the mono
+                                // style, never a missing message.
+                                return known(id) ? t(id) : <span className="mono">{row.field}</span>
+                              },
+                            },
+                            {
+                              key: 'old_value',
+                              label: t('hr.employees.history.oldValue'),
+                              render: row => historyValue(row.field, row.old_value),
+                            },
+                            {
+                              key: 'new_value',
+                              label: t('hr.employees.history.newValue'),
+                              render: row => historyValue(row.field, row.new_value),
+                            },
+                          ]}
+                        />
+                        {history.data.truncated && <p className="lf-hint">{t('hr.employees.history.truncated')}</p>}
+                      </>
+                    )}
+                  </QueryStateBoundary>
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </QueryStateBoundary>
+    </>
+  )
+}
+
+/** The card of an employee (HR slice H1, build row W2). `initialTab` opens the pane on a tab; the route
+ *  leaves it on the card, the harness fixture of the change log opens it on the history. `onDirtyChange` tells
+ *  the list that the form of the card holds an unsaved change (the Escape key belongs to the form then). */
+export default function HrEmployeeCardPage({
+  id,
+  initialTab,
+  onDirtyChange,
+}: { id: string; initialTab?: 'card' | 'history'; onDirtyChange?: (dirty: boolean) => void } = { id: '' }) {
+  return (
+    <HrIntlProvider>
+      <HrEmployeeCardInner id={id} initialTab={initialTab} onDirtyChange={onDirtyChange} />
+    </HrIntlProvider>
+  )
+}

@@ -1310,7 +1310,7 @@
         "route": "POST /api/v1/tenant/modules",
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex:63",
-          "web/src/router.tsx:158"
+          "web/src/router.tsx:159"
         ],
         "result": "a module is installed"
       },
@@ -1323,7 +1323,7 @@
         "route": "POST /api/v1/tenant/solutions",
         "code_refs": [
           "lib/letflow/routers/tenant_solutions.ex:30",
-          "web/src/router.tsx:158"
+          "web/src/router.tsx:159"
         ],
         "result": "a solution is installed with one required rationale"
       },
@@ -1336,7 +1336,7 @@
         "route": "PUT /api/v1/tenant/modules/:module_id/settings",
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex:67",
-          "web/src/router.tsx:158"
+          "web/src/router.tsx:159"
         ],
         "result": "module settings are saved"
       },
@@ -1353,7 +1353,7 @@
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex:79",
           "lib/letflow/routers/tenant_modules.ex:83",
-          "web/src/router.tsx:158"
+          "web/src/router.tsx:159"
         ],
         "result": "an upgrade plan is read, then the upgrade applied"
       },
@@ -1366,7 +1366,7 @@
         "route": "POST /api/v1/tenant/modules/:module_id/rollback",
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex:87",
-          "web/src/router.tsx:158"
+          "web/src/router.tsx:159"
         ],
         "result": "an upgrade is rolled back"
       },
@@ -1383,7 +1383,7 @@
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex:71",
           "lib/letflow/routers/tenant_modules.ex:75",
-          "web/src/router.tsx:158"
+          "web/src/router.tsx:159"
         ],
         "result": "a module is uninstalled and later reactivated"
       },
@@ -2180,7 +2180,7 @@
         "route": "GET /api/v1/help/resolved",
         "code_refs": [
           "lib/letflow/routers/help.ex:111",
-          "web/src/router.tsx:167"
+          "web/src/router.tsx:168"
         ],
         "result": "the resolved help text for a topic is read"
       },
@@ -2216,7 +2216,7 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/router.tsx:157"
+          "web/src/router.tsx:158"
         ],
         "result": "the master-data import page opens"
       }
@@ -2300,6 +2300,7 @@
       "a role without StockApprove cannot claim or complete stock approve/post/reverse tasks (roles.md)"
     ],
     "scenario": "test/uat/processes/BP-TENANT-ADMIN-32-my-tasks-read-and-unknown-task.json",
+    "browser_scenario": "yes: test/uat/browser/BP-TENANT-ADMIN-32-task-list-filter-and-sort.json (the list of the tasks on a throw-away tenant of the run: the views My Tasks, Group Tasks and All Tasks, the status filter and the order of the columns)",
     "status": "implemented",
     "automation": "runner"
   },

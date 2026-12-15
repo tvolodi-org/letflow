@@ -7,7 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
-import { playScenario, realOpener, countedLabelRe, type Session } from '../e2e/uat-browser/driver'
+import { playScenario, realOpener, countedLabelRe, driverCases, type Session } from '../e2e/uat-browser/driver'
 import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
@@ -114,6 +114,14 @@ describe('templating, failure line, secrets', () => {
     expect(isReadableRefusal('Bad')).toBe(false)
   })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
+  it('a path of a save names a list item by its key, never by its position (T-4482)', () => {
+    // The reader of a save path is the reader of expect.json (jsonPath): a list item is NAMED by its
+    // key, so a list that grows cannot move the read. A path that counts an item names nothing.
+    const answer = { items: [{ node_name: 'alpha', id: 'id-a' }, { node_name: 'beta', id: 'id-b' }] }
+    expect(readPath(answer, '$.items[?node_name=beta].id')).toBe('id-b')
+    expect(readPath(answer, '$.items[?node_name=gamma].id')).toBeUndefined()
+    expect(readPath(answer, '$.items.0.id')).toBeUndefined()
+  })
   it('a purge must answer 200 whatever the step expects', () => {
     const st = { id: 'c2', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/x/purge' }, expect: { status: 409 } }
     expect(expectedStatus(st as never)).toBe(200)
@@ -266,18 +274,18 @@ describe('an API step that must HOLD something (T-4507)', () => {
       playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never }),
     ).rejects.toThrow(/^step M0 \| verb do GET \/api\/v1\/me\/modules \| expected org, locations, catalog_items, stock \| saw missing: locations, catalog_items, stock/)
   })
-  it('the browser leg reads the module list of the new tenant and waits for the change that makes it true', () => {
+  it('the browser leg reads the module list of the new tenant and runs it', () => {
     const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-01-first-admin-ui.json'), 'utf8')) as Scenario
     const u9 = raw.steps.find((s) => s.id === 'U9')!
     expect(u9.do).toEqual({ api: 'GET', path: '/api/v1/me/modules' })
     expect(u9.expect?.status).toBe(200)
     expect(u9.expect?.json).toEqual(wants)
-    // a tenant registered from the OPERATOR route has NO default modules today: it carries no lifecycle row, so
-    // the platform step tenant.install_default_modules is a no-op. The step is marked, so the leg stays green and
-    // the marker comes off with the change that makes the registration install the four.
-    expect(u9.blocked_by).toMatch(/default modules/)
-    expect(u9.blocked_by).toMatch(/no lifecycle row/)
-    expect(u9.says).toMatch(/no lifecycle row/)
+    // T-4525: a tenant registered from the OPERATOR route carries the operator row, so the platform step
+    // tenant.install_default_modules installs the four for it too. The step is not marked any more, so the leg
+    // plays it and it proves the change on QA.
+    expect(u9.blocked_by).toBeUndefined()
+    expect(u9.says).toMatch(/operator row/)
+    expect(u9.says).not.toMatch(/no lifecycle row/)
   })
   it('the driver does not run a step that is marked blocked_by', async () => {
     const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
@@ -321,6 +329,158 @@ describe('an API step that must HOLD something (T-4507)', () => {
   })
 })
 
+describe('the verb expect_value_shape (T-4485): a value of the right shape, and the value itself nowhere', () => {
+  const VALUE = 'Zq8-one-time-VALUE'
+
+  /** A page that shows the result panel of the row action: the one-time password in a [data-secret]
+   *  element, the warning in an alert. */
+  function fakePanel(value: string) {
+    const texts: Record<string, string> = {
+      body: `One-time password: ${value}\nInvitation not sent`,
+      '[role="alert"]': `The panel holds ${value}`,
+      '[data-testid="toast"], [role="status"]': '',
+      'h1, h2, [role="heading"]': 'Tenants',
+      '[data-secret]': value,
+    }
+    const locator = (sel: string) => {
+      const text = texts[sel] ?? ''
+      const node = {
+        innerText: async () => text,
+        count: async () => (text ? 1 : 0),
+        nth: () => node,
+        first: () => node,
+      }
+      return node
+    }
+    return {
+      url: () => 'https://qa.example/admin/tenants',
+      locator,
+      getByTestId: () => ({ waitFor: async () => undefined, innerText: async () => value }),
+      screenshot: async () => undefined,
+      waitForTimeout: async () => undefined,
+    } as never
+  }
+
+  function scenario(steps: unknown[]): Scenario {
+    return {
+      id: 'fake',
+      mode: 'browser',
+      language: 'en',
+      viewport: '1440x900',
+      steps: steps as never,
+      cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 } }],
+    }
+  }
+
+  async function play(s: Scenario, page: unknown, notes: string[]): Promise<void> {
+    const vars: Record<string, string> = {}
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: page as never, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    await playScenario(s, reg, vars, {
+      outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'),
+      base: 'https://qa.example',
+      request: { fetch: async () => ({ status: () => 200, text: async () => '{}' }) } as never,
+      record: (text) => {
+        notes.push(text)
+      },
+    })
+  }
+
+  it('is a known verb and needs the element and the shape', () => {
+    expect(
+      mutate((s) => s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } })),
+    ).toEqual([])
+    expect(
+      mutate((s) => s.steps[0].ui.push({ expect_value_shape: { pattern: '^\\S{8,}$' } })).join(),
+    ).toMatch(/needs the test id of the element that holds the value/)
+    expect(
+      mutate((s) => s.steps[0].ui.push({ expect_value_shape: { id: 'tenant-first-admin-password' } })).join(),
+    ).toMatch(/needs the shape the value must have/)
+    expect(mutate((s) => s.steps[0].ui.push({ expect_value_shape: { id: 'x', pattern: '([' } })).join()).toMatch(
+      /is not a valid pattern/,
+    )
+  })
+
+  it('names no text of the screen: the catalogue check does not see it', () => {
+    const cat = "const m = { slug: 'Slug', menu: 'Register tenant', type: 'Tenant type' }"
+    const sc: Scenario = {
+      id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900', catalogue: 'c.ts',
+      steps: [{ id: 'U1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }],
+      cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 } }],
+    }
+    expect(validateScenario(sc, cat)).toEqual([])
+  })
+
+  it('a value of the right shape passes, and the value never reaches a note', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
+    await play(s, fakePanel(VALUE), notes)
+    expect(notes).toEqual([])
+  })
+
+  it('a value of another shape fails the step with one line that names the shape and not the value', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_value_shape: { id: 'tenant-first-admin-password', pattern: '^\\S{8,}$' } }] }])
+    await expect(play(s, fakePanel('***'), notes)).rejects.toThrow(
+      /^step S1 \| verb expect_value_shape \| expected a value of the shape \^\\S\{8,\}\$ \| saw a value of another shape is shown/,
+    )
+    await expect(play(s, fakePanel('***'), notes)).rejects.not.toThrow(/Zq8|\*\*\*/)
+  })
+
+  it('a secret that is on the screen is masked in the failure line of another verb', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ expect_text: 'Nothing like this' }] }])
+    await expect(play(s, fakePanel(VALUE), notes)).rejects.toThrow(/saw The panel holds \*\*\*/)
+    await expect(play(s, fakePanel(VALUE), notes)).rejects.not.toThrow(new RegExp(VALUE))
+  })
+
+  it('the words of the screen are kept without the secret that is on it', async () => {
+    const notes: string[] = []
+    const s = scenario([{ id: 'S1', actor: 'admin', ui: [{ record_text: 'the result panel' }] }])
+    await play(s, fakePanel(VALUE), notes)
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toContain('the result panel')
+    expect(notes[0]).not.toContain(VALUE)
+  })
+
+  it('the browser scenario of the reset (T-4485) asserts the shape of the password and saves no password', () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-01-first-admin-reset-ui.json'), 'utf8')) as Scenario
+    const shape = raw.steps.flatMap((s) => s.ui ?? []).find((el) => 'expect_value_shape' in el) as
+      | { expect_value_shape: { id: string; pattern: string } }
+      | undefined
+    expect(shape).toBeDefined()
+    expect(shape!.expect_value_shape.id).toBe('tenant-first-admin-password')
+    expect(shape!.expect_value_shape.pattern).toBe('^\\S{8,}$')
+    // Rule 3: a password is never saved by a scenario, and the run never writes it down.
+    const saved = raw.steps.flatMap((s) => Object.keys(s.save ?? {}))
+    expect(saved.filter((k) => /pass|secret|token/i.test(k))).toEqual([])
+    // The throw-away tenant is purged at the end.
+    expect(raw.cleanup.map((s) => s.do?.path)).toContain('/api/v1/tenants/${slug}/purge')
+  })
+})
+
+describe('the cases of the driver spec (T-4485): the spec file is never empty', () => {
+  // A playwright spec that collects NO test is an error ("No tests found", exit 1), and the driver
+  // is named by the specs that play a scenario file: the change lane plays them for every change
+  // that touches the driver, and it names no scenario file and no saved state.
+  it('plays one case per scenario file', () => {
+    expect(driverCases(['a.json', 'b.json'])).toEqual([
+      { title: 'scenario a.json', file: 'a.json' },
+      { title: 'scenario b.json', file: 'b.json' },
+    ])
+  })
+
+  it('holds one case when no scenario file is named', () => {
+    const cases = driverCases([])
+    expect(cases).toHaveLength(1)
+    expect(cases[0].file).toBe('')
+    expect(cases[0].title).toContain('UAT_BROWSER_SCENARIO_FILE')
+  })
+})
+
 describe('the button the user calls by its label', () => {
   // The task filter carries a COUNT BADGE: the visible text of "All Tasks" is "All Tasks 50"
   // (TaskInboxPage.tsx). The robot must find it by the label the user reads (the nightly browser run of
@@ -339,5 +499,95 @@ describe('the button the user calls by its label', () => {
   it('the label is matched as a whole, not as a part of another text', () => {
     expect(countedLabelRe('Tasks').test('All Tasks 50')).toBe(false)
     expect(countedLabelRe('Tasks').test('Tasks 3')).toBe(true)
+  })
+})
+
+describe('the order of the rows (T-4482)', () => {
+  // The order of a list is what the screen shows of the order the server applied; the verbs of the
+  // format could name a row but not its place, so the scenario could not check that a sort really
+  // moved the rows. `expect_row_order` names the rows whose relative order the run knows.
+  /**
+   * A page whose list holds the given FRAMES of rows: the first read sees frame 0, the second read
+   * frame 1 and so on (the last frame is held). The list of the screen reloads after a click that
+   * changed the order, so a read can see the rows of the OLD order first.
+   */
+  const rowsPage = (frames: string[][]) => {
+    let read = 0
+    let current: string[] = frames[0] ?? []
+    return {
+      locator: () => ({
+        count: async () => {
+          current = frames[Math.min(read, frames.length - 1)] ?? []
+          read += 1
+          return current.length
+        },
+        nth: (i: number) => ({ innerText: async () => current[i] }),
+      }),
+      screenshot: async () => undefined,
+    } as never
+  }
+
+  async function play(frames: string[][], order: string[]): Promise<void> {
+    const vars: Record<string, string> = {}
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: rowsPage(frames), context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    const sc: Scenario = {
+      id: 'fake',
+      mode: 'browser',
+      language: 'en',
+      viewport: '1440x900',
+      // wait_s: 1 -- the bound of the wait of the verb; a short one keeps the offline run quick.
+      steps: [{ id: 'S1', actor: 'admin', ui: [{ expect_row_order: order }], wait_s: 1 }],
+      cleanup: [{ id: 'c1', actor: 'admin', do: { api: 'POST', path: '/api/v1/tenants/x/purge' }, expect: { status: 200 } }],
+    }
+    const request = { fetch: async () => ({ status: () => 200, text: async () => '{}' }) }
+    await playScenario(sc, reg, vars, {
+      outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'),
+      base: 'https://qa.example',
+      request: request as never,
+    })
+  }
+
+  it('the validator accepts the verb and refuses an unknown one', () => {
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_order: ['first row', 'second row'] }])).join()).toEqual('')
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_oder: ['x'] }])).join()).toMatch(/unknown verb "expect_row_oder"/)
+  })
+
+  it('the validator refuses a bad list of texts', () => {
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_order: 'first row' }])).join()).toMatch(/at least two texts/)
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_order: ['first row'] }])).join()).toMatch(/at least two texts/)
+    expect(mutate((s) => (s.steps[0].ui = [{ expect_row_order: ['first row', ''] }])).join()).toMatch(/non-empty texts/)
+  })
+
+  it('the rows that hold the texts in that order pass', async () => {
+    await expect(play([['alpha row', 'beta row']], ['alpha', 'beta'])).resolves.toBeUndefined()
+    // the rows between them may be any: the run names the rows whose relative order it knows
+    await expect(play([['alpha row', 'other row', 'beta row']], ['alpha', 'beta'])).resolves.toBeUndefined()
+  })
+
+  it('the verb waits for the list to reload: the order that comes later is the order it reads', async () => {
+    // the click that changed the order reloads the list: the first read still sees the rows of the
+    // old order, the second the rows of the new one. The verb waits for the order, so it passes.
+    await expect(play([['beta row', 'alpha row'], ['alpha row', 'beta row']], ['alpha', 'beta'])).resolves.toBeUndefined()
+  })
+
+  it('the rows in the other order fail with the one failure line', async () => {
+    await expect(play([['beta row', 'alpha row']], ['alpha', 'beta'])).rejects.toThrow(
+      /^step S1 \| verb expect_row_order \| expected "alpha" above "beta" \| saw "beta" is above "alpha"/,
+    )
+  })
+
+  it('a row that is not in the list fails', async () => {
+    // the list is shorter than the texts the run names
+    await expect(play([['alpha row']], ['alpha', 'beta'])).rejects.toThrow(
+      /^step S1 \| verb expect_row_order \| expected 2 rows in the order alpha \| beta \| saw 1 rows in the list/,
+    )
+    // the list holds as many rows, but none of them holds the text
+    await expect(play([['alpha row', 'gamma row']], ['alpha', 'beta'])).rejects.toThrow(
+      /^step S1 \| verb expect_row_order \| expected a row with "beta" \| saw no row of the list holds it/,
+    )
   })
 })

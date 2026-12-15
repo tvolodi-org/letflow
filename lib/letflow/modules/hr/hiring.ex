@@ -1,0 +1,187 @@
+defmodule Letflow.Modules.Hr.Hiring do
+  @moduledoc """
+  T-4435 (HR slice H3, build task B2; design `docs/bp/hr/h3-hiring.md` sections 3 and 4): the
+  `hiring` order kind of the order engine.
+
+  A hiring order names one `candidate` card and cites an APPROVED labour contract of that card
+  (`body.contract_id`). The system copies position, unit, start date, salary and probation from
+  the contract into the body when the draft is written (`expand/2`), so they are read-only on the
+  order; a body key of the caller other than `contract_id` is refused.
+
+  At approval (`post/3`, inside the approve transaction) the module re-checks the contract and the
+  card, opens one row of the assignment register `hr_assignment` (`to_date` empty, the opening
+  order cited) and sets the card status to `working` (and `probation_end_date`, T-4436). At cancel (`reverse/3`) it deletes that row
+  and returns the card to `candidate` (BA decision for B2). A row already closed (`to_date` set,
+  H4) cannot be reversed: `order_not_cancellable`.
+
+  Refusals write nothing: `:contract_not_approved` (no contract, a foreign one, or one that is not
+  approved), `:already_working` (an open assignment of the employee in the same position),
+  `:employees_invalid` (the card is not a `candidate`). No masking or read log (D-277, postponed).
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Letflow.Entities.ManagedTypes
+  alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.Records
+  alias Letflow.Modules.Hr
+  alias Letflow.Modules.ReadApi
+
+  @card "hr_employee_card"
+  @contract "hr_contract"
+  @assignment "hr_assignment"
+  @copied ~w(position_id unit_id start_date salary probation_from probation_to)
+
+  @doc """
+  Fills the body of a hiring draft from its contract. `fv` is the order's field values; the body
+  may hold `contract_id` only. Returns `{:ok, fv}` with the copied fields, or the refusal.
+  """
+  @spec expand(String.t(), map()) :: {:ok, map()} | {:error, term()}
+  def expand(prefix, %{"body" => %{"contract_id" => cid} = body, "employees" => [emp]} = fv)
+      when is_binary(cid) and map_size(body) == 1 do
+    with {:ok, contract} <- approved_contract(prefix, cid, emp) do
+      copied = contract |> Map.take(@copied) |> Enum.reject(fn {_, v} -> is_nil(v) end)
+      {:ok, Map.put(fv, "body", Map.merge(body, Map.new(copied)))}
+    end
+  end
+
+  def expand(_prefix, _fv), do: {:error, {:field_invalid, "body"}}
+
+  @doc "The posting at approval: opens the assignment row and sets the card `working`."
+  @spec post(map(), map()) :: :ok | {:error, term()}
+  def post(%{"employees" => [emp], "body" => body} = order, %{prefix: prefix, actor_id: actor}) do
+    with {:ok, _} <- approved_contract(prefix, body["contract_id"], emp),
+         {:ok, card} <- ReadApi.lookup(prefix, emp, [@card]),
+         :ok <- check_not_working(prefix, emp, body["position_id"]),
+         :ok <- check_candidate(card),
+         {:ok, _} <- open_row(prefix, order, emp, actor),
+         {:ok, _} <- set_status(prefix, card, "working", body["probation_to"], actor) do
+      :ok
+    end
+  end
+
+  def post(_order, _ctx), do: {:error, :employees_invalid}
+
+  @doc "The reversal at cancel: deletes the open assignment row, the card is a `candidate` again."
+  @spec reverse(map(), map()) :: :ok | {:error, term()}
+  def reverse(%{"employees" => [emp], "record_id" => order_id}, %{prefix: prefix, actor_id: actor}) do
+    with {:ok, row} <- opened_row(prefix, order_id),
+         :ok <- check_open(row),
+         {:ok, _} <- delete_row(prefix, row.record_id, actor),
+         {:ok, card} <- ReadApi.lookup(prefix, emp, [@card]),
+         {:ok, _} <- set_status(prefix, card, "candidate", nil, actor) do
+      :ok
+    else
+      _ -> {:error, :order_not_cancellable}
+    end
+  end
+
+  def reverse(_order, _ctx), do: {:error, :order_not_cancellable}
+
+  # --- reads ----------------------------------------------------------------------------------
+
+  defp approved_contract(prefix, cid, emp) when is_binary(cid) do
+    case ReadApi.lookup(prefix, cid, [@contract]) do
+      {:ok, %{"state" => "approved", "employee_id" => ^emp} = contract} -> {:ok, contract}
+      _ -> {:error, :contract_not_approved}
+    end
+  end
+
+  defp approved_contract(_prefix, _cid, _emp), do: {:error, :contract_not_approved}
+
+  defp check_candidate(%{"status" => "candidate"}), do: :ok
+  defp check_candidate(_), do: {:error, :employees_invalid}
+
+  defp check_not_working(prefix, emp, position) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == @assignment and not r.deleted and
+            fragment("?->>'employee_id' = ?", r.field_values, ^emp) and
+            fragment("?->>'position_id' = ?", r.field_values, ^position) and
+            fragment("?->>'to_date' is null", r.field_values)
+      )
+
+    if Letflow.Repo.exists?(q, prefix: prefix), do: {:error, :already_working}, else: :ok
+  end
+
+  defp opened_row(prefix, order_id) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == @assignment and not r.deleted and
+            fragment("?->>'opening_order_id' = ?", r.field_values, ^order_id),
+        limit: 1
+      )
+
+    case Letflow.Repo.one(q, prefix: prefix) do
+      nil -> {:error, :not_found}
+      row -> {:ok, row}
+    end
+  end
+
+  defp check_open(%{field_values: %{"to_date" => nil}}), do: :ok
+  defp check_open(%{field_values: fv}) when not is_map_key(fv, "to_date"), do: :ok
+  defp check_open(_), do: {:error, :closed}
+
+  # --- writes (own-record system path under the module authority) ------------------------------
+
+  defp open_row(prefix, order, emp, actor) do
+    body = order["body"]
+
+    fv = %{
+      "employee_id" => emp,
+      "unit_id" => body["unit_id"],
+      "position_id" => body["position_id"],
+      "from_date" => body["start_date"],
+      "opening_order_id" => order["record_id"]
+    }
+
+    attrs = %{
+      entity_type: @assignment,
+      field_values: fv,
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    Records.create_record(attrs, prefix, owner())
+  end
+
+  defp delete_row(prefix, id, actor) do
+    attrs = %{
+      entity_type: @assignment,
+      record_id: id,
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    Records.delete_record(attrs, prefix, owner())
+  end
+
+  # The probation of the card follows the order: its end date is copied at approval, and both the
+  # date and the "passed" mark go when the order is cancelled.
+  defp set_status(prefix, card, status, probation_end, actor) do
+    fv =
+      card
+      |> Map.drop(
+        ~w(record_id entity_type probation_end_date probation_passed_date probation_passed_by)
+      )
+      |> Map.put("status", status)
+      |> then(&if(probation_end, do: Map.put(&1, "probation_end_date", probation_end), else: &1))
+
+    attrs = %{
+      entity_type: @card,
+      record_id: card["record_id"],
+      field_values: fv,
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    Records.update_record(attrs, prefix, owner())
+  end
+
+  defp owner, do: ManagedTypes.owner_for!(Hr)
+end

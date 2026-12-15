@@ -1,14 +1,56 @@
-/** hrRoutes — route objects of the HR module (HR slice H1, build row W1; registry.ts wraps them in ModuleGuard).
- *  The Chief HR Officer screen of the tenant administrator (`admin/hr/officers`) is a list route of the
- *  tenant administrator, so it is in the menu (no entry in docs/design-system/navigation-exceptions.md).
- *  The month timesheet of the officer (`hr/timesheets`, HR slice H6, row H6-4) is a screen of the
- *  officer himself: it is in the menu of the officer who holds the HR permission. The employee and
- *  signer screens of the later rows W2 and W3 add their own routes. */
+/** hrRoutes — route objects of the HR module (HR slice H1, build rows W1 and W2; HR slice H2, build row W1;
+ *  BP-HR-02, BP-HR-03, BP-HR-21 to BP-HR-23); registry.ts wraps them in ModuleGuard. The Chief HR Officer
+ *  screen of the tenant administrator is a list route, so it is in the menu (no entry in
+ *  docs/design-system/navigation-exceptions.md). The employee screens of the Chief HR Officer (build row W2)
+ *  are the list of the cards and the two routes that open a card or a new employee in its detail pane (the
+ *  rule 2a of the design system: one record is read and written in the pane of the list). The order register
+ *  of slice H2 (build row W1) is the only
+ *  other route of the HR module that is in the menu; the order and the new order are actions of the register
+ *  and live in docs/design-system/navigation-exceptions.md.
+ *
+ *  The month timesheet of the officer (`hr/timesheets`, slice H6, row H6-4) is a grid, not a list of records
+ *  with a card, so it has no detail pane. It carries no `RequirePermission` for the same reason as the employee
+ *  routes: the screen shows the server's 403 as the refusal page.
+ *
+ *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
+ *  are the panes of one screen, and the screen stays mounted when the address changes.
+ *
+ *  The employee routes carry no `RequirePermission`: the HR permission of the Chief HR Officer is granted per
+ *  user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA (`GET /me/access`) does
+ *  not carry that per-user grant — the server refuses the calls of a caller without it (403 on the list, the
+ *  same 404 as for an unknown card on a card, INV-5), and the screen shows that answer. */
+import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
+import HrEmployeesPage from './HrEmployeesPage'
 import HrOfficersPage from './HrOfficersPage'
+import HrOrdersPage from './HrOrdersPage'
 import TimesheetPage from './TimesheetPage'
-import { HR_OFFICERS_MANAGE, HR_TIMESHEET_ACCESS } from './hrPermissions'
+import { HR_ACCESS, HR_OFFICERS_MANAGE } from './hrPermissions'
+
+/** The order of the route: its id is the record id of the order. The register opens it in its detail pane. */
+function HrOrderRoute(): ReactElement {
+  const { id } = useParams()
+  return <HrOrdersPage orderId={id} />
+}
+
+/** The employee screens of the Chief HR Officer: the list, the card and the create form are ONE screen (the
+ *  rule 2a of the design system: one record is read and written in the pane of the list). All three routes
+ *  render THIS element, so the screen stays mounted when the address changes: the search, the filter and the
+ *  loaded pages of the list survive a click on a row, and a close does not reopen the first card (the panel
+ *  of the platform remembers that its default was used).
+ *
+ *  The route names what the pane of the detail holds: the list alone, the create form or the card of that id,
+ *  so a link and a reload keep the record open. */
+function HrEmployeesRoute(): ReactElement {
+  const { id } = useParams()
+  const location = useLocation()
+  // The route of a new employee is a static segment, so the params of the route carry no id there: the path
+  // of the address names what the pane holds.
+  const isNew = location.pathname.endsWith('/new')
+  return <HrEmployeesPage employeeId={isNew ? undefined : id} newEmployee={isNew} />
+}
 
 export const hrRouteObjects: RouteObject[] = [
   {
@@ -22,19 +64,37 @@ export const hrRouteObjects: RouteObject[] = [
           </RequirePermission>
         ),
       },
-    ],
-  },
-  {
-    path: 'hr',
-    children: [
+      { path: 'employees', element: <HrEmployeesRoute /> },
+      { path: 'employees/new', element: <HrEmployeesRoute /> },
+      { path: 'employees/:id', element: <HrEmployeesRoute /> },
       {
-        path: 'timesheets',
+        path: 'orders',
         element: (
-          <RequirePermission permission={HR_TIMESHEET_ACCESS}>
-            <TimesheetPage />
+          <RequirePermission permission={HR_ACCESS}>
+            <HrOrdersPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'orders/new',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrOrdersPage newOrder />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'orders/:id',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrOrderRoute />
           </RequirePermission>
         ),
       },
     ],
+  },
+  {
+    path: 'hr',
+    children: [{ path: 'timesheets', element: <TimesheetPage /> }],
   },
 ]

@@ -1,13 +1,10 @@
-/** hrPermissions — the permission atoms of the HR module screens (HR slice H1, build row W1; HR slice H6,
- *  row H6-4). The Chief HR Officer list is the tenant administrator's screen: the server guards its two
- *  routes (`GET`/`PUT /api/v1/modules/hr/officers`) with the module atom `HrOfficersManage`.
- *
- *  The month timesheet is the officer's screen: the server guards its six routes with the CORE atom
- *  `HrAccess` (`Letflow.Api.Authorization`), which no built-in role holds — the tenant administrator may
- *  grant it to the officers of this company (D-276). The screen of the officer therefore asks for
- *  `HrAccess`, and the tenant administrator without it never sees the entry in the menu. */
+/** hrPermissions — the permission atoms of the HR module screens (HR slice H1, build rows W1 and W2; HR slice
+ *  H2, build row W1). The Chief HR Officer list is the tenant administrator's screen: the server guards its two
+ *  routes (`GET`/`PUT /api/v1/modules/hr/officers`) with `HrOfficersManage` (`Letflow.Modules.Hr.Router`). The
+ *  employee screens and the order screens are the Chief HR Officer's: the server guards their routes with
+ *  `HrAccess`, which the per-user officer list grants at the request edge (`Letflow.Api.HrOfficers`). */
 export const HR_OFFICERS_MANAGE = 'HrOfficersManage'
 
-/** The Chief HR Officer permission of the platform (`HrAccess`): the employee screens and the month
- *  timesheet of the officer. */
-export const HR_TIMESHEET_ACCESS = 'HrAccess'
+/** The permission of the Chief HR Officer: the employee cards (list, create, read, change and the change log)
+ *  and the order screens and the order routes of the HR module. */
+export const HR_ACCESS = 'HrAccess'

@@ -96,7 +96,7 @@ is held by no built-in role (`lib/letflow/api/authorization.ex:159-164`, the mod
 ### 3.3 Reads through generic routes
 
 The generic entity read routes are guarded by `EntitiesQuery` and the per-type layer `Letflow.Entities.TypeAccess`
-(`lib/letflow/entities/type_access.ex:19-28`: a type with an `entity_type_restrictions` row is hidden from every user without a
+(`lib/letflow/entities/type_access.ex:1,27-32`: a type with an `entity_type_restrictions` row is hidden from every user without a
 `user_entity_type_grants` row; `authorized?/3` at `:76`), and the record history route reads through `RecordHistory.visible?/5`
 (`lib/letflow/entities/record_history.ex:11-19,62`), whose first check is `TypeAccess`. A tenant administrator holds
 `EntitiesQuery`, so **the install writes one restriction row per HR type and no grant rows**: the HR types are then invisible to
@@ -157,19 +157,29 @@ cannot be erased, a card's history can be read by the HR role. No read log (D-27
 ## 5. Screens, routes and the nav
 
 All screens are under the module guard (`web/src/modules/registry.ts:22-32` lists the modules; a new entry `hrModuleDefinition`
-is appended at the end). Labels below are the planned English texts; ru and kk come with the catalog of the build task. None of
-these labels exists in `web/src` today, so no browser scenario may be written as a JSON file before the screens exist.
+is appended at the end). Labels below are the English texts of the build task; the ru and kk texts came with its catalogue. The
+screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), so these labels exist in `web/src` today.
 
-| Screen (planned path) | Nav label | Guard | Uses (routes, planned unless marked) |
+| Screen (path) | Nav label | Guard | Uses (routes; a planned screen says so in its row) |
 |---|---|---|---|
-| `admin/hr/officers` | "HR officers" | `RoleGrantsManage` | `GET` and `PUT /api/v1/modules/hr/officers` |
-| `hr/employees` (list, search by personnel number, surname or IIN as a plain exact match) | "Employees (HR)" | `HrAccess` | `GET /api/v1/modules/hr/employees` |
-| `hr/employees/new` (create: unit, position, the required card fields) | - (from the list) | `HrAccess` | `POST /api/v1/modules/hr/employees` |
-| `hr/employees/:id` (card, tabs "Card" and "History") | - (from the list) | `HrAccess` | `GET`, `PATCH /api/v1/modules/hr/employees/:id`, `GET .../:id/history` |
-| `hr/signers` (per company: periods, "New signer from a date") | "Company signer" | `HrAccess` | `GET`, `POST /api/v1/modules/hr/signers` |
+| `admin/hr/officers` | "HR officers" | `HrOfficersManage` | `GET` and `PUT /api/v1/modules/hr/officers` |
+| `admin/hr/employees` (list, search by personnel number, surname or IIN as a plain exact match) | "Employees (HR)" | `HrAccess` | `GET /api/v1/modules/hr/employees` |
+| `admin/hr/employees/new` (create: the personnel number, the unit, the position, the required card fields) | - (from the list) | `HrAccess` | `POST /api/v1/modules/hr/employees` |
+| `admin/hr/employees/:id` (card, tabs "Card" and "History") | - (from the list) | `HrAccess` | `GET`, `PATCH /api/v1/modules/hr/employees/:id`, `GET .../:id/history` |
+| `admin/hr/signers` (planned, H2; per company: periods, "New signer from a date") | "Company signer" | `HrAccess` | `GET`, `POST /api/v1/modules/hr/signers` |
 | Install | (existing) the modules screen of the tenant administrator | `ModulesManage` | `POST /api/v1/tenant/modules` (`lib/letflow/routers/tenant_modules.ex:64`, mounted at `lib/letflow/plugs/api_pipeline.ex:248`, on main) |
 
+The three routes are ONE screen (owner order of 14 Dec 2026, the rule 2a of the design system): the list of the cards is
+the ListDetail of the platform, the card and the create form are its detail pane. The route names what the pane holds:
+`admin/hr/employees` shows the list alone, `admin/hr/employees/new` opens the create form in the pane,
+`admin/hr/employees/:id` opens the card of that id in the pane, so a link and a reload keep the record open. All three
+routes render one element (`web/src/modules/hr/hrRoutes.tsx`), so the screen stays mounted when the address changes: the
+search of the list survives a click on a row, and a close does not open the first card again. The create needs the
+personnel number of the employee (`code`): the server refuses a create without it
+(`Letflow.Modules.Org.People.prepare_create_employee/3`), and the unit is required as well.
+
 Detail and new routes go into `docs/design-system/navigation-exceptions.md` in the web task (only list routes are in the nav).
+The two routes of the employee cards are there: they open a pane of the list screen, not a screen of their own.
 Answers: a caller without `HrAccess` gets 403 on the list routes and 404 on a card id, the same 404 as an unknown id (INV-5).
 
 The approval setting of the module (D-262, controls.md section 3) needs nothing in H1: the existing per-module approval route

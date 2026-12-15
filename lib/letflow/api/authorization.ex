@@ -1663,6 +1663,19 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
 
+  # T-4436 (H3 B3): the hiring process and the "probation passed" mark.
+  def endpoint_policy_key("GET", "/modules/hr/hirings"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/hirings"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/hirings/:id"), do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/complete"),
+    do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/not-needed"),
+    do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
+
   # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
   def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess
@@ -2220,7 +2233,7 @@ defmodule Letflow.Api.Authorization do
   here: only `:HrAccess` (the Chief HR Officer list, `Letflow.Api.HrOfficers`).
   """
   @spec user_grantable() :: [atom()]
-  def user_grantable, do: [:HrAccess]
+  def user_grantable, do: [:HrAccess, :HrOrdersSignRead]
 
   # A per-user grant counts for a tenant-scope permission only, never on the platform tenant's
   # platform-scope keys, and only for an atom of `user_grantable/0` (fail closed on a bad value).
@@ -2264,6 +2277,10 @@ defmodule Letflow.Api.Authorization do
   # administrator grants it explicitly (overlay, `grantable/0`).
   defp core_role_allows?(:PLATFORM_ADMIN, :HrAccess), do: false
 
+  # H7-2 (D2): the director's read of HR orders is a module permission held through a per-user
+  # list only; no administrator's catch-all carries it.
+  defp core_role_allows?(:PLATFORM_ADMIN, :HrOrdersSignRead), do: false
+
   # Roles stage 0 S0-3, ruling 2 (docs/design/roles-stage0-security-rulings.md): the two admin-only
   # switches stay refused to a platform-tenant PLATFORM_ADMIN without TENANT_ADMIN.
   defp core_role_allows?(:PLATFORM_ADMIN, :TenantSecurityManage), do: false
@@ -2290,6 +2307,7 @@ defmodule Letflow.Api.Authorization do
 
   # T-4373 (P-1, D-276): no HR access by default; only an explicit grant (overlay) adds it.
   defp core_role_allows?(:TENANT_ADMIN, :HrAccess), do: false
+  defp core_role_allows?(:TENANT_ADMIN, :HrOrdersSignRead), do: false
 
   # REQ-447 (design req447-tenant-admin-role.md section 3.1): TENANT_ADMIN holds
   # exactly the tenant-scope permissions (except the explicit false clause above). permission_scope/1 classifies every

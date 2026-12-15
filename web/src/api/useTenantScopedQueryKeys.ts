@@ -128,6 +128,17 @@ export function useTenantScopedQueryKeys() {
     hr: {
       all: () => queryKeys.hr.all(tenantId),
       officers: () => queryKeys.hr.officers(tenantId),
+      /** HR slice H1 (row W2): the employee cards, the card of one employee and the org options. */
+      employees: (filter: string) => queryKeys.hr.employees(tenantId, filter),
+      /** Every list of the employee cards, whatever its filter: a create or a change invalidates them all. */
+      employeesAll: () => queryKeys.hr.employeesAll(tenantId),
+      employee: (id: string) => queryKeys.hr.employee(tenantId, id),
+      employeeHistory: (id: string) => queryKeys.hr.employeeHistory(tenantId, id),
+      orgUnits: () => queryKeys.hr.orgUnits(tenantId),
+      orgPositions: () => queryKeys.hr.orgPositions(tenantId),
+      /** HR slice H2 (row W1): the order register (the filters are part of the key) and one order. */
+      orders: (filters?: Record<string, string>) => queryKeys.hr.orders(tenantId, filters),
+      order: (id: string) => queryKeys.hr.order(tenantId, id),
       /** HR slice H6 (row H6-4): the month sheet and its history. */
       timesheet: (year: number, month: number) => queryKeys.hr.timesheet(tenantId, year, month),
       timesheetHistory: (year: number, month: number) => queryKeys.hr.timesheetHistory(tenantId, year, month),

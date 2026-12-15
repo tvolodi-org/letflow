@@ -63,6 +63,24 @@ defmodule Letflow.Modules.Hr.Router do
   `print_not_available`, `card_read_only` (a dismissed card is read-only:
   `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
+  T-4443 (H7-2) adds the director's read, all `:HrOrdersSignRead` (the per-user list
+  `hr_order_signers`, or an officer; not the tenant administrator): `GET /orders-for-signature`
+  (approved and printed orders, oldest first), `GET /orders-for-signature/:id` (the printed
+  fields only) and `POST /orders-for-signature/:id/print` (the printed form; the state is NOT
+  changed; one print log line). Every refusal answers the plain 404 (INV-5).
+
+  T-4436 (H3 B3) adds the hiring process (`Letflow.Modules.Hr.HiringProcess`) and the probation
+  mark, all `:HrAccess`:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /hirings` | 200 `{"items": [...], "truncated": bool}` |
+  | `POST /hirings` | 201 a new hiring, step 1 open; 409 `definition_not_active` |
+  | `GET /hirings/:id` | 200 the hiring; 404 for any id that is not a hiring of this tenant |
+  | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
+  | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
+  | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
+
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
   and not installed. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
@@ -77,10 +95,12 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.HiringProcess
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Orders
+  alias Letflow.Modules.Hr.SignatureOrders
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.Signers
 
@@ -280,8 +300,12 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_post "/orders/:id/approve", :HrAccess, scope: :tenant_wide do
     case Orders.approve(prefix(conn), id, opts(conn)) do
-      {:ok, order} -> Response.ok(conn, order)
-      {:error, reason} -> order_error(conn, reason)
+      {:ok, order} ->
+        hiring_step_done(conn, order)
+        Response.ok(conn, order)
+
+      {:error, reason} ->
+        order_error(conn, reason)
     end
   end
 
@@ -361,7 +385,104 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4443 (H7-2): the director's read of the orders waiting for signature (`:HrOrdersSignRead`,
+  # held through the per-user list `hr_order_signers` or by an officer). Every refusal, the missing
+  # permission at the edge included, is the plain 404 of a record that does not exist (INV-5).
+  authz_get "/orders-for-signature", :HrOrdersSignRead, scope: :tenant_wide do
+    {:ok, %{items: items, truncated: truncated}} = SignatureOrders.list(prefix(conn))
+    Response.ok(conn, %{"items" => items, "truncated" => truncated})
+  end
+
+  authz_get "/orders-for-signature/:id", :HrOrdersSignRead, scope: :tenant_wide do
+    case SignatureOrders.get(prefix(conn), id) do
+      {:ok, order} -> Response.ok(conn, order)
+      {:error, :not_found} -> Response.not_found(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  # The director's print: the same template as `POST /orders/:id/print`, but the state of the order
+  # is NOT changed; the print log line is written once the form has been built.
+  authz_post "/orders-for-signature/:id/print", :HrOrdersSignRead, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         :ok <-
+           SignatureOrders.log_print(
+             prefix(conn),
+             order,
+             conn.assigns.auth_context.user_id,
+             conn.assigns[:trace_id]
+           ) do
+      send_form(conn, bin, format, file_stem(data))
+    else
+      {:error, :not_found} -> Response.not_found(conn)
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
+  # T-4436 (H3 B3): the hiring process and the probation mark.
+  authz_get "/hirings", :HrAccess, scope: :tenant_wide do
+    {:ok, %{items: items, truncated: truncated}} = HiringProcess.list(prefix(conn))
+    Response.ok(conn, %{"items" => items, "truncated" => truncated})
+  end
+
+  authz_post "/hirings", :HrAccess, scope: :tenant_wide do
+    case HiringProcess.start(prefix(conn), conn.assigns.auth_context.user_id) do
+      {:ok, hiring} -> Response.created(conn, hiring)
+      {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
+  authz_get "/hirings/:id", :HrAccess, scope: :tenant_wide do
+    case HiringProcess.get(prefix(conn), id) do
+      {:ok, hiring} -> Response.ok(conn, hiring)
+      {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
+  authz_post "/hirings/:id/steps/:step/complete", :HrAccess, scope: :tenant_wide do
+    finish_step(conn, &HiringProcess.complete/5)
+  end
+
+  authz_post "/hirings/:id/steps/:step/not-needed", :HrAccess, scope: :tenant_wide do
+    finish_step(conn, &HiringProcess.not_needed/5)
+  end
+
+  authz_post "/employees/:id/probation-passed", :HrAccess, scope: :tenant_wide do
+    case Cards.mark_probation_passed(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, card} -> Response.ok(conn, card)
+      {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
+
+  defp finish_step(conn, fun) do
+    %{"id" => id, "step" => step} = conn.params
+
+    case fun.(prefix(conn), id, step, params(conn), conn.assigns.auth_context.user_id) do
+      {:ok, hiring} -> Response.ok(conn, hiring)
+      {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
+  defp hiring_error(conn, :not_found), do: Response.not_found(conn)
+
+  defp hiring_error(conn, :definition_not_active),
+    do: Response.send_problem(conn, Letflow.Api.Error.conflict("definition_not_active"))
+
+  defp hiring_error(conn, {:field_invalid, _key}),
+    do: Response.unprocessable(conn, "field_invalid")
+
+  defp hiring_error(conn, reason)
+       when reason in ~w(step_not_current step_evidence_missing step_required already_hiring not_working no_probation already_passed)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
+
+  defp hiring_error(conn, _server_fault), do: Response.internal_error(conn)
 
   defp with_month(conn, fun, ok_status) do
     with {y, ""} <- Integer.parse(String.slice(conn.params["year"] || "", 0, 6)),
@@ -396,6 +517,12 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp timesheet_error(conn, _server_fault), do: Response.internal_error(conn)
 
+  # The approval of a hiring order completes step 3 of the hiring of its card (design section 3).
+  defp hiring_step_done(conn, %{"kind" => "hiring", "employees" => [card_id]}),
+    do: HiringProcess.order_approved(prefix(conn), card_id, conn.assigns.auth_context.user_id)
+
+  defp hiring_step_done(_conn, _order), do: :ok
+
   defp params(conn), do: if(is_map(conn.body_params), do: conn.body_params, else: %{})
 
   defp opts(conn), do: %{actor_id: conn.assigns.auth_context.user_id}
@@ -415,6 +542,12 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :order_not_cancellable),
     do: Response.unprocessable(conn, "order_not_cancellable")
+
+  defp order_error(conn, :contract_not_approved),
+    do: Response.unprocessable(conn, "contract_not_approved")
+
+  defp order_error(conn, :already_working),
+    do: Response.unprocessable(conn, "already_working")
 
   defp order_error(conn, :order_not_approved),
     do: Response.unprocessable(conn, "order_not_approved")

@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
   alias Letflow.Entities.Definition.Shape
 
   @hr_dir Path.join([File.cwd!(), "priv", "modules", "hr"])
-  @types ~w(hr_employee_card hr_company_signer hr_order hr_order_reg_ls hr_order_reg_k hr_order_reg_p hr_time_record hr_timesheet_month hr_hiring_application hr_contract hr_contract_register)
+  @types ~w(hr_employee_card hr_company_signer hr_order hr_order_reg_ls hr_order_reg_k hr_order_reg_p hr_time_record hr_timesheet_month hr_hiring_application hr_contract hr_contract_register hr_assignment)
 
   defp pack, do: @hr_dir |> Path.join("pack.json") |> File.read!() |> Jason.decode!()
 
@@ -84,7 +84,7 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
     end
   end
 
-  test "P-01: the pack holds exactly the nine entity definitions, in the source set, and nothing else" do
+  test "P-01: the pack holds the twelve entity definitions and the hiring process, nothing else" do
     document = pack()
 
     assert document["pack_id"] == "letflow-hr"
@@ -92,7 +92,12 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
     assert document["entity_definitions"] |> Enum.map(& &1["name"]) |> Enum.sort() ==
              Enum.sort(@types)
 
-    assert document["definitions"] == []
+    assert [%{"process_key" => "hr_hiring", "graph" => %{"nodes" => nodes}}] =
+             document["definitions"]
+
+    assert Enum.map(nodes, & &1["id"]) ==
+             ["start"] ++ Letflow.Modules.Hr.HiringProcess.steps() ++ ["end"]
+
     assert document["variable_schemas"] == []
     assert document["service_catalog_entries"] == []
     assert document["manifest"] == %{"required_roles" => []}

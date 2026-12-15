@@ -158,12 +158,13 @@ defmodule Letflow.Api.TasksReadAllTest do
               :ApprovalRoutesManage,
               :LedgerSettingsManage,
               :HrAccess,
+              :HrOrdersSignRead,
               :TimeCodesManage
             ] do
       assert Authorization.role_allows?(:PLATFORM_ADMIN, p), inspect(p)
     end
 
-    for p <- Authorization.permissions() -- [:TasksWorkInScope, :HrAccess] do
+    for p <- Authorization.permissions() -- [:TasksWorkInScope, :HrAccess, :HrOrdersSignRead] do
       assert Authorization.role_allows?(:TENANT_ADMIN, p) ==
                (Authorization.permission_scope(p) == :tenant),
              inspect(p)

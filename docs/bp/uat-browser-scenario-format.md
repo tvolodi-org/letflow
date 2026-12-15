@@ -4,7 +4,12 @@ Owner, PM 8 Dec 2026: "UAT is the UAT runner, a robot, testing like an end user 
 This page is the format a business analyst writes WITHOUT CODE. It is a specification: the driver that plays it
 is built (T-4348; section 7 lists what is left). Process row: BP-PLATFORM-48 in docs/bp/platform.json.
 
-Read at origin/main (c5b0e0c38), 13 Dec 2026 (every pointer was opened):
+Read at origin/main (0e2bf7b44), 14 Dec 2026 (every pointer was opened and re-read in the tree the branch
+carries; the pointer of `done.other` was re-pointed by the trunk in 653aa0340 and the pointers of the form
+were re-pointed again here, after the trunk moved `TaskDetail.tsx`). T-4482 added the verb `expect_row_order`
+(section 2 and section 5d); T-4485 added the verb `expect_value_shape` (section 2) and the `data-secret` rule
+of section 3, and re-pointed the pointers of the form, of the texts and of the menu that the moves of the
+trunk had left behind (the trunk re-pointed the same lines in 653aa0340):
 - the API scenario format: test/uat/processes/BP-PLATFORM-01-register-tenant.json (fields `id`, `bp_entry`, `title`,
   `description`, `tenant`, `inputs`, `dry_run`, `outputs`, `steps`, `cleanup`, `defaults`, `platform_residue`,
   `residue_check`; a step has `id`, `actor`, `says`, `do`, `expect`, `save`, and optionally `requires`, `skip_if`,
@@ -15,11 +20,13 @@ Read at origin/main (c5b0e0c38), 13 Dec 2026 (every pointer was opened):
   the platform administrator's saved state, one verdict line, no retry);
 - the two specs: web/tests/e2e/pilot-register-tenant-start-qa.e2e.spec.ts and
   web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts (T-4272);
-- the form: web/src/pages/tasks/TaskDetail.tsx (label of a field line 347 and its trailing " *" for a required field,
-  test id `form-field-<name>` lines 340 and 352, button test id `task-complete-button` line 270,
-  success toast `toast.success(m.done[kind])` line 210),
-  web/src/pages/tasks/tenantDataHints.ts and the texts in web/src/pages/tasks/taskMessages.ts (en line 137, ru 214,
-  kk 291), the field titles in lib/letflow/platform_processes/definition_v4.ex:47-53;
+- the form: web/src/pages/tasks/TaskDetail.tsx (the label of a field with its trailing " *" for a required field
+  line 345, the test id `form-field-<name>` lines 338 and 350, the button test id `task-complete-button` line 268,
+  the success toast `toast.success(m.done[kind])` line 210),
+  web/src/pages/tasks/tenantDataHints.ts and the texts in web/src/pages/tasks/taskMessages.ts (the button the robot
+  clicks `complete`: en 135, ru 212, kk 289; the success text `done.other`: en 137, ru 214, kk 291; the generic
+  failure `errGeneric`: en 163, ru 240, kk 317; the action labels `actions`: en 136, ru 213, kk 290), the field
+  titles in lib/letflow/platform_processes/definition_v4.ex:47-53;
 - the menu: web/src/components/layout/AppShell.tsx:97 (`Tenants`), the entry label `Register tenant` of
   definition_v4.ex (`@entry`, en; ru and kk are in the same block);
 - the verbs of this page: web/tests/e2e/uat-browser/format.ts (`VERBS`, the list the guard test reads) and
@@ -53,7 +60,9 @@ language), `"viewport": "1440x900"`.
 | `expect_not_text` | `{"expect_not_text": "The action failed"}` | a sentence the user must NOT see |
 | `expect_visible` | `{"expect_visible": "Tenants"}` | a text (heading, label, button) is on the screen |
 | `expect_row` | `{"expect_row": "${slug}"}` | a list or table row contains this text |
+| `expect_row_order` | `{"expect_row_order": ["${first}", "${second}"]}` | the rows that hold these texts stand in this order among themselves (the rows between them may be any); see 5d |
 | `expect_readable_refusal` | `{"expect_readable_refusal": "Hostname"}` | under the field with this label a plain sentence appears; it is never the generic "The action failed" and is longer than a few words |
+| `expect_value_shape` | `{"expect_value_shape": {"id": "tenant-first-admin-password", "pattern": "^\\S{8,}$"}}` | a value of the right shape is shown in the element with that test id: the robot reads the value, checks the shape and forgets it — the value itself never reaches a line, a note or a picture (T-4485) |
 | `screenshot` | `{"screenshot": "after-fill"}` | an extra named picture (see 4) |
 | `save` | `{"save": {"slug_seen": "row:${slug}"}}` | keeps a text the user saw in a variable for a later step (`row:<text>` = the text of that row; `text:<label>` = the text next to a label) |
 | `record_text` | `{"record_text": "the sign-in page"}` | keeps the WORDS of the page the user is looking at as TEXT of the run (see 4b): the host of the address bar and the visible text (the headings, the field labels, the button texts). The value of a password field is not text and never in it; every secret the run knows is masked out of it |
@@ -63,24 +72,33 @@ catalogue. The verb never fails and never waits: it records what is on the scree
 the fields of the page are filled and BEFORE the button of the page is pressed (the page changes after the press).
 
 Note on `select`: today the registration form draws Tenant type and Invitation language as plain text boxes, even
-though the definition lists their allowed values (TaskDetail.tsx:345-364 renders every non-boolean, non-number field
+though the definition lists their allowed values (TaskDetail.tsx:349-360 renders every non-boolean, non-number field
 as a text input; the lists `test|production` and `ru|kk|en` are in definition_v4.ex:52-53). So a scenario of today
 uses `fill` for them; `select` is for a screen that has a real drop-down. This is also a finding for the form owner.
+
+Note on `expect_value_shape` (T-4485): it names the element by its TEST ID, because a secret has no visible text of its
+own to look for; the step says why in `says`. The value is read, checked against the pattern and forgotten: it is
+never in a `save`, never in a line of the log and never in a note. The element that holds it carries `data-secret` in
+the screen (the convention of `web/src/lib/problemReport/screenShot.ts`), so every picture of the run masks it, and the
+run masks every value it sees marked that way in its lines and its notes. A value of another shape fails the step with a
+line that names the SHAPE and not the value.
 
 ## 3. Rules
 
 1. FIND BY WHAT THE USER SEES. A field is found by its visible label, a button or link by its visible text, in the
-   language the scenario names. A required field shows a trailing " *" (TaskDetail.tsx:347); the robot ignores it.
+   language the scenario names. A required field shows a trailing " *" (TaskDetail.tsx:345); the robot ignores it.
    A button of the page may carry a COUNT BADGE after its label ("All Tasks 50" -- the count is a badge inside the
    button, TaskInboxPage.tsx:155); the user calls the button by its label, so the robot tolerates the badge. The
    EXACT text always wins (the menu entry "My Tasks" is never the filter button "My Tasks 35"), and a menu entry
    carries no badge.
    A test id is allowed only when the text is not unique on the screen, and the step says why in `says`.
-2. WAIT FOR SOMETHING A USER SEES. Every wait is for a text, a row or a heading. No fixed sleeps. The bound of a
-   wait is `wait_s` on the step (default 30).
+2. WAIT FOR SOMETHING A USER SEES. Every wait is for a text, a row, a heading or the order of the rows. No fixed
+   sleeps. The bound of a wait is `wait_s` on the step (default 30).
 3. NO SECRETS IN THE PICTURES. Password inputs and inputs marked as secret are masked in every picture, as the
    problem-report picture does (web/src/lib/problemReport/screenShot.ts). A value of a password or token is never in
-   `save`, the failure line or the report.
+   `save`, the failure line or the report. A screen that shows a secret as TEXT (the one-time password of a first
+   administrator, T-4485) marks the element with `data-secret`, so the picture masks it, and the run masks the value
+   in its lines and its notes as well.
 4. NAMES ARE CHECKED AGAINST THE CATALOGUE. A label or text written in a scenario must exist in the screen's
    message catalogue in that language (web/src; the task screen: taskMessages.ts). The check step greps it.
 5. API steps stay for setup and cleanup. A UI step never calls the API to "make it pass".
@@ -158,6 +176,10 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - `expect.status` says which status the answer must carry. `expect.json` says what the answer must HOLD: a map of a
   path of the answer to the value at it. A path names a list item by its KEY, never by its position
   (`$.installed_modules[?module_id=org].module_id`), so a list that grows cannot move a read.
+- The `save` of an API step is a path of the same kind, and the reader of a `save` is the same reader
+  (`readPath` over `jsonPath`): it names a list item by its KEY the same way
+  (`$.items[?node_name=uat-sr13-node-a1].id`). A path that COUNTS a list item (`$.items.0.id`) names nothing: the
+  step fails with "no such field" instead of reading a row by its place (T-4482).
 - A path that the answer does not carry FAILS the step, and the one failure line names what is missing:
   `step U9 | verb do GET /api/v1/me/modules | expected org, locations, catalog_items, stock | saw missing: locations,
   catalog_items, stock`. The values of the paths that are there are not shown, only what is missing.
@@ -166,17 +188,40 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   the rules of this page.
 - The example: the four default modules of a fresh tenant, read after its first administrator signed in. The route
   lists the ACTIVE modules of the tenant only, so a module that is NOT ACTIVE for this tenant is absent and the step
-  is red. The example tenant is registered from the OPERATOR route, which installs no default modules at all (it
-  carries no lifecycle row, so the platform step `tenant.install_default_modules` is a no-op), so the example's step
-  waits (`blocked_by`) for the change that makes a registered tenant get its default modules; when that lands the
-  marker comes off and the step reads the four by their id.
+  is red. The example tenant is registered from the OPERATOR route, which since T-4525 installs the default modules
+  too (the registration writes the operator row, the marker of the install, so the platform step
+  `tenant.install_default_modules` installs the four for it): the example's step is played and it reads the four by
+  their id.
+
+### 5d. The order of the rows (T-4482, scenario BP-TENANT-ADMIN-32-task-list-filter-and-sort.json)
+
+- The verbs of section 2 could name a row (`expect_row`) but not its PLACE, so a scenario could not say that a sort really
+  moved the rows. `expect_row_order` names the rows whose order the run knows: the rows that hold these texts stand in
+  this order among themselves. The rows between them may be any, so a scenario names only the rows whose relative order
+  it can state (the order of a completed task against an open one) and leaves the rest out.
+- The argument is a LIST of at least two non-empty texts (`{"expect_row_order": ["${first}", "${second}"]}`); the
+  validator refuses anything else, so a scenario that names one row or a text that is not a string never reaches the
+  browser.
+- The texts are the DATA of the rows (the name of the task or of the process of the run), not labels of the screen, so
+  they are not checked against the message catalogue.
+- The verb WAITS for the order. The list of the screen RELOADS after the click that changed the order (the server owns
+  the order), so the rows of the screen are the rows of the data a moment later: the driver reads the rows again until
+  they stand in that order, or the bound of the step (`wait_s`) is over. It never sleeps.
+- The failure line names the two rows and the order that was expected:
+  `step U28 | verb expect_row_order | expected "uat-sr13-node-a1" above "uat-sr13-node-b1" | saw "uat-sr13-node-b1" is above "uat-sr13-node-a1"`.
+- The reader is the driver (web/tests/e2e/uat-browser/driver.ts, the case `expect_row_order`): it reads the rows of the
+  table of the screen (`tbody tr`), finds the row that holds each text and compares the places of the rows.
+- The direction of a sort is a separate thing and is read from the screen itself: the button of a sorted column carries
+  the direction in its name (`Created: ascending`), so a scenario clicks that name to turn the order and to prove that
+  the screen is in that direction.
 
 ## 6. Files and how the leg gets them
 
 - Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). Name: `<BP-ID>-<name>.json`, one process row
   per file, the same `bp_entry` rule as the API files.
 - DONE (T-4279): the leg takes a scenario file or a blank-separated list of them (`UAT_BROWSER_SCENARIO_FILE`,
-  uat_browser.sh:101-107), runs the generic driver spec on each one (one run per file, its own log directory, its own
+  uat_browser.sh:101-107 (the variable in the header) and 202-207 (the code that reads it)), runs the generic driver
+  spec on each one (one run per file, its own log directory, its own
   verdict line `<scenario>/<file stem>`, its own p1 task on a red), and keeps the per-step pictures in the run
   directory. Without that variable the leg takes ONE named Playwright spec (`UAT_BROWSER_SPEC`, uat_browser.sh:190),
   as before. It stays QA only and never retries.

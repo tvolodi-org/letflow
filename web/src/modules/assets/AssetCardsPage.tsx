@@ -16,10 +16,12 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Field } from '@/components/ui/Field'
+import { ModuleNotInstalledBanner } from '@/components/ui/ModuleNotInstalledBanner'
 import { FilterBar } from '@/components/ui/FilterBar'
 import { DetailTabs, ListDetail, useListSelection } from '@/components/ui/listDetail'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import type { EntityRecord } from '@/types/api'
 import { assetsApi } from './assets.api'
@@ -40,7 +42,7 @@ import { AssetCardForm, unitName, type Cmd } from './AssetCardForm'
 import { AssetsIntlProvider } from './AssetsIntlProvider'
 import { AssetsShell, useAssetRows, useCardById, useCardsFacts, useErrorText, useOrgUnitRows } from './AssetsShell'
 import { AssetsHelpLink } from '@/modules/assets/help/AssetsHelpLink'
-import { ASSET_KINDS, isActive, textOf } from './assetsModel'
+import { ASSET_KINDS, isActive, reasonOf, textOf } from './assetsModel'
 import { MAX_LINES } from './documents/documentForm'
 import { useAssetsWrite, type AssetsWriteResult } from './useAssetsWrite'
 
@@ -95,9 +97,13 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
   // the deep link of "Back to card" (`?card=`): a card outside the first page is read by id
   const byId = useCardById(selectedId, !cards.some((c) => c.record_id === selectedId) && picked?.record_id !== selectedId)
   const selected =
-    cards.find((c) => c.record_id === selectedId) ??
-    (picked?.record_id === selectedId ? picked : null) ??
-    (byId.data?.record_id === selectedId ? byId.data : null)
+    useKeptRecord(
+      cards.find((c) => c.record_id === selectedId) ??
+        (picked?.record_id === selectedId ? picked : null) ??
+        (byId.data?.record_id === selectedId ? byId.data : null),
+      selectedId,
+      write.isPending || reasonOf(write.error).status === 404,
+    ) ?? null
   const panelOpen = creating || selected !== null
   const dialogOpen = retiring !== null || photoDialog || leaving !== null
   const unitLabel = (id: string) => {
@@ -151,9 +157,6 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
       toast.success(t(creating ? 'assets.toast.created' : 'assets.toast.updated'))
       // T-1946: create selects the new card, edit keeps the same card selected
       sel.saved(creating ? { kind: 'create', id: write.lastId() } : { kind: 'edit' })
-    } else if (result === 'notFound') {
-      // the card is gone: close the panel but keep the error banner that says so
-      sel.close()
     }
   }
 
@@ -392,9 +395,13 @@ function AssetCardsInner({ initialSelectedId: given, initialCreating, initialCar
       }
     >
       {write.error && !dialogOpen ? (
-        <Banner tone="danger">
-          <span id="assets-error">{errorText(write.error)}</span>
-        </Banner>
+        creating && reasonOf(write.error).status === 404 ? (
+          <ModuleNotInstalledBanner module="assets" />
+        ) : (
+          <Banner tone="danger">
+            <span id="assets-error">{errorText(write.error)}</span>
+          </Banner>
+        )
       ) : null}
       {cards.length === 0 && !panelOpen && !filtersActive && !showRetired ? (
         <EmptyState

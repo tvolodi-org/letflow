@@ -6,7 +6,7 @@ export type NumberSequencesUiLocale = (typeof NUMBER_SEQUENCES_UI_LOCALES)[numbe
 type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
-  'numberSequences.eyebrow': ['Tenant administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
+  'numberSequences.eyebrow': ['Company administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
   'numberSequences.title': ['Number sequences', 'Нумерация документов', 'Құжаттарды нөмірлеу'],
   'numberSequences.lede': [
     'Set the number format of a document type: prefix, digits and whether the count restarts every year. A definition cannot be changed afterwards.',

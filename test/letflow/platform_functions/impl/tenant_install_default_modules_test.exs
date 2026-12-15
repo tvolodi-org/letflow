@@ -111,11 +111,42 @@ defmodule Letflow.PlatformFunctions.Impl.TenantInstallDefaultModulesTest do
              state_of(tenant.tenant_id)
   end
 
-  test "I2b no lifecycle row (operator routes): nothing is installed", %{tenant: tenant} do
+  test "I2b a tenant with no lifecycle row at all (a legacy tenant): nothing is installed",
+       %{tenant: tenant} do
     put_provisioner(default_modules_install: fake_installer())
 
     assert {:ok, %{}} = run(tenant.tenant_id)
     assert Process.get(:t2590_installed) == nil
+  end
+
+  # T-4525: a tenant the OPERATOR registered (routes 1 and 2) carries the operator row, whose
+  # `default_modules_state` is `pending` -- so the step installs the default modules for it, like
+  # for a tenant the provisioner made. The row is written by `tenant.record_lifecycle`.
+  test "I2d the operator row (pending) installs the default modules like the provisioner's", %{
+    tenant: tenant
+  } do
+    put_provisioner(default_modules_install: fake_installer())
+
+    operator_row =
+      Repo.insert!(
+        struct(Lifecycle, %{
+          tenant_id: tenant.tenant_id,
+          lifecycle: "active",
+          tier: "operator",
+          language: "en",
+          default_modules_state: "pending"
+        })
+      )
+
+    on_exit(fn ->
+      Repo.delete_all(from(l in Lifecycle, where: l.tenant_id == ^tenant.tenant_id))
+    end)
+
+    assert {:ok, %{}} = run(tenant.tenant_id)
+    assert Process.get(:t2590_installed) == %{"org" => 1}
+
+    assert %Lifecycle{default_modules_state: "done", default_modules_failure: nil} =
+             Repo.get!(Lifecycle, operator_row.tenant_id)
   end
 
   test "I2c a row that is done or not_applicable installs nothing", %{tenant: tenant} do

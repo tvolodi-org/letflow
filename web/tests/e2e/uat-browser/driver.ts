@@ -25,6 +25,7 @@ import {
   type Scenario,
   type Step,
   type UiElement,
+  type ValueShape,
   type Verb,
 } from './format'
 
@@ -135,6 +136,29 @@ export async function visibleText(page: Page, secrets: Iterable<string>, timeout
   return redact(`${host}\n${text}`.trim(), secrets)
 }
 
+/**
+ * The values of the elements the product marks as secret (`data-secret`), read from the screen.
+ *
+ * T-4485: the one-time password of the first administrator is shown in such an element, so every
+ * picture of the run masks it (the MASK above) and the run masks it in every line and every note.
+ * The run learns the value from the screen, never from the scenario: nothing writes it down.
+ */
+export async function secretValues(page: Page): Promise<string[]> {
+  try {
+    const marked = page.locator('[data-secret]')
+    const count = await marked.count()
+    const out: string[] = []
+    for (let i = 0; i < count; i++) {
+      const text = (await marked.nth(i).innerText({ timeout: 500 }).catch(() => '')).trim()
+      if (text) out.push(text)
+    }
+    return out
+  } catch {
+    // A page without the marker (a fake one in a test): nothing to learn.
+    return []
+  }
+}
+
 /** What the run keeps beside the pictures: the text of a page or of a mail (T-4372). */
 interface RunContext {
   /** Every secret known so far: the values a variable whose name says so holds, and the actors' passwords. */
@@ -170,6 +194,9 @@ async function refusalUnder(page: Page, label: string): Promise<string> {
 /** Plays ONE verb. `wait` is the bound of a wait in ms; the bound is a timeout of an assertion, never a sleep. */
 async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars: Record<string, string>, shot: (n: string) => Promise<void>, ctx: RunContext): Promise<void> {
   const fail = async (expected: string): Promise<never> => {
+    // T-4485: a secret that is on the screen when the step fails is learned first, so the failure
+    // line masks it like every other secret of the run.
+    for (const s of await secretValues(page)) ctx.secrets.add(s)
     throw new StepFailure(verb, expected, await whatWasSeen(page))
   }
   const run = async (expected: string, act: () => Promise<unknown>): Promise<void> => {
@@ -227,6 +254,60 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
     case 'expect_row':
       await run(`a row with "${String(arg)}"`, () => expect(rowOf(page, String(arg))).toBeVisible({ timeout: wait }))
       return
+    case 'expect_row_order': {
+      // The order of the rows of a list (T-4482): the rows that hold these texts appear in this
+      // order among themselves. The rows between them may be any, so a scenario can name the rows
+      // whose relative order it knows (the order of two tasks whose statuses differ) and leave the
+      // rest out.
+      //
+      // The list RELOADS after the click that changed the order (the server owns the order), so the
+      // rows of the screen are the ones of the data a moment later: the verb reads them again until
+      // they stand in that order, or the bound of the step is over. It never sleeps.
+      const texts = (arg as unknown[]).map(String)
+      const readRows = async (): Promise<string[]> => {
+        const rows = page.locator('tbody tr')
+        const count = await rows.count()
+        const rowsText: string[] = []
+        for (let i = 0; i < count; i++) {
+          rowsText.push((await rows.nth(i).innerText({ timeout: wait })).replace(/\s+/g, ' '))
+        }
+        return rowsText
+      }
+      // The place of every text among the rows, -1 when no row holds it.
+      const places = (rowsText: string[]): number[] =>
+        texts.map((text) => rowsText.findIndex((row) => row.includes(text)))
+      const inOrder = (rowsText: string[]): boolean => {
+        const at = places(rowsText)
+        return at.every((place, i) => place >= 0 && (i === 0 || place > at[i - 1]))
+      }
+      await run(`the rows in the order ${texts.join(' | ')}`, async () => {
+        try {
+          await expect.poll(async () => inOrder(await readRows()), { timeout: wait }).toBe(true)
+        } catch {
+          // The wait is over: read the rows one last time and name what is wrong with them.
+          const rowsText = await readRows()
+          const at = places(rowsText)
+          if (rowsText.length < texts.length) {
+            throw new StepFailure(verb, `${texts.length} rows in the order ${texts.join(' | ')}`, `${rowsText.length} rows in the list`)
+          }
+          const missing = texts.filter((_text, i) => at[i] < 0)
+          if (missing.length > 0) {
+            throw new StepFailure(verb, `a row with "${missing[0]}"`, 'no row of the list holds it')
+          }
+          for (let i = 1; i < at.length; i++) {
+            if (at[i] <= at[i - 1]) {
+              throw new StepFailure(
+                verb,
+                `"${texts[i - 1]}" above "${texts[i]}"`,
+                `"${texts[i]}" is above "${texts[i - 1]}"`,
+              )
+            }
+          }
+          throw new StepFailure(verb, `the rows in the order ${texts.join(' | ')}`, `${rowsText.length} rows in the list`)
+        }
+      })
+      return
+    }
     case 'expect_readable_refusal': {
       const label = String(arg)
       let seen = ''
@@ -239,6 +320,25 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       }
       return
     }
+    case 'expect_value_shape': {
+      // T-4485: a value of the right shape is shown (the one-time password of the first
+      // administrator). The value is read, checked and forgotten: it is learned as a secret BEFORE
+      // the shape is checked, so even a value of another shape never reaches a line, and it never
+      // reaches a note (the words of the screen are masked with it) nor a picture (the element
+      // carries data-secret, the MASK above).
+      const { id, pattern } = arg as ValueShape
+      await run(`a value of the shape ${pattern}`, async () => {
+        const el = page.getByTestId(id)
+        await el.waitFor({ state: 'visible', timeout: wait })
+        const value = (await el.innerText({ timeout: wait })).trim()
+        if (value) ctx.secrets.add(value)
+        if (!value) throw new StepFailure(verb, `a value of the shape ${pattern}`, 'no value is shown')
+        if (!new RegExp(pattern).test(value)) {
+          throw new StepFailure(verb, `a value of the shape ${pattern}`, 'a value of another shape is shown')
+        }
+      })
+      return
+    }
     case 'screenshot':
       await shot(String(arg))
       return
@@ -246,6 +346,9 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       // T-4372: the words of the screen, kept as text beside the pictures.
       const name = String(arg)
       await run(`the text of the page (${name})`, async () => {
+        // T-4485: a secret that is on the screen is learned first, so the words of the screen are
+        // kept without it.
+        for (const s of await secretValues(page)) ctx.secrets.add(s)
         await ctx.record(`${name}\n${await visibleText(page, ctx.secrets)}`)
       })
       return
@@ -459,6 +562,29 @@ export async function playScenario(
   if (first) throw new Error(redact(first, secrets))
 }
 
+/** One case of the driver spec: the title of the test and the scenario file it plays. */
+export interface DriverCase {
+  title: string
+  /** The scenario file of the case ('' for the case that says the variable is missing). */
+  file: string
+}
+
+/**
+ * The cases the driver spec plays.
+ *
+ * T-4485: a spec file that collects NO test is a playwright error ("No tests found", exit 1) -
+ * and the driver is named by the specs of the product that play a scenario file (the change lane
+ * plays them for every change that touches the driver), so the list always holds at least one
+ * case: the scenarios of the run, or the one that says which variable is missing. The case that
+ * misses its variable is skipped by the describe around it, so it plays nothing.
+ */
+export function driverCases(files: string[]): DriverCase[] {
+  if (files.length === 0) {
+    return [{ title: 'no scenario file is named (UAT_BROWSER_SCENARIO_FILE is not set)', file: '' }]
+  }
+  return files.map((file) => ({ title: `scenario ${file}`, file }))
+}
+
 export function registerDriver(): void {
   const files = scenarioFiles(process.env.UAT_BROWSER_SCENARIO_FILE)
   const state = process.env.QA_STORAGE_STATE
@@ -468,9 +594,11 @@ export function registerDriver(): void {
     test.skip(!state, 'QA_STORAGE_STATE is not set')
     test.use({ storageState: state, baseURL: base })
     test.describe.configure({ timeout: 600_000 })
-    for (const file of files) {
-      test(`scenario ${file}`, async ({ page, browser, request }, info) => {
-        const s = loadScenario(file)
+    for (const c of driverCases(files)) {
+      test(c.title, async ({ page, browser, request }, info) => {
+        // The case that names no scenario file plays nothing: the describe above skips it.
+        if (!c.file) return
+        const s = loadScenario(c.file)
         const [w, h] = s.viewport.split('x').map(Number)
         await page.setViewportSize({ width: w, height: h })
         await page.addInitScript((l) => window.localStorage.setItem('lf-locale', l), s.language)
