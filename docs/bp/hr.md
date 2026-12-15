@@ -434,7 +434,7 @@ The Chief HR Officer reads the contract and assignment registers filtered by dat
 
 ## BP-HR-35 -- Print the hiring documents, filled or empty
 
-The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print today -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). PLANNED: the labour contract and the personal sheet (B7). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). BUILT (B7, T-4438): the two forms of the card that the order and the application do not carry -- the labour contract (hr_contract) and the personal sheet (hr_pers_sheet) -- print through the two card print routes, with their ru/kk wording and their KZ default layouts. PLANNED: the print buttons of the screens (B10). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -443,8 +443,8 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `print buttons of the five forms`, call `GET /api/v1/modules/hr/employees/:id/print`, `GET /api/v1/modules/hr/employees/print-empty`, `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, `planned (the contract and the personal sheet, B7)`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
-   Result: partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `print buttons of the five forms`, call `GET /api/v1/modules/hr/employees/:id/print`, `GET /api/v1/modules/hr/employees/print-empty`, `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
+   Result: built (B6, B7): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are planned (B10)
 
 **Refusals.**
 

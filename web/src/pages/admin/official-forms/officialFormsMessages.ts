@@ -77,6 +77,13 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_hire.name': ['Order on employment', 'Приказ о приеме на работу', 'Жұмысқа қабылдау туралы бұйрық'],
   'officialForms.form.hr_tax_ded.code': ['HR-TAX-DED', 'HR-TAX-DED', 'HR-TAX-DED'],
   'officialForms.form.hr_tax_ded.name': ['Application for tax deductions', 'Заявление о налоговых вычетах', 'Салық шегерімі туралы өтініш'],
+  // The two hiring forms of T-4438: the labour contract and the personal sheet. Their kk wording
+  // of the FORMS is a machine draft (`priv/print_forms/messages.json`), so the screen shows the
+  // same short code in every language and the name of the printed title.
+  'officialForms.form.hr_contract.code': ['HR-CONTRACT', 'HR-CONTRACT', 'HR-CONTRACT'],
+  'officialForms.form.hr_contract.name': ['Labour contract', 'Трудовой договор', 'Еңбек шарттасы'],
+  'officialForms.form.hr_pers_sheet.code': ['HR-PERS-SHEET', 'HR-PERS-SHEET', 'HR-PERS-SHEET'],
+  'officialForms.form.hr_pers_sheet.name': ['Personal sheet', 'Личный лист работника', 'Жұмысшының жеке парағы'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
