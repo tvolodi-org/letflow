@@ -231,7 +231,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
   end
 
   # The kind of the contract in the wording of the template (the tenant's own copy carries it).
-  defp kind_word(%{"kind" => "fixed_term"}, lang), do: word_of("hr_contract.kind_fixed_term", lang)
+  defp kind_word(%{"kind" => "fixed_term"}, lang),
+    do: word_of("hr_contract.kind_fixed_term", lang)
 
   defp kind_word(%{"kind" => "open_ended"}, lang),
     do: word_of("hr_contract.kind_open_ended", lang)
