@@ -5,11 +5,17 @@
  *  the Chief HR Officer, the order register and the hirings.
  *
  *  SPA paths: admin/hr/officers (the Chief HR Officer list of the tenant administrator), admin/hr/employees (the
- *  employee cards), admin/hr/orders (the order register) and admin/hr/hirings (the hirings list). Nav labels are
- *  English literals (ModuleNavItem.label is a plain string); the screens themselves are en/ru/kk. The permission
- *  of an entry is the atom the server guards its routes with (`Letflow.Modules.Hr.Router`): `HrOfficersManage` for
- *  the officer list, `HrAccess` for the employees, the orders and the hirings. `depends_on` is empty on purpose:
- *  the SPA module imports no other module's code (the backend manifest of the module depends on org). */
+ *  employee cards), admin/hr/orders (the order register) and admin/hr/hirings (the hirings list). The label of
+ *  an entry is the English fallback (ModuleNavItem.label is a plain string); the shell shows the translated
+ *  label of the path (web/src/components/layout/navMessages.ts holds en/ru/kk for every path of this module);
+ *  the screens themselves are en/ru/kk. The permission of an entry is the atom the server guards the routes
+ *  with (`Letflow.Modules.Hr.Router`): `HrOfficersManage` for the officer list, `HrAccess` for the employees,
+ *  the orders and the hirings. `depends_on` is empty on purpose: the SPA module imports no other module's code
+ *  (the backend manifest of the module depends on org).
+ *
+ *  The Company signer (build row W3, BP-HR-04) has NO entry of the menu and no route of its own (owner rule
+ *  of 15 Dec 2026): it is a setting of the company, so it is the tab `Signers` of the legal-entity record of
+ *  the org module (`web/src/modules/hr/recordPanels.tsx`). */
 import type { ModuleDefinition } from '@/modules/types'
 import { HR_ACCESS, HR_OFFICERS_MANAGE } from './hrPermissions'
 import { hrRouteObjects } from './hrRoutes'

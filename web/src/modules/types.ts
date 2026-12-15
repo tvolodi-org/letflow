@@ -1,4 +1,6 @@
+import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router-dom'
+import type { UiLocale } from '@/i18n/uiLocaleStore'
 
 export interface InstalledModule {
   module_id: string
@@ -41,4 +43,25 @@ export interface ModuleDefinition {
   /** T-1874: the Reports page groups saved reports by module; saved views carry no module field, so the module
    *  claims every entity type whose name starts with `entityTypePrefix` (the backend prefixes a module's types). */
   reportGroup?: { entityTypePrefix: string; labels: Record<'en' | 'ru' | 'kk', string> }
+}
+
+/** A panel that one module contributes to the record of another module (T-4411, the owner rule of
+ *  15 Dec 2026: the Company signer is a SETTING of the legal company, so its dated table is a tab of
+ *  the legal-entity record and not a screen of its own).
+ *
+ *  `registry.ts` holds the list of them: it is the only file that imports module code (0039 D3), so
+ *  the host module (org) reads the registry and never the panel of the contributing module (hr). */
+export interface RecordPanelContribution {
+  /** The module that contributes the panel: the tab shows only when that module is installed. */
+  moduleId: string
+  /** The type of the host record (`org_legal_entity`). */
+  hostType: string
+  /** The id of the tab in the strip of the host screen. */
+  tabId: string
+  /** The permission the caller must hold: the tab shows only to a holder. */
+  permission: string
+  /** The word of the tab, per language: the contributing module owns it (its own catalogue). */
+  label: (locale: UiLocale) => string
+  /** The panel itself. It brings its own message catalogue with it. */
+  panel: ComponentType<{ recordId: string }>
 }
