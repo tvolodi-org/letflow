@@ -105,6 +105,9 @@ describe('H6-6 the three order forms of the working time', () => {
     expect(await screen.findByLabelText('Date of the work')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Date of the work'), { target: { value: '2026-12-05' } })
     fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '8' } })
+    fireEvent.click(screen.getByTestId('hr-order-add-date'))
+    fireEvent.change(screen.getByLabelText('Next date of the work'), { target: { value: '2026-12-06' } })
+    fireEvent.change(screen.getByLabelText('Hours of the next date'), { target: { value: '4' } })
     fireEvent.click(screen.getByLabelText('The consent of the employee is obtained'))
     fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'UAT: the order of the head' } })
     fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
@@ -117,7 +120,11 @@ describe('H6-6 the three order forms of the working time', () => {
       kind: 'weekend_work',
       basis: 'UAT: the order of the head',
       employees: ['c-1'],
-      body: { dates: [{ date: '2026-12-05', hours: '8' }], consent: true, pay_note: '' },
+      body: {
+        dates: [{ date: '2026-12-05', hours: '8' }, { date: '2026-12-06', hours: '4' }],
+        consent: true,
+        pay_note: '',
+      },
     })
   })
 
@@ -174,6 +181,108 @@ describe('H6-6 the three order forms of the working time', () => {
     })
   })
 
+  it('starts another kind empty: the basis and the employees of the last draft are not carried over', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await startDraft('weekend_work')
+    fireEvent.change(await screen.findByLabelText('Basis'), { target: { value: 'UAT: the order of the head' } })
+    fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
+    fireEvent.click(screen.getByTestId('hr-order-add-line'))
+    await startDraft('overtime')
+    expect(
+      await screen.findByLabelText('The consent of the employee (the basis of the order)'),
+    ).toHaveValue('')
+    expect(screen.getAllByLabelText('Employee card id')).toHaveLength(1)
+    expect(screen.getByLabelText('Employee card id')).toHaveValue('')
+  })
+
+  it('starts the same kind again empty: the destination of the last draft is not carried over', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await startDraft('business_trip')
+    fireEvent.change(await screen.findByLabelText('Destination'), { target: { value: 'Astana' } })
+    await startDraft('business_trip')
+    await waitFor(() => expect(screen.getByLabelText('Destination')).toHaveValue(''))
+  })
+
+  it('starts a new draft empty while a saved order is open', async () => {
+    const saved = {
+      record_id: 'o-7',
+      kind: 'overtime',
+      series: 'k',
+      state: 'draft',
+      order_date: '2026-12-05',
+      basis: 'UAT: the consent of the employee',
+      body: { date: '2026-12-05', hours: '2.50' },
+      employees: ['c-1'],
+    }
+    fakeServer([saved], saved)
+    renderPage('/admin/hr/orders/o-7')
+    await waitFor(() =>
+      expect(screen.getByLabelText('The consent of the employee (the basis of the order)')).toHaveValue(saved.basis),
+    )
+    await startDraft('overtime')
+    await waitFor(() =>
+      expect(screen.getByLabelText('The consent of the employee (the basis of the order)')).toHaveValue(''),
+    )
+    expect(screen.getByLabelText('Employee card id')).toHaveValue('')
+    expect(screen.getByLabelText('Hours')).toHaveValue('')
+  })
+
+  it('edits a saved time draft and sends the whole body of its kind back', async () => {
+    const saved = {
+      record_id: 'o-7',
+      kind: 'business_trip',
+      series: 'p',
+      state: 'draft',
+      order_date: '2026-12-05',
+      basis: 'UAT: the order of the head',
+      body: {
+        destination: 'Astana',
+        purpose: 'Talks',
+        from: '2026-12-07',
+        to: '2026-12-10',
+        daily_rate: '12000',
+        expense_lines: 'Train',
+      },
+      employees: ['c-1'],
+    }
+    fakeServer([saved], saved)
+    renderPage('/admin/hr/orders/o-7')
+    await waitFor(() => expect(screen.getByLabelText('Destination')).toHaveValue('Astana'))
+    fireEvent.change(screen.getByLabelText('Purpose'), { target: { value: 'Audit' } })
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    const [path, body] = clientMock.patch.mock.calls[0]
+    expect(path).toBe(`${LIST}/o-7`)
+    expect(body.employees).toEqual(['c-1'])
+    expect(body.body).toEqual({ ...saved.body, purpose: 'Audit' })
+  })
+
+  it.each(['weekend_work', 'overtime', 'business_trip'])(
+    'enables the print of an approved %s order and offers its cancelling order',
+    async (kind) => {
+      const approved = {
+        record_id: 'o-8',
+        kind,
+        series: kind === 'business_trip' ? 'p' : 'k',
+        state: 'approved',
+        order_date: '2026-12-05',
+        basis: 'UAT: the order of the head',
+        body: {},
+        employees: ['c-1'],
+      }
+      fakeServer([approved], approved)
+      renderPage('/admin/hr/orders/o-8')
+      expect(await screen.findByTestId('hr-order-print')).toBeEnabled()
+      fireEvent.click(screen.getByTestId('hr-order-cancel'))
+      fireEvent.click(await screen.findByTestId('hr-order-cancel-save'))
+      await waitFor(() =>
+        expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/o-8/cancel`, { reason: '', basis: '' }),
+      )
+    },
+  )
+
   it('deletes the draft of a kind of the working time', async () => {
     const draft = {
       record_id: 'o-7',
@@ -198,7 +307,7 @@ describe('H6-6 the three order forms of the working time', () => {
       ['date_is_working_day', 'That day is a working day: this order is for a day off or a holiday.'],
       ['hours_invalid', 'The hours must be more than zero and at most 24, with a dot and at most two decimals.'],
       ['consent_required', 'Write the consent of the employee: it is the basis of the order.'],
-      ['period_invalid', 'The end of the trip must not be before its start.'],
+      ['period_invalid', 'The end of the trip must not be before its start, and a trip lasts at most 366 days.'],
       ['destination_required', 'Write the destination of the trip.'],
     ]
     for (const [detail, text] of refusals) {

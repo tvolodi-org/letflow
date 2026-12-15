@@ -77,6 +77,9 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const [picked, setPicked] = useState<string | null>(orderId ?? null)
   /** True while the officer writes a new draft in the detail pane. */
   const [creating, setCreating] = useState(newOrder ?? false)
+  /** Counts the drafts the officer starts: it is part of the key of the draft form, so "New order" always
+   *  mounts an empty form and no value of the last draft or of the open order is carried over. */
+  const [draftSeq, setDraftSeq] = useState(0)
 
   // The route names the order that is open: a new route opens the draft, the route of an order opens it.
   useEffect(() => {
@@ -117,13 +120,18 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const startNew = (kind: string): void => {
     setPicked(null)
     setCreating(true)
+    setDraftSeq((n) => n + 1)
     navigate(`/admin/hr/orders/new?kind=${encodeURIComponent(kind)}`)
   }
 
   const detail = creating ? (
-    <HrOrderPage kind={draftKind} prefillEmployee={draftEmployee} />
+    <HrOrderPage
+      key={`new:${draftSeq}:${draftKind ?? ''}:${draftEmployee ?? ''}`}
+      kind={draftKind}
+      prefillEmployee={draftEmployee}
+    />
   ) : picked != null ? (
-    <HrOrderPage orderId={picked} />
+    <HrOrderPage key={`order:${picked}`} orderId={picked} />
   ) : null
 
   return (

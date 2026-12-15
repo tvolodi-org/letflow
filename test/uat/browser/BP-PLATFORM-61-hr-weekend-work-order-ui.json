@@ -5,7 +5,7 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H6, row H6-6 (design docs/bp/hr/h6-timesheet.md 4.2 and 6): the Chief HR Officer of the company makes an order for the work on a day off or a holiday - the day off with the hours of it, the consent of the employee and the order of the payment. The draft is saved, executed and approved (the order takes the number of its series К) and printed (PDF, Russian). An order that names a WORKING day is refused with a readable sentence, and an order without a day is refused too. The employee is an invented card of the company (D-261): its id is an input of the run. The two dates are inputs of the run too: the working calendar of the country decides which day is a day off, so this file names no date of its own, and the Russian screen writes a date as the day first (ДД-ММ-ГГГГ). The block of the days holds a row per date; the driver looks a field up by its label and takes the first row of the block, so the run fills one day off and adds a second row to prove that the block grows. The order of the run takes effect, so it is not deleted: the cleanup cancels it with a cancelling order (H2). The first nightly verdict of this file goes to the PM.",
+  "description": "HR slice H6, row H6-6 (design docs/bp/hr/h6-timesheet.md 4.2 and 6): the Chief HR Officer of the company makes an order for the work on a day off or a holiday - the day off with the hours of it, the consent of the employee and the order of the payment. The draft is saved, executed and approved (the order takes the number of its series К) and printed (PDF, Russian). An order that names a WORKING day is refused with a readable sentence, and an order without a day is refused too. The employee is an invented card of the company (D-261): its id is an input of the run. The dates (two days off and one working day) are inputs of the run too: the working calendar of the country decides which day is a day off, so this file names no date of its own, and the Russian screen writes a date as the day first (ДД-ММ-ГГГГ). The block of the days holds a row per date: the run fills the first day off, adds a row and fills the second one (the fields of a further row carry their own labels), so the saved order has two dates. The order of the run takes effect, so it is not deleted: the cleanup cancels it with a cancelling order (H2) and approves that order, so the cancellation takes effect. The first nightly verdict of this file goes to the PM.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -13,6 +13,7 @@
     "hr_officer_password",
     "employee_card_id",
     "day_off_date",
+    "second_day_off_date",
     "working_date"
   ],
   "defaults": {
@@ -77,6 +78,12 @@
         },
         { "check": "Согласие работника получено" },
         { "click": { "id": "hr-order-add-date" } },
+        {
+          "fill": {
+            "Следующая дата работы": "${second_day_off_date}",
+            "Часы в следующую дату": "4"
+          }
+        },
         { "screenshot": "weekend-work-filled" }
       ]
     },
@@ -176,7 +183,15 @@
         "path": "/api/v1/modules/hr/orders/${run_order_id}/cancel",
         "body": { "reason": "UAT: отмена приказа прогона", "basis": "UAT: приказ об отмене" }
       },
-      "expect": { "status": 201 }
+      "expect": { "status": 201 },
+      "save": { "cancel_order_id": "$.record_id" }
+    },
+    {
+      "id": "c3",
+      "actor": "hr_officer",
+      "says": "The cancellation takes effect only when its order is approved: approve it, so the run leaves no live order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${cancel_order_id}/approve", "body": {} },
+      "expect": { "status": 200 }
     }
   ]
 }

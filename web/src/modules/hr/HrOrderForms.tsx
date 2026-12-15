@@ -169,13 +169,13 @@ function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
       {dates.map((day, index) => (
         <FormRow key={index}>
           <DateField
-            label={t('hr.order.field.workDate')}
+            label={t(index === 0 ? 'hr.order.field.workDate' : 'hr.order.field.nextWorkDate')}
             value={day.date}
             onChange={(value: string) =>
               setDates(dates.map((d, i) => (i === index ? { ...d, date: value } : d)))
             }
           />
-          <Field label={t('hr.order.field.workHours')} width="s">
+          <Field label={t(index === 0 ? 'hr.order.field.workHours' : 'hr.order.field.nextWorkHours')} width="s">
             <input
               name={`hr-order-date-${index}`}
               value={day.hours}
