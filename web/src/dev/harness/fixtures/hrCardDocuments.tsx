@@ -115,15 +115,19 @@ const page = (element: ReactElement): ReactElement => (
   </AuthContext.Provider>
 )
 
-/** The menu "New document" open: the shot tool cannot press the button, so the fixture opens the menu
- *  itself, one click after the screen has rendered. */
+/** The menu "New document" open: the shot tool cannot press the button, so the fixture presses it
+ *  itself. The button appears only when the server has answered with the kinds of the company, so
+ *  the poll repeats until the trigger is there (the pattern of `ClickButton` in assetsDocuments). */
 function OpenNewDocumentMenu(): null {
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const timer = window.setInterval(() => {
       const trigger = document.querySelector('[data-testid="hr-employee-documents-new"]')
-      if (trigger instanceof HTMLElement) trigger.click()
-    }, 250)
-    return () => window.clearTimeout(timer)
+      if (trigger instanceof HTMLElement) {
+        trigger.click()
+        window.clearInterval(timer)
+      }
+    }, 100)
+    return () => window.clearInterval(timer)
   }, [])
   return null
 }
