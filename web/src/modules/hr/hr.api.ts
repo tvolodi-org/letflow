@@ -5,8 +5,21 @@
  *  draft. No call sends a tenant identifier: the server reads the tenant from the session, so the data of
  *  one company can never reach another (INV-10). */
 import { client } from '@/api/client'
+import type { StatusTone } from '@/components/ui/StatusPill'
 
 const BASE = '/api/v1/modules/hr'
+
+/** The tone of the pill of an order state (HR slice H2, design 5.1): the word carries the meaning, the
+ *  colour only supports it. The screens of the orders and the Documents tab of the employee card share it,
+ *  so the state of an order looks the same wherever it is shown. */
+export const HR_ORDER_TONES: Record<string, StatusTone> = {
+  draft: 'neutral',
+  executed: 'info',
+  approved: 'success',
+  printed: 'current',
+  closed: 'neutral',
+  cancelled: 'danger',
+}
 
 /** The stored Chief HR Officer list: the user ids of the tenant that hold the HR permission. */
 export interface HrOfficerList {
