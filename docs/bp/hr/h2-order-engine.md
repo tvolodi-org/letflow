@@ -116,7 +116,7 @@ controls.md section 3) and three series across many kinds (Л/С serves both hir
 - approving the order CREATES its register row in the same transaction: the number is allocated by the existing records step,
   the register line and the number appear together, and a failed approval rolls both back (no gap from a failed approve);
 - cancelling calls `NumberSequences.cancel_number("hr_order_reg_<series>", register_row_id, actor_id, prefix)`
-  (`lib/letflow/number_sequences.ex:479`), which returns the number if it is the last of its (series, period) or logs a gap,
+  (`lib/letflow/number_sequences.ex:500`), which returns the number if it is the last of its (series, period) or logs a gap,
   and refuses a second cancel (`:already_cancelled`). Its log is read by `list_gap_log/2` (`:580`).
 The three definitions are created by the module install (one write each, `create_definition/2`, `:109`) with the defaults above.
 **Prefix:** the definition needs a prefix (1 to 8 letters or digits, `:95`); B1 uses `HR`. The SYSTEM label of a number is then

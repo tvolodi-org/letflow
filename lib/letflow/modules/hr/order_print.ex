@@ -115,9 +115,11 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   the series (the tab of the screen), one line per order.
 
   A line carries the printed number of the order ("03-К": the plain counter value of its register
-  row, padded, and the letters of the series), the date of the order, the kind and the short names
-  of the employees -- never an IIN and never a document number (`docs/bp/hr/controls.md` section 5,
-  "Printed registers"). A draft has no number yet, so its line carries none.
+  row, padded, and the letters of the series), the date of the order, the kind, the short names of
+  the employees and the state -- never an IIN and never a document number
+  (`docs/bp/hr/controls.md` section 5, "Printed registers"; the columns of the register:
+  `docs/bp/hr/entities.md` section 1.5, "Numbering and registers"). A draft has no number yet, so
+  its line carries none.
 
   The header carries the letters of the series and the year of the filter (blank when the filter
   names no year). `{:ok, form, data}`; the form is the KZ default template `hr_order_register`, the
@@ -143,7 +145,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
               "number" => line_number(definition, numbers, Map.get(order, "register_row_id")),
               "date" => date(Map.get(order, "order_date")),
               "kind" => kind_text(Map.get(order, "kind"), lang),
-              "employees" => employees_text(order, names)
+              "employees" => employees_text(order, names),
+              "state" => state_text(Map.get(order, "state"), lang)
             }
           end)
 
@@ -221,13 +224,21 @@ defmodule Letflow.Modules.Hr.OrderPrint do
 
   # The wording of the kind: the message catalog of the print forms holds it (the wording the
   # screens use). A kind the catalog does not name prints its key.
-  defp kind_text(kind, lang) do
+  defp kind_text(kind, lang), do: catalog_text("hr_order_register.kind.", kind, lang)
+
+  # The wording of the state: the same catalog, the same wording as the screen shows
+  # ("Черновик", "Утверждён", ...). A state the catalog does not name prints its key.
+  defp state_text(state, lang), do: catalog_text("hr_order_register.state.", state, lang)
+
+  # One value of the print catalog: the wording of the screen for that value, in the language of
+  # the print. A value the catalog does not name prints its own key.
+  defp catalog_text(prefix, value, lang) do
     catalog = FormPrint.catalog()
-    key = "hr_order_register.kind." <> to_string(kind)
+    key = prefix <> to_string(value)
 
     case catalog[key] do
       %{"ru" => ru, "kk" => kk} -> if lang == "kk", do: kk, else: ru
-      _ -> to_string(kind)
+      _ -> to_string(value)
     end
   end
 

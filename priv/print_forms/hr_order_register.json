@@ -12,7 +12,8 @@
        {"key": "number", "label": "hr_order_register.c2", "width": 22},
        {"key": "date", "label": "hr_order_register.c3", "width": 18},
        {"key": "kind", "label": "hr_order_register.c4", "width": 28},
-       {"key": "employees", "label": "hr_order_register.c5", "width": 24}
+       {"key": "employees", "label": "hr_order_register.c5", "width": 24},
+       {"key": "state", "label": "hr_order_register.c6", "width": 18}
      ]}
   ]
 }

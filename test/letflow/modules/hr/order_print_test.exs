@@ -4,11 +4,12 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
   series, one line per order (the number, the date, the kind and the employees).
 
   Tests: P-1 the register of the series prints the approved orders with their number, the date,
-  the kind and the short names of the employees; P-2 the register holds no IIN and no document
-  number; P-3 a draft has no number, so its line carries none; P-4 the filters of the screen (the
-  series, the state, the year) decide the rows; P-5 the refusals (a bad series, a bad state, a
-  bad year, a bad format, a bad language) write nothing; P-6 a caller without `:HrAccess` is
-  refused (403) and another tenant never sees the orders of this tenant (INV-1, INV-10).
+  the kind, the short names of the employees and their state; P-2 the register holds no IIN and no
+  document number; P-3 a draft has no number, so its line carries none; P-4 the filters of the
+  screen (the series, the state, the year) decide the rows; P-5 the refusals (a bad series, a bad
+  state, a bad year, a bad format, a bad language) write nothing; P-6 a caller without
+  `:HrAccess` is refused (403) and another tenant never sees the orders of this tenant (INV-1,
+  INV-10).
 
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only
   (D-261).
@@ -243,10 +244,11 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
     # series (not the system label "HR-2026-01-К")
     assert text =~ "01-К"
     refute text =~ "HR-2026"
-    # the date of the order, the kind and the short name of the employee
+    # the date of the order, the kind, the short name of the employee and the state
     assert text =~ "10.03.2026"
     assert text =~ "Премирование"
     assert text =~ "Testov"
+    assert text =~ "Утверждён"
   end
 
   test "P-2: the register holds no IIN and no document number", ctx do
@@ -268,10 +270,11 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
     _draft = create!(a, o, [c1])["record_id"]
 
     text = conn_text(register(a, o, %{"series" => "k", "format" => "docx"}))
-    # the line of the draft is in the register: the date, the kind and the employee
+    # the line of the draft is in the register: the date, the kind, the employee and the state
     assert text =~ "10.03.2026"
     assert text =~ "Премирование"
     assert text =~ "Testov"
+    assert text =~ "Черновик"
     # and it carries no number
     refute text =~ "01-К"
   end
