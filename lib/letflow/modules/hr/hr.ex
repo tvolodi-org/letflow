@@ -24,7 +24,7 @@ defmodule Letflow.Modules.Hr do
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
   (T-4373).
 
-  ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.6.0
+  ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.8.0
 
   The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
   `:HrAccess` is granted to a ROLE through the tenant overlay (`Letflow.Api.TenantGrants`,
@@ -36,7 +36,7 @@ defmodule Letflow.Modules.Hr do
   the second per-user list (`hr_order_signers`) is gone with it, and `:HrOrdersSignRead` (the one
   atom the module still declares) is granted to a role like every other permission.
 
-  The module version moves to 0.6.0 because the permission atom leaves the platform: the two
+  The module version moves to 0.8.0 because the permission atom leaves the platform: the two
   administrator catch-alls lose `:HrOfficersManage`, and the narrowing is declared in
   `widens_grants` (GH #2586 / decision 0055 D7) -- a declaration is inert unless the module
   version moves.
@@ -137,7 +137,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.7.0",
+    version: "0.8.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
