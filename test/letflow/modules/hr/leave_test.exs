@@ -408,6 +408,26 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     path = "/leave-applications/#{app["record_id"]}"
     refused(hr_call(a, :post, path <> "/approve", o), "calendar_missing")
     assert body_of(hr_call(a, :get, path, o))["state"] == "draft"
+
+    # the order of an application "not needed" is refused at its approval too, with no number
+    skipped =
+      hr_call(a, :post, "/leave-applications", o, %{
+        "employee_id" => emp,
+        "application_date" => "2026-04-10",
+        "not_needed_reason" => "handed in on paper"
+      })
+
+    order =
+      order!(a, o, emp, body_of(skipped)["record_id"], %{
+        "leave_type" => "annual_leave",
+        "date_from" => "2026-12-28",
+        "date_to" => "2027-01-05"
+      })
+
+    refused(approve(a, o, order), "calendar_missing")
+    after_refusal = body_of(hr_call(a, :get, "/orders/#{order["record_id"]}", o))
+    assert after_refusal["state"] == "draft"
+    refute after_refusal["number"]
   end
 
   test "L-7 INV-5 / INV-10: another tenant and a non-officer reach nothing", %{
