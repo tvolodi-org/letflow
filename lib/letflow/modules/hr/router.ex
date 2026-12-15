@@ -102,6 +102,17 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /leave-applications/:id/approve` | 200 the approved application with its count |
   | `DELETE /leave-applications/:id` | 204 the draft is deleted; 422 `application_not_draft` |
 
+  T-4458 (H5-3) adds the leave balance register of a card (`Letflow.Modules.Hr.LeaveMovements`),
+  all `:HrAccess`:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /employees/:id/leave-balance` | 200 `{"employee_card_id", "balance", "movements"}`; 404 for any id that is not a card of this tenant |
+  | `POST /employees/:id/leave-balance/corrections` (body `days`, `reason`) | 201 the new movement; 422 `reason_required`, `reason_too_long`, `days_invalid`, `field_not_allowed` |
+
+  The balance of the read is the STORED balance (the sum of the movements of the register): the
+  earned days (the computed accrual) are added by the balance read of T-4593.
+
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
   and not installed. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
@@ -119,6 +130,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.CardPrint
   alias Letflow.Modules.Hr.HiringProcess
   alias Letflow.Modules.Hr.Leave
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.OrderPrint
@@ -251,6 +263,26 @@ defmodule Letflow.Modules.Hr.Router do
 
       :error ->
         Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
+    end
+  end
+
+  # T-4458 (H5-3): the leave balance register of a card: the stored balance (the sum of the
+  # movements) and the movements themselves. The earned days (the computed accrual) are not part
+  # of it: the balance read that adds them is T-4593.
+  authz_get "/employees/:id/leave-balance", :HrAccess, scope: :tenant_wide do
+    case LeaveMovements.read(prefix(conn), conn.params["id"]) do
+      {:ok, balance} -> Response.ok(conn, balance)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-4458 (H5-3): a correction of the balance (R7): a reason and a signed number of days that is
+  # neither zero nor more than two decimals. A correction is never changed: a second one is a
+  # second movement of the register.
+  authz_post "/employees/:id/leave-balance/corrections", :HrAccess, scope: :tenant_wide do
+    case LeaveMovements.correct(prefix(conn), conn.params["id"], params(conn), opts(conn)) do
+      {:ok, movement} -> Response.created(conn, movement)
+      {:error, reason} -> order_error(conn, reason)
     end
   end
 
@@ -657,6 +689,11 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, reason)
        when reason in ~w(employee_not_working leave_dates_invalid leave_before_start leave_days_zero leave_overlap application_not_done application_not_draft)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
+
+  # T-4458 (H5-3): the refusals of a balance correction (R7).
+  defp order_error(conn, reason)
+       when reason in ~w(reason_required reason_too_long days_invalid)a,
        do: Response.unprocessable(conn, Atom.to_string(reason))
 
   defp order_error(conn, {:calendar_missing, year}),

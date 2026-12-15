@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 19 process(es): 1 implemented, 11 partial, 7 planned. Executed by: 18 direct, 1 definition.
+The area `hr` has 20 process(es): 1 implemented, 12 partial, 7 planned. Executed by: 19 direct, 1 definition.
 
 ## The processes of the area
 
@@ -27,6 +27,7 @@ The area `hr` has 19 process(es): 1 implemented, 11 partial, 7 planned. Executed
 | BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user in the hr_officers list), TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-HR-51 | Grant a leave: application and leave order | The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row i... | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
+| BP-HR-52 | Keep the leave balance register and correct it | The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the... | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user in the hr_officers list) | implemented | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
@@ -155,7 +156,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 ## BP-HR-21 -- Make, approve and print a personnel order
 
-The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -164,7 +165,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `register: New order`, `order form`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /api/v1/modules/hr/orders/:id/approve`, `POST /api/v1/modules/hr/orders/:id/print`, `POST /api/v1/modules/hr/orders/:id/close`, `GET /api/v1/modules/hr/orders/print-empty`, function `kind registry validation`, `NumberSequences.allocate/6 through the records step`, `kind post/3`, `active_for_print/3`, `signer_on/3`
-   Result: built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk
+   Result: built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk
 
 **Refusals.**
 
@@ -192,7 +193,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `order screen: Cancel by order`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
-   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk
+   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk
 
 **Refusals.**
 
@@ -463,7 +464,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 ## BP-HR-51 -- Grant a leave: application and leave order
 
-The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. PLANNED: balance movements (H5-3), print (H5-4), screens (H5-6). Until H5-4 a leave order has no print form, so it is not listed or readable among the director's orders for signature (BP-HR-72).
+The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order. PLANNED: print (H5-4), screens (H5-6). Until H5-4 a leave order has no print form, so it is not listed or readable among the director's orders for signature (BP-HR-72).
 
 **Actors and their permissions.**
 
@@ -492,6 +493,34 @@ The Chief HR Officer records the leave application of a working employee and iss
 
 - implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276)
 - UAT: browser outline: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked until built.
+- security: no
+
+## BP-HR-52 -- Keep the leave balance register and correct it
+
+The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT (T-4458): the register of the movements (taken, returned, correction), the plain read of the stored balance (the sum of the movements) and the correction route with R7. NOT BUILT: the computed accrual per working month and the balance recalculation read (T-4593) and the screens (H5-6). The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (a user in the hr_officers list)` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `the balance movements list and the correction form (planned, H5-6)`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the register of the movements (taken, returned, compensation, correction)`, `the plain read of the stored balance`, `the correction with refusal R7`
+   Result: the stored balance and its movements; a correction movement stored
+
+**Refusals.**
+
+- R7 no reason, zero days, or more than two decimals
+- a caller without HrAccess is refused at the request edge; an id that is not a card of this tenant is the same 404 as an unknown one (INV-5, INV-10); nothing changes
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
+- UAT: browser outline: the steps of test/uat/browser/BP-PLATFORM-57-leave-holidays-setting-ui.json (step 4, written by task H5-7). Not walked until built.
 - security: no
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card
@@ -582,5 +611,5 @@ This area has no orphan file (`docs/bp/orphans-hr.md` does not exist).
 
 ## Gaps of the area
 
-- 19 process(es) have no runner scenario: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-51, BP-HR-71, BP-HR-72, BP-HR-73
-- 18 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-51, BP-HR-72, BP-HR-73
+- 20 process(es) have no runner scenario: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73
+- 19 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73
