@@ -36,7 +36,8 @@ defmodule Letflow.Routers.Modules do
 
   ## Deploy-skew gate (decision 0055 D5, T-1548)
 
-  `resolve/2` asks `Installs.gate_state/2` (ONE query, replacing `installed?/2`) and, for an installed
+  `gate/3` asks `Installs.gate_row/2` (ONE query, replacing `installed?/2`; the row's settings are
+  kept in `conn.private` for the role overlay, T-4613) and, for an installed
   module with a router, `Installs.version_verdict/2`: a stored data version below the manifest's
   `min_data_version` answers 503 `module_upgrade_required`; above the build's `:version` answers 503
   `module_version_ahead`. Both are sent before the module's own permission check, with fixed text (no
@@ -110,7 +111,16 @@ defmodule Letflow.Routers.Modules do
       {:ok, scoped_opts} ->
         conn = Plug.Conn.assign(conn, :scoped_opts, scoped_opts)
 
-        case resolve(module_id, scoped_opts) do
+        {gate_state, settings} = Installs.gate_row(module_id, scoped_opts)
+
+        conn =
+          Plug.Conn.put_private(
+            conn,
+            :letflow_module_settings,
+            {Keyword.fetch!(scoped_opts, :prefix), module_id, settings}
+          )
+
+        case resolve(module_id, gate_state) do
           {:ok, _entry_module, router} -> Plug.forward(conn, rest, router, router.init([]))
           :reject -> Response.not_found(conn)
           {:refuse, :too_old} -> Response.module_data_version_too_old(conn)
@@ -135,13 +145,14 @@ defmodule Letflow.Routers.Modules do
   # collapse into a single undifferentiated :reject -- the caller cannot
   # observe which sub-check failed, preserving AC3's byte-identical 404
   # body.
-  @spec resolve(module_id :: String.t(), scoped_opts :: keyword()) ::
+  @spec resolve(
+          module_id :: String.t(),
+          gate_state :: :not_installed | {:installed, String.t() | nil}
+        ) ::
           {:ok, entry_module :: module(), router :: module()}
           | :reject
           | {:refuse, :too_old | :ahead}
-  defp resolve(module_id, scoped_opts) do
-    gate_state = Installs.gate_state(module_id, scoped_opts)
-
+  defp resolve(module_id, gate_state) do
     case Catalog.fetch(module_id) do
       {:ok, entry_module} ->
         has_router? = function_exported?(entry_module, :router, 0)
