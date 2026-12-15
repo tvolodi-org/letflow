@@ -234,7 +234,11 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   defp days(v) when is_float(v), do: days(Float.to_string(v))
 
   defp days(v) when is_binary(v) and byte_size(v) <= 8 do
-    with {d, ""} <- Decimal.parse(v),
+    # A NaN and the infinities are not days. A NaN has no order and `Decimal.compare/2` raises
+    # on it, so the parse is bound to a FINITE coefficient here: a body that carries one is
+    # refused with the typed error, never a 500 (INV-8; the same idiom as the decimal cursor,
+    # lib/letflow/entities/query/cursor.ex).
+    with {%Decimal{coef: coef} = d, ""} when is_integer(coef) <- Decimal.parse(v),
          true <- Decimal.compare(d, 0) != :eq,
          true <- Decimal.scale(d) <= 2,
          true <- Decimal.compare(Decimal.abs(d), Decimal.new(@days_max)) != :gt do

@@ -4597,7 +4597,7 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/identity/tenant_settings.ex:40",
-          "lib/letflow/modules/hr/leave_movements.ex:69"
+          "lib/letflow/modules/hr/leave_movements.ex:74"
         ],
         "result": "a correction movement stored, the balance changed by its days, a change-log line"
       }

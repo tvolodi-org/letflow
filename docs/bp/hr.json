@@ -1110,7 +1110,7 @@
       "lib/letflow/modules/hr/leave.ex:51",
       "lib/letflow/modules/hr/leave.ex:128",
       "lib/letflow/modules/hr/leave.ex:148",
-      "lib/letflow/modules/hr/leave_movements.ex:95"
+      "lib/letflow/modules/hr/leave_movements.ex:100"
     ]
   },
   {
@@ -1143,8 +1143,8 @@
           "POST /api/v1/modules/hr/employees/:id/leave-balance/corrections"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/leave_movements.ex:44",
-          "lib/letflow/modules/hr/leave_movements.ex:69",
+          "lib/letflow/modules/hr/leave_movements.ex:49",
+          "lib/letflow/modules/hr/leave_movements.ex:74",
           "lib/letflow/modules/hr/router.ex:272"
         ],
         "result": "the stored balance and its movements; a correction movement stored"
@@ -1170,9 +1170,9 @@
     "status": "partial",
     "executed_by": "direct",
     "code_refs": [
-      "lib/letflow/modules/hr/leave_movements.ex:44",
-      "lib/letflow/modules/hr/leave_movements.ex:69",
-      "lib/letflow/modules/hr/leave_movements.ex:126",
+      "lib/letflow/modules/hr/leave_movements.ex:49",
+      "lib/letflow/modules/hr/leave_movements.ex:74",
+      "lib/letflow/modules/hr/leave_movements.ex:131",
       "lib/letflow/modules/hr/router.ex:272"
     ]
   },

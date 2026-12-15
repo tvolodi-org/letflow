@@ -280,6 +280,11 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
           {%{"days" => "0.00", "reason" => "zero"}, "days_invalid"},
           {%{"days" => "1.234", "reason" => "too exact"}, "days_invalid"},
           {%{"days" => "abc", "reason" => "not a number"}, "days_invalid"},
+          # a NaN and the infinities are not days: a NaN has no order and the comparison of it
+          # raises, so the route must refuse it with the typed error, never a 500 (INV-8)
+          {%{"days" => "NaN", "reason" => "not a number"}, "days_invalid"},
+          {%{"days" => "-NaN", "reason" => "not a number"}, "days_invalid"},
+          {%{"days" => "Infinity", "reason" => "not a number"}, "days_invalid"},
           {%{"days" => "1000", "reason" => "too many"}, "days_invalid"},
           {%{"reason" => "no days at all"}, "days_invalid"},
           {%{"days" => "1.5", "reason" => "ok", "kind" => "taken"}, "field_not_allowed"}
