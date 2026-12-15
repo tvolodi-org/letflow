@@ -11,7 +11,8 @@ file name kept.
 **What was read.** The HR specification on the product trunk, `docs/bp/hr/` (seven pages). The owner calls it "v2"; on trunk it is
 **V4** (7 Dec 2026, owner decision D-268, `docs/bp/hr/README.md:1`). It was read against the code, screens, process definitions
 and process map of the product trunk at commit `087ae1c0b` (10 Dec 2026). Every "done" or "partly" cell names a file and line on
-that commit.
+that commit. The `lib/letflow/number_sequences.ex` cells below were re-read and re-pointed at commit `c2666f31e` (15 Dec 2026), the
+trunk this branch carries.
 
 **Owner decisions read.** The texts of D-261 to D-269 are rows of the portfolio decision register (`ai-dala-portfolio/DECISIONS.md`,
 rows 407 to 415). That register is outside this repository, so the HR rows were copied into the task folder of T-4350 for the gate.
@@ -125,10 +126,10 @@ this table.
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Series per order kind; П and К restart each year, Л/С never | number sequences with period `year` or `none` (`lib/letflow/number_sequences.ex:267-274`); admin screen `admin/number-sequences` (`web/src/router.tsx:183`) | - | - | T-4216 (done, BP-PLATFORM-33: the year follows the tenant time zone) |
-| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex:449`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex:12`) | - | - | T-4215 (done, BP-PLATFORM-32) |
-| Prefix AND suffix (for example "NN-K") | prefix and an optional suffix written after the number (`lib/letflow/number_sequences.ex:299`, column `suffix`, T-4374) | - | the suffix in the web create form | T-4374 (done, API level) |
-| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | `PUT /number-sequences/:key/counter` for `HrAccess` with an audit line (who, series, old, new, reason) (`lib/letflow/routers/number_sequences.ex:61`, `lib/letflow/number_sequences.ex:603`, T-4374) | no stored grant gives `HrAccess` to anyone yet (it comes with the HR module), so no caller can use the route today | the grant store; the edit screen with its browser scenario | T-4374 (done, API level); grant store and screen: queued as the remainder |
+| Series per order kind; П and К restart each year, Л/С never | number sequences with period `year` or `none` (`lib/letflow/number_sequences.ex:279-286`); admin screen `admin/number-sequences` (`web/src/router.tsx:183`) | - | - | T-4216 (done, BP-PLATFORM-33: the year follows the tenant time zone) |
+| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex:479`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex:12`) | - | - | T-4215 (done, BP-PLATFORM-32) |
+| Prefix AND suffix (for example "NN-K") | prefix and an optional suffix written after the number (`lib/letflow/number_sequences.ex:311`, column `suffix`, T-4374) | - | the suffix in the web create form | T-4374 (done, API level) |
+| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | `PUT /number-sequences/:key/counter` for `HrAccess` with an audit line (who, series, old, new, reason) (`lib/letflow/routers/number_sequences.ex:61`, `lib/letflow/number_sequences.ex:633`, T-4374) | no stored grant gives `HrAccess` to anyone yet (it comes with the HR module), so no caller can use the route today | the grant store; the edit screen with its browser scenario | T-4374 (done, API level); grant store and screen: queued as the remainder |
 
 ### 1.10 The three design checks before H1 (`first-slice.md`, Step 0)
 

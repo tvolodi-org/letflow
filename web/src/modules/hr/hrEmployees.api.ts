@@ -59,6 +59,25 @@ export interface HrHistoryPage {
   truncated: boolean
 }
 
+/** One document of an employee (HR slice H7, build row H7-3): an order that names the employee or carries
+ *  it in one of its lines. `number` is there only after the approval (the server adds it). */
+export interface HrEmployeeDocument {
+  record_id: string
+  kind: string
+  series: string
+  state: string
+  order_date: string
+  number?: string
+}
+
+/** The documents of one employee: the rows, the notice of a longer list and the kinds the company offers
+ *  under "New document" (the module setting `unlinked_kinds`, HR slice H7, build row H7-1). */
+export interface HrEmployeeDocuments {
+  items: HrEmployeeDocument[]
+  truncated: boolean
+  unlinked_kinds: string[]
+}
+
 /** The exact-match filter of the list: the personnel number, the surname or the IIN. */
 export interface HrEmployeeFilter {
   surname?: string
@@ -193,4 +212,9 @@ export const hrEmployeesApi = {
   read: (id: string) => client.get<HrCard>(`${BASE}/employees/${seg(id)}`),
   update: (id: string, attrs: Record<string, unknown>) => client.patch<HrCard>(`${BASE}/employees/${seg(id)}`, attrs),
   history: (id: string) => client.get<HrHistoryPage>(`${BASE}/employees/${seg(id)}/history`),
+  /** The documents of one employee (HR slice H7, build row H7-3): the orders that name the employee or
+   *  carry it in one of their lines. The answer carries the kinds the company offers under "New document"
+   *  (the module setting `unlinked_kinds`), so the menu of the card is read from the server and not from a
+   *  constant of the screen. */
+  documents: (id: string) => client.get<HrEmployeeDocuments>(`${BASE}/employees/${seg(id)}/documents`),
 }
