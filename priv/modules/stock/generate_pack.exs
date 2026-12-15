@@ -39,6 +39,8 @@ entity_types = ~w(
   count_signature
   count_freeze_location
   stock_posting_mark
+  stock_conclusion
+  stock_conclusion_item
 )
 
 # Mirrors solution_pack.ex's atomize_definition_json/1 whitelists, for the sole
