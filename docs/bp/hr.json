@@ -856,7 +856,7 @@
     "id": "BP-HR-35",
     "area": "hr",
     "title": "Print the hiring documents, filled or empty",
-    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print today -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). PLANNED: the labour contract and the personal sheet (B7). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -884,10 +884,24 @@
           "Russian words function"
         ],
         "route": [
-          "planned"
+          "GET /api/v1/modules/hr/employees/:id/print",
+          "GET /api/v1/modules/hr/employees/print-empty",
+          "POST /api/v1/modules/hr/orders/:id/print",
+          "GET /api/v1/modules/hr/orders/print-empty",
+          "planned (the contract and the personal sheet, B7)"
         ],
-        "code_refs": [],
-        "result": "planned: the docx of each form"
+        "code_refs": [
+          "lib/letflow/modules/hr/order_print.ex:72",
+          "lib/letflow/modules/hr/order_print.ex:195",
+          "lib/letflow/modules/hr/card_print.ex:79",
+          "lib/letflow/modules/hr/router.ex:192",
+          "lib/letflow/modules/hr/router.ex:405",
+          "lib/letflow/words.ex:128",
+          "priv/print_forms/hr_order_hire.json:1",
+          "priv/print_forms/hr_app_hire.json:1",
+          "priv/print_forms/hr_tax_ded.json:1"
+        ],
+        "result": "partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7"
       }
     ],
     "inputs": [
@@ -903,7 +917,7 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-71",
