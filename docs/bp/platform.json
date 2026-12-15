@@ -4827,8 +4827,6 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2270",
-          "lib/letflow/api/authorization.ex:2276",
           "lib/letflow/api/authorization.ex:2267"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
