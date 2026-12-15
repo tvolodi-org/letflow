@@ -14,6 +14,11 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   that adds them is the task T-4593. The leave application and order forms show the earned days
   plus this sum (`Letflow.Modules.Hr.Leave`).
 
+  The register starts empty with this version: a leave order approved before it (module version
+  below 0.8.0) has no `taken` row and is not counted, because the module has no upgrade hook that
+  could write one. The officer records that opening balance with a correction, which is the way
+  the design names it (design section 3: the first correction is the opening balance).
+
   The correction (R7) writes one `correction` row: a reason is required, the days value is
   neither zero nor more than two decimals. The tenant is the `prefix` only (INV-1); no route
   takes a tenant identifier. No masking, encryption, reveal action or read log (D-277).
