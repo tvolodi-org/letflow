@@ -9,9 +9,10 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
   * `list/1`: the orders of every kind in the states `approved` and `printed`, oldest first (the one
     waiting longest on top). Never a draft, an executed, a closed or a cancelled order.
   * `get/2`: ONE such order with the fields its print carries (kind, number, date, title, basis,
-    the body lines with the short names and amounts, the printed signer) and nothing of the
-    employee card (no birth date, no IIN, no document number, no address). An id that is not an
-    order of this tenant, or an order in another state, is `{:error, :not_found}` (INV-5).
+    the body lines with the short names and amounts, the printed signer and the fields of the kind
+    of the order) and nothing of the employee card (no birth date, no IIN, no document number, no
+    address). An id that is not an order of this tenant, or an order in another state, is
+    `{:error, :not_found}` (INV-5).
   * `print/2` and `log_print/4`: the data of the printed form (the same template the Chief HR
     Officer prints, `Letflow.Modules.Hr.OrderPrint`) and the print log line. The director's print
     does NOT move the order to `printed`; that is the Chief HR Officer's action (`controls.md`
@@ -61,15 +62,23 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
     {:ok, %{items: items, truncated: length(rows) > @list_cap}}
   end
 
-  @doc "The printed fields of one order waiting for signature, or `{:error, :not_found}`."
-  @spec get(String.t(), term()) :: {:ok, map()} | {:error, term()}
-  def get(prefix, id) when is_binary(prefix) do
+  @doc """
+  The printed fields of one order waiting for signature, or `{:error, :not_found}`.
+
+  The fields are the ones the printed form carries: the common ones of every kind and the ones of
+  the kind of the order (the hiring order prints the position, the unit, the start date, the
+  salary, the probation and the legal basis, so the director sees them too).
+  """
+  @spec get(String.t(), term(), String.t()) :: {:ok, map()} | {:error, term()}
+  def get(prefix, id, lang \\ "ru") when is_binary(prefix) do
     with {:ok, order} <- waiting(prefix, id),
-         {:ok, _form, data} <- OrderPrint.data(prefix, order) do
+         {:ok, _form, data} <- OrderPrint.data(prefix, order, lang) do
       {:ok,
        data
        |> Map.take(
-         ~w(org_name number order_date basis reason employees lines signer signer_position)
+         ~w(org_name number order_date basis reason employees lines signer signer_position
+            place employee position unit start_date salary salary_words probation legal_basis
+            acquaintance)
        )
        |> Map.merge(%{
          "id" => order["record_id"],
@@ -81,10 +90,11 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
   end
 
   @doc "The form name, its data and the order of the director's print; the state is not touched."
-  @spec print(String.t(), term()) :: {:ok, String.t(), map(), map()} | {:error, term()}
-  def print(prefix, id) when is_binary(prefix) do
+  @spec print(String.t(), term(), String.t()) ::
+          {:ok, String.t(), map(), map()} | {:error, term()}
+  def print(prefix, id, lang \\ "ru") when is_binary(prefix) do
     with {:ok, order} <- waiting(prefix, id),
-         {:ok, form, data} <- OrderPrint.data(prefix, order) do
+         {:ok, form, data} <- OrderPrint.data(prefix, order, lang) do
       {:ok, form, data, order}
     end
   end
