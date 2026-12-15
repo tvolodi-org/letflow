@@ -9,8 +9,8 @@
  *  pane holds the card that is open — the one the route names, the one the reader clicks, or the new employee
  *  the officer writes. The route of the card is the way back to it.
  *
- *  The permission of the list is `HrAccess`, which the request edge gives to a user whose role carries
- *  the tenant's grant (`Letflow.Api.TenantGrants`, T-4555). A caller without it gets the same 404 as for an unknown card (INV-5): the screen
+ *  The permission of the list is `HrAccess`, which the Chief HR Officer list grants at the request edge
+ *  (`Letflow.Api.HrOfficers`). A caller without it gets the same 404 as for an unknown card (INV-5): the screen
  *  says the card does not exist and shows nothing of the company.
  *
  *  Invented people only (D-261): the screen carries no name of a real person. */

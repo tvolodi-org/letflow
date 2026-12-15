@@ -25,6 +25,7 @@ entity_types = ~w(
   hr_contract
   hr_contract_register
   hr_assignment
+  hr_leave_application
 )
 
 # Mirrors solution_pack.ex's atomize_definition_json/1 whitelists, for the sole
@@ -223,7 +224,7 @@ hiring_definition = %{
 
 document = %{
   "pack_id" => "letflow-hr",
-  "version" => "0.7.0",
+  "version" => "0.8.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   # Carried for symmetry with export/3's output, which emits it.
   # parse_document/1 never reads this key -- a document omitting it still

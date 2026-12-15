@@ -74,6 +74,10 @@ defmodule Letflow.Modules.Hr do
   The pack ships the process `hr_hiring` (`Letflow.Modules.Hr.HiringProcess`) and the card gets the
   probation fields: the end date (from the approved hiring order) and the "passed" mark.
 
+  ## H5-2 leave documents (T-4457), version 0.7.0
+
+  Adds the type `hr_leave_application` and the order kind `leave` (`Letflow.Modules.Hr.Leave`).
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -115,7 +119,8 @@ defmodule Letflow.Modules.Hr do
     "hr_hiring_application",
     "hr_contract",
     "hr_contract_register",
-    "hr_assignment"
+    "hr_assignment",
+    "hr_leave_application"
   ]
 
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
@@ -132,7 +137,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.6.0",
+    version: "0.7.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
@@ -164,7 +169,8 @@ defmodule Letflow.Modules.Hr do
       "hr_hiring_application",
       "hr_contract",
       "hr_contract_register",
-      "hr_assignment"
+      "hr_assignment",
+      "hr_leave_application"
     ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -178,7 +184,8 @@ defmodule Letflow.Modules.Hr do
       "hr_hiring_application" => :tenant_wide,
       "hr_contract" => :tenant_wide,
       "hr_contract_register" => :tenant_wide,
-      "hr_assignment" => :tenant_wide
+      "hr_assignment" => :tenant_wide,
+      "hr_leave_application" => :tenant_wide
     },
     import_functions: []
   )

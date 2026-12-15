@@ -5,6 +5,10 @@ defmodule Letflow.Modules.Hr.PrintValues do
   (`Letflow.Modules.Hr.OrderPrint` and `Letflow.Modules.Hr.CardPrint`), so a value is computed
   once and both mappers print it the same way.
 
+  T-4438 (HR slice H3, build task B7) adds the salary of the contract to them: the labour
+  contract prints the salary the same way as the hiring order (the figures and the Russian
+  words of the SAME amount), so the helper lives here and not in one of the two mappers.
+
   Nothing is invented: a value the platform does not hold prints blank. The WORDING of a form is
   the template's text (the message catalog `priv/print_forms/messages.json`), so the tenant's own
   copy carries it and this module only reads it.
@@ -13,6 +17,10 @@ defmodule Letflow.Modules.Hr.PrintValues do
     * `name_of/3` -- the name of a record (a position, a unit), blank when it is not held;
     * `date_words/1` -- a date in Russian words ("02 февраля 2026 года"), the wording the
       examples of the owner print (design section 6, "Russian words");
+    * `salary_text/1` -- the salary as the figures of a form, blank when it is not held;
+    * `salary_words/1` -- the salary in Russian words: the whole tenge in words and the tiyn in
+      digits, so the words and the figures state the SAME amount (T-4437, T-4438: the order
+      and the contract print the salary the same way);
     * `word_of/2` -- the wording of a catalog key in the language of the print;
     * `text/1` -- a text value, blank when it is not one.
   """
@@ -58,6 +66,85 @@ defmodule Letflow.Modules.Hr.PrintValues do
   end
 
   def date_words(_value), do: ""
+
+  @doc """
+  The salary as the FIGURES of a form: the stored amount as a plain text.
+
+  The store keeps the amount as it was written (a JSON number, a decimal or a text amount), so
+  every form of it is printed.
+  """
+  @spec salary_text(term()) :: String.t()
+  def salary_text(%Decimal{} = value), do: Decimal.to_string(value, :normal)
+  def salary_text(value) when is_binary(value), do: value
+  def salary_text(value) when is_integer(value), do: Integer.to_string(value)
+
+  def salary_text(value) when is_float(value),
+    do: Decimal.to_string(Decimal.from_float(value), :normal)
+
+  def salary_text(_value), do: ""
+
+  @doc """
+  The salary in Russian words: the whole tenge in words and the tiyn (a hundredth of a tenge) in
+  digits, so the words and the figures state the SAME amount.
+
+  A fraction of a tenge cannot be stated in words, so it is refused and the words stay blank:
+  nothing is invented and no amount is rounded. The tenge is truncated, never rounded up, and
+  the tiyn that was cut off is printed after it -- `Letflow.Words.amount_in_words/1` refuses a
+  fraction of a tenge.
+  """
+  @spec salary_words(term()) :: String.t()
+  def salary_words(value) do
+    case decimal(value) do
+      nil ->
+        ""
+
+      amount ->
+        case whole_and_tiyn(amount) do
+          {:ok, whole, tiyn} ->
+            case Words.amount_in_words(whole) do
+              {:ok, words} -> words_with_tiyn(words, tiyn)
+              {:error, _} -> ""
+            end
+
+          :error ->
+            ""
+        end
+    end
+  end
+
+  # The amount as its whole tenge and its tiyn (a hundredth of a tenge). An amount finer than a
+  # tiyn cannot be stated in words, so it is refused and the words stay blank.
+  defp whole_and_tiyn(amount) do
+    hundredths = Decimal.mult(amount, 100)
+
+    if Decimal.integer?(hundredths) do
+      tiyn = rem(Decimal.to_integer(hundredths), 100)
+      {:ok, div(Decimal.to_integer(hundredths), 100), tiyn}
+    else
+      :error
+    end
+  end
+
+  # The words of the amount: the whole tenge in words and the tiyn in digits. A whole amount has
+  # no tiyn, so it carries the words of the tenge alone.
+  defp words_with_tiyn(words, 0), do: words
+
+  defp words_with_tiyn(words, tiyn) do
+    words <> " тенге " <> String.pad_leading(Integer.to_string(tiyn), 2, "0") <> " тиын"
+  end
+
+  defp decimal(%Decimal{} = value), do: value
+  defp decimal(value) when is_integer(value), do: Decimal.new(value)
+  defp decimal(value) when is_float(value), do: Decimal.from_float(value)
+
+  defp decimal(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> decimal
+      _ -> nil
+    end
+  end
+
+  defp decimal(_value), do: nil
 
   @doc "The wording of a catalog key in the language of the print (`ru` or `kk`)."
   @spec word_of(String.t(), String.t()) :: String.t()

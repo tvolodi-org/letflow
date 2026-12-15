@@ -1,11 +1,13 @@
 /** hr.api — calls of the order routes of slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6;
  *  BP-HR-21 to BP-HR-23). The orders: the register (a read with filters), one order, the draft writes
- *  (create, edit, delete), the approval and the cancelling draft. The Chief HR Officer list has no call
- *  any more (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of people).
+ *  (create, edit, delete), the approval and the cancelling draft, and the print of an order (filled, or the
+ *  empty form of a kind). The Chief HR Officer list has no call any more (T-4555, owner D-276 point 1: the
+ *  HR access is a role permission now, not a list of people).
  *  No call sends a tenant identifier: the server reads the tenant from the session, so the data of
  *  one company can never reach another (INV-10). */
 import { client } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
+import type { PrintFormat, PrintLang } from './hrPrint'
 
 const BASE = '/api/v1/modules/hr'
 
@@ -71,4 +73,10 @@ export const hrApi = {
   /** Creates the cancelling draft of an approved, printed or closed order. */
   cancelOrder: (id: string, attrs: { reason: string; basis: string; order_date?: string }) =>
     client.post<HrOrder>(`${BASE}/orders/${id}/cancel`, attrs),
+  /** The filled form of an approved or printed order; the server moves the order to `printed`. */
+  printOrder: (id: string, format: PrintFormat, lang: PrintLang) =>
+    client.postFile(`${BASE}/orders/${encodeURIComponent(id)}/print?format=${format}&lang=${lang}`, {}),
+  /** The empty form of a kind; it changes nothing. */
+  printEmptyOrder: (kind: string, format: PrintFormat, lang: PrintLang) =>
+    client.getBlob(`${BASE}/orders/print-empty`, { kind, format, lang }),
 }

@@ -54,19 +54,29 @@ describe('M1 registry vs priv/print_forms', () => {
   })
 })
 
-describe('M1b the HR forms (T-4544, T-4437)', () => {
+describe('M1b the HR forms (T-4544, T-4437, T-4438)', () => {
   it('lists the HR forms as the forms of the HR module', () => {
     expect(OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr').map((f) => f.id)).toEqual([
       'hr_app_hire',
+      'hr_contract',
       'hr_order_bonus',
       'hr_order_cancel',
       'hr_order_hire',
+      'hr_pers_sheet',
       'hr_tax_ded',
     ])
   })
 
   it('names the HR forms in every language', () => {
-    for (const form of ['hr_app_hire', 'hr_order_bonus', 'hr_order_cancel', 'hr_order_hire', 'hr_tax_ded']) {
+    for (const form of [
+      'hr_app_hire',
+      'hr_contract',
+      'hr_order_bonus',
+      'hr_order_cancel',
+      'hr_order_hire',
+      'hr_pers_sheet',
+      'hr_tax_ded',
+    ]) {
       expect(officialFormsMessages.en[`officialForms.form.${form}.name`]).toBeTruthy()
       expect(officialFormsMessages.ru[`officialForms.form.${form}.name`]).toBeTruthy()
       expect(officialFormsMessages.kk[`officialForms.form.${form}.name`]).toBeTruthy()

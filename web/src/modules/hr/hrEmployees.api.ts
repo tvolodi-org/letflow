@@ -3,8 +3,8 @@
  *  The card of an employee: the list, the create (the org employee and its card in one server write), the read,
  *  the change and the change log (design `docs/bp/hr/h1-module-shell.md` sections 4.2 and 4.3). No call sends a
  *  tenant identifier: the server reads the tenant from the session, so the card of one tenant can never reach
- *  another (INV-10). The permission of every call is `HrAccess`, which the request edge gives to a user whose
- *  role carries the tenant's grant (`Letflow.Api.TenantGrants`, T-4555). */
+ *  another (INV-10). The permission of every call is `HrAccess`, which the Chief HR Officer list grants at the
+ *  request edge (`Letflow.Api.HrOfficers`). */
 import { client } from '@/api/client'
 
 const BASE = '/api/v1/modules/hr'
@@ -117,8 +117,8 @@ export function hrRefusal(err: unknown): HrRefusal {
  *
  *  A caller without the HR permission gets the 403 of the request edge and an unknown card answers the same 404 as
  *  a foreign one (INV-5); both are named by their status, the codes of the server name the rest, and an unnamed
- *  refusal falls back to the generic sentence. The shape is the one of the HR screens of the module
- *  (`web/src/modules/hr/HrEmployeeForm.tsx`). */
+ *  refusal falls back to the generic sentence. The shape is the one of the officers screen
+ *  (`web/src/modules/hr/HrOfficersPage.tsx:41-49`). */
 export function hrRefusalId(err: unknown): string {
   const e = err as { status?: number } | null | undefined
   if (e?.status === 403) return 'hr.employees.refusal.forbidden'
