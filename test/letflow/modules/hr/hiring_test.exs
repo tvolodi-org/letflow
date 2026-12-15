@@ -23,6 +23,7 @@ defmodule Letflow.Modules.Hr.HiringTest do
   alias Letflow.Entities.Records
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.Hiring
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
   alias Letflow.TenantFixture
@@ -242,6 +243,131 @@ defmodule Letflow.Modules.Hr.HiringTest do
   defp register_rows(t) do
     from(r in Letflow.Entities.Record.Latest, where: r.entity_type == "hr_order_reg_ls")
     |> Repo.all(prefix: t.schema_name)
+  end
+
+  # --- the labour contract of a card (T-4440, build row B9; BP-HR-32) --------------------------
+
+  # The contracts of a tenant (the records of the type `hr_contract`).
+  defp contracts(t) do
+    from(r in Letflow.Entities.Record.Latest,
+      where: r.entity_type == "hr_contract" and not r.deleted
+    )
+    |> Repo.all(prefix: t.schema_name)
+    |> Enum.map(& &1.field_values)
+  end
+
+  # The attributes of a contract, as the form of the panel sends them.
+  defp contract_attrs(over \\ %{}) do
+    Map.merge(
+      %{
+        "kind" => "open_ended",
+        "contract_date" => "2026-03-01",
+        "start_date" => "2026-03-15",
+        "unit_id" => Ecto.UUID.generate(),
+        "position_id" => Ecto.UUID.generate(),
+        "work_place" => "Almaty",
+        "salary" => "250000",
+        "probation_months" => 3,
+        "probation_from" => "2026-03-15",
+        "probation_to" => "2026-06-15"
+      },
+      over
+    )
+  end
+
+  test "C-1: the save writes the contract of the card; a second save rewrites it", ctx do
+    %{a: a, o: o, cand: cand} = ctx
+
+    assert {:ok, id} = Hiring.save_contract(a.schema_name, cand, contract_attrs(), o)
+    assert [row] = contracts(a)
+    assert row["employee_id"] == cand
+    assert row["state"] == "approved"
+    assert row["kind"] == "open_ended"
+    assert row["work_place"] == "Almaty"
+    assert row["probation_months"] == 3
+    assert row["probation_from"] == "2026-03-15"
+    # The salary is a number in the record (the field of the type is a loose decimal).
+    assert row["salary"] == 250_000
+
+    assert {:ok, again} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"salary" => "300000", "work_place" => "Astana"}),
+               o
+             )
+
+    assert again == id
+    assert [rewritten] = contracts(a)
+    assert rewritten["salary"] == 300_000
+    assert rewritten["work_place"] == "Astana"
+    assert rewritten["employee_id"] == cand
+  end
+
+  test "C-2: a broken rule writes nothing", ctx do
+    %{a: a, o: o, cand: cand} = ctx
+
+    # A fixed-term contract without an end date (A-5).
+    assert {:error, {:field_invalid, "end_date"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"kind" => "fixed_term"}),
+               o
+             )
+
+    # An open-ended contract with an end date (A-5).
+    assert {:error, {:field_invalid, "end_date"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"end_date" => "2026-12-31"}),
+               o
+             )
+
+    # A salary that is not a positive amount (A-6).
+    assert {:error, {:field_invalid, "salary"}} =
+             Hiring.save_contract(a.schema_name, cand, contract_attrs(%{"salary" => "0"}), o)
+
+    # The probation dates in the wrong order.
+    assert {:error, {:field_invalid, "probation_to"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{
+                 "probation_from" => "2026-06-15",
+                 "probation_to" => "2026-03-15"
+               }),
+               o
+             )
+
+    # A required field of the type that the form did not fill.
+    assert {:error, {:field_invalid, "contract_date"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"contract_date" => ""}),
+               o
+             )
+
+    assert {:error, {:field_invalid, "unit_id"}} =
+             Hiring.save_contract(a.schema_name, cand, contract_attrs(%{"unit_id" => ""}), o)
+
+    assert contracts(a) == []
+  end
+
+  test "C-3: a card of another tenant is not found and nothing is written", ctx do
+    %{a: a, b: b, o: o, ob: ob, cand: cand, cb: cb} = ctx
+
+    # The card of tenant A in the schema of tenant B: nothing is found and nothing is written.
+    assert {:error, :not_found} = Hiring.save_contract(b.schema_name, cand, contract_attrs(), o)
+    assert contracts(b) == []
+    assert contracts(a) == []
+
+    # The card of tenant B in its own tenant: the contract is written there.
+    assert {:ok, _} = Hiring.save_contract(b.schema_name, cb, contract_attrs(), ob)
+    assert [%{"employee_id" => ^cb}] = contracts(b)
+    assert contracts(a) == []
   end
 
   test "H-1: a draft copies position, unit, start, salary and probation from the contract", ctx do

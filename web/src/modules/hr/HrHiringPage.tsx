@@ -452,7 +452,7 @@ function ContractForm({
           onChange={setKind}
           width="m"
           options={[
-            { value: '', label: t('hr.hiring.application.choosePosition') },
+            { value: '', label: t('hr.hiring.contract.chooseKind') },
             { value: 'open_ended', label: t('hr.hiring.contract.kind.openEnded') },
             { value: 'fixed_term', label: t('hr.hiring.contract.kind.fixedTerm') },
           ]}

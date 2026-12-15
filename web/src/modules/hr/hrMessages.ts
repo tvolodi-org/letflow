@@ -308,6 +308,7 @@ const en: Record<string, string> = {
   // -- the labour contract (step 2, build row B9; BP-HR-32) --
   'hr.hiring.contract.title': 'The labour contract',
   'hr.hiring.contract.kind': 'Kind of the contract',
+  'hr.hiring.contract.chooseKind': 'Choose a kind…',
   'hr.hiring.contract.kind.openEnded': 'Open-ended',
   'hr.hiring.contract.kind.fixedTerm': 'Fixed-term',
   'hr.hiring.contract.contractDate': 'Date of the contract',
@@ -688,6 +689,7 @@ const ru: Record<string, string> = {
   // -- трудовой договор (шаг 2, задача B9; BP-HR-32) --
   'hr.hiring.contract.title': 'Трудовой договор',
   'hr.hiring.contract.kind': 'Вид договора',
+  'hr.hiring.contract.chooseKind': 'Выберите вид…',
   'hr.hiring.contract.kind.openEnded': 'Бессрочный',
   'hr.hiring.contract.kind.fixedTerm': 'Срочный',
   'hr.hiring.contract.contractDate': 'Дата договора',
@@ -1065,6 +1067,7 @@ const kk: Record<string, string> = {
   // -- еңбек шартқомы (2-қадам, B9 тапсырмасы; BP-HR-32) --
   'hr.hiring.contract.title': 'Еңбек шартқомы',
   'hr.hiring.contract.kind': 'Шартқомның түрі',
+  'hr.hiring.contract.chooseKind': 'Түрін таңдаңыз…',
   'hr.hiring.contract.kind.openEnded': 'Мерзімсіз',
   'hr.hiring.contract.kind.fixedTerm': 'Мерзімді',
   'hr.hiring.contract.contractDate': 'Шартқомның күні',

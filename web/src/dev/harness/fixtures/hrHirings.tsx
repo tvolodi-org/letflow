@@ -55,6 +55,21 @@ const CLOSED_HIRING = {
   next_step: null,
   employee_id: 'c-1',
 }
+/** A hiring whose fourth step (the statement of the tax deductions) is open: the panel of the hiring shows
+ *  the form of the statement (HR slice H3, build row B9; BP-HR-33). */
+const DEDUCTIONS_HIRING = {
+  ...OPEN_HIRING,
+  id: 'h-4',
+  steps: [
+    { step: 'application', state: 'done', reason: null },
+    { step: 'contract', state: 'done', reason: null },
+    { step: 'hiring_order', state: 'done', reason: null },
+    { step: 'deductions', state: 'open', reason: null },
+    { step: 'personal_sheet', state: 'pending', reason: null },
+  ],
+  next_step: 'deductions',
+  employee_id: 'c-1',
+}
 const HIRINGS = [OPEN_HIRING, CLOSED_HIRING]
 
 /** The invented org units and positions the application form offers. */
@@ -79,7 +94,10 @@ const hiringRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/hirings/') && method === 'GET',
   reply: (_state, path) => ({
     status: 200,
-    body: [OPEN_HIRING, CONTRACT_HIRING, CLOSED_HIRING].find((h) => path.endsWith(h.id)) ?? OPEN_HIRING,
+    body:
+      [OPEN_HIRING, CONTRACT_HIRING, CLOSED_HIRING, DEDUCTIONS_HIRING].find((h) =>
+        path.endsWith(h.id),
+      ) ?? OPEN_HIRING,
   }),
 }
 /** The list of the hirings that the server never answers: the screen shows the skeleton of the loading. */
@@ -156,6 +174,36 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
   return children
 }
 
+/** Harness only: writes into the fields with these test ids once each exists, in order (a shot cannot
+ *  type). The value is written the way a keyboard writes it: the native setter of the input and an
+ *  `input` event, so the controlled field of React takes the value. */
+function TypeInTestIds({
+  ids,
+  values,
+  children,
+}: {
+  ids: string[]
+  values: string[]
+  children: ReactElement
+}): ReactElement {
+  useEffect(() => {
+    let next = 0
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+    const t = window.setInterval(() => {
+      const el = document.querySelector<HTMLInputElement>(`[data-testid="${ids[next]}"]`)
+      if (el) {
+        setter?.call(el, values[next])
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+        next += 1
+        if (next >= ids.length) window.clearInterval(t)
+      }
+    }, 30)
+    return () => window.clearInterval(t)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return children
+}
+
 export const hrHiringsScreens: HarnessScreen[] = [
   {
     name: 'hr-hirings',
@@ -183,9 +231,38 @@ export const hrHiringsScreens: HarnessScreen[] = [
     render: () => page(<HrHiringsPage hiringId="h-2" />),
   },
   {
+    // The contract form sent empty: the refusal of the server stands under the field that is wrong (the
+    // rule 3 of the design system: a write error stands next to the field the officer wrote in).
+    name: 'hr-hiring-contract-refusal',
+    routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-hiring-contract-submit']}>
+          <HrHiringsPage hiringId="h-2" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // A probation of six months: the form warns (a warning, never a refusal, design 5).
+    name: 'hr-hiring-contract-warning',
+    routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
+    render: () =>
+      page(
+        <TypeInTestIds ids={['hr-hiring-contract-probation-months']} values={['6']}>
+          <HrHiringsPage hiringId="h-2" />
+        </TypeInTestIds>,
+      ),
+  },
+  {
     name: 'hr-hiring-closed',
     routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
     render: () => page(<HrHiringsPage hiringId="h-3" />),
+  },
+  {
+    // The fourth step is open: the panel shows the form of the statement of the tax deductions (B9).
+    name: 'hr-hiring-deductions-step',
+    routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
+    render: () => page(<HrHiringsPage hiringId="h-4" />),
   },
   {
     name: 'hr-hiring-not-needed',

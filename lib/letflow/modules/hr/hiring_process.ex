@@ -98,7 +98,12 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   # The labour contract (step 2, T-4440): the body IS the contract. It is written under the card's lock (one
   # contract of one card) and the step is completed after it: the evidence of the step is the approved
   # contract of the card. A refused save (the rules of `Letflow.Modules.Hr.ContractRules`) writes nothing.
-  def complete(prefix, id, "contract" = step, attrs, actor) when is_map(attrs) do
+  #
+  # A body that carries no contract leaves the step alone: the contract of the card then has to exist and to
+  # be approved already (the rule of the evidence of the step), so a step that is completed by hand behaves
+  # as it did before the form of the contract existed.
+  def complete(prefix, id, "contract" = step, attrs, actor)
+      when is_map(attrs) and map_size(attrs) > 0 do
     with {:ok, projection} <- fetch(prefix, id),
          :ok <- check_current(projection, step),
          {:ok, card_id} <- card_of(projection) do
@@ -148,7 +153,9 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   end
 
   # The card of the hiring (the candidate the steps 2 to 5 write on).
-  defp card_of(%{variables: %{"employee_id" => card_id}}) when is_binary(card_id), do: {:ok, card_id}
+  defp card_of(%{variables: %{"employee_id" => card_id}}) when is_binary(card_id),
+    do: {:ok, card_id}
+
   defp card_of(_projection), do: {:error, :step_evidence_missing}
 
   @doc "Completes the `hiring_order` step of the open hiring of `card_id`, when there is one."

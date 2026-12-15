@@ -63,40 +63,100 @@ defmodule Letflow.Modules.Hr.Hiring do
   officer who retries after a refused step does not leave two contracts behind. The record is written under
   the hr Owner (the module owns the type).
   """
-  @spec save_contract(String.t(), String.t(), map(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
+  @spec save_contract(String.t(), String.t(), map(), Ecto.UUID.t()) ::
+          {:ok, String.t()} | {:error, term()}
   def save_contract(prefix, card_id, attrs, actor) when is_binary(prefix) and is_map(attrs) do
     with {:ok, card} <- ReadApi.lookup(prefix, card_id, [@card]),
+         {:ok, attrs} <- contract_attrs(attrs),
          {:ok, _warnings} <- ContractRules.check(attrs, nil),
          {:ok, values} <- contract_values(card, attrs),
-         {:ok, contract} <- write_contract(prefix, card["record_id"], values, actor) do
-      {:ok, contract}
+         {:ok, id} <- write_contract(prefix, card["record_id"], values, actor) do
+      {:ok, id}
     end
   end
+
+  # The attributes of the contract as the rules and the record read them: the salary as an AMOUNT (a
+  # canonical decimal string, so a client may send it as a number or as text) and every required field of
+  # the type present (a missing one is a refusal of that field, never a broken write, INV-8).
+  defp contract_attrs(attrs) do
+    with {:ok, attrs} <- salary_amount(attrs),
+         :ok <- required_fields(attrs) do
+      {:ok, attrs}
+    end
+  end
+
+  # The salary: a number the client sent is read as an amount (the rules read a decimal string).
+  defp salary_amount(attrs) do
+    case Map.get(attrs, "salary") do
+      value when is_float(value) ->
+        {:ok, Map.put(attrs, "salary", Decimal.to_string(Decimal.from_float(value), :normal))}
+
+      value when is_integer(value) ->
+        {:ok, Map.put(attrs, "salary", Integer.to_string(value))}
+
+      _ ->
+        {:ok, attrs}
+    end
+  end
+
+  # The fields the type `hr_contract` requires (priv/modules/hr/pack.json).
+  defp required_fields(attrs) do
+    Enum.reduce(~w(contract_date kind start_date position_id unit_id salary), :ok, fn field,
+                                                                                      acc ->
+      case acc do
+        :ok ->
+          if present?(Map.get(attrs, field)), do: :ok, else: {:error, {:field_invalid, field}}
+
+        _ ->
+          acc
+      end
+    end)
+  end
+
+  defp present?(nil), do: false
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(_value), do: true
 
   # The values of the contract record: the fields the form filled, the card the contract belongs to and the
   # state the hiring process reads (an approved contract is the evidence of the step 2).
   defp contract_values(card, attrs) do
     values =
-      Enum.reduce(@contract_fields, %{"employee_id" => card["record_id"], "state" => "approved"}, fn field,
-                                                                                                acc ->
-        case Map.get(attrs, field) do
-          nil -> acc
-          "" -> acc
-          value -> Map.put(acc, field, value)
+      Enum.reduce(
+        @contract_fields,
+        %{"employee_id" => card["record_id"], "state" => "approved"},
+        fn field, acc ->
+          case Map.get(attrs, field) do
+            nil -> acc
+            "" -> acc
+            value -> Map.put(acc, field, value)
+          end
         end
-      end)
+      )
 
-    {:ok, values}
+    {:ok, Map.update(values, "salary", nil, &amount_number/1)}
   end
 
-  # The contract of a card (the newest one): a second save rewrites it.
+  # The salary as the number the record stores (the field of the type is a loose decimal: the schema of a
+  # record wants a number).
+  defp amount_number(nil), do: nil
+
+  defp amount_number(value) when is_binary(value) do
+    case Float.parse(value) do
+      {amount, ""} -> if amount == Float.round(amount), do: trunc(amount), else: amount
+      _ -> value
+    end
+  end
+
+  defp amount_number(value), do: value
+
+  # The contract of a card (the newest one written): a second save rewrites it.
   defp contract_of(prefix, card_id) when is_binary(card_id) do
     q =
       from(r in Latest,
         where:
           r.entity_type == @contract and not r.deleted and
             fragment("?->>'employee_id' = ?", r.field_values, ^card_id),
-        order_by: [desc: fragment("?->>'contract_date'", r.field_values), asc: r.record_id],
+        order_by: [desc: r.inserted_at, desc: r.record_id],
         limit: 1
       )
 
@@ -116,7 +176,8 @@ defmodule Letflow.Modules.Hr.Hiring do
         }
 
         # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
-        Records.create_record(entry, prefix, owner())
+        with {:ok, %{record: record}} <- Records.create_record(entry, prefix, owner()),
+             do: {:ok, record.record_id}
 
       row ->
         attrs = %{
@@ -128,7 +189,8 @@ defmodule Letflow.Modules.Hr.Hiring do
         }
 
         # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
-        Records.update_record(attrs, prefix, owner())
+        with {:ok, %{record: record}} <- Records.update_record(attrs, prefix, owner()),
+             do: {:ok, record.record_id}
     end
   end
 

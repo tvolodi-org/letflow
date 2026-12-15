@@ -728,10 +728,10 @@
           "POST /api/v1/modules/hr/hirings/:id/steps/contract/complete"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/contract_rules.ex:34",
-          "lib/letflow/modules/hr/hiring.ex:67",
+          "lib/letflow/modules/hr/contract_rules.ex:33",
+          "lib/letflow/modules/hr/hiring.ex:68",
           "web/src/modules/hr/HrHiringPage.tsx:302",
-          "lib/letflow/modules/hr/hr.ex:162",
+          "lib/letflow/modules/hr/hr.ex:160",
           "priv/modules/hr/entity_definitions/hr_contract.json:1",
           "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
         ],
@@ -792,9 +792,9 @@
           "web/src/modules/hr/HrDeductionsForm.tsx:54",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:123",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
-          "lib/letflow/modules/hr/router.ex:203",
+          "lib/letflow/modules/hr/router.ex:244",
           "lib/letflow/modules/hr/cards.ex:233",
-          "lib/letflow/modules/hr/router.ex:467"
+          "lib/letflow/modules/hr/router.ex:513"
         ],
         "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log"
       }
