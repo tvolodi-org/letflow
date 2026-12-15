@@ -134,7 +134,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `Company signer (planned: hr/signers)`, call `GET /api/v1/modules/hr/signers`, `POST /api/v1/modules/hr/signers`, function `Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)`
+1. **Chief HR Officer**: screen `Company signer (planned: hr/signers)`, `Company signer (the tab Signers of the legal-company record)`, call `GET /api/v1/modules/hr/signers`, `POST /api/v1/modules/hr/signers`, function `Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)`, `the panel of the Chief HR Officer on the legal-company record: the periods of that company and the form that names a signer from a date (task W3, built)`
    Result: built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)
 
 **Refusals.**
@@ -327,7 +327,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)`, `hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)`, `application form: the candidate of the first step (built, T-4439)`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
    Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; planned: the screens
 
 **Refusals.**

@@ -1,6 +1,7 @@
-/** hrMessages — the message catalogue of the HR module screens (HR slice H1, build row W1), en/ru/kk.
- *  Every visible text of the Chief HR Officer screen lives here; the browser scenario checks its labels
- *  against this catalogue. */
+/** hrMessages — the message catalogue of the HR module screens (HR slice H1, build rows W1 and W3; HR
+ *  slice H2, build row W1), en/ru/kk. Every visible text of the Chief HR Officer screen, of the Company
+ *  signer screen and of the order screens lives here; the browser scenarios check their labels against this
+ *  catalogue. */
 import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
 
 const en: Record<string, string> = {
@@ -36,6 +37,31 @@ const en: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'You may not change the HR officers of this company.',
   'hr.officers.refusal.not_installed': 'The HR module is not installed in this company.',
   'hr.officers.refusal.failed': 'The list could not be saved. Nothing was changed.',
+  'hr.signers.tab': 'Signers',
+  'hr.signers.listTitle': 'Signer periods',
+  'hr.signers.column.name': 'Name',
+  'hr.signers.column.title': 'Title',
+  'hr.signers.column.from': 'Valid from',
+  'hr.signers.column.to': 'Valid to',
+  'hr.signers.empty.title': 'No signer yet',
+  'hr.signers.empty.text':
+    'This company has no signer yet. Name one below: the orders of the days before that date stay without a signature.',
+  'hr.signers.field.name': 'Name',
+  'hr.signers.field.title': 'Title',
+  'hr.signers.field.from': 'Valid from',
+  'hr.signers.new.title': 'New signer from a date',
+  'hr.signers.save': 'Save the signer',
+  'hr.signers.saved': 'Saved. The period before it ends the day before this date.',
+  'hr.signers.hint.incomplete': 'To save the signer, fill in: {fields}.',
+  'hr.signers.loadError': 'The signer periods could not be loaded.',
+  'hr.signers.retry': 'Try again',
+  'hr.signers.openPeriod': 'open',
+  'hr.signers.refusal.overlap':
+    'The periods of one company may not overlap. Choose a date after the period that is open.',
+  'hr.signers.refusal.company': 'That company is not a company of this tenant, or it is retired.',
+  'hr.signers.refusal.fields': 'One of the fields is not valid. Check the name, the title and the date.',
+  'hr.signers.refusal.forbidden': 'You may not keep the company signer of this tenant.',
+  'hr.signers.refusal.failed': 'The signer could not be saved. Nothing was changed.',
 
   // -- the employee cards (build row W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
@@ -350,6 +376,31 @@ const ru: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'Вы не можете менять список ответственных за HR в этой компании.',
   'hr.officers.refusal.not_installed': 'Модуль HR в этой компании не установлен.',
   'hr.officers.refusal.failed': 'Не удалось сохранить список. Ничего не изменено.',
+  'hr.signers.tab': 'Подписанты',
+  'hr.signers.listTitle': 'Периоды подписанта',
+  'hr.signers.column.name': 'Имя',
+  'hr.signers.column.title': 'Должность',
+  'hr.signers.column.from': 'Действует с',
+  'hr.signers.column.to': 'Действует по',
+  'hr.signers.empty.title': 'Подписанта ещё нет',
+  'hr.signers.empty.text':
+    'У этой компании пока нет подписанта. Назначьте его ниже: в приказах за дни до этой даты подпись будет пустой.',
+  'hr.signers.field.name': 'Имя',
+  'hr.signers.field.title': 'Должность',
+  'hr.signers.field.from': 'Действует с',
+  'hr.signers.new.title': 'Новый подписант с даты',
+  'hr.signers.save': 'Сохранить подписанта',
+  'hr.signers.saved': 'Сохранено. Предыдущий период заканчивается накануне этой даты.',
+  'hr.signers.hint.incomplete': 'Чтобы сохранить подписанта, заполните: {fields}.',
+  'hr.signers.loadError': 'Не удалось загрузить периоды подписанта.',
+  'hr.signers.retry': 'Повторить',
+  'hr.signers.openPeriod': 'открыт',
+  'hr.signers.refusal.overlap':
+    'Периоды одной компании не могут пересекаться. Выберите дату позже открытого периода.',
+  'hr.signers.refusal.company': 'Эта компания не является компанией этого тенанта или она закрыта.',
+  'hr.signers.refusal.fields': 'Одно из полей заполнено неверно. Проверьте имя, должность и дату.',
+  'hr.signers.refusal.forbidden': 'Вы не можете вести подписанта компании в этом тенанте.',
+  'hr.signers.refusal.failed': 'Не удалось сохранить подписанта. Ничего не изменено.',
 
   // -- карточки сотрудников (строка сборки W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
@@ -661,6 +712,31 @@ const kk: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'Сіз осы компаниядағы HR жауаптыларын өзгерте алмайсыз.',
   'hr.officers.refusal.not_installed': 'Бұл компанияда HR модулі орнатылмаған.',
   'hr.officers.refusal.failed': 'Тізімді сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
+  'hr.signers.tab': 'Қол тайпалары',
+  'hr.signers.listTitle': 'Қол кезеңдері',
+  'hr.signers.column.name': 'Аты',
+  'hr.signers.column.title': 'Лауазымы',
+  'hr.signers.column.from': 'Күшіне енген күні',
+  'hr.signers.column.to': 'Күші біткен күні',
+  'hr.signers.empty.title': 'Қол әлі тағайындалмаған',
+  'hr.signers.empty.text':
+    'Бұл компанияда әлі қол жоқ. Төменде оны тағайындаңыз: сол күннен бұрынғы бұйрықтарда қол бос қалады.',
+  'hr.signers.field.name': 'Аты',
+  'hr.signers.field.title': 'Лауазымы',
+  'hr.signers.field.from': 'Күшіне енген күні',
+  'hr.signers.new.title': 'Күннен бастап жаңа қол',
+  'hr.signers.save': 'Қолды сақтау',
+  'hr.signers.saved': 'Сақталды. Алдыңғы кезең осы күнге дейін аяқталады.',
+  'hr.signers.hint.incomplete': 'Қолды сақтау үшін толтырыңыз: {fields}.',
+  'hr.signers.loadError': 'Қол кезеңдерін жүктеу мүмкін болмады.',
+  'hr.signers.retry': 'Қайталау',
+  'hr.signers.openPeriod': 'ашық',
+  'hr.signers.refusal.overlap':
+    'Бір компанияның кезеңдері қабаттаспауы керек. Ашық кезеңнен кейінгі күнді таңдаңыз.',
+  'hr.signers.refusal.company': 'Бұл компания осы тенанттың компаниясы емес немесе ол жабылған.',
+  'hr.signers.refusal.fields': 'Бір өріс дұрыс толтырылмаған. Атын, лауазымын және күнін тексеріңіз.',
+  'hr.signers.refusal.forbidden': 'Сіз осы тенантта компанияның қолын жүргізе алмайсыз.',
+  'hr.signers.refusal.failed': 'Қолды сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
 
   // -- қызметкерлердің карточкалары (жинау жолы W2, BP-HR-03) --
   'hr.employees.eyebrow': 'HR',
