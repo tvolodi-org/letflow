@@ -10,6 +10,9 @@
  *  The register never shows an IIN or a document number (design 6): the employees are shown as a count,
  *  because the list of the server gives the card ids of the order and the short names live on the
  *  register row of the series (a later row joins them). A draft has no number yet: its cell is empty.
+ *
+ *  "Print empty form" in the header gives the empty form of each kind that has a print form (format and
+ *  language).
  */
 import { useEffect, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
@@ -26,9 +29,13 @@ import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
 import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
+import { HrPrintMenu } from './HrPrintMenu'
+import { PRINTABLE_KINDS, printErrorId } from './hrPrint'
 
 /** The series of the register (design 6): the tab of each series, Л/С, К and П. */
 const SERIES = ['ls', 'k', 'p']
@@ -76,6 +83,8 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
     retry: false,
   })
 
+  const pdf = usePdfDownload(parseFilename)
+
   const orders: HrOrder[] = list.data?.items ?? []
   const status = (list.error as { status?: number } | null | undefined)?.status
   const forbidden = list.isError && (status === 401 || status === 403)
@@ -108,11 +117,30 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
         title={t('hr.orders.title')}
         lede={t('hr.orders.lede')}
         actions={
-          <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
-            {t('hr.orders.new')}
-          </Button>
+          <>
+            {!forbidden && (
+              <HrPrintMenu
+                label={t('hr.print.empty')}
+                testId="hr-orders-print-empty"
+                groups={PRINTABLE_KINDS.map((kind) => ({ id: kind, title: t(`hr.orders.kind.${kind}`) }))}
+                busy={pdf.busyKey !== null}
+                onPick={(kind, format, lang) => {
+                  void pdf.run(
+                    `${kind}-${format}-${lang}`,
+                    () => hrApi.printEmptyOrder(kind, format, lang),
+                    `${kind}_empty.${format}`,
+                    printErrorId,
+                  )
+                }}
+              />
+            )}
+            <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
+              {t('hr.orders.new')}
+            </Button>
+          </>
         }
       />
+      {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <ListDetail
           screen="hr.orders"
