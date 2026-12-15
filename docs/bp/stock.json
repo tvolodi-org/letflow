@@ -4395,5 +4395,163 @@
     "uat": "API scenario test test/uat/processes/BP-STOCK-56-low-stock-minimum.json (set a minimum, read the below list, replace, refuse a negative, delete). The screen itself is NOT walked in a browser: the runner browser driver has no low-stock screen.",
     "requirement": "server part delivered by T-4225 (NEW-STK-01a); screen by T-4287 (NEW-STK-01b); owner answer D-269 item 4",
     "status": "implemented"
-  }
+  },
+ {
+  "id": "BP-STOCK-57",
+  "area": "stock",
+  "title": "Keep the register of import and export conclusions",
+  "description": "A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register and its print. TENANT CUSTOMIZATION (upgrade-safe): a company .docx copy of the two print forms (refused when a later release makes it outdated); own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: not built; the item card has no customs code field.",
+  "actors": [
+   {
+    "role": "STOREKEEPER",
+    "permission": "StockRead, StockPost, StockReverse"
+   },
+   {
+    "role": "TENANT_ADMIN",
+    "permission": "StockRead, StockPost, StockReverse; TenantSettingsManage (warning settings)"
+   }
+  ],
+  "preconditions": [
+   "module stock installed",
+   "the items exist in the item catalog"
+  ],
+  "tasks": [
+   {
+    "actor": "STOREKEEPER",
+    "forms": [
+     "planned: admin/stock/conclusions (ListDetail)"
+    ],
+    "functions": [
+     "planned: Letflow.Modules.Stock.Conclusions"
+    ],
+    "route": null,
+    "code_refs": [],
+    "result": "planned: a draft is saved and registered; the name is filled from number and date"
+   },
+   {
+    "actor": "STOREKEEPER",
+    "forms": [
+     "planned: admin/stock/conclusions (ListDetail)"
+    ],
+    "functions": [
+     "planned: list with filters item, kind, state, validity"
+    ],
+    "route": null,
+    "code_refs": [],
+    "result": "planned: the conclusions of an item or a kind, nearest end date first"
+   },
+   {
+    "actor": "STOREKEEPER",
+    "forms": [
+     "planned: the conclusion panel"
+    ],
+    "functions": [
+     "planned: cancel with a reason; copy to a new draft"
+    ],
+    "route": null,
+    "code_refs": [],
+    "result": "planned: the old conclusion stays, marked cancelled"
+   },
+   {
+    "actor": "STOREKEEPER",
+    "forms": [
+     "planned: Print in the panel and on the register"
+    ],
+    "functions": [
+     "planned: print forms stock_conclusion and stock_conclusion_register"
+    ],
+    "route": null,
+    "code_refs": [],
+    "result": "planned: a record card of one conclusion, or the register ordered by item, kind and end date"
+   }
+  ],
+  "inputs": [
+   "number",
+   "conclusion date",
+   "kind",
+   "ТН ВЭД code",
+   "valid from",
+   "valid to",
+   "items"
+  ],
+  "outputs": [
+   "the register record",
+   "a printed card",
+   "a printed register"
+  ],
+  "refusals": [
+   "planned: a role without the stock permission: 403",
+   "planned: an item of another company: 404 (uniform, INV-5)",
+   "planned: end date before start date, or no item at registration: 422",
+   "planned: the same number and date twice: refused",
+   "planned: edit or delete of a registered conclusion: refused"
+  ],
+  "scenario": null,
+  "status": "planned",
+  "requirement": "no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595)"
+ },
+ {
+  "id": "BP-STOCK-58",
+  "area": "stock",
+  "title": "Warn before an import or export conclusion ends",
+  "description": "A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when unset). The recipients are users of the company chosen in the company settings; with none chosen nothing is sent. A script, not a process (D-223). It reuses the delivery log and the template registry of the asset expiry reminder. CORE: a warning before the end to named users. TENANT CUSTOMIZATION (upgrade-safe, stored per company): the days, the recipients, the mail wording. Design: docs/bp/stock/conclusions.md section 6. TODAY: not built.",
+  "actors": [
+   {
+    "role": "STOREKEEPER",
+    "permission": "StockRead, StockPost, StockReverse"
+   },
+   {
+    "role": "TENANT_ADMIN",
+    "permission": "StockRead, StockPost, StockReverse; TenantSettingsManage (warning settings)"
+   }
+  ],
+  "preconditions": [
+   "module stock installed",
+   "at least one registered conclusion",
+   "recipients chosen in the company settings"
+  ],
+  "tasks": [
+   {
+    "actor": "TENANT_ADMIN",
+    "forms": [
+     "planned: card Conclusion warnings on the company settings page"
+    ],
+    "functions": [
+     "planned: tenant settings stock.conclusion_warning_days and stock.conclusion_warning_user_ids"
+    ],
+    "route": "PATCH /api/v1/tenant/settings",
+    "code_refs": [
+     "lib/letflow/routers/tenant_settings.ex:49"
+    ],
+    "result": "planned: the days and the recipients are stored for the company (the route exists, the two keys do not)"
+   },
+   {
+    "actor": "SYSTEM",
+    "forms": [],
+    "functions": [
+     "planned: Letflow.Modules.Stock.ConclusionReminders.sweep"
+    ],
+    "route": null,
+    "code_refs": [
+     "lib/letflow/modules/assets/reminders.ex:68"
+    ],
+    "result": "planned: one mail per recipient per conclusion and end date (code_ref: the asset reminder it is shaped on)"
+   }
+  ],
+  "inputs": [
+   "days",
+   "recipient users"
+  ],
+  "outputs": [
+   "a warning e-mail",
+   "a delivery log row"
+  ],
+  "refusals": [
+   "planned: days outside 1 to 365 or more than 20 recipients: 422",
+   "planned: cancelled or expired conclusion: no mail"
+  ],
+  "scenario": null,
+  "status": "planned",
+  "requirement": "no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595)"
+ }
 ]
