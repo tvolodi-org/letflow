@@ -86,14 +86,14 @@
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:50",
-          "web/src/modules/hr/hrRoutes.tsx:52",
-          "web/src/modules/hr/hrRoutes.tsx:55",
-          "web/src/modules/hr/index.ts:16",
-          "web/src/modules/hr/index.ts:21",
+          "web/src/modules/hr/index.ts:17",
+          "web/src/modules/hr/hrRoutes.tsx:65",
+          "web/src/modules/hr/hrRoutes.tsx:67",
+          "web/src/modules/hr/hrRoutes.tsx:70",
           "lib/letflow/modules/hr/router.ex:118",
           "lib/letflow/modules/hr/router.ex:123",
-          "lib/letflow/api/tenant_grants.ex:60"
+          "lib/letflow/api/tenant_grants.ex:60",
+          "web/src/modules/hr/index.ts:22"
         ],
         "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
@@ -156,8 +156,8 @@
           "lib/letflow/modules/hr/router.ex:148",
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:62",
-          "web/src/modules/hr/hrRoutes.tsx:63"
+          "web/src/modules/hr/hrRoutes.tsx:77",
+          "web/src/modules/hr/hrRoutes.tsx:78"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -186,8 +186,8 @@
           "lib/letflow/modules/hr/router.ex:184",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
-          "web/src/modules/hr/index.ts:22",
-          "web/src/modules/hr/hrRoutes.tsx:64"
+          "web/src/modules/hr/index.ts:23",
+          "web/src/modules/hr/hrRoutes.tsx:79"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -324,9 +324,10 @@
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
           "lib/letflow/modules/hr/order_print.ex:55",
-          "web/src/modules/hr/hrRoutes.tsx:74",
-          "web/src/modules/hr/hrRoutes.tsx:82",
+          "web/src/modules/hr/hrRoutes.tsx:89",
+          "web/src/modules/hr/hrRoutes.tsx:97",
           "web/src/modules/hr/HrOrderPage.tsx:84"
+
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk"
       }
@@ -442,8 +443,9 @@
           "lib/letflow/modules/hr/router.ex:267",
           "lib/letflow/modules/hr/orders.ex:352",
           "lib/letflow/modules/hr/orders.ex:343",
-          "web/src/modules/hr/hrRoutes.tsx:66",
+          "web/src/modules/hr/hrRoutes.tsx:81",
           "web/src/modules/hr/HrOrdersPage.tsx:56"
+
         ],
         "result": "built: the list; no IIN"
       }
@@ -613,7 +615,7 @@
     "id": "BP-HR-31",
     "area": "hr",
     "title": "Hire an employee in five steps",
-    "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and \"not needed\" routes, and the completion of step 3 when the hiring order is approved. PLANNED: the screens, the application and contract forms and their routes, the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and \"not needed\" routes, and the completion of step 3 when the hiring order is approved. BUILT (T-4439, row B8): the hirings list, the hiring process view and the application form of the first step (web/src/modules/hr/HrHiringsPage.tsx, web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-31-hiring-ui.json. The screens are server-guarded and carry no client-side guard (the employee screens of BP-HR-03 do the same): the HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers) and the access list of the SPA (GET /me/access) does not carry that per-user grant, so the server refuses the calls of a caller without it (the list answers 403, a hiring answers as for an unknown id) and the menu entry of the list appears only when the access list carries the grant. PLANNED: the forms of the steps 2 to 5 (the contract, the ticks and the personal sheet), the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -627,9 +629,9 @@
       {
         "actor": "Chief HR Officer (a user in the hr_officers list)",
         "forms": [
-          "Hirings list /hr/hirings (start of hr_hiring)",
-          "hiring process view",
-          "application form",
+          "Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)",
+          "hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)",
+          "application form: the candidate of the first step (built, T-4439)",
           "hiring order (H2 order form)",
           "hr_hiring/application",
           "hr_hiring/contract",
@@ -656,14 +658,19 @@
           "lib/letflow/modules/hr/hiring_process.ex:97",
           "lib/letflow/modules/hr/hiring_process.ex:103",
           "lib/letflow/modules/hr/hiring_process.ex:136",
-          "lib/letflow/modules/hr/router.ex:440",
-          "lib/letflow/modules/hr/router.ex:445",
-          "lib/letflow/modules/hr/router.ex:452",
-          "lib/letflow/modules/hr/router.ex:459",
-          "lib/letflow/modules/hr/router.ex:463",
-          "priv/modules/hr/generate_pack.exs:203"
+          "lib/letflow/modules/hr/router.ex:486",
+          "lib/letflow/modules/hr/router.ex:491",
+          "lib/letflow/modules/hr/router.ex:498",
+          "lib/letflow/modules/hr/router.ex:505",
+          "lib/letflow/modules/hr/router.ex:509",
+          "priv/modules/hr/generate_pack.exs:203",
+          "web/src/modules/hr/HrHiringsPage.tsx:1",
+          "web/src/modules/hr/HrHiringPage.tsx:1",
+          "web/src/modules/hr/hr.api.ts:1",
+          "web/src/modules/hr/hrRoutes.tsx:105",
+          "web/src/modules/hr/hrRoutes.tsx:109"
         ],
-        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; planned: the screens"
+        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)"
       }
     ],
     "inputs": [
@@ -685,10 +692,11 @@
       "the generic task routes (claim, assign, reassign, complete) answer 404 for a hiring step and POST /instances answers 404 for hr_hiring, for a tenant administrator too: only the HR routes start and move a hiring"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "uat": "browser scenario: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task T-4439, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
-    "executed_by": "definition:hr_hiring"
+    "executed_by": "definition:hr_hiring",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-31-hiring-ui.json"
   },
   {
     "id": "BP-HR-32",
