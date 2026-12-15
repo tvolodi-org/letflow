@@ -275,6 +275,7 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
     for {body, code} <- [
           {%{"days" => "1.5"}, "reason_required"},
           {%{"days" => "1.5", "reason" => "   "}, "reason_required"},
+          {%{"days" => "1.5", "reason" => String.duplicate("x", 600)}, "reason_too_long"},
           {%{"days" => "0", "reason" => "zero"}, "days_invalid"},
           {%{"days" => "0.00", "reason" => "zero"}, "days_invalid"},
           {%{"days" => "1.234", "reason" => "too exact"}, "days_invalid"},
