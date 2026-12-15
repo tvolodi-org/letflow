@@ -91,4 +91,27 @@ describe('RolePermissionsCard', () => {
     expect(await screen.findByText('Could not save. Nothing was changed.')).toBeInTheDocument()
     expect(screen.getByTestId('grant-AssetsRead')).toBeChecked()
   })
+
+  it('the disabled Save button says why: the form hint names the unsaved changes', async () => {
+    get.mockResolvedValue(body({ [STOREKEEPER_ROLE]: ['AssetsRead'] }))
+    renderCard()
+    await screen.findByTestId('grant-AssetsRead')
+
+    // The button is disabled until a permission is ticked, and the hint says so in words.
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByText('No unsaved changes')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('grant-AssetsPost'))
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save' })).not.toBeDisabled()
+  })
+
+  it('the permission boxes are one named group', async () => {
+    get.mockResolvedValue(body({ [STOREKEEPER_ROLE]: ['AssetsRead'] }))
+    renderCard()
+    await screen.findByTestId('grant-AssetsRead')
+    const group = screen.getByRole('group', { name: 'Permission' })
+    expect(group).toBeInTheDocument()
+    expect(group).toContainElement(screen.getByTestId('grant-AssetsRead'))
+  })
 })

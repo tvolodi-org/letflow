@@ -35,6 +35,7 @@ PARALLEL_GATEWAY, TIMER, SUB_PROCESS. What the picture does with each piece:
 | HUMAN_TASK | `validation_script_key` | SUMMARISED: key only |
 | HUMAN_TASK | `required_permission` (a permission atom the completer must hold, decision 0093) | IGNORED: carried through unchanged; the server checks it when the task is completed |
 | HUMAN_TASK | `distinct_from` (four-eyes rule) | SUMMARISED: "Must differ from: <step labels>" |
+| HUMAN_TASK | `module_task` (only the owning module's own routes start the definition and move the task) | DOCUMENTED: counted in "n other attributes"; the server enforces it (`Letflow.Engine.WriteTargets.module_task?/1`) |
 | HUMAN_TASK / SERVICE_TASK | `module_writes` | SUMMARISED: handler names only (`post_document`, ...); `args` are never shown |
 | SERVICE_TASK | `service_id` | SUMMARISED: "Service: <id>" |
 | SERVICE_TASK | `platform_call` | SUMMARISED: the function name (`tenant.validate`); the node caption is its short name; `args`, `reads` and `writes` are edited in the step panel, never shown here |

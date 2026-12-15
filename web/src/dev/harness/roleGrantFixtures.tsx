@@ -1,5 +1,8 @@
 /** Harness screens of the "Roles and permissions" card (T-4555, owner D-276 point 1). `default` = the stored grants of
- *  the first role, `empty` = no grant, `error` = load error with retry; `role-grant-missing` = the route answers 404. */
+ *  the first role, `empty` = no grant, `error` = load error with retry; `role-grant-missing` = the route answers 404,
+ *  `role-grant-loading` = the read never answers (the card shows its loading state), `role-grant-loaderror` = the read
+ *  fails (the card shows its load-error banner with the retry), `role-grant-saving` / `role-grant-saveerror` /
+ *  `role-grant-saved` = the states of the save. */
 import { useEffect, useRef } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { STOREKEEPER_ROLE, TASK_WORKER_ROLE } from '@/auth/access'
@@ -67,6 +70,20 @@ export const roleGrantScreens: HarnessScreen[] = [
           }
         },
       },
+    ],
+    render: () => card,
+  },
+  {
+    name: 'role-grant-loading',
+    routes: [
+      { match: (p) => isGrants(p), pending: true, reply: () => ({ status: 200, body: {} }) },
+    ],
+    render: () => card,
+  },
+  {
+    name: 'role-grant-loaderror',
+    routes: [
+      { match: (p) => isGrants(p), reply: () => ({ status: 500, body: { title: 'Error', status: 500 } }) },
     ],
     render: () => card,
   },

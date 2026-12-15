@@ -12,6 +12,7 @@ import { roleLabel } from '@/auth/access'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
+import { FormActions } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
@@ -86,26 +87,45 @@ export default function RolePermissionsCard() {
             onChange={pickRole}
           />
           {currentRole !== null && grantablePermissions.length === 0 && <p>{m.empty}</p>}
-          {grantablePermissions.map((permission) => (
-            <Checkbox
-              key={permission}
-              data-testid={`grant-${permission}`}
-              label={permissionLabels[permission] ?? permission}
-              checked={current.includes(permission)}
-              onChange={(on) => toggle(permission, on)}
-            />
-          ))}
+          {grantablePermissions.length > 0 && (
+            <div
+              className="lf-grant-card__permissions"
+              role="group"
+              aria-labelledby="role-grant-permissions-label"
+              data-testid="role-grant-permissions"
+            >
+              <span className="lf-form__title" id="role-grant-permissions-label">
+                {m.permission}
+              </span>
+              {grantablePermissions.map((permission) => (
+                <Checkbox
+                  key={permission}
+                  data-testid={`grant-${permission}`}
+                  label={permissionLabels[permission] ?? permission}
+                  checked={current.includes(permission)}
+                  onChange={(on) => toggle(permission, on)}
+                />
+              ))}
+            </div>
+          )}
           {save.isError && <Banner tone="danger">{m.saveError}</Banner>}
           {saved && !save.isError && <Banner tone="success">{m.saved}</Banner>}
-          <Button
-            variant="primary"
-            size="md"
-            loading={save.isPending}
-            disabled={draft === null || currentRole === null}
-            onClick={() => save.mutate(current)}
-          >
-            {m.save}
-          </Button>
+          <FormActions
+            dirty={draft !== null}
+            saving={save.isPending}
+            primary={
+              <Button
+                variant="primary"
+                size="md"
+                loading={save.isPending}
+                disabled={draft === null || currentRole === null}
+                data-testid="role-grant-save"
+                onClick={() => save.mutate(current)}
+              >
+                {m.save}
+              </Button>
+            }
+          />
         </div>
       )}
       </QueryStateBoundary>

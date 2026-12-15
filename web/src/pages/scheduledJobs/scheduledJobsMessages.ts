@@ -3,7 +3,7 @@
 type Triple = readonly [en: string, ru: string, kk: string]
 
 const UI: Record<string, Triple> = {
-  'scheduledJobs.eyebrow': ['Tenant administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
+  'scheduledJobs.eyebrow': ['Company administration', 'Администрирование организации', 'Ұйымды әкімшілендіру'],
   'scheduledJobs.title': ['Scheduled jobs', 'Задания по расписанию', 'Кесте бойынша тапсырмалар'],
   'scheduledJobs.lede': [
     'Start a process automatically at a fixed interval, for example the weekly maintenance plan.',

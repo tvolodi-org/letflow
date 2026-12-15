@@ -69,6 +69,11 @@ defmodule Letflow.Modules.Hr do
   Adds the register type `hr_assignment` (restricted like the other HR types), opened by the
   approval of a `hiring` order and deleted when it is cancelled (`Letflow.Modules.Hr.Hiring`).
 
+  ## H3 hiring process (T-4436, build task B3), version 0.6.0
+
+  The pack ships the process `hr_hiring` (`Letflow.Modules.Hr.HiringProcess`) and the card gets the
+  probation fields: the end date (from the approved hiring order) and the "passed" mark.
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)

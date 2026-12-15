@@ -256,8 +256,10 @@ export const queryKeys = {
     shares: (tenantId: string, moduleId: string) => [...queryKeys.modules.all(tenantId), 'shares', moduleId] as const,
   },
 
-  /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. Tenant-scoped like every other group:
-   *  the tenant id leads the key and is only a cache part, never a request field. */
+  /** HR slice H2 (row W1): the order register of the HR module. Tenant-scoped like every other group:
+   *  the tenant id leads the key and is only a cache part, never a request field. The Chief HR Officer
+   *  list of H1 is gone (T-4555): the HR access is a role permission now, and its key lives with the
+   *  other admin keys (admin.roleGrants). */
   hr: {
     all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
     /** HR slice H2 (row W1): the order register and one order of it. */

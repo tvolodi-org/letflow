@@ -14,6 +14,7 @@ import CodesPage, { type CodesInitial } from '@/modules/codes/CodesPage'
 import { topbarLanguage } from './topbarFixtures'
 import { roleLabelsScreens } from './roleLabelsFixtures'
 import { roleGrantScreens } from './roleGrantFixtures'
+import { hrNavScreens } from './fixtures/hrNav'
 import { groupsT1610Screens } from './fixtures/groupsT1610'
 import { catalogItemsScreens } from './fixtures/catalogItems'
 import { recordCodesScreens } from './fixtures/recordCodes'
@@ -451,6 +452,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...auditLogScreens,
     ...roleLabelsScreens,
     ...roleGrantScreens,
+    ...hrNavScreens,
     ...groupsT1610Screens,
     ...taskInboxScreens,
     ...taskInboxAssetsScreens,

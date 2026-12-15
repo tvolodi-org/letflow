@@ -25,7 +25,9 @@ defmodule Letflow.Ledger.CredentialCallersTest do
     # T-3580: the voice post forwards the credential of the confirming request (T-SEC-3i)
     "lib/letflow/modules/stock/voice_post.ex" => :request_credential,
     "lib/letflow/modules/stock/documents/posting.ex" => :submit_node_no_write,
-    "lib/letflow/modules/assets/documents/posting.ex" => :submit_node_no_write
+    "lib/letflow/modules/assets/documents/posting.ex" => :submit_node_no_write,
+    # T-4436: the steps of the HR hiring write no module data (T-SEC-3j)
+    "lib/letflow/modules/hr/hiring_process.ex" => :hiring_step_no_write
   }
 
   defp complete_calls(ast) do
@@ -222,6 +224,22 @@ defmodule Letflow.Ledger.CredentialCallersTest do
 
     for {_key, node} <- nodes,
         do: refute(Map.has_key?(node["attributes"] || %{}, "module_writes"))
+  end
+
+  test "T-SEC-3j no step of the HR hiring process carries a module write" do
+    [hiring] =
+      "priv/modules/hr/pack.json"
+      |> File.read!()
+      |> Jason.decode!()
+      |> Map.fetch!("definitions")
+
+    assert hiring["process_key"] == "hr_hiring"
+
+    for node <- hiring["graph"]["nodes"] do
+      attributes = node["attributes"] || %{}
+      refute Map.has_key?(attributes, "module_writes")
+      refute Map.has_key?(attributes, "module_call")
+    end
   end
 
   # `Keyword.put(opts, :credential, Map.get(conn.assigns.auth_context, :credential))`, in or out of a pipe

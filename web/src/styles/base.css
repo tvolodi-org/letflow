@@ -272,6 +272,8 @@ samp {
 /* T-1570: the storekeeper asset-grant card on Users and groups (token spacing, no inline style). */
 .lf-grant-card { padding: var(--space-4); display: grid; gap: var(--space-3); }
 .lf-grant-card__body { display: grid; gap: var(--space-3); justify-items: start; }
+/* T-4555: the named group of the permission boxes of the card (the label and the boxes under it). */
+.lf-grant-card__permissions { display: grid; gap: var(--space-2); justify-items: start; }
 
 /* T-1560: static help page (HelpTopicView): readable blocks, refusal titles apart from their explanation. */
 .lf-help { max-width: 48rem; }
