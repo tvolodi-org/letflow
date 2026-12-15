@@ -55,7 +55,7 @@
     "id": "BP-HR-02",
     "area": "hr",
     "title": "Name the Chief HR Officers of the company (the HR permission)",
-    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2216 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2229 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -87,12 +87,16 @@
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:25",
-          "web/src/modules/hr/hrRoutes.tsx:28",
-          "web/src/modules/hr/hrRoutes.tsx:30",
-          "web/src/modules/hr/index.ts:23",
+          "web/src/modules/hr/hrRoutes.tsx:53",
+          "web/src/modules/hr/hrRoutes.tsx:56",
+          "web/src/modules/hr/hrRoutes.tsx:58",
+          "web/src/modules/hr/index.ts:24",
           "lib/letflow/modules/hr/router.ex:115",
-          "lib/letflow/modules/hr/router.ex:119"
+          "lib/letflow/modules/hr/router.ex:119",
+          "web/src/modules/hr/hrRoutes.tsx:51",
+          "web/src/modules/hr/index.ts:19",
+          "lib/letflow/modules/hr/router.ex:107",
+          "lib/letflow/modules/hr/router.ex:111"
         ],
         "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove"
       }
@@ -121,7 +125,7 @@
     "id": "BP-HR-03",
     "area": "hr",
     "title": "Keep the HR card of an employee and read its change history",
-    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens are planned (task W2). Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers); the access list of the SPA (GET /me/access) does not carry that per-user grant, so the screens are server-guarded (the list answers 403, a card answers the same 404 as an unknown card) and the menu entry of the list appears only when the access list carries the grant. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -136,12 +140,13 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Employees (HR) list (planned: hr/employees)",
-          "New employee (planned: hr/employees/new)"
+          "Employees (HR) list (admin/hr/employees)",
+          "New employee (admin/hr/employees/new)"
         ],
         "functions": [
           "Letflow.Modules.Hr.Cards create and list (task B3, built)",
-          "Letflow.Modules.Org.create_employee/3 (existing)"
+          "Letflow.Modules.Org.create_employee/3 (existing)",
+          "the screens of the list and the create form (task W2, built: the list reads the cards of the company and searches them by the personnel number, the surname or the IIN; a search that matched nobody says so and offers to clear the search, and the empty state of a company without employees is a different sentence; the create form writes the org employee and the card in one call, marks the six fields the server insists on, says why the create button is disabled and shows the warning of the server when another card of the company has the same full name (A-31))"
         ],
         "route": [
           "GET /api/v1/modules/hr/employees",
@@ -152,18 +157,25 @@
           "lib/letflow/modules/hr/cards.ex:104",
           "lib/letflow/modules/hr/cards.ex:128",
           "lib/letflow/modules/hr/router.ex:135",
-          "lib/letflow/modules/hr/router.ex:144"
+          "lib/letflow/modules/hr/router.ex:144",
+          "lib/letflow/modules/hr/router.ex:127",
+          "lib/letflow/modules/hr/router.ex:136",
+          "web/src/modules/hr/HrEmployeesPage.tsx:59",
+          "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
+          "web/src/modules/hr/hrRoutes.tsx:64",
+          "web/src/modules/hr/hrRoutes.tsx:65"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Employee card, tabs Card and History (planned: hr/employees/:id)"
+          "Employee card, tabs Card and History (admin/hr/employees/:id)"
         ],
         "functions": [
           "Letflow.Modules.Hr.Cards update and history (task B4, built)",
-          "Letflow.Entities.RecordHistory.events_page/5 (existing)"
+          "Letflow.Entities.RecordHistory.events_page/5 (existing)",
+          "the screen of the card with its tabs and the change form (task W2, built: the read view shows the texts of the catalogue in the language of the screen, never the codes of the server, and the change log names the changed field the way the card names it)"
         ],
         "route": [
           "GET /api/v1/modules/hr/employees/:id",
@@ -177,7 +189,14 @@
           "lib/letflow/modules/hr/cards.ex:214",
           "lib/letflow/modules/hr/router.ex:157",
           "lib/letflow/modules/hr/router.ex:167",
-          "lib/letflow/modules/hr/router.ex:180"
+          "lib/letflow/modules/hr/router.ex:180",
+          "lib/letflow/modules/hr/router.ex:149",
+          "lib/letflow/modules/hr/router.ex:159",
+          "lib/letflow/modules/hr/router.ex:172",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
+          "web/src/modules/hr/index.ts:25",
+          "web/src/modules/hr/hrRoutes.tsx:65"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -201,9 +220,10 @@
       "nothing is written on any refusal"
     ],
     "scenario": null,
-    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Employee A'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).",
+    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
-    "status": "partial"
+    "status": "partial",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-03-hr-employee-create.json; test/uat/browser/BP-HR-03-hr-employee-card.json"
   },
   {
     "id": "BP-HR-04",
@@ -244,9 +264,9 @@
           "lib/letflow/modules/hr/router.ex:217",
           "web/src/modules/hr/HrSignersPage.tsx:70",
           "web/src/modules/hr/HrSignersPage.tsx:91",
-          "web/src/modules/hr/hrRoutes.tsx:62",
-          "web/src/modules/hr/hrRoutes.tsx:65",
-          "web/src/modules/hr/index.ts:24",
+          "web/src/modules/hr/hrRoutes.tsx:93",
+          "web/src/modules/hr/hrRoutes.tsx:96",
+          "web/src/modules/hr/index.ts:26",
           "lib/letflow/routers/me.ex:422"
         ],
         "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen of the officer is built (task W3): the periods of the chosen company and the form that names a signer from a date"
@@ -324,8 +344,8 @@
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
           "lib/letflow/modules/hr/order_print.ex:55",
-          "web/src/modules/hr/hrRoutes.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:52",
+          "web/src/modules/hr/hrRoutes.tsx:75",
+          "web/src/modules/hr/hrRoutes.tsx:83",
           "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk"
@@ -442,7 +462,11 @@
           "lib/letflow/modules/hr/router.ex:263",
           "lib/letflow/modules/hr/orders.ex:351",
           "lib/letflow/modules/hr/orders.ex:342",
-          "web/src/modules/hr/hrRoutes.tsx:36",
+          "web/src/modules/hr/hrRoutes.tsx:67",
+          "lib/letflow/modules/hr/router.ex:222",
+          "lib/letflow/modules/hr/router.ex:255",
+          "lib/letflow/modules/hr/orders.ex:349",
+          "lib/letflow/modules/hr/orders.ex:340",
           "web/src/modules/hr/HrOrdersPage.tsx:49"
         ],
         "result": "built: the list; no IIN"
