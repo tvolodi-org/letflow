@@ -65,7 +65,13 @@
       "actor": "hr_officer",
       "says": "Read the change log of the card: the two ticks the officer changed are named there.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/history" },
-      "expect": { "status": 200 }
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?field=tax_deduction_2].new_value": true,
+          "$.items[?field=tax_deduction_5].new_value": true
+        }
+      }
     },
     {
       "id": "U5",
