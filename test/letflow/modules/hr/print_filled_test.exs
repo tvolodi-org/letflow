@@ -32,7 +32,7 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -68,16 +68,35 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
       assert install(t.tenant_id, "hr").status == 201
     end
 
+    # T-4555: the HR permissions are granted to ROLES. The Chief HR Officer holds the role with the
+    # HR access, the director the role with the right to read the orders waiting for signature.
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+    grant!(a.schema_name, :TASK_WORKER, ["HrAccess"], officer.id)
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
+    grant!(b.schema_name, :TASK_WORKER, ["HrAccess"], officer_b.id)
 
     director = user!(a.schema_name).id
-    {:ok, _} = Officers.put_signers(a.schema_name, [director], "test", %{user_id: director})
+    grant!(a.schema_name, :PROCESS_OPERATOR, ["HrOrdersSignRead"], director)
+
+    holds_role!(officer.id, ["TASK_WORKER"])
+    holds_role!(officer_b.id, ["TASK_WORKER"])
+    holds_role!(director, ["PROCESS_OPERATOR"])
 
     {:ok, a: a, b: b, o: officer.id, ob: officer_b.id, director: director}
   end
+
+  defp grant!(schema, role, permissions, actor_id) do
+    {:ok, _} = TenantGrants.put_role(schema, role, permissions, %{user_id: actor_id})
+  end
+
+  # A caller with no grant is a tenant administrator: the HR permission is in no catch-all.
+  # `:persistent_term`, not the process dictionary: a route can be called from a `Task`.
+  defp holds_role!(user_id, roles) do
+    :persistent_term.put({__MODULE__, user_id}, roles)
+    on_exit(fn -> :persistent_term.erase({__MODULE__, user_id}) end)
+  end
+
+  defp roles_of(user_id), do: :persistent_term.get({__MODULE__, user_id}, ["TENANT_ADMIN"])
 
   defp install(tenant_id, module_id) do
     conn(:post, "/")
@@ -298,7 +317,7 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, query)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles_of(user_id)})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4437-trace")
     |> HrRouter.call(@hr_opts)

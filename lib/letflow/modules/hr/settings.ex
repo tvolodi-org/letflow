@@ -37,7 +37,8 @@ defmodule Letflow.Modules.Hr.Settings do
   end
 
   @doc """
-  Stores the list, keeping every other settings key (`hr_officers` lives in the same map). Only
+  Stores the list, keeping every other settings key (`role_grants`, the per-role grants of the
+  module, live in the same map). Only
   known, offerable kinds are accepted (`{:error, :invalid_kinds}`); `{:error, :not_installed}`
   when the module has no active row.
   """

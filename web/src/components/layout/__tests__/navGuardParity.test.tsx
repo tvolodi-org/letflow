@@ -45,16 +45,10 @@ collect(appRoutes, '', guards)
 const NO_GUARD = new Set([
   '/instances', '/tasks', '/definitions', '/admin/metrics', '/solution-packs', '/admin/module-lifecycle',
   '/exam', '/admin/questions',
-  // HR slice H1 (row W2): the employee cards of the Chief HR Officer. The HR permission is granted per user at
-  // the request edge (Letflow.Api.HrOfficers) and the access list of the SPA does not carry that grant, so the
-  // server refuses the calls of a caller without it (403 on the list, the same 404 as for an unknown card).
-  '/admin/hr/employees',
-  // HR slice H3 (row B8): the hirings of the Chief HR Officer, for the same reason as the employee cards
-  // above: the per-user grant of the Chief HR Officer (BP-HR-02, D-276) reaches the server and not the
-  // access list of the SPA, so a client-side guard would refuse the screen to the very person the hiring
-  // process names. The server is the gate: every hiring route carries the policy key `:HrAccess`
-  // (lib/letflow/modules/hr/router.ex:474-497).
-  '/admin/hr/hirings',
+  // T-4555 (owner D-276 point 1): the employee cards of the Chief HR Officer are NOT in this list any more.
+  // The HR permission is a permission of a ROLE, and the access list of the SPA (`GET /me/access`) carries it
+  // (the request edge loads the tenant's grant overlay), so the employee routes carry `RequirePermission`
+  // like the order routes -- the rule of the per-user officer list is gone.
 ])
 
 const entries = [

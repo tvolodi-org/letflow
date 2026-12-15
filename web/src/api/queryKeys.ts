@@ -256,11 +256,12 @@ export const queryKeys = {
     shares: (tenantId: string, moduleId: string) => [...queryKeys.modules.all(tenantId), 'shares', moduleId] as const,
   },
 
-  /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. Tenant-scoped like every other group:
-   *  the tenant id leads the key and is only a cache part, never a request field. */
+  /** HR slice H2 (row W1): the order register of the HR module. Tenant-scoped like every other group:
+   *  the tenant id leads the key and is only a cache part, never a request field. The Chief HR Officer
+   *  list of H1 is gone (T-4555): the HR access is a role permission now, and its key lives with the
+   *  other admin keys (admin.roleGrants). */
   hr: {
     all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
-    officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
     /** HR slice H1 (row W2): the employee cards of the tenant and the org options of the create form. */
     employees: (tenantId: string, filter: string) => [...queryKeys.hr.all(tenantId), 'employees', filter] as const,
     /** The prefix of every list of the employee cards: a change of a card invalidates the list whatever its
@@ -274,6 +275,9 @@ export const queryKeys = {
       [...queryKeys.hr.all(tenantId), 'employees', 'documents', id] as const,
     orgUnits: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-units'] as const,
     orgPositions: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-positions'] as const,
+    /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
+    signers: (tenantId: string, legalEntityId: string) =>
+      [...queryKeys.hr.all(tenantId), 'signers', legalEntityId] as const,
     /** HR slice H2 (row W1): the order register and one order of it. */
     orders: (tenantId: string, filters?: Record<string, string>) =>
       [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,

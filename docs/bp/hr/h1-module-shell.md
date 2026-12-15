@@ -4,6 +4,14 @@ Written 10 Dec 2026 by the business analyst (task T-4377). **A design page: docs
 created.** The tenant `sss-co` is created only when H1 is built (D-265); this task creates nothing on any host.
 Read at the product trunk of 10 Dec 2026 (commit `d9a3ff8bc`, the merge of P-1); every `file:line` below was opened on it.
 
+**Built state of 14 Dec 2026 (owner, D-276 point 1, task T-4555):** this page designed the Chief HR Officer as a **list of
+named users** (section 3.2 and the two routes of section 7, row B2). The owner has ruled that the HR module follows the NORMAL
+model: there is no parallel list of people, the tenant administrator grants the HR permission to a **ROLE** and every user who
+holds that role gets the HR menu, the HR processes and the HR data. The list, its two routes and its screen are GONE; the
+grant is a role grant of the platform's per-tenant overlay (`lib/letflow/api/tenant_grants.ex`), and the screen is the role
+picker of the Users and groups page. This page stays as the design record of what H1 was; the built state is
+[BP-HR-02](../hr.json) of the map.
+
 **Scope change of 10 Dec 2026 (owner, D-277):** masking, encryption at rest, a reveal action, a read log of personal fields and
 field-level restriction work are **POSTPONED** by the owner and are **not** part of H1 (the first scope list of this task named
 "masking (P-2)" for H1; the owner's later order D-277 of the same day removed it: it is a postponed item, not work; H1 itself
@@ -58,7 +66,7 @@ none of them sets a field of H1 on its own: the fields come from the owner's doc
 | no deletion of a card (В9: no erase function) | nothing |
 
 **Deviation flagged (D-253):** the platform has no per-USER permission grant; its grant overlay is per ROLE
-(`lib/letflow/api/tenant_grants.ex:3`, `Authorization.grantable/0` at `lib/letflow/api/authorization.ex:2154`, which lists
+(`lib/letflow/api/tenant_grants.ex:3`, `Authorization.grantable/0` at `lib/letflow/api/authorization.ex:2241`, which lists
 `TENANT_ADMIN: [:HrAccess]`). A role-wide grant gives HR to EVERY tenant administrator and cannot give it to the Chief Accountant
 who is not an administrator, so it cannot carry the owner's answer "he may grant it to himself or to others" (D-276 option A).
 H1 therefore adds a **per-user list of Chief HR Officers** in the module's own tenant row (section 3.2). Reason: a missing
@@ -151,12 +159,30 @@ cannot be erased, a card's history can be read by the HR role. No read log (D-27
   a date").
 - A function `signer_on(prefix, legal_entity_id, date)` (planned) answers the signer of that date, or none. H2 and H3 print with it.
 - No fallback to the tenant settings `signatory_name` / `signatory_title`
-  (`lib/letflow/identity/tenant_settings.ex:39`): those are one signer with no date and serve the stock and asset forms;
+  (`lib/letflow/identity/tenant_settings.ex:40`): those are one signer with no date and serve the stock and asset forms;
   HR does not read them. A date with no signer prints an empty signature line (later slices).
+- The signer table is shown on the EXISTING legal-entity record, as its tab `Signers` (owner rule of 15 Dec 2026, the
+  standard practice items 7 and 8): the Company signer is a SETTING of the company, so it has no screen and no entry of the
+  menu of its own. The tab shows only when the `hr` module is installed in the company and the caller holds `HrAccess`;
+  the org module reads the list of the contributions from the provider of the registry
+  (`web/src/components/routing/RecordPanelsProvider.tsx`) and imports no code of the HR
+  module. The routes stay `GET`, `POST /api/v1/modules/hr/signers` (the periods of the company of the record).
+
+## 4.5 What the platform already has for this
+
+The Company signer is a dated setting of one record of another module, so the platform's own parts answer most of it.
+
+| What is needed | What the platform has | Reused or deviates |
+|---|---|---|
+| A record of a company (the legal entity) that carries a dated setting | the legal-company record of the org module: the tree on the left, the record in the detail panel (`web/src/modules/org/LegalEntitiesPage.tsx`, `OrgScreen`/`OrgDetail`) | REUSED: the record and its panel are the ones of the org module; the HR module adds no screen |
+| A second pane of that record (the tab `Signers` next to the data of the company) | the tab strip of a detail panel (`web/src/components/ui/listDetail/DetailTabs.tsx`, T-1954) and the tabs of the asset card (`web/src/modules/assets/AssetCardForm.tsx`) | REUSED: the same `DetailTabs` the asset card uses |
+| A way for one module to add a pane to the record of another, without the host importing the guest | the registry of the modules (`web/src/modules/registry.ts`), the one file that imports module code (0039 D3); it now also holds the list of the contributions `RECORD_PANELS` and hands it to the screens through the provider `web/src/components/routing/RecordPanelsProvider.tsx` | DEVIATES (a new kind of entry in the registry, and a new core file): the org module may import the core and the types, but no other module's code (the lint of `web/.eslintrc.json` refuses it), so the contribution is declared in the HR module (`web/src/modules/hr/recordPanels.tsx`) and the registry hands it to the host through the provider. The host may NOT import the registry: the registry imports every module, so the import would close a cycle and the route table of every module would come out empty (the screens would answer "no route matched"). The provider is why the list travels as a value and not as an import |
+| A list of the periods of one company, dated | the list of the periods of the tenant, filtered by the company (`GET /api/v1/modules/hr/signers?legal_entity_id=`, `Letflow.Modules.Hr.Signers.list/2`) | REUSED: the server filters, so the pane of one company never holds the periods of another |
+| The permission of the Chief HR Officer, per user | `HrAccess` at the request edge (`Letflow.Api.HrOfficers`, row B2) and the access answer of the SPA (`GET /me/access`, row W3) | REUSED |
 
 ## 5. Screens, routes and the nav
 
-All screens are under the module guard (`web/src/modules/registry.ts:22-32` lists the modules; a new entry `hrModuleDefinition`
+All screens are under the module guard (`web/src/modules/registry.ts:26-36` lists the modules; a new entry `hrModuleDefinition`
 is appended at the end). Labels below are the English texts of the build task; the ru and kk texts came with its catalogue. The
 screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), so these labels exist in `web/src` today.
 
@@ -166,7 +192,7 @@ screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), 
 | `admin/hr/employees` (list, search by personnel number, surname or IIN as a plain exact match) | "Employees (HR)" | `HrAccess` | `GET /api/v1/modules/hr/employees` |
 | `admin/hr/employees/new` (create: the personnel number, the unit, the position, the required card fields) | - (from the list) | `HrAccess` | `POST /api/v1/modules/hr/employees` |
 | `admin/hr/employees/:id` (card, tabs "Card" and "History") | - (from the list) | `HrAccess` | `GET`, `PATCH /api/v1/modules/hr/employees/:id`, `GET .../:id/history` |
-| `admin/hr/signers` (planned, H2; per company: periods, "New signer from a date") | "Company signer" | `HrAccess` | `GET`, `POST /api/v1/modules/hr/signers` |
+| the tab `Signers` of the legal-company record (the periods of the company, "New signer from a date"; the Company signer is a setting of the company, so it has no screen and no entry of the menu of its own — owner rule of 15 Dec 2026) | "Signers" (the tab of the record) | `HrAccess` | `GET`, `POST /api/v1/modules/hr/signers` |
 | Install | (existing) the modules screen of the tenant administrator | `ModulesManage` | `POST /api/v1/tenant/modules` (`lib/letflow/routers/tenant_modules.ex:64`, mounted at `lib/letflow/plugs/api_pipeline.ex:248`, on main) |
 
 The three routes are ONE screen (owner order of 14 Dec 2026, the rule 2a of the design system): the list of the cards is
@@ -199,7 +225,7 @@ file and cleaned by them.
 | `BP-MASTER-23-hr-officers.json` | tenant administrator | open "HR officers"; add a second test user with a reason; save; open the list again; remove the user; save | the row appears and disappears; the audit shows two lines; cleanup: the list is restored to its start value |
 | `BP-MASTER-24-hr-employee-create.json` | Chief HR Officer | open "Employees (HR)"; "New"; fill unit, position, surname, name, gender, status "candidate"; save | the list row shows the personnel number and the short name; a second create with the same full name shows the warning text; a bad IIN (11 digits) shows a readable refusal under the IIN field |
 | `BP-MASTER-24-hr-employee-card.json` | Chief HR Officer | open the card of the employee created by the API step; change the residence address; save; open "History" | History shows one row with who, when, the field, the old and the new value |
-| `BP-MASTER-25-hr-signer.json` | Chief HR Officer | open "Company signer"; add a signer from a date; add a second from a later date | the first period is closed the day before the second; an overlapping date is refused with a readable sentence |
+| `BP-MASTER-25-hr-signer.json` (the file of the map is `BP-HR-04-hr-signer.json`) | Chief HR Officer | open the legal companies; open the record of the company of the run and its tab "Signers"; add a signer from a date; add a second from a later date | the first period is closed the day before the second; an overlapping date is refused with a readable sentence |
 | (refusal step, one per group, D-275 style) | tenant administrator NOT in the list | open `hr/employees` by address | the not-found page; nothing changed |
 
 ## 7. Build tasks of the slice (order, files, size; each under about 500 lines and 15 files)
@@ -213,7 +239,7 @@ file and cleaned by them.
 | B5 | feat(hr): the Company signer with a date range and `signer_on/3` | `lib/letflow/modules/hr/signers.ex`, hr router, tests | B2 | ~300 lines, ~4 files |
 | W1 | feat(hr): web module shell, nav, "HR officers" screen + its browser scenario | `web/src/modules/hr/*` (index, routes, messages en/ru/kk, officers page), `web/src/modules/registry.ts`, navigation-exceptions, nav count pins, `test/uat/browser/BP-MASTER-23-hr-officers.json`, shots | B2 | ~450 lines, ~12 files |
 | W2 | feat(hr): employees list, create and card screens + their browser scenarios | `web/src/modules/hr/` pages, hook, tests, two browser files, shots | B4, W1 | ~500 lines, ~10 files (split list/create from card+history if it grows) |
-| W3 | feat(hr): Company signer screen + its browser scenario | page, hook, test, browser file, shots | B5, W1 | ~300 lines, ~6 files |
+| W3 | feat(hr): Company signer PANEL of the legal-entity record + its browser scenario (the owner rule of 15 Dec 2026 moved the screen into the record: no screen, no entry of the menu, no route of its own) | the panel of the HR module (`web/src/modules/hr/HrSignersPanel.tsx`), its contribution to the registry (`web/src/modules/hr/recordPanels.tsx`), the tab of the legal-company record (`web/src/modules/org/LegalEntitiesPage.tsx`), the catalogue, the harness states, the browser file, the tests, the shots | B5, W1 | ~300 lines, ~6 files |
 
 B1 must land first (every task needs the module). B3/B4 and B5 may run in parallel after B2 but touch the same hr router: give
 B5 `after` B4. Each backend task with a new route moves the route-count and scope pins (`length(snapshot) ==`) and needs the

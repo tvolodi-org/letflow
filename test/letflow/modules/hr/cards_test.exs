@@ -74,8 +74,7 @@ defmodule Letflow.Modules.Hr.CardsTest do
     end
 
     officer = user!(a.schema_name)
-    body = %{"officers" => [officer.id], "reason" => "named"}
-    assert hr(a, :put, "/officers", ["TENANT_ADMIN"], body).status == 200
+    grant!(a.schema_name, :TASK_WORKER, ["HrAccess"])
 
     {:ok, a: a, b: b, officer: officer, unit: OrgFixture.unit_id!(a.schema_name, "U-A")}
   end
@@ -105,6 +104,16 @@ defmodule Letflow.Modules.Hr.CardsTest do
     |> Repo.insert!(prefix: schema)
   end
 
+  # The tenant administrator grants a role its permissions (T-4555: the normal model).
+  defp grant!(schema, role, permissions) do
+    {:ok, _} =
+      Letflow.Api.TenantGrants.put_role(schema, role, permissions, %{
+        user_id: Ecto.UUID.generate(),
+        credential: "test",
+        trace_id: "t4406-grant-trace"
+      })
+  end
+
   defp hr(t, method, path, roles, body \\ %{}, user_id \\ Ecto.UUID.generate()) do
     conn(method, path)
     |> Map.put(:body_params, if(method == :get, do: %{}, else: body))
@@ -117,7 +126,7 @@ defmodule Letflow.Modules.Hr.CardsTest do
   end
 
   defp as_officer(ctx, method, path, body \\ %{}),
-    do: hr(ctx.a, method, path, [], body, ctx.officer.id)
+    do: hr(ctx.a, method, path, ["TASK_WORKER"], body, ctx.officer.id)
 
   defp json(conn), do: Letflow.ModuleConnCase.json(conn)
 
@@ -280,12 +289,11 @@ defmodule Letflow.Modules.Hr.CardsTest do
   test "C-8: another tenant never reads the card (INV-10)", ctx do
     id = json(as_officer(ctx, :post, "/employees", attrs(ctx)))["record_id"]
     other = user!(ctx.b.schema_name)
-    body = %{"officers" => [other.id], "reason" => "named"}
-    assert hr(ctx.b, :put, "/officers", ["TENANT_ADMIN"], body).status == 200
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
 
-    assert hr(ctx.b, :get, "/employees/#{id}", [], %{}, other.id).status == 404
-    assert json(hr(ctx.b, :get, "/employees", [], %{}, other.id))["items"] == []
-    # the officer of tenant A holds nothing in tenant B
+    assert hr(ctx.b, :get, "/employees/#{id}", ["TASK_WORKER"], %{}, other.id).status == 404
+    assert json(hr(ctx.b, :get, "/employees", ["TASK_WORKER"], %{}, other.id))["items"] == []
+    # a caller without the granted role holds nothing in tenant B
     assert hr(ctx.b, :get, "/employees", [], %{}, ctx.officer.id).status == 403
     # a tenant_id in the body is never read
     conn =
@@ -293,7 +301,7 @@ defmodule Letflow.Modules.Hr.CardsTest do
         ctx.b,
         :post,
         "/employees",
-        [],
+        ["TASK_WORKER"],
         Map.put(attrs(ctx), "tenant_id", ctx.a.tenant_id),
         other.id
       )
@@ -472,11 +480,14 @@ defmodule Letflow.Modules.Hr.CardsTest do
     end
 
     other = user!(ctx.b.schema_name)
-    body = %{"officers" => [other.id], "reason" => "named"}
-    assert hr(ctx.b, :put, "/officers", ["TENANT_ADMIN"], body).status == 200
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
 
-    assert hr(ctx.b, :patch, "/employees/#{id}", [], %{"name" => "X"}, other.id).status == 404
-    assert hr(ctx.b, :get, "/employees/#{id}/history", [], %{}, other.id).status == 404
+    assert hr(ctx.b, :patch, "/employees/#{id}", ["TASK_WORKER"], %{"name" => "X"}, other.id).status ==
+             404
+
+    assert hr(ctx.b, :get, "/employees/#{id}/history", ["TASK_WORKER"], %{}, other.id).status ==
+             404
+
     assert json(as_officer(ctx, :get, "/employees/#{id}"))["name"] == "Testov"
   end
 
@@ -675,9 +686,10 @@ defmodule Letflow.Modules.Hr.CardsTest do
 
     # another tenant never writes the card (INV-10)
     other = user!(ctx.b.schema_name)
-    named = %{"officers" => [other.id], "reason" => "named"}
-    assert hr(ctx.b, :put, "/officers", ["TENANT_ADMIN"], named).status == 200
-    assert hr(ctx.b, :put, "/employees/#{id}/deductions", [], body, other.id).status == 404
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
+
+    assert hr(ctx.b, :put, "/employees/#{id}/deductions", ["TASK_WORKER"], body, other.id).status ==
+             404
 
     refute Map.has_key?(json(as_officer(ctx, :get, "/employees/#{id}")), "tax_deduction_1")
   end

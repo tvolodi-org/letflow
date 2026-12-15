@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Hr.HiringTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -31,6 +31,12 @@ defmodule Letflow.Modules.Hr.HiringTest do
 
   @install_opts Letflow.Routers.TenantModules.init([])
   @hr_opts HrRouter.init([])
+
+  # T-4555 (owner D-276 point 1): the HR access is a ROLE permission now. The officer holds
+  # TASK_WORKER, which the tenant administrator granted `:HrAccess` to; the tenant administrator
+  # himself holds no grant (the HR permission is not part of any catch-all).
+  @officer_roles ["TASK_WORKER"]
+  @other_roles ["TENANT_ADMIN"]
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4435-a")
@@ -51,9 +57,14 @@ defmodule Letflow.Modules.Hr.HiringTest do
     end
 
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(b.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer_b.id})
 
     {:ok,
      a: a,
@@ -164,12 +175,15 @@ defmodule Letflow.Modules.Hr.HiringTest do
     emp["record_id"]
   end
 
-  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}),
+    do: hr_call_as(t, method, path, user_id, @officer_roles, body)
+
+  defp hr_call_as(t, method, path, user_id, roles, body) do
     conn(method, path)
     |> Map.put(:body_params, body)
-    |> Map.put(:query_params, query)
+    |> Map.put(:query_params, %{})
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4435-trace")
     |> HrRouter.call(@hr_opts)
@@ -567,6 +581,6 @@ defmodule Letflow.Modules.Hr.HiringTest do
   test "H-8: without HrAccess the hiring routes answer 403", ctx do
     %{a: a, other: other, cand: cand} = ctx
     k = contract!(a.schema_name, cand, "approved", Ecto.UUID.generate())
-    assert hr_call(a, :post, "/orders", other, hiring(cand, k)).status == 403
+    assert hr_call_as(a, :post, "/orders", other, @other_roles, hiring(cand, k)).status == 403
   end
 end
