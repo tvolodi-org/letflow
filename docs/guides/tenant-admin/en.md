@@ -105,6 +105,7 @@ Recovery of an administrator who cannot sign in at all (lost e-mail, no other ad
 
 ## Where else to read
 
+* [Stock: the first weeks with the stock module](stock-first-setup.md) — what to prepare before you install the stock module, what to do after it and what you have to decide.
 * Help links on the asset and stock screens (in the product).
 * `docs/roles.md` for the exact role list.
 * Your platform operator for anything marked *to be confirmed*.
