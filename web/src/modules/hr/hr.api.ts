@@ -44,6 +44,14 @@ export interface HrOrderFilters {
   year?: string
 }
 
+/** The filters of the printed register: the filters of the list and the language of the form. */
+export interface HrRegisterPrint {
+  series: string
+  state?: string
+  year?: string
+  lang?: string
+}
+
 export const hrApi = {
   officers: () => client.get<HrOfficerList>(`${BASE}/officers`),
   /** Replaces the whole list; the server writes one audit line (who, when, the ids added and removed, the reason). */
@@ -67,4 +75,16 @@ export const hrApi = {
   /** Creates the cancelling draft of an approved, printed or closed order. */
   cancelOrder: (id: string, attrs: { reason: string; basis: string; order_date?: string }) =>
     client.post<HrOrder>(`${BASE}/orders/${id}/cancel`, attrs),
+  /**
+   * The printed register of one series: the filtered list of the orders of the series, one line per
+   * order (the number, the date, the kind and the employees; never an IIN). The server sends the
+   * file, so the call goes through `client.getBlob` (the bearer header is attached).
+   */
+  printRegister: (filters: HrRegisterPrint) =>
+    client.getBlob(`${BASE}/orders/print-register`, {
+      series: filters.series,
+      state: filters.state,
+      year: filters.year,
+      lang: filters.lang,
+    }),
 }

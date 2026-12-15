@@ -312,18 +312,26 @@ defmodule Letflow.Modules.Hr.Orders do
   @spec short_names(String.t(), term()) :: String.t()
   def short_names(prefix, ids) when is_list(ids) do
     ids
-    |> Enum.map(fn id ->
-      case ReadApi.lookup(prefix, id, [@card]) do
-        {:ok, c} -> short_name(c)
-        _ -> ""
-      end
-    end)
+    |> Enum.map(&short_name(prefix, &1))
     |> Enum.join(", ")
   end
 
   def short_names(_prefix, _ids), do: ""
 
-  defp short_name(c) do
+  @doc """
+  The short name ("Surname I.O.") of one employee card, or an empty text when the card is not
+  there. The printed register of the orders reads every card of the list once and joins the names
+  (`Letflow.Modules.Hr.OrderPrint`, T-4592).
+  """
+  @spec short_name(String.t(), term()) :: String.t()
+  def short_name(prefix, card_id) when is_binary(prefix) do
+    case ReadApi.lookup(prefix, card_id, [@card]) do
+      {:ok, card} -> card_short_name(card)
+      _ -> ""
+    end
+  end
+
+  defp card_short_name(c) do
     initials =
       [c["name"], c["patronymic"]]
       |> Enum.filter(&(is_binary(&1) and &1 != ""))

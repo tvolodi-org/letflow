@@ -468,6 +468,27 @@ defmodule Letflow.NumberSequences do
   end
 
   @doc """
+  The plain counter values of several records of one type, keyed by record id: the numbers an
+  official form prints (`3`), without the prefix, the period and the series letters the system
+  label `numbers_for/3` answers. One query for the whole list: the printed register of a series
+  reads the numbers of all its rows at once (T-4592).
+  """
+  @spec numbers_values(String.t(), [String.t()], String.t()) :: %{String.t() => pos_integer()}
+  def numbers_values(entity_type, record_ids, schema_prefix)
+      when is_binary(entity_type) and is_list(record_ids) and is_binary(schema_prefix) do
+    Repo.all(
+      from(n in Number,
+        where:
+          n.entity_type == ^entity_type and
+            n.record_id in type(^record_ids, {:array, Ecto.UUID}),
+        select: {n.record_id, n.number}
+      ),
+      prefix: schema_prefix
+    )
+    |> Map.new()
+  end
+
+  @doc """
   Cancels the number of record `record_id` of `entity_type` (see "Cancel: return or gap").
   `actor_id` is the person who cancelled, or nil for a system path. Opens its own transaction
   (nests inside the caller's). Answers `{:ok, %{outcome: "returned" | "gap", number: n,

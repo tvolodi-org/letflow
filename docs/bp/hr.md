@@ -209,7 +209,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 ## BP-HR-23 -- Read the order register
 
-The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind and the employees, never an IIN and never a document number (controls.md section 5, "Printed registers"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.
 
 **Actors and their permissions.**
 
@@ -217,8 +217,8 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /orders/:id/history (planned)`, function `register list`, `history read`
-   Result: built: the list; no IIN
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /orders/:id/history (planned)`, `GET /api/v1/modules/hr/orders/print-register`, function `register list`, `history read`
+   Result: built: the list and the printed register of the series (the number, the date, the kind and the employees; no IIN, no document number)
 
 **Refusals.**
 

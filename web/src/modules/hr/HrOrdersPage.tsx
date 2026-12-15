@@ -26,6 +26,9 @@ import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { parseFilename } from '@/lib/parseFilename'
+import { getUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi, type HrOrder } from './hr.api'
 import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
@@ -58,6 +61,8 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const [picked, setPicked] = useState<string | null>(orderId ?? null)
   /** True while the officer writes a new draft in the detail pane. */
   const [creating, setCreating] = useState(newOrder ?? false)
+  /** The download of the printed register of the series that is open. */
+  const register = usePdfDownload(parseFilename)
 
   // The route names the order that is open: a new route opens the draft, the route of an order opens it.
   useEffect(() => {
@@ -99,6 +104,27 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
     navigate('/admin/hr/orders/new')
   }
 
+  /**
+   * The printed register of the series that is open: the same rows the list shows (the tab, the
+   * state and the year filters), one line per order -- the number, the date, the kind and the
+   * employees, never an IIN. The print language is the UI language (kk UI kk, else ru: the official
+   * forms exist in ru and kk only).
+   */
+  const printRegister = (): void => {
+    void register.run(
+      'register',
+      () =>
+        hrApi.printRegister({
+          series,
+          state: state || undefined,
+          year: year || undefined,
+          lang: getUiLocale() === 'kk' ? 'kk' : 'ru',
+        }),
+      `register-${series}.pdf`,
+      () => 'hr.orders.printError',
+    )
+  }
+
   const detail = creating ? <HrOrderPage /> : picked != null ? <HrOrderPage orderId={picked} /> : null
 
   return (
@@ -108,11 +134,22 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
         title={t('hr.orders.title')}
         lede={t('hr.orders.lede')}
         actions={
-          <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
-            {t('hr.orders.new')}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={printRegister}
+              disabled={register.busyKey !== null}
+              data-testid="hr-orders-print-register"
+            >
+              {t('hr.orders.printRegister')}
+            </Button>
+            <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
+              {t('hr.orders.new')}
+            </Button>
+          </>
         }
       />
+      {register.error !== null && <Banner tone="danger">{t(register.error)}</Banner>}
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <ListDetail
           screen="hr.orders"

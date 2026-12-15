@@ -426,5 +426,16 @@
   "hr_order_cancel.title": {"ru": "ПРИКАЗ об отмене приказа", "kk": "Бұйрықты күшіне қолданбау туралы БҰЙРЫҚ", "kk_status": "machine_draft"},
   "hr_order_cancel.reason": {"ru": "Причина отмены", "kk": "Күшіне қолданбау себебі", "kk_status": "machine_draft"},
   "hr_order_cancel.cancels_number": {"ru": "Отменяемый приказ, номер", "kk": "Күшіне қолданбалатын бұйрық, нөмірі", "kk_status": "machine_draft"},
-  "hr_order_cancel.cancels_date": {"ru": "Отменяемый приказ, дата", "kk": "Күшіне қолданбалатын бұйрық, күні", "kk_status": "machine_draft"}
+  "hr_order_cancel.cancels_date": {"ru": "Отменяемый приказ, дата", "kk": "Күшіне қолданбалатын бұйрық, күні", "kk_status": "machine_draft"},
+  "hr_order_register.title": {"ru": "РЕЕСТР ПРИКАЗОВ", "kk": "БҰЙРЫҚТАР ТІЗІМІ", "kk_status": "machine_draft"},
+  "hr_order_register.series": {"ru": "Серия", "kk": "Сериясы", "kk_status": "machine_draft"},
+  "hr_order_register.year": {"ru": "Год", "kk": "Жылы", "kk_status": "machine_draft"},
+  "hr_order_register.c1": {"ru": "№ п/п", "kk": "№ р/с", "kk_status": "machine_draft"},
+  "hr_order_register.c2": {"ru": "Номер приказа", "kk": "Бұйрық нөмірі", "kk_status": "machine_draft"},
+  "hr_order_register.c3": {"ru": "Дата приказа", "kk": "Бұйрық күні", "kk_status": "machine_draft"},
+  "hr_order_register.c4": {"ru": "Вид приказа", "kk": "Бұйрық түрі", "kk_status": "machine_draft"},
+  "hr_order_register.c5": {"ru": "Работник (Ф.И.О.)", "kk": "Қызметкер (аты-жөні)", "kk_status": "machine_draft"},
+  "hr_order_register.kind.bonus": {"ru": "Премирование", "kk": "Сыйлықақы", "kk_status": "machine_draft"},
+  "hr_order_register.kind.cancellation": {"ru": "Отмена приказа", "kk": "Бұйрықты күшіне қолданбау", "kk_status": "machine_draft"},
+  "hr_order_register.kind.hiring": {"ru": "Приём на работу", "kk": "Жұмысқа қабылдау", "kk_status": "machine_draft"}
 }

@@ -18,8 +18,18 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   the legal entity of the unit of the order's employees; the signer's name and title are the Company
   signer valid on the order date (`Letflow.Modules.Hr.Signers.signer_on/3`). No masking, encryption,
   reveal action or read log (D-277, postponed). Invented data only (D-261).
+
+  ## The printed register of a series (T-4592)
+
+  `hr_order_register` is the third KZ default layout of the module: the register of one series is a
+  printable list (the number, the date, the kind and the employees of every order of the series --
+  never an IIN and never a document number, `docs/bp/hr/controls.md` section 5). The rows are the
+  filtered list of the screen (the tab of the series, the state and the year), so the printed
+  register and the screen show the same orders. The header carries the letters of the series and the
+  year of the filter.
   """
 
+  alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Signers
@@ -30,6 +40,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   @employee "org_employee"
   @unit "org_unit"
   @company "org_legal_entity"
+  @register_form "hr_order_register"
 
   @doc """
   The form and the data of the EMPTY print of a kind: the layout with every value blank (the empty
@@ -73,6 +84,127 @@ defmodule Letflow.Modules.Hr.OrderPrint do
          "signer" => text(signer_data["name"]),
          "signer_position" => text(signer_data["title"])
        }}
+    end
+  end
+
+  @doc """
+  The form and the data of the PRINTED REGISTER of one series: the filtered list of the orders of
+  the series (the tab of the screen), one line per order.
+
+  A line carries the printed number of the order ("03-К": the plain counter value of its register
+  row, padded, and the letters of the series), the date of the order, the kind and the short names
+  of the employees -- never an IIN and never a document number (`docs/bp/hr/controls.md` section 5,
+  "Printed registers"). A draft has no number yet, so its line carries none.
+
+  The header carries the letters of the series and the year of the filter (blank when the filter
+  names no year). `{:ok, form, data}`; the form is the KZ default template `hr_order_register`, the
+  wording is `priv/print_forms/messages.json`. `{:error, :unknown_series}` for a series the module
+  does not know.
+  """
+  @spec register_data(String.t(), [map()], map(), String.t()) ::
+          {:ok, String.t(), map()} | {:error, term()}
+  def register_data(prefix, orders, filters, lang)
+      when is_binary(prefix) and is_list(orders) and is_map(filters) and is_binary(lang) do
+    case OrderKinds.register_type(Map.get(filters, "series")) do
+      {:ok, type} ->
+        definition = series_definition(type, prefix)
+        numbers = NumberSequences.numbers_values(type, register_rows(orders), prefix)
+        names = short_names(prefix, orders)
+
+        lines =
+          orders
+          |> Enum.with_index(1)
+          |> Enum.map(fn {order, no} ->
+            %{
+              "no" => Integer.to_string(no),
+              "number" => line_number(definition, numbers, Map.get(order, "register_row_id")),
+              "date" => date(Map.get(order, "order_date")),
+              "kind" => kind_text(Map.get(order, "kind"), lang),
+              "employees" => employees_text(order, names)
+            }
+          end)
+
+        {:ok, @register_form,
+         %{
+           "series" => letters(definition),
+           "year" => text(Map.get(filters, "year")),
+           "lines" => lines
+         }}
+
+      :error ->
+        {:error, :unknown_series}
+    end
+  end
+
+  # The number definition of the series (the padding and the letters of the series). A series
+  # without a definition has no numbers yet: the register prints no number and no letters.
+  defp series_definition(type, prefix) do
+    case NumberSequences.fetch_binding(type, prefix) do
+      {:ok, definition} -> definition
+      :none -> nil
+    end
+  end
+
+  # The register rows of the orders: the rows that hold the numbers of the series.
+  defp register_rows(orders) do
+    orders
+    |> Enum.map(&Map.get(&1, "register_row_id"))
+    |> Enum.filter(&is_binary/1)
+  end
+
+  # The short names of the employees of the register: one read per card, a card that is named by
+  # many orders is read once.
+  defp short_names(prefix, orders) do
+    orders
+    |> Enum.flat_map(&List.wrap(Map.get(&1, "employees")))
+    |> Enum.uniq()
+    |> Map.new(fn id -> {id, Orders.short_name(prefix, id)} end)
+  end
+
+  defp employees_text(order, names) do
+    order
+    |> Map.get("employees")
+    |> List.wrap()
+    |> Enum.map(&Map.get(names, &1, ""))
+    |> Enum.join(", ")
+  end
+
+  # The printed number of a line: the plain counter value of the register row, padded, and the
+  # letters of the series ("03-К"). A draft has no register row, so it has no number.
+  defp line_number(definition, numbers, row_id) when is_map(definition) and is_binary(row_id) do
+    case Map.get(numbers, row_id) do
+      n when is_integer(n) ->
+        padded = n |> Integer.to_string() |> String.pad_leading(definition.padding, "0")
+
+        if definition.suffix in [nil, ""], do: padded, else: padded <> "-" <> definition.suffix
+
+      _ ->
+        ""
+    end
+  end
+
+  defp line_number(_definition, _numbers, _row_id), do: ""
+
+  # The letters of the series, as the company writes them ("Л/С", "К", "П"): the suffix of the
+  # number definition of the series.
+  defp letters(definition) when is_map(definition) do
+    case Map.get(definition, :suffix) do
+      suffix when is_binary(suffix) -> suffix
+      _ -> ""
+    end
+  end
+
+  defp letters(_definition), do: ""
+
+  # The wording of the kind: the message catalog of the print forms holds it (the wording the
+  # screens use). A kind the catalog does not name prints its key.
+  defp kind_text(kind, lang) do
+    catalog = FormPrint.catalog()
+    key = "hr_order_register.kind." <> to_string(kind)
+
+    case catalog[key] do
+      %{"ru" => ru, "kk" => kk} -> if lang == "kk", do: kk, else: ru
+      _ -> to_string(kind)
     end
   end
 

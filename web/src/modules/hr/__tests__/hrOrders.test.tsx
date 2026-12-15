@@ -20,7 +20,14 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
-const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+const clientMock = vi.hoisted(() => ({
+  get: vi.fn(),
+  getBlob: vi.fn(),
+  put: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  delete: vi.fn(),
+}))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const LIST = '/api/v1/modules/hr/orders'
@@ -69,6 +76,12 @@ function fakeServer(
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone }
     return {}
   })
+  clientMock.getBlob.mockResolvedValue({
+    blob: new Blob(['pdf']),
+    contentType: 'application/pdf',
+    contentDisposition: null,
+    headers: new Headers(),
+  })
   clientMock.post.mockResolvedValue(one)
   clientMock.patch.mockResolvedValue(one)
   clientMock.delete.mockResolvedValue(undefined)
@@ -96,9 +109,12 @@ function Routes() {
 
 beforeEach(() => {
   clientMock.get.mockReset()
+  clientMock.getBlob.mockReset()
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
   clientMock.delete.mockReset()
+  // jsdom has no object URLs: the download of the printed register needs one
+  URL.createObjectURL = vi.fn(() => 'blob:x')
 })
 afterEach(() => cleanup())
 
@@ -147,6 +163,17 @@ describe('W1 the order register', () => {
     // the order opens in the pane of the register, never on a page of its own
     const record = await screen.findByTestId('hr-order-kind')
     expect(screen.getByTestId('registry-details')).toContainElement(record)
+  })
+
+  it('prints the register of the series that is open, with the filters of the screen', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    fireEvent.click(screen.getByTestId('hr-orders-print-register'))
+    await waitFor(() => expect(clientMock.getBlob).toHaveBeenCalledTimes(1))
+    const [path, params] = clientMock.getBlob.mock.calls[0]
+    expect(path).toBe(`${LIST}/print-register`)
+    expect(params).toMatchObject({ series: 'k' })
   })
 
   it('opens the new draft in the detail pane of the register', async () => {
