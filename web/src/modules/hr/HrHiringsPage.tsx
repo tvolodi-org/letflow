@@ -103,14 +103,19 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
         title={t('hr.hirings.title')}
         lede={t('hr.hirings.lede')}
         actions={
-          <Button
-            variant="primary"
-            onClick={() => start.mutate()}
-            loading={start.isPending}
-            data-testid="hr-hirings-new"
-          >
-            {t('hr.hirings.new')}
-          </Button>
+          // A refused screen shows no action (the rule 3 of the design system, the owner checklist 13: no
+          // dead button): the officer without the HR permission cannot start a hiring, so the button that
+          // starts one is not offered next to the refusal of the server.
+          forbidden ? undefined : (
+            <Button
+              variant="primary"
+              onClick={() => start.mutate()}
+              loading={start.isPending}
+              data-testid="hr-hirings-new"
+            >
+              {t('hr.hirings.new')}
+            </Button>
+          )
         }
       />
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>

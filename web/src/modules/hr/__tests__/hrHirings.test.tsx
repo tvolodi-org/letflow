@@ -160,6 +160,20 @@ describe('B8 the hirings list', () => {
     expect(screen.queryByTestId('permission-denied')).toBeNull()
     expect(await screen.findByText('Hirings')).toBeInTheDocument()
   })
+
+  it('offers no action of the header when the server refuses the list', async () => {
+    // The rule 3 of the design system (a no-permission state hides the action) and the owner checklist 13
+    // (no dead button): the officer without the HR permission cannot start a hiring, so the button of the
+    // header is gone next to the refusal of the server — it would only fail on the server.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) throw problem(403, 'forbidden')
+      return {}
+    })
+    renderPage('/admin/hr/hirings')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-hirings-new')).toBeNull()
+    expect(screen.queryByTestId('page-header-actions')).toBeNull()
+  })
 })
 
 describe('B8 the hiring process', () => {

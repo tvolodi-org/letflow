@@ -179,6 +179,9 @@ for an actor that does not exist.
 
 **One refusal step per group** (the scenario style rule): a user without `:HrAccess` (and the tenant administrator without the
 grant) opens the hirings list and a hiring process: refused, identical answers, nothing changed.
+A REFUSED screen shows NO action of the header (the rule 3 of the design system: a no-permission state hides the action; owner
+checklist 13: no dead button): the button "New hiring" is gone next to the refusal of the server, because it could only fail
+there. `web/src/modules/hr/HrHiringsPage.tsx` passes `actions` only while the list is not refused.
 **Cleanup**: drafts are discarded; an approved hiring order is cancelled by a cancelling order of H2 (the assignment row is
 reversed, the Л/С number stays used or returns only if it is the last of its series, В2); after the cancel the card of the run's
 candidate returns to `candidate` (BA decision for B2); the employees of the run carry invented names only. A Л/С number
