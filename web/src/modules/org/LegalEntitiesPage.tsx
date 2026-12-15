@@ -3,8 +3,11 @@
  *
  *  The record carries the tabs that other modules contribute to it (T-4411, the owner rule of 15 Dec 2026): the
  *  Company signer is a SETTING of the company, so its dated table is the tab `Signers` of this record. The org
- *  module reads the registry of the contributions (`web/src/modules/registry.ts`) and never the panel itself, so
- *  it imports no code of the contributing module. */
+ *  module reads the list of the contributions from the provider of the registry
+ *  (`web/src/components/routing/RecordPanelsProvider.tsx`, the value comes from `web/src/modules/registry.ts`)
+ *  and never the panel itself, so it imports no code of the contributing module. It may not import the
+ *  registry either: the registry imports every module, so the import would close a cycle and the route
+ *  table of every module would come out empty. */
 import { useState } from 'react'
 import { Archive } from 'lucide-react'
 import { useIntl } from 'react-intl'
@@ -13,11 +16,11 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { DetailTabs } from '@/components/ui/listDetail'
+import { useRecordPanels } from '@/components/routing/RecordPanelsProvider'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import { RECORD_PANELS } from '@/modules/registry'
 import type { TreeNode } from '@/components/ui/TreeView'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type LegalEntityCreate, type LegalEntityUpdate } from './org.api'
@@ -59,7 +62,7 @@ function LegalEntitiesInner() {
 
   // The panels that other modules contribute to this record (T-4411). A tab shows only when the module
   // that contributes it is installed in this company and the caller holds its permission.
-  const panels = RECORD_PANELS.filter(
+  const panels = useRecordPanels().filter(
     (p) =>
       p.hostType === LEGAL_ENTITY &&
       installedModules.some((m) => m.module_id === p.moduleId) &&

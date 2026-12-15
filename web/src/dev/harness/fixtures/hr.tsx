@@ -6,7 +6,9 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
 import HrOfficersPage from '@/modules/hr/HrOfficersPage'
+import { hrRecordPanels } from '@/modules/hr/recordPanels'
 import LegalEntitiesPage from '@/modules/org/LegalEntitiesPage'
+import { RecordPanelsProvider } from '@/components/routing/RecordPanelsProvider'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -260,7 +262,13 @@ function SignerRecord({ step }: { step: 'tab' | 'form' | 'save' }): ReactElement
     }, 50)
     return () => stop(timer)
   }, [end, step])
-  return <LegalEntitiesPage />
+  // The tabs of the record come from the registry of the contributions; the fixture hands the HR
+  // contribution over the provider, so the org module reads it without importing the HR module.
+  return (
+    <RecordPanelsProvider panels={hrRecordPanels}>
+      <LegalEntitiesPage />
+    </RecordPanelsProvider>
+  )
 }
 
 /** The legal-company screen (the access of a named officer; the `hr` module is installed). */

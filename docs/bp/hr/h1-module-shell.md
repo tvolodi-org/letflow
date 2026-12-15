@@ -156,7 +156,8 @@ cannot be erased, a card's history can be read by the HR role. No read log (D-27
 - The signer table is shown on the EXISTING legal-entity record, as its tab `Signers` (owner rule of 15 Dec 2026, the
   standard practice items 7 and 8): the Company signer is a SETTING of the company, so it has no screen and no entry of the
   menu of its own. The tab shows only when the `hr` module is installed in the company and the caller holds `HrAccess`;
-  the org module reads the registry of the contributions (`web/src/modules/registry.ts`) and imports no code of the HR
+  the org module reads the list of the contributions from the provider of the registry
+  (`web/src/components/routing/RecordPanelsProvider.tsx`) and imports no code of the HR
   module. The routes stay `GET`, `POST /api/v1/modules/hr/signers` (the periods of the company of the record).
 
 ## 4.5 What the platform already has for this
@@ -167,13 +168,13 @@ The Company signer is a dated setting of one record of another module, so the pl
 |---|---|---|
 | A record of a company (the legal entity) that carries a dated setting | the legal-company record of the org module: the tree on the left, the record in the detail panel (`web/src/modules/org/LegalEntitiesPage.tsx`, `OrgScreen`/`OrgDetail`) | REUSED: the record and its panel are the ones of the org module; the HR module adds no screen |
 | A second pane of that record (the tab `Signers` next to the data of the company) | the tab strip of a detail panel (`web/src/components/ui/listDetail/DetailTabs.tsx`, T-1954) and the tabs of the asset card (`web/src/modules/assets/AssetCardForm.tsx`) | REUSED: the same `DetailTabs` the asset card uses |
-| A way for one module to add a pane to the record of another, without the host importing the guest | the registry of the modules (`web/src/modules/registry.ts`), the one file that imports module code (0039 D3); it now also holds the list of the contributions `RECORD_PANELS` | DEVIATES (a new kind of entry in the registry): the org module may import the registry and the types, but no other module's code (the lint of `web/.eslintrc.json` refuses it), so the contribution is declared in the HR module (`web/src/modules/hr/recordPanels.tsx`) and the registry hands it to the host |
+| A way for one module to add a pane to the record of another, without the host importing the guest | the registry of the modules (`web/src/modules/registry.ts`), the one file that imports module code (0039 D3); it now also holds the list of the contributions `RECORD_PANELS` and hands it to the screens through the provider `web/src/components/routing/RecordPanelsProvider.tsx` | DEVIATES (a new kind of entry in the registry, and a new core file): the org module may import the core and the types, but no other module's code (the lint of `web/.eslintrc.json` refuses it), so the contribution is declared in the HR module (`web/src/modules/hr/recordPanels.tsx`) and the registry hands it to the host through the provider. The host may NOT import the registry: the registry imports every module, so the import would close a cycle and the route table of every module would come out empty (the screens would answer "no route matched"). The provider is why the list travels as a value and not as an import |
 | A list of the periods of one company, dated | the list of the periods of the tenant, filtered by the company (`GET /api/v1/modules/hr/signers?legal_entity_id=`, `Letflow.Modules.Hr.Signers.list/2`) | REUSED: the server filters, so the pane of one company never holds the periods of another |
 | The permission of the Chief HR Officer, per user | `HrAccess` at the request edge (`Letflow.Api.HrOfficers`, row B2) and the access answer of the SPA (`GET /me/access`, row W3) | REUSED |
 
 ## 5. Screens, routes and the nav
 
-All screens are under the module guard (`web/src/modules/registry.ts:22-32` lists the modules; a new entry `hrModuleDefinition`
+All screens are under the module guard (`web/src/modules/registry.ts:26-36` lists the modules; a new entry `hrModuleDefinition`
 is appended at the end). Labels below are the English texts of the build task; the ru and kk texts came with its catalogue. The
 screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), so these labels exist in `web/src` today.
 

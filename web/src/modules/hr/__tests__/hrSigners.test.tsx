@@ -243,3 +243,19 @@ describe('W3 the Company signer panel', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('the wiring of the panel (the registry of the contributions)', () => {
+  it('the registry carries the Company signer as a panel of the legal-entity record', async () => {
+    // The host module (org) may not import the code of this module, so the contribution is declared here and
+    // the registry hands it to the host through the core provider (`@/components/routing/RecordPanelsProvider`).
+    const { RECORD_PANELS } = await import('@/modules/registry')
+    const signer = RECORD_PANELS.find((p) => p.tabId === 'signers')
+
+    expect(signer).toBeDefined()
+    expect(signer?.moduleId).toBe('hr')
+    expect(signer?.hostType).toBe('org_legal_entity')
+    expect(signer?.permission).toBe('HrAccess')
+    expect(signer?.panel).toBe(HrSignersPanel)
+    expect(signer?.label('en')).toBe('Signers')
+  })
+})
