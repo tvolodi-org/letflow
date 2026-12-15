@@ -656,8 +656,11 @@ defmodule Letflow.Modules.Hr.Router do
     do: Response.unprocessable(conn, "kind_not_postable")
 
   defp order_error(conn, reason)
-       when reason in ~w(employee_not_working leave_dates_invalid leave_before_start leave_days_zero leave_overlap calendar_missing application_not_done application_not_draft)a,
+       when reason in ~w(employee_not_working leave_dates_invalid leave_before_start leave_days_zero leave_overlap application_not_done application_not_draft)a,
        do: Response.unprocessable(conn, Atom.to_string(reason))
+
+  defp order_error(conn, {:calendar_missing, year}),
+    do: RouterKit.unprocessable(conn, "calendar_missing", %{"year" => year})
 
   defp order_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")

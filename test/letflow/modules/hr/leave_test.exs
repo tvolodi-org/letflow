@@ -403,10 +403,12 @@ defmodule Letflow.Modules.Hr.LeaveTest do
   } do
     app = apply!(a, o, emp, %{"date_from" => "2026-12-28", "date_to" => "2027-01-05"})
     assert app["count"] == nil
-    assert [%{"code" => "calendar_missing"}] = app["warnings"]
+    assert [%{"code" => "calendar_missing", "year" => 2027}] = app["warnings"]
 
     path = "/leave-applications/#{app["record_id"]}"
-    refused(hr_call(a, :post, path <> "/approve", o), "calendar_missing")
+    no_calendar = hr_call(a, :post, path <> "/approve", o)
+    refused(no_calendar, "calendar_missing")
+    assert body_of(no_calendar)["year"] == 2027
     assert body_of(hr_call(a, :get, path, o))["state"] == "draft"
 
     # the order of an application "not needed" is refused at its approval too, with no number
@@ -428,6 +430,67 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     after_refusal = body_of(hr_call(a, :get, "/orders/#{order["record_id"]}", o))
     assert after_refusal["state"] == "draft"
     refute after_refusal["number"]
+  end
+
+  test "L-9 a null pay month is no pay month; it is kept on annual leave only", %{
+    a: a,
+    o: o,
+    emp: emp
+  } do
+    app = apply!(a, o, emp, %{"pay_month" => nil})
+    refute Map.has_key?(app, "pay_month")
+
+    path = "/leave-applications/#{apply!(a, o, emp, %{"pay_month" => "May"})["record_id"]}"
+    cleared = hr_call(a, :patch, path, o, %{"pay_month" => nil})
+    assert cleared.status == 200, cleared.resp_body
+    refute Map.has_key?(body_of(cleared), "pay_month")
+    assert hr_call(a, :post, path <> "/approve", o).status == 200
+
+    unpaid = apply!(a, o, emp, %{"leave_type" => "unpaid_leave", "pay_month" => "May"})
+    refute Map.has_key?(unpaid, "pay_month")
+  end
+
+  test "L-10 an employee id in upper case meets the same rules (R2, R4)", %{
+    a: a,
+    o: o,
+    emp: emp
+  } do
+    upper = String.upcase(emp)
+    first = approved_app!(a, o, upper)
+    assert first["employee_id"] == emp
+    second = approved_app!(a, o, emp)["record_id"]
+
+    one = order!(a, o, upper, first["record_id"])
+    assert one["employees"] == [emp]
+    assert approve(a, o, one).status == 200
+
+    refused(hr_call(a, :post, "/leave-applications", o, app_body(upper)), "leave_overlap")
+    refused(hr_call(a, :post, "/orders", o, order_body(upper, second)), "leave_overlap")
+
+    early = app_body(upper, %{"date_from" => "2026-01-10", "date_to" => "2026-01-12"})
+    refused(hr_call(a, :post, "/leave-applications", o, early), "leave_before_start")
+
+    # an assignment row that names the card in upper case still counts for R2
+    card = card!(a.schema_name, "working")
+    assignment!(a.schema_name, String.upcase(card), "2026-05-01")
+    refused(hr_call(a, :post, "/leave-applications", o, app_body(card)), "leave_before_start")
+  end
+
+  test "L-11 an approved leave order does not wait for signature before it has a print form", %{
+    a: a,
+    o: o,
+    emp: emp
+  } do
+    order = order!(a, o, emp, approved_app!(a, o, emp)["record_id"])
+    assert approve(a, o, order).status == 200
+
+    listed = hr_call(a, :get, "/orders-for-signature", o)
+    assert listed.status == 200, listed.resp_body
+    assert body_of(listed)["items"] == []
+
+    path = "/orders-for-signature/#{order["record_id"]}"
+    assert hr_call(a, :get, path, o).status == 404
+    assert hr_call(a, :post, path <> "/print", o).status == 404
   end
 
   test "L-8 a draft application is deleted; an approved one is not", %{a: a, o: o, emp: emp} do

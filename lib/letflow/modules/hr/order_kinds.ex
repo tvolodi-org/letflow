@@ -52,6 +52,10 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def fetch(kind) when is_binary(kind), do: Map.fetch(@kinds, kind)
   def fetch(_), do: :error
 
+  @doc "The kinds that have a print form, sorted."
+  @spec printable_kinds() :: [String.t()]
+  def printable_kinds, do: Enum.filter(kinds(), &Map.has_key?(@kinds[&1], :form))
+
   @doc """
   The print form of a kind (the KZ default template of its order, design 4.3: a kind names its
   print template id). `{:ok, form}` or `{:error, :unknown_order_kind}`.

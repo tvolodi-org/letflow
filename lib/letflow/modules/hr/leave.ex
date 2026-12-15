@@ -8,8 +8,8 @@ defmodule Letflow.Modules.Hr.Leave do
   may be overridden) and, at approval (`post/2`), STORES `counted_days`, `excluded_holidays` and
   `holidays_setting` (D3). Refusals write nothing and use no number: `:employee_not_working` (R1),
   `:leave_dates_invalid` and `:leave_before_start` (R2), `:leave_days_zero` (R3),
-  `:leave_overlap` (R4, approved orders of the same employee), `:calendar_missing` (R5, at
-  approval only; a draft shows it as a warning), `:application_not_done` (R6).
+  `:leave_overlap` (R4, approved orders of the same employee), `{:calendar_missing, year}` (R5,
+  at approval only; a draft shows it as a warning with the year), `:application_not_done` (R6).
 
   Warnings, never refusals: `balance_exceeded` (D5, annual leave) and `colleague_on_leave` (A-18).
   The balance here is the accrual from the assignment start minus the counted days of the approved,
@@ -48,6 +48,7 @@ defmodule Letflow.Modules.Hr.Leave do
   @spec create(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
   def create(prefix, attrs, %{actor_id: actor}) when is_binary(prefix) and is_map(attrs) do
     state = if Map.has_key?(attrs, "not_needed_reason"), do: "not_needed", else: "draft"
+    attrs = canonical_employee(attrs)
 
     with :ok <- check_keys(attrs, @create_keys),
          :ok <- check_application(prefix, Map.put(attrs, "state", state)),
@@ -123,12 +124,14 @@ defmodule Letflow.Modules.Hr.Leave do
   @doc "Fills the body of a leave order draft from its application and checks R1 to R4 and R6."
   @spec expand(String.t(), map()) :: {:ok, map()} | {:error, term()}
   def expand(prefix, %{"body" => %{"application_id" => app_id} = body, "employees" => [emp]} = fv) do
+    emp = canonical_id(emp)
+
     with :ok <- check_keys(body, @order_keys),
          {:ok, app} <- done_application(prefix, app_id, emp),
          body = app |> Map.take(@dates) |> Map.merge(body),
-         body = if(body["leave_type"] == "annual_leave", do: body, else: body_without_pay(body)),
+         body = tidy(body),
          :ok <- check_leave(prefix, emp, body, nil) do
-      {:ok, Map.put(fv, "body", Map.reject(body, fn {_, v} -> is_nil(v) end))}
+      {:ok, Map.merge(fv, %{"employees" => [emp], "body" => body})}
     end
   end
 
@@ -269,13 +272,16 @@ defmodule Letflow.Modules.Hr.Leave do
     with {:ok, from} <- date(leave, "date_from"),
          {:ok, to} <- date(leave, "date_to") do
       settings = settings(prefix)
+      country = CountryPack.country_of(settings)
 
-      WorkingCalendar.leave_days(
-        CountryPack.country_of(settings),
-        from,
-        to,
-        settings["leave.public_holidays"]
-      )
+      case WorkingCalendar.leave_days(country, from, to, settings["leave.public_holidays"]) do
+        {:error, :calendar_missing} ->
+          year = Enum.find(from.year..to.year, &(not WorkingCalendar.covers?(country, &1)))
+          {:error, {:calendar_missing, year}}
+
+        result ->
+          result
+      end
     end
   end
 
@@ -292,9 +298,14 @@ defmodule Letflow.Modules.Hr.Leave do
 
     {count, warnings} =
       case count(prefix, leave) do
-        {:ok, c} -> {c, balance_warning(leave, c, balance)}
-        {:error, :calendar_missing} -> {nil, [%{"code" => "calendar_missing"}]}
-        {:error, _} -> {nil, []}
+        {:ok, c} ->
+          {c, balance_warning(leave, c, balance)}
+
+        {:error, {:calendar_missing, year}} ->
+          {nil, [%{"code" => "calendar_missing", "year" => year}]}
+
+        {:error, _} ->
+          {nil, []}
       end
 
     colleague =
@@ -389,7 +400,7 @@ defmodule Letflow.Modules.Hr.Leave do
     from(r in Latest,
       where:
         r.entity_type == "hr_assignment" and not r.deleted and
-          fragment("?->>'employee_id' = ?", r.field_values, ^emp),
+          fragment("lower(?->>'employee_id') = ?", r.field_values, ^emp),
       select: min(fragment("?->>'from_date'", r.field_values))
     )
     |> Repo.one(prefix: prefix)
@@ -431,7 +442,26 @@ defmodule Letflow.Modules.Hr.Leave do
 
   defp fields(app), do: Map.drop(app, ["record_id", "entity_type"])
 
-  defp body_without_pay(body), do: Map.delete(body, "pay_month")
+  # What is stored: no null values (the entity fields are typed, `null` clears an optional one) and
+  # a pay month on annual leave only.
+  defp tidy(fv) do
+    fv = Map.reject(fv, fn {_, v} -> is_nil(v) end)
+    if fv["leave_type"] == "annual_leave", do: fv, else: Map.delete(fv, "pay_month")
+  end
+
+  # The rules compare ids as stored text, so an employee id is stored in its canonical form.
+  defp canonical_employee(%{"employee_id" => id} = attrs),
+    do: %{attrs | "employee_id" => canonical_id(id)}
+
+  defp canonical_employee(attrs), do: attrs
+
+  # Anything that is not a UUID stays as sent and is refused by the employee check.
+  defp canonical_id(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, canonical} -> canonical
+      :error -> id
+    end
+  end
 
   defp lock(prefix, record_id) do
     q =
@@ -443,7 +473,7 @@ defmodule Letflow.Modules.Hr.Leave do
   defp write(prefix, nil, fv, actor) do
     attrs = %{
       entity_type: @application,
-      field_values: fv,
+      field_values: tidy(fv),
       actor_id: actor,
       idempotency_key: Ecto.UUID.generate()
     }
@@ -456,7 +486,7 @@ defmodule Letflow.Modules.Hr.Leave do
     attrs = %{
       entity_type: @application,
       record_id: id,
-      field_values: fv,
+      field_values: tidy(fv),
       actor_id: actor,
       idempotency_key: Ecto.UUID.generate()
     }
