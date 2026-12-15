@@ -72,8 +72,9 @@ family of timesheet forms and of the sample.
 | Rounding of hours (В7) | HR module setting `timesheet.hours_rounding` (planned): `0.01`, `0.25`, `0.5` or `1` | `0.01` (two decimals, as the overtime example writes hours) |
 | Warn or refuse at close when an order is still open | HR module setting `timesheet.close_with_open_orders` (planned): `warn` or `refuse` | `warn` (processes.md 2.2: "shown with a warning before closing") |
 
-The module settings live in the HR module's tenant row (`tenant_modules.settings`), as H1 keeps its officers list there
-(h1-module-shell.md section 3.2, on the open branch of T-4377). The allowed tenant setting keys
+The module settings live in the HR module's tenant row (`tenant_modules.settings`), as the HR role grants live there now
+(T-4555, owner D-276 point 1: the key `role_grants` of that row holds `role => [permission]`; h1-module-shell.md section 3.2
+keeps the design record of the officers list this replaced). The allowed tenant setting keys
 (`lib/letflow/identity/tenant_settings.ex:40`) are NOT extended: they are platform settings, these are HR settings.
 
 NOT changeable by a tenant: the list of kinds (system-fixed, D-268), the rule that a closed month refuses changes, the reason
@@ -134,15 +135,18 @@ last day, not dismissed before the first day). Rows are ordered by full name (de
 
 ### 4.1 The month sheet (BP-PLATFORM-60, processes.md T1)
 
-| Step | Actor (permission) | Screen (planned) | Route (planned) | Function (planned) | Result |
+| Step | Actor (permission) | Screen | Route | Function | Result |
 |---|---|---|---|---|---|
-| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:163`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Hr.Timesheets.sheet/3` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
-| correct a cell | same | cell dialog: kind (a list of kinds shown by their codes), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/4` | an `hr_time_record` row with source `correction`; the change-log line |
-| remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/3` | the cell is computed again; the change-log line |
-| close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/3` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
-| reopen the month | same | "Reopen" button, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/reopen` | `Timesheets.reopen/4` | state `open`; a history line with the reason |
+| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:163`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Modules.Hr.Timesheets.sheet/4` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
+| correct a cell | same | cell dialog: kind (a list of kinds shown by their codes), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/5` | an `hr_time_record` row with source `correction`; the change-log line |
+| remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/5` | the cell is computed again; the change-log line |
+| close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/4` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
+| reopen the month | same | "Reopen" button, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/reopen` | `Timesheets.reopen/5` | state `open`; a history line with the reason |
 | print | same | "Print" button (filled), "Print empty" (A-4) | `GET /api/v1/modules/hr/timesheets/:year/:month/print` | `OfficialFormTemplates.active_for_print/3` (`official_form_templates.ex:209`) with the sheet (frozen if closed) | the sheet for the paper signatures |
 | see the history | same | tab "History" of the month | `GET /api/v1/modules/hr/timesheets/:year/:month/history` | `Timesheets.history/3` | close and reopen events with actor, time, reason; corrections with old and new value |
+
+The functions of the table are the built ones (H6-1 and H6-2, T-4412 and T-4413, on the trunk of 15 Dec 2026): the module is
+`Letflow.Modules.Hr.Timesheets`, and every function of it that writes takes the actor in its options (`%{actor_id: ...}`).
 
 Refusals (each names its field; planned reasons):
 
@@ -158,7 +162,7 @@ Refusals (each names its field; planned reasons):
 | close of a month whose working calendar is missing (`covers?`, `working_calendar.ex:81`) | `calendar_missing` |
 | close of a month that has not ended yet (UAT assumption, to be confirmed by the process owner: a month is closed on or after its last day) | `month_not_ended` |
 | reopen without a reason | `reason_required` |
-| a caller without `HrAccess` (the tenant administrator not in the officers list included) | the platform's forbidden answer on the month routes; a correction id of another tenant or unknown is the same not-found (INV-5); nothing changes |
+| a caller without `HrAccess` (the tenant administrator holds no HR grant until he grants the atom to a role) | the platform's forbidden answer on the month routes; a correction id of another tenant or unknown is the same not-found (INV-5); nothing changes |
 
 ### 4.2 The three orders (BP-PLATFORM-61, 62, 63; processes.md T2, T3, T4)
 

@@ -149,7 +149,7 @@
           "POST /api/v1/modules/hr/employees"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:60",
+          "web/src/modules/hr/hrRoutes.tsx:61",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
           "lib/letflow/modules/hr/router.ex:139",
@@ -181,7 +181,7 @@
           "GET /api/v1/modules/hr/employees/:id/history"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:60",
+          "web/src/modules/hr/hrRoutes.tsx:61",
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:433",
           "lib/letflow/modules/hr/cards.ex:172",
