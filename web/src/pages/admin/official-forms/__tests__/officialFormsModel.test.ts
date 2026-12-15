@@ -8,6 +8,7 @@ import type { OfficialFormTemplateMeta } from '@/api/officialFormTemplates'
 import { officialFormsMessages } from '../officialFormsMessages'
 import {
   OFFICIAL_TEMPLATE_FORMS,
+  PLATFORM_RENDERED_FORMS,
   REASON_CODES,
   REFUSAL_CODES,
   conflictKey,
@@ -18,6 +19,7 @@ import {
   placeParts,
   rollbackable,
   rowsOf,
+  usesCompanyTemplate,
 } from '../officialFormsModel'
 
 const REPO = join(__dirname, '..', '..', '..', '..', '..', '..')
@@ -155,5 +157,23 @@ describe('M7 rollbackable and file names', () => {
     expect(fileNameOf('attachment; filename="z1-starter.docx"', 'x.docx')).toBe('z1-starter.docx')
     expect(fileNameOf(null, 'x.docx')).toBe('x.docx')
     expect(fileNameOf('attachment; filename="../evil"', 'x.docx')).toBe('x.docx')
+  })
+})
+
+describe('M8 the forms the platform prints itself (T-4415)', () => {
+  it('names the month sheet and no other form of the registry', () => {
+    expect([...PLATFORM_RENDERED_FORMS]).toEqual(['hr_timesheet'])
+    expect(usesCompanyTemplate('hr_timesheet')).toBe(false)
+    for (const f of OFFICIAL_TEMPLATE_FORMS) {
+      if (f.id === 'hr_timesheet') continue
+      expect(usesCompanyTemplate(f.id)).toBe(true)
+    }
+  })
+
+  it('the notice of such a form has a text in every language', () => {
+    for (const lang of ['en', 'ru', 'kk'] as const) {
+      expect(officialFormsMessages[lang]['officialForms.notice.platformRendered']).toBeTruthy()
+      expect(officialFormsMessages[lang]['officialForms.notice.platformRenderedShort']).toBeTruthy()
+    }
   })
 })

@@ -465,3 +465,36 @@ describe('W-4 edit steps and the docx-only line (T-4258)', () => {
     expect(screen.getByText(/An edited template prints as Word/)).toBeInTheDocument()
   })
 })
+
+describe('W-5 the month sheet has no template action (T-4415)', () => {
+  it('offers no starter, no copy and no upload, and says that the platform prints the form', async () => {
+    await ready('hr_timesheet')
+    expect(screen.queryByTestId('official-forms-starter')).toBeNull()
+    expect(screen.queryByTestId('official-forms-copy-default')).toBeNull()
+    expect(screen.queryByTestId('official-forms-upload-toggle')).toBeNull()
+    expect(screen.getByTestId('official-forms-platform-rendered')).toHaveTextContent(
+      'The platform prints this form in the standard layout. A company template is not used for it yet.',
+    )
+    expect(screen.getByTestId('official-forms-notice')).toHaveTextContent('This form is printed by the platform itself.')
+    // The template workflow is not described either: there is nothing to copy, to edit and to upload.
+    expect(screen.queryByTestId('official-forms-howto')).toBeNull()
+    expect(screen.queryByText('Fields you can insert')).toBeNull()
+    // And the empty state of the version history does not tell the user to download and upload.
+    expect(screen.queryByText('No own templates yet')).toBeNull()
+    expect(screen.queryByText(/Download the starter, edit it in Word and upload it/)).toBeNull()
+    // The print itself is the standard layout, so the state of the panel says so.
+    expect(screen.getByTestId('official-forms-current')).toHaveTextContent('Russian: standard layout')
+    expect(screen.getByTestId('official-forms-current')).toHaveTextContent('Kazakh: standard layout')
+  })
+
+  it.each(['ru', 'kk'] as const)('the reason is in %s and no English is left', async (locale) => {
+    render({ locale, initialSelectedKey: 'hr_timesheet' })
+    await screen.findByTestId('official-forms-current')
+    await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull())
+    const m = officialFormsMessages[locale]
+    expect(screen.getByTestId('official-forms-platform-rendered')).toHaveTextContent(m['officialForms.notice.platformRendered'])
+    expect(screen.getByTestId('official-forms-notice')).toHaveTextContent(m['officialForms.notice.platformRenderedShort'])
+    expect(screen.queryByTestId('official-forms-starter')).toBeNull()
+    expect(screen.queryByTestId('official-forms-upload-toggle')).toBeNull()
+  })
+})
