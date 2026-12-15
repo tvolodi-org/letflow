@@ -138,8 +138,8 @@ const historyRoute: FixtureRoute = {
     status: 200,
     body: {
       items: [
-        { event: 'close', actor_id: 'officer-1', at: '2026-12-02T10:00:00Z' },
-        { event: 'reopen', actor_id: 'officer-1', at: '2026-12-03T10:00:00Z', reason: 'A wrong day' },
+        { event: 'close', actor_id: 'officer-1', actor_display_name: 'Invented Officer', at: '2026-12-02T10:00:00Z' },
+        { event: 'reopen', actor_id: 'officer-1', actor_display_name: 'Invented Officer', at: '2026-12-03T10:00:00Z', reason: 'A wrong day' },
       ],
     },
   }),

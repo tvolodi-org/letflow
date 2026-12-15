@@ -30,6 +30,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { Tabs } from '@/components/ui/Tabs'
 import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
+import { formatDateTime } from '@/i18n/format'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useTimesheetActions, useTimesheetHistory, useTimesheetSheet } from '@/hooks/useTimesheet'
 import { useToast } from '@/hooks/useToast'
@@ -407,7 +408,10 @@ function TimesheetInner() {
                 {history.data?.items.map((line, i) => (
                   <p key={`${line.at}-${i}`} className="lf-hint" data-testid="hr-timesheet-history-line">
                     {t(HISTORY_EVENT[line.event] ?? 'hr.timesheet.history.close')} —{' '}
-                    {t('hr.timesheet.history.line', { at: line.at, actor: line.actor_id })}
+                    {t('hr.timesheet.history.line', {
+                      at: formatDateTime(line.at, undefined, locale),
+                      actor: line.actor_display_name ?? '—',
+                    })}
                     {line.reason ? ` — ${line.reason}` : ''}
                   </p>
                 ))}

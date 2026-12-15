@@ -440,6 +440,10 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
              "reopen"
            ]
 
+    # every line names its actor, so the screen does not show the raw id (owner checklist 5)
+    name = Repo.get!(User, o, prefix: a.schema_name).display_name
+    assert Enum.map(items, & &1["actor_display_name"]) == List.duplicate(name, 4)
+
     assert hr_call(a, :get, "/timesheets/2026/13", o).status == 422
     assert hr_call(a, :get, "/timesheets/20x6/2", o).status == 422
   end

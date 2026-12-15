@@ -39,6 +39,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
   alias Letflow.Identity
+  alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Settings
   alias Letflow.Repo
@@ -216,11 +217,19 @@ defmodule Letflow.Modules.Hr.Timesheets do
     end
   end
 
-  @doc "The history of the month: close, reopen and correction lines, oldest first."
+  @doc """
+  The history of the month: close, reopen and correction lines, oldest first. Each line carries the
+  `actor_display_name` of its actor (display name, else username; nil for a system write or a user
+  that no longer exists), so the screen never shows a raw id.
+  """
   @spec history(String.t(), term(), term()) :: {:ok, map()} | {:error, term()}
   def history(prefix, year, month) when is_binary(prefix) do
     with {:ok, row} <- month_row(prefix, year, month) do
-      {:ok, %{"items" => row.field_values["history"] || []}}
+      lines = row.field_values["history"] || []
+      actors = Enum.map(lines, &%{actor_id: &1["actor_id"]})
+      names = Instances.actor_labels(actors, prefix: prefix)
+      named = &Map.put(&1, "actor_display_name", Map.get(names, &1["actor_id"]))
+      {:ok, %{"items" => Enum.map(lines, named)}}
     end
   end
 

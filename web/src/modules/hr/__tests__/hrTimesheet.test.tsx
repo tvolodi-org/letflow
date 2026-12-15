@@ -7,6 +7,7 @@
  *
  *  Invented people only (D-261).
  */
+import { formatDateTime } from '@/i18n/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -442,8 +443,8 @@ describe('H6-4 the month timesheet of the officer', () => {
         if (path.endsWith('/history')) {
           return {
             items: [
-              { event: 'close', actor_id: 'officer-1', at: '2026-12-02T10:00:00Z' },
-              { event: 'reopen', actor_id: 'officer-1', at: '2026-12-03T10:00:00Z', reason: 'A wrong day' },
+              { event: 'close', actor_id: '7b6f2c1e-0d1a-4c55-9a3e-1f0e2d3c4b5a', actor_display_name: 'Invented Officer', at: '2026-12-02T10:00:00Z' },
+              { event: 'reopen', actor_id: 'b2a1d9e4-5c33-4f21-8a90-6e7d8c9b0a12', actor_display_name: null, at: '2026-12-03T10:00:00Z', reason: 'A wrong day' },
             ],
           }
         }
@@ -458,5 +459,14 @@ describe('H6-4 the month timesheet of the officer', () => {
     expect(await screen.findByText(/The month was closed\./)).toBeInTheDocument()
     expect(screen.getByText(/The month was reopened\./)).toBeInTheDocument()
     expect(screen.getByText(/A wrong day/)).toBeInTheDocument()
+    // owner checklist 5: the person by name (a dash when unknown) and a formatted time, never the raw values
+    const [closeLine, reopenLine] = screen.getAllByTestId('hr-timesheet-history-line')
+    expect(closeLine).toHaveTextContent(formatDateTime('2026-12-02T10:00:00Z', undefined, 'en'))
+    expect(closeLine).toHaveTextContent('Invented Officer')
+    expect(reopenLine).toHaveTextContent('· —')
+    for (const line of [closeLine!, reopenLine!]) {
+      expect(line.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
+      expect(line.textContent).not.toMatch(/T\d\d:\d\d:\d\dZ/)
+    }
   })
 })

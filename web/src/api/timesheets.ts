@@ -56,6 +56,8 @@ export interface TimesheetSheet {
 export interface TimesheetHistoryLine {
   event: 'close' | 'reopen' | 'correction' | 'correction_removed'
   actor_id: string
+  /** The person's name; null for a system write or a user that no longer exists. */
+  actor_display_name?: string | null
   at: string
   reason?: string
   card_id?: string
