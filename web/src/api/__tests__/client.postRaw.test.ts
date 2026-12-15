@@ -77,3 +77,15 @@ describe('client.postBlob', () => {
     await expect(client.postBlob('/export', {})).rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('client.postFile', () => {
+  it('returns the file together with the name header of the server', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('x', { status: 200, headers: { 'Content-Disposition': 'attachment; filename="03.pdf"' } })),
+    )
+    const { contentDisposition } = await client.postFile('/print', {})
+    expect(contentDisposition).toBe('attachment; filename="03.pdf"')
+    vi.unstubAllGlobals()
+  })
+})

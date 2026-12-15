@@ -32,6 +32,33 @@ defmodule Letflow.Modules.Hr.CardPrint do
   and in Russian words and the typed pay month. The application printed is the newest one of the
   card that is not deleted (a card holds one leave application per leave); a card without one
   prints the empty form.
+
+  T-4438 (HR slice H3, build task B7; design `docs/bp/hr/h3-hiring.md` section 6) adds the two
+  forms of the card that the hiring order and the application do not carry: the labour contract
+  (`priv/print_forms/hr_contract.json`) and the personal sheet
+  (`priv/print_forms/hr_pers_sheet.json`).
+
+  The FILLED print of the CONTRACT carries the company and its BIN, the number of the contract
+  (the number of its register row: the number is allocated at the approval of the contract, so a
+  contract without an approved register row prints no number), the date of the contract, the
+  kind of the contract (open-ended or fixed-term, in the wording of the template), the employee
+  of the card with the IIN and the identity document as ordinary fields (D-277), the position and
+  the unit of the contract, the dates of the work in Russian words, the place of work, the
+  salary in figures and in Russian words (the helper of the shared value module, so the words
+  and the figures state the SAME amount) and the probation. The city where the contract is made
+  is NOT held by the platform (the contract kind of B1 has no such field), so that cell of the
+  layout prints blank: nothing is invented.
+
+  The FILLED print of the PERSONAL SHEET is the card itself (the personal sheet is not a
+  document with a state: it is the employee card filled step by step, `docs/bp/hr/entities.md`
+  section 1.8): the personnel number (the code of the org employee), the name fields, the
+  gender, the birth data, the citizenship, the identity document, the IIN, the addresses, the
+  family data, the education, the two flags, the position and the unit of the org structure and
+  the status of the card.
+
+  The wording of the contract clauses is our own text (the officer approves our templates
+  later, A-25), so the Kazakh copy of every key is a machine draft and the kk output carries
+  the draft notice of the catalog.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -44,6 +71,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
       full_name: 1,
       name_of: 3,
       position_of: 2,
+      salary_text: 1,
+      salary_words: 1,
       text: 1,
       type_name: 2,
       unit_of: 2,
@@ -54,17 +83,20 @@ defmodule Letflow.Modules.Hr.CardPrint do
   alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.ReadApi
+  alias Letflow.NumberSequences
   alias Letflow.Repo
   alias Letflow.Words
 
   @card "hr_employee_card"
   @application "hr_hiring_application"
   @leave_application "hr_leave_application"
+  @contract "hr_contract"
+  @contract_register "hr_contract_register"
   @employee "org_employee"
   @unit "org_unit"
   @position "org_position"
   @company "org_legal_entity"
-  @forms ["hr_app_hire", "hr_app_leave", "hr_tax_ded"]
+  @forms ["hr_app_hire", "hr_app_leave", "hr_contract", "hr_pers_sheet", "hr_tax_ded"]
 
   # The box of a deduction line: the line is ticked by the employee, so the mark is the form's own
   # furniture and not the data of the card.
@@ -104,6 +136,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
         "hr_app_hire" -> {:ok, form, application(prefix, card)}
         "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang)}
         "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang)}
+        "hr_contract" -> {:ok, form, contract(prefix, card, lang)}
+        "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang)}
         _ -> {:error, :invalid_form}
       end
     end
@@ -216,6 +250,140 @@ defmodule Letflow.Modules.Hr.CardPrint do
   defp box(card, n),
     do: if(card["tax_deduction_" <> Integer.to_string(n)] == true, do: @box_on, else: @box_off)
 
+  # --- the labour contract (T-4438, H3 B7) -------------------------------------------------------
+
+  # The contract of the card: the newest one that is not deleted. A card without a contract
+  # prints the empty form: nothing is invented.
+  defp contract(prefix, card, lang) do
+    contract = contract_of(prefix, card["record_id"])
+    company = company(prefix, card)
+    signer = signer(prefix, company, contract["contract_date"])
+    position = name_of(prefix, contract["position_id"], @position)
+
+    %{
+      "org_name" => text(company["name"]),
+      "org_bin" => text(company["bin"]),
+      "number" => contract_number(prefix, contract),
+      "contract_date" => date_words(contract["contract_date"]),
+      # The city where the contract is made is not held by the platform (the contract kind of
+      # B1 carries no such field), so the cell of the layout stays blank: nothing is invented.
+      "place" => "",
+      "kind" => kind_word(contract, lang),
+      "employee" => full_name(card),
+      "employee_position" => position,
+      "position" => position,
+      "unit" => name_of(prefix, contract["unit_id"], @unit),
+      "iin" => text(card["iin"]),
+      "id_doc_kind" => text(card["id_doc_kind"]),
+      "id_doc_number" => text(card["id_doc_number"]),
+      "id_doc_issuer" => text(card["id_doc_issuer"]),
+      "id_doc_issue_date" => date_words(card["id_doc_issue_date"]),
+      "start_date" => date_words(contract["start_date"]),
+      "end_date" => date_words(contract["end_date"]),
+      "salary" => salary_text(contract["salary"]),
+      "salary_words" => salary_words(contract["salary"]),
+      "probation" => probation(contract),
+      "work_place" => text(contract["work_place"]),
+      "employer" => text(signer["name"]),
+      "employer_position" => text(signer["title"])
+    }
+  end
+
+  # The number of the contract: the number of its register row. The number is allocated at the
+  # approval of the contract (a later build task), so a contract without an approved register
+  # row prints no number: nothing is invented.
+  defp contract_number(prefix, contract) do
+    with {:ok, definition} <- NumberSequences.fetch_binding(@contract_register, prefix),
+         row_id when is_binary(row_id) <- register_row_id(prefix, contract["record_id"]),
+         n when is_integer(n) <- NumberSequences.number_value(@contract_register, row_id, prefix) do
+      "№ " <> String.pad_leading(Integer.to_string(n), definition.padding || 0, "0")
+    else
+      _ -> ""
+    end
+  end
+
+  # The kind of the contract in the wording of the template (the tenant's own copy carries it).
+  defp kind_word(%{"kind" => "fixed_term"}, lang),
+    do: word_of("hr_contract.kind_fixed_term", lang)
+
+  defp kind_word(%{"kind" => "open_ended"}, lang),
+    do: word_of("hr_contract.kind_open_ended", lang)
+
+  defp kind_word(_contract, _lang), do: ""
+
+  # The probation of the contract: the two dates in Russian words.
+  defp probation(contract) do
+    [contract["probation_from"], contract["probation_to"]]
+    |> Enum.map(&date_words/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.join(" - ")
+  end
+
+  # --- the personal sheet (T-4438, H3 B7) --------------------------------------------------------
+
+  # The personal sheet is the card itself (the entities page 1.8: it is not a document with a
+  # state, it is the employee card filled step by step), so it carries the fields of the card and
+  # the two names of the org structure.
+  defp personal_sheet(prefix, card, lang) do
+    employee = employee_of(prefix, card["org_employee_id"])
+
+    %{
+      "personnel_number" => text(employee["code"]),
+      "surname" => text(card["surname"]),
+      "name" => text(card["name"]),
+      "patronymic" => text(card["patronymic"]),
+      "gender" => gender_word(card, lang),
+      "birth_date" => date_words(card["birth_date"]),
+      "birth_place" => text(card["birth_place"]),
+      "citizenship" => text(card["citizenship"]),
+      "id_doc_kind" => text(card["id_doc_kind"]),
+      "id_doc_number" => text(card["id_doc_number"]),
+      "id_doc_issuer" => text(card["id_doc_issuer"]),
+      "id_doc_issue_date" => date_words(card["id_doc_issue_date"]),
+      "iin" => text(card["iin"]),
+      "registration_address" => text(card["registration_address"]),
+      "residence_address" => text(card["residence_address"]),
+      "family_data" => text(card["family_data"]),
+      "education" => text(card["education"]),
+      "pensioner" => flag(card["pensioner"], lang),
+      "disability" => flag(card["disability"], lang),
+      "position" => name_of(prefix, employee["position_id"], @position),
+      "unit" => name_of(prefix, employee["org_unit_id"], @unit),
+      "status" => status_word(card, lang)
+    }
+  end
+
+  # The gender of the card in the wording of the template (A-30).
+  defp gender_word(card, lang) do
+    with {:ok, word} <-
+           Words.gender_form(
+             card["gender"],
+             word_of("hr_pers_sheet.gender_male", lang),
+             word_of("hr_pers_sheet.gender_female", lang)
+           ) do
+      word
+    else
+      _ -> ""
+    end
+  end
+
+  # A flag of the card: "yes" or "no" in the wording of the template.
+  defp flag(true, lang), do: word_of("hr_pers_sheet.yes", lang)
+  defp flag(false, lang), do: word_of("hr_pers_sheet.no", lang)
+  defp flag(_value, _lang), do: ""
+
+  # The status of the card in the wording of the template.
+  defp status_word(%{"status" => "candidate"}, lang),
+    do: word_of("hr_pers_sheet.status_candidate", lang)
+
+  defp status_word(%{"status" => "working"}, lang),
+    do: word_of("hr_pers_sheet.status_working", lang)
+
+  defp status_word(%{"status" => "dismissed"}, lang),
+    do: word_of("hr_pers_sheet.status_dismissed", lang)
+
+  defp status_word(_card, _lang), do: ""
+
   # --- the reads --------------------------------------------------------------------------------
 
   defp card(prefix, id) do
@@ -252,6 +420,54 @@ defmodule Letflow.Modules.Hr.CardPrint do
       _ -> %{}
     end
   end
+
+  # The contract of the card: the newest one that is not deleted.
+  defp contract_of(prefix, card_id) when is_binary(card_id) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == ^@contract and not r.deleted and
+            fragment("?->>'employee_id' = ?", r.field_values, ^card_id),
+        order_by: [desc: fragment("?->>'contract_date'", r.field_values), asc: r.record_id],
+        limit: 1
+      )
+
+    case Repo.one(q, prefix: prefix) do
+      nil -> %{}
+      row -> Map.merge(row.field_values, %{"record_id" => row.record_id})
+    end
+  end
+
+  defp contract_of(_prefix, _card_id), do: %{}
+
+  # The register row of the contract: the newest one that is not deleted.
+  defp register_row_id(prefix, contract_id) when is_binary(contract_id) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == ^@contract_register and not r.deleted and
+            fragment("?->>'contract_id' = ?", r.field_values, ^contract_id),
+        order_by: [desc: fragment("?->>'contract_date'", r.field_values), asc: r.record_id],
+        limit: 1
+      )
+
+    case Repo.one(q, prefix: prefix) do
+      nil -> nil
+      row -> row.record_id
+    end
+  end
+
+  defp register_row_id(_prefix, _contract_id), do: nil
+
+  # The org employee of the card: the personnel number and the two names of the org structure.
+  defp employee_of(prefix, id) when is_binary(id) do
+    case ReadApi.lookup(prefix, id, [@employee]) do
+      {:ok, employee} -> employee
+      _ -> %{}
+    end
+  end
+
+  defp employee_of(_prefix, _id), do: %{}
 
   # The Company signer valid on the date of the document; no signer prints a blank line.
   defp signer(prefix, company, date) do

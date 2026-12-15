@@ -17,6 +17,12 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
   F-7 the salary in words states the same amount as the salary in figures: a salary with a tiyn
   is never rounded away (the tenge is truncated and the tiyn is printed after it).
 
+  T-4438 (H3 B7) adds the two forms of the card that the order and the application do not carry:
+  F-8 the labour contract prints the company, the number of the contract, the employee with the
+  IIN and the identity document, the dates in Russian words, the salary in figures and in words
+  and the probation; F-9 the personal sheet prints the card of the employee; F-10 the empty print
+  of both forms carries no employee data.
+
   `async: false` (tenant provisioning). Invented people only (D-261).
   """
 
@@ -155,7 +161,8 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
       company: company,
       unit: unit,
       position: position,
-      employee: employee["record_id"]
+      employee: employee["record_id"],
+      employee_code: employee["code"]
     }
   end
 
@@ -215,6 +222,38 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
       "wished_start_date" => "2026-03-15",
       "state" => "draft"
     })
+  end
+
+  # The contract of the card (step 2) and its register row. The register row carries the number of
+  # the series: the platform allocates the number of a bound type when the row is created (the
+  # binding `hr.contract` of the type), and the print of the contract reads that number.
+  defp contract!(ctx, card, org) do
+    contract =
+      put!(ctx.a.schema_name, "hr_contract", %{
+        "employee_id" => card,
+        "contract_date" => "2026-03-01",
+        "kind" => "open_ended",
+        "start_date" => "2026-03-15",
+        "position_id" => org.position["record_id"],
+        "unit_id" => org.unit["record_id"],
+        "work_place" => "Almaty",
+        "salary" => 150_000,
+        "probation_months" => 3,
+        "probation_from" => "2026-03-15",
+        "probation_to" => "2026-06-15",
+        "state" => "approved"
+      })
+
+    put!(ctx.a.schema_name, "hr_contract_register", %{
+      "contract_id" => contract,
+      "contract_date" => "2026-03-01",
+      "employee_id" => card,
+      "kind" => "open_ended",
+      "start_date" => "2026-03-15",
+      "state" => "valid"
+    })
+
+    contract
   end
 
   # An approved contract of the card (step 2) and the hiring order that cites it (step 3).
@@ -588,5 +627,167 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     text = docx_text(conn.resp_body)
     assert text =~ "150000.5"
     assert text =~ "сто пятьдесят тысяч тенге 50 тиын"
+  end
+
+  # T-4438 (H3 B7): the labour contract and the personal sheet.
+  test "F-8: the labour contract prints its own form, filled with the contract", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+
+    card =
+      card!(a.schema_name, org, "male", %{
+        "iin" => "123456789012",
+        "id_doc_kind" => "Удостоверение личности",
+        "id_doc_number" => "ID-001",
+        "id_doc_issuer" => "Invented Authority",
+        "id_doc_issue_date" => "2026-01-05"
+      })
+
+    contract!(ctx, card, org)
+
+    conn =
+      hr_call(a, :get, "/employees/#{card}/print", o, %{}, %{
+        "form" => "hr_contract",
+        "format" => "docx"
+      })
+
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+
+    # the form of the contract, not the form of another document
+    assert text =~ "ТРУДОВОЙ ДОГОВОР"
+    # the company and its BIN, the employee, the position and the unit of the contract
+    assert text =~ org.company["name"]
+    assert text =~ org.company["bin"]
+    assert text =~ "Testov Aman Qyzmet"
+    assert text =~ org.position["name"]
+    assert text =~ org.unit["name"]
+    # the dates in Russian words (design section 6, "Russian words")
+    assert text =~ "01 марта 2026 года"
+    assert text =~ "15 марта 2026 года"
+    # the salary in figures and in Russian words
+    assert text =~ "150000"
+    assert text =~ "сто пятьдесят тысяч"
+    # the probation of the contract
+    assert text =~ "15 марта 2026 года - 15 июня 2026 года"
+    # the IIN and the identity document are ordinary fields (D-277): they print
+    assert text =~ "123456789012"
+    assert text =~ "ID-001"
+    # the number of the contract (the number of its register row)
+    assert text =~ "№ 01"
+
+    # the data of the print, read from the mapper itself
+    {:ok, form, data} = CardPrint.data("hr_contract", a.schema_name, card, "ru")
+    assert form == "hr_contract"
+    assert data["number"] == "№ 01"
+    assert data["org_name"] == org.company["name"]
+    assert data["org_bin"] == org.company["bin"]
+    assert data["employee"] == "Testov Aman Qyzmet"
+    assert data["position"] == org.position["name"]
+    assert data["unit"] == org.unit["name"]
+    assert data["contract_date"] == "01 марта 2026 года"
+    assert data["start_date"] == "15 марта 2026 года"
+    assert data["salary"] in ["150000", "150000.00"]
+    assert data["salary_words"] == "сто пятьдесят тысяч"
+    assert data["probation"] == "15 марта 2026 года - 15 июня 2026 года"
+    assert data["kind"] == "бессрочный"
+    assert data["iin"] == "123456789012"
+    assert data["id_doc_number"] == "ID-001"
+    assert data["id_doc_issue_date"] == "05 января 2026 года"
+    assert data["work_place"] == "Almaty"
+    # the employer is the director of the company (the Company signer)
+    assert data["employer"] == "Invented Director"
+    assert data["employer_position"] == "Director"
+    # the city where the contract is made is not held by the platform: it stays blank
+    assert data["place"] == ""
+  end
+
+  test "F-9: the personal sheet prints the card of the employee", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+
+    card =
+      card!(a.schema_name, org, "female", %{
+        "birth_date" => "1990-04-17",
+        "birth_place" => "Almaty",
+        "citizenship" => "Kazakhstan",
+        "registration_address" => "Invented Street 1",
+        "residence_address" => "Invented Street 2",
+        "family_data" => "Invented Family",
+        "education" => "Invented Education",
+        "pensioner" => false,
+        "disability" => true,
+        "status" => "working"
+      })
+
+    conn =
+      hr_call(a, :get, "/employees/#{card}/print", o, %{}, %{
+        "form" => "hr_pers_sheet",
+        "format" => "docx"
+      })
+
+    assert conn.status == 200, conn.resp_body
+    text = docx_text(conn.resp_body)
+    assert text =~ "ЛИЧНЫЙ ЛИСТ РАБОТНИКА"
+    # the name fields of the card are printed one by one (the sheet is the card itself)
+    assert text =~ "Testov"
+    assert text =~ "Aman"
+    assert text =~ "Qyzmet"
+    assert text =~ "17 апреля 1990 года"
+    assert text =~ "Almaty"
+    assert text =~ "Invented Street 1"
+    assert text =~ "Invented Education"
+
+    {:ok, form, data} = CardPrint.data("hr_pers_sheet", a.schema_name, card, "ru")
+    assert form == "hr_pers_sheet"
+    assert data["personnel_number"] == org.employee_code
+    assert data["surname"] == "Testov"
+    assert data["name"] == "Aman"
+    assert data["patronymic"] == "Qyzmet"
+    assert data["gender"] == "женский"
+    assert data["birth_date"] == "17 апреля 1990 года"
+    assert data["birth_place"] == "Almaty"
+    assert data["citizenship"] == "Kazakhstan"
+    assert data["registration_address"] == "Invented Street 1"
+    assert data["residence_address"] == "Invented Street 2"
+    assert data["family_data"] == "Invented Family"
+    assert data["education"] == "Invented Education"
+    # the two flags and the status are the wording of the template
+    assert data["pensioner"] == "нет"
+    assert data["disability"] == "да"
+    assert data["status"] == "работает"
+    assert data["position"] == org.position["name"]
+    assert data["unit"] == org.unit["name"]
+  end
+
+  test "F-10: the empty print of the two forms of the card carries no employee data", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org, "male")
+
+    for form <- ["hr_contract", "hr_pers_sheet"] do
+      conn =
+        hr_call(a, :get, "/employees/print-empty", o, %{}, %{"form" => form, "format" => "docx"})
+
+      assert conn.status == 200, conn.resp_body
+      text = docx_text(conn.resp_body)
+      refute text =~ "Testov"
+      refute text =~ "123456789012"
+      refute text =~ "№ 01"
+    end
+
+    # the filled print of the same forms carries the employee: the refutes above can fail
+    contract!(ctx, card, org)
+
+    filled =
+      hr_call(a, :get, "/employees/#{card}/print", o, %{}, %{
+        "form" => "hr_contract",
+        "format" => "docx"
+      })
+
+    assert filled.status == 200, filled.resp_body
+    assert docx_text(filled.resp_body) =~ "Testov Aman Qyzmet"
   end
 end
