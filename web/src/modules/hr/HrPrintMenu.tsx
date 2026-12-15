@@ -2,7 +2,7 @@
  *  choices of format (PDF, Word) and language (Russian, Kazakh). Built like the print menu of the asset
  *  documents (`aria-haspopup`, role=menu, Escape closes and returns focus, an outside mousedown closes,
  *  arrows move); the HR module does not import another module. The download belongs to the caller
- *  (`onPick`). A blocked button, and a group without a form, say why on the screen. */
+ *  (`onPick`). A blocked button says why on the screen. */
 import { useEffect, useId, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ChevronDown, FileText } from 'lucide-react'
@@ -20,8 +20,6 @@ export interface HrPrintGroup {
   /** Key of the group, part of the test ids when the menu has more than one group. */
   id: string
   title?: string
-  /** Message id: why the group has no choices. */
-  reasonId?: string
 }
 
 export interface HrPrintMenuProps {
@@ -100,9 +98,9 @@ export function HrPrintMenu({ label, testId, groups, busy, blockedReasonId, onPi
         <ChevronDown className="lf-icon" aria-hidden="true" />
       </button>
       {blockedReasonId && (
-        <span id={reasonDomId} className="lf-hint" data-testid={`${testId}-reason`}>
+        <p id={reasonDomId} className="lf-hint" data-testid={`${testId}-reason`}>
           {t(blockedReasonId)}
-        </span>
+        </p>
       )}
       {open && !blocked && (
         <PortalMenu anchor={trigger} menuRef={menu} label={label}>
@@ -114,43 +112,30 @@ export function HrPrintMenu({ label, testId, groups, busy, blockedReasonId, onPi
                   <strong>{group.title}</strong>
                 </div>
               )}
-              {group.reasonId ? (
-                <a
-                  href="#"
-                  role="menuitem"
-                  aria-disabled="true"
-                  className="lf-lang__item"
-                  data-testid={`${testId}-${group.id}-none`}
-                  onClick={(e) => e.preventDefault()}
-                >
-                  <span className="lf-lang__code lf-formmenu__reason">{t(group.reasonId)}</span>
-                </a>
-              ) : (
-                CHOICES.map(({ format, lang }) => {
-                  const itemId = [testId, ...(group.title ? [group.id] : []), format, lang].join('-')
-                  return (
-                    <a
-                      key={`${format}-${lang}`}
-                      href="#"
-                      role="menuitem"
-                      className="lf-lang__item"
-                      data-testid={itemId}
-                      onClick={(e) => {
+              {CHOICES.map(({ format, lang }) => {
+                const itemId = [testId, ...(group.title ? [group.id] : []), format, lang].join('-')
+                return (
+                  <a
+                    key={`${format}-${lang}`}
+                    href="#"
+                    role="menuitem"
+                    className="lf-lang__item"
+                    data-testid={itemId}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      pick(group.id, format, lang)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === ' ') {
                         e.preventDefault()
                         pick(group.id, format, lang)
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === ' ') {
-                          e.preventDefault()
-                          pick(group.id, format, lang)
-                        }
-                      }}
-                    >
-                      <span>{t(`hr.print.item.${format}.${lang}`)}</span>
-                    </a>
-                  )
-                })
-              )}
+                      }
+                    }}
+                  >
+                    <span>{t(`hr.print.item.${format}.${lang}`)}</span>
+                  </a>
+                )
+              })}
             </div>
           ))}
         </PortalMenu>
