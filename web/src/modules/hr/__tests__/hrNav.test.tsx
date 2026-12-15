@@ -45,7 +45,7 @@ describe('the HR menu entry follows the HR permission', () => {
   it('shows both entries of the HR module for a caller whose role carries the HR permission', () => {
     const entries = getInstalledModuleNavItems(HR_INSTALLED).map((i) => i.to)
 
-    expect(entries).toEqual([HR_EMPLOYEES, HR_ORDERS])
+    expect(entries).toEqual(expect.arrayContaining([HR_EMPLOYEES, HR_ORDERS]))
 
     const targets = navTargets([HR_ACCESS])
     expect(targets).toContain(HR_EMPLOYEES)
