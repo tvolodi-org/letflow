@@ -85,12 +85,12 @@ function fakeServer(items: unknown[] = [OPEN_HIRING], one: unknown = OPEN_HIRING
   })
 }
 
-function renderPage(at: string) {
+function renderPage(at: string, permissions: string[] = ['HrAccess']) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider
-        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } }}
+        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions } }}
       >
         <MemoryRouter initialEntries={[at]}>
           <Routes />
@@ -146,6 +146,19 @@ describe('B8 the hirings list', () => {
     renderPage('/admin/hr/hirings')
     fireEvent.click(await screen.findByTestId('hr-hirings-new'))
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(LIST, {}))
+  })
+
+  it('opens the hirings for a Chief HR Officer whose access list carries no HR atom', async () => {
+    // The Chief HR Officer is named per user (D-276, BP-HR-02): the server grants the HR access at the
+    // request edge (lib/letflow/plugs/authorize.ex:170), while the access list of the SPA
+    // (`GET /me/access`, lib/letflow/routers/me.ex:379) is built from the role overlay alone. The list of
+    // that officer carries no `HrAccess`, so a client-side guard on the route would refuse the screen to
+    // the very person the process names; the employee routes of the module carry no such guard for the
+    // same reason. The server is the gate: it answers 403 and the screen says so.
+    fakeServer()
+    renderPage('/admin/hr/hirings', [])
+    expect(screen.queryByTestId('permission-denied')).toBeNull()
+    expect(await screen.findByText('Hirings')).toBeInTheDocument()
   })
 })
 

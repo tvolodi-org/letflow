@@ -13,10 +13,12 @@
  *  render ONE element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the
  *  two panes of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
  *
- *  The employee routes carry no `RequirePermission`: the HR permission of the Chief HR Officer is granted per
- *  user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA (`GET /me/access`) does
- *  not carry that per-user grant — the server refuses the calls of a caller without it (403 on the list, the
- *  same 404 as for an unknown card on a card, INV-5), and the screen shows that answer. */
+ *  The employee routes and the hiring routes carry no `RequirePermission`: the HR permission of the Chief HR
+ *  Officer is granted per user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA
+ *  (`GET /me/access`) does not carry that per-user grant — the server refuses the calls of a caller without it
+ *  (403 on the list, the same 404 as for an unknown card on a card, INV-5), and the screen shows that answer.
+ *  A client-side guard would refuse the screen to the very person the process names (the Chief HR Officer of
+ *  the list of the tenant administrator, BP-HR-02). */
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router-dom'
 import { useLocation, useParams } from 'react-router-dom'
@@ -101,19 +103,11 @@ export const hrRouteObjects: RouteObject[] = [
       },
       {
         path: 'hirings',
-        element: (
-          <RequirePermission permission={HR_ACCESS}>
-            <HrHiringsRoute />
-          </RequirePermission>
-        ),
+        element: <HrHiringsRoute />,
       },
       {
         path: 'hirings/:id',
-        element: (
-          <RequirePermission permission={HR_ACCESS}>
-            <HrHiringsRoute />
-          </RequirePermission>
-        ),
+        element: <HrHiringsRoute />,
       },
     ],
   },
