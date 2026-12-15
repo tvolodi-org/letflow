@@ -10,6 +10,12 @@ again at commit `00a2f8bcd` (15 Dec 2026), the trunk this branch carries after t
 (T-5739, T-5740), and all of them hold at it. The owner asked for NO questions on details (D-276): where a source cannot be read, this page
 decides by the specification pages and the owner's sample documents and marks the point **UNVERIFIED**; the PM is told afterwards.
 
+**Amended by build task B10 (T-4441, 15 Dec 2026):** the addresses of the two registers (section 7) are the real
+SPA paths of the HR module (`/admin/hr/registers/contracts` and `/admin/hr/registers/assignments`), the filter of the
+assignment register is a period (`from`, `to`), the print row of section 7 says where the print buttons hang, and the
+deviations of section 7 name the shape of the two registers (a table, not a list with a record beside it). The code
+pointers of this page were re-read at commit `23df6cfa1` (15 Dec 2026), the trunk this branch carries.
+
 **Sources read.** `docs/bp/hr/` (README V4, entities, processes, controls, first-slice, uat-outlines), `docs/bp/hr/hr-audit-2026-12.md`
 (section 1.1 hiring, section 2 row 8), `docs/bp/uat-browser-scenario-format.md`, `docs/bp/README.md` (entry schema), and the code
 named below. The owner's example documents (outside every repository) were opened **in place** for layout and field names only:
@@ -177,9 +183,9 @@ for an actor that does not exist.
 | Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
 | Tax-deduction ticks (step 4) | nine ticks, date | `BP-HR-33-card-hiring-ui.json` | tick two lines; print filled; the change log shows the two ticks |
 | Card: probation block and "probation passed" | probation end, mark | `BP-HR-33-card-hiring-ui.json` | set the mark; the mark button disappears; the change log has it |
-| Contract register `/hr/registers/contracts` | rows | `BP-HR-34-registers-ui.json` | the contract of this run is a row |
-| Assignment register `/hr/registers/assignments` | rows, filter by date | `BP-HR-34-registers-ui.json` | the assignment of this run is a row with an empty "to" |
-| Print (every form, filled and empty) | the docx | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
+| Contract register `/admin/hr/registers/contracts` | rows | `BP-HR-34-registers-ui.json` | the contract of this run is a row |
+| Assignment register `/admin/hr/registers/assignments` | rows, filter by period (`from`, `to`) | `BP-HR-34-registers-ui.json` | the assignment of this run is a row with an empty "to" |
+| Print (every form, filled and empty) | the docx: the FILLED form of the four documents of the card hangs on the card, the EMPTY form of the four hangs on the list of the cards; the hiring order prints from its card and its empty form from the register of the orders | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
 
 **One refusal step per group** (the scenario style rule): a user without `:HrAccess` (and the tenant administrator without the
 grant) opens the hirings list and a hiring process: refused, identical answers, nothing changed.
@@ -216,7 +222,7 @@ REUSED and what DEVIATES, with the file that carries it.
 | The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:301-331`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
 | The list of the hirings filters and sorts in the BROWSER, not on the server | the route `GET /api/v1/modules/hr/hirings` takes no filter and no sort (`lib/letflow/modules/hr/router.ex:486`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a server-side filter would be a backend change of another row. The list therefore narrows the rows the server sent to one state (open, closed, cancelled, error) with the `Select` of the pane of the list (`web/src/modules/hr/HrHiringsPage.tsx`, the `tools` of the `ListDetail`), and the header of the column "Started" reverses the order in the browser (the shared `DataTable` in its uncontrolled mode, the way the assets, codes and items screens do it). The notice of a truncated list stays under the table, so the officer still sees that only the first 200 hirings were read. |
 | The panel of a hiring shows the steps and the form of the OPEN step only | the forms of the steps 2 to 5 (the contract, the ticks, the probation) come with build row B9; they go into the SAME panel, not into pages of their own. |
-| No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
+| The two registers are TABLES, not a list with a record beside it | a row of the contract register is a number, a date, an employee, a kind and a state; a row of the assignment register is an employee, a unit, a position and two dates. A row is written by the approve event of its document and is never written by hand, so there is nothing to open and nothing to edit beside it: the screen keeps the grid of the design system (the owner order of 15 Dec 2026: a screen with no list+record shape keeps its shape and says so) |
 
 ## 8. Process-map rows (BP docs)
 
@@ -253,7 +259,7 @@ Order top to bottom. "Needs" names what must be MERGED first (a task that only w
 | B7 | feat(hr): print templates 2: the labour contract and the personal sheet (ru, KZ default) | two layouts, message keys (the contract is the longest text), pack list, tests; BP-HR-35 | B6, B1 | M (about 6 files; split the contract alone if its text passes 500 lines) |
 | B8 | feat(hr): screens: Hirings list, hiring process view, application form, with browser scenario `BP-HR-31-hiring-ui.json` and the shot matrix | web pages under the HR module, route registration, i18n keys, the scenario file | B3 | M (about 10 files) |
 | B9 | feat(hr): screens: contract form, ticks form, probation block, with `BP-HR-32-contract-ui.json` and `BP-HR-33-card-hiring-ui.json` | web pages, i18n keys, two scenario files | B8, B5 | M (about 10 files) |
-| B10 | feat(hr): screens: contract and assignment registers, print buttons, with `BP-HR-34-registers-ui.json` and `BP-HR-35-hiring-print-ui.json` | web pages, i18n keys, two scenario files; BP-HR-34 | B9, B7 | M (about 8 files) |
+| B10 | feat(hr): screens: contract and assignment registers, print buttons, with `BP-HR-34-registers-ui.json` and `BP-HR-35-hiring-print-ui.json` | web pages, i18n keys, two scenario files, the two read routes of the registers (`lib/letflow/modules/hr/registers.ex`); BP-HR-34 | B9, B7 | M (about 8 files) |
 
 Every build task runs on a test tenant of the suite; none creates a tenant or installs the module on a host (D-276). The browser
 scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.

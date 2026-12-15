@@ -29,10 +29,15 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { parseFilename } from '@/lib/parseFilename'
 import HrEmployeeCardPage from './HrEmployeeCardPage'
 import HrEmployeeCreatePage from './HrEmployeeCreatePage'
+import { hrApi } from './hr.api'
 import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
+import { HrPrintMenu } from './HrPrintMenu'
+import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
 
 /** The page of the list: the server caps a page at 50 rows and answers the cursor of the next one, so the
  *  officer pages through the list with the button under it. */
@@ -78,6 +83,9 @@ function HrEmployeesInner({
   const [applied, setApplied] = useState<HrEmployeeSearch>(initialSearch ?? { by: 'code', value: '' })
   /** The card that is open in the detail pane: the one the route names, the one the reader clicks. */
   const [picked, setPicked] = useState<string | null>(employeeId ?? null)
+  /** The EMPTY print of the documents of the card (BP-HR-35): the layout with every value blank. It
+   *  needs no card, so it sits on the list of the cards (the FILLED print is on the card itself). */
+  const pdf = usePdfDownload(parseFilename)
   /** True while the officer writes a new employee in the detail pane. */
   const [creating, setCreating] = useState(newEmployee ?? false)
   /** True while the form of the pane holds an unsaved change: the Escape key belongs to the form then, not to
@@ -178,9 +186,25 @@ function HrEmployeesInner({
         title={t('hr.employees.title')}
         lede={t('hr.employees.lede')}
         actions={
-          <Button variant="primary" onClick={startNew} data-testid="hr-employees-new">
-            {t('hr.employees.new')}
-          </Button>
+          <>
+            <HrPrintMenu
+              label={t('hr.print.emptyCardForms')}
+              testId="hr-employees-print-empty"
+              groups={CARD_PRINT_FORMS.map((form) => ({ id: form.id, title: t(form.messageId) }))}
+              busy={pdf.busyKey !== null}
+              onPick={(form, format, lang) => {
+                void pdf.run(
+                  `${form}-${format}-${lang}`,
+                  () => hrApi.printEmptyCardForm(form, format, lang),
+                  `${form}_empty.${format}`,
+                  printErrorId,
+                )
+              }}
+            />
+            <Button variant="primary" onClick={startNew} data-testid="hr-employees-new">
+              {t('hr.employees.new')}
+            </Button>
+          </>
         }
       />
       <QueryStateBoundary state={state} onRetry={() => void list.refetch()}>

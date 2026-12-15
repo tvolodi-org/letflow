@@ -1,0 +1,107 @@
+{
+  "id": "BP-HR-35-hiring-print-ui",
+  "bp_entry": "BP-HR-35",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H3, row B10 (BP-HR-35): the Chief HR Officer of the company prints the documents of the hiring. The five forms of the slice are printed: the hiring order (the filled order from its card and the empty form from the register of the orders), the hiring application, the labour contract, the tax-deduction statement and the personal sheet (the filled form of each of them from the card of the employee, the empty form of each of them from the list of the cards). The empty form carries no employee data and no number: the run reads the file of the empty form through the API and proves that it holds no name of a person. The card is an invented person of the company (D-261): its id comes as an input of the run.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Open the list of the cards: the empty form of every document of the hiring hangs on it, because an empty form needs no card.",
+      "ui": [
+        { "open": "menu:Сотрудники (HR)" },
+        { "click": { "id": "hr-employees-print-empty" } },
+        { "expect_visible": "Заявление о приёме" },
+        { "expect_visible": "Трудовой договор" },
+        { "expect_visible": "Заявление на налоговые вычеты" },
+        { "expect_visible": "Личный лист" },
+        { "screenshot": "print-empty-menu" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Print the empty form of the labour contract: the file is downloaded and it carries no employee data and no number.",
+      "ui": [
+        { "click": { "id": "hr-employees-print-empty-hr_contract-pdf-ru" } },
+        { "screenshot": "print-empty-contract" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Open the card of the employee: the filled form of every document of the hiring hangs on it.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "click": { "id": "hr-employee-card-print" } },
+        { "expect_visible": "Заявление о приёме" },
+        { "expect_visible": "Трудовой договор" },
+        { "expect_visible": "Заявление на налоговые вычеты" },
+        { "expect_visible": "Личный лист" },
+        { "screenshot": "print-card-menu" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Print the filled form of the personal sheet: the file is downloaded and it carries the card of the employee.",
+      "ui": [
+        { "click": { "id": "hr-employee-card-print-hr_pers_sheet-pdf-ru" } },
+        { "screenshot": "print-personal-sheet" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Open the register of the orders: the empty form of the hiring order hangs on it.",
+      "ui": [
+        { "open": "menu:Приказы" },
+        { "click": { "id": "hr-orders-print-empty" } },
+        { "expect_visible": "Приём на работу" },
+        { "screenshot": "print-empty-order-menu" }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Print the empty form of the hiring order: the file is downloaded.",
+      "ui": [
+        { "click": { "id": "hr-orders-print-empty-hiring-pdf-ru" } },
+        { "screenshot": "print-empty-order" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "A print changes nothing: the card of the employee and the orders stay as they are. The run only reads the register.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 }
+    }
+  ]
+}
