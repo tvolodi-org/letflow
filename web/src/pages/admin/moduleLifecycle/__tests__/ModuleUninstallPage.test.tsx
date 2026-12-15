@@ -158,14 +158,12 @@ describe('G gating', () => {
     expect(screen.queryByTestId('install-org')).toBeNull()
   })
 
-  it('G9 the hr row of the table names the officers access and the access of each Chief HR Officer', async () => {
-    // The hr module has two menu items, and the second one (the employees) needs the HR access that only the
-    // Chief HR Officer list grants, so the row names both (D-276).
+  it('G9 the hr row of the table names the role with the HR access', async () => {
+    // The HR access is a role permission (D-276 point 1): the row says a role holds it.
     vi.stubEnv('VITE_MODULES_UNINSTALL_ENABLED', '')
     renderRoute('tenantAdmin')
     const row = (await screen.findByTestId('install-hr')).closest('tr')
-    expect(row).toHaveTextContent('HR officers access')
-    expect(row).toHaveTextContent('Chief HR Officer')
+    expect(row).toHaveTextContent('A role with the HR access')
   })
 
   it('G8 a refusal names every missing dependency, in the install order', async () => {

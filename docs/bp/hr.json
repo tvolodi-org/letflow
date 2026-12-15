@@ -3,7 +3,7 @@
     "id": "BP-HR-01",
     "area": "hr",
     "title": "Install the HR module in a company",
-    "description": "The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex:19-28). After install nobody holds the HR permission: the Chief HR Officer list is empty (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex:151-152); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs:72-83 lists the compiled modules; web/src/modules/registry.ts:23-34). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex:19-28). After install nobody holds the HR permission: no role carries the grant yet (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex:151-152); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs:72-83 lists the compiled modules; web/src/modules/registry.ts:23-34). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -31,7 +31,7 @@
           "lib/letflow/plugs/api_pipeline.ex:248",
           "lib/letflow/modules/org/org.ex:168"
         ],
-        "result": "planned: hr is installed; the two HR types exist, are managed and restricted; the officer list is empty",
+        "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -57,95 +57,79 @@
   {
     "id": "BP-HR-02",
     "area": "hr",
-    "title": "Name the Chief HR Officers of the company (the HR permission)",
-    "description": "The tenant administrator names the users who are Chief HR Officers, himself or others (owner D-276 option A: the HR permission is not in the administrator's catch-all and he may grant it to himself or to others). The list is stored per user in the hr module's tenant row (key hr_officers); at the request edge a listed user gets HrAccess; a missing or unreadable row is no grant (fail closed). Every add and remove writes one audit line. DEVIATION FLAGGED (D-253): the platform's grant overlay is per ROLE (lib/letflow/api/tenant_grants.ex:3, Authorization.grantable/0 at lib/letflow/api/authorization.ex:2245 lists TENANT_ADMIN: [:HrAccess]); a role grant cannot reach the Chief Accountant who is not an administrator, so H1 adds the per-user list (design docs/bp/hr/h1-module-shell.md section 2 and 3.2). CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: who is in the list (upgrade-safe, never written by an upgrade). The list and its edge loader are built (task B2, lib/letflow/api/hr_officers.ex and lib/letflow/modules/hr/router.ex); the screen of the tenant administrator is built (task W1, web/src/modules/hr/). HrAccess is held by no built-in role (lib/letflow/api/authorization.ex:163-168): only a named user holds it. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "title": "Give a role the HR permission of the company",
+    "description": "The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the HR data (owner D-276 point 1, 14 Dec 2026, task T-4555: the HR module follows the NORMAL model, there is no parallel list of people; the Chief HR Officer list of task B2 is gone). The grant is stored per tenant in the hr module's tenant row (key role_grants) and read at the request edge from the platform's per-role overlay (lib/letflow/api/tenant_grants.ex); a missing, uninstalled or unreadable row is no grant (fail closed). HrAccess and HrOrdersSignRead (the director's read of the orders waiting for signature) are grantable to every tenant-assignable role (Authorization.grantable/0) and to no platform role; no built-in role holds it by itself, so the tenant administrator has no HR access until he grants it to a role he holds himself. Every change writes one audit line. CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: which role carries the HR permission (upgrade-safe, never written by an upgrade). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
-        "permission": "HrOfficersManage"
+        "permission": "UsersGroupsRolesManage"
       }
     ],
     "preconditions": [
-      "the hr module is installed (BP-HR-01)",
-      "the user to be named is a user of the tenant"
+      "the hr module is installed (BP-HR-01)"
     ],
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "HR officers (admin/hr/officers)"
+          "Roles and permissions (admin groups)"
         ],
         "functions": [
-          "the hr_officers list and its edge loader (task B2, built)",
-          "the screen of the tenant administrator: the list, the picker, the reason and the save that replaces the list whole (task W1, built)",
-          "HrAccess (existing permission)"
+          "the per-role grant overlay (task T-4555, built)",
+          "the screen of the tenant administrator: the role picker, the permission boxes and the save that replaces the list of the role whole (task T-4555, built)",
+          "HrAccess and HrOrdersSignRead (existing permissions)"
         ],
         "route": [
-          "GET /api/v1/modules/hr/officers",
-          "PUT /api/v1/modules/hr/officers"
+          "GET /api/v1/tenant/role-grants",
+          "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2245",
-          "lib/letflow/api/hr_officers.ex:37",
-          "web/src/modules/hr/HrOfficersPage.tsx:67",
-          "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/index.ts:17",
-          "web/src/modules/hr/hrRoutes.tsx:65",
-          "web/src/modules/hr/hrRoutes.tsx:72",
-          "web/src/modules/hr/hrRoutes.tsx:75",
-          "lib/letflow/modules/hr/router.ex:118",
-          "lib/letflow/modules/hr/router.ex:123",
-          "lib/letflow/api/tenant_grants.ex:60",
-          "web/src/modules/hr/index.ts:28",
-          "lib/letflow/api/hr_officers.ex:38",
-          "web/src/modules/hr/hrRoutes.tsx:72",
-          "web/src/modules/hr/hrRoutes.tsx:75",
-          "web/src/modules/hr/hrRoutes.tsx:60",
-          "web/src/modules/hr/index.ts:28",
-          "lib/letflow/modules/hr/router.ex:139",
-          "lib/letflow/modules/hr/router.ex:143",
-          "web/src/modules/hr/hrRoutes.tsx:53",
-          "lib/letflow/modules/hr/router.ex:140"
+          "lib/letflow/api/authorization.ex:2253",
+          "lib/letflow/api/tenant_grants.ex:158",
+          "web/src/pages/admin/RolePermissionsCard.tsx:21",
+          "lib/letflow/routers/tenant_role_grants.ex:38",
+          "web/src/modules/hr/hrPermissions.ts:8"
         ],
-        "result": "the named users hold HrAccess in this tenant only; one audit line per add or remove",
+        "result": "every user who holds the role holds HrAccess in this tenant only; one audit line per change",
         "inputs": [],
         "outputs": [],
         "refusals": []
       }
     ],
     "inputs": [
-      "the list of user ids",
-      "a reason"
+      "the role",
+      "the list of permissions"
     ],
     "outputs": [
-      "the stored list",
-      "audit lines"
+      "the stored grants of the role"
     ],
-    "refusals": [
-      "a caller without HrOfficersManage gets 403",
-      "a user id that is not a user of the tenant is refused 422 and nothing is stored",
-      "a tenant administrator NOT in the list opens an HR card and gets the same 404 as for an unknown card (INV-5)",
-      "the list of one tenant never grants anything in another tenant (INV-10 test of B2)"
-    ],
-    "scenario": null,
-    "uat": "browser outline (written by task W1 as test/uat/browser/BP-HR-02-hr-officers.json, D-275): the administrator opens HR officers, adds a second test user with a reason, saves, sees the row; removes it; the audit shows two lines; cleanup restores the start list. Refusal step: an administrator not in the list opens the HR employees address and sees the not-found page.",
-    "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
-    "browser_scenario": "yes: test/uat/browser/BP-HR-02-hr-officers.json"
+    "entry": "direct",
+    "definition": "no",
+    "uat": "no",
+    "report": "see report",
+    "refusals": [
+      "a caller without UsersGroupsRolesManage gets 403",
+      "a role that may not be granted anything (a platform role) is refused 422",
+      "a permission outside the closed list is refused 422 and nothing is stored",
+      "a permission of a module that is not installed is refused 404",
+      "a tenant administrator WITHOUT the grant of his own role opens an HR route and gets 403 (no catch-all)"
+    ],
+    "scenario": "test/uat/browser/BP-HR-02-role-grant-ui.json"
   },
   {
     "id": "BP-HR-03",
     "area": "hr",
     "title": "Keep the HR card of an employee and read its change history",
-    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers); the access list of the SPA (GET /me/access) does not carry that per-user grant, so the screens are server-guarded (the list answers 403, a card answers the same 404 as an unknown card) and the menu entry of the list appears only when the access list carries the grant. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission follows the role (T-4555, D-276): the request edge gives it to every user whose role carries the grant, and GET /me/access reports it, so the menu entry of the list shows for those users; a caller without it gets 403 on the list and the same 404 as for an unknown card on a card. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, 23)",
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
       "the org structure has an active unit and a position of that unit"
     ],
     "tasks": [
@@ -165,21 +149,16 @@
           "POST /api/v1/modules/hr/employees"
         ],
         "code_refs": [
+          "web/src/modules/hr/hrRoutes.tsx:55",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
           "lib/letflow/modules/hr/router.ex:140",
           "lib/letflow/modules/hr/router.ex:149",
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:82",
-          "web/src/modules/hr/hrRoutes.tsx:83",
-          "lib/letflow/modules/hr/cards.ex:104",
-          "lib/letflow/modules/hr/router.ex:159",
-          "lib/letflow/modules/hr/router.ex:194",
-          "lib/letflow/modules/hr/router.ex:234",
-          "lib/letflow/modules/hr/router.ex:221",
-          "web/src/modules/hr/hrRoutes.tsx:83",
-          "web/src/modules/hr/hrRoutes.tsx:84"
+          "web/src/modules/hr/hrRoutes.tsx:58",
+          "web/src/modules/hr/hrRoutes.tsx:66",
+          "web/src/modules/hr/hrRoutes.tsx:68"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status",
         "inputs": [],
@@ -202,22 +181,19 @@
           "GET /api/v1/modules/hr/employees/:id/history"
         ],
         "code_refs": [
+          "web/src/modules/hr/hrRoutes.tsx:55",
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:433",
           "lib/letflow/modules/hr/cards.ex:172",
           "lib/letflow/modules/hr/cards.ex:214",
-          "lib/letflow/modules/hr/router.ex:162",
-          "lib/letflow/modules/hr/router.ex:172",
-          "lib/letflow/modules/hr/router.ex:185",
+          "lib/letflow/modules/hr/router.ex:143",
+          "lib/letflow/modules/hr/router.ex:153",
+          "lib/letflow/modules/hr/router.ex:166",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
-          "web/src/modules/hr/index.ts:29",
-          "web/src/modules/hr/hrRoutes.tsx:84",
-          "lib/letflow/modules/hr/router.ex:168",
-          "lib/letflow/modules/hr/router.ex:181",
-          "lib/letflow/modules/hr/router.ex:195",
-          "web/src/modules/hr/index.ts:26",
-          "web/src/modules/hr/hrRoutes.tsx:84"
+          "web/src/modules/hr/index.ts:24",
+          "web/src/modules/hr/hrRoutes.tsx:74",
+          "web/src/modules/hr/hrRoutes.tsx:79"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values",
         "inputs": [],
@@ -256,12 +232,12 @@
     "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex:40: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the screen is planned (task W3). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list",
+      "the hr module is installed and the user's role carries the HR permission",
       "the company exists as an org legal company"
     ],
     "tasks": [
@@ -284,18 +260,8 @@
           "lib/letflow/modules/hr/signers.ex:87",
           "lib/letflow/modules/hr/signers.ex:105",
           "lib/letflow/modules/hr/signers.ex:159",
-          "lib/letflow/modules/hr/router.ex:213",
-          "lib/letflow/modules/hr/router.ex:222",
-          "lib/letflow/modules/hr/signers.ex:50",
-          "lib/letflow/modules/hr/router.ex:262",
-          "lib/letflow/modules/hr/router.ex:271",
-          "web/src/modules/hr/HrSignersPanel.tsx:64",
-          "web/src/modules/hr/HrSignersPanel.tsx:70",
-          "web/src/modules/hr/recordPanels.tsx:16",
-          "web/src/modules/org/LegalEntitiesPage.tsx:65",
-          "web/src/modules/org/LegalEntitiesPage.tsx:168",
-          "web/src/modules/registry.ts:49",
-          "lib/letflow/routers/me.ex:426"
+          "lib/letflow/modules/hr/router.ex:194",
+          "lib/letflow/modules/hr/router.ex:203"
         ],
         "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)",
         "inputs": [],
@@ -329,16 +295,16 @@
     "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "register: New order",
           "order form"
@@ -360,35 +326,22 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:245",
-          "lib/letflow/modules/hr/router.ex:275",
-          "lib/letflow/modules/hr/router.ex:282",
-          "lib/letflow/modules/hr/router.ex:306",
-          "lib/letflow/modules/hr/router.ex:329",
-          "lib/letflow/modules/hr/router.ex:346",
-          "lib/letflow/modules/hr/router.ex:255",
+          "lib/letflow/modules/hr/router.ex:226",
+          "lib/letflow/modules/hr/router.ex:256",
+          "lib/letflow/modules/hr/router.ex:263",
+          "lib/letflow/modules/hr/router.ex:287",
+          "lib/letflow/modules/hr/router.ex:310",
+          "lib/letflow/modules/hr/router.ex:327",
+          "lib/letflow/modules/hr/router.ex:236",
           "lib/letflow/modules/hr/orders.ex:55",
           "lib/letflow/modules/hr/orders.ex:100",
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
           "lib/letflow/modules/hr/order_print.ex:55",
-          "web/src/modules/hr/hrRoutes.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:102",
-          "web/src/modules/hr/HrOrderPage.tsx:84",
-          "lib/letflow/modules/hr/router.ex:243",
-          "lib/letflow/modules/hr/router.ex:253",
-          "lib/letflow/modules/hr/router.ex:276",
-          "lib/letflow/modules/hr/router.ex:284",
-          "lib/letflow/modules/hr/router.ex:290",
-          "lib/letflow/modules/hr/router.ex:314",
-          "lib/letflow/modules/hr/router.ex:377",
-          "lib/letflow/modules/hr/router.ex:394",
-          "lib/letflow/modules/hr/router.ex:263",
-          "lib/letflow/modules/hr/orders.ex:102",
-          "lib/letflow/modules/hr/orders.ex:140",
-          "lib/letflow/modules/hr/orders.ex:165",
-          "web/src/modules/hr/hrRoutes.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:102"
+          "web/src/modules/hr/hrRoutes.tsx:90",
+          "web/src/modules/hr/hrRoutes.tsx:98",
+          "web/src/modules/hr/hrRoutes.tsx:111",
+          "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk",
         "inputs": [],
@@ -408,7 +361,7 @@
     ],
     "refusals": [
       "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
-      "a tenant administrator not in the officer list opening hr/orders by address gets the not-found page; nothing changes"
+      "a tenant administrator whose role carries no HR permission opening hr/orders by address gets the not-found page; nothing changes"
     ],
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.",
@@ -423,17 +376,17 @@
     "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
       "an approved order exists"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "order screen: Cancel by order"
         ],
@@ -446,14 +399,10 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:313",
+          "lib/letflow/modules/hr/router.ex:294",
           "lib/letflow/modules/hr/orders.ex:188",
           "lib/letflow/modules/hr/orders.ex:217",
-          "lib/letflow/modules/hr/router.ex:306",
-          "lib/letflow/modules/hr/router.ex:314",
-          "lib/letflow/modules/hr/orders.ex:190",
-          "lib/letflow/modules/hr/orders.ex:219",
-          "lib/letflow/modules/hr/router.ex:325"
+          "lib/letflow/modules/hr/router.ex:287"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk",
         "inputs": [],
@@ -486,16 +435,16 @@
     "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "nav: Orders",
           "order screen"
@@ -510,17 +459,17 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:235",
-          "lib/letflow/modules/hr/router.ex:268",
+          "lib/letflow/modules/hr/router.ex:216",
+          "lib/letflow/modules/hr/router.ex:249",
           "lib/letflow/modules/hr/orders.ex:352",
           "lib/letflow/modules/hr/orders.ex:343",
-          "web/src/modules/hr/hrRoutes.tsx:86",
+          "web/src/modules/hr/hrRoutes.tsx:87",
           "web/src/modules/hr/HrOrdersPage.tsx:56",
           "lib/letflow/modules/hr/router.ex:243",
           "lib/letflow/modules/hr/router.ex:276",
           "lib/letflow/modules/hr/orders.ex:354",
           "lib/letflow/modules/hr/orders.ex:345",
-          "web/src/modules/hr/hrRoutes.tsx:86"
+          "web/src/modules/hr/hrRoutes.tsx:87"
         ],
         "result": "built: the list; no IIN",
         "inputs": [],
@@ -552,16 +501,16 @@
     "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "nav: Order numbering"
         ],
@@ -606,16 +555,16 @@
     "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "New order, kind bonus"
         ],
@@ -660,7 +609,7 @@
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
       "a stored hr approval route exists"
     ],
     "tasks": [
@@ -705,16 +654,16 @@
     "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and \"not needed\" routes, and the completion of step 3 when the hiring order is approved. BUILT (T-4439, row B8): the hirings list, the hiring process view and the application form of the first step (web/src/modules/hr/HrHiringsPage.tsx, web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-31-hiring-ui.json. The screens are server-guarded and carry no client-side guard (the employee screens of BP-HR-03 do the same): the HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers) and the access list of the SPA (GET /me/access) does not carry that per-user grant, so the server refuses the calls of a caller without it (the list answers 403, a hiring answers as for an unknown id) and the menu entry of the list appears only when the access list carries the grant. PLANNED: the forms of the steps 2 to 5 (the contract, the ticks and the personal sheet), the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)",
           "hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)",
@@ -748,22 +697,19 @@
           "lib/letflow/modules/hr/hiring_process.ex:97",
           "lib/letflow/modules/hr/hiring_process.ex:103",
           "lib/letflow/modules/hr/hiring_process.ex:136",
-          "lib/letflow/modules/hr/router.ex:524",
-          "lib/letflow/modules/hr/router.ex:529",
-          "lib/letflow/modules/hr/router.ex:536",
-          "lib/letflow/modules/hr/router.ex:543",
-          "lib/letflow/modules/hr/router.ex:547",
+          "lib/letflow/modules/hr/router.ex:459",
+          "lib/letflow/modules/hr/router.ex:465",
+          "lib/letflow/modules/hr/router.ex:472",
+          "lib/letflow/modules/hr/router.ex:479",
+          "lib/letflow/modules/hr/router.ex:483",
           "priv/modules/hr/generate_pack.exs:203",
           "web/src/modules/hr/HrHiringsPage.tsx:1",
           "web/src/modules/hr/HrHiringPage.tsx:1",
           "web/src/modules/hr/hr.api.ts:1",
+          "web/src/modules/hr/hrRoutes.tsx:106",
           "web/src/modules/hr/hrRoutes.tsx:110",
-          "web/src/modules/hr/hrRoutes.tsx:114",
-          "lib/letflow/modules/hr/router.ex:482",
-          "lib/letflow/modules/hr/router.ex:483",
-          "lib/letflow/modules/hr/router.ex:490",
-          "lib/letflow/modules/hr/router.ex:497",
-          "lib/letflow/modules/hr/router.ex:501"
+          "web/src/modules/hr/hrRoutes.tsx:119",
+          "web/src/modules/hr/hrRoutes.tsx:127"
         ],
         "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)",
         "inputs": [],
@@ -803,16 +749,16 @@
     "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; the routes, approval, register posting, print and screens are later build tasks (B2 onward) and stay design names. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "contract form"
         ],
@@ -863,16 +809,16 @@
     "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is built (H3 build task B3, T-4436): the card carries probation_end_date (copied from the approved hiring order) and POST /api/v1/modules/hr/employees/:id/probation-passed records the date and who, once, only on a working card with a probation. The screens are planned. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "ticks form (planned: hr/employees/:id/deductions)",
           "employee card: probation block"
@@ -890,9 +836,9 @@
         "code_refs": [
           "lib/letflow/modules/hr/cards.ex:307",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
-          "lib/letflow/modules/hr/router.ex:204",
+          "lib/letflow/modules/hr/router.ex:185",
           "lib/letflow/modules/hr/cards.ex:233",
-          "lib/letflow/modules/hr/router.ex:505"
+          "lib/letflow/modules/hr/router.ex:487"
         ],
         "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log",
         "inputs": [],
@@ -927,16 +873,16 @@
     "description": "The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "Contract register /hr/registers/contracts",
           "Assignment register /hr/registers/assignments"
@@ -975,7 +921,7 @@
     "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). BUILT (B7, T-4438): the two forms of the card that the order and the application do not carry -- the labour contract (hr_contract) and the personal sheet (hr_pers_sheet) -- print through the two card print routes, with their ru/kk wording and their KZ default layouts. PLANNED: the print buttons of the screens (B10). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       },
       {
@@ -984,11 +930,11 @@
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)"
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "print buttons of the five forms"
         ],
@@ -1009,8 +955,8 @@
           "lib/letflow/modules/hr/order_print.ex:72",
           "lib/letflow/modules/hr/order_print.ex:203",
           "lib/letflow/modules/hr/card_print.ex:79",
-          "lib/letflow/modules/hr/router.ex:205",
-          "lib/letflow/modules/hr/router.ex:455",
+          "lib/letflow/modules/hr/router.ex:186",
+          "lib/letflow/modules/hr/router.ex:436",
           "lib/letflow/words.ex:128",
           "priv/print_forms/hr_order_hire.json:1",
           "priv/print_forms/hr_app_hire.json:1",
@@ -1047,7 +993,7 @@
     "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. PLANNED: balance movements (H5-3), print (H5-4), screens (H5-6). Until H5-4 a leave order has no print form, so it is not listed or readable among the director's orders for signature (BP-HR-72).",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
@@ -1056,7 +1002,7 @@
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "leave application form (planned, H5-6)",
           "leave order form (planned, H5-6)"
@@ -1114,17 +1060,17 @@
     "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab, the New document menu and the prefill of the first line are built (task H7-3, web/src/modules/hr/HrEmployeeCardPage.tsx, web/src/modules/hr/HrOrderPage.tsx). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
       "the employee exists"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "employee card (H1), tab Documents",
           "New document menu",
@@ -1140,7 +1086,7 @@
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:292",
+          "lib/letflow/modules/hr/router.ex:273",
           "lib/letflow/modules/hr/orders.ex:386",
           "lib/letflow/modules/hr/settings.ex:27",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:445",
@@ -1207,13 +1153,13 @@
           "POST /api/v1/modules/hr/orders-for-signature/:id/print"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:363",
-          "lib/letflow/modules/hr/router.ex:368",
-          "lib/letflow/modules/hr/router.ex:378",
+          "lib/letflow/modules/hr/router.ex:344",
+          "lib/letflow/modules/hr/router.ex:349",
+          "lib/letflow/modules/hr/router.ex:359",
           "lib/letflow/modules/hr/signature_orders.ex:46",
           "lib/letflow/modules/hr/signature_orders.ex:99",
-          "lib/letflow/modules/hr/router.ex:404",
-          "lib/letflow/modules/hr/router.ex:409",
+          "lib/letflow/modules/hr/router.ex:441",
+          "lib/letflow/modules/hr/router.ex:446",
           "lib/letflow/modules/hr/router.ex:456"
         ],
         "result": "the director has read and printed; the order state is unchanged",
@@ -1244,17 +1190,17 @@
     "description": "The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Continue opens the next step's form (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
         "permission": "HrAccess"
       }
     ],
     "preconditions": [
-      "the hr module is installed and the user is in the Chief HR Officer list (BP-HR-01, BP-HR-02)",
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
       "H3 hiring processes exist"
     ],
     "tasks": [
       {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
           "home page (tenant dashboard), panel My open processes",
           "H3 screens"

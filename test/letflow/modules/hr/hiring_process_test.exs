@@ -12,7 +12,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
@@ -50,7 +50,11 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
         assert install(t.tenant_id, "org").status == 201
         assert install(t.tenant_id, "hr").status == 201
         officer = user!(t.schema_name)
-        {:ok, _} = Officers.put(t.schema_name, [officer.id], "test", %{user_id: officer.id})
+        # T-4555: the HR permission is granted to a ROLE; the officer holds that role.
+        {:ok, _} =
+          TenantGrants.put_role(t.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
+        holds_role!(officer.id, ["TASK_WORKER"])
         officer.id
       end
 
@@ -87,11 +91,21 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles_of(user_id)})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4436-trace")
     |> HrRouter.call(@hr_opts)
   end
+
+  # The roles of a caller: the officer holds the role that carries the HR permission, every
+  # other caller is a tenant administrator without the grant.
+  # `:persistent_term`, not the process dictionary: a route can be called from a `Task`.
+  defp holds_role!(user_id, roles) do
+    :persistent_term.put({__MODULE__, user_id}, roles)
+    on_exit(fn -> :persistent_term.erase({__MODULE__, user_id}) end)
+  end
+
+  defp roles_of(user_id), do: :persistent_term.get({__MODULE__, user_id}, ["TENANT_ADMIN"])
 
   defp ok!(conn, status) do
     assert conn.status == status, "#{conn.status}: #{conn.resp_body}"

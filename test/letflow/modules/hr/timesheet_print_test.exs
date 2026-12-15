@@ -8,7 +8,8 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
   Tests: TP-1 the print data holds the grid of the month (the leading columns, the day columns of
   the month, the columns of the kinds counted in the totals) and the cells of the rows; TP-2 the
   empty print holds the employees and no cell; TP-3 the routes answer the printed form; TP-4 the
-  refusals (no `HrAccess`, a month outside the year).
+  refusals (no `HrAccess` -- the grant is a ROLE grant of one tenant, T-4555 --, a month outside
+  the year).
 
   Invented people only (D-261). `async: false`: tenant provisioning switches the sandbox to
   `:auto`.
@@ -20,11 +21,11 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
   import Plug.Conn
   import Plug.Test
 
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
   alias Letflow.Modules.Hr.Cards
-  alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Hr.TimesheetPrint
@@ -56,12 +57,16 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
     unit = OrgFixture.unit_id!(a.schema_name, "U-A")
     one = card!(a, unit, "Employeea", "working")
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
     other = user!(a.schema_name).id
-    officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
 
-    {:ok, a: a, b: b, one: one, o: officer.id, other: other, ob: officer_b.id}
+    # T-4555 (owner D-276 point 1): the HR access is a ROLE grant -- the tenant administrator gives
+    # a role the `:HrAccess` permission and every holder of that role has it. The Chief HR
+    # Officer list is gone, so the grant below is the only way in. Tenant b gets no grant at all:
+    # a grant is per tenant and does not travel.
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
+    {:ok, a: a, b: b, one: one, o: officer.id, other: other}
   end
 
   defp install(tenant_id, module_id) do
@@ -103,12 +108,12 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
     |> Repo.insert!(prefix: schema)
   end
 
-  defp hr_call(t, method, path, user_id, query \\ %{}) do
+  defp hr_call(t, method, path, user_id, query \\ %{}, roles \\ ["TASK_WORKER"]) do
     conn(method, path)
     |> Map.put(:body_params, %{})
     |> Map.put(:query_params, query)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4415-trace")
     |> HrRouter.call(@hr_opts)
@@ -200,7 +205,17 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
   end
 
   test "TP-4 a caller without HrAccess is refused the print of the sheet", ctx do
-    assert hr_call(ctx.a, :get, "/timesheets/2026/2/print", ctx.other).status == 403
-    assert hr_call(ctx.b, :get, "/timesheets/2026/2/print", ctx.other).status == 403
+    # The administrator's catch-all carries no HR access: no built-in role holds `:HrAccess`, so
+    # the tenant administrator is refused as well.
+    assert hr_call(ctx.a, :get, "/timesheets/2026/2/print", ctx.other, %{}, ["TENANT_ADMIN"]).status ==
+             403
+
+    assert hr_call(ctx.b, :get, "/timesheets/2026/2/print", ctx.other, %{}, ["TENANT_ADMIN"]).status ==
+             403
+
+    # The grant is per tenant and does not travel: the holder of the granted role of tenant a is
+    # refused by tenant b (INV-10).
+    assert hr_call(ctx.b, :get, "/timesheets/2026/2/print", ctx.o, %{}, ["TASK_WORKER"]).status ==
+             403
   end
 end
