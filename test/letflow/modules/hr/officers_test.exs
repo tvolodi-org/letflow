@@ -27,6 +27,7 @@ defmodule Letflow.Modules.Hr.OfficersTest do
   alias Letflow.Api.HrOfficers, as: Officers
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.TenantModule
+  alias Letflow.Routers.Me, as: MeRouter
   alias Letflow.Routers.NumberSequences, as: SeqRouter
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
@@ -34,6 +35,7 @@ defmodule Letflow.Modules.Hr.OfficersTest do
   @install_opts Letflow.Routers.TenantModules.init([])
   @hr_opts HrRouter.init([])
   @seq_opts SeqRouter.init([])
+  @me_opts MeRouter.init([])
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4405-a")
@@ -104,6 +106,18 @@ defmodule Letflow.Modules.Hr.OfficersTest do
   end
 
   defp officers(conn), do: Jason.decode!(conn.resp_body)["officers"]
+
+  # T-4411 (HR slice H1, row W3): the answer of the access route the SPA reads for its menu and its
+  # page guards. A per-user grant has to be in it, else the HR screens of a named officer are
+  # unreachable in the SPA.
+  defp access(t, roles, user_id) do
+    conn(:get, "/access")
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
+    |> assign(:scoped_opts, prefix: t.schema_name)
+    |> MeRouter.call(@me_opts)
+  end
+
+  defp permissions(conn), do: Jason.decode!(conn.resp_body)["permissions"]
 
   defp audit_lines(t) do
     {:ok, %{items: items}} =
@@ -229,5 +243,27 @@ defmodule Letflow.Modules.Hr.OfficersTest do
 
     assert Officers.grants_for(nil, a.schema_name) == []
     assert Officers.grants_for(u1.id, nil) == []
+  end
+
+  test "O-9: the access answer of the SPA carries the grant of a listed user", %{
+    a: a,
+    b: b,
+    u1: u1,
+    u2: u2
+  } do
+    # nobody holds HR yet: the answer names no HR permission
+    refute "HrAccess" in permissions(access(a, ["TENANT_ADMIN"], u1.id))
+    refute "HrAccess" in permissions(access(a, [], u1.id))
+
+    body = %{"officers" => [u1.id], "reason" => "named"}
+    assert hr(a, :put, "/officers", ["TENANT_ADMIN"], body).status == 200
+
+    # the named user holds HR with no role of his own, and with the administrator's role
+    assert "HrAccess" in permissions(access(a, [], u1.id))
+    assert "HrAccess" in permissions(access(a, ["TENANT_ADMIN"], u1.id))
+    # an unlisted user of the same tenant does not
+    refute "HrAccess" in permissions(access(a, [], u2.id))
+    # the list of another tenant never applies (INV-10)
+    refute "HrAccess" in permissions(access(b, [], u1.id))
   end
 end

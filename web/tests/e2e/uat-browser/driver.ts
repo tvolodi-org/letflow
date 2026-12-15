@@ -109,14 +109,31 @@ function field(page: Page, label: string): Locator {
  * step meant to navigate.
  */
 async function buttonOf(page: Page, name: string, opts?: { badge?: boolean; wait?: number }): Promise<Locator> {
-  const exact = page.getByRole('button', { name: labelRe(name) }).or(page.getByRole('link', { name: labelRe(name) }))
+  // A TAB of a record (the tab strip of a detail panel, T-1954) is a button with the role `tab`: the
+  // role of the element wins over the tag, so the lookup has to ask for it by name.
+  const exact = page
+    .getByRole('button', { name: labelRe(name) })
+    .or(page.getByRole('link', { name: labelRe(name) }))
+    .or(page.getByRole('tab', { name: labelRe(name) }))
   if (!opts?.badge) return exact.first()
   const appeared = await exact
     .first()
     .waitFor({ state: 'visible', timeout: opts.wait ?? 3000 })
     .then(() => true, () => false)
   if (appeared) return exact.first()
-  return page.getByRole('button', { name: countedLabelRe(name) }).or(page.getByRole('link', { name: countedLabelRe(name) })).first()
+  const counted = page
+    .getByRole('button', { name: countedLabelRe(name) })
+    .or(page.getByRole('link', { name: countedLabelRe(name) }))
+    .or(page.getByRole('tab', { name: countedLabelRe(name) }))
+  const appearedCounted = await counted
+    .first()
+    .waitFor({ state: 'visible', timeout: opts.wait ?? 3000 })
+    .then(() => true, () => false)
+  if (appearedCounted) return counted.first()
+  // A ROW of a tree (the master column of a ListDetail screen, the record of a company) is a div with
+  // the role `treeitem`: it carries the name of the record and its code, so it is found by the text it
+  // holds and not by an exact label.
+  return page.getByRole('treeitem', { name: new RegExp(esc(name), 'i') }).first()
 }
 
 const rowOf = (page: Page, text: string): Locator => page.locator('tr, [role="row"], li').filter({ hasText: text }).first()
