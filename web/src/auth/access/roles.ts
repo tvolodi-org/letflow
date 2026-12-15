@@ -19,3 +19,9 @@ export type Role = (typeof ROLES)[number]
 
 /** The group-bound role that makes its members tenant administrators (UI hint for the groups page). */
 export const TENANT_ADMIN_ROLE: Role = 'TENANT_ADMIN'
+
+/** The stock role (the asset register and the stock documents). */
+export const STOREKEEPER_ROLE: Role = 'STOREKEEPER'
+
+/** The task worker role (the tasks assigned to them or their groups). */
+export const TASK_WORKER_ROLE: Role = 'TASK_WORKER'

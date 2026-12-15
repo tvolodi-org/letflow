@@ -4,6 +4,10 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
   balance — the `taken` movement of an approved annual-leave order, the `returned` movement of
   its cancelling order, the correction (R7) and the plain read of the stored balance. Invented
   people only (D-261). `async: false` (tenant provisioning).
+
+  The officer holds the HR permission the NORMAL way (T-4555, owner D-276 point 1, 14 Dec 2026):
+  the tenant administrator grants a role the permission through the tenant overlay and every
+  user who holds that role gets the HR data. There is no Chief HR Officer list any more.
   """
 
   use Letflow.DataCase, async: false
@@ -12,7 +16,7 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -28,6 +32,10 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
 
   @install_opts Letflow.Routers.TenantModules.init([])
   @hr_opts HrRouter.init([])
+
+  # The role that carries the HR permission in these tenants (T-4555): a plain tenant role, so
+  # the grant is the normal per-role overlay and not an administrator's catch-all.
+  @officer_role :TASK_WORKER
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4458-a")
@@ -47,7 +55,13 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
         assert install(t.tenant_id, "org").status == 201
         assert install(t.tenant_id, "hr").status == 201
         officer = user!(t.schema_name)
-        {:ok, _} = Officers.put(t.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+        # T-4555 (owner D-276 point 1, 14 Dec 2026): the HR access follows the normal model --
+        # the tenant administrator grants a ROLE the permission and every user who holds that role
+        # gets the HR data. There is no Chief HR Officer list any more.
+        {:ok, _} =
+          TenantGrants.put_role(t.schema_name, @officer_role, ["HrAccess"], %{user_id: officer.id})
+
         officer.id
       end
 
@@ -151,10 +165,17 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
   end
 
   defp hr_call(t, method, path, user_id, body \\ %{}) do
+    hr_call_as(t, method, path, user_id, @officer_role, body)
+  end
+
+  # The same call with the caller's own roles: the granted role reaches the route, a role
+  # without the grant does not (T-4555 R-2 and R-3: a tenant administrator gets no HR access
+  # by catch-all).
+  defp hr_call_as(t, method, path, user_id, role, body) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: [to_string(role)]})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4458-trace")
     |> HrRouter.call(@hr_opts)
@@ -366,7 +387,7 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
     assert count(a, "hr_leave_movement") == 2
   end
 
-  test "B-5 INV-5 / INV-10: another tenant and a non-officer reach nothing", %{
+  test "B-5 INV-5 / INV-10: another tenant and a caller without the grant reach nothing", %{
     a: a,
     b: b,
     o: o,
@@ -377,13 +398,22 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
     path = "/employees/#{emp}/leave-balance"
 
     assert hr_call(b, :get, path, ob).status == 404
-    assert hr_call(a, :get, path, other).status == 403
+
+    # a caller whose role carries no HR grant (the tenant administrator gets no HR access by
+    # catch-all, T-4555 R-3) is refused at the edge
+    assert hr_call_as(a, :get, path, other, :TENANT_ADMIN, %{}).status == 403
 
     assert hr_call(b, :post, path <> "/corrections", ob, %{"days" => "1", "reason" => "x"}).status ==
              404
 
-    assert hr_call(a, :post, path <> "/corrections", other, %{"days" => "1", "reason" => "x"}).status ==
-             403
+    assert hr_call_as(
+             a,
+             :post,
+             path <> "/corrections",
+             other,
+             :TENANT_ADMIN,
+             %{"days" => "1", "reason" => "x"}
+           ).status == 403
 
     # an id that is not a card of this tenant is the same 404
     assert hr_call(a, :get, "/employees/#{Ecto.UUID.generate()}/leave-balance", o).status == 404
