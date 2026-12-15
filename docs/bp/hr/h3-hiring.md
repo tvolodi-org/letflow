@@ -32,7 +32,7 @@ work of this slice.
 
 | Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
 |---|---|---|
-| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to a ROLE of the company (`lib/letflow/api/authorization.ex:2249` `grantable`; T-4555, owner D-276 point 1: every tenant-assignable role may carry it, and there is no per-user list of officers any more) | merged (#5642) |
+| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to a ROLE of the company (`lib/letflow/api/authorization.ex:2260` `grantable`; T-4555, owner D-276 point 1: every tenant-assignable role may carry it, and there is no per-user list of officers any more) | merged (#5642) |
 | One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
 | P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
 | Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |

@@ -34,6 +34,7 @@ import { fetchAllRecords } from '@/lib/entities/fetchAllRecords'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { hrApi, type HrHiring, type HrHiringStep } from './hr.api'
 import HrDeductionsForm from './HrDeductionsForm'
+import { hrEmployeesApi } from './hrEmployees.api'
 
 /** The states of a hiring and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -66,6 +67,61 @@ function refusalId(err: unknown): string {
   ]
   if (detail && known.includes(detail)) return `hr.hiring.refusal.${detail}`
   return 'hr.hiring.refusal.failed'
+}
+
+/** The statement form of step 4. The write replaces all nine ticks, so the form is shown only after the card
+ *  was read: it opens with the statement the card already carries, never blank over stored ticks. */
+function DeductionsStep({
+  hiring,
+  onSaved,
+  onDirtyChange,
+}: {
+  hiring: HrHiring
+  onSaved: () => void
+  onDirtyChange?: (dirty: boolean) => void
+}) {
+  const intl = useIntl()
+  const keys = useTenantScopedQueryKeys()
+  const cardId = hiring.employee_id ?? ''
+  const card = useQuery({
+    queryKey: keys.hr.employee(cardId),
+    queryFn: () => hrEmployeesApi.read(cardId),
+    enabled: cardId !== '',
+    retry: false,
+    refetchOnMount: 'always',
+  })
+
+  if (card.isError && !card.data) {
+    return (
+      <Banner
+        tone="danger"
+        action={
+          <Button variant="secondary" size="sm" onClick={() => void card.refetch()}>
+            {intl.formatMessage({ id: 'hr.hirings.retry' })}
+          </Button>
+        }
+      >
+        {intl.formatMessage({ id: 'hr.employees.loadError' })}
+      </Banner>
+    )
+  }
+
+  // A cached card may be older than the statement: wait for the read of this mount.
+  const loaded = card.isFetchedAfterMount ? card.data : undefined
+  return (
+    <QueryStateBoundary state={loaded ? 'success' : 'loading'}>
+      {loaded && (
+        <HrDeductionsForm
+          cardId={cardId}
+          hiringId={hiring.id}
+          card={loaded as unknown as Record<string, unknown>}
+          title={intl.formatMessage({ id: 'hr.hiring.deductions.title' })}
+          onSaved={onSaved}
+          onDirtyChange={onDirtyChange}
+        />
+      )}
+    </QueryStateBoundary>
+  )
 }
 
 /** The text of a field of a record of another module (the org unit and the position). */
@@ -449,7 +505,12 @@ function ContractForm({
           name="hr-hiring-contract-kind"
           label={t('hr.hiring.contract.kind')}
           value={kind}
-          onChange={setKind}
+          onChange={value => {
+            setKind(value)
+            // The end date belongs to a fixed-term contract only and its field leaves the screen.
+            if (value !== 'fixed_term') setEndDate('')
+          }}
+          error={errors.kind}
           width="m"
           options={[
             { value: '', label: t('hr.hiring.contract.chooseKind') },
@@ -484,6 +545,7 @@ function ContractForm({
         <Select
           name="hr-hiring-contract-unit"
           label={t('hr.hiring.contract.unit')}
+          error={errors.unitId}
           value={unitId}
           onChange={value => {
             setUnitId(value)
@@ -498,6 +560,7 @@ function ContractForm({
         <Select
           name="hr-hiring-contract-position"
           label={t('hr.hiring.contract.position')}
+          error={errors.positionId}
           value={positionId}
           onChange={setPositionId}
           width="m"
@@ -728,10 +791,8 @@ export default function HrHiringPage({
             {openStep === 'deductions' && (
               <section className="lf-card">
                 <div className="lf-card__body lf-form">
-                  <HrDeductionsForm
-                    cardId={loaded.employee_id ?? ''}
-                    hiringId={loaded.id}
-                    title={t('hr.hiring.deductions.title')}
+                  <DeductionsStep
+                    hiring={loaded}
                     onSaved={() => void hiring.refetch()}
                     onDirtyChange={setFormDirty}
                   />

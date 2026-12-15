@@ -990,7 +990,8 @@ describe('B9 the probation of the card', () => {
   it('says why the mark was refused', async () => {
     fakeServer({ card: { ...CARD, probation_end_date: '2026-03-01' } })
     clientMock.post.mockImplementation(async () => {
-      throw problem(422, 'already_passed')
+      // The shape the hr router sends for this route: the code is the `detail`, there is no `reason`.
+      throw problem(422, undefined, { detail: 'already_passed' })
     })
     renderPage('/admin/hr/employees/card-1')
     fireEvent.click(await screen.findByTestId('hr-employee-probation-mark'))
@@ -1022,6 +1023,20 @@ describe('B9 the tax-deduction statement of the card', () => {
         expect.objectContaining({ tax_deduction_statement_date: '2026-12-01', tax_deduction_2: true, tax_deduction_5: true }),
       ),
     )
+  })
+
+  it('keeps the pane open while the statement holds an unsaved tick', async () => {
+    hostMock.wide = true
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    const tick = await screen.findByTestId('hr-hiring-deduction-2')
+    fireEvent.click(tick)
+    fireEvent.keyDown(screen.getByTestId('hr-hiring-deduction-2'), { key: 'Escape' })
+    expect(screen.getByTestId('hr-hiring-deduction-2')).toBeInTheDocument()
+    // Taking the tick back leaves nothing unsent: the Escape key closes the pane again.
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-2'))
+    fireEvent.keyDown(screen.getByTestId('hr-hiring-deduction-2'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-deduction-2')).toBeNull())
   })
 
   it('opens with the ticks and the date the card carries', async () => {

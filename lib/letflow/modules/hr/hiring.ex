@@ -79,10 +79,22 @@ defmodule Letflow.Modules.Hr.Hiring do
   # canonical decimal string, so a client may send it as a number or as text) and every required field of
   # the type present (a missing one is a refusal of that field, never a broken write, INV-8).
   defp contract_attrs(attrs) do
-    with {:ok, attrs} <- salary_amount(attrs),
+    with :ok <- storable_text(attrs),
+         {:ok, attrs} <- salary_amount(attrs),
          :ok <- required_fields(attrs) do
       {:ok, attrs}
     end
+  end
+
+  # A NUL byte cannot be stored in a record (INV-8): it is refused as a broken field.
+  defp storable_text(attrs) do
+    bad =
+      Enum.find(@contract_fields, fn field ->
+        value = Map.get(attrs, field)
+        is_binary(value) and String.contains?(value, <<0>>)
+      end)
+
+    if bad, do: {:error, {:field_invalid, bad}}, else: :ok
   end
 
   # The salary: a number the client sent is read as an amount (the rules read a decimal string).
@@ -165,7 +177,18 @@ defmodule Letflow.Modules.Hr.Hiring do
 
   defp contract_of(_prefix, _card_id), do: nil
 
+  # A value the schema of the record refuses (a number where the type wants text) is a refusal of
+  # the body, not a fault of the server (INV-8). Nothing is written by a refused record write.
   defp write_contract(prefix, card_id, values, actor) do
+    case store_contract(prefix, card_id, values, actor) do
+      {:error, {:record_payload_invalid, _violations}} -> {:error, {:field_invalid, "body"}}
+      {:error, {:record_size_exceeded, _what}} -> {:error, {:field_invalid, "body"}}
+      {:error, :record_not_encodable} -> {:error, {:field_invalid, "body"}}
+      other -> other
+    end
+  end
+
+  defp store_contract(prefix, card_id, values, actor) do
     case contract_of(prefix, card_id) do
       nil ->
         entry = %{

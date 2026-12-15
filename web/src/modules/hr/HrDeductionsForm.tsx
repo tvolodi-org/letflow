@@ -84,7 +84,8 @@ export default function HrDeductionsForm({
   const [formError, setFormError] = useState<string | null>(null)
 
   /** What the officer has typed and not sent: the pane of the list keeps the Escape key while it does. */
-  const dirty = date.trim() !== '' || ticks.some(value => value)
+  const dirty =
+    date !== deductionDate(card) || ticks.some((value, index) => value !== deductionTick(card, index + 1))
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)

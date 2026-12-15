@@ -588,4 +588,17 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert row["state"] == "approved"
     assert row["salary"] == 250_000
   end
+
+  test "P-13: a contract value the record schema refuses is a 422, not a 500", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    for over <- [%{"work_place" => 5}, %{"work_place" => "a" <> <<0>>}] do
+      refused!(step(a, o, id, "contract", contract_attrs(over)), "field_invalid")
+      assert contracts(a) == []
+      assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "contract"
+    end
+  end
 end

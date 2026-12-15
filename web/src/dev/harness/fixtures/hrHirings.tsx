@@ -125,6 +125,11 @@ const entitiesRoute: FixtureRoute = {
     return { status: 200, body: { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null } }
   },
 }
+/** The stored card of the candidate: step 4 opens with the statement the card carries. */
+const cardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/c-1' && method === 'GET',
+  reply: () => ({ status: 200, body: { record_id: 'c-1' } }),
+}
 /** The card of the candidate the application form creates. */
 const candidateRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees' && method === 'POST',
@@ -261,7 +266,7 @@ export const hrHiringsScreens: HarnessScreen[] = [
   {
     // The fourth step is open: the panel shows the form of the statement of the tax deductions (B9).
     name: 'hr-hiring-deductions-step',
-    routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
+    routes: [listRoute(HIRINGS), hiringRoute, cardRoute, entitiesRoute, candidateRoute],
     render: () => page(<HrHiringsPage hiringId="h-4" />),
   },
   {

@@ -713,7 +713,7 @@
           "web/src/modules/hr/hrRoutes.tsx:119",
           "web/src/modules/hr/hrRoutes.tsx:127"
         ],
-        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)",
+        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; built (B9, T-4440): the forms of step 2 (the labour contract) and step 4 (the tax-deduction statement) in the panel of the hiring; steps 3 and 5 have no form of their own in the panel and are completed with the step button",
         "inputs": [],
         "outputs": [],
         "refusals": []

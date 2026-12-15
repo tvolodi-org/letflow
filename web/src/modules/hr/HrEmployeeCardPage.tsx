@@ -80,7 +80,9 @@ function statusTone(status: string | null | undefined): StatusTone {
 /** The refusal of the probation mark: the server names the reason (the employee does not work, the card
  *  carries no probation, the mark is already set). */
 function probationRefusalId(err: unknown): string {
-  const reason = hrRefusal(err).reason
+  // The hiring refusals of the hr router carry their code as the `detail` of the problem
+  // (`Letflow.Api.Response.unprocessable/2`), not as a `reason` extension member.
+  const reason = (err as { details?: { detail?: unknown } } | null | undefined)?.details?.detail
   if (reason === 'not_working') return 'hr.employees.card.probation.notWorking'
   if (reason === 'no_probation') return 'hr.employees.card.probation.noProbation'
   if (reason === 'already_passed') return 'hr.employees.card.probation.alreadyPassed'
@@ -286,7 +288,8 @@ function HrEmployeeCardInner({
 
   /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
    *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
-  const dirty = editing
+  const [statementDirty, setStatementDirty] = useState(false)
+  const editDirty = editing
     ? HR_CARD_FIELDS.some(field => {
         const typed = values[field.key]
         const stored = rawValue(current ?? ({} as HrCard), field.key)
@@ -295,6 +298,7 @@ function HrEmployeeCardInner({
         return typedText !== storedText
       })
     : false
+  const dirty = editDirty || statementDirty
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -541,6 +545,7 @@ function HrEmployeeCardInner({
                     cardId={current.record_id}
                     card={current as unknown as Record<string, unknown>}
                     onSaved={() => void card.refetch()}
+                    onDirtyChange={setStatementDirty}
                   />
                 </div>
               </section>
