@@ -430,6 +430,18 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     refute after_refusal["number"]
   end
 
+  test "L-8 a draft application is deleted; an approved one is not", %{a: a, o: o, emp: emp} do
+    path = "/leave-applications/#{apply!(a, o, emp)["record_id"]}"
+
+    assert hr_call(a, :delete, path, o).status == 204
+    assert hr_call(a, :get, path, o).status == 404
+    assert hr_call(a, :delete, path, o).status == 404
+
+    done = "/leave-applications/#{approved_app!(a, o, emp)["record_id"]}"
+    refused(hr_call(a, :delete, done, o), "application_not_draft")
+    assert body_of(hr_call(a, :get, done, o))["state"] == "approved"
+  end
+
   test "L-7 INV-5 / INV-10: another tenant and a non-officer reach nothing", %{
     a: a,
     b: b,
@@ -441,7 +453,9 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     id = apply!(a, o, emp)["record_id"]
     path = "/leave-applications/#{id}"
 
-    for {method, p} <- [{:get, path}, {:patch, path}, {:post, path <> "/approve"}] do
+    calls = [{:get, path}, {:patch, path}, {:post, path <> "/approve"}, {:delete, path}]
+
+    for {method, p} <- calls do
       assert hr_call(b, method, p, ob).status == 404
       assert hr_call(a, method, p, other).status == 403
     end

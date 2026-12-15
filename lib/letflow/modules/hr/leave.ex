@@ -89,6 +89,27 @@ defmodule Letflow.Modules.Hr.Leave do
     end)
   end
 
+  @doc "Deletes a draft application; the delete event stays in the record history."
+  @spec delete(String.t(), term(), map()) :: :ok | {:error, term()}
+  def delete(prefix, id, %{actor_id: actor}) when is_binary(prefix) do
+    fn ->
+      with {:ok, app} <- lookup(prefix, id),
+           :ok <- lock(prefix, app["record_id"]),
+           {:ok, app} <- lookup(prefix, id),
+           :ok <- check_draft(app),
+           {:ok, _} <- remove(prefix, app["record_id"], actor) do
+        :ok
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end
+    |> Repo.transaction()
+    |> case do
+      {:ok, :ok} -> :ok
+      {:error, _} = err -> err
+    end
+  end
+
   @doc "The application `id` with, for a draft, its count, the balance and the warnings."
   @spec get(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
   def get(prefix, id) do
@@ -442,6 +463,18 @@ defmodule Letflow.Modules.Hr.Leave do
 
     # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
     Records.update_record(attrs, prefix, owner())
+  end
+
+  defp remove(prefix, id, actor) do
+    attrs = %{
+      entity_type: @application,
+      record_id: id,
+      actor_id: actor,
+      idempotency_key: Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    Records.delete_record(attrs, prefix, owner())
   end
 
   defp owner, do: ManagedTypes.owner_for!(Hr)

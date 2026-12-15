@@ -90,6 +90,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /leave-applications/:id` | 200 it; 404 for any id that is not an application of this tenant |
   | `PATCH /leave-applications/:id` | 200 the changed draft |
   | `POST /leave-applications/:id/approve` | 200 the approved application with its count |
+  | `DELETE /leave-applications/:id` | 204 the draft is deleted; 422 `application_not_draft` |
 
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
   422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
@@ -488,6 +489,13 @@ defmodule Letflow.Modules.Hr.Router do
   authz_patch "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
     case Leave.update(prefix(conn), id, params(conn), opts(conn)) do
       {:ok, application} -> Response.ok(conn, application)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_delete "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
+    case Leave.delete(prefix(conn), id, opts(conn)) do
+      :ok -> Response.no_content(conn)
       {:error, reason} -> order_error(conn, reason)
     end
   end

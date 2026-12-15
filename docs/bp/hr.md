@@ -471,7 +471,7 @@ The Chief HR Officer records the leave application of a working employee and iss
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `leave application form (planned, H5-6)`, `leave order form (planned, H5-6)`, call `POST /api/v1/modules/hr/leave-applications`, `GET /api/v1/modules/hr/leave-applications/:id`, `PATCH /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/leave-applications/:id/approve`, `POST /api/v1/modules/hr/orders`, `POST /api/v1/modules/hr/orders/:id/approve`, function `create, change, approve or mark not needed an application (built)`, `order kind leave: count stored at approval (built)`
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `leave application form (planned, H5-6)`, `leave order form (planned, H5-6)`, call `POST /api/v1/modules/hr/leave-applications`, `GET /api/v1/modules/hr/leave-applications/:id`, `PATCH /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/leave-applications/:id/approve`, `DELETE /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/orders`, `POST /api/v1/modules/hr/orders/:id/approve`, function `create, change, approve, delete a draft of, or mark not needed an application (built)`, `order kind leave: count stored at approval (built)`
    Result: built (API only): a numbered K order that carries its counted days
 
 **Refusals.**

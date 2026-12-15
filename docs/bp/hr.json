@@ -927,7 +927,7 @@
           "leave order form (planned, H5-6)"
         ],
         "functions": [
-          "create, change, approve or mark not needed an application (built)",
+          "create, change, approve, delete a draft of, or mark not needed an application (built)",
           "order kind leave: count stored at approval (built)"
         ],
         "route": [
@@ -935,13 +935,14 @@
           "GET /api/v1/modules/hr/leave-applications/:id",
           "PATCH /api/v1/modules/hr/leave-applications/:id",
           "POST /api/v1/modules/hr/leave-applications/:id/approve",
+          "DELETE /api/v1/modules/hr/leave-applications/:id",
           "POST /api/v1/modules/hr/orders",
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
           "lib/letflow/modules/hr/leave.ex:49",
-          "lib/letflow/modules/hr/leave.ex:104",
-          "lib/letflow/modules/hr/leave.ex:122"
+          "lib/letflow/modules/hr/leave.ex:125",
+          "lib/letflow/modules/hr/leave.ex:143"
         ],
         "result": "built (API only): a numbered K order that carries its counted days"
       }
