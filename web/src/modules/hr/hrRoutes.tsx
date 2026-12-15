@@ -1,15 +1,11 @@
 /** hrRoutes — route objects of the HR module (HR slice H1, build rows W1 and W2; HR slice H2, build row W1;
- *  HR slice H3, build row B8; BP-HR-02, BP-HR-03, BP-HR-21 to BP-HR-23, BP-HR-31); registry.ts wraps them in
- *  ModuleGuard. The Chief HR Officer screen of the tenant administrator (`admin/hr/officers`), the employee
- *  screens of the Chief HR Officer (`admin/hr/employees`, build row W2), the order screens of slice H2
- *  (`admin/hr/orders`) and the hirings of slice H3 (`admin/hr/hirings`) are the routes of the module. The
- *  officer list, the employee list, the order register and the hirings are list routes, so all of them are in
- *  the menu (no entry in docs/design-system/navigation-exceptions.md); the order, the new order and the
- *  hiring are actions of a register and live in docs/design-system/navigation-exceptions.md.
- *
- *  The Company signer has NO route of its own (owner rule of 15 Dec 2026, build row W3): it is a setting
- *  of the company, so its dated table is the tab `Signers` of the legal-entity record of the org module
- *  (`web/src/modules/hr/recordPanels.tsx`, the contribution the registry hands to the host screen).
+ *  HR slice H3, build row B8; BP-HR-03, BP-HR-21 to BP-HR-23, BP-HR-31); registry.ts wraps them in ModuleGuard. The Chief HR Officer screen of the
+ *  tenant administrator is GONE (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list
+ *  of people), so the module has no officers route and no officers nav item. The employee screens of the Chief HR
+ *  Officer (build row W2) are the list of the cards and the two routes that open a card or a new employee in its
+ *  detail pane (the rule 2a of the design system: one record is read and written in the pane of the list). The
+ *  order register of slice H2 (build row W1) is the other route of the HR module that is in the menu; the order
+ *  and the new order are actions of the register and live in docs/design-system/navigation-exceptions.md.
  *
  *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
  *  are the panes of one screen, and the screen stays mounted when the address changes (the rule 2a of the
@@ -17,22 +13,22 @@
  *  element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the two panes
  *  of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
  *
- *  The employee routes and the hiring routes carry no `RequirePermission`: the HR permission of the Chief HR
- *  Officer is granted per user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA
- *  (`GET /me/access`) does not carry that per-user grant — the server refuses the calls of a caller without it
- *  (403 on the list, the same 404 as for an unknown card on a card, INV-5), and the screen shows that answer.
- *  A client-side guard would refuse the screen to the very person the process names (the Chief HR Officer of
- *  the list of the tenant administrator, BP-HR-02). The officer list and the order routes DO carry it: they
- *  are the screens of a tenant-wide role and of a register of the company. */
+ *  The employee routes and the hiring routes carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
+ *  rule of this change the HR access is a ROLE grant, and the access list of the SPA (`GET /me/access`) DOES
+ *  carry it: the request edge loads the tenant's grant overlay (`Letflow.Api.TenantGrants.load_for/2`) and
+ *  `Letflow.Routers.Me` answers the effective permissions of the caller from it. So a caller whose role carries
+ *  the HR access sees the HR screens and the HR menu entries, and a caller without it is refused by the SPA
+ *  before the screen asks the server (the server refuses it too: 403 on the list, the same 404 as for an unknown
+ *  card on a card, INV-5). The header of this file said the opposite before this change; that was the rule of the
+ *  per-user officer list, which is gone. */
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router-dom'
 import { useLocation, useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
 import HrHiringsPage from './HrHiringsPage'
-import HrOfficersPage from './HrOfficersPage'
 import HrOrdersPage from './HrOrdersPage'
-import { HR_ACCESS, HR_OFFICERS_MANAGE } from './hrPermissions'
+import { HR_ACCESS } from './hrPermissions'
 
 /** The order of the route: its id is the record id of the order. The register opens it in its detail pane. */
 function HrOrderRoute(): ReactElement {
@@ -72,16 +68,29 @@ export const hrRouteObjects: RouteObject[] = [
     path: 'admin/hr',
     children: [
       {
-        path: 'officers',
+        path: 'employees',
         element: (
-          <RequirePermission permission={HR_OFFICERS_MANAGE}>
-            <HrOfficersPage />
+          <RequirePermission permission={HR_ACCESS}>
+            <HrEmployeesRoute />
           </RequirePermission>
         ),
       },
-      { path: 'employees', element: <HrEmployeesRoute /> },
-      { path: 'employees/new', element: <HrEmployeesRoute /> },
-      { path: 'employees/:id', element: <HrEmployeesRoute /> },
+      {
+        path: 'employees/new',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrEmployeesRoute />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'employees/:id',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrEmployeesRoute />
+          </RequirePermission>
+        ),
+      },
       {
         path: 'orders',
         element: (
@@ -108,11 +117,19 @@ export const hrRouteObjects: RouteObject[] = [
       },
       {
         path: 'hirings',
-        element: <HrHiringsRoute />,
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrHiringsRoute />
+          </RequirePermission>
+        ),
       },
       {
         path: 'hirings/:id',
-        element: <HrHiringsRoute />,
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrHiringsRoute />
+          </RequirePermission>
+        ),
       },
     ],
   },
