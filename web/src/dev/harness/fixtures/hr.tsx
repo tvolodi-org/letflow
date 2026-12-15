@@ -203,7 +203,7 @@ const SIGNER_ACCESS = {
  *  `pick` chooses the company (the periods of the company are read), `form` writes the name, the title
  *  and the date as well, `save` presses the save. */
 function SignerScreen({ step }: { step: 'none' | 'pick' | 'form' | 'save' }): ReactElement {
-  const end = step === 'none' ? 0 : step === 'pick' ? 1 : step === 'form' ? 2 : 4
+  const end = step === 'none' ? 0 : step === 'pick' ? 1 : step === 'form' ? 3 : 4
   useEffect(() => {
     if (end === 0) return
     let done = 0
@@ -238,7 +238,7 @@ function SignerScreen({ step }: { step: 'none' | 'pick' | 'form' | 'save' }): Re
           setInputValue(date, '2026-03-01')
           done = 3
         }
-      } else if (done === 3) {
+      } else if (done === 3 && end > 3) {
         const save = document.querySelector<HTMLButtonElement>('[data-testid="hr-signer-save"]')
         if (save && !save.disabled) {
           save.click()
