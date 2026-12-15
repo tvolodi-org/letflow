@@ -1,0 +1,305 @@
+/** HrOrderForms — the three order forms of the working time (HR slice H6, build row H6-6; design
+ *  `docs/bp/hr/h6-timesheet.md` 4.2; BP-PLATFORM-61, BP-PLATFORM-62 and BP-PLATFORM-63).
+ *
+ *  The three kinds are the body of an order of the HR order engine: `weekend_work` (work on a day
+ *  off or a holiday, series К), `overtime` (series К) and `business_trip` (series П). The server
+ *  holds them in the `body` of the order and checks them (`Letflow.Modules.Hr.TimeOrders`, T-4591):
+ *  the screen writes the keys the server reads and nothing else, because the server refuses a body
+ *  that carries a key it does not know (`field_invalid`).
+ *
+ *  The fields are the ones of the owner's sample (read in place, D-261): the work on a day off names
+ *  the dates with the hours of each, the consent of the employee and the order of the payment; the
+ *  overtime names the date, the hours and the payment coefficient (its consent is the BASIS of the
+ *  order, the server refuses a blank basis: `consent_required`); the trip names the destination, the
+ *  purpose, the dates, the daily rate and the expense lines, and the form shows the count of the
+ *  calendar days of the trip.
+ *
+ *  Nothing here is masked and nothing is revealed (D-277: postponed by the owner). The values are
+ *  invented (D-261).
+ */
+import type { ReactElement } from 'react'
+import { useIntl } from 'react-intl'
+import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { DateField } from '@/components/ui/DateField'
+import { Field } from '@/components/ui/Field'
+import { FormRow, FormSection } from '@/components/ui/FormSection'
+
+/** The kinds this file holds the form of (the server's registry: `Letflow.Modules.Hr.OrderKinds`). */
+export const TIME_ORDER_KINDS = ['weekend_work', 'overtime', 'business_trip'] as const
+
+export type TimeOrderKind = (typeof TIME_ORDER_KINDS)[number]
+
+/** Whether `kind` is one of the three time kinds. */
+export function isTimeOrderKind(kind: string | undefined | null): kind is TimeOrderKind {
+  return kind != null && (TIME_ORDER_KINDS as readonly string[]).includes(kind)
+}
+
+/** One day of the work with the hours of that day. */
+export interface WorkDate {
+  date: string
+  hours: string
+}
+
+/** The body of the three kinds: the keys are the keys the server reads (`TimeOrders.check/3`). */
+export interface TimeOrderBody {
+  dates: WorkDate[]
+  consent: boolean
+  pay_note: string
+  date: string
+  hours: string
+  pay_multiplier: string
+  destination: string
+  purpose: string
+  from: string
+  to: string
+  daily_rate: string
+  expense_lines: string
+}
+
+/** The keys of the body of each kind: a body with a key outside of them is refused (`field_invalid`). */
+const BODY_KEYS: Record<TimeOrderKind, readonly (keyof TimeOrderBody)[]> = {
+  weekend_work: ['dates', 'consent', 'pay_note'],
+  overtime: ['date', 'hours', 'pay_multiplier'],
+  business_trip: ['destination', 'purpose', 'from', 'to', 'daily_rate', 'expense_lines'],
+}
+
+/** The body the screen starts with: no value of a kind the order is not of. */
+const EMPTY_BODY: TimeOrderBody = {
+  dates: [],
+  consent: false,
+  pay_note: '',
+  date: '',
+  hours: '',
+  pay_multiplier: '',
+  destination: '',
+  purpose: '',
+  from: '',
+  to: '',
+  daily_rate: '',
+  expense_lines: '',
+}
+
+/** Reads the body of a loaded order into the shape of the forms; the kinds are read apart. */
+export function readTimeBody(body: Record<string, unknown> | undefined): TimeOrderBody {
+  const read = (key: string): string => (typeof body?.[key] === 'string' ? String(body?.[key]) : '')
+  const rawDates = body?.dates
+  const dates: WorkDate[] = Array.isArray(rawDates)
+    ? rawDates
+        .filter((d): d is Record<string, unknown> => typeof d === 'object' && d !== null)
+        .map(d => ({ date: typeof d.date === 'string' ? d.date : '', hours: typeof d.hours === 'string' ? d.hours : '' }))
+    : []
+  return {
+    ...EMPTY_BODY,
+    dates,
+    consent: body?.consent === true,
+    pay_note: read('pay_note'),
+    date: read('date'),
+    hours: read('hours'),
+    pay_multiplier: read('pay_multiplier'),
+    destination: read('destination'),
+    purpose: read('purpose'),
+    from: read('from'),
+    to: read('to'),
+    daily_rate: read('daily_rate'),
+    expense_lines: read('expense_lines'),
+  }
+}
+
+/** The body of one kind only: the keys the server reads for that kind, nothing else. */
+export function bodyOfKind(kind: TimeOrderKind, body: TimeOrderBody): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const key of BODY_KEYS[kind]) {
+    if (key === 'dates') {
+      out.dates = body.dates.filter(d => d.date !== '' || d.hours !== '')
+      continue
+    }
+    out[key] = body[key]
+  }
+  return out
+}
+
+/** The count of the calendar days of a trip, both ends included, or null when the period is not readable.
+ *  The same rule the server counts with (`TimeOrders.trip_calendar_days/1`): the form shows the number
+ *  and the server refuses a period that ends before it starts (`period_invalid`). */
+export function tripDays(from: string, to: string): number | null {
+  const iso = (value: string): number | null => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+    if (m == null) return null
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  }
+  const start = iso(from)
+  const end = iso(to)
+  if (start == null || end == null) return null
+  const diff = Math.round((end - start) / 86_400_000)
+  if (diff < 0) return null
+  return diff + 1
+}
+
+export interface HrOrderFormsProps {
+  kind: TimeOrderKind
+  body: TimeOrderBody
+  /** The whole body comes back: the screen keeps it and sends the keys of the kind. */
+  onChange: (body: TimeOrderBody) => void
+}
+
+/** The props of the form of one kind: the body and the way back. */
+interface FormProps {
+  body: TimeOrderBody
+  onChange: (body: TimeOrderBody) => void
+}
+
+/** The three forms: the body of the order of the kind. */
+export function HrOrderForms({ kind, body, onChange }: HrOrderFormsProps): ReactElement {
+  if (kind === 'weekend_work') return <WeekendWorkForm body={body} onChange={onChange} />
+  if (kind === 'overtime') return <OvertimeForm body={body} onChange={onChange} />
+  return <BusinessTripForm body={body} onChange={onChange} />
+}
+
+/** Work on a day off or a holiday: the dates with the hours of each, the consent and the payment note. */
+function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const dates = body.dates.length > 0 ? body.dates : [{ date: '', hours: '' }]
+
+  const setDates = (next: WorkDate[]): void => onChange({ ...body, dates: next })
+
+  return (
+    <FormSection title={t('hr.order.section.weekendWork')}>
+      {dates.map((day, index) => (
+        <FormRow key={index}>
+          <DateField
+            label={t('hr.order.field.workDate')}
+            value={day.date}
+            onChange={(value: string) =>
+              setDates(dates.map((d, i) => (i === index ? { ...d, date: value } : d)))
+            }
+          />
+          <Field label={t('hr.order.field.workHours')} width="s">
+            <input
+              name={`hr-order-date-${index}`}
+              value={day.hours}
+              onChange={e => setDates(dates.map((d, i) => (i === index ? { ...d, hours: e.target.value } : d)))}
+            />
+          </Field>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setDates(dates.filter((_, i) => i !== index))}
+            data-testid={`hr-order-remove-date-${index}`}
+          >
+            <span aria-hidden="true">{t('hr.order.removeDate')}</span>
+            <span className="sr-only">{t('hr.order.removeDateOf', { n: index + 1 })}</span>
+          </Button>
+        </FormRow>
+      ))}
+      <div className="lf-btn-row">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => setDates([...dates, { date: '', hours: '' }])}
+          data-testid="hr-order-add-date"
+        >
+          {t('hr.order.addDate')}
+        </Button>
+      </div>
+      <Checkbox
+        label={t('hr.order.field.consent')}
+        checked={body.consent}
+        onChange={checked => onChange({ ...body, consent: checked })}
+        data-testid="hr-order-consent"
+      />
+      <Field label={t('hr.order.field.payNote')} width="m">
+        <input
+          id="hr-order-pay-note"
+          value={body.pay_note}
+          onChange={e => onChange({ ...body, pay_note: e.target.value })}
+        />
+      </Field>
+    </FormSection>
+  )
+}
+
+/** Overtime: the date, the hours and the payment coefficient. The consent is the basis of the order. */
+function OvertimeForm({ body, onChange }: FormProps): ReactElement {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  return (
+    <FormSection title={t('hr.order.section.overtime')}>
+      <DateField
+        label={t('hr.order.field.workDate')}
+        value={body.date}
+        onChange={(value: string) => onChange({ ...body, date: value })}
+      />
+      <Field label={t('hr.order.field.workHours')} width="s">
+        <input
+          id="hr-order-hours"
+          value={body.hours}
+          onChange={e => onChange({ ...body, hours: e.target.value })}
+        />
+      </Field>
+      <Field label={t('hr.order.field.payMultiplier')} width="s">
+        <input
+          id="hr-order-pay-multiplier"
+          value={body.pay_multiplier}
+          onChange={e => onChange({ ...body, pay_multiplier: e.target.value })}
+        />
+      </Field>
+    </FormSection>
+  )
+}
+
+/** Business trip: the destination, the purpose, the dates with their count of days, the rate and the
+ *  expense lines. */
+function BusinessTripForm({ body, onChange }: FormProps): ReactElement {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const days = tripDays(body.from, body.to)
+  return (
+    <FormSection title={t('hr.order.section.businessTrip')}>
+      <Field label={t('hr.order.field.destination')} width="m">
+        <input
+          id="hr-order-destination"
+          value={body.destination}
+          onChange={e => onChange({ ...body, destination: e.target.value })}
+        />
+      </Field>
+      <Field label={t('hr.order.field.purpose')} width="m">
+        <input
+          id="hr-order-purpose"
+          value={body.purpose}
+          onChange={e => onChange({ ...body, purpose: e.target.value })}
+        />
+      </Field>
+      <DateField
+        label={t('hr.order.field.tripFrom')}
+        value={body.from}
+        onChange={(value: string) => onChange({ ...body, from: value })}
+      />
+      <DateField
+        label={t('hr.order.field.tripTo')}
+        value={body.to}
+        onChange={(value: string) => onChange({ ...body, to: value })}
+      />
+      {days != null && (
+        <p className="lf-hint" data-testid="hr-order-trip-days">
+          {t('hr.order.tripDays', { days })}
+        </p>
+      )}
+      <Field label={t('hr.order.field.dailyRate')} width="s">
+        <input
+          id="hr-order-daily-rate"
+          value={body.daily_rate}
+          onChange={e => onChange({ ...body, daily_rate: e.target.value })}
+        />
+      </Field>
+      <Field label={t('hr.order.field.expenseLines')} width="m">
+        <input
+          id="hr-order-expense-lines"
+          value={body.expense_lines}
+          onChange={e => onChange({ ...body, expense_lines: e.target.value })}
+        />
+      </Field>
+    </FormSection>
+  )
+}

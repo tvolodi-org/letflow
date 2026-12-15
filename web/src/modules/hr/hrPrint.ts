@@ -3,12 +3,20 @@
  *
  *  The server's registry (`lib/letflow/modules/hr/order_kinds.ex`) is the authority: its
  *  `printable_kinds/0` is every kind that names a `form` there. `PRINTABLE_KINDS` mirrors that list —
- *  `bonus`, `cancellation` and `hiring` — and the kind `leave`, which the server knows but gives no
+ *  `bonus`, `cancellation` and `hiring`, and the three kinds of the working time (`weekend_work`,
+ *  `overtime`, `business_trip`, T-4591) — and the kind `leave`, which the server knows but gives no
  *  form, is deliberately absent: the empty form of it would be refused, and an order of it shows the
  *  print disabled with the reason. A kind that gets a template is added here. */
 
 /** The kinds the server has a print form for. */
-export const PRINTABLE_KINDS = ['bonus', 'cancellation', 'hiring'] as const
+export const PRINTABLE_KINDS = [
+  'bonus',
+  'cancellation',
+  'hiring',
+  'weekend_work',
+  'overtime',
+  'business_trip',
+] as const
 
 export function hasPrintForm(kind: string): boolean {
   return (PRINTABLE_KINDS as readonly string[]).includes(kind)

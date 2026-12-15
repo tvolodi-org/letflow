@@ -1,0 +1,195 @@
+{
+  "id": "BP-PLATFORM-63-hr-business-trip-order-ui",
+  "bp_entry": "BP-PLATFORM-63",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H6, row H6-6 (design docs/bp/hr/h6-timesheet.md 4.2 and 6): the Chief HR Officer of the company makes an order for a business trip - the destination, the purpose, the dates, the daily rate and the expense lines. The form shows the count of the calendar days of the trip (the run gives two dates four days apart, so the form shows four). The draft is saved, executed and approved (the order takes the number of its series П) and printed (PDF, Russian). A trip whose end is before its start is refused with a readable sentence, and a trip without a destination is refused too. The employee is an invented card of the company (D-261): its id is an input of the run. The two dates are inputs of the run too, and the Russian screen writes a date as the day first (ДД-ММ-ГГГГ). The order of the run takes effect, so it is not deleted: the cleanup cancels it with a cancelling order (H2). The first nightly verdict of this file goes to the PM.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id",
+    "trip_from_date",
+    "trip_to_date"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Read the register of the П series before the run: the orders that are already there are not the orders of this run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=p" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the entry of the menu: the register of the orders with its series tabs.",
+      "ui": [
+        { "open": "menu:Приказы" },
+        { "expect_visible": "Номер" },
+        { "expect_visible": "Новый приказ" },
+        { "expect_visible": "П" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Open the menu of the new order and choose the business trip: the form of that kind opens in the panel of the register.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "click": "Командировка" },
+        { "expect_visible": "Место назначения" },
+        { "expect_visible": "Цель" },
+        { "expect_visible": "Дата начала" },
+        { "expect_visible": "Дата окончания" },
+        { "expect_visible": "Суточная норма" },
+        { "expect_visible": "Строки расходов" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Write the destination, the purpose, the dates, the daily rate and the expense lines, and the basis and the employee.",
+      "ui": [
+        {
+          "fill": {
+            "Место назначения": "UAT: Астана",
+            "Цель": "UAT: переговоры по договору",
+            "Дата начала": "${trip_from_date}",
+            "Дата окончания": "${trip_to_date}",
+            "Суточная норма": "UAT: 12000",
+            "Строки расходов": "UAT: проезд и проживание",
+            "Основание": "UAT: приказ о командировке",
+            "ID карточки сотрудника": "${employee_card_id}"
+          }
+        },
+        { "screenshot": "business-trip-filled" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "The form shows the count of the calendar days of the trip: the run gave two dates four days apart, so the count is four.",
+      "ui": [
+        { "expect_value_shape": { "id": "hr-order-trip-days", "pattern": "^Календарных дней в командировке: 4\\.$" } }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Save the draft: it is a draft until it is executed and approved.",
+      "ui": [
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Черновик сохранён." }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "Execute and approve the order: it gets the number of its series.",
+      "ui": [
+        { "click": "Исполнить и утвердить" },
+        { "expect_text": "Приказ утверждён и получил номер." }
+      ]
+    },
+    {
+      "id": "U7a",
+      "actor": "hr_officer",
+      "says": "Print the approved order from its card: the file is downloaded and the order becomes printed.",
+      "ui": [
+        { "click": { "id": "hr-order-print" } },
+        { "click": { "id": "hr-order-print-pdf-ru" } },
+        { "expect_text": "Напечатан" },
+        { "screenshot": "business-trip-printed" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "A trip whose end is before its start is refused with a readable sentence.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "click": "Командировка" },
+        {
+          "fill": {
+            "Место назначения": "UAT: Астана",
+            "Дата начала": "${trip_to_date}",
+            "Дата окончания": "${trip_from_date}",
+            "Основание": "UAT: приказ о командировке наоборот",
+            "ID карточки сотрудника": "${employee_card_id}"
+          }
+        },
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Дата окончания командировки не может быть раньше даты начала." },
+        { "screenshot": "business-trip-refused" }
+      ]
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "A trip without a destination is refused too.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "click": "Командировка" },
+        {
+          "fill": {
+            "Дата начала": "${trip_from_date}",
+            "Дата окончания": "${trip_to_date}",
+            "Основание": "UAT: приказ без места назначения",
+            "ID карточки сотрудника": "${employee_card_id}"
+          }
+        },
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Укажите место назначения командировки." }
+      ]
+    },
+    {
+      "id": "U10",
+      "actor": "hr_officer",
+      "says": "The register holds the order of the run: it is the newest of the П series.",
+      "ui": [
+        { "open": "menu:Приказы" },
+        { "expect_row": "Командировка" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The id of the order of the run is the newest order of the kind.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=p" },
+      "expect": { "status": 200 },
+      "save": { "run_order_id": "$.items[?kind=business_trip].record_id" }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "The cancelling order of the run: the draft that cancels the order of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${run_order_id}/cancel",
+        "body": { "reason": "UAT: отмена приказа прогона", "basis": "UAT: приказ об отмене" }
+      },
+      "expect": { "status": 201 }
+    }
+  ]
+}

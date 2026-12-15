@@ -127,11 +127,30 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
   return children
 }
 
+/** The three drafts of the working time (HR slice H6, row H6-6): the address names the kind of the draft,
+ *  so the form of that kind opens in the detail pane of the register. Invented data only (D-261). */
+const timeDraft = (kind: string): HarnessScreen => ({
+  name: `hr-order-${kind.replace('_', '-')}`,
+  initialPath: `/orders/new?kind=${kind}`,
+  routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+  render: () => page(<HrOrdersPage newOrder />),
+})
+
 export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-orders-new-menu',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
   },
   {
     name: 'hr-orders-empty',
@@ -233,4 +252,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
         </ClickTestIds>,
       ),
   },
+  timeDraft('weekend_work'),
+  timeDraft('overtime'),
+  timeDraft('business_trip'),
 ]
