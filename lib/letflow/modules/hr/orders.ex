@@ -322,8 +322,7 @@ defmodule Letflow.Modules.Hr.Orders do
 
   @doc """
   The short name ("Surname I.O.") of one employee card, or an empty text when the card is not
-  there. The printed register of the orders reads every card of the list once and joins the names
-  (`Letflow.Modules.Hr.OrderPrint`, T-4592).
+  there.
   """
   @spec short_name(String.t(), term()) :: String.t()
   def short_name(prefix, card_id) when is_binary(prefix) do
@@ -667,4 +666,15 @@ defmodule Letflow.Modules.Hr.Orders do
   end
 
   defp owner, do: ManagedTypes.owner_for!(Hr)
+
+  @doc """
+  The short names of many employee cards in one read, by card id (the printed register of the
+  orders, `Letflow.Modules.Hr.OrderPrint`, T-4592). A card that is not there has no entry.
+  """
+  @spec short_names_by_id(String.t(), [term()]) :: %{optional(String.t()) => String.t()}
+  def short_names_by_id(prefix, ids) when is_binary(prefix) and is_list(ids) do
+    prefix
+    |> ReadApi.lookup_many(ids, @card)
+    |> Map.new(fn card -> {card["record_id"], card_short_name(card)} end)
+  end
 end

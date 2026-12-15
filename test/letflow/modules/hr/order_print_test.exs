@@ -108,16 +108,20 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
   end
 
   # An invented card written under the hr Owner (the generic routes refuse the managed type).
-  defp card!(schema, status) do
+  defp card!(schema, status, extra \\ %{}) do
     n = System.unique_integer([:positive])
 
-    fv = %{
-      "org_employee_id" => org_employee!(schema),
-      "surname" => "Testov#{n}",
-      "name" => "Aman",
-      "gender" => "male",
-      "status" => status
-    }
+    fv =
+      Map.merge(
+        %{
+          "org_employee_id" => org_employee!(schema),
+          "surname" => "Testov#{n}",
+          "name" => "Aman",
+          "gender" => "male",
+          "status" => status
+        },
+        extra
+      )
 
     owner = ManagedTypes.owner_for!(Hr)
 
@@ -281,17 +285,43 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
   end
 
   test "P-2: the register holds no IIN and no document number", ctx do
-    %{a: a, o: o, c1: c1} = ctx
-    approved!(a, o, [c1])
+    %{a: a, o: o} = ctx
+    # invented values, stored on the card: a register that printed either field would show them
+    stored = %{"iin" => "987650432109", "id_doc_number" => "DOC77400123"}
+    approved!(a, o, [card!(a.schema_name, "working", stored)])
 
-    conn = register(a, o, %{"series" => "k", "format" => "docx"})
-    assert conn.status == 200
-
-    text = docx_text(conn.resp_body)
-    # the employee is a short name only: the card holds no IIN, so the register cannot print one
+    text = conn_text(register(a, o, %{"series" => "k", "format" => "docx"}))
     assert text =~ "Testov"
-    refute text =~ "ИИН"
-    refute text =~ "удостовер"
+
+    for value <- Map.values(stored) do
+      refute text =~ value
+    end
+  end
+
+  test "P-9: every employee of an order is printed, over continuation rows", ctx do
+    %{a: a, o: o} = ctx
+    ids = for _ <- 1..60, do: card!(a.schema_name, "working")
+    id = approved!(a, o, ids)
+    order = body_of(hr_call(a, :get, "/orders/#{id}", o))
+
+    text = conn_text(register(a, o, %{"series" => "k", "format" => "docx"}))
+
+    names = for card <- ids, do: Letflow.Modules.Hr.Orders.short_name(a.schema_name, card)
+    assert length(Enum.uniq(names)) == 60
+    assert Enum.reject(names, &String.contains?(text, &1)) == []
+
+    {:ok, _form, data} =
+      OrderPrint.register_data(a.schema_name, [order], %{"series" => "k"}, "ru")
+
+    [first | rest] = data["lines"]
+    assert first["no"] == "1"
+    assert rest != []
+    assert Enum.all?(data["lines"], &(String.length(&1["employees"]) <= 500))
+
+    for line <- rest do
+      assert Map.take(line, ~w(no number date kind state)) ==
+               Map.new(~w(no number date kind state), &{&1, ""})
+    end
   end
 
   test "P-3: a draft has no number, so its line carries none", ctx do
@@ -326,6 +356,16 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
       )
 
     assert text =~ "01-К"
+
+    # the year alone decides: no state filter, the draft of 2025 is out and the one of 2026 is in
+    text = conn_text(register(a, o, %{"series" => "k", "year" => "2026", "format" => "docx"}))
+    assert text =~ "10.03.2026"
+    assert text =~ "Черновик"
+    refute text =~ "05.01.2025"
+
+    text = conn_text(register(a, o, %{"series" => "k", "year" => "2025", "format" => "docx"}))
+    assert text =~ "05.01.2025"
+    refute text =~ "10.03.2026"
 
     # the state filter of the drafts: no number in the register
     text = conn_text(register(a, o, %{"series" => "k", "state" => "draft", "format" => "docx"}))

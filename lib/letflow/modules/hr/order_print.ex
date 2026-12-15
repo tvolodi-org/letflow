@@ -68,6 +68,9 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   @position "org_position"
   @company "org_legal_entity"
   @register_form "hr_order_register"
+  # `FormPrint.clean/1` cuts every cell at 500 characters, so the employees of one order are split
+  # over as many rows as they need.
+  @cell_chars 500
 
   @doc """
   The form and the data of the EMPTY print of a kind: the layout with every value blank (the empty
@@ -156,15 +159,19 @@ defmodule Letflow.Modules.Hr.OrderPrint do
         lines =
           orders
           |> Enum.with_index(1)
-          |> Enum.map(fn {order, no} ->
-            %{
+          |> Enum.flat_map(fn {order, no} ->
+            [first | rest] = employee_cells(order, names)
+
+            line = %{
               "no" => Integer.to_string(no),
               "number" => line_number(definition, numbers, Map.get(order, "register_row_id")),
               "date" => date(Map.get(order, "order_date")),
               "kind" => kind_text(Map.get(order, "kind"), lang),
-              "employees" => employees_text(order, names),
+              "employees" => first,
               "state" => state_text(Map.get(order, "state"), lang)
             }
+
+            [line | Enum.map(rest, &continuation_line/1)]
           end)
 
         {:ok, @register_form,
@@ -196,21 +203,46 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     |> Enum.filter(&is_binary/1)
   end
 
-  # The short names of the employees of the register: one read per card, a card that is named by
-  # many orders is read once.
+  # The short names of the employees of the register: one batched read of all the named cards.
   defp short_names(prefix, orders) do
-    orders
-    |> Enum.flat_map(&List.wrap(Map.get(&1, "employees")))
-    |> Enum.uniq()
-    |> Map.new(fn id -> {id, Orders.short_name(prefix, id)} end)
+    ids = Enum.flat_map(orders, &List.wrap(Map.get(&1, "employees")))
+    Orders.short_names_by_id(prefix, ids)
   end
 
-  defp employees_text(order, names) do
+  # The employees cells of one order, never empty: the short names joined, a new cell before the
+  # text would pass `@cell_chars`. No name is split and none is dropped.
+  defp employee_cells(order, names) do
     order
     |> Map.get("employees")
     |> List.wrap()
     |> Enum.map(&Map.get(names, &1, ""))
-    |> Enum.join(", ")
+    |> Enum.chunk_while(
+      nil,
+      fn
+        name, nil ->
+          {:cont, name}
+
+        name, cell ->
+          joined = cell <> ", " <> name
+
+          if String.length(joined) < @cell_chars,
+            do: {:cont, joined},
+            else: {:cont, cell <> ",", name}
+      end,
+      fn
+        nil -> {:cont, nil}
+        cell -> {:cont, cell, nil}
+      end
+    )
+    |> case do
+      [] -> [""]
+      cells -> cells
+    end
+  end
+
+  # A further row of the same order: only the employees cell carries text.
+  defp continuation_line(cell) do
+    %{"no" => "", "number" => "", "date" => "", "kind" => "", "employees" => cell, "state" => ""}
   end
 
   # The printed number of a line: the plain counter value of the register row, padded, and the

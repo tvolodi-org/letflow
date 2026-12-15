@@ -2082,7 +2082,7 @@
         "route": "PUT /api/v1/number-sequences/:key/counter",
         "code_refs": [
           "lib/letflow/routers/number_sequences.ex:61",
-          "lib/letflow/number_sequences.ex:603"
+          "lib/letflow/number_sequences.ex:654"
         ],
         "result": "BUILT (T-4374, D-262 item 4, API level): the HR permission (HrAccess, not the administrator's) sets the last used number of a series, never below a number already issued, with an audit line (who, series, old, new, reason). NOT BUILT: the stored grant that lets a tenant administrator give HrAccess (comes with the HR module) and the edit screen"
       }

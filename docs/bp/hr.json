@@ -335,7 +335,7 @@
           "lib/letflow/modules/hr/orders.ex:100",
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
-          "lib/letflow/modules/hr/order_print.ex:71",
+          "lib/letflow/modules/hr/order_print.ex:74",
           "web/src/modules/hr/hrRoutes.tsx:90",
           "web/src/modules/hr/hrRoutes.tsx:98",
           "web/src/modules/hr/hrRoutes.tsx:111",
@@ -474,7 +474,7 @@
           "lib/letflow/modules/hr/router.ex:315",
           "web/src/modules/hr/hrRoutes.tsx:95",
           "web/src/modules/hr/HrOrdersPage.tsx:163",
-          "lib/letflow/modules/hr/order_print.ex:145",
+          "lib/letflow/modules/hr/order_print.ex:148",
           "priv/print_forms/hr_order_register.json:9"
         ],
         "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number)",
@@ -958,8 +958,8 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/order_print.ex:88",
-          "lib/letflow/modules/hr/order_print.ex:367",
+          "lib/letflow/modules/hr/order_print.ex:91",
+          "lib/letflow/modules/hr/order_print.ex:399",
           "lib/letflow/modules/hr/card_print.ex:79",
           "lib/letflow/modules/hr/router.ex:195",
           "lib/letflow/modules/hr/router.ex:433",
@@ -1092,7 +1092,7 @@
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:282",
+          "lib/letflow/modules/hr/router.ex:356",
           "lib/letflow/modules/hr/orders.ex:401",
           "lib/letflow/modules/hr/settings.ex:27",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:445",
