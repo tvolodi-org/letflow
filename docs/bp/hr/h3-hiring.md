@@ -3,7 +3,11 @@
 Written 10 Dec 2026 by the business analyst (task T-4379, owner handoff D-276: "the HR build starts now"; scope change D-277).
 **A design page, documentation only:** no code, no tenant, no module install. Code pointers are read on the product trunk at
 commit `d9a3ff8bc` (10 Dec 2026); the `lib/letflow/number_sequences.ex` pointer of this page was re-read and re-pointed at commit
-`c2666f31e` (15 Dec 2026), the trunk this branch carries. The owner asked for NO questions on details (D-276): where a source cannot be read, this page
+`c2666f31e` (15 Dec 2026), the trunk this branch carries. The pointers of `lib/letflow/api/authorization.ex` and
+`lib/letflow/modules/hr/router.ex` were re-read and re-pointed again at commit `db328dd61` (15 Dec 2026), the trunk this
+branch carries after the merge of T-4457 (the leave module moved the lines of the router). EVERY pointer of this page was read
+again at commit `00a2f8bcd` (15 Dec 2026), the trunk this branch carries after the merge of the two print-template commits
+(T-5739, T-5740), and all of them hold at it. The owner asked for NO questions on details (D-276): where a source cannot be read, this page
 decides by the specification pages and the owner's sample documents and marks the point **UNVERIFIED**; the PM is told afterwards.
 
 **Sources read.** `docs/bp/hr/` (README V4, entities, processes, controls, first-slice, uat-outlines), `docs/bp/hr/hr-audit-2026-12.md`
@@ -20,7 +24,7 @@ work of this slice.
 
 | Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
 |---|---|---|
-| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2154` `grantable`, `:2213`) | merged (#5642) |
+| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2241` `grantable`, `:2248` `user_grantable`) | merged (#5642) |
 | One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
 | P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
 | Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |
@@ -167,9 +171,8 @@ for an actor that does not exist.
 
 | Screen (planned route) | What it shows | Browser scenario (planned file) | Outline (business words) |
 |---|---|---|---|
-| Hirings list `/hr/hirings` | open and closed hiring processes, button "New hiring" | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after |
-| Hiring process `/hr/hirings/:id` | the 5 steps, their state, "next step" button, "not needed" with reason | `BP-HR-31-hiring-ui.json` | walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal |
-| Application form (step 1) | candidate name fields, gender, position, unit, wished start | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
+| Hirings (ListDetail) `/admin/hr/hirings` | ONE screen: the list of the open and closed hiring processes on the left (button "New hiring"), the hiring that is open in the pane on the right — its 5 steps with their state, the "next step" button and "not needed" with reason; the address names the open hiring (`/admin/hr/hirings/:id`) | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after; walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal |
+| Application form (step 1) | candidate name fields, gender, position, unit, wished start — INSIDE the pane of the hiring, not a page of its own | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
 | Contract form (step 2) | section 4 fields, probation | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; "Execute and approve"; the contract number shown follows the last one of the contract register read at the start |
 | Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
 | Tax-deduction ticks (step 4) | nine ticks, date | `BP-HR-33-card-hiring-ui.json` | tick two lines; print filled; the change log shows the two ticks |
@@ -180,10 +183,40 @@ for an actor that does not exist.
 
 **One refusal step per group** (the scenario style rule): a user without `:HrAccess` (and the tenant administrator without the
 grant) opens the hirings list and a hiring process: refused, identical answers, nothing changed.
+A REFUSED screen shows NO action of the header (the rule 3 of the design system: a no-permission state hides the action; owner
+checklist 13: no dead button): the button "New hiring" is gone next to the refusal of the server, because it could only fail
+there. `web/src/modules/hr/HrHiringsPage.tsx` passes `actions` only while the list is not refused.
 **Cleanup**: drafts are discarded; an approved hiring order is cancelled by a cancelling order of H2 (the assignment row is
 reversed, the Л/С number stays used or returns only if it is the last of its series, В2); after the cancel the card of the run's
 candidate returns to `candidate` (BA decision for B2); the employees of the run carry invented names only. A Л/С number
 used by a run cannot be returned if a later order exists: the scenario header says so (no way back for that number).
+
+### What the platform already has for this
+
+The hiring screens are ONE screen on the shell the platform already has (the rule 2a of the design system, the master-detail
+verdict D-136: a record is read and written in the pane of the list, never on a page of its own). This section names what is
+REUSED and what DEVIATES, with the file that carries it.
+
+**REUSED**
+
+| What | File | Why it is reused |
+|---|---|---|
+| The shell of the list and the record (the divider, the pane of the list, the pane of the record, the back button under 900 px, the Escape key) | `web/src/components/ui/listDetail/ListDetail.tsx` | the one shell of the platform for a list with a record next to it; the divider, the remembered size of the pane and the narrow-host rule come with it |
+| The list + the record as ONE screen, with the address naming the record | `web/src/modules/hr/HrEmployeesPage.tsx` (the employee cards, build row W2) and `web/src/modules/hr/hrRoutes.tsx` (one route element `HrEmployeesRoute` for the three addresses) | the pattern the owner named for the hirings: every address of the screen renders ONE element, so the screen stays mounted when the address changes (the list, its columns and its rows survive a click on a row) |
+| The panel keyed by the record it shows | `web/src/modules/hr/HrEmployeesPage.tsx` (`key={picked}`) | an unsaved form never carries into the next record; the hirings panel carries the key of the hiring the same way |
+| The Escape key guarded while a form holds something unsent | `web/src/modules/hr/HrEmployeesPage.tsx` (`escapeCloses={!formDirty}`, the card reports it through `onDirtyChange`) | the same rule: a close would drop what the officer wrote |
+| The register of the module with its filters in the pane of the list | `web/src/modules/hr/HrOrdersPage.tsx` + `web/src/modules/hr/HrOrderPage.tsx` (build row W1 of H2) | the sibling screen of the same module: the filters and the table live in the pane of the list, the order in the pane of the record |
+| The table, the page header, the states (the skeleton, the empty state, the banner with the retry, the refusal), the pill of the state, the fields of the form, the notice of a truncated list | `web/src/components/ui/DataTable.tsx`, `PageHeader.tsx`, `QueryStateBoundary.tsx`, `StatusPill.tsx`, `Field.tsx`, `Select.tsx`, `FormSection.tsx`, `DetailHeader.tsx`, `TruncatedNotice.tsx` | the shared components of the design system; a screen of the module that hand-rolled a table or a form would break the rules of the system |
+| A document list with a record in the pane, outside HR | `web/src/modules/stock/documents/` and `web/src/modules/assets/AssetCardsPage.tsx` | the second module to compare with (the rule 2a is a rule of the platform, not of the HR module): the rows carry the number and the name of the document, the record opens in the pane |
+
+**DEVIATES**
+
+| What | Why it deviates |
+|---|---|
+| The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:301-331`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
+| The list of the hirings filters and sorts in the BROWSER, not on the server | the route `GET /api/v1/modules/hr/hirings` takes no filter and no sort (`lib/letflow/modules/hr/router.ex:486`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a server-side filter would be a backend change of another row. The list therefore narrows the rows the server sent to one state (open, closed, cancelled, error) with the `Select` of the pane of the list (`web/src/modules/hr/HrHiringsPage.tsx`, the `tools` of the `ListDetail`), and the header of the column "Started" reverses the order in the browser (the shared `DataTable` in its uncontrolled mode, the way the assets, codes and items screens do it). The notice of a truncated list stays under the table, so the officer still sees that only the first 200 hirings were read. |
+| The panel of a hiring shows the steps and the form of the OPEN step only | the forms of the steps 2 to 5 (the contract, the ticks, the probation) come with build row B9; they go into the SAME panel, not into pages of their own. |
+| No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
 
 ## 8. Process-map rows (BP docs)
 
@@ -248,3 +281,10 @@ scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
    made reusable for HR documents of other kinds).
 2. The `hr` area is not in the map's `AREAS` table; H1 adds it. Until then the rows of section 8 live on this page.
 3. The browser scenarios need a Chief HR Officer login on sss-co in the actor roster: a precondition for the H1 environment task.
+4. **The "wished start" of section 7 has no place on the server yet** (found while building B8). The evidence of the `application`
+   step is the candidate card and the body of the completion carries nothing but `employee_id`
+   (`lib/letflow/modules/hr/hiring_process.ex:189`), and the card carries no date of its own but the birth date and the
+   date of the identity document (`lib/letflow/modules/hr/cards.ex:77`). The kind `hr_hiring_application` carries `wished_start_date`
+   (`priv/modules/hr/pack.json`), but no route writes it: B1 built the kind, not the route. The form of step 1 therefore
+   collects the candidate's names, gender, personnel number, unit and position; the "wished start" rides with the route
+   that writes the application document, which is a backend task of its own.

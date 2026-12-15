@@ -1,5 +1,5 @@
 /** hrRoutes — route objects of the HR module (HR slice H1, build rows W1 and W2; HR slice H2, build row W1;
- *  BP-HR-03, BP-HR-21 to BP-HR-23); registry.ts wraps them in ModuleGuard. The Chief HR Officer screen of the
+ *  HR slice H3, build row B8; BP-HR-03, BP-HR-21 to BP-HR-23, BP-HR-31); registry.ts wraps them in ModuleGuard. The Chief HR Officer screen of the
  *  tenant administrator is GONE (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list
  *  of people), so the module has no officers route and no officers nav item. The employee screens of the Chief HR
  *  Officer (build row W2) are the list of the cards and the two routes that open a card or a new employee in its
@@ -8,9 +8,11 @@
  *  and the new order are actions of the register and live in docs/design-system/navigation-exceptions.md.
  *
  *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
- *  are the panes of one screen, and the screen stays mounted when the address changes.
+ *  are the panes of one screen, and the screen stays mounted when the address changes. The two hiring routes
+ *  render ONE element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the
+ *  two panes of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
  *
- *  The employee routes carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
+ *  The employee routes and the hiring routes carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
  *  rule of this change the HR access is a ROLE grant, and the access list of the SPA (`GET /me/access`) DOES
  *  carry it: the request edge loads the tenant's grant overlay (`Letflow.Api.TenantGrants.load_for/2`) and
  *  `Letflow.Routers.Me` answers the effective permissions of the caller from it. So a caller whose role carries
@@ -23,6 +25,7 @@ import type { RouteObject } from 'react-router-dom'
 import { useLocation, useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
+import HrHiringsPage from './HrHiringsPage'
 import HrOrdersPage from './HrOrdersPage'
 import { HR_ACCESS } from './hrPermissions'
 
@@ -30,6 +33,16 @@ import { HR_ACCESS } from './hrPermissions'
 function HrOrderRoute(): ReactElement {
   const { id } = useParams()
   return <HrOrdersPage orderId={id} />
+}
+
+/** The hirings of the Chief HR Officer: the list and the hiring that is open are ONE screen (the rule 2a of
+ *  the design system: one record is read and written in the pane of the list, never on a page of its own).
+ *  Both routes render THIS element, so the screen stays mounted when the address changes: the list, its
+ *  columns and its loaded rows survive a click on a row, and the panel of the hiring is the pane of the list
+ *  (the employee routes of build row W2 do the same). */
+function HrHiringsRoute(): ReactElement {
+  const { id } = useParams()
+  return <HrHiringsPage hiringId={id} />
 }
 
 /** The employee screens of the Chief HR Officer: the list, the card and the create form are ONE screen (the
@@ -98,6 +111,22 @@ export const hrRouteObjects: RouteObject[] = [
         element: (
           <RequirePermission permission={HR_ACCESS}>
             <HrOrderRoute />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'hirings',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrHiringsRoute />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'hirings/:id',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrHiringsRoute />
           </RequirePermission>
         ),
       },

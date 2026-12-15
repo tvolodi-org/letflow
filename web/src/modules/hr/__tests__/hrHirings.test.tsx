@@ -1,0 +1,428 @@
+// @vitest-environment jsdom
+/** HR slice H3, row B8 (BP-HR-31): the hirings list, the hiring process and the application form.
+ *
+ *  Every test drives the screens the way the Chief HR Officer does (read the list, start a hiring,
+ *  create the candidate of the application step, mark a step not needed) and reads what the server was
+ *  asked for. The people of the fixtures are invented (D-261).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, useRoutes } from 'react-router-dom'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ToastContainer } from '@/components/ui/Toast'
+import { hrRouteObjects } from '../hrRoutes'
+
+expect.extend(jestDomMatchers)
+
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
+}))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+
+const LIST = '/api/v1/modules/hr/hirings'
+const CANDIDATES = '/api/v1/modules/hr/employees'
+const ENTITIES = '/api/v1/entities/query'
+
+/** An invented hiring whose first step is open. */
+const OPEN_HIRING = {
+  id: 'h-1',
+  state: 'open',
+  steps: [
+    { step: 'application', state: 'open', reason: null },
+    { step: 'contract', state: 'pending', reason: null },
+    { step: 'hiring_order', state: 'pending', reason: null },
+    { step: 'deductions', state: 'pending', reason: null },
+    { step: 'personal_sheet', state: 'pending', reason: null },
+  ],
+  next_step: 'application',
+  employee_id: null,
+  started_by: 'u-1',
+  started_at: '2026-12-15T08:00:00Z',
+}
+/** The same hiring with the contract step open: the application step is done. */
+const CONTRACT_HIRING = {
+  ...OPEN_HIRING,
+  id: 'h-2',
+  steps: [
+    { step: 'application', state: 'done', reason: null },
+    { step: 'contract', state: 'open', reason: null },
+    { step: 'hiring_order', state: 'pending', reason: null },
+    { step: 'deductions', state: 'pending', reason: null },
+    { step: 'personal_sheet', state: 'pending', reason: null },
+  ],
+  next_step: 'contract',
+  employee_id: 'c-1',
+}
+/** A closed hiring: every step is done, so no step is open and the panel names no step. */
+const CLOSED_HIRING = {
+  ...OPEN_HIRING,
+  id: 'h-3',
+  state: 'closed',
+  steps: [
+    { step: 'application', state: 'done', reason: null },
+    { step: 'contract', state: 'done', reason: null },
+    { step: 'hiring_order', state: 'done', reason: null },
+    { step: 'deductions', state: 'done', reason: null },
+    { step: 'personal_sheet', state: 'done', reason: null },
+  ],
+  next_step: null,
+  employee_id: 'c-1',
+  started_at: '2026-12-10T08:00:00Z',
+}
+const UNIT = { record_id: 'u-1', field_values: { code: 'HR', name: 'Human resources', active: true } }
+const POSITION = { record_id: 'p-1', field_values: { code: 'HR-SPEC', name: 'HR specialist', org_unit_id: 'u-1', active: true } }
+/** A second invented hiring: the list of the company carries more than one hiring. */
+const SECOND_HIRING = { ...OPEN_HIRING, id: 'h-2', started_at: '2026-12-14T08:00:00Z' }
+
+function problem(status: number, detail: string) {
+  return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
+}
+
+/** The fake server of the screens: the hirings, one hiring, the org refs and the candidate card. */
+function fakeServer(items: unknown[] = [OPEN_HIRING], one: unknown = OPEN_HIRING) {
+  clientMock.get.mockImplementation(async (path: string) => {
+    if (path === LIST) return { items, truncated: false }
+    if (path.startsWith(`${LIST}/`)) return one
+    return {}
+  })
+  clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+    if (path === ENTITIES) {
+      const type = (body as { entity_type?: string } | undefined)?.entity_type
+      return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+    }
+    if (path === CANDIDATES) {
+      return { record_id: 'c-9', surname: 'Aibyn', name: 'Aliya', gender: 'female', status: 'candidate', personnel_number: 'HR-0007' }
+    }
+    if (path === LIST) return one
+    return one
+  })
+}
+
+function renderPage(at: string, permissions: string[] = ['HrAccess']) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AccessStateProvider
+        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions } }}
+      >
+        <MemoryRouter initialEntries={[at]}>
+          <Routes />
+        </MemoryRouter>
+        <ToastContainer />
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
+}
+
+function Routes() {
+  return useRoutes(hrRouteObjects)
+}
+
+beforeEach(() => {
+  clientMock.get.mockReset()
+  clientMock.post.mockReset()
+  clientMock.patch.mockReset()
+  clientMock.delete.mockReset()
+})
+afterEach(() => cleanup())
+
+describe('B8 the hirings list', () => {
+  it('shows the hirings of the company with their state and their open step', async () => {
+    fakeServer()
+    renderPage('/admin/hr/hirings')
+    expect(await screen.findByText('Application')).toBeInTheDocument()
+    // The state is read through the test id of the pill, not through its word: the filter of the list
+    // offers the same word as an option (the way the orders screen reads its own pill).
+    expect(screen.getByTestId('hr-hiring-state-h-1')).toHaveTextContent('Open')
+    expect(screen.getByText('2026-12-15')).toBeInTheDocument()
+  })
+
+  it('says when the company has no hiring yet', async () => {
+    fakeServer([])
+    renderPage('/admin/hr/hirings')
+    expect(await screen.findByText('No hiring yet')).toBeInTheDocument()
+  })
+
+  it('says why a new hiring could not be started', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async (path: string) => {
+      if (path === LIST) throw problem(409, 'definition_not_active')
+      return OPEN_HIRING
+    })
+    renderPage('/admin/hr/hirings')
+    fireEvent.click(await screen.findByTestId('hr-hirings-new'))
+    expect(
+      await screen.findByText('The hiring process is not active in this company yet.'),
+    ).toBeInTheDocument()
+  })
+
+  it('starts a hiring and opens it in the detail pane', async () => {
+    fakeServer()
+    renderPage('/admin/hr/hirings')
+    fireEvent.click(await screen.findByTestId('hr-hirings-new'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(LIST, {}))
+  })
+
+  it('refuses the hirings screen to a caller whose access list carries no HR permission', async () => {
+    // T-4555 (owner D-276 point 1): the HR access is a ROLE permission and `GET /me/access` carries it, so
+    // the route carries `RequirePermission` like the order routes; a caller without it is refused by the SPA.
+    fakeServer()
+    renderPage('/admin/hr/hirings', [])
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+  })
+
+  it('offers no action of the header when the server refuses the list', async () => {
+    // The rule 3 of the design system (a no-permission state hides the action) and the owner checklist 13
+    // (no dead button): the officer without the HR permission cannot start a hiring, so the button of the
+    // header is gone next to the refusal of the server — it would only fail on the server.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) throw problem(403, 'forbidden')
+      return {}
+    })
+    renderPage('/admin/hr/hirings')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-hirings-new')).toBeNull()
+    expect(screen.queryByTestId('page-header-actions')).toBeNull()
+  })
+
+  it('narrows the list to the state the filter names', async () => {
+    // The owner order of 15 Dec 2026: the list of the hirings carries an open/closed filter.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING, CLOSED_HIRING], truncated: false }
+      return {}
+    })
+    renderPage('/admin/hr/hirings')
+    // The rows are waited for through the test id of their state pill: the date of the column is read
+    // from the text, and the panel of the hiring shows the same date.
+    await screen.findByTestId('hr-hiring-state-h-3')
+    expect(screen.getByTestId('hr-hiring-state-h-1')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('State'), { target: { value: 'closed' } })
+
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-state-h-1')).not.toBeInTheDocument())
+    expect(screen.getByTestId('hr-hiring-state-h-3')).toBeInTheDocument()
+  })
+
+  it('sorts the hirings by the date they started', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING, SECOND_HIRING], truncated: false }
+      return {}
+    })
+    renderPage('/admin/hr/hirings')
+    await screen.findByText('2026-12-14')
+    const rows = () => screen.getAllByTestId('datatable-row').map(r => r.textContent)
+    expect(rows()[0]).toContain('2026-12-15')
+
+    fireEvent.click(screen.getByTestId('datatable-header-started_at'))
+
+    await waitFor(() => expect(rows()[0]).toContain('2026-12-14'))
+  })
+})
+
+describe('B8 the hiring process', () => {
+  it('shows the five steps of the hiring with their state', async () => {
+    fakeServer()
+    renderPage('/admin/hr/hirings/h-1')
+    expect(await screen.findByText('Labour contract')).toBeInTheDocument()
+    expect(screen.getByText('Hiring order')).toBeInTheDocument()
+    expect(screen.getByText('Tax-deduction statement')).toBeInTheDocument()
+    expect(screen.getByText('Personal sheet')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-hiring-step-application')).toHaveTextContent('To do')
+    expect(screen.getByTestId('hr-hiring-step-contract')).toHaveTextContent('Later')
+  })
+
+  it('creates the candidate of the application step and completes the step with its card', async () => {
+    fakeServer()
+    renderPage('/admin/hr/hirings/h-1')
+    fireEvent.change(await screen.findByTestId('hr-hiring-surname'), { target: { value: 'Aibyn' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-name'), { target: { value: 'Aliya' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-patronymic'), { target: { value: 'Serikovna' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-personnel-number'), { target: { value: 'HR-0007' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-application-submit'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(CANDIDATES, expect.objectContaining({ surname: 'Aibyn', status: 'candidate' })),
+    )
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/h-1/steps/application/complete`, { employee_id: 'c-9' }),
+    )
+  })
+
+  it('shows the warning of the same names of another card of the company', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+      if (path === ENTITIES) {
+        const type = (body as { entity_type?: string } | undefined)?.entity_type
+        return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+      }
+      if (path === CANDIDATES) {
+        return {
+          record_id: 'c-9',
+          surname: 'Aibyn',
+          name: 'Aliya',
+          gender: 'female',
+          status: 'candidate',
+          personnel_number: 'HR-0007',
+          warnings: ['same_full_name'],
+        }
+      }
+      return OPEN_HIRING
+    })
+    renderPage('/admin/hr/hirings/h-1')
+    fireEvent.change(await screen.findByTestId('hr-hiring-surname'), { target: { value: 'Aibyn' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-name'), { target: { value: 'Aliya' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-personnel-number'), { target: { value: 'HR-0007' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-application-submit'))
+    expect(
+      await screen.findByTestId('hr-hiring-same-name'),
+    ).toHaveTextContent('Another card of this company carries the same names. Check it before you go on.')
+  })
+
+  it('refuses the completion of a step whose evidence is missing with a readable sentence', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    clientMock.post.mockImplementation(async (path: string) => {
+      if (path.endsWith('/steps/contract/complete')) throw problem(422, 'step_evidence_missing')
+      return CONTRACT_HIRING
+    })
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.click(await screen.findByTestId('hr-hiring-complete'))
+    expect(
+      await screen.findByText('The evidence of this step is missing: do the form of the step first.'),
+    ).toBeInTheDocument()
+  })
+
+  it('marks the open step not needed with a typed reason', async () => {
+    fakeServer()
+    renderPage('/admin/hr/hirings/h-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-not-needed'))
+    fireEvent.change(screen.getByTestId('hr-hiring-not-needed-reason'), { target: { value: 'The candidate withdrew.' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-not-needed-confirm'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/h-1/steps/application/not-needed`, {
+        reason: 'The candidate withdrew.',
+      }),
+    )
+  })
+
+  it('refuses to mark the hiring order not needed with a readable sentence', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    clientMock.post.mockImplementation(async (path: string) => {
+      if (path.endsWith('/not-needed')) throw problem(422, 'step_required')
+      return CONTRACT_HIRING
+    })
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.click(await screen.findByTestId('hr-hiring-not-needed'))
+    fireEvent.change(screen.getByTestId('hr-hiring-not-needed-reason'), { target: { value: 'Not needed.' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-not-needed-confirm'))
+    expect(
+      await screen.findByText(
+        'The hiring order cannot be marked not needed: a hiring without it is not a hiring.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('offers a retry when the hiring could not be loaded', async () => {
+    // The rule 3 of the design system: a load error is a banner AND a retry. The list of the same screen
+    // has one (HrHiringsPage.tsx); the panel of the hiring had none.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING], truncated: false }
+      if (path.startsWith(`${LIST}/`)) throw problem(500, 'server_error')
+      return {}
+    })
+    renderPage('/admin/hr/hirings/h-1')
+    expect(await screen.findByText('The hirings could not be loaded.')).toBeInTheDocument()
+
+    // The retry reads the hiring again.
+    const before = clientMock.get.mock.calls.length
+    fireEvent.click(screen.getByText('Try again'))
+    await waitFor(() => expect(clientMock.get.mock.calls.length).toBeGreaterThan(before))
+  })
+
+  it('names no step above the title of a closed hiring', async () => {
+    // A hiring with no open step carries no caption: the list shows the dash for it in the column of the
+    // step, so the panel named a step that was not current.
+    fakeServer([CLOSED_HIRING], CLOSED_HIRING)
+    renderPage('/admin/hr/hirings/h-3')
+    await screen.findByTestId('hr-hiring-step-application')
+    const header = screen.getByTestId('detail-header')
+    expect(header.querySelector('.lf-detail-head__path')).toBeNull()
+  })
+})
+
+/** The hirings are ONE screen (the rule 2a of the design system, the owner rule of 15 Dec 2026): the list on
+ *  the left, the hiring that is open in the pane on the right, and the address names the open hiring. */
+describe('B8 the hirings are one screen', () => {
+  /** The fake server of two hirings: the list of the company and each hiring by its id. */
+  function twoHirings() {
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING, SECOND_HIRING], truncated: false }
+      if (path.endsWith('/h-1')) return OPEN_HIRING
+      if (path.endsWith('/h-2')) return SECOND_HIRING
+      return {}
+    })
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+      if (path === ENTITIES) {
+        const type = (body as { entity_type?: string } | undefined)?.entity_type
+        return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+      }
+      return OPEN_HIRING
+    })
+  }
+
+  it('keeps the list on the screen when the address names a hiring', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings')
+    await screen.findByText('2026-12-15')
+    const listNode = screen.getByTestId('registry').querySelector('.lf-reg__list')
+    expect(listNode).not.toBeNull()
+
+    fireEvent.click(screen.getByText('2026-12-14'))
+
+    await screen.findByTestId('hr-hiring-step-application')
+    // The same DOM node of the list: the screen was not remounted by the change of the address, so the
+    // list keeps its rows, its columns and its scroll (the employee screens of the module behave so).
+    expect(screen.getByTestId('registry').querySelector('.lf-reg__list')).toBe(listNode)
+  })
+
+  it('does not carry an unsaved application into the next hiring', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings')
+    // Both hirings are opened once, so the server has them and the panel of the next one opens at once
+    // (no skeleton in between: a panel that opens at once keeps the form it had).
+    fireEvent.click(await screen.findByText('2026-12-15'))
+    await screen.findByTestId('hr-hiring-surname')
+    fireEvent.click(screen.getByText('2026-12-14'))
+    await screen.findByTestId('hr-hiring-surname')
+    fireEvent.click(screen.getByText('2026-12-15'))
+    await screen.findByTestId('hr-hiring-surname')
+
+    // The officer types the surname of the candidate and opens the other hiring.
+    fireEvent.change(screen.getByTestId('hr-hiring-surname'), { target: { value: 'Aibyn' } })
+    fireEvent.click(screen.getByText('2026-12-14'))
+
+    await waitFor(() => expect(screen.getByTestId('hr-hiring-surname')).toHaveValue(''))
+  })
+
+  it('keeps the panel open while the form holds something unsent', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings/h-1')
+    const field = await screen.findByTestId('hr-hiring-surname')
+    fireEvent.change(field, { target: { value: 'Aibyn' } })
+
+    fireEvent.keyDown(field, { key: 'Escape' })
+
+    expect(screen.getByTestId('hr-hiring-step-application')).toBeInTheDocument()
+  })
+
+  it('closes the panel with the Escape key when nothing is unsent', async () => {
+    twoHirings()
+    renderPage('/admin/hr/hirings/h-1')
+    await screen.findByTestId('hr-hiring-step-application')
+
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-step-application')).not.toBeInTheDocument())
+  })
+})
