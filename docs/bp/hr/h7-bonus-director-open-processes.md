@@ -54,8 +54,12 @@ H2's). Part D also waits for H3 (an HR process exists only from H3 on). The buil
 
 ### 2.1 What the platform already has for this
 
-For the Documents tab and "New document" of build row H7-3. Read on origin/main of 15 Dec 2026 (commit `031e10931`, the trunk this
-branch now holds) and in the tree of this branch, where row H7-3 is built.
+For the Documents tab and "New document" of build row H7-3. Read on origin/main of 15 Dec 2026 (commit `533ebe259`, the trunk this
+branch now holds) and in the tree of this branch, where row H7-3 is built. Every pointer below was re-read at `533ebe259`: the trunk
+moved twice under the branch (from `031e10931` to `f8f306406`, a stock guide, and to `533ebe259`, the stock conclusions register), and
+no pointer of this section moved with either commit. The pointers into the files of this branch
+(`web/src/modules/hr/HrEmployeeCardPage.tsx`, `web/src/modules/hr/HrOrdersPage.tsx`, `web/src/modules/hr/HrOrderPage.tsx`) hold in
+the tree the branch ships with, where row H7-3 is built.
 
 Two modules solve the same kind of problem today. **stock** and **assets** keep their documents in a register of their own: the list in the
 pane of the document workspace (`DocLayout`), a "New" menu in the header of that screen
