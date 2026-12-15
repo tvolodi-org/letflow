@@ -198,7 +198,7 @@ defmodule Letflow.Modules.Hr.TimesheetsTest do
 
     assert {:ok, _} = Settings.put_hours_per_day(prefix, "6.5")
     assert {:ok, _} = Settings.put_hours_rounding(prefix, "1")
-    # the officers key and the other keys of the row survive
+    # the other keys of the row survive
     assert Decimal.equal?(Settings.hours_per_day(prefix), Decimal.new("6.5"))
 
     s = sheet!(ctx.a)

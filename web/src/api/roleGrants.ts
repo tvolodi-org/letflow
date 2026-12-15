@@ -1,16 +1,16 @@
-/** T-1570 (D-097) — the per-tenant storekeeper grant for assets: `GET` / `PUT /api/v1/tenant/role-grants`
- *  (`lib/letflow/routers/tenant_role_grants.ex`). The PUT replaces the whole list; send the full list wanted. */
+/** T-4555 (owner D-276 point 1, 14 Dec 2026) — the per-tenant, per-ROLE permission overlay:
+ *  `GET` / `PUT /api/v1/tenant/role-grants` (`lib/letflow/routers/tenant_role_grants.ex`).
+ *  The PUT replaces the whole list of ONE role; send the full list wanted. The role is the closed
+ *  set of grantable roles of `Authorization.grantable/0`; a permission outside the closed set is 422. */
 import { client } from './client'
 
-export type StorekeeperAssetGrant = 'AssetsRead' | 'AssetsPost'
-
 export interface RoleGrants {
-  storekeeper: StorekeeperAssetGrant[]
-  grantable: { storekeeper: StorekeeperAssetGrant[] }
+  roles: Record<string, string[]>
+  grantable: Record<string, string[]>
 }
 
 export const roleGrantsApi = {
   get: () => client.get<RoleGrants>('/api/v1/tenant/role-grants'),
-  putStorekeeper: (storekeeper: StorekeeperAssetGrant[]) =>
-    client.put<RoleGrants>('/api/v1/tenant/role-grants', { storekeeper }),
+  putRole: (role: string, permissions: string[]) =>
+    client.put<RoleGrants>('/api/v1/tenant/role-grants', { role, permissions }),
 }

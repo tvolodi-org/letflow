@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W2 (BP-HR-03): the Chief HR Officer of the company creates an employee. The run names the tenant administrator a Chief HR Officer first (the officer list of the company is empty after the install, D-265), so the HR routes of the company answer him: the officer list is the only source of the HR permission (Letflow.Api.HrOfficers). The user of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the list of the cards, the create form (unit, position and the required fields of the card) and the card that opens after the save. The list route is reached by its address, not by the menu entry: the access list of the SPA (GET /me/access) carries the per-user HR grant since row W3 (T-4411), so the entry of the menu is shown to a named officer; the route is reached by its address all the same. A bad IIN (11 digits) is refused by the server and the refusal stands under the IIN field; the same create with a correct IIN succeeds and the card opens. A second create with the same full name is a warning, not a refusal (A-31): the screen names the other card of the company. The unit and the position are named by their names in the company (inputs of the run); the employee they belong to is left in the company, because the platform has no route that erases an employee card (В9: no erase function, the data stays). The inputs org_unit_name and position_name carry the label of the option as the control shows it (\"Name (CODE)\"), not the bare name: the picker of the unit and the picker of the position name their options with the code of the company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page.",
+  "description": "HR slice H1, row W2 (BP-HR-03): the Chief HR Officer of the company creates an employee. The run gives the role Tenant administrator the HR permission first (nobody holds it after the install, D-265), so the HR routes of the company answer him: the HR access follows the role (T-4555, D-276), and the cleanup gives the role back the permissions it had. The user of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the list of the cards, the create form (unit, position and the required fields of the card) and the card that opens after the save. A bad IIN (11 digits) is refused by the server and the refusal stands under the IIN field; the same create with a correct IIN succeeds and the card opens. A second create with the same full name is a warning, not a refusal (A-31): the screen names the other card of the company. The unit and the position are named by their names in the company (inputs of the run); the employee they belong to is left in the company, because the platform has no route that erases an employee card (В9: no erase function, the data stays). The inputs org_unit_name and position_name carry the label of the option as the control shows it (\"Name (CODE)\"), not the bare name: the picker of the unit and the picker of the position name their options with the code of the company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -29,45 +29,33 @@
     {
       "id": "U1",
       "actor": "tenant_admin",
-      "says": "Read the id of the signed-in user of the company: the officer list names users by their id.",
+      "says": "Read the permissions the roles of the company carry: the run gives the list of the tenant administrator role back in its cleanup.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/me/access"
+        "path": "/api/v1/tenant/role-grants"
       },
       "expect": {
         "status": 200
       },
       "save": {
-        "officer_id": "$.user_id"
-      }
-    },
-    {
-      "id": "U1b",
-      "actor": "tenant_admin",
-      "says": "Read the list of the Chief HR Officers of the company: the run gives the list back in its cleanup, so no officer of the company loses the HR permission.",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/modules/hr/officers"
-      },
-      "expect": {
-        "status": 200
-      },
-      "save": {
-        "officers_before": "$.officers"
+        "admin_grants_before": {
+          "pick": "$.roles.TENANT_ADMIN",
+          "default": []
+        }
       }
     },
     {
       "id": "U2",
       "actor": "tenant_admin",
-      "says": "Name the administrator a Chief HR Officer of this company, with the reason of the change.",
+      "says": "Give the role Tenant administrator of this company the HR permission: the HR access follows the role (T-4555), so the HR routes and the HR menu answer the user who holds it.",
       "do": {
         "api": "PUT",
-        "path": "/api/v1/modules/hr/officers",
+        "path": "/api/v1/tenant/role-grants",
         "body": {
-          "officers": [
-            "${officer_id}"
-          ],
-          "reason": "UAT: назначение ответственного за HR"
+          "role": "TENANT_ADMIN",
+          "permissions": [
+            "HrAccess"
+          ]
         }
       },
       "expect": {
@@ -268,13 +256,13 @@
     {
       "id": "c1",
       "actor": "tenant_admin",
-      "says": "The list of the officers is back to its start value: the run gives the list it read back, so an officer of the company keeps the HR permission.",
+      "says": "The permissions of the Tenant administrator role are back to what the run read, so nobody keeps a right the run gave.",
       "do": {
         "api": "PUT",
-        "path": "/api/v1/modules/hr/officers",
+        "path": "/api/v1/tenant/role-grants",
         "body": {
-          "officers": "${officers_before}",
-          "reason": "UAT: отзыв назначения"
+          "role": "TENANT_ADMIN",
+          "permissions": "${admin_grants_before}"
         }
       },
       "expect": {

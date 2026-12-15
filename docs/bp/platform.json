@@ -4906,8 +4906,8 @@
           "lib/letflow/country_pack/working_calendar.ex:107",
           "web/src/modules/hr/TimesheetPage.tsx:92",
           "web/src/modules/hr/TimesheetPage.tsx:163",
-          "web/src/modules/hr/hrRoutes.tsx:125",
-          "web/src/modules/hr/hrRoutes.tsx:126",
+          "web/src/modules/hr/hrRoutes.tsx:143",
+          "web/src/modules/hr/hrRoutes.tsx:146",
           "web/src/api/timesheets.ts:77",
           "web/src/hooks/useTimesheet.ts:20",
           "lib/letflow/modules/hr/timesheets.ex:66"
@@ -4987,7 +4987,7 @@
       "a day outside the employment: day_outside_employment",
       "hours below 0 or above 24 a day: hours_invalid",
       "close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended",
-      "a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes"
+      "a user without HrAccess (the tenant administrator included: he holds none until a role of his carries the grant, owner D-276 point 1) gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes"
     ],
     "tests": [
       "test/letflow/modules/hr/timesheet_actions_test.exs",
