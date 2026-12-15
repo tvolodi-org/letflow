@@ -319,7 +319,7 @@ An executor and an approver (HrAccess) approve an order by a stored hr route ins
 
 ## BP-HR-31 -- Hire an employee in five steps
 
-The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and "not needed" routes, and the completion of step 3 when the hiring order is approved. PLANNED: the screens, the application and contract forms and their routes, the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and "not needed" routes, and the completion of step 3 when the hiring order is approved. BUILT (T-4439, row B8): the hirings list, the hiring process view and the application form of the first step (web/src/modules/hr/HrHiringsPage.tsx, web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-31-hiring-ui.json. The screens are server-guarded and carry no client-side guard (the employee screens of BP-HR-03 do the same): the HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers) and the access list of the SPA (GET /me/access) does not carry that per-user grant, so the server refuses the calls of a caller without it (the list answers 403, a hiring answers as for an unknown id) and the menu entry of the list appears only when the access list carries the grant. PLANNED: the forms of the steps 2 to 5 (the contract, the ticks and the personal sheet), the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -327,8 +327,8 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
-   Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; planned: the screens
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)`, `hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)`, `application form: the candidate of the first step (built, T-4439)`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
+   Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)
 
 **Refusals.**
 
@@ -343,7 +343,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task T-4439, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.
 - security: no
 
 ## BP-HR-32 -- Conclude a labour contract with probation
