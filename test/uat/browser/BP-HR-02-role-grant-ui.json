@@ -1,0 +1,225 @@
+{
+  "id": "BP-HR-02-role-grant-ui",
+  "bp_entry": "BP-HR-02",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "T-4555 (owner D-276 point 1, 14 Dec 2026): the HR access follows the NORMAL model -- the tenant administrator gives a ROLE the HR permission and every user who holds that role gets the HR menu, the HR processes and the HR data. There is no parallel list of people any more: the Chief HR Officer list (the screen admin/hr/officers and its two routes) is GONE with the director's order-signers list, and the HR permission is a permission of a role like every other permission. The run happens on a throw-away tenant of the run (never on the owner's company and never on real data): the platform administrator registers it through the platform's own form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), the first administrator signs in on the tenant's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one), installs the HR module through the module lifecycle screen, opens the address of the HR register BEFORE the grant (the not-allowed page: no HR menu entry and no HR data -- a user whose role carries nothing has neither), then opens the Users and groups page, ticks the HR permission on the role card and saves it. The card sends the whole list of the role, so the save replaces it. After the save the SAME account has the HR menu entry and the HR register opens: the permission follows the ROLE, and the role is what the administrator gave it to: every user who holds the role gets the HR menu, the HR processes and the HR data (the built-in roles have many holders -- the tenant administrator of this run has one -- so the example is a role with few holders). LIMIT (named, not hidden): the throw-away tenant has ONE login (the first administrator), so the 'ordinary user without the role' is the same account BEFORE the grant and the 'user with the role' is the same account AFTER it; the run therefore proves the rule 'the permission follows the role, not the person', not the multi-user case of it. The module has TWO menu entries, the employees (the employee cards of row W2, built by the trunk) and the orders (the register of slice H2, BP-HR-21); the run checks that BOTH of them are in the menu of the caller whose role carries the HR access, and opens the order register of slice H2. The refusal of the route before the grant is the product's own model for a missing permission (the plain not-allowed page of the SPA); the status of the answer behind it is the product's, not this file's.",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT hr grant ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made. The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The HR row is there with its Install button (the button is found by its own test id, because every row of the table carries a button named Install).",
+      "ui": [
+        { "open": "menu:Module lifecycle" },
+        { "expect_visible": "Install modules" },
+        { "expect_row": "HR" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the HR module: it needs only the organisation, which every new tenant carries, so the press succeeds and the screen tells it with the notification that names the module.",
+      "ui": [
+        { "click": { "id": "install-hr" } },
+        { "expect_visible": "Install hr?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module hr is installed." },
+        { "screenshot": "hr-installed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "BEFORE the grant: the administrator opens the address of the HR register directly. The not-allowed page, no register of orders and no HR data -- a user whose role carries no HR permission has neither the menu entry nor the data.",
+      "ui": [
+        { "open": "/admin/hr/orders" },
+        { "expect_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "expect_not_text": "New order" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Users and groups page: the card 'Roles and permissions' is there, with the role picker and the permissions each role may carry. The administrator picks the role of the company (Tenant administrator -- a role with few holders, because the grant reaches EVERY user who holds the role), and the HR permission appears because the tenant has the HR module.",
+      "ui": [
+        { "open": "/admin/groups" },
+        { "expect_visible": "Roles and permissions" },
+        { "select": { "Role": "Tenant administrator" } },
+        { "expect_visible": "Work with HR: employee cards, orders and time sheets" },
+        { "record_text": "the card of the roles and permissions" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The administrator ticks the HR permission of that role and saves it. The card says in one line that the grant reaches every user who holds the role. The card sends the whole list of the role, so the save replaces it; the server writes one audit line and answers with the saved list.",
+      "ui": [
+        { "check": "Work with HR: employee cards, orders and time sheets" },
+        { "click": "Save" },
+        { "expect_text": "Saved." },
+        { "screenshot": "the-hr-permission-saved" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "The grant is read at the request edge: the administrator opens the home screen again and BOTH entries of the HR module are in the menu now (the employees and the orders), and the register of orders opens.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Employees (HR)" },
+        { "expect_visible": "Orders" },
+        { "open": "menu:Orders" },
+        { "expect_visible": "New order" },
+        { "record_text": "the register of the HR orders" },
+        { "screenshot": "the-hr-register" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

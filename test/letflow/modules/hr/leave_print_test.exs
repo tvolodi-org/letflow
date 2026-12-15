@@ -29,7 +29,7 @@ defmodule Letflow.Modules.Hr.LeavePrintTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -66,8 +66,16 @@ defmodule Letflow.Modules.Hr.LeavePrintTest do
     assert install(a.tenant_id, "hr").status == 201
 
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
-    {:ok, _} = Officers.put_signers(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+    # The access of the HR module is the normal model (T-4555, owner D-276 point 1): a role that
+    # holds the permissions, not a list of named officers. The officer of the tests is the user
+    # of the TENANT_ADMIN role, which holds the read of the module and the read of the orders
+    # waiting for the signature.
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TENANT_ADMIN, ["HrAccess", "HrOrdersSignRead"], %{
+        user_id: officer.id,
+        credential: "test",
+        trace_id: "t4459-grant-trace"
+      })
 
     {:ok, a: a, o: officer.id}
   end

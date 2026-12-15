@@ -136,7 +136,7 @@ import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
 import { groupsMessages } from '@/pages/admin/groupsMessages'
 import { tokensMessages } from '@/pages/admin/tokensMessages'
 import { signInMessages } from '@/pages/admin/signInMessages'
-import { storekeeperGrantMessages } from '@/pages/admin/storekeeperGrantMessages'
+import { roleGrantMessages, roleGrantPermissionLabels } from '@/pages/admin/roleGrantMessages'
 import { companySettingsMessages } from '@/pages/admin/companySettingsMessages'
 import { instancesMessages } from '@/pages/instances/instancesMessages'
 import { instanceDetailMessages } from '@/pages/instances/instanceDetailMessages'
@@ -631,7 +631,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['signIn', signInMessages],
     ['groups', groupsMessages],
     ['tokens', tokensMessages],
-    ['storekeeperGrant', storekeeperGrantMessages],
+    ['roleGrant', roleGrantMessages],
     ['companySettings', companySettingsMessages],
     ['instances', instancesMessages],
     ['instanceDetail', instanceDetailMessages],
@@ -664,6 +664,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('assets card actions (sub-catalog): all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('assets.cardActions', fromSplit(cardActionsEn, cardActionsRu, cardActionsKk))
+  })
+
+  it('roleGrantPermissionLabels (the plain words of the grantable permissions): all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('roleGrantPermissionLabels', roleGrantPermissionLabels)
   })
 
   it('kk is not a copy of ru (T-1357): every catalog', () => {
@@ -718,7 +722,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['signIn', signInMessages],
       ['groups', groupsMessages],
       ['tokens', tokensMessages],
-      ['storekeeperGrant', storekeeperGrantMessages],
+      ['roleGrant', roleGrantMessages],
+      ['roleGrantPermissionLabels', roleGrantPermissionLabels],
       ['companySettings', companySettingsMessages],
       ['instances', instancesMessages],
       ['instanceDetail', instanceDetailMessages],
