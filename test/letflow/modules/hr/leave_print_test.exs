@@ -4,17 +4,20 @@ defmodule Letflow.Modules.Hr.LeavePrintTest do
   two KZ default print templates of the leave -- the leave application `hr_app_leave` and the leave
   order `hr_order_leave` -- and their filled and empty print.
 
-  Tests: L-1 the two forms are shipped layouts that pass the check of the platform and are KZ
-  defaults, so a tenant may copy them; L-2 the legal sentence of the order is TEMPLATE TEXT and
-  its source line marks it UNVERIFIED (the design's D10: the owner's example cites the Labour
-  Code with no article); L-3 the kk wording is our own text, so it carries the status
-  `machine_draft` and the kk output carries the draft notice of the catalog; L-4 the empty prints
-  build a pdf and a docx and carry no value; L-5 the leave ORDER prints filled: the form of its
-  kind, the employee with the position and the unit, the type of the leave, the span, the counted
-  days (the days stored at the approval), the legal sentence, the basis (the application the
-  order is based on), the signer and the acquaintance word in the gender of the card; L-6 the leave
-  APPLICATION prints filled from the card: the counted days in figures and in Russian words, the
-  type, the span, the director and the typed pay month.
+  Tests: L-1 the two forms are shipped layouts that pass the check of the platform; L-2 the two
+  forms are KZ defaults, so a tenant may copy them; L-3 the legal sentence of the order is
+  TEMPLATE TEXT and its source line marks it UNVERIFIED (the design's D10: the owner's example
+  cites the Labour Code with no article); L-4 the kk wording is our own text, so it carries the
+  status `machine_draft` and the kk output carries the draft notice of the catalog; L-5 the empty
+  prints build a pdf and a docx and carry no value; L-6 the leave ORDER prints filled: the form
+  of its kind, the employee with the position and the unit, the type of the leave, the span, the
+  counted days (the days stored at the approval), the legal sentence, the basis (the application
+  the order is based on), the signer and the acquaintance word in the gender of the card; L-7 the
+  leave APPLICATION prints filled from the card: the counted days in figures and in Russian words,
+  the type, the span, the director and the typed pay month; L-8 a card without a leave
+  application prints the form prefilled with the employee and empty of the leave; L-9 the leave
+  order waits for the director's signature (the leave kind has a print form since H5-4) and the
+  director's read carries the fields of the kind of the order.
 
   The kk wording of the two forms is our own text, not the Ministry's (A-25), so it carries the
   status `machine_draft`. Invented people only (D-261). `async: false` (tenant provisioning).
@@ -434,5 +437,42 @@ defmodule Letflow.Modules.Hr.LeavePrintTest do
     # the leave itself is empty: no type, no span, no days
     refute text =~ "Ежегодный оплачиваемый отпуск"
     refute text =~ "Количество дней: 7"
+  end
+
+  test "L-9: the leave order waits for the signature with the fields of its kind", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, "male")
+    application = application!(ctx, card)
+    id = order!(ctx, card, application)
+
+    # the leave kind has a print form since H5-4, so the leave order waits for the signature like
+    # every other printable kind of the order engine
+    listed = hr_call(a, :get, "/orders-for-signature", o)
+    assert listed.status == 200, listed.resp_body
+    assert [item] = body_of(listed)["items"]
+    assert item["kind"] == "leave"
+    assert item["id"] == id
+
+    read = hr_call(a, :get, "/orders-for-signature/#{id}", o)
+    assert read.status == 200, read.resp_body
+    body = body_of(read)
+    # the fields of the kind of the order are in the director's read
+    assert body["leave_type"] == "Ежегодный оплачиваемый отпуск"
+    assert body["date_from"] == "02 марта 2026 года"
+    assert body["date_to"] == "09 марта 2026 года"
+    assert body["days"] == "7"
+    assert body["pay_month"] == "с зарплаты месяца"
+    assert body["employee"] == "Testov Aman Qyzmet"
+    # nothing of the employee card itself (no IIN, no birth date, no document)
+    refute Map.has_key?(body, "iin")
+    refute Map.has_key?(body, "birth_date")
+
+    printed =
+      hr_call(a, :post, "/orders-for-signature/#{id}/print", o, %{}, %{"format" => "docx"})
+
+    assert printed.status == 200, printed.resp_body
+    assert docx_text(printed.resp_body) =~ "ПРИКАЗ о предоставлении отпуска"
   end
 end

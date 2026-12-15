@@ -476,7 +476,7 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     refused(hr_call(a, :post, "/leave-applications", o, app_body(card)), "leave_before_start")
   end
 
-  test "L-11 an approved leave order does not wait for signature before it has a print form", %{
+  test "L-11 an approved leave order waits for the signature (it has a print form since H5-4)", %{
     a: a,
     o: o,
     emp: emp
@@ -484,13 +484,22 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     order = order!(a, o, emp, approved_app!(a, o, emp)["record_id"])
     assert approve(a, o, order).status == 200
 
+    # T-4459 (H5-4) gives the leave kind its print form (`hr_order_leave`), so the leave order
+    # waits for the director's signature like every other printable kind (the moduledoc of
+    # `Letflow.Modules.Hr.SignatureOrders` said so before the template existed).
     listed = hr_call(a, :get, "/orders-for-signature", o)
     assert listed.status == 200, listed.resp_body
-    assert body_of(listed)["items"] == []
+    assert [item] = body_of(listed)["items"]
+    assert item["kind"] == "leave"
+    assert item["id"] == order["record_id"]
 
     path = "/orders-for-signature/#{order["record_id"]}"
-    assert hr_call(a, :get, path, o).status == 404
-    assert hr_call(a, :post, path <> "/print", o).status == 404
+    read = hr_call(a, :get, path, o)
+    assert read.status == 200, read.resp_body
+    # the fields of the kind of the order are in the director's read
+    assert body_of(read)["leave_type"] == "Ежегодный оплачиваемый отпуск"
+
+    assert hr_call(a, :post, path <> "/print", o).status == 200
   end
 
   test "L-8 a draft application is deleted; an approved one is not", %{a: a, o: o, emp: emp} do
