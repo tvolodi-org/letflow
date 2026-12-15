@@ -50,7 +50,7 @@ defmodule Letflow.Modules.Hr.LeaveTest do
         officer = user!(t.schema_name)
 
         {:ok, _} =
-          TenantGrants.put_role(t.schema_name, :TENANT_ADMIN, ["HrAccess"], %{
+          TenantGrants.put_role(t.schema_name, :TENANT_ADMIN, ["HrAccess", "HrOrdersSignRead"], %{
             user_id: officer.id,
             credential: "test",
             trace_id: "leave-grant-trace"
@@ -164,12 +164,16 @@ defmodule Letflow.Modules.Hr.LeaveTest do
     emp["record_id"]
   end
 
+  # The role grant sits on TENANT_ADMIN (T-4555); a caller marked as no officer holds a role without it.
+  defp roles_of(user_id),
+    do: if(Process.get(:no_hr_role) == user_id, do: ["PROCESS_OPERATOR"], else: ["TENANT_ADMIN"])
+
   defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, query)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles_of(user_id)})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4457-trace")
     |> HrRouter.call(@hr_opts)
@@ -522,6 +526,7 @@ defmodule Letflow.Modules.Hr.LeaveTest do
   } do
     id = apply!(a, o, emp)["record_id"]
     path = "/leave-applications/#{id}"
+    Process.put(:no_hr_role, other)
 
     calls = [{:get, path}, {:patch, path}, {:post, path <> "/approve"}, {:delete, path}]
 
