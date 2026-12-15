@@ -131,6 +131,11 @@ export function useTenantScopedQueryKeys() {
       /** HR slice H2 (row W1): the order register (the filters are part of the key) and one order. */
       orders: (filters?: Record<string, string>) => queryKeys.hr.orders(tenantId, filters),
       order: (id: string) => queryKeys.hr.order(tenantId, id),
+      /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
+      hirings: () => queryKeys.hr.hirings(tenantId),
+      hiring: (id: string) => queryKeys.hr.hiring(tenantId, id),
+      /** The org units and positions the application form of the hiring offers (row B8). */
+      orgRefs: () => queryKeys.hr.orgRefs(tenantId),
     },
     /** HR slice 5 (T-4402): the tenant's table of the kinds of time. */
     timeCodes: {

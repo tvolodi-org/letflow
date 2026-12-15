@@ -265,6 +265,11 @@ export const queryKeys = {
     orders: (tenantId: string, filters?: Record<string, string>) =>
       [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,
     order: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'orders', id] as const,
+    /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
+    hirings: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'hirings'] as const,
+    hiring: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'hirings', id] as const,
+    /** The org units and positions the application form of the hiring offers (row B8). */
+    orgRefs: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-refs'] as const,
   },
 
   /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */
