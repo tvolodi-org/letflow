@@ -28,8 +28,9 @@ business trip (series П). Payroll stays out: hours are shown, not paid (README 
 ## What the platform already has for this
 
 Read on 15 Dec 2026 (web task H6-4) at `origin/main` b9b33afdd (the tip of the product trunk after the merge of
-the hirings screens; every pointer below was re-read in that revision and in the tree this branch ships, and
-holds there). Two modules compared for each problem that exists elsewhere.
+the hirings screens) and re-read on 16 Dec 2026 at `origin/main` 23df6cfa1 (the tip after the merge of the HR role
+grants, T-4555): every pointer below was re-read in that revision and in the tree this branch ships, and holds
+there. Two modules compared for each problem that exists elsewhere.
 
 - Month grid: the calendar `web/src/components/ui/CalendarGrid.tsx:42`, used by the maintenance calendar (`web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85`). **Deviates because** its properties (`CalendarGrid.tsx:7`) take one month and `renderDay(iso)`, and it lays the days out in weeks (`monthCells`, `CalendarGrid.tsx:23`): it has no row dimension, so it cannot carry employees by days. **Reused:** the platform table `DataTable` (`web/src/components/ui/DataTable.tsx:127`), one row per employee, one column per day.
 - Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx:155`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx:417`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
