@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   plus this sum (`Letflow.Modules.Hr.Leave`).
 
   The register starts empty with this version: a leave order approved before it (module version
-  below 0.8.0) has no `taken` row and is not counted, because the module has no upgrade hook that
+  below 0.9.0) has no `taken` row and is not counted, because the module has no upgrade hook that
   could write one. The officer records that opening balance with a correction, which is the way
   the design names it (design section 3: the first correction is the opening balance).
 
