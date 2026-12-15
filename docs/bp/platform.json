@@ -4597,7 +4597,7 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
           "lib/letflow/identity/tenant_settings.ex:39",
-          "lib/letflow/modules/hr/leave_movements.ex:70"
+          "lib/letflow/modules/hr/leave_movements.ex:69"
         ],
         "result": "a correction movement stored, the balance changed by its days, a change-log line"
       }
@@ -4918,7 +4918,7 @@
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/corrections",
-          "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
+      "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159"
@@ -4936,7 +4936,7 @@
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/close",
-          "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
+      "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",

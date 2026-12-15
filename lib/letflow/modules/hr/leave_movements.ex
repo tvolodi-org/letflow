@@ -63,8 +63,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   @doc """
   A correction of the balance (R7): one `correction` row with a reason and a signed number of
   days. The days value is neither zero nor more than two decimals. Refusals write nothing:
-  `reason_required`, `reason_too_long`, `days_invalid`, `{:field_invalid, key}`,
-  `{:field_not_allowed, key}`.
+  `reason_required`, `reason_too_long`, `days_invalid`, `{:field_not_allowed, key}`.
   """
   @spec correct(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def correct(prefix, card_id, attrs, %{actor_id: actor})
