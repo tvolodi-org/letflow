@@ -160,12 +160,15 @@ defmodule Letflow.Api.Authorization do
     `PUT|DELETE /time-codes/:kind`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
     Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
     tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
-  * `:HrAccess` (T-4373, HR build slice 1 P-1, D-276 option A) — the Chief HR Officer permission for HR
-    data and HR routes. Route-level since T-4374 only on `PUT /number-sequences/:key/counter` (the personnel counter edit); the other HR routes follow.
+  * `:HrAccess` (T-4373, HR build slice 1 P-1, D-276 option A; T-4555, owner D-276 point 1,
+    14 Dec 2026) — the HR permission for HR data and HR routes. Route-level since T-4374 only on
+    `PUT /number-sequences/:key/counter` (the personnel counter edit); the other HR routes follow.
     Tenant scope; held by NO built-in role: explicit `false` clauses keep both TENANT_ADMIN and
     PLATFORM_ADMIN out of their catch-alls (the second carve-out after `:TasksWorkInScope`), so a tenant
-    administrator has no HR access by default. He may grant it to himself: `grantable/0` lists it under
-    `TENANT_ADMIN`, so the per-tenant overlay (`role_allows?/3`, `has_permission_in_scope?/4`) can add it.
+    administrator has no HR access by default. He grants it to a ROLE: `grantable/0` lists it under
+    EVERY tenant-assignable role, so the per-tenant overlay (`role_allows?/3`,
+    `has_permission_in_scope?/4`) can add it to any of them (T-4555: the HR module follows the
+    normal model, there is no parallel list of people).
   * `:OfficialFormTemplatesManage` (T-2003, decision 0089 D5) — route-level on the nine routes
     under `/documents/official-form-templates`; TENANT_ADMIN by the derived tenant-scope rule,
     PLATFORM_ADMIN by the catch-all (no false clause, unlike `:ApprovalRulesManage`); not in
@@ -756,8 +759,8 @@ defmodule Letflow.Api.Authorization do
   (card photo gallery writes, read in-handler by `Letflow.Modules.Assets.CardPhotos`), plus
   T-2597's `:OutboundDestinationsManage` (the per-tenant outbound allow-list under
   `/outbound-destinations`; TENANT_ADMIN and PLATFORM_ADMIN, never a PROCESS_DESIGNER), plus
-  T-4373's `:HrAccess` (the Chief HR Officer permission, held by no built-in role, grantable to
-  TENANT_ADMIN through the overlay), plus T-4401's `:TimeCodesManage` (the tenant's time-code table
+  T-4373's `:HrAccess` (the HR permission, held by no built-in role, grantable to every
+  tenant-assignable role through the overlay since T-4555), plus T-4401's `:TimeCodesManage` (the tenant's time-code table
   under `/time-codes`, TENANT_ADMIN only).
   Each has exactly one scope, see `permission_scope/1`.
 
@@ -818,14 +821,13 @@ defmodule Letflow.Api.Authorization do
     database-resolved tenant is the configured platform tenant.
     """
     @enforce_keys [:user_id, :roles]
-    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}, user_grants: []]
+    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}]
 
     @type t :: %__MODULE__{
             user_id: String.t(),
             roles: [Letflow.Api.Authorization.role()],
             platform_tenant?: boolean(),
-            role_overlay: Letflow.Api.Authorization.role_overlay(),
-            user_grants: [atom()]
+            role_overlay: Letflow.Api.Authorization.role_overlay()
           }
   end
 
@@ -1896,8 +1898,7 @@ defmodule Letflow.Api.Authorization do
         # ISS-0993 rule 3: a platform-scope permission is denied unless the
         # caller is a PLATFORM_ADMIN of the platform tenant; evaluated before
         # the role matrix so the PLATFORM_ADMIN catch-all cannot bypass it.
-        if not has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) and
-             not user_granted?(ctx, required) do
+        if not has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) do
           %AccessDecision{kind: :Deny403, task_scope: nil}
         else
           if endpoint == :TasksList and not reads_all_tasks?(roles, ctx.platform_tenant?) do
@@ -2236,25 +2237,27 @@ defmodule Letflow.Api.Authorization do
 
   @doc """
   The closed set of grants a tenant may switch on (T-1570, D-097): STOREKEEPER may read and post
-  assets; T-4373 (D-276): TENANT_ADMIN may be granted `:HrAccess` (the stored switch for it comes with the HR module). AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite stay administrator-only. This constant,
-  not stored data, decides what can ever be granted.
+  assets. T-4555 (owner D-276 point 1, 14 Dec 2026): the HR permissions are grantable to EVERY
+  tenant-assignable role, so the HR module follows the NORMAL model -- the tenant administrator
+  gives a ROLE a permission and every user who holds that role gets the HR menu, the HR processes
+  and the HR data. There is no parallel list of people (the Chief HR Officer list of T-4405 is
+  gone, and so is the director's order-signers list of T-4443: the director's read of the orders
+  waiting for signature, `:HrOrdersSignRead`, is granted to a role like every other permission).
+  AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite stay
+  administrator-only. This constant, not stored data, decides what can ever be granted; a stored
+  atom outside it is dropped (`sanitize_overlay/1`) and a PUT of one is refused.
   """
   @spec grantable() :: %{role() => [atom()]}
-  def grantable, do: %{STOREKEEPER: [:AssetsRead, :AssetsPost], TENANT_ADMIN: [:HrAccess]}
-
-  @doc """
-  T-4405 (HR B2, D-276): the permissions a single USER may hold through a tenant list, closed
-  here: only `:HrAccess` (the Chief HR Officer list, `Letflow.Api.HrOfficers`).
-  """
-  @spec user_grantable() :: [atom()]
-  def user_grantable, do: [:HrAccess, :HrOrdersSignRead]
-
-  # A per-user grant counts for a tenant-scope permission only, never on the platform tenant's
-  # platform-scope keys, and only for an atom of `user_grantable/0` (fail closed on a bad value).
-  defp user_granted?(%AccessContext{user_grants: grants}, permission) when is_list(grants),
-    do: permission in user_grantable() and permission in grants
-
-  defp user_granted?(_ctx, _permission), do: false
+  def grantable do
+    %{
+      TENANT_ADMIN: [:HrAccess, :HrOrdersSignRead],
+      TENANT_AUDITOR: [:HrAccess, :HrOrdersSignRead],
+      STOREKEEPER: [:AssetsRead, :AssetsPost, :HrAccess, :HrOrdersSignRead],
+      PROCESS_DESIGNER: [:HrAccess, :HrOrdersSignRead],
+      PROCESS_OPERATOR: [:HrAccess, :HrOrdersSignRead],
+      TASK_WORKER: [:HrAccess, :HrOrdersSignRead]
+    }
+  end
 
   @doc "Intersects any map with `grantable/0`; unknown roles, atoms and shapes are dropped (fail closed)."
   @spec sanitize_overlay(term()) :: role_overlay()

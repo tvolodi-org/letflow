@@ -24,7 +24,7 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -59,10 +59,18 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
       assert install(t.tenant_id, "hr").status == 201
     end
 
+    # T-4592 (the trunk of 16 Dec 2026, T-4555): the HR access is a ROLE permission now, not a
+    # list of people. The grant goes to the role the calls of this file carry (TENANT_ADMIN), so
+    # every user who holds that role gets the register; a caller of another role does not.
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TENANT_ADMIN, ["HrAccess"], %{user_id: officer.id})
+
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(b.schema_name, :TENANT_ADMIN, ["HrAccess"], %{user_id: officer_b.id})
 
     {:ok,
      a: a,
@@ -171,12 +179,12 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
     emp["record_id"]
   end
 
-  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}, roles \\ ["TENANT_ADMIN"]) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, query)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4592-trace")
     |> HrRouter.call(@hr_opts)
@@ -212,8 +220,8 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
   end
 
   # The printed register of a series, as a `.docx` (the text of `word/document.xml`).
-  defp register(t, user, query) do
-    hr_call(t, :get, "/orders/print-register", user, %{}, query)
+  defp register(t, user, query, roles \\ ["TENANT_ADMIN"]) do
+    hr_call(t, :get, "/orders/print-register", user, %{}, query, roles)
   end
 
   # The line of one order of the register, as the mapper of the print builds it.
@@ -357,7 +365,8 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
     approved!(a, o, [c1])
 
-    assert register(a, other, %{"series" => "k"}).status == 403
+    # the caller of a role that carries no grant is refused (the grant is per role, T-4555)
+    assert register(a, other, %{"series" => "k"}, ["TASK_WORKER"]).status == 403
     # the register of another tenant holds nothing of this tenant (INV-1)
     text = conn_text(register(b, ob, %{"series" => "k", "format" => "docx"}))
     refute text =~ "01-К"

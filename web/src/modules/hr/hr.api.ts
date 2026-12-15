@@ -1,15 +1,10 @@
 /**
- * hr.api — calls of the HR module routes (HR slice H1, build row W1; BP-HR-02), of the Company signer
- *  routes of the same slice (build row W3; BP-HR-04), of the order routes of slice H2 (build row W1;
- *  design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23) and of the hiring routes of slice H3
- *  (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31). The Chief HR Officer list: a read of
- *  the stored list and a write that replaces it whole. The signer: the periods of the tenant and the write
- *  that names a signer of one company from a date. The orders: the register (a read with filters), one
- *  order, the draft writes (create, edit, delete), the approval, the cancelling draft and the print of an
- *  order (filled, or the empty form of a kind). The hirings: the list, one hiring, the start of a hiring,
- *  the completion of a step and the "not needed" of a step with its reason. No call sends a tenant
- *  identifier: the server reads the tenant from the session, so the data of one company can never reach
- *  another (INV-10). */
+ * hr.api — calls of the Company signer routes (HR slice H1, build row W3; BP-HR-04), of the order routes of
+ *  slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23) and of the hiring
+ *  routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31). The Chief HR Officer list
+ *  has no call any more (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of
+ *  people). No call sends a tenant identifier: the server reads the tenant from the session, so the data of
+ *  one company can never reach another (INV-10). */
 import { client } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
 import type { PrintFormat, PrintLang } from './hrPrint'
@@ -26,11 +21,6 @@ export const HR_ORDER_TONES: Record<string, StatusTone> = {
   printed: 'current',
   closed: 'neutral',
   cancelled: 'danger',
-}
-
-/** The stored Chief HR Officer list: the user ids of the tenant that hold the HR permission. */
-export interface HrOfficerList {
-  officers: string[]
 }
 
 /** One signer period of one company (BP-HR-04). An empty `valid_to` means the period is open. */
@@ -133,10 +123,6 @@ export interface HrCandidate {
 }
 
 export const hrApi = {
-  officers: () => client.get<HrOfficerList>(`${BASE}/officers`),
-  /** Replaces the whole list; the server writes one audit line (who, when, the ids added and removed, the reason). */
-  putOfficers: (officers: string[], reason: string) =>
-    client.put<HrOfficerList>(`${BASE}/officers`, { officers, reason }),
   /** The signer periods of one company (the panel of the legal-entity record reads the periods of the
    *  company it belongs to; the server filters them, so the panel never holds another company's). */
   signers: (legalEntityId: string) =>

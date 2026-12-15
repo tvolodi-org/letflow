@@ -16,7 +16,7 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { deferClickState } from '@/utils/deferClickState'
-import StorekeeperAssetsGrantCard from './StorekeeperAssetsGrantCard'
+import RolePermissionsCard from './RolePermissionsCard'
 import { fillGroups, groupsMessages } from './groupsMessages'
 
 type GroupRow = Group & {
@@ -316,7 +316,7 @@ export default function GroupsPage() {
         <p role="alert" data-testid="group-action-error" style={{ margin: '0 0 1rem' }}>{actionError}</p>
       )}
 
-      {canManage && <StorekeeperAssetsGrantCard />}
+      {canManage && <RolePermissionsCard />}
 
       {creating && (
         <div style={{ background: 'var(--surface-page)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-sm)', padding: '1.25rem', marginBottom: '1.25rem' }}>
