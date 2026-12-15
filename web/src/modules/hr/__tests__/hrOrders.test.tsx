@@ -365,7 +365,11 @@ describe('the print of the orders', () => {
   })
 
   it.each([
-    ['a kind without a print form', { ...ORDER, kind: 'other' }, 'No print form for this kind.'],
+    // `leave` is a kind the server knows (the trunk of 15 Dec 2026) and it has no print form: the
+    // button is disabled with the reason, never an error. `other` is a kind the server does not
+    // know at all: the same answer.
+    ['a kind without a print form', { ...ORDER, kind: 'leave' }, 'No print form for this kind.'],
+    ['an unknown kind', { ...ORDER, kind: 'other' }, 'No print form for this kind.'],
     ['a draft', DRAFT, 'The order can be printed after it is approved.'],
     ['a closed order', { ...ORDER, state: 'closed' }, 'A closed or cancelled order is not printed.'],
   ])('disables the print of %s and says why', async (_name, order, reason) => {
