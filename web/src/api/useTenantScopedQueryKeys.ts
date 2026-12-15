@@ -127,7 +127,6 @@ export function useTenantScopedQueryKeys() {
     /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. */
     hr: {
       all: () => queryKeys.hr.all(tenantId),
-      officers: () => queryKeys.hr.officers(tenantId),
       /** HR slice H1 (row W2): the employee cards, the card of one employee and the org options. */
       employees: (filter: string) => queryKeys.hr.employees(tenantId, filter),
       /** Every list of the employee cards, whatever its filter: a create or a change invalidates them all. */
