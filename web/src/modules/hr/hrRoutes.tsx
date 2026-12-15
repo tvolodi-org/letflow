@@ -1,11 +1,14 @@
-/** hrRoutes — route objects of the HR module (HR slice H1, build rows W1, W2 and W3; HR slice H2, build
- *  row W1; BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21 to BP-HR-23); registry.ts wraps them in ModuleGuard.
+/** hrRoutes — route objects of the HR module (HR slice H1, build rows W1 and W2; HR slice H2, build
+ *  row W1; BP-HR-02, BP-HR-03, BP-HR-21 to BP-HR-23); registry.ts wraps them in ModuleGuard.
  *  The Chief HR Officer screen of the tenant administrator (`admin/hr/officers`), the employee screens of
- *  the Chief HR Officer (`admin/hr/employees`, build row W2), the Company signer screen of the officer
- *  (`hr/signers`, build row W3) and the order screens of slice H2 (`admin/hr/orders`). The officer list, the
- *  employee list, the order register and the Company signer are list routes, so all of them are in the menu
- *  (no entry in docs/design-system/navigation-exceptions.md); the order and the new order are actions of the
- *  register and live in docs/design-system/navigation-exceptions.md.
+ *  the Chief HR Officer (`admin/hr/employees`, build row W2) and the order screens of slice H2
+ *  (`admin/hr/orders`). The officer list, the employee list and the order register are list routes, so all
+ *  of them are in the menu (no entry in docs/design-system/navigation-exceptions.md); the order and the new
+ *  order are actions of the register and live in docs/design-system/navigation-exceptions.md.
+ *
+ *  The Company signer has NO route of its own (owner rule of 15 Dec 2026, build row W3): it is a setting
+ *  of the company, so its dated table is the tab `Signers` of the legal-entity record of the org module
+ *  (`web/src/modules/hr/recordPanels.tsx`, the contribution the registry hands to the host screen).
  *
  *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
  *  are the panes of one screen, and the screen stays mounted when the address changes (the rule 2a of the
@@ -13,8 +16,8 @@
  *
  *  The employee routes carry no `RequirePermission`: the server refuses the calls of a caller without the HR
  *  permission (403 on the list, the same 404 as for an unknown card on a card, INV-5), and the screen shows
- *  that answer. The Company signer and the order routes DO carry it: the SPA reads the per-user grant of the
- *  Chief HR Officer from `GET /me/access` (T-4411, row W3), so the gate knows a named officer. */
+ *  that answer. The order routes DO carry it: the SPA reads the per-user grant of the Chief HR Officer from
+ *  `GET /me/access` (T-4411, row W3), so the gate knows a named officer. */
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router-dom'
 import { useLocation, useParams } from 'react-router-dom'
@@ -22,7 +25,6 @@ import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
 import HrOfficersPage from './HrOfficersPage'
 import HrOrdersPage from './HrOrdersPage'
-import HrSignersPage from './HrSignersPage'
 import { HR_ACCESS, HR_OFFICERS_MANAGE } from './hrPermissions'
 
 /** The order of the route: its id is the record id of the order. The register opens it in its detail pane. */
@@ -84,19 +86,6 @@ export const hrRouteObjects: RouteObject[] = [
         element: (
           <RequirePermission permission={HR_ACCESS}>
             <HrOrderRoute />
-          </RequirePermission>
-        ),
-      },
-    ],
-  },
-  {
-    path: 'hr',
-    children: [
-      {
-        path: 'signers',
-        element: (
-          <RequirePermission permission={HR_ACCESS}>
-            <HrSignersPage />
           </RequirePermission>
         ),
       },

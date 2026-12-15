@@ -1,5 +1,10 @@
 /** LegalEntitiesPage — GH 3609 / REQ-669, style S1. Legal companies (module org): the list on the left, the record in
- *  the detail panel on the right (create, edit, retire). Styling only: the writes and their rules are unchanged. */
+ *  the detail panel on the right (create, edit, retire). Styling only: the writes and their rules are unchanged.
+ *
+ *  The record carries the tabs that other modules contribute to it (T-4411, the owner rule of 15 Dec 2026): the
+ *  Company signer is a SETTING of the company, so its dated table is the tab `Signers` of this record. The org
+ *  module reads the registry of the contributions (`web/src/modules/registry.ts`) and never the panel itself, so
+ *  it imports no code of the contributing module. */
 import { useState } from 'react'
 import { Archive } from 'lucide-react'
 import { useIntl } from 'react-intl'
@@ -7,8 +12,12 @@ import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
+import { DetailTabs } from '@/components/ui/listDetail'
+import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { useKeptRecord } from '@/hooks/useKeptRecord'
 import { useToast } from '@/hooks/useToast'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { RECORD_PANELS } from '@/modules/registry'
 import type { TreeNode } from '@/components/ui/TreeView'
 import type { EntityRecord } from '@/types/api'
 import { orgApi, type LegalEntityCreate, type LegalEntityUpdate } from './org.api'
@@ -36,13 +45,26 @@ function LegalEntitiesInner() {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string>) => intl.formatMessage({ id }, values)
   const toast = useToast()
-  const canWrite = useAccess().can(ORG_STRUCTURE_WRITE)
+  const access = useAccess()
+  const canWrite = access.can(ORG_STRUCTURE_WRITE)
+  const { data: installedModules = [] } = useInstalledModules()
+  const locale = useUiLocale()
   const [showRetired, setShowRetired] = useState(false)
   const rows = useOrgRows(LEGAL_ENTITY, showRetired)
   const write = useOrgWrite<Cmd>(run)
   const [panel, setPanel] = useState<Panel>(null)
   const [retiring, setRetiring] = useState<EntityRecord | null>(null)
   const [binError, setBinError] = useState(false)
+  const [tab, setTab] = useState('main')
+
+  // The panels that other modules contribute to this record (T-4411). A tab shows only when the module
+  // that contributes it is installed in this company and the caller holds its permission.
+  const panels = RECORD_PANELS.filter(
+    (p) =>
+      p.hostType === LEGAL_ENTITY &&
+      installedModules.some((m) => m.module_id === p.moduleId) &&
+      access.can(p.permission),
+  )
 
   const items = rows.data ?? []
   const openId = panel?.kind === 'record' ? panel.id : null
@@ -98,6 +120,18 @@ function LegalEntitiesInner() {
   }
 
   const createLabel = t('org.legal.create')
+  const form = (
+    <LegalForm
+      key={selected?.record_id ?? 'new'}
+      record={selected ?? null}
+      readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
+      writeError={write.error}
+      binError={binError}
+      saving={write.isPending}
+      onSubmit={(f) => void save(f)}
+      onCancel={() => openPanel(null)}
+    />
+  )
   const detail =
     panel?.kind === 'new' || selected ? (
       <OrgDetail
@@ -118,16 +152,23 @@ function LegalEntitiesInner() {
         }
         onClose={() => openPanel(null)}
       >
-        <LegalForm
-          key={selected?.record_id ?? 'new'}
-          record={selected ?? null}
-          readOnly={!canWrite || (selected !== undefined && !isActive(selected))}
-          writeError={write.error}
-          binError={binError}
-          saving={write.isPending}
-          onSubmit={(f) => void save(f)}
-          onCancel={() => openPanel(null)}
-        />
+        {selected && panels.length > 0 ? (
+          <DetailTabs
+            aria-label={t('org.legal.tabs')}
+            selected={tab}
+            onChange={setTab}
+            tabs={[
+              { id: 'main', label: t('org.legal.tab.main'), panel: form },
+              ...panels.map((p) => ({
+                id: p.tabId,
+                label: p.label(locale),
+                panel: <p.panel recordId={selected.record_id} />,
+              })),
+            ]}
+          />
+        ) : (
+          form
+        )}
       </OrgDetail>
     ) : null
 

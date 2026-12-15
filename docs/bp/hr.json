@@ -87,13 +87,13 @@
           "lib/letflow/api/hr_officers.ex:37",
           "web/src/modules/hr/HrOfficersPage.tsx:67",
           "web/src/modules/hr/HrOfficersPage.tsx:94",
-          "web/src/modules/hr/hrRoutes.tsx:53",
-          "web/src/modules/hr/hrRoutes.tsx:56",
+          "web/src/modules/hr/hrRoutes.tsx:55",
           "web/src/modules/hr/hrRoutes.tsx:58",
+          "web/src/modules/hr/hrRoutes.tsx:60",
           "web/src/modules/hr/index.ts:24",
           "lib/letflow/modules/hr/router.ex:115",
           "lib/letflow/modules/hr/router.ex:119",
-          "web/src/modules/hr/hrRoutes.tsx:51",
+          "web/src/modules/hr/hrRoutes.tsx:53",
           "web/src/modules/hr/index.ts:19",
           "lib/letflow/modules/hr/router.ex:107",
           "lib/letflow/modules/hr/router.ex:111"
@@ -125,7 +125,7 @@
     "id": "BP-HR-03",
     "area": "hr",
     "title": "Keep the HR card of an employee and read its change history",
-    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers); the access list of the SPA (GET /me/access) does not carry that per-user grant, so the screens are server-guarded (the list answers 403, a card answers the same 404 as an unknown card) and the menu entry of the list appears only when the access list carries the grant. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers); the access list of the SPA (GET /me/access) carries that per-user grant since row W3 (T-4411), so the menu entry of the list is shown to a named officer; the screens stay server-guarded whatever the access list says (the list answers 403, a card answers the same 404 as an unknown card). Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -162,8 +162,8 @@
           "lib/letflow/modules/hr/router.ex:136",
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:64",
-          "web/src/modules/hr/hrRoutes.tsx:65"
+          "web/src/modules/hr/hrRoutes.tsx:66",
+          "web/src/modules/hr/hrRoutes.tsx:67"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -196,7 +196,7 @@
           "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
           "web/src/modules/hr/index.ts:25",
-          "web/src/modules/hr/hrRoutes.tsx:65"
+          "web/src/modules/hr/hrRoutes.tsx:67"
         ],
         "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values"
       }
@@ -229,7 +229,7 @@
     "id": "BP-HR-04",
     "area": "hr",
     "title": "Keep the company signer with a date range",
-    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex:40: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the screen of the Chief HR Officer is built (task W3, web/src/modules/hr/HrSignersPage.tsx, its browser scenario test/uat/browser/BP-HR-04-hr-signer.json). The access of the SPA carries the per-user grant of the officer list (GET /me/access, task W3), else the screen of a named officer would be unreachable. Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex:40: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the panel of the Chief HR Officer is built (task W3, web/src/modules/hr/HrSignersPanel.tsx, its contribution to the registry web/src/modules/hr/recordPanels.tsx and the tab of the legal-company record web/src/modules/org/LegalEntitiesPage.tsx, its browser scenario test/uat/browser/BP-HR-04-hr-signer.json). The Company signer is a SETTING of the company, so it has no screen and no entry of the menu of its own (owner rule of 15 Dec 2026): the tab Signers of the record of the legal company shows the periods of that company and the form that names a signer from a date, and it shows only when the hr module is installed and the caller holds HrAccess. The access of the SPA carries the per-user grant of the officer list (GET /me/access, task W3), else the panel of a named officer would be unreachable. Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -244,11 +244,11 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Company signer (hr/signers)"
+          "Company signer (the tab Signers of the legal-company record)"
         ],
         "functions": [
           "Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)",
-          "the screen of the Chief HR Officer: the picker of the company, the periods and the form that names a signer from a date (task W3, built)"
+          "the panel of the Chief HR Officer on the legal-company record: the periods of that company and the form that names a signer from a date (task W3, built)"
         ],
         "route": [
           "GET /api/v1/modules/hr/signers",
@@ -262,14 +262,15 @@
           "lib/letflow/modules/hr/signers.ex:159",
           "lib/letflow/modules/hr/router.ex:208",
           "lib/letflow/modules/hr/router.ex:217",
-          "web/src/modules/hr/HrSignersPage.tsx:70",
-          "web/src/modules/hr/HrSignersPage.tsx:91",
-          "web/src/modules/hr/hrRoutes.tsx:93",
-          "web/src/modules/hr/hrRoutes.tsx:96",
-          "web/src/modules/hr/index.ts:26",
-          "lib/letflow/routers/me.ex:422"
+          "web/src/modules/hr/HrSignersPanel.tsx:64",
+          "web/src/modules/hr/HrSignersPanel.tsx:70",
+          "web/src/modules/hr/recordPanels.tsx:16",
+          "web/src/modules/org/LegalEntitiesPage.tsx:62",
+          "web/src/modules/org/LegalEntitiesPage.tsx:165",
+          "web/src/modules/registry.ts:51",
+          "lib/letflow/routers/me.ex:426"
         ],
-        "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen of the officer is built (task W3): the periods of the chosen company and the form that names a signer from a date"
+        "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the panel of the officer is built (task W3): the periods of the company of the record and the form that names a signer from a date"
       }
     ],
     "inputs": [
@@ -287,7 +288,7 @@
       "a valid from before the start of the open period is refused 422"
     ],
     "scenario": null,
-    "uat": "browser scenario (written by task W3 as test/uat/browser/BP-HR-04-hr-signer.json, D-275): the run names the account of the run a Chief HR Officer through the officers screen (the screen reads the list of the company and adds that one account, so the officers already named stay named) and takes that account off the list again at the end of the run; it creates an invented company, adds a signer from a date, adds a second from a later date (the first period ends the day before), and an overlapping date shows a readable refusal; the cleanup retires the company and reads the list of the officers. The list is never replaced by a PUT.",
+    "uat": "browser scenario (written by task W3 as test/uat/browser/BP-HR-04-hr-signer.json, D-275): the run names the account of the run a Chief HR Officer through the officers screen (the screen reads the list of the company and adds that one account, so the officers already named stay named) and takes that account off the list again at the end of the run; it creates an invented company, opens the legal companies of the tenant and the record of that company with its tab Signers, adds a signer from a date, adds a second from a later date (the first period ends the day before), and an overlapping date shows a readable refusal; the cleanup retires the company and reads the list of the officers. The list is never replaced by a PUT.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
     "browser_scenario": "yes: test/uat/browser/BP-HR-04-hr-signer.json"
@@ -344,8 +345,8 @@
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
           "lib/letflow/modules/hr/order_print.ex:55",
-          "web/src/modules/hr/hrRoutes.tsx:75",
-          "web/src/modules/hr/hrRoutes.tsx:83",
+          "web/src/modules/hr/hrRoutes.tsx:77",
+          "web/src/modules/hr/hrRoutes.tsx:85",
           "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk"
@@ -462,7 +463,7 @@
           "lib/letflow/modules/hr/router.ex:263",
           "lib/letflow/modules/hr/orders.ex:351",
           "lib/letflow/modules/hr/orders.ex:342",
-          "web/src/modules/hr/hrRoutes.tsx:67",
+          "web/src/modules/hr/hrRoutes.tsx:69",
           "lib/letflow/modules/hr/router.ex:222",
           "lib/letflow/modules/hr/router.ex:255",
           "lib/letflow/modules/hr/orders.ex:349",

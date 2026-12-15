@@ -17,7 +17,9 @@ import { assetsModuleDefinition } from './assets/index'
 import { maintenanceModuleDefinition } from './maintenance/index'
 import { procurementModuleDefinition } from './procurement/index'
 import { hrModuleDefinition } from './hr/index'
+import { hrRecordPanels } from './hr/recordPanels'
 import { ModuleGuard } from '@/components/routing/ModuleGuard'
+import type { RecordPanelContribution } from './types'
 import type { RouteObject } from 'react-router-dom'
 
 export const REGISTERED_MODULES: ModuleDefinition[] = [
@@ -42,6 +44,11 @@ export const REGISTERED_MODULE_ROUTE_OBJECTS: RouteObject[] =
     element: createElement(ModuleGuard, { moduleId: mod.id }),
     children: mod.routeObjects,
   }))
+
+/** The panels that one module contributes to the record of another module (T-4411, the owner rule of
+ *  15 Dec 2026). The host screen reads this list and shows a tab per panel whose module is installed
+ *  and whose permission the caller holds; it never imports the contributing module itself. */
+export const RECORD_PANELS: RecordPanelContribution[] = [...hrRecordPanels]
 
 export function getInstalledModuleDefinitions(
   installedModules: InstalledModule[],

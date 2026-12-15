@@ -37,10 +37,7 @@ const en: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'You may not change the HR officers of this company.',
   'hr.officers.refusal.not_installed': 'The HR module is not installed in this company.',
   'hr.officers.refusal.failed': 'The list could not be saved. Nothing was changed.',
-  'hr.signers.eyebrow': 'HR',
-  'hr.signers.title': 'Company signer',
-  'hr.signers.lede':
-    'The signer of each company: the Director whose name is printed on the orders of the company. A change of signer applies from a date.',
+  'hr.signers.tab': 'Signers',
   'hr.signers.listTitle': 'Signer periods',
   'hr.signers.column.name': 'Name',
   'hr.signers.column.title': 'Title',
@@ -49,8 +46,6 @@ const en: Record<string, string> = {
   'hr.signers.empty.title': 'No signer yet',
   'hr.signers.empty.text':
     'This company has no signer yet. Name one below: the orders of the days before that date stay without a signature.',
-  'hr.signers.chooseCompany': 'Choose a company to see its periods',
-  'hr.signers.field.company': 'Company',
   'hr.signers.field.name': 'Name',
   'hr.signers.field.title': 'Title',
   'hr.signers.field.from': 'Valid from',
@@ -60,9 +55,6 @@ const en: Record<string, string> = {
   'hr.signers.hint.incomplete': 'To save the signer, fill in: {fields}.',
   'hr.signers.loadError': 'The signer periods could not be loaded.',
   'hr.signers.retry': 'Try again',
-  'hr.signers.companiesLoading': 'The companies of this tenant are loading…',
-  'hr.signers.companiesUnavailable':
-    'The companies of this tenant cannot be read, so no company can be chosen here and no signer period can be shown. Ask the administrator of the company for the access to the companies.',
   'hr.signers.openPeriod': 'open',
   'hr.signers.refusal.overlap':
     'The periods of one company may not overlap. Choose a date after the period that is open.',
@@ -288,10 +280,7 @@ const ru: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'Вы не можете менять список ответственных за HR в этой компании.',
   'hr.officers.refusal.not_installed': 'Модуль HR в этой компании не установлен.',
   'hr.officers.refusal.failed': 'Не удалось сохранить список. Ничего не изменено.',
-  'hr.signers.eyebrow': 'HR',
-  'hr.signers.title': 'Подписант компании',
-  'hr.signers.lede':
-    'Подписант каждой компании: директор, чьё имя печатается в приказах компании. Смена подписанта действует с указанной даты.',
+  'hr.signers.tab': 'Подписанты',
   'hr.signers.listTitle': 'Периоды подписанта',
   'hr.signers.column.name': 'Имя',
   'hr.signers.column.title': 'Должность',
@@ -300,8 +289,6 @@ const ru: Record<string, string> = {
   'hr.signers.empty.title': 'Подписанта ещё нет',
   'hr.signers.empty.text':
     'У этой компании пока нет подписанта. Назначьте его ниже: в приказах за дни до этой даты подпись будет пустой.',
-  'hr.signers.chooseCompany': 'Выберите компанию, чтобы увидеть её периоды',
-  'hr.signers.field.company': 'Компания',
   'hr.signers.field.name': 'Имя',
   'hr.signers.field.title': 'Должность',
   'hr.signers.field.from': 'Действует с',
@@ -311,9 +298,6 @@ const ru: Record<string, string> = {
   'hr.signers.hint.incomplete': 'Чтобы сохранить подписанта, заполните: {fields}.',
   'hr.signers.loadError': 'Не удалось загрузить периоды подписанта.',
   'hr.signers.retry': 'Повторить',
-  'hr.signers.companiesLoading': 'Компании этого тенанта загружаются…',
-  'hr.signers.companiesUnavailable':
-    'Список компаний этого тенанта прочитать нельзя, поэтому здесь нельзя выбрать компанию и показать периоды подписанта. Попросите администратора компании дать доступ к компаниям.',
   'hr.signers.openPeriod': 'открыт',
   'hr.signers.refusal.overlap':
     'Периоды одной компании не могут пересекаться. Выберите дату позже открытого периода.',
@@ -537,10 +521,7 @@ const kk: Record<string, string> = {
   'hr.officers.refusal.forbidden': 'Сіз осы компаниядағы HR жауаптыларын өзгерте алмайсыз.',
   'hr.officers.refusal.not_installed': 'Бұл компанияда HR модулі орнатылмаған.',
   'hr.officers.refusal.failed': 'Тізімді сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
-  'hr.signers.eyebrow': 'HR',
-  'hr.signers.title': 'Компанияның қолы',
-  'hr.signers.lede':
-    'Әр компанияның қолы: бұйрықтарға басылып қойылатын директор. Қол ауысуы көрсетілген күннен бастап күшіне енеді.',
+  'hr.signers.tab': 'Қол тайпалары',
   'hr.signers.listTitle': 'Қол кезеңдері',
   'hr.signers.column.name': 'Аты',
   'hr.signers.column.title': 'Лауазымы',
@@ -549,10 +530,6 @@ const kk: Record<string, string> = {
   'hr.signers.empty.title': 'Қол әлі тағайындалмаған',
   'hr.signers.empty.text':
     'Бұл компанияда әлі қол жоқ. Төменде оны тағайындаңыз: сол күннен бұрынғы бұйрықтарда қол бос қалады.',
-  'hr.signers.chooseCompany': 'Кезеңдерін көру үшін компанияны таңдаңыз',
-  // The word the org module uses in Kazakh for the same picker (orgMessages.ts: "Заңды тұлға"):
-  // 'Компания' would be a copy of the Russian word and T-1357 refuses that.
-  'hr.signers.field.company': 'Заңды тұлға',
   'hr.signers.field.name': 'Аты',
   'hr.signers.field.title': 'Лауазымы',
   'hr.signers.field.from': 'Күшіне енген күні',
@@ -562,9 +539,6 @@ const kk: Record<string, string> = {
   'hr.signers.hint.incomplete': 'Қолды сақтау үшін толтырыңыз: {fields}.',
   'hr.signers.loadError': 'Қол кезеңдерін жүктеу мүмкін болмады.',
   'hr.signers.retry': 'Қайталау',
-  'hr.signers.companiesLoading': 'Осы тенанттың компаниялары жүктелуде…',
-  'hr.signers.companiesUnavailable':
-    'Осы тенанттың компанияларын оқу мүмкін емес, сондықтан компанияны таңдау және қол кезеңдерін көрсету мүмкін емес. Компанияларға қолжетімділік беру үшін компания әкімшісінен сұраңыз.',
   'hr.signers.openPeriod': 'ашық',
   'hr.signers.refusal.overlap':
     'Бір компанияның кезеңдері қабаттаспауы керек. Ашық кезеңнен кейінгі күнді таңдаңыз.',

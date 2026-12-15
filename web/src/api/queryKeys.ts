@@ -270,6 +270,9 @@ export const queryKeys = {
     employeeHistory: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'history', id] as const,
     orgUnits: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-units'] as const,
     orgPositions: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-positions'] as const,
+    /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
+    signers: (tenantId: string, legalEntityId: string) =>
+      [...queryKeys.hr.all(tenantId), 'signers', legalEntityId] as const,
     /** HR slice H2 (row W1): the order register and one order of it. */
     orders: (tenantId: string, filters?: Record<string, string>) =>
       [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,

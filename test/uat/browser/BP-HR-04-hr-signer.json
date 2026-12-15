@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W3 (BP-HR-04): the Chief HR Officer keeps the Company signer. The run names the account of the run a Chief HR Officer THROUGH THE OFFICERS SCREEN (the per-user list of row B2; the owner allows granting it to himself, D-276), creates an invented company, names a signer of it from a date, names a second one from a later date and sees that the first period ends the day before the second; an overlapping date is refused with a readable sentence. The data is invented (D-261): the company and the signers of the run carry the run id. The screen is the one of row W3: the menu entry 'Подписант компании' opens /hr/signers, the company is chosen in the picker and the periods of the company are read from GET /api/v1/modules/hr/signers. THE OFFICERS LIST IS NEVER REPLACED BY A PUT: the run names the account of the run through the officers screen, which reads the list of the company, adds that one account and saves it, so the officers already named stay named; the last step of the run removes that one account again through the same screen. The list is a per-user list of the company and the run touches only its own account. Preconditions for the nightly run: the hr module is installed in the company, the administrator account of the inputs is a tenant administrator of it (the org module is installed as well: the company of the run is a legal company of the org module), and the account of the run is NOT a Chief HR Officer already (a run that failed before its last step leaves it one; the picker of the officers screen then has no such account to name, and the officer is removed through the screen).",
+  "description": "HR slice H1, row W3 (BP-HR-04): the Chief HR Officer keeps the Company signer. The run names the account of the run a Chief HR Officer THROUGH THE OFFICERS SCREEN (the per-user list of row B2; the owner allows granting it to himself, D-276), creates an invented company, names a signer of it from a date, names a second one from a later date and sees that the first period ends the day before the second; an overlapping date is refused with a readable sentence. The data is invented (D-261): the company and the signers of the run carry the run id. The screen is the one of row W3: the Company signer is a SETTING of the company, so it is the tab 'Подписанты' of the record of the legal company (the owner rule of 15 Dec 2026): the run opens the legal companies of the tenant, opens the record of the company of the run and its tab, and the periods of the company are read from GET /api/v1/modules/hr/signers. THE OFFICERS LIST IS NEVER REPLACED BY A PUT: the run names the account of the run through the officers screen, which reads the list of the company, adds that one account and saves it, so the officers already named stay named; the last step of the run removes that one account again through the same screen. The list is a per-user list of the company and the run touches only its own account. Preconditions for the nightly run: the hr module is installed in the company, the administrator account of the inputs is a tenant administrator of it (the org module is installed as well: the company of the run is a legal company of the org module), and the account of the run is NOT a Chief HR Officer already (a run that failed before its last step leaves it one; the picker of the officers screen then has no such account to name, and the officer is removed through the screen).",
   "inputs": ["tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password"],
   "defaults": {
     "tenant_slug": "sss-co",
@@ -69,22 +69,23 @@
     {
       "id": "U5",
       "actor": "officer",
-      "says": "Open the Company signer entry of the menu: the screen of the signer periods.",
+      "says": "Open the legal companies of the tenant and the record of the company of the run: the Company signer is a setting of the company, so it is the tab 'Подписанты' of that record (the owner rule of 15 Dec 2026).",
       "ui": [
         { "open": "/" },
-        { "open": "menu:Подписант компании" },
-        { "expect_visible": "Компания" },
+        { "open": "menu:Юридические лица" },
+        { "expect_visible": "UAT Holding ${run_id}" },
+        { "click": "UAT Holding ${run_id}" },
+        { "click": "Подписанты" },
         { "expect_visible": "Действует с" },
-        { "record_text": "the screen of the company signer" }
+        { "record_text": "the tab Подписанты of the record of the legal company" }
       ],
       "wait_s": 60
     },
     {
       "id": "U6",
       "actor": "officer",
-      "says": "Choose the company of the run: it has no signer yet.",
+      "says": "The company of the run has no signer yet: the periods of that company are empty.",
       "ui": [
-        { "select": { "Компания": "UAT Holding ${run_id}" } },
         { "expect_text": "Подписанта ещё нет" }
       ],
       "wait_s": 60
