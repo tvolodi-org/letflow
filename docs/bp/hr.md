@@ -155,7 +155,7 @@ The Chief HR Officer keeps the printed signer of each company (the Director: nam
 
 ## BP-HR-21 -- Make, approve and print a personnel order
 
-The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -164,7 +164,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `register: New order`, `order form`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /api/v1/modules/hr/orders/:id/approve`, `POST /api/v1/modules/hr/orders/:id/print`, `POST /api/v1/modules/hr/orders/:id/close`, `GET /api/v1/modules/hr/orders/print-empty`, function `kind registry validation`, `NumberSequences.allocate/6 through the records step`, `kind post/3`, `active_for_print/3`, `signer_on/3`
-   Result: built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk
+   Result: built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk
 
 **Refusals.**
 
@@ -192,7 +192,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `order screen: Cancel by order`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
-   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk
+   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk
 
 **Refusals.**
 
