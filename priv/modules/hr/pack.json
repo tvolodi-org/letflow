@@ -925,6 +925,74 @@
       "entity_definition_id": "b5b7dcee-2d12-ff36-bfd7-4d45bb409e54",
       "logical_shape_version": "27b3a765fb671a7ea49387057c0b77959cd7d5cd294b3e19c36caacc8de59cb2",
       "name": "hr_assignment"
+    },
+    {
+      "definition_json": {
+        "description": "T-4457 / HR slice H5 (design h5-vacation.md sections 1 and 8, build task H5-2). The leave application of one working employee: a document kind with no series. Restricted at install like the other HR types; written only by the HR routes.",
+        "display_name": "HR Leave Application",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "application_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "annual_leave",
+              "unpaid_leave",
+              "study_leave"
+            ],
+            "name": "leave_type",
+            "type": "enum"
+          },
+          {
+            "name": "date_from",
+            "type": "date"
+          },
+          {
+            "name": "date_to",
+            "type": "date"
+          },
+          {
+            "name": "pay_month",
+            "type": "string"
+          },
+          {
+            "name": "not_needed_reason",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "counted_days",
+            "type": "integer"
+          },
+          {
+            "name": "excluded_holidays",
+            "type": "integer"
+          },
+          {
+            "name": "holidays_setting",
+            "type": "string"
+          }
+        ],
+        "name": "hr_leave_application"
+      },
+      "display_name": "HR Leave Application",
+      "entity_definition_id": "1a7fc64c-72e8-18fb-d7e8-b1ff13df7e72",
+      "logical_shape_version": "c9a7269303ef3246fdce41c5ede6fed1147c06e1e3c4affd0e0a87acb34f6e54",
+      "name": "hr_leave_application"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",
@@ -934,5 +1002,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.7.0"
+  "version": "0.8.0"
 }
