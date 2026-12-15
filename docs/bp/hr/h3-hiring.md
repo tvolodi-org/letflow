@@ -3,7 +3,9 @@
 Written 10 Dec 2026 by the business analyst (task T-4379, owner handoff D-276: "the HR build starts now"; scope change D-277).
 **A design page, documentation only:** no code, no tenant, no module install. Code pointers are read on the product trunk at
 commit `d9a3ff8bc` (10 Dec 2026); the `lib/letflow/number_sequences.ex` pointer of this page was re-read and re-pointed at commit
-`c2666f31e` (15 Dec 2026), the trunk this branch carries. The owner asked for NO questions on details (D-276): where a source cannot be read, this page
+`c2666f31e` (15 Dec 2026), the trunk this branch carries. The pointers of `lib/letflow/api/authorization.ex` and
+`lib/letflow/modules/hr/router.ex` were re-read and re-pointed again at commit `db328dd61` (15 Dec 2026), the trunk this
+branch carries after the merge of T-4457 (the leave module moved the lines of the router). The owner asked for NO questions on details (D-276): where a source cannot be read, this page
 decides by the specification pages and the owner's sample documents and marks the point **UNVERIFIED**; the PM is told afterwards.
 
 **Sources read.** `docs/bp/hr/` (README V4, entities, processes, controls, first-slice, uat-outlines), `docs/bp/hr/hr-audit-2026-12.md`
@@ -20,7 +22,7 @@ work of this slice.
 
 | Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
 |---|---|---|
-| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2154` `grantable`, `:2213`) | merged (#5642) |
+| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2241` `grantable`, `:2248` `user_grantable`) | merged (#5642) |
 | One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
 | P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
 | Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |
@@ -210,7 +212,7 @@ REUSED and what DEVIATES, with the file that carries it.
 | What | Why it deviates |
 |---|---|
 | The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:301-331`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
-| The list of the hirings has NO server-side filter and NO sort control | the route `GET /api/v1/modules/hr/hirings` takes no filter (`lib/letflow/modules/hr/router.ex:428`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a filter would be a backend change of another row. The list shows the open and closed hirings in one table, each row with its state (the design, section 7). |
+| The list of the hirings has NO server-side filter and NO sort control | the route `GET /api/v1/modules/hr/hirings` takes no filter (`lib/letflow/modules/hr/router.ex:486`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a filter would be a backend change of another row. The list shows the open and closed hirings in one table, each row with its state (the design, section 7). |
 | The panel of a hiring shows the steps and the form of the OPEN step only | the forms of the steps 2 to 5 (the contract, the ticks, the probation) come with build row B9; they go into the SAME panel, not into pages of their own. |
 | No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
 
