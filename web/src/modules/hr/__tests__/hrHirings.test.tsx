@@ -166,17 +166,12 @@ describe('B8 the hirings list', () => {
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(LIST, {}))
   })
 
-  it('opens the hirings for a Chief HR Officer whose access list carries no HR atom', async () => {
-    // The Chief HR Officer is named per user (D-276, BP-HR-02): the server grants the HR access at the
-    // request edge (lib/letflow/plugs/authorize.ex:170), while the access list of the SPA
-    // (`GET /me/access`, lib/letflow/routers/me.ex:379) is built from the role overlay alone. The list of
-    // that officer carries no `HrAccess`, so a client-side guard on the route would refuse the screen to
-    // the very person the process names; the employee routes of the module carry no such guard for the
-    // same reason. The server is the gate: it answers 403 and the screen says so.
+  it('refuses the hirings screen to a caller whose access list carries no HR permission', async () => {
+    // T-4555 (owner D-276 point 1): the HR access is a ROLE permission and `GET /me/access` carries it, so
+    // the route carries `RequirePermission` like the order routes; a caller without it is refused by the SPA.
     fakeServer()
     renderPage('/admin/hr/hirings', [])
-    expect(screen.queryByTestId('permission-denied')).toBeNull()
-    expect(await screen.findByText('Hirings')).toBeInTheDocument()
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
   })
 
   it('offers no action of the header when the server refuses the list', async () => {

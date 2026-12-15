@@ -9,7 +9,11 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
   S-4 a draft, a closed, an unknown id and the employee card answer 404, and a change route is
   refused; S-5 the tenant administrator without the grant and an unlisted user are refused as not
   found; S-6 another tenant's list and orders never apply (INV-10); S-7 an officer reads the list
-  too; S-8 the grant is the stored list only (a garbage value reads as no grant).
+  too; S-8 the grant is the stored overlay only (a garbage value reads as no grant); S-9 the overlay
+  keeps the other role's grants, audits the change and refuses an atom outside the closed set.
+
+  T-4555 (owner D-276 point 1): the director's right is a ROLE permission now, not a per-user list:
+  the tenant grants `:HrOrdersSignRead` to a role and every user who holds that role reads the list.
 
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
   """
@@ -20,7 +24,7 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Audit.Entry
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
@@ -57,12 +61,14 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
     end
 
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
-
     director = user!(a.schema_name).id
-    {:ok, _} = Officers.put_signers(a.schema_name, [director], "test", %{user_id: director})
+
+    # T-4555: the HR permissions are granted to ROLES, not to named people. The Chief HR Officer's
+    # role carries both HR permissions, the director's role only the director's one.
+    grant!(a.schema_name, :TASK_WORKER, ["HrAccess", "HrOrdersSignRead"])
+    grant!(b.schema_name, :TASK_WORKER, ["HrAccess", "HrOrdersSignRead"])
+    grant!(a.schema_name, :PROCESS_OPERATOR, ["HrOrdersSignRead"])
 
     {:ok,
      a: a,
@@ -100,6 +106,16 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
       "display_name" => "Invented Person #{n}"
     })
     |> Repo.insert!(prefix: schema)
+  end
+
+  # The tenant administrator grants a role its permissions (T-4555: the normal model).
+  defp grant!(schema, role, permissions) do
+    {:ok, _} =
+      TenantGrants.put_role(schema, role, permissions, %{
+        user_id: Ecto.UUID.generate(),
+        credential: "test",
+        trace_id: "t4443-grant-trace"
+      })
   end
 
   # An invented card written under the hr Owner (the generic routes refuse the managed type).
@@ -181,13 +197,22 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, query)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TASK_WORKER"]})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4443-trace")
     |> HrRouter.call(@hr_opts)
   end
 
   defp body_of(conn), do: Jason.decode!(conn.resp_body)
+
+  # The number of the overlay's audit lines of the tenant (the grants of the setup wrote theirs).
+  defp audit_lines(t) do
+    Repo.aggregate(
+      from(e in Entry, where: e.action == "tenant.role_grants_changed"),
+      :count,
+      prefix: t.schema_name
+    )
+  end
 
   defp bonus(ids, extra \\ %{}) do
     lines = Enum.map(ids, &%{"employee_id" => &1, "amount" => "150000.50"})
@@ -204,7 +229,7 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
     )
   end
 
-  defp sig(t, method, path, user_id, roles \\ ["TENANT_ADMIN"]) do
+  defp sig(t, method, path, user_id, roles \\ ["PROCESS_OPERATOR"]) do
     conn(method, path)
     |> Map.put(:body_params, %{})
     |> Map.put(:query_params, %{})
@@ -318,8 +343,11 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
     end
 
     # the same answer for a real and an unknown id
-    real = sig(a, :get, "/orders-for-signature/#{id}", other)
-    unknown = sig(a, :get, "/orders-for-signature/#{Ecto.UUID.generate()}", other)
+    real = sig(a, :get, "/orders-for-signature/#{id}", other, ["TENANT_ADMIN"])
+
+    unknown =
+      sig(a, :get, "/orders-for-signature/#{Ecto.UUID.generate()}", other, ["TENANT_ADMIN"])
+
     assert real.resp_body == unknown.resp_body
     assert print_lines(a, id) == []
   end
@@ -327,56 +355,89 @@ defmodule Letflow.Modules.Hr.SignatureOrdersTest do
   test "S-6: another tenant's list and orders never apply (INV-10)", ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1, director: d} = ctx
     id = approved!(a, o, [c1])
-    # the director of A is no signer in B
+    # the director's role carries the grant in A only
     assert sig(b, :get, "/orders-for-signature", d).status == 404
-    assert Officers.signer_grants_for(d, b.schema_name) == []
-    assert Officers.signer_grants_for(d, a.schema_name) == [:HrOrdersSignRead]
+    assert TenantGrants.load(b.schema_name)[:PROCESS_OPERATOR] == nil
+    assert TenantGrants.load(a.schema_name)[:PROCESS_OPERATOR] == [:HrOrdersSignRead]
     # an officer of B reads B's list, which holds nothing of A's order
-    conn = sig(b, :get, "/orders-for-signature", ob)
+    conn = sig(b, :get, "/orders-for-signature", ob, ["TASK_WORKER"])
     assert conn.status == 200 and body_of(conn)["items"] == []
-    assert sig(b, :get, "/orders-for-signature/#{id}", ob).status == 404
-    assert sig(b, :post, "/orders-for-signature/#{id}/print", ob).status == 404
+    assert sig(b, :get, "/orders-for-signature/#{id}", ob, ["TASK_WORKER"]).status == 404
+    assert sig(b, :post, "/orders-for-signature/#{id}/print", ob, ["TASK_WORKER"]).status == 404
   end
 
   test "S-7: an officer reads the director's list too", ctx do
     %{a: a, o: o, c1: c1} = ctx
     id = approved!(a, o, [c1])
-    assert ids_of(sig(a, :get, "/orders-for-signature", o)) == [id]
-    assert Officers.signer_grants_for(o, a.schema_name) == [:HrOrdersSignRead]
+    assert ids_of(sig(a, :get, "/orders-for-signature", o, ["TASK_WORKER"])) == [id]
+    assert TenantGrants.load(a.schema_name)[:TASK_WORKER] == [:HrAccess, :HrOrdersSignRead]
   end
 
-  test "S-8: a stored value that is not a list of strings reads as no grant", ctx do
+  test "S-8: a stored value that is not a map of lists reads as no grant", ctx do
     %{a: a, director: d} = ctx
 
-    for bad <- ["x", [1, 2], nil] do
+    for bad <- ["x", [1, 2], nil, %{"PROCESS_OPERATOR" => "x"}] do
       row = Repo.get_by!(TenantModule, [module_id: "hr"], prefix: a.schema_name)
 
       row
       |> TenantModule.settings_changeset(%{
-        settings: Map.put(row.settings || %{}, "hr_order_signers", bad)
+        settings: Map.put(row.settings || %{}, "role_grants", bad)
       })
       |> Repo.update!(prefix: a.schema_name)
 
-      assert Officers.signer_grants_for(d, a.schema_name) == []
+      assert TenantGrants.load(a.schema_name)[:PROCESS_OPERATOR] == nil
       assert sig(a, :get, "/orders-for-signature", d).status == 404
     end
   end
 
-  test "S-9: put_signers keeps the officers, audits the change, refuses a foreign user", ctx do
-    %{a: a, o: o, other: other, director: d} = ctx
-    assert Officers.list(a.schema_name) == [o]
-    assert {:ok, [^other]} = Officers.put_signers(a.schema_name, [other], "swap", %{user_id: o})
-    assert Officers.signers(a.schema_name) == [other]
-    assert Officers.list(a.schema_name) == [o]
-    assert Officers.signer_grants_for(d, a.schema_name) == []
+  test "S-9: the overlay keeps the other role, audits the change, refuses an atom outside the closed set",
+       ctx do
+    %{a: a, o: o, director: d} = ctx
+    assert TenantGrants.load(a.schema_name)[:TASK_WORKER] == [:HrAccess, :HrOrdersSignRead]
+    # the grants of the setup wrote their own audit lines; this test writes one more
+    before = audit_lines(a)
 
-    assert {:error, :user_not_found} =
-             Officers.put_signers(a.schema_name, [Ecto.UUID.generate()], "x", %{user_id: o})
+    assert {:ok, ["HrOrdersSignRead"]} =
+             TenantGrants.put_role(
+               a.schema_name,
+               :PROCESS_OPERATOR,
+               ["HrOrdersSignRead"],
+               %{user_id: o}
+             )
 
+    # the other role's grants are untouched
+    assert TenantGrants.load(a.schema_name)[:TASK_WORKER] == [:HrAccess, :HrOrdersSignRead]
+    assert TenantGrants.load(a.schema_name)[:PROCESS_OPERATOR] == [:HrOrdersSignRead]
+
+    # an atom outside the closed set of grantable permissions is refused and nothing is stored
+    assert {:error, :invalid_grants} =
+             TenantGrants.put_role(
+               a.schema_name,
+               :PROCESS_OPERATOR,
+               ["HrOrdersSignRead", "AssetsApprove"],
+               %{user_id: o}
+             )
+
+    assert TenantGrants.load(a.schema_name)[:PROCESS_OPERATOR] == [:HrOrdersSignRead]
+
+    # a platform role may not be granted anything
+    assert {:error, :invalid_grants} =
+             TenantGrants.put_role(
+               a.schema_name,
+               :PLATFORM_ADMIN,
+               ["HrOrdersSignRead"],
+               %{user_id: o}
+             )
+
+    # one audit line for the change of this test (the grants of the setup wrote their own)
     assert Repo.aggregate(
-             from(e in Entry, where: e.action == "hr.order_signers_changed"),
+             from(e in Entry, where: e.action == "tenant.role_grants_changed"),
              :count,
              prefix: a.schema_name
-           ) == 2
+           ) ==
+             before + 1
+
+    # the director of A still reads the list
+    assert sig(a, :get, "/orders-for-signature", d).status == 200
   end
 end
