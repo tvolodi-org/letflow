@@ -948,7 +948,7 @@
     "id": "BP-HR-71",
     "area": "hr",
     "title": "See an employee's documents and start an unlinked document from the card",
-    "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab and the New document menu are planned (H7-3). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab, the New document menu and the prefill of the first line are built (task H7-3, web/src/modules/hr/HrEmployeeCardPage.tsx, web/src/modules/hr/HrOrderPage.tsx). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -969,17 +969,24 @@
         ],
         "functions": [
           "list of the employee as the order's employee or as a line",
-          "the unlinked kinds of the module setting"
+          "the unlinked kinds of the module setting",
+          "the tab Documents of the employee card and the New document menu (task H7-3, built: the list holds the kind, the number, the date and the state of every document, and the menu offers the kinds the company offers)",
+          "the prefill of the first line of the draft form of H2 from the card (task H7-3, built)"
         ],
         "route": [
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:287",
+          "lib/letflow/modules/hr/router.ex:328",
           "lib/letflow/modules/hr/orders.ex:385",
-          "lib/letflow/modules/hr/settings.ex:27"
+          "lib/letflow/modules/hr/settings.ex:27",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:445",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:193",
+          "web/src/modules/hr/hrEmployees.api.ts:219",
+          "web/src/modules/hr/HrOrderPage.tsx:123",
+          "web/src/modules/hr/HrOrdersPage.tsx:58"
         ],
-        "result": "planned: the order is a row of the Documents tab of every employee it lists"
+        "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line"
       }
     ],
     "inputs": [
@@ -992,12 +999,14 @@
       "rows in the Documents tabs"
     ],
     "refusals": [
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess gets 403 for any id (the same refusal for a real and an unknown id, INV-5); nothing changes",
+      "another tenant's card id answers 404 (INV-10)"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-71-card-documents-ui.json (written by task H7-3); tenant administrator without the HR grant as refusal. Not walked until built.",
+    "uat": "browser scenario: test/uat/browser/BP-HR-71-card-documents-ui.json (written by task H7-3): the Chief HR Officer opens the card of the first employee, the tab Documents shows the order of the run (the order of the API steps names the three employees of the run, so it is a row of the tab of every one of them), New document opens the draft form with that employee already in the first line (the run fills the basis, the reason and the amount and NOT the employee, so the saved and the approved order prove the prefill), the tenant administrator without the HR grant gets the refusal of the request edge and the card shows nothing of it. Data invented only (no real person, D-261). Not walked yet: the first nightly verdict goes to the PM (D-275).",
     "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "implemented",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-71-card-documents-ui.json"
   },
   {
     "id": "BP-HR-72",

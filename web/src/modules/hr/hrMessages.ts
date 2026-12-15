@@ -103,6 +103,7 @@ const en: Record<string, string> = {
   'hr.employees.card.title': 'Employee card',
   'hr.employees.card.tab': 'Card',
   'hr.employees.card.historyTab': 'History',
+  'hr.employees.card.documentsTab': 'Documents',
   'hr.employees.card.edit': 'Change the card',
   'hr.employees.card.save': 'Save the card',
   'hr.employees.card.cancel': 'Cancel',
@@ -118,6 +119,14 @@ const en: Record<string, string> = {
   'hr.employees.history.oldValue': 'Old value',
   'hr.employees.history.newValue': 'New value',
   'hr.employees.history.truncated': 'The log is cut: it holds more changes than this page shows.',
+  // -- the documents of an employee (HR slice H7, build row H7-3; BP-HR-71) --
+  'hr.employees.documents.title': 'Documents of the employee',
+  'hr.employees.documents.new': 'New document',
+  'hr.employees.documents.empty.title': 'No document yet',
+  'hr.employees.documents.empty.text':
+    'No document names this employee yet. A Chief HR Officer starts one with “New document”.',
+  'hr.employees.documents.loadError': 'The documents of this employee could not be loaded.',
+  'hr.employees.documents.truncated': 'Only the first {count} documents are shown.',
   'hr.employees.warning.sameFullName': 'Another card of this company has the same full name.',
   'hr.employees.options.truncated':
     'Only the first {units} units and {positions} positions of the company are listed here.',
@@ -346,6 +355,7 @@ const ru: Record<string, string> = {
   'hr.employees.card.title': 'Карточка сотрудника',
   'hr.employees.card.tab': 'Карточка',
   'hr.employees.card.historyTab': 'История',
+  'hr.employees.card.documentsTab': 'Документы',
   'hr.employees.card.edit': 'Изменить карточку',
   'hr.employees.card.save': 'Сохранить карточку',
   'hr.employees.card.cancel': 'Отмена',
@@ -361,6 +371,14 @@ const ru: Record<string, string> = {
   'hr.employees.history.oldValue': 'Было',
   'hr.employees.history.newValue': 'Стало',
   'hr.employees.history.truncated': 'Журнал обрезан: изменений больше, чем показано на этой странице.',
+  // -- the documents of an employee (HR slice H7, build row H7-3; BP-HR-71) --
+  'hr.employees.documents.title': 'Документы сотрудника',
+  'hr.employees.documents.new': 'Новый документ',
+  'hr.employees.documents.empty.title': 'Документов пока нет',
+  'hr.employees.documents.empty.text':
+    'Пока нет документа, в котором назван этот сотрудник. Ответственный за HR создаёт его через «Новый документ».',
+  'hr.employees.documents.loadError': 'Документы этого сотрудника не загрузились.',
+  'hr.employees.documents.truncated': 'Показаны только первые {count} документов.',
   'hr.employees.warning.sameFullName': 'В этой компании есть другая карточка с таким же полным именем.',
   'hr.employees.options.truncated':
     'Здесь показаны только первые {units} подразделений и {positions} должностей компании.',
@@ -587,6 +605,7 @@ const kk: Record<string, string> = {
   'hr.employees.card.title': 'Қызметкер карточкасы',
   'hr.employees.card.tab': 'Карточка',
   'hr.employees.card.historyTab': 'Тарих',
+  'hr.employees.card.documentsTab': 'Құжаттар',
   'hr.employees.card.edit': 'Карточканы өзгерту',
   'hr.employees.card.save': 'Карточканы сақтау',
   'hr.employees.card.cancel': 'Болдырмау',
@@ -602,6 +621,14 @@ const kk: Record<string, string> = {
   'hr.employees.history.oldValue': 'Бұрынғы',
   'hr.employees.history.newValue': 'Жаңа',
   'hr.employees.history.truncated': 'Журнал қиылды: осы бетте көрсетілгеннен көп өзгеріс бар.',
+  // -- the documents of an employee (HR slice H7, build row H7-3; BP-HR-71) --
+  'hr.employees.documents.title': 'Қызметкердің құжаттары',
+  'hr.employees.documents.new': 'Жаңа құжат',
+  'hr.employees.documents.empty.title': 'Құжаттар жоқ',
+  'hr.employees.documents.empty.text':
+    'Осы қызметкерді есімдеу құжат әлі жоқ. HR жауапкері оны «Жаңа құжат» арқылы жасайды.',
+  'hr.employees.documents.loadError': 'Осы қызметкердің құжаттары жүктелмеді.',
+  'hr.employees.documents.truncated': 'Тек бірінші {count} құжат көрсетілген.',
   'hr.employees.warning.sameFullName': 'Осы компанияда бірдей толық аты бар басқа карточка бар.',
   'hr.employees.options.truncated':
     'Мұнда компанияның алғашқы {units} бөлімі мен {positions} лауазымы ғана көрсетілген.',
