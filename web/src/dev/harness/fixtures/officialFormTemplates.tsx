@@ -163,6 +163,11 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // the fold of the list (the list is a scroll container), so the detail header is the place
   // where a shot shows its code and its name.
   mkScreen('official-forms-hr-app', { props: { initialSelectedKey: 'hr_app_hire' } }),
+  // T-4438: the labour contract of the list, selected. Its row stands below the fold of the
+  // list too, so the detail header is the place where a shot shows its code and its name.
+  mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
+  // T-4438: the personal sheet of the list, selected (the same reason).
+  mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {

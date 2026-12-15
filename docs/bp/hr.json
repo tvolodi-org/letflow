@@ -281,7 +281,7 @@
     "id": "BP-HR-21",
     "area": "hr",
     "title": "Make, approve and print a personnel order",
-    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -326,12 +326,14 @@
           "lib/letflow/modules/hr/orders.ex:100",
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
-          "lib/letflow/modules/hr/order_print.ex:66",
+          "lib/letflow/modules/hr/order_print.ex:74",
           "web/src/modules/hr/hrRoutes.tsx:74",
           "web/src/modules/hr/hrRoutes.tsx:82",
-          "web/src/modules/hr/HrOrderPage.tsx:85"
+          "web/src/modules/hr/HrOrderPage.tsx:92",
+          "lib/letflow/modules/hr/order_print.ex:66",
+          "web/src/modules/hr/HrOrderPage.tsx:84"
         ],
-        "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the screens (W1) and the walk"
+        "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk"
       }
     ],
     "inputs": [
@@ -389,7 +391,7 @@
           "lib/letflow/modules/hr/orders.ex:217",
           "lib/letflow/modules/hr/router.ex:315"
         ],
-        "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the screens (W1) and the walk"
+        "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk"
       }
     ],
     "inputs": [
@@ -448,9 +450,9 @@
           "lib/letflow/modules/hr/orders.ex:360",
           "lib/letflow/modules/hr/orders.ex:351",
           "web/src/modules/hr/hrRoutes.tsx:66",
-          "web/src/modules/hr/HrOrdersPage.tsx:52",
-          "lib/letflow/modules/hr/order_print.ex:129",
-          "web/src/modules/hr/HrOrdersPage.tsx:152",
+          "web/src/modules/hr/HrOrdersPage.tsx:60",
+          "lib/letflow/modules/hr/order_print.ex:137",
+          "web/src/modules/hr/HrOrdersPage.tsx:163",
           "priv/print_forms/hr_order_register.json:9"
         ],
         "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number)"
@@ -864,7 +866,7 @@
     "id": "BP-HR-35",
     "area": "hr",
     "title": "Print the hiring documents, filled or empty",
-    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print today -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). PLANNED: the labour contract and the personal sheet (B7). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). BUILT (B7, T-4438): the two forms of the card that the order and the application do not carry -- the labour contract (hr_contract) and the personal sheet (hr_pers_sheet) -- print through the two card print routes, with their ru/kk wording and their KZ default layouts. PLANNED: the print buttons of the screens (B10). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user in the hr_officers list)",
@@ -895,21 +897,25 @@
           "GET /api/v1/modules/hr/employees/:id/print",
           "GET /api/v1/modules/hr/employees/print-empty",
           "POST /api/v1/modules/hr/orders/:id/print",
-          "GET /api/v1/modules/hr/orders/print-empty",
-          "planned (the contract and the personal sheet, B7)"
+          "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/order_print.ex:83",
-          "lib/letflow/modules/hr/order_print.ex:338",
-          "lib/letflow/modules/hr/card_print.ex:79",
+          "lib/letflow/modules/hr/order_print.ex:91",
+          "lib/letflow/modules/hr/order_print.ex:346",
+          "lib/letflow/modules/hr/card_print.ex:117",
           "lib/letflow/modules/hr/router.ex:214",
           "lib/letflow/modules/hr/router.ex:448",
           "lib/letflow/words.ex:128",
           "priv/print_forms/hr_order_hire.json:1",
           "priv/print_forms/hr_app_hire.json:1",
-          "priv/print_forms/hr_tax_ded.json:1"
+          "priv/print_forms/hr_tax_ded.json:1",
+          "lib/letflow/modules/hr/order_print.ex:83",
+          "lib/letflow/modules/hr/card_print.ex:79",
+          "lib/letflow/modules/hr/card_print.ex:185",
+          "priv/print_forms/hr_contract.json:1",
+          "priv/print_forms/hr_pers_sheet.json:1"
         ],
-        "result": "partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7"
+        "result": "built (B6, B7): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are planned (B10)"
       }
     ],
     "inputs": [
@@ -926,6 +932,70 @@
     "uat": "browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
     "status": "partial"
+  },
+  {
+    "id": "BP-HR-51",
+    "area": "hr",
+    "title": "Grant a leave: application and leave order",
+    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. PLANNED: balance movements (H5-3), print (H5-4), screens (H5-6). Until H5-4 a leave order has no print form, so it is not listed or readable among the director's orders for signature (BP-HR-72).",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user in the hr_officers list)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed, the user is in the Chief HR Officer list, the employee is working"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user in the hr_officers list)",
+        "forms": [
+          "leave application form (planned, H5-6)",
+          "leave order form (planned, H5-6)"
+        ],
+        "functions": [
+          "create, change, approve, delete a draft of, or mark not needed an application (built)",
+          "order kind leave: count stored at approval (built)"
+        ],
+        "route": [
+          "POST /api/v1/modules/hr/leave-applications",
+          "GET /api/v1/modules/hr/leave-applications/:id",
+          "PATCH /api/v1/modules/hr/leave-applications/:id",
+          "POST /api/v1/modules/hr/leave-applications/:id/approve",
+          "DELETE /api/v1/modules/hr/leave-applications/:id",
+          "POST /api/v1/modules/hr/orders",
+          "POST /api/v1/modules/hr/orders/:id/approve"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/hr/leave.ex:49",
+          "lib/letflow/modules/hr/leave.ex:125",
+          "lib/letflow/modules/hr/leave.ex:143"
+        ],
+        "result": "built (API only): a numbered K order that carries its counted days"
+      }
+    ],
+    "inputs": [
+      "leave type, date from, date to, the month of the leave pay"
+    ],
+    "outputs": [
+      "the approved application",
+      "the numbered K order with counted days, excluded holidays and the holidays setting"
+    ],
+    "refusals": [
+      "R1 employee not working",
+      "R2 'to' before 'from', or 'from' before the assignment start",
+      "R3 zero counted days",
+      "R4 overlap with the same employee's approved leave",
+      "R5 no working calendar for a year of the leave (at approval)",
+      "R6 order without a done application",
+      "a caller without HrAccess is refused; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outline: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked until built.",
+    "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276",
+    "status": "partial",
+    "executed_by": "direct"
   },
   {
     "id": "BP-HR-71",
@@ -966,10 +1036,10 @@
           "web/src/modules/hr/HrEmployeeCardPage.tsx:445",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:193",
           "web/src/modules/hr/hrEmployees.api.ts:219",
-          "web/src/modules/hr/HrOrderPage.tsx:123",
-          "web/src/modules/hr/HrOrdersPage.tsx:58",
+          "web/src/modules/hr/HrOrderPage.tsx:130",
+          "web/src/modules/hr/HrOrdersPage.tsx:66",
           "lib/letflow/modules/hr/router.ex:301",
-          "web/src/modules/hr/HrOrdersPage.tsx:61"
+          "web/src/modules/hr/HrOrdersPage.tsx:69"
         ],
         "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line"
       }
@@ -1093,69 +1163,5 @@
     "uat": "browser outline: test/uat/browser/BP-HR-73-my-open-processes-ui.json (written by task H7-4); two officers to show mine only. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
     "status": "planned"
-  },
-  {
-    "id": "BP-HR-51",
-    "area": "hr",
-    "title": "Grant a leave: application and leave order",
-    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. PLANNED: balance movements (H5-3), print (H5-4), screens (H5-6). Until H5-4 a leave order has no print form, so it is not listed or readable among the director's orders for signature (BP-HR-72).",
-    "actors": [
-      {
-        "role": "Chief HR Officer (a user in the hr_officers list)",
-        "permission": "HrAccess"
-      }
-    ],
-    "preconditions": [
-      "the hr module is installed, the user is in the Chief HR Officer list, the employee is working"
-    ],
-    "tasks": [
-      {
-        "actor": "Chief HR Officer (a user in the hr_officers list)",
-        "forms": [
-          "leave application form (planned, H5-6)",
-          "leave order form (planned, H5-6)"
-        ],
-        "functions": [
-          "create, change, approve, delete a draft of, or mark not needed an application (built)",
-          "order kind leave: count stored at approval (built)"
-        ],
-        "route": [
-          "POST /api/v1/modules/hr/leave-applications",
-          "GET /api/v1/modules/hr/leave-applications/:id",
-          "PATCH /api/v1/modules/hr/leave-applications/:id",
-          "POST /api/v1/modules/hr/leave-applications/:id/approve",
-          "DELETE /api/v1/modules/hr/leave-applications/:id",
-          "POST /api/v1/modules/hr/orders",
-          "POST /api/v1/modules/hr/orders/:id/approve"
-        ],
-        "code_refs": [
-          "lib/letflow/modules/hr/leave.ex:49",
-          "lib/letflow/modules/hr/leave.ex:125",
-          "lib/letflow/modules/hr/leave.ex:143"
-        ],
-        "result": "built (API only): a numbered K order that carries its counted days"
-      }
-    ],
-    "inputs": [
-      "leave type, date from, date to, the month of the leave pay"
-    ],
-    "outputs": [
-      "the approved application",
-      "the numbered K order with counted days, excluded holidays and the holidays setting"
-    ],
-    "refusals": [
-      "R1 employee not working",
-      "R2 'to' before 'from', or 'from' before the assignment start",
-      "R3 zero counted days",
-      "R4 overlap with the same employee's approved leave",
-      "R5 no working calendar for a year of the leave (at approval)",
-      "R6 order without a done application",
-      "a caller without HrAccess is refused; nothing changes"
-    ],
-    "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked until built.",
-    "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276",
-    "status": "partial",
-    "executed_by": "direct"
   }
 ]
