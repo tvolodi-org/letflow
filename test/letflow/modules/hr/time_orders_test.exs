@@ -21,7 +21,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -58,7 +58,12 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
     unit = OrgFixture.unit_id!(a.schema_name, "U-A")
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+    # T-4555 (owner D-276 point 1): the HR access is a ROLE permission now (the Chief HR Officer
+    # list is gone with the trunk commit 23df6cfa1). The officer's role TASK_WORKER carries the
+    # `:HrAccess` permission the tenant administrator granted to it.
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
 
     {:ok,
      a: a, b: b, o: officer.id, one: card!(a, unit, "Employeea"), two: card!(a, unit, "Employeeb")}
@@ -111,7 +116,8 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
     |> assign(:auth_context, %{
       user_id: ctx.o,
       tenant_id: ctx.a.tenant_id,
-      roles: ["TENANT_ADMIN"]
+      # The role that carries the `:HrAccess` permission (T-4555, owner D-276 point 1).
+      roles: ["TASK_WORKER"]
     })
     |> assign(:scoped_opts, prefix: ctx.a.schema_name)
     |> assign(:trace_id, "t4591-trace")
