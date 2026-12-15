@@ -247,3 +247,10 @@ scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
    made reusable for HR documents of other kinds).
 2. The `hr` area is not in the map's `AREAS` table; H1 adds it. Until then the rows of section 8 live on this page.
 3. The browser scenarios need a Chief HR Officer login on sss-co in the actor roster: a precondition for the H1 environment task.
+4. **The "wished start" of section 7 has no place on the server yet** (found while building B8). The evidence of the `application`
+   step is the candidate card and the body of the completion carries nothing but `employee_id`
+   (`lib/letflow/modules/hr/hiring_process.ex:189`), and the card carries no date of its own but the birth date and the
+   date of the identity document (`lib/letflow/modules/hr/cards.ex:77`). The kind `hr_hiring_application` carries `wished_start_date`
+   (`priv/modules/hr/pack.json`), but no route writes it: B1 built the kind, not the route. The form of step 1 therefore
+   collects the candidate's names, gender, personnel number, unit and position; the "wished start" rides with the route
+   that writes the application document, which is a backend task of its own.
