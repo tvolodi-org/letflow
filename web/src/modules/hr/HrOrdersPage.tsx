@@ -151,16 +151,21 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
         title={t('hr.orders.title')}
         lede={t('hr.orders.lede')}
         actions={
-          <>
-            <Button
-              variant="secondary"
-              onClick={printRegister}
-              disabled={register.busyKey !== null}
-              data-testid="hr-orders-print-register"
-            >
-              {t('hr.orders.printRegister')}
-            </Button>
-            {!forbidden && (
+          // A refused register shows no action (the rule 3 of the design system, the owner checklist 13:
+          // no dead button): the officer without the HR permission cannot read the orders, so the print
+          // of the register, the empty forms and the new order are not offered next to the refusal of
+          // the server — they would only fail on it. The same shape as the hirings screen
+          // (HrHiringsPage, the build row B8 of T-4439).
+          forbidden ? undefined : (
+            <>
+              <Button
+                variant="secondary"
+                onClick={printRegister}
+                disabled={register.busyKey !== null}
+                data-testid="hr-orders-print-register"
+              >
+                {t('hr.orders.printRegister')}
+              </Button>
               <HrPrintMenu
                 label={t('hr.print.empty')}
                 testId="hr-orders-print-empty"
@@ -175,11 +180,11 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                   )
                 }}
               />
-            )}
-            <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
-              {t('hr.orders.new')}
-            </Button>
-          </>
+              <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
+                {t('hr.orders.new')}
+              </Button>
+            </>
+          )
         }
       />
       {register.error !== null && <Banner tone="danger">{t(register.error)}</Banner>}

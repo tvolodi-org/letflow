@@ -198,6 +198,23 @@ describe('W1 the order register', () => {
     fireEvent.click(screen.getByTestId('hr-orders-new'))
     expect(await screen.findByLabelText('Basis')).toBeInTheDocument()
   })
+
+  it('offers no action of the header when the server refuses the list', async () => {
+    // The rule 3 of the design system (a no-permission state hides the action) and the owner checklist 13
+    // (no dead button): the officer without the HR permission cannot read the orders, so the print of the
+    // register, the empty forms and the new order are not offered next to the refusal of the server —
+    // they would only fail on it. The same shape as the hirings screen (HrHiringsPage).
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) throw problem(403, 'forbidden')
+      return {}
+    })
+    renderPage('/admin/hr/orders')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-orders-print-register')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-print-empty')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-new')).toBeNull()
+    expect(screen.queryByTestId('page-header-actions')).toBeNull()
+  })
 })
 
 describe('W1 the order screen', () => {
