@@ -56,6 +56,21 @@ const CONTRACT_HIRING = {
   next_step: 'contract',
   employee_id: 'c-1',
 }
+/** A closed hiring: every step is done, so no step is open and the panel names no step. */
+const CLOSED_HIRING = {
+  ...OPEN_HIRING,
+  id: 'h-3',
+  state: 'closed',
+  steps: [
+    { step: 'application', state: 'done', reason: null },
+    { step: 'contract', state: 'done', reason: null },
+    { step: 'hiring_order', state: 'done', reason: null },
+    { step: 'deductions', state: 'done', reason: null },
+    { step: 'personal_sheet', state: 'done', reason: null },
+  ],
+  next_step: null,
+  employee_id: 'c-1',
+}
 const UNIT = { record_id: 'u-1', field_values: { code: 'HR', name: 'Human resources', active: true } }
 const POSITION = { record_id: 'p-1', field_values: { code: 'HR-SPEC', name: 'HR specialist', org_unit_id: 'u-1', active: true } }
 /** A second invented hiring: the list of the company carries more than one hiring. */
@@ -174,6 +189,38 @@ describe('B8 the hirings list', () => {
     expect(screen.queryByTestId('hr-hirings-new')).toBeNull()
     expect(screen.queryByTestId('page-header-actions')).toBeNull()
   })
+
+  it('narrows the list to the state the filter names', async () => {
+    // The owner order of 15 Dec 2026: the list of the hirings carries an open/closed filter.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING, CLOSED_HIRING], truncated: false }
+      return {}
+    })
+    renderPage('/admin/hr/hirings')
+    await screen.findByText('2026-12-15')
+    expect(screen.getByTestId('hr-hiring-state-h-1')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-hiring-state-h-3')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('State'), { target: { value: 'closed' } })
+
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-state-h-1')).not.toBeInTheDocument())
+    expect(screen.getByTestId('hr-hiring-state-h-3')).toBeInTheDocument()
+  })
+
+  it('sorts the hirings by the date they started', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING, SECOND_HIRING], truncated: false }
+      return {}
+    })
+    renderPage('/admin/hr/hirings')
+    await screen.findByText('2026-12-14')
+    const rows = () => screen.getAllByTestId('datatable-row').map(r => r.textContent)
+    expect(rows()[0]).toContain('2026-12-15')
+
+    fireEvent.click(screen.getByTestId('datatable-header-started_at'))
+
+    await waitFor(() => expect(rows()[0]).toContain('2026-12-14'))
+  })
 })
 
 describe('B8 the hiring process', () => {
@@ -275,6 +322,33 @@ describe('B8 the hiring process', () => {
         'The hiring order cannot be marked not needed: a hiring without it is not a hiring.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('offers a retry when the hiring could not be loaded', async () => {
+    // The rule 3 of the design system: a load error is a banner AND a retry. The list of the same screen
+    // has one (HrHiringsPage.tsx); the panel of the hiring had none.
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) return { items: [OPEN_HIRING], truncated: false }
+      if (path.startsWith(`${LIST}/`)) throw problem(500, 'server_error')
+      return {}
+    })
+    renderPage('/admin/hr/hirings/h-1')
+    expect(await screen.findByText('The hirings could not be loaded.')).toBeInTheDocument()
+
+    // The retry reads the hiring again.
+    const before = clientMock.get.mock.calls.length
+    fireEvent.click(screen.getByText('Try again'))
+    await waitFor(() => expect(clientMock.get.mock.calls.length).toBeGreaterThan(before))
+  })
+
+  it('names no step above the title of a closed hiring', async () => {
+    // A hiring with no open step carries no caption: the list shows the dash for it in the column of the
+    // step, so the panel named a step that was not current.
+    fakeServer([CLOSED_HIRING], CLOSED_HIRING)
+    renderPage('/admin/hr/hirings/h-3')
+    await screen.findByTestId('hr-hiring-step-application')
+    const header = screen.getByTestId('detail-header')
+    expect(header.querySelector('.lf-detail-head__path')).toBeNull()
   })
 })
 

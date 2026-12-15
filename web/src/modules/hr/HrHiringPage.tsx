@@ -346,7 +346,9 @@ export default function HrHiringPage({
     <>
       <DetailHeader
         title={t('hr.hiring.title')}
-        path={loaded ? t(`hr.hiring.step.${loaded.next_step ?? 'application'}`) : undefined}
+        // The caption of the header names the step that is open. A hiring with no open step (it is closed)
+        // carries no caption: the list shows the dash for it in the column of the step.
+        path={loaded?.next_step ? t(`hr.hiring.step.${loaded.next_step}`) : undefined}
         status={
           loaded ? (
             <StatusPill tone={TONES[loaded.state] ?? 'neutral'} data-testid="hr-hiring-state">
@@ -356,7 +358,18 @@ export default function HrHiringPage({
         }
       />
       <QueryStateBoundary state={rendererState} onRetry={() => void hiring.refetch()}>
-        {hiring.isError && <Banner tone="danger">{t('hr.hirings.loadError')}</Banner>}
+        {hiring.isError && (
+          <Banner
+            tone="danger"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void hiring.refetch()}>
+                {t('hr.hirings.retry')}
+              </Button>
+            }
+          >
+            {t('hr.hirings.loadError')}
+          </Banner>
+        )}
         {complete.isError && <Banner tone="danger">{t(refusalId(complete.error))}</Banner>}
 
         {loaded && (

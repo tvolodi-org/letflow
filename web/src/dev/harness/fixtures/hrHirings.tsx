@@ -94,6 +94,11 @@ const failingListRoute = (status: number): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/modules/hr/hirings' && method === 'GET',
   reply: () => ({ status, body: { title: 'Fixture refusal', status, detail: 'employees_invalid' } }),
 })
+/** The hiring that the server never answers: the panel shows the banner of the load error with its retry. */
+const failingHiringRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/hirings/') && method === 'GET',
+  reply: () => ({ status: 500, body: { title: 'Fixture refusal', status: 500, detail: 'employees_invalid' } }),
+}
 /** The org units and positions of the company: the application form offers them. */
 const entitiesRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
@@ -196,6 +201,13 @@ export const hrHiringsScreens: HarnessScreen[] = [
     name: 'hr-hirings-loading',
     routes: [pendingListRoute, hiringRoute, entitiesRoute, candidateRoute],
     render: () => page(<HrHiringsPage />),
+  },
+  {
+    // The list loads and the ONE hiring does not: the panel shows the banner of the load error with its
+    // retry (the rule 3 of the design system: a load error is a banner and a retry).
+    name: 'hr-hiring-error',
+    routes: [listRoute(HIRINGS), failingHiringRoute, entitiesRoute, candidateRoute],
+    render: () => page(<HrHiringsPage hiringId="h-1" />),
   },
   {
     name: 'hr-hirings-error',

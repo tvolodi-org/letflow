@@ -22,6 +22,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { hrApi, type HrHiring } from './hr.api'
@@ -59,6 +60,11 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
   /** True while the form of the panel holds an unsaved change: the Escape key belongs to the form then, not
    *  to the pane (a close would drop what the officer wrote). */
   const [formDirty, setFormDirty] = useState(false)
+  /** The state the list is narrowed to: the open hirings, the closed ones or every hiring (the owner order
+   *  of 15 Dec 2026: the list of hirings carries an open/closed filter). The rows the server sent are
+   *  narrowed here: the route takes no filter (`GET /api/v1/modules/hr/hirings`, the list of the module), so
+   *  the filter is a narrowing of the rows on the screen, and the notice of a truncated list stays under it. */
+  const [stateFilter, setStateFilter] = useState('')
 
   // The route names the hiring that is open.
   useEffect(() => {
@@ -73,6 +79,8 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
   })
 
   const hirings: HrHiring[] = list.data?.items ?? []
+  /** The rows the list shows: the ones of the state the filter names (every hiring when it names none). */
+  const shown: HrHiring[] = stateFilter === '' ? hirings : hirings.filter(h => h.state === stateFilter)
   const status = (list.error as { status?: number } | null | undefined)?.status
   const forbidden = list.isError && (status === 401 || status === 403)
 
@@ -132,6 +140,27 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
           // An unsaved form owns the Escape key: the pane stays open while the officer writes, so nothing he
           // typed is dropped by a key he pressed to leave a field.
           escapeCloses={!formDirty}
+          tools={
+            // The state the list is narrowed to (the owner order of 15 Dec 2026: the list of the hirings
+            // carries an open/closed filter). The route takes no filter, so the narrowing happens here, on
+            // the rows the server sent; the notice of a truncated list stays under the table.
+            <div className="lf-toolbar">
+              <Select
+                name="hr-hirings-filter-state"
+                label={t('hr.hirings.filter.state')}
+                value={stateFilter}
+                onChange={setStateFilter}
+                width="s"
+                options={[
+                  { value: '', label: t('hr.hirings.filter.all') },
+                  { value: 'open', label: t('hr.hirings.state.open') },
+                  { value: 'closed', label: t('hr.hirings.state.closed') },
+                  { value: 'cancelled', label: t('hr.hirings.state.cancelled') },
+                  { value: 'error', label: t('hr.hirings.state.error') },
+                ]}
+              />
+            </div>
+          }
           list={
             <QueryStateBoundary state={list.isLoading ? 'loading' : 'success'} onRetry={() => void list.refetch()}>
               {list.isError ? (
@@ -147,16 +176,24 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
                 </Banner>
               ) : (
                 <DataTable
-                  data={hirings}
+                  data={shown}
                   getRowId={(row) => row.id}
                   onRowClick={(row) => open(row.id)}
-                  emptyMessage={t('hr.hirings.empty.title')}
-                  emptyText={t('hr.hirings.empty.text')}
+                  emptyMessage={t(stateFilter === '' ? 'hr.hirings.empty.title' : 'hr.hirings.empty.filtered')}
+                  emptyText={stateFilter === '' ? t('hr.hirings.empty.text') : undefined}
                   columns={[
                     {
                       key: 'started_at',
                       label: t('hr.hirings.column.started'),
                       mono: true,
+                      // The rows keep the order the server sent (the newest first); the header of the column
+                      // reverses it in the browser, the way the tables of the other screens do.
+                      sortable: true,
+                      sortValue: (row) => row.started_at,
+                      sortAriaLabel: ({ direction }) =>
+                        direction === 'none'
+                          ? undefined
+                          : `${t('hr.hirings.column.started')}: ${t(direction === 'asc' ? 'hr.hirings.sort.asc' : 'hr.hirings.sort.desc')}`,
                       render: (row) => row.started_at.slice(0, 10),
                     },
                     {
