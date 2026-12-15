@@ -68,6 +68,12 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_bonus.name': ['Order on the bonus of employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
   'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
   'officialForms.form.hr_order_cancel.name': ['Order on the cancellation of an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
+  'officialForms.form.hr_order_weekend_work.code': ['HR-DAYOFF', 'HR-DAYOFF', 'HR-DAYOFF'],
+  'officialForms.form.hr_order_weekend_work.name': ['Order on work on a day off or holiday', 'Приказ о работе в выходной или праздничный день', 'Демалыс немесе мереке күні жұмысқа тарту туралы бұйрық'],
+  'officialForms.form.hr_order_overtime.code': ['HR-OVERTIME', 'HR-OVERTIME', 'HR-OVERTIME'],
+  'officialForms.form.hr_order_overtime.name': ['Order on overtime work', 'Приказ о сверхурочной работе', 'Үстеме жұмысқа тарту туралы бұйрық'],
+  'officialForms.form.hr_order_business_trip.code': ['HR-TRIP', 'HR-TRIP', 'HR-TRIP'],
+  'officialForms.form.hr_order_business_trip.name': ['Order on a business trip', 'Приказ о командировке', 'Іссапарға жіберу туралы бұйрық'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],

@@ -15,7 +15,8 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.OrderPrint
 
-  @forms ["hr_order_bonus", "hr_order_cancel"]
+  @forms ~w(hr_order_bonus hr_order_cancel hr_order_weekend_work hr_order_overtime
+           hr_order_business_trip)
 
   defp labels({:ok, layout}) do
     for b <- layout["blocks"],
@@ -34,8 +35,10 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     xml
   end
 
-  test "K-1: the registry holds bonus, cancellation and (H3 B2) hiring" do
-    assert OrderKinds.kinds() == ["bonus", "cancellation", "hiring"]
+  test "K-1: the registry holds bonus, cancellation, hiring (H3 B2) and the time kinds (T-4591)" do
+    assert OrderKinds.kinds() ==
+             ["bonus", "business_trip", "cancellation", "hiring", "overtime", "weekend_work"]
+
     assert OrderKinds.known?("bonus")
     assert OrderKinds.series("hiring") == {:ok, "ls"}
     assert {:ok, %{employees: {1, 1}}} = OrderKinds.fetch("hiring")
@@ -113,6 +116,21 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     assert OrderKinds.print_form("cancellation") == {:ok, "hr_order_cancel"}
     assert OrderKinds.print_form("hiring") == {:error, :unknown_order_kind}
     assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
+  end
+
+  test "P-8: the three time kinds name their print form and are numbered in К and П (T-4591)" do
+    for {kind, series, max} <- [
+          {"weekend_work", "k", 200},
+          {"overtime", "k", 1},
+          {"business_trip", "p", 1}
+        ] do
+      assert OrderKinds.series(kind) == {:ok, series}
+      assert {:ok, %{employees: {1, ^max}}} = OrderKinds.fetch(kind)
+      assert OrderKinds.print_form(kind) == {:ok, "hr_order_" <> kind}
+      assert OrderPrint.empty_data(kind) == {:ok, "hr_order_" <> kind, %{}}
+      assert OrderKinds.post(kind, %{}, %{}) == :ok
+      assert OrderKinds.reverse(kind, %{}, %{}) == :ok
+    end
   end
 
   test "P-6: the empty form carries no value at all" do

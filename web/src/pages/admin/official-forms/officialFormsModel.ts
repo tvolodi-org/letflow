@@ -27,6 +27,9 @@ export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'z7', module: 'stock' },
   { id: 'hr_order_bonus', module: 'hr' },
   { id: 'hr_order_cancel', module: 'hr' },
+  { id: 'hr_order_weekend_work', module: 'hr' },
+  { id: 'hr_order_overtime', module: 'hr' },
+  { id: 'hr_order_business_trip', module: 'hr' },
 ]
 
 /** `FormTemplate.refusal_codes/0`; test M3 pins the list to the Elixir source. */

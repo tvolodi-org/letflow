@@ -55,11 +55,19 @@ describe('M1 registry vs priv/print_forms', () => {
 })
 
 describe('M1b the HR order forms (T-4544)', () => {
-  it('lists the two HR order forms as the forms of the HR module', () => {
+  it('lists the five HR order forms as the forms of the HR module', () => {
     expect(OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr').map((f) => f.id)).toEqual([
       'hr_order_bonus',
       'hr_order_cancel',
+      'hr_order_weekend_work',
+      'hr_order_overtime',
+      'hr_order_business_trip',
     ])
+    for (const id of ['hr_order_weekend_work', 'hr_order_overtime', 'hr_order_business_trip']) {
+      for (const lang of ['en', 'ru', 'kk'] as const) {
+        expect(officialFormsMessages[lang][`officialForms.form.${id}.name`]).toBeTruthy()
+      }
+    }
   })
 
   it('names the bonus form and the cancellation form in every language', () => {
