@@ -117,7 +117,9 @@ defmodule Letflow.Modules.Hr.Orders do
            {:ok, _} <-
              set_state(prefix, Map.merge(order, %{"state" => "executed"}), approved, actor),
            {:ok, order} <- get(prefix, id),
-           :ok <- OrderKinds.post(order["kind"], order, %{prefix: prefix, actor_id: actor}) do
+           :ok <- OrderKinds.post(order["kind"], order, %{prefix: prefix, actor_id: actor}),
+           # a kind's posting may store values on the order (leave, D3)
+           {:ok, order} <- get(prefix, id) do
         {:ok, type} = OrderKinds.register_type(order["series"])
         Map.put(order, "number", NumberSequences.number_for(type, reg_id, prefix))
       else
@@ -334,7 +336,8 @@ defmodule Letflow.Modules.Hr.Orders do
     String.trim("#{c["surname"]} #{initials}")
   end
 
-  defp set_state(prefix, order, changes, actor) do
+  @doc false
+  def set_state(prefix, order, changes, actor) do
     fv = order |> Map.drop(["record_id", "entity_type"]) |> Map.merge(changes)
     do_write(:update, prefix, order["record_id"], fv, actor, Ecto.UUID.generate())
   end
@@ -462,6 +465,7 @@ defmodule Letflow.Modules.Hr.Orders do
 
   # The hiring kind copies position, unit, start date, salary and probation from its contract.
   defp expand(prefix, %{"kind" => "hiring"} = fv), do: Hr.Hiring.expand(prefix, fv)
+  defp expand(prefix, %{"kind" => "leave"} = fv), do: Hr.Leave.expand(prefix, fv)
   defp expand(_prefix, fv), do: {:ok, fv}
 
   # The stored body of a hiring draft is already expanded; an edit starts from `contract_id` only
@@ -562,7 +566,8 @@ defmodule Letflow.Modules.Hr.Orders do
 
   defp card_ok?(prefix, kind, id) when is_binary(id) and byte_size(id) <= 36 do
     case ReadApi.lookup(prefix, id, [@card]) do
-      {:ok, %{"status" => s}} -> if kind == "hiring", do: s == "candidate", else: s != "candidate"
+      # leave: `Leave` refuses a status other than `working` with its own reason (R1)
+      {:ok, %{"status" => s}} -> kind == "leave" or s == "candidate" == (kind == "hiring")
       _ -> false
     end
   end
@@ -593,6 +598,9 @@ defmodule Letflow.Modules.Hr.Orders do
        do: :ok
 
   defp check_body("hiring", _body, _ids), do: {:error, {:field_invalid, "body"}}
+
+  # Kind `leave`: `Leave.expand/2` checks the content.
+  defp check_body("leave", body, _ids) when is_map(body), do: :ok
 
   defp check_body("cancellation", body, _ids) when is_map(body),
     do: if(text_ok?(Map.get(body, "reason")), do: :ok, else: {:error, {:field_invalid, "body"}})

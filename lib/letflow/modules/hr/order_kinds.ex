@@ -5,7 +5,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   A kind says which series its approved orders are numbered in (`:ls` = Л/С, `:k` = К, `:p` = П) and
   how many employees an order of the kind may name. Later slices add their kind here (hiring and
-  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card);
+  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card); H5-2 (T-4457)
+  adds `leave` (К, one working card; its print template is H5-4).
   T-4591 adds `weekend_work`, `overtime` (series К) and `business_trip` (series П), plain documents
   whose approval posts nothing until T-4447 (`Letflow.Modules.Hr.TimeOrders`).
 
@@ -26,6 +27,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
     "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
     "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"},
     "hiring" => %{series: "ls", employees: {1, 1}, form: "hr_order_hire"},
+    "leave" => %{series: "k", employees: {1, 1}},
     "weekend_work" => %{series: "k", employees: {1, 200}, form: "hr_order_weekend_work"},
     "overtime" => %{series: "k", employees: {1, 1}, form: "hr_order_overtime"},
     "business_trip" => %{series: "p", employees: {1, 1}, form: "hr_order_business_trip"}
@@ -56,6 +58,10 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   @spec fetch(term()) :: {:ok, map()} | :error
   def fetch(kind) when is_binary(kind), do: Map.fetch(@kinds, kind)
   def fetch(_), do: :error
+
+  @doc "The kinds that have a print form, sorted."
+  @spec printable_kinds() :: [String.t()]
+  def printable_kinds, do: Enum.filter(kinds(), &Map.has_key?(@kinds[&1], :form))
 
   @doc """
   The print form of a kind (the KZ default template of its order, design 4.3: a kind names its
@@ -96,6 +102,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   def post("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.post(order, ctx)
 
+  def post("leave", order, ctx), do: Letflow.Modules.Hr.Leave.post(order, ctx)
+
   def post("cancellation", order, ctx),
     do: Letflow.Modules.Hr.Orders.apply_cancellation(order, ctx)
 
@@ -112,6 +120,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def reverse("bonus", _order, _ctx), do: :ok
 
   def reverse("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.reverse(order, ctx)
+  # A cancelled leave order stops counting in the balance (it is derived from the live orders).
+  def reverse("leave", _order, _ctx), do: :ok
   def reverse(kind, _order, _ctx) when kind in @time_kinds, do: :ok
   def reverse(_kind, _order, _ctx), do: {:error, :order_not_cancellable}
 end
