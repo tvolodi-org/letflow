@@ -26,6 +26,14 @@ defmodule Letflow.Modules.Hr.Router do
   |---|---|
   | `PUT /employees/:id/deductions` (body: the nine ticks and the date of the statement) | 200 the card; 404 for any id that is not a card of this tenant |
 
+  T-4437 (H3 B6) adds the print of the two card documents of the hiring (the application and the
+  tax-deduction statement), filled and empty:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /employees/:id/print` (query `form`, `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form; 404 for any id that is not a card of this tenant; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
+  | `GET /employees/print-empty` (query `form`, `format`, `lang`) | 200 the empty form of the card document; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
+
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
   | Route | Ok |
@@ -53,9 +61,11 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /orders/print-empty?kind=` (query `format`, `lang`) | 200 the empty form of the kind; 422 `unknown_order_kind`, `invalid_format`, `invalid_lang` |
 
   The print of the filled order and the empty form use the KZ default templates of the kinds
-  (`hr_order_bonus`, `hr_order_cancel`); a `.docx` of a tenant that has an own active copy of the
-  template is filled from that copy (0089 S3), and a template that no longer passes the check is
-  refused (422 `form_template_outdated`), never replaced by the standard form.
+  (`hr_order_bonus`, `hr_order_cancel`, `hr_order_hire`); a `.docx` of a tenant that has an own
+  active copy of the template is filled from that copy (0089 S3), and a template that no longer
+  passes the check is refused (422 `form_template_outdated`), never replaced by the standard form.
+  The two card documents of the hiring have their own templates (`hr_app_hire`, `hr_tax_ded`) and
+  their own two print routes above.
 
   T-4592 adds the print of the REGISTER of one series, all `:HrAccess`:
 
@@ -104,9 +114,11 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.CardPrint
   alias Letflow.Modules.Hr.HiringProcess
   alias Letflow.Modules.RouterKit
   alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.SignatureOrders
@@ -163,10 +175,40 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_get "/employees/print-empty", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CardPrint.empty_data(query["form"]),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, form <> "_empty")
+    else
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
   authz_get "/employees/:id", :HrAccess do
     case Cards.read(prefix(conn), conn.params["id"]) do
       {:ok, card} -> Response.ok(conn, card)
       {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-4437 (H3 B6): the print of a card document -- the hiring application and the tax-deduction
+  # statement. `form` names the KZ default layout, `format` is `pdf` (the default) or `docx`,
+  # `lang` is `ru` (the default) or `kk`. The state of the card is not touched. An id that is not
+  # a card of this tenant is the same 404 as an unknown one (INV-5).
+  authz_get "/employees/:id/print", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CardPrint.data(query["form"], prefix(conn), id, lang),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, form)
+    else
+      {:error, reason} -> print_error(conn, reason)
     end
   end
 
@@ -398,7 +440,7 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, order} <- Orders.get(prefix(conn), id),
          :ok <- Orders.printable(order),
-         {:ok, form, data} <- OrderPrint.data(prefix(conn), order),
+         {:ok, form, data} <- OrderPrint.data(prefix(conn), order, lang),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
          {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
       send_form(conn, bin, format, file_stem(data))
@@ -424,9 +466,14 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   authz_get "/orders-for-signature/:id", :HrOrdersSignRead, scope: :tenant_wide do
-    case SignatureOrders.get(prefix(conn), id) do
-      {:ok, order} -> Response.ok(conn, order)
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, order} <- SignatureOrders.get(prefix(conn), id, lang) do
+      Response.ok(conn, order)
+    else
       {:error, :not_found} -> Response.not_found(conn)
+      {:error, {:invalid, reason}} -> Response.unprocessable(conn, reason)
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -438,7 +485,7 @@ defmodule Letflow.Modules.Hr.Router do
 
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
-         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id),
+         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id, lang),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
          :ok <-
            SignatureOrders.log_print(
@@ -610,9 +657,11 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_lang(lang) when lang in ["ru", "kk"], do: {:ok, lang}
   defp print_lang(_), do: {:error, {:invalid, "invalid_lang"}}
 
-  # The series of the printed register: one of the three series of the module. The register is one
-  # series, so the series is required; a bad one is refused like a bad filter of the list.
-  defp print_series(series) when series in ["ls", "k", "p"], do: {:ok, series}
+  # The series of the printed register: one of the series of the module. The register is one
+  # series, so the series is required; a bad one is refused like a bad filter of the list. The
+  # list of the series is the module's own (`OrderKinds.series/0`), so a series added there is
+  # printable without a change here.
+  defp print_series(series) when series in OrderKinds.series(), do: {:ok, series}
   defp print_series(_series), do: {:error, {:field_invalid, "series"}}
 
   # The filters of the printed register: the series of the tab, and the state and the year of the
@@ -655,8 +704,15 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp print_error(conn, {:invalid, reason}), do: Response.unprocessable(conn, reason)
 
+  defp print_error(conn, :invalid_form), do: Response.unprocessable(conn, "invalid_form")
+
   defp print_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")
+
+  # A series the module does not know: the register of it cannot be built. The list of the screen
+  # refuses it first, so this clause is the backstop of the print (INV-8: a typed answer, never a
+  # crash).
+  defp print_error(conn, :unknown_series), do: Response.unprocessable(conn, "field_invalid")
 
   defp print_error(conn, :unsupported_glyph),
     do: Response.unprocessable(conn, "print_unsupported_character")
