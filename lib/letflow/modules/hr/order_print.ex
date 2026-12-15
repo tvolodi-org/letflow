@@ -27,6 +27,14 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   the legal entity of the unit of the order's employees; the signer's name and title are the Company
   signer valid on the order date (`Letflow.Modules.Hr.Signers.signer_on/3`). No masking, encryption,
   reveal action or read log (D-277, postponed). Invented data only (D-261).
+
+  T-4459 (HR slice H5, build task H5-4; design `docs/bp/hr/h5-vacation.md` section 1 and 8) adds
+  the layout of the LEAVE order (`priv/print_forms/hr_order_leave.json`, the К series, one
+  employee) and its data: the place of the order, the employee with the position and the unit, the
+  type of the leave, the span and the counted days (stored at the approval), the typed pay month
+  and the acquaintance word in the gender of the card. The legal basis of the order is the wording
+  of the template (the design's D10: it is template text and stays UNVERIFIED), so the tenant's
+  own copy carries it.
   """
 
   alias Letflow.Modules.Hr.OrderKinds
@@ -37,7 +45,17 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   alias Letflow.Words
 
   import Letflow.Modules.Hr.PrintValues,
-    only: [date_words: 1, full_name: 1, name_of: 3, text: 1, word_of: 2]
+    only: [
+      date_words: 1,
+      days_text: 1,
+      full_name: 1,
+      name_of: 3,
+      position_of: 2,
+      text: 1,
+      type_name: 2,
+      unit_of: 2,
+      word_of: 2
+    ]
 
   @card "hr_employee_card"
   @employee "org_employee"
@@ -77,24 +95,28 @@ defmodule Letflow.Modules.Hr.OrderPrint do
          company_data = company(prefix, order),
          signer_data = signer(prefix, order, company_data),
          cited_data = cited(prefix, order),
-         hiring_data = hiring(prefix, order, lang) do
+         hiring_data = hiring(prefix, order, lang),
+         leave_data = leave(prefix, order, lang) do
       {:ok, form,
        Map.merge(
-         %{
-           "org_name" => text(company_data["name"]),
-           "org_bin" => text(company_data["bin"]),
-           "number" => number,
-           "order_date" => date(order["order_date"]),
-           "basis" => text(order["basis"]),
-           "reason" => text(reason_of(order)),
-           "employees" => Orders.short_names(prefix, List.wrap(order["employees"])),
-           "cancels_number" => cited_data.number,
-           "cancels_date" => cited_data.date,
-           "lines" => lines(prefix, order),
-           "signer" => text(signer_data["name"]),
-           "signer_position" => text(signer_data["title"])
-         },
-         hiring_data
+         Map.merge(
+           %{
+             "org_name" => text(company_data["name"]),
+             "org_bin" => text(company_data["bin"]),
+             "number" => number,
+             "order_date" => date(order["order_date"]),
+             "basis" => text(order["basis"]),
+             "reason" => text(reason_of(order)),
+             "employees" => Orders.short_names(prefix, List.wrap(order["employees"])),
+             "cancels_number" => cited_data.number,
+             "cancels_date" => cited_data.date,
+             "lines" => lines(prefix, order),
+             "signer" => text(signer_data["name"]),
+             "signer_position" => text(signer_data["title"])
+           },
+           hiring_data
+         ),
+         leave_data
        )}
     end
   end
@@ -214,6 +236,48 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   end
 
   defp hiring(_prefix, _order, _lang), do: %{}
+
+  # --- the leave order (T-4459, H5-4) ---------------------------------------------------------
+
+  # The values the leave layout names and the other layouts do not: the place of the order, the
+  # employee with the position and the unit, the type of the leave, the span and the counted days
+  # (stored at the approval, D3), the typed pay month and the acquaintance word in the gender of
+  # the card (A-30). The basis of the order is its own basis (the application the order is based
+  # on, the order form prefills it), like the basis of every other order. A draft that was not
+  # approved yet has no counted day and prints blank there; nothing is invented.
+  defp leave(prefix, %{"kind" => "leave"} = order, lang) do
+    body = Map.get(order, "body") || %{}
+    card = card_of(prefix, order)
+
+    %{
+      "place" => text(order["place"]),
+      "employee" => full_name(card),
+      "position" => position_of(prefix, card),
+      "unit" => unit_of(prefix, card),
+      "leave_type" => type_name(body["leave_type"], lang),
+      "date_from" => date_words(body["date_from"]),
+      "date_to" => date_words(body["date_to"]),
+      "days" => days_text(body["counted_days"]),
+      "pay_month" => text(body["pay_month"]),
+      "acquaintance" => leave_acquaintance(card, lang)
+    }
+  end
+
+  defp leave(_prefix, _order, _lang), do: %{}
+
+  # The acquaintance word in the gender of the card, in the wording of the leave template.
+  defp leave_acquaintance(card, lang) do
+    with {:ok, word} <-
+           Words.gender_form(
+             card["gender"],
+             word_of("hr_order_leave.acquaintance_male", lang),
+             word_of("hr_order_leave.acquaintance_female", lang)
+           ) do
+      word
+    else
+      _ -> ""
+    end
+  end
 
   defp card_of(prefix, order) do
     with [id | _] <- List.wrap(order["employees"]),

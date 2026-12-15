@@ -77,6 +77,13 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_hire.name': ['Order on employment', 'Приказ о приеме на работу', 'Жұмысқа қабылдау туралы бұйрық'],
   'officialForms.form.hr_tax_ded.code': ['HR-TAX-DED', 'HR-TAX-DED', 'HR-TAX-DED'],
   'officialForms.form.hr_tax_ded.name': ['Application for tax deductions', 'Заявление о налоговых вычетах', 'Салық шегерімі туралы өтініш'],
+  // The two leave forms (T-4459): the leave application and the leave order. Their kk wording of
+  // the FORMS is a machine draft (`priv/print_forms/messages.json`), so the screen shows the same
+  // short code in every language and the name of the printed title.
+  'officialForms.form.hr_app_leave.code': ['HR-APP-LEAVE', 'HR-APP-LEAVE', 'HR-APP-LEAVE'],
+  'officialForms.form.hr_app_leave.name': ['Application for leave', 'Заявление о предоставлении отпуска', 'Отпуска беруге қатынасты туралы өтініш'],
+  'officialForms.form.hr_order_leave.code': ['HR-ORDER-LEAVE', 'HR-ORDER-LEAVE', 'HR-ORDER-LEAVE'],
+  'officialForms.form.hr_order_leave.name': ['Order on leave', 'Приказ о предоставлении отпуска', 'Отпуска беру туралы бұйрық'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],

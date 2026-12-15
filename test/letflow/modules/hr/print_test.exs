@@ -88,9 +88,11 @@ defmodule Letflow.Modules.Hr.PrintTest do
     assert docx_text(docx) =~ "Машиналық аударма"
   end
 
-  test "P-7: the card prints are the two forms of the card documents" do
-    assert CardPrint.forms() == ["hr_app_hire", "hr_tax_ded"]
+  test "P-7: the card prints are the forms of the card documents" do
+    # T-4459 (H5-4) adds the leave application as the third card document.
+    assert CardPrint.forms() == ["hr_app_hire", "hr_app_leave", "hr_tax_ded"]
     assert CardPrint.empty_data("hr_app_hire") == {:ok, "hr_app_hire", %{}}
+    assert CardPrint.empty_data("hr_app_leave") == {:ok, "hr_app_leave", %{}}
     assert CardPrint.empty_data("hr_order_hire") == {:error, :invalid_form}
 
     # the empty statement carries no data of a card, but the nine boxes of the deduction lines

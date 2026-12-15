@@ -6,15 +6,17 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   A kind says which series its approved orders are numbered in (`:ls` = Л/С, `:k` = К, `:p` = П) and
   how many employees an order of the kind may name. Later slices add their kind here (hiring and
   dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card); H5-2 (T-4457)
-  adds `leave` (К, one working card; its print template is H5-4).
+  adds `leave` (К, one working card) and H5-4 (T-4459) gives it its print template
+  `hr_order_leave`.
 
   `cancellation` has no fixed series: it is numbered in the series of the order it cancels
   (design decision 2), so `series/2` takes that order's series for it.
 
   A kind also names the print form of its order (design 4.3): `bonus` prints the form
-  `hr_order_bonus` and `cancellation` the form `hr_order_cancel` (T-4428, build task B5; the
+  `hr_order_bonus`, `cancellation` the form `hr_order_cancel` (T-4428, build task B5; the
   layouts are `priv/print_forms/hr_order_bonus.json` and `hr_order_cancel.json`, the wording is
-  `priv/print_forms/messages.json`).
+  `priv/print_forms/messages.json`), `hiring` the form `hr_order_hire` (T-4437, H3 B6) and `leave`
+  the form `hr_order_leave` (T-4459, H5-4).
   """
 
   @series ~w(ls k p)
@@ -23,7 +25,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
     "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
     "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"},
     "hiring" => %{series: "ls", employees: {1, 1}, form: "hr_order_hire"},
-    "leave" => %{series: "k", employees: {1, 1}}
+    "leave" => %{series: "k", employees: {1, 1}, form: "hr_order_leave"}
   }
 
   @doc "The three series keys."
