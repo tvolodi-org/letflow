@@ -661,7 +661,12 @@ defmodule Letflow.Modules.Hr.Router do
   # series, so the series is required; a bad one is refused like a bad filter of the list. The
   # list of the series is the module's own (`OrderKinds.series/0`), so a series added there is
   # printable without a change here.
-  defp print_series(series) when series in OrderKinds.series(), do: {:ok, series}
+  defp print_series(series) when is_binary(series) do
+    if series in OrderKinds.series(),
+      do: {:ok, series},
+      else: {:error, {:field_invalid, "series"}}
+  end
+
   defp print_series(_series), do: {:error, {:field_invalid, "series"}}
 
   # The filters of the printed register: the series of the tab, and the state and the year of the
