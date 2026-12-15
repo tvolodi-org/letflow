@@ -27,6 +27,11 @@ defmodule Letflow.Test.TestParallelEnv do
   # DB connection coordinates (LETFLOW_DB_*), which tests set themselves or which are
   # irrelevant to partition selection.
   #
+  # T-4518: CI_JOB_DEADLINE_S is the CI job's absolute deadline (ci_job_deadline.py
+  # stops the shard command at it). The script reads it to bound the crash retry by
+  # the time left in the job, so an ambient value changes what a run of the script
+  # does -- and a test that drives the script must not inherit the CI job's deadline.
+  #
   # TEST_TAIL_OUTPUT_TIMEOUT_S is the one knob here that the SCRIPT does not read: it is
   # read by `mix letflow.check.test` (the isolated tails runner, T-2692), which runs in
   # this same BEAM. It is listed here so a test that drives that task scrubs an ambient
@@ -54,6 +59,9 @@ defmodule Letflow.Test.TestParallelEnv do
     TEST_PARALLEL_PLAN
     TEST_PARALLEL_RETRY_FAILED
     TEST_PARALLEL_FLAKE_LEDGER
+    TEST_PARALLEL_RETRY_CRASHED
+    TEST_PARALLEL_CRASH_RETRY_LOG
+    CI_JOB_DEADLINE_S
     TEST_TAIL_OUTPUT_TIMEOUT_S
     TEST_POOL_SIZE
     TEST_MIN_POOL_SIZE
