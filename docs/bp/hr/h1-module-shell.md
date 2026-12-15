@@ -58,7 +58,7 @@ none of them sets a field of H1 on its own: the fields come from the owner's doc
 | no deletion of a card (В9: no erase function) | nothing |
 
 **Deviation flagged (D-253):** the platform has no per-USER permission grant; its grant overlay is per ROLE
-(`lib/letflow/api/tenant_grants.ex:3`, `Authorization.grantable/0` at `lib/letflow/api/authorization.ex:2154`, which lists
+(`lib/letflow/api/tenant_grants.ex:3`, `Authorization.grantable/0` at `lib/letflow/api/authorization.ex:2241`, which lists
 `TENANT_ADMIN: [:HrAccess]`). A role-wide grant gives HR to EVERY tenant administrator and cannot give it to the Chief Accountant
 who is not an administrator, so it cannot carry the owner's answer "he may grant it to himself or to others" (D-276 option A).
 H1 therefore adds a **per-user list of Chief HR Officers** in the module's own tenant row (section 3.2). Reason: a missing
