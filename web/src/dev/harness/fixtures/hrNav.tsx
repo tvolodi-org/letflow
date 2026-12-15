@@ -1,7 +1,7 @@
 /** Harness screens of the HR menu entry (T-4555, owner D-276 point 1): the side menu of the REAL AppShell with the
  *  HR module installed -- once for a caller who holds the HR permission (the entry shows) and once for a caller who
  *  does not (the entry is absent). Invented data only; the screen names a permission, never a role. */
-import { lazy, Suspense, type ReactElement } from 'react'
+import { lazy, Suspense, useEffect, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -45,6 +45,21 @@ const routes: FixtureRoute[] = [
   { match: (path) => path === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: { items: [] } }) },
 ]
 
+/** Under 900 px the shell collapses the side nav into a drawer that only the menu button of the top bar opens.
+ *  The headless shot tool cannot click, so the fixture opens the drawer the way the user does: one click on
+ *  that button, a moment after the shell has mounted (the shell closes the drawer on every navigation, its own
+ *  mount effect included). At a wide width there is no drawer and the fixture does nothing. */
+function OpenNarrowDrawer() {
+  useEffect(() => {
+    if (!window.matchMedia?.('(max-width: 900px)').matches) return
+    const id = window.setTimeout(() => {
+      document.querySelector<HTMLButtonElement>('[data-testid="topbar-menu"]')?.click()
+    }, 50)
+    return () => window.clearTimeout(id)
+  }, [])
+  return null
+}
+
 function page(access: AccessState): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
@@ -54,7 +69,7 @@ function page(access: AccessState): ReactElement {
             <Suspense fallback={null}>
               <Routes>
                 <Route element={<AppShell />}>
-                  <Route path="*" element={<div />} />
+                  <Route path="*" element={<><OpenNarrowDrawer /><div /></>} />
                 </Route>
               </Routes>
             </Suspense>
