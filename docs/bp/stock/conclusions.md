@@ -17,12 +17,34 @@ product trunk at commit `f8f306406` (15 Dec 2026). No flag and no new permission
 
 | Source | What it says | Used here |
 |---|---|---|
-| EEC Collegium Decision No. 45 of 16 May 2012 (unified form of the conclusion, a permit document), methodical instructions as amended by Decision No. 15 of 7 Feb 2023; text read at alta.ru/tamdoc/12kr0045 on 15 Dec 2026 | item 2: a conclusion is issued for goods under **one** ТН ВЭД code; item 3: an issued conclusion is **not changed**, a new one is issued and the old one cancelled; item 8: it has its own number; item 11: kind of movement (import, export, temporary import, temporary export, transit); item 23: a "valid until" date | one code per conclusion with a list of items; cancel and re-enter instead of edit; number, kind, end date |
-| SAP Global Trade Services, Legal Control, licence master data (SAP Learning, "Defining License Types") | a licence has a validity, optional value and quantity fields, and a status from a fixed list, including "applied for" | validity and state in the register; quantity limits and "applied for" are OPEN points |
+| EEC Collegium Decision No. 45 of 16 May 2012 (unified form of the conclusion, a permit document), methodical instructions as amended by Decision No. 15 of 7 Feb 2023; text read at alta.ru/tamdoc/12kr0045 on 15 Dec 2026 | item 2: a conclusion is issued for goods under **one** ТН ВЭД code; item 3: an issued conclusion is **not changed**; item 4: if its data must change, a new one is issued and the old one cancelled; item 8: it has its own number; item 11: kind of movement (import, export, temporary import, temporary export, transit); item 23: a "valid until" date | one code per conclusion with a list of items; cancel and re-enter instead of edit; number, kind, end date |
+| SAP Global Trade Services, Legal Control, licence master data (SAP Learning, "Defining License Types", <https://learning.sap.com/courses/configuring-the-essential-functions-of-sap-global-trade-services/defining-license-types_eda6f6a6-6926-4c61-80a1-489957f2712f>, read 15 Dec 2026) | a licence has a validity, optional value and quantity fields, and a status from a fixed list, including "applied for" | validity and state in the register; quantity limits and "applied for" are OPEN points |
 
 **UNVERIFIED:** that Decision 45 is the form the customer means. It covers non-tariff measures in trade with third
 countries, and Russia is inside the EAEU. The customer's document may be an export-control or another national permit
 (open point O-2). Nothing below depends on the answer except optional fields.
+
+### 2.1 CORE and TENANT CUSTOMIZATION (D-251, D-252)
+
+| CORE (as in the books) | TENANT CUSTOMIZATION | Upgrade-safe |
+|---|---|---|
+| the conclusion record: number, date, kind, one ТН ВЭД code, validity from and to, the items | own extra fields: **not in this delivery** (see below) | not applicable |
+| a registered conclusion is not changed; it is cancelled with a reason and entered again | nothing | not applicable |
+| a warning before the end date | how many days before (`stock.conclusion_warning_days`, section 6) | yes: a company setting, no upgrade writes it |
+| the warning reaches named users of the company | who they are (`stock.conclusion_warning_user_ids`); none = no mail | yes: a company setting |
+| the warning mail | its subject and body per language, on the existing screen `admin/notification-templates`, within the listed placeholders | yes: stored per company |
+| print of one record and of the register | a company `.docx` copy of either form per language, with versions and rollback, on `admin/official-forms` (the PDF keeps the shipped layout) | yes, with one condition: if a later release makes the copy fail the template check, the `.docx` print is refused (`form_template_outdated`, never a silent switch to the shipped form) until the company uploads a corrected copy |
+| the register on one screen: filter, search, sort, history | nothing | not applicable |
+
+**Deviations flagged to the owner (D-252):**
+- **Own fields.** A company cannot add a field to the record in this delivery. The platform stores tenant `x_` additions to
+  module record types (`lib/letflow/entities/type_extensions.ex`), but that module says it does not change how a record is
+  validated or stored, and the slices below do not show such fields. Options: (a) add the field to the module as optional,
+  once the customer's sample (O-2) shows it (recommended); (b) support `x_` fields on this record when the platform's
+  record handling does; (c) keep it in the note.
+- **Kinds.** The customer asks for import and export only. EEC item 11 also names temporary import, temporary export and
+  transit. More kinds would be a module change, not a company setting; add them only if the sample needs them.
+- **One warning.** A second warning, or a different N per conclusion, is not a company setting either (O-6).
 
 ## 3. Rule of thumb (D-223), registers (D-225)
 
@@ -178,7 +200,7 @@ Each is one task of at most 15 files and about 500 lines. A slice that does not 
 | S5 | web: conclusion panel, forms and actions | M, about 10 files | S4 |
 | S6 | stock: print of one conclusion (official form, ru and kk) | M, about 12 files | S3 |
 | S7 | stock: print of the conclusion register | M, about 10 files | S6 |
-| S8 | tenant settings: conclusion warning days and recipients (API and company settings card) | M, about 12 files | none |
+| S8 | tenant settings: conclusion warning days and recipients (API and company settings card) | M, about 13 files | S3 |
 | S9 | stock: conclusion expiry warning job and mail template | M, about 8 files | S2, S8 |
 | S10 | UAT scenarios and help topic for conclusions | S | S5, S7, S9 |
 
@@ -192,7 +214,8 @@ Task texts:
   `POST /conclusions/:id/register`, `POST /conclusions/:id/cancel`, `DELETE /conclusions/:id` with the rules, refusals,
   permissions and audit lines of section 4; route-policy and route-inventory rows; tests per refusal and cross-tenant.
 - **S3.** `GET /conclusions` (filters kind, state, validity, item; search; sort; paging with total) and
-  `GET /conclusions/:id` with items and history; validity computed with the days value (default 30 until S8). Tests for
+  `GET /conclusions/:id` with items and history; validity computed with a days value N that is one function of this module
+  (fixed at 30 here; S8 makes it read the company setting). Tests for
   the validity borders (today equals start, end, end minus N).
 - **S4.** Stock route and menu item `admin/stock/conclusions[/:id]`, `ListDetail` list with filters, search, sort, count,
   empty state, pills; read view in the panel; en, ru, kk; harness screen, shots at 1440 and 390; navigation pins.
@@ -202,8 +225,11 @@ Task texts:
   official-forms screen list), route `GET /conclusions/:id/print` (`StockRead`), Print button.
 - **S7.** Print form `stock_conclusion_register`: the filtered list ordered by item, kind, end date; route
   `GET /conclusions/print` with the list's filters; Print register button; a stated row limit with a refusal, never a cut.
+  The same registrations as S6 (country pack list, field catalog, official-forms list), so a company copy is possible.
 - **S8.** The two tenant setting keys of section 6 with validation, `GET`/`PATCH` answer, exclusion of the user ids from
-  the configuration bundle, and the "Conclusion warnings" card on the company settings page.
+  the configuration bundle, and the "Conclusion warnings" card on the company settings page. The read API of S3 takes N
+  from `stock.conclusion_warning_days` (absent = 30), so the "ending" pill and filter agree with the mail; test: with the
+  setting at 60, a conclusion that ends in 45 days reads and filters as "ending".
 - **S9.** `Letflow.Modules.Stock.ConclusionReminders` sweep, its poller step (through `Letflow.Modules.Catalog`), the
   template `stock_conclusion_expiry` in en, ru, kk; tests with a fake clock: window borders, one mail per recipient, no
   second mail, changed end date, cancelled, empty recipients, no stock install, cross-tenant.

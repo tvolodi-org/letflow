@@ -4400,7 +4400,7 @@
   "id": "BP-STOCK-57",
   "area": "stock",
   "title": "Keep the register of import and export conclusions",
-  "description": "A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record, validity, items, cancel and re-enter. TENANT CUSTOMIZATION: print template wording. Design: docs/bp/stock/conclusions.md. TODAY: not built; the item card has no customs code field.",
+  "description": "A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register and its print. TENANT CUSTOMIZATION (upgrade-safe): a company .docx copy of the two print forms (refused when a later release makes it outdated); own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: not built; the item card has no customs code field.",
   "actors": [
    {
     "role": "STOREKEEPER",
@@ -4494,7 +4494,7 @@
   "id": "BP-STOCK-58",
   "area": "stock",
   "title": "Warn before an import or export conclusion ends",
-  "description": "A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when unset). The recipients are users of the company chosen in the company settings; with none chosen nothing is sent. A script, not a process (D-223). It reuses the delivery log and the template registry of the asset expiry reminder. Design: docs/bp/stock/conclusions.md section 6. TODAY: not built.",
+  "description": "A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when unset). The recipients are users of the company chosen in the company settings; with none chosen nothing is sent. A script, not a process (D-223). It reuses the delivery log and the template registry of the asset expiry reminder. CORE: a warning before the end to named users. TENANT CUSTOMIZATION (upgrade-safe, stored per company): the days, the recipients, the mail wording. Design: docs/bp/stock/conclusions.md section 6. TODAY: not built.",
   "actors": [
    {
     "role": "STOREKEEPER",
