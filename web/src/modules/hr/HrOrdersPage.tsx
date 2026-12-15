@@ -17,7 +17,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
@@ -58,6 +58,12 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const keys = useTenantScopedQueryKeys()
   const navigate = useNavigate()
+  /** The address of a new draft carries the kind and the employee of the card that opened it (HR slice H7,
+   *  build row H7-3): "New document" of the employee card opens the draft form with that employee already
+   *  in the first line. The register's own "New order" button carries neither. */
+  const [params] = useSearchParams()
+  const draftKind = params.get('kind') ?? undefined
+  const draftEmployee = params.get('employee') ?? undefined
   const [series, setSeries] = useState('k')
   const [state, setState] = useState('')
   const [year, setYear] = useState('')
@@ -108,7 +114,11 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
     navigate('/admin/hr/orders/new')
   }
 
-  const detail = creating ? <HrOrderPage /> : picked != null ? <HrOrderPage orderId={picked} /> : null
+  const detail = creating ? (
+    <HrOrderPage kind={draftKind} prefillEmployee={draftEmployee} />
+  ) : picked != null ? (
+    <HrOrderPage orderId={picked} />
+  ) : null
 
   return (
     <>
