@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 18 process(es): 9 partial, 9 planned. Executed by: 17 direct, 1 definition.
+The area `hr` has 18 process(es): 1 implemented, 10 partial, 7 planned. Executed by: 17 direct, 1 definition.
 
 ## The processes of the area
 
@@ -25,8 +25,8 @@ The area `hr` has 18 process(es): 9 partial, 9 planned. Executed by: 17 direct, 
 | BP-HR-32 | Conclude a labour contract with probation | The Chief HR Officer fills the contract form, approves it and prints it (H3). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 | BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user in the hr_officers list) | partial | direct | no | no | see report |
 | BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
-| BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user in the hr_officers list), TENANT_ADMIN | planned | direct | no | no | see report |
-| BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
+| BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user in the hr_officers list), TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user in the hr_officers list) | implemented | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
 
@@ -434,7 +434,7 @@ The Chief HR Officer reads the contract and assignment registers filtered by dat
 
 ## BP-HR-35 -- Print the hiring documents, filled or empty
 
-The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print today -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). PLANNED: the labour contract and the personal sheet (B7). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -443,8 +443,8 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `print buttons of the five forms`, call `planned`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
-   Result: planned: the docx of each form
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `print buttons of the five forms`, call `GET /api/v1/modules/hr/employees/:id/print`, `GET /api/v1/modules/hr/employees/print-empty`, `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, `planned (the contract and the personal sheet, B7)`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
+   Result: partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7
 
 **Refusals.**
 
@@ -456,13 +456,13 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
 - security: no
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card
 
-On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab and the New document menu are planned (H7-3). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which opens H2's draft form with the first line prefilled; save, approve and print follow BP-HR-25 (H7). The list and the unlinked-kinds setting are built (task H7-1, T-4442); the card tab, the New document menu and the prefill of the first line are built (task H7-3, web/src/modules/hr/HrEmployeeCardPage.tsx, web/src/modules/hr/HrOrderPage.tsx). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -470,12 +470,13 @@ On the employee card tab Documents the Chief HR Officer sees the orders that nam
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `employee card (H1), tab Documents`, `New document menu`, `H2 draft form hr/orders/new?kind=bonus`, call `GET /api/v1/modules/hr/employees/:id/documents`, function `list of the employee as the order's employee or as a line`, `the unlinked kinds of the module setting`
-   Result: planned: the order is a row of the Documents tab of every employee it lists
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `employee card (H1), tab Documents`, `New document menu`, `H2 draft form hr/orders/new?kind=bonus`, call `GET /api/v1/modules/hr/employees/:id/documents`, function `list of the employee as the order's employee or as a line`, `the unlinked kinds of the module setting`, `the tab Documents of the employee card and the New document menu (task H7-3, built: the list holds the kind, the number, the date and the state of every document, and the menu offers the kinds the company offers)`, `the prefill of the first line of the draft form of H2 from the card (task H7-3, built)`
+   Result: built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line
 
 **Refusals.**
 
-- a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- a caller without HrAccess gets 403 for any id (the same refusal for a real and an unknown id, INV-5); nothing changes
+- another tenant's card id answers 404 (INV-10)
 
 **Runner scenario.**
 
@@ -483,8 +484,8 @@ On the employee card tab Documents the Chief HR Officer sees the orders that nam
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-71-card-documents-ui.json (written by task H7-3); tenant administrator without the HR grant as refusal. Not walked until built.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser scenario: test/uat/browser/BP-HR-71-card-documents-ui.json (written by task H7-3): the Chief HR Officer opens the card of the first employee, the tab Documents shows the order of the run (the order of the API steps names the three employees of the run, so it is a row of the tab of every one of them), New document opens the draft form with that employee already in the first line (the run fills the basis, the reason and the amount and NOT the employee, so the saved and the approved order prove the prefill), the tenant administrator without the HR grant gets the refusal of the request edge and the card shows nothing of it. Data invented only (no real person, D-261). Not walked yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 ## BP-HR-72 -- The director reads and prints the HR orders waiting for signature
@@ -548,4 +549,4 @@ This area has no orphan file (`docs/bp/orphans-hr.md` does not exist).
 ## Gaps of the area
 
 - 18 process(es) have no runner scenario: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-71, BP-HR-72, BP-HR-73
-- 18 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-71, BP-HR-72, BP-HR-73
+- 17 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-72, BP-HR-73
