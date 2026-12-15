@@ -7,6 +7,10 @@ defmodule Letflow.Modules.Hr.PrintTest do
   status `machine_draft` and the kk output carries the draft notice of the catalog. The wording of
   the nine deduction lines is not in this repository (the card type says so), so the default
   template names the lines by their number.
+
+  The tax-deduction statement carries the lines of the attached documents (the employee writes the
+  documents on them), and the signature line of the application carries the name of the applicant
+  alone: the applicant does not hold the wished position yet.
   """
   use ExUnit.Case, async: true
 
@@ -98,5 +102,23 @@ defmodule Letflow.Modules.Hr.PrintTest do
     for n <- 1..9 do
       assert data["tax_deduction_" <> Integer.to_string(n)] == "☐"
     end
+  end
+
+  test "P-8: the tax-deduction statement carries the lines of the attached documents" do
+    {:ok, docx} = FormPrint.build("hr_tax_ded", %{}, "ru", :docx)
+    xml = docx_text(docx)
+
+    # the heading of the section and the ruled lines the employee writes the documents on
+    # (design section 6, "attached documents lines")
+    assert xml =~ "Прилагаемые документы"
+    assert length(Regex.scan(~r/_{20,}/, xml)) == 2
+  end
+
+  test "P-9: the signature line of the application carries the name of the applicant alone" do
+    {:ok, layout} = FormPrint.layout("hr_app_hire")
+    [signature] = Enum.filter(layout["blocks"], &(&1["type"] == "signature_table"))
+
+    # the applicant does not hold the wished position yet: no position stands under the line
+    assert signature["parts"] == ["name"]
   end
 end

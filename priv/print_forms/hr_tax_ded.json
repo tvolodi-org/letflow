@@ -23,6 +23,8 @@
     {"type": "field", "key": "tax_deduction_8", "label": "hr_tax_ded.line8"},
     {"type": "field", "key": "tax_deduction_9", "label": "hr_tax_ded.line9"},
     {"type": "text", "label": "hr_tax_ded.attached"},
+    {"type": "text", "label": "hr_tax_ded.attached_line"},
+    {"type": "text", "label": "hr_tax_ded.attached_line"},
     {"type": "text", "label": "hr_tax_ded.confirm1"},
     {"type": "text", "label": "hr_tax_ded.confirm2"},
     {"type": "signature_table", "key": "employee", "label": "hr_tax_ded.signed_by", "parts": ["name"]}

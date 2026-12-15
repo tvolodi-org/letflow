@@ -15,6 +15,6 @@
     {"type": "field", "key": "unit", "label": "hr_app_hire.unit"},
     {"type": "field", "key": "start_date", "label": "hr_app_hire.start_date"},
     {"type": "field", "key": "application_date", "label": "hr_app_hire.date"},
-    {"type": "signature_table", "key": "applicant", "label": "hr_app_hire.signature", "parts": ["name", "position"]}
+    {"type": "signature_table", "key": "applicant", "label": "hr_app_hire.signature", "parts": ["name"]}
   ]
 }

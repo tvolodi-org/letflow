@@ -11,8 +11,10 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   The FILLED print of the application carries the company, its director, the employee of the card,
   the position and the unit the application wishes and its dates in Russian words ("02 февраля
-  2026 года", design section 6). The FILLED print of the statement carries the company and its
-  BIN, the employee and the IIN, the date of the statement in Russian words and the nine
+  2026 года", design section 6). The signature line of the applicant carries the name alone: the
+  applicant does not hold the wished position yet, so no position stands under the line. The
+  FILLED print of the statement carries the company and its BIN, the employee and the IIN, the date
+  of the statement in Russian words and the nine
   deduction ticks of the card (a ticked line prints a ticked box, an unticked one an empty box);
   the statement is the EMPLOYEE's own document (annex 1 of the order of the Ministry of Finance:
   "a statement of an individual on tax deductions"), so the employee signs it and the company is
@@ -101,8 +103,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "unit" => name_of(prefix, application["wished_unit_id"], @unit),
       "start_date" => date_words(application["wished_start_date"]),
       "application_date" => date_words(application["application_date"]),
-      "applicant" => full_name(card),
-      "applicant_position" => name_of(prefix, application["wished_position_id"], @position)
+      # The signature line of the applicant carries the name alone: the applicant does not hold
+      # the wished position yet, so the position is not written under the line.
+      "applicant" => full_name(card)
     }
   end
 

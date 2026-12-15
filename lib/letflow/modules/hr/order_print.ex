@@ -19,7 +19,9 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   unit of the order's body, the date of the order, the start date and the probation dates in
   Russian words, the salary in figures and in Russian words (`Letflow.Words`, the B4 function), and
   the acquaintance word in the gender of the employee card (A-30). The wording of the word is the
-  template's text (the message catalog), so the tenant's own copy carries it.
+  template's text (the message catalog), so the tenant's own copy carries it. The words of the
+  salary state the SAME amount as the figures above them: the whole tenge in words and the tiyn
+  (a hundredth of a tenge) in digits -- a fraction is never rounded away.
 
   Nothing is invented: a value the platform does not hold prints blank. The company name and BIN are
   the legal entity of the unit of the order's employees; the signer's name and title are the Company
@@ -222,30 +224,66 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     end
   end
 
-  # The salary in figures: the stored decimal as a plain text.
+  # The salary in figures: the stored amount as a plain text. The store keeps the amount as it
+  # was written (a JSON number, a decimal or a text amount), so every form of it is printed.
   defp salary_text(%Decimal{} = value), do: Decimal.to_string(value, :normal)
   defp salary_text(value) when is_binary(value), do: value
   defp salary_text(value) when is_integer(value), do: Integer.to_string(value)
+
+  defp salary_text(value) when is_float(value),
+    do: Decimal.to_string(Decimal.from_float(value), :normal)
+
   defp salary_text(_value), do: ""
 
-  # The salary in Russian words. A salary is stored with two decimals, and the words of a
-  # fraction of a tenge are refused (`Letflow.Words.amount_in_words/1`), so the words carry the
-  # whole tenge of the amount (rounded); the exact amount is on the line above.
+  # The salary in Russian words. The salary is stored with two decimals (a tiyn is a hundredth of
+  # a tenge), so the words state the whole tenge in words and the tiyn in digits: the words and
+  # the figures above them state the SAME amount. A fraction is never rounded away --
+  # `Letflow.Words.amount_in_words/1` refuses a fraction of a tenge, so the tenge is truncated
+  # (never rounded up) and the tiyn that was cut off is printed after it.
   defp amount_words(value) do
     case decimal(value) do
       nil ->
         ""
 
       amount ->
-        case Words.amount_in_words(Decimal.round(amount, 0)) do
-          {:ok, words} -> words
-          {:error, _} -> ""
+        case whole_and_tiyn(amount) do
+          {:ok, whole, tiyn} ->
+            case Words.amount_in_words(whole) do
+              {:ok, words} -> words_with_tiyn(words, tiyn)
+              {:error, _} -> ""
+            end
+
+          :error ->
+            ""
         end
     end
   end
 
+  # The amount as its whole tenge and its tiyn (a hundredth of a tenge). An amount finer than a
+  # tiyn cannot be stated in words, so it is refused and the words stay blank: nothing is
+  # invented and no amount is rounded.
+  defp whole_and_tiyn(amount) do
+    hundredths = Decimal.mult(amount, 100)
+
+    if Decimal.integer?(hundredths) do
+      tiyn = rem(Decimal.to_integer(hundredths), 100)
+      {:ok, div(Decimal.to_integer(hundredths), 100), tiyn}
+    else
+      :error
+    end
+  end
+
+  # The words of the amount: the whole tenge in words and the tiyn in digits. A whole amount has
+  # no tiyn, so it carries the words of the tenge alone.
+  defp words_with_tiyn(words, 0), do: words
+
+  defp words_with_tiyn(words, tiyn) do
+    words <> " тенге " <> String.pad_leading(Integer.to_string(tiyn), 2, "0") <> " тиын"
+  end
+
   defp decimal(%Decimal{} = value), do: value
   defp decimal(value) when is_integer(value), do: Decimal.new(value)
+  defp decimal(value) when is_float(value), do: Decimal.from_float(value)
 
   defp decimal(value) when is_binary(value) do
     case Decimal.parse(value) do

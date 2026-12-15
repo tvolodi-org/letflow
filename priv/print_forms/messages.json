@@ -433,8 +433,8 @@
   "hr_order_hire.position": {"ru": "Должность", "kk": "Лауазымы", "kk_status": "machine_draft"},
   "hr_order_hire.unit": {"ru": "Структурное подразделение", "kk": "Құрылымдық бөлімше", "kk_status": "machine_draft"},
   "hr_order_hire.start_date": {"ru": "Дата начала работы", "kk": "Жұмысқа кіру күні", "kk_status": "machine_draft"},
-  "hr_order_hire.salary": {"ru": "Должностной оклад, тенге", "kk": "Жалақ, теңге", "kk_status": "machine_draft"},
-  "hr_order_hire.salary_words": {"ru": "Должностной оклад прописью, тенге", "kk": "Жалақ жазумен, теңге", "kk_status": "machine_draft"},
+  "hr_order_hire.salary": {"ru": "Должностной оклад, тенге", "kk": "Жалақы, теңге", "kk_status": "machine_draft"},
+  "hr_order_hire.salary_words": {"ru": "Должностной оклад прописью, тенге", "kk": "Жалақы жазумен, теңге", "kk_status": "machine_draft"},
   "hr_order_hire.probation": {"ru": "Испытательный срок", "kk": "Сынақ кезеңі", "kk_status": "machine_draft"},
   "hr_order_hire.legal_basis": {"ru": "Правовое основание", "kk": "Құқықтық негіз", "kk_status": "machine_draft"},
   "hr_order_hire.acquaintance": {"ru": "Ознакомление с приказом", "kk": "Бұйрықпен танысу", "kk_status": "machine_draft"},
@@ -464,7 +464,7 @@
   "hr_tax_ded.to_bin": {"ru": "БИН организации", "kk": "Ұйымның БСН-і", "kk_status": "machine_draft"},
   "hr_tax_ded.from": {"ru": "От кого", "kk": "Кімнен", "kk_status": "machine_draft"},
   "hr_tax_ded.confirm1": {"ru": "Подтверждаю, что указанные вычеты заявлены мной лично, а приложенные документы являются подлинными.", "kk": "Көрсетілген шегерімдерді мен жеке өзім өтініш бергенімді және қосымша құжаттардың шыны екенін растаймын.", "kk_status": "machine_draft"},
-  "hr_tax_ded.confirm2": {"ru": "Согласен(на) на обработку персональных данных в целях предоставления налоговых вычетов.", "kk": "Салық шегерімдерін беру мақсатында дербес деректерді өңдеуге келесемін.", "kk_status": "machine_draft"},
+  "hr_tax_ded.confirm2": {"ru": "Согласен(на) на обработку персональных данных в целях предоставления налоговых вычетов.", "kk": "Салық шегерімдерін беру мақсатында дербес деректерді өңдеуге келісемін.", "kk_status": "machine_draft"},
   "hr_tax_ded.line1": {"ru": "Вычет 1", "kk": "Шегерім 1", "kk_status": "machine_draft"},
   "hr_tax_ded.line2": {"ru": "Вычет 2", "kk": "Шегерім 2", "kk_status": "machine_draft"},
   "hr_tax_ded.line3": {"ru": "Вычет 3", "kk": "Шегерім 3", "kk_status": "machine_draft"},
@@ -475,5 +475,6 @@
   "hr_tax_ded.line8": {"ru": "Вычет 8", "kk": "Шегерім 8", "kk_status": "machine_draft"},
   "hr_tax_ded.line9": {"ru": "Вычет 9", "kk": "Шегерім 9", "kk_status": "machine_draft"},
   "hr_tax_ded.attached": {"ru": "Прилагаемые документы", "kk": "Қосымша құжаттар", "kk_status": "machine_draft"},
+  "hr_tax_ded.attached_line": {"ru": "________________________________________________________________", "kk": "________________________________________________________________", "kk_status": "machine_draft"},
   "hr_tax_ded.signed_by": {"ru": "Подпись работника", "kk": "Жұмысшының қолы", "kk_status": "machine_draft"}
 }

@@ -890,7 +890,17 @@
           "GET /api/v1/modules/hr/orders/print-empty",
           "planned (the contract and the personal sheet, B7)"
         ],
-        "code_refs": [],
+        "code_refs": [
+          "lib/letflow/modules/hr/order_print.ex:72",
+          "lib/letflow/modules/hr/order_print.ex:195",
+          "lib/letflow/modules/hr/card_print.ex:79",
+          "lib/letflow/modules/hr/router.ex:192",
+          "lib/letflow/modules/hr/router.ex:405",
+          "lib/letflow/words.ex:128",
+          "priv/print_forms/hr_order_hire.json:1",
+          "priv/print_forms/hr_app_hire.json:1",
+          "priv/print_forms/hr_tax_ded.json:1"
+        ],
         "result": "partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7"
       }
     ],
@@ -907,7 +917,7 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-71",

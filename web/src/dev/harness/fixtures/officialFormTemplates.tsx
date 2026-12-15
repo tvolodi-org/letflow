@@ -156,6 +156,10 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // T-4437 (the rework): the tax-deduction statement of the list, selected: its name in the
   // catalog of the screen is the name of the employee's own statement.
   mkScreen('official-forms-hr-tax', { props: { initialSelectedKey: 'hr_tax_ded' } }),
+  // T-4437 (the gui review): the hiring application of the list, selected. Its row stands below
+  // the fold of the list (the list is a scroll container), so the detail header is the place
+  // where a shot shows its code and its name.
+  mkScreen('official-forms-hr-app', { props: { initialSelectedKey: 'hr_app_hire' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {

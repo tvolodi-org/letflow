@@ -13,7 +13,9 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
   gender of the card, signed by the employee and not by the Director; F-4 the empty card print
   carries no employee data; F-5 the refusals: an unknown form is 422, an unknown or foreign card is
   the same 404 (INV-5) and a caller without `:HrAccess` is 403; F-6 the director reads the hiring
-  fields of the order that waits for a signature and prints it in the language of the request.
+  fields of the order that waits for a signature and prints it in the language of the request;
+  F-7 the salary in words states the same amount as the salary in figures: a salary with a tiyn
+  is never rounded away (the tenge is truncated and the tiyn is printed after it).
 
   `async: false` (tenant provisioning). Invented people only (D-261).
   """
@@ -216,7 +218,7 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
   end
 
   # An approved contract of the card (step 2) and the hiring order that cites it (step 3).
-  defp approved_hiring!(ctx, card, org) do
+  defp approved_hiring!(ctx, card, org, salary \\ 150_000) do
     contract =
       put!(ctx.a.schema_name, "hr_contract", %{
         "employee_id" => card,
@@ -225,7 +227,7 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
         "start_date" => "2026-03-15",
         "position_id" => org.position["record_id"],
         "unit_id" => org.unit["record_id"],
-        "salary" => 150_000,
+        "salary" => salary,
         "probation_months" => 3,
         "probation_from" => "2026-03-15",
         "probation_to" => "2026-06-15",
@@ -379,6 +381,9 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
     assert data["org_name"] == org.company["name"]
     # the application is the employee's document: the citizen word belongs to the statement
     refute Map.has_key?(data, "citizen")
+    # and the signature line of the applicant carries the name alone: the applicant does not
+    # hold the wished position yet, so no position stands under the line
+    refute Map.has_key?(data, "applicant_position")
   end
 
   test "F-3: the tax-deduction statement is the employee's own statement, with the nine ticks",
@@ -553,5 +558,35 @@ defmodule Letflow.Modules.Hr.PrintFilledTest do
   defp order!(t, id) do
     {:ok, order} = Letflow.Modules.Hr.Orders.get(t.schema_name, id)
     order
+  end
+
+  test "F-7: the salary in words states the same amount as the salary in figures", ctx do
+    %{a: a, o: o} = ctx
+    org = org!(a.schema_name)
+    signer!(ctx, org)
+    card = card!(a.schema_name, org, "male")
+
+    # a salary with a tiyn (a hundredth of a tenge): the store keeps the amount as it was
+    # written, and the salary field of the contract is a decimal (a JSON number).
+    id = approved_hiring!(ctx, card, org, 150_000.5)
+
+    conn = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"format" => "docx"})
+    assert conn.status == 200, conn.resp_body
+
+    {:ok, _form, data} = OrderPrint.data(a.schema_name, order!(a, id))
+
+    # the figures carry the stored amount with its tiyn
+    assert data["salary"] == "150000.5"
+
+    # and the words state the SAME amount: the whole tenge in words and the tiyn in digits.
+    # The tenge is truncated, never rounded up: "сто пятьдесят тысяч один" would be 150001,
+    # a different amount than the one the figures above state.
+    assert data["salary_words"] == "сто пятьдесят тысяч тенге 50 тиын"
+    refute data["salary_words"] =~ "один"
+
+    # the printed form carries both lines
+    text = docx_text(conn.resp_body)
+    assert text =~ "150000.5"
+    assert text =~ "сто пятьдесят тысяч тенге 50 тиын"
   end
 end
