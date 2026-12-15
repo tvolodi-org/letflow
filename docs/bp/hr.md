@@ -217,7 +217,7 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /orders/:id/history (planned)`, `GET /api/v1/modules/hr/orders/print-register`, function `register list`, `history read`
+1. **Chief HR Officer (a user in the hr_officers list)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /orders/:id/history (planned)`, `GET /api/v1/modules/hr/orders/print-register`, function `register list`, `history read`, `the printed register of the series (T-4592, built: the KZ default template, one line per order -- the number, the date, the kind and the employees; no IIN, no document number)`
    Result: built: the list and the printed register of the series (the number, the date, the kind and the employees; no IIN, no document number)
 
 **Refusals.**

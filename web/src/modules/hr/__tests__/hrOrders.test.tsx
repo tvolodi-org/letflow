@@ -169,11 +169,20 @@ describe('W1 the order register', () => {
     fakeServer()
     renderPage('/admin/hr/orders')
     await screen.findByText('HR-2026-03-К')
+    // the filters of the screen are the filters of the printed register: the state and the year
+    // the officer has chosen, and the series of the tab that is open
+    const stateSelect = document.querySelector('select[name="hr-orders-filter-state"]')!
+    const yearSelect = document.querySelector('select[name="hr-orders-filter-year"]')! as HTMLSelectElement
+    const year = Array.from(yearSelect.options)
+      .map((o) => o.value)
+      .filter(Boolean)[0]!
+    fireEvent.change(stateSelect, { target: { value: 'approved' } })
+    fireEvent.change(yearSelect, { target: { value: year } })
     fireEvent.click(screen.getByTestId('hr-orders-print-register'))
     await waitFor(() => expect(clientMock.getBlob).toHaveBeenCalledTimes(1))
     const [path, params] = clientMock.getBlob.mock.calls[0]
     expect(path).toBe(`${LIST}/print-register`)
-    expect(params).toMatchObject({ series: 'k' })
+    expect(params).toMatchObject({ series: 'k', state: 'approved', year, lang: 'ru' })
   })
 
   it('opens the new draft in the detail pane of the register', async () => {

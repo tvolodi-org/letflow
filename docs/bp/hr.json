@@ -430,7 +430,8 @@
         ],
         "functions": [
           "register list",
-          "history read"
+          "history read",
+          "the printed register of the series (T-4592, built: the KZ default template, one line per order -- the number, the date, the kind and the employees; no IIN, no document number)"
         ],
         "route": [
           "GET /api/v1/modules/hr/orders",
