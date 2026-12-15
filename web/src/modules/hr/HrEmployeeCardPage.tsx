@@ -16,20 +16,31 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
+import { useNavigate } from 'react-router-dom'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
+import { NewMenu } from '@/components/ui/NewMenu'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
+import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
-import { hrEmployeesApi, hrFieldRefusalId, hrRefusal, hrRefusalId, type HrCard } from './hrEmployees.api'
+import { HR_ORDER_TONES } from './hr.api'
+import {
+  hrEmployeesApi,
+  hrFieldRefusalId,
+  hrRefusal,
+  hrRefusalId,
+  type HrCard,
+  type HrEmployeeDocument,
+} from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
 
 /** The raw value of a card field: what the change form fills its fields with. */
@@ -65,6 +76,10 @@ function statusTone(status: string | null | undefined): StatusTone {
   return 'neutral'
 }
 
+/** The cap of the server's list of the documents of an employee (`Letflow.Modules.Hr.Orders`, 500 rows);
+ *  the notice says it when more rows exist than the server read. */
+const DOCUMENTS_LIST_CAP = 500
+
 /** The fields of the statement of the tax deductions (H3, build task B5; `Letflow.Modules.Hr.Cards`): the nine
  *  ticks of the Ministry form and the date of the statement. They are not part of the personal sheet of H1
  *  (`HR_CARD_FIELDS`), but the change log of the card carries them (the log compares every field the card
@@ -96,7 +111,7 @@ function HrEmployeeCardInner({
   onDirtyChange,
 }: {
   id: string
-  initialTab?: 'card' | 'history'
+  initialTab?: 'card' | 'history' | 'documents'
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
@@ -106,6 +121,7 @@ function HrEmployeeCardInner({
   const org = useHrOrgOptions()
   const keys = useTenantScopedQueryKeys()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
 
   const [tab, setTab] = useState<string>(initialTab)
   const [editing, setEditing] = useState(false)
@@ -121,6 +137,15 @@ function HrEmployeeCardInner({
     queryKey: keys.hr.employeeHistory(id),
     queryFn: () => hrEmployeesApi.history(id),
     enabled: tab === 'history' && id !== '',
+    retry: false,
+  })
+  /** The documents of the employee (HR slice H7, build row H7-3): the orders that name the employee or
+   *  carry it in a line, and the kinds the company offers under "New document". The list is read when the
+   *  tab is open, so the card itself does not wait for it. */
+  const documents = useQuery({
+    queryKey: keys.hr.employeeDocuments(id),
+    queryFn: () => hrEmployeesApi.documents(id),
+    enabled: tab === 'documents' && id !== '',
     retry: false,
   })
 
@@ -156,7 +181,25 @@ function HrEmployeeCardInner({
     setValues(prev => ({ ...prev, [key]: value }))
   }
 
+  /** The document of a row of the Documents tab opens in the order screen of slice H2 (the route names the
+   *  order, so a link and a reload keep it open). */
+  function openDocument(recordId: string): void {
+    navigate(`/admin/hr/orders/${encodeURIComponent(recordId)}`)
+  }
+
+  /** "New document" opens the draft form of the kind with the card's employee already in the first line
+   *  (the officer adds the other employees and the amounts). The kind is the one the company offers (the
+   *  module setting `unlinked_kinds` of the server), never a constant of the screen. */
+  function startDocument(kind: string): void {
+    navigate(`/admin/hr/orders/new?kind=${encodeURIComponent(kind)}&employee=${encodeURIComponent(id)}`)
+  }
+
   const current = card.data
+
+  /** The kinds the company offers under "New document" (the module setting `unlinked_kinds` of the server,
+   *  HR slice H7 build row H7-1). The menu of the tab is read from the server and not from a constant of
+   *  the screen: a kind moves from "unlinked" to a process by configuration. */
+  const unlinkedKinds: string[] = documents.data?.unlinked_kinds ?? []
 
   /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
    *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
@@ -328,6 +371,7 @@ function HrEmployeeCardInner({
             <Tabs
               items={[
                 { id: 'card', label: t('hr.employees.card.tab') },
+                { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
               ]}
               selected={tab}
@@ -393,6 +437,94 @@ function HrEmployeeCardInner({
                       ))}
                     </dl>
                   )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'documents' && (
+              <section className="lf-card" aria-labelledby="hr-employee-documents-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-documents-title">
+                    {t('hr.employees.documents.title')}
+                  </h3>
+                  {/* The menu of the kinds the company offers ("New document"). A company that offers no
+                      kind has no button: a button that opens nothing is a dead button (the owner
+                      checklist 13). */}
+                  {unlinkedKinds.length > 0 && (
+                    <NewMenu
+                      label={t('hr.employees.documents.new')}
+                      data-testid="hr-employee-documents-new"
+                      items={unlinkedKinds.map(kind => ({
+                        id: kind,
+                        label: text(`hr.orders.kind.${kind}`, kind),
+                        onSelect: () => startDocument(kind),
+                      }))}
+                    />
+                  )}
+                </div>
+                <div className="lf-card__body">
+                  <QueryStateBoundary
+                    state={documents.isLoading ? 'loading' : 'success'}
+                    onRetry={() => void documents.refetch()}
+                  >
+                    {documents.isError && (
+                      <Banner
+                        tone="danger"
+                        action={
+                          <Button variant="secondary" size="sm" onClick={() => void documents.refetch()}>
+                            {t('hr.employees.retry')}
+                          </Button>
+                        }
+                      >
+                        {t('hr.employees.documents.loadError')}
+                      </Banner>
+                    )}
+                    {documents.data && (
+                      <>
+                        <DataTable
+                          data={documents.data.items}
+                          getRowId={(row: HrEmployeeDocument) => row.record_id}
+                          onRowClick={(row: HrEmployeeDocument) => openDocument(row.record_id)}
+                          emptyMessage={t('hr.employees.documents.empty.title')}
+                          emptyText={t('hr.employees.documents.empty.text')}
+                          columns={[
+                            {
+                              key: 'kind',
+                              label: t('hr.orders.column.kind'),
+                              render: (row: HrEmployeeDocument) => text(`hr.orders.kind.${row.kind}`, row.kind),
+                            },
+                            {
+                              key: 'number',
+                              label: t('hr.orders.column.number'),
+                              mono: true,
+                              render: (row: HrEmployeeDocument) => row.number ?? '',
+                            },
+                            {
+                              key: 'order_date',
+                              label: t('hr.orders.column.date'),
+                              mono: true,
+                              render: (row: HrEmployeeDocument) => row.order_date,
+                            },
+                            {
+                              key: 'state',
+                              label: t('hr.orders.column.state'),
+                              render: (row: HrEmployeeDocument) => (
+                                <StatusPill
+                                  tone={HR_ORDER_TONES[row.state] ?? 'neutral'}
+                                  data-testid={`hr-employee-document-state-${row.record_id}`}
+                                >
+                                  {text(`hr.orders.state.${row.state}`, row.state)}
+                                </StatusPill>
+                              ),
+                            },
+                          ]}
+                        />
+                        {documents.data.truncated && (
+                          <TruncatedNotice messageId="hr.employees.documents.truncated" count={DOCUMENTS_LIST_CAP} />
+                        )}
+                      </>
+                    )}
+                  </QueryStateBoundary>
                 </div>
               </section>
             )}
@@ -481,7 +613,11 @@ export default function HrEmployeeCardPage({
   id,
   initialTab,
   onDirtyChange,
-}: { id: string; initialTab?: 'card' | 'history'; onDirtyChange?: (dirty: boolean) => void } = { id: '' }) {
+}: {
+  id: string
+  initialTab?: 'card' | 'history' | 'documents'
+  onDirtyChange?: (dirty: boolean) => void
+} = { id: '' }) {
   return (
     <HrIntlProvider>
       <HrEmployeeCardInner id={id} initialTab={initialTab} onDirtyChange={onDirtyChange} />

@@ -74,7 +74,19 @@ function refusalId(err: unknown): string {
   return 'hr.order.refusal.failed'
 }
 
-export default function HrOrderPage({ orderId }: { orderId?: string }) {
+export default function HrOrderPage({
+  orderId,
+  kind,
+  prefillEmployee,
+}: {
+  orderId?: string
+  /** The kind of the new draft (HR slice H7, build row H7-3): the "New document" menu of the employee card
+   *  names it in the address of the draft form. The server is the guard of the kind. */
+  kind?: string
+  /** The card of the employee the draft starts with (HR slice H7, build row H7-3): the officer of the card
+   *  opens the draft of a bonus order with that employee already in the first line. */
+  prefillEmployee?: string
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const keys = useTenantScopedQueryKeys()
@@ -95,6 +107,9 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
   const settings = useTenantSettings()
   const timezone = settings.data?.timezone ?? null
   const isNew = !orderId
+  /** The kind of a new draft: the one the "New document" menu of the employee card names in the address
+   *  (HR slice H7, build row H7-3); the register's own "New order" button starts a bonus order. */
+  const newKind = kind ?? 'bonus'
   const [orderDate, setOrderDate] = useState(() => todayIn(null))
   const dateTouched = useRef(false)
   const [title, setTitle] = useState('')
@@ -102,7 +117,11 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
   const [legalBasis, setLegalBasis] = useState('')
   const [basis, setBasis] = useState('')
   const [reason, setReason] = useState('')
-  const [lines, setLines] = useState<Line[]>([{ ...EMPTY_LINE }])
+  const [lines, setLines] = useState<Line[]>([
+    // A draft that starts from the employee card carries that employee in the first line (HR slice H7,
+    // build row H7-3): the officer adds the other employees and the amounts.
+    { ...EMPTY_LINE, employee_id: isNew ? (prefillEmployee ?? '') : '' },
+  ])
   const [basisError, setBasisError] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -150,7 +169,7 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
 
   const save = useMutation({
     mutationFn: () =>
-      isNew ? hrApi.createOrder({ kind: 'bonus', ...attrs }) : hrApi.updateOrder(orderId as string, attrs),
+      isNew ? hrApi.createOrder({ kind: newKind, ...attrs }) : hrApi.updateOrder(orderId as string, attrs),
     onSuccess: (saved: HrOrder) => {
       setDirty(false)
       toast.success(t('hr.order.saved'))
