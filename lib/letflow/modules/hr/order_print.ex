@@ -38,7 +38,15 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   alias Letflow.Words
 
   import Letflow.Modules.Hr.PrintValues,
-    only: [date_words: 1, full_name: 1, name_of: 3, text: 1, word_of: 2]
+    only: [
+      date_words: 1,
+      full_name: 1,
+      name_of: 3,
+      salary_text: 1,
+      salary_words: 1,
+      text: 1,
+      word_of: 2
+    ]
 
   @card "hr_employee_card"
   @employee "org_employee"
@@ -250,7 +258,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       "unit" => name_of(prefix, body["unit_id"], @unit),
       "start_date" => date_words(body["start_date"]),
       "salary" => salary_text(body["salary"]),
-      "salary_words" => amount_words(body["salary"]),
+      "salary_words" => salary_words(body["salary"]),
       "probation" => probation(body),
       "legal_basis" => text(order["legal_basis"]),
       "acquaintance" => acquaintance(card, lang)
@@ -268,75 +276,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     end
   end
 
-  # The salary in figures: the stored amount as a plain text. The store keeps the amount as it
-  # was written (a JSON number, a decimal or a text amount), so every form of it is printed.
-  defp salary_text(%Decimal{} = value), do: Decimal.to_string(value, :normal)
-  defp salary_text(value) when is_binary(value), do: value
-  defp salary_text(value) when is_integer(value), do: Integer.to_string(value)
-
-  defp salary_text(value) when is_float(value),
-    do: Decimal.to_string(Decimal.from_float(value), :normal)
-
-  defp salary_text(_value), do: ""
-
-  # The salary in Russian words. The salary is stored with two decimals (a tiyn is a hundredth of
-  # a tenge), so the words state the whole tenge in words and the tiyn in digits: the words and
-  # the figures above them state the SAME amount. A fraction is never rounded away --
-  # `Letflow.Words.amount_in_words/1` refuses a fraction of a tenge, so the tenge is truncated
-  # (never rounded up) and the tiyn that was cut off is printed after it.
-  defp amount_words(value) do
-    case decimal(value) do
-      nil ->
-        ""
-
-      amount ->
-        case whole_and_tiyn(amount) do
-          {:ok, whole, tiyn} ->
-            case Words.amount_in_words(whole) do
-              {:ok, words} -> words_with_tiyn(words, tiyn)
-              {:error, _} -> ""
-            end
-
-          :error ->
-            ""
-        end
-    end
-  end
-
-  # The amount as its whole tenge and its tiyn (a hundredth of a tenge). An amount finer than a
-  # tiyn cannot be stated in words, so it is refused and the words stay blank: nothing is
-  # invented and no amount is rounded.
-  defp whole_and_tiyn(amount) do
-    hundredths = Decimal.mult(amount, 100)
-
-    if Decimal.integer?(hundredths) do
-      tiyn = rem(Decimal.to_integer(hundredths), 100)
-      {:ok, div(Decimal.to_integer(hundredths), 100), tiyn}
-    else
-      :error
-    end
-  end
-
-  # The words of the amount: the whole tenge in words and the tiyn in digits. A whole amount has
-  # no tiyn, so it carries the words of the tenge alone.
-  defp words_with_tiyn(words, 0), do: words
-
-  defp words_with_tiyn(words, tiyn) do
-    words <> " тенге " <> String.pad_leading(Integer.to_string(tiyn), 2, "0") <> " тиын"
-  end
-
-  defp decimal(%Decimal{} = value), do: value
-  defp decimal(value) when is_integer(value), do: Decimal.new(value)
-  defp decimal(value) when is_float(value), do: Decimal.from_float(value)
-
-  defp decimal(value) when is_binary(value) do
-    case Decimal.parse(value) do
-      {decimal, ""} -> decimal
-      _ -> nil
-    end
-  end
-
-  defp decimal(_value), do: nil
+  # The salary in figures and in Russian words is the helper of the shared value module
+  # (`Letflow.Modules.Hr.PrintValues`, T-4438): the contract prints the salary the same way.
 
   # The probation of the body: the two dates in Russian words.
   defp probation(body) do
