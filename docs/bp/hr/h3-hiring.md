@@ -24,7 +24,7 @@ work of this slice.
 
 | Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
 |---|---|---|
-| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2241` `grantable`, `:2248` `user_grantable`) | merged (#5642) |
+| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2243` `grantable`, `:2248` `user_grantable`) | merged (#5642) |
 | One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
 | P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
 | Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |
@@ -71,11 +71,13 @@ approved by X). With `by process roles` (later) the same step goes to the approv
 typed reason (A-3), except step 3 (the hiring order is the legal act of hiring; a hiring without it is not a hiring: BA decision,
 UAT assumption, to be confirmed by the process owner). The process is closed when every step is done or marked not needed.
 
-**A hiring that will not happen is cancelled** (T-4587, built, API only): `POST /api/v1/modules/hr/hirings/:id/cancel` with a
+**A hiring that will not happen is cancelled** (T-4587, built): `POST /api/v1/modules/hr/hirings/:id/cancel` with a
 required reason, while the candidate has no approved hiring order. The hiring becomes `cancelled` (closed, kept in the list) with
 who, when and why; the DRAFT application, contract and hiring order of the candidate are deleted, approved documents stay. Once
-a hiring order is approved the cancel is refused: the cancelling order of H2 is the way, and after it an unfinished hiring can be
-cancelled.
+a hiring order is approved the cancel is refused (422 `hiring_order_approved`, with the id of the order): the cancelling order of
+H2 is the way, and after it an unfinished hiring can be cancelled. On the screen the action is the button "Cancel the hiring" in
+the pane of the hiring, with the reason in the field it opens; the panel of a cancelled hiring says who cancelled it, when and
+why, and the browser scenario `BP-HR-31-hiring-ui.json` walks the path.
 
 **Who runs it (D-169).** The process is a BPM definition of the HR pack (`hr_hiring`: five user tasks in order, each completed by
 the step's document approval or the "not needed" action), so the map counts it as "definition". Recommended over hard-coded routes
@@ -177,7 +179,7 @@ for an actor that does not exist.
 
 | Screen (planned route) | What it shows | Browser scenario (planned file) | Outline (business words) |
 |---|---|---|---|
-| Hirings (ListDetail) `/admin/hr/hirings` | ONE screen: the list of the open and closed hiring processes on the left (button "New hiring"), the hiring that is open in the pane on the right — its 5 steps with their state, the "next step" button and "not needed" with reason; the address names the open hiring (`/admin/hr/hirings/:id`) | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after; walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal |
+| Hirings (ListDetail) `/admin/hr/hirings` | ONE screen: the list of the open and closed hiring processes on the left (button "New hiring"), the hiring that is open in the pane on the right — its 5 steps with their state, the "next step" button, "not needed" with reason and "Cancel the hiring" with its reason; the address names the open hiring (`/admin/hr/hirings/:id`) | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after; walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal; cancel the hiring with a reason and read its state |
 | Application form (step 1) | candidate name fields, gender, position, unit, wished start — INSIDE the pane of the hiring, not a page of its own | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
 | Contract form (step 2) | section 4 fields, probation | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; "Execute and approve"; the contract number shown follows the last one of the contract register read at the start |
 | Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
@@ -219,8 +221,8 @@ REUSED and what DEVIATES, with the file that carries it.
 
 | What | Why it deviates |
 |---|---|
-| The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:301-331`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
-| The list of the hirings filters and sorts in the BROWSER, not on the server | the route `GET /api/v1/modules/hr/hirings` takes no filter and no sort (`lib/letflow/modules/hr/router.ex:486`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a server-side filter would be a backend change of another row. The list therefore narrows the rows the server sent to one state (open, closed, cancelled, error) with the `Select` of the pane of the list (`web/src/modules/hr/HrHiringsPage.tsx`, the `tools` of the `ListDetail`), and the header of the column "Started" reverses the order in the browser (the shared `DataTable` in its uncontrolled mode, the way the assets, codes and items screens do it). The notice of a truncated list stays under the table, so the officer still sees that only the first 200 hirings were read. |
+| The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:506-536`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
+| The list of the hirings filters and sorts in the BROWSER, not on the server | the route `GET /api/v1/modules/hr/hirings` takes no filter and no sort (`lib/letflow/modules/hr/router.ex:487`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a server-side filter would be a backend change of another row. The list therefore narrows the rows the server sent to one state (open, closed, cancelled, error) with the `Select` of the pane of the list (`web/src/modules/hr/HrHiringsPage.tsx`, the `tools` of the `ListDetail`), and the header of the column "Started" reverses the order in the browser (the shared `DataTable` in its uncontrolled mode, the way the assets, codes and items screens do it). The notice of a truncated list stays under the table, so the officer still sees that only the first 200 hirings were read. |
 | The panel of a hiring shows the steps and the form of the OPEN step only | the forms of the steps 2 to 5 (the contract, the ticks, the probation) come with build row B9; they go into the SAME panel, not into pages of their own. |
 | No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
 
@@ -289,7 +291,7 @@ scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
 3. The browser scenarios need a Chief HR Officer login on sss-co in the actor roster: a precondition for the H1 environment task.
 4. **The "wished start" of section 7 has no place on the server yet** (found while building B8). The evidence of the `application`
    step is the candidate card and the body of the completion carries nothing but `employee_id`
-   (`lib/letflow/modules/hr/hiring_process.ex:189`), and the card carries no date of its own but the birth date and the
+   (`lib/letflow/modules/hr/hiring_process.ex:364`), and the card carries no date of its own but the birth date and the
    date of the identity document (`lib/letflow/modules/hr/cards.ex:77`). The kind `hr_hiring_application` carries `wished_start_date`
    (`priv/modules/hr/pack.json`), but no route writes it: B1 built the kind, not the route. The form of step 1 therefore
    collects the candidate's names, gender, personnel number, unit and position; the "wished start" rides with the route

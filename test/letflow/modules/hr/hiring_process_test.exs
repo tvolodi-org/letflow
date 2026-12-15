@@ -546,6 +546,11 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert %{"by" => ^o, "reason" => "The candidate withdrew", "at" => at} = view["cancellation"]
     assert {:ok, _, _} = DateTime.from_iso8601(at)
 
+    # The officer is named by the display name the server resolved, so the screen shows a person and
+    # never the raw id (the rule 5 of the design system).
+    assert %{"by_name" => by_name} = view["cancellation"]
+    assert by_name =~ "Invented Person"
+
     refute live?(a, "hr_contract", draft_contract)
     refute live?(a, "hr_hiring_application", draft_application)
     refute live?(a, "hr_order", draft_order)

@@ -55,7 +55,24 @@ const CLOSED_HIRING = {
   next_step: null,
   employee_id: 'c-1',
 }
-const HIRINGS = [OPEN_HIRING, CLOSED_HIRING]
+/** A hiring that will not happen and was cancelled (T-4587): the state is `cancelled` and the audit
+ *  entry of the cancel says who cancelled it, when and why. */
+const CANCELLED_HIRING = {
+  ...OPEN_HIRING,
+  id: 'h-4',
+  state: 'cancelled',
+  steps: [
+    { step: 'application', state: 'done', reason: null },
+    { step: 'contract', state: 'pending', reason: null },
+    { step: 'hiring_order', state: 'pending', reason: null },
+    { step: 'deductions', state: 'pending', reason: null },
+    { step: 'personal_sheet', state: 'pending', reason: null },
+  ],
+  next_step: null,
+  employee_id: 'c-1',
+  cancellation: { by: 'u-1', by_name: 'Aizada S.', at: '2026-12-15T09:30:00Z', reason: 'The candidate withdrew.' },
+}
+const HIRINGS = [OPEN_HIRING, CLOSED_HIRING, CANCELLED_HIRING]
 
 /** The invented org units and positions the application form offers. */
 const UNIT = { record_id: 'u-1', field_values: { code: 'HR', name: 'Human resources', active: true } }
@@ -79,7 +96,9 @@ const hiringRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/hirings/') && method === 'GET',
   reply: (_state, path) => ({
     status: 200,
-    body: [OPEN_HIRING, CONTRACT_HIRING, CLOSED_HIRING].find((h) => path.endsWith(h.id)) ?? OPEN_HIRING,
+    body:
+      [OPEN_HIRING, CONTRACT_HIRING, CLOSED_HIRING, CANCELLED_HIRING].find((h) => path.endsWith(h.id)) ??
+      OPEN_HIRING,
   }),
 }
 /** The list of the hirings that the server never answers: the screen shows the skeleton of the loading. */
@@ -196,6 +215,25 @@ export const hrHiringsScreens: HarnessScreen[] = [
           <HrHiringsPage hiringId="h-1" />
         </ClickTestIds>,
       ),
+  },
+  {
+    // The cancel of a hiring that will not happen (T-4587): the section of the reason opens on a click
+    // of "Cancel the hiring". The hiring whose CONTRACT step is open is the one shown: the application
+    // form of the first step is long, and it would push the section of the cancel out of the shot.
+    name: 'hr-hiring-cancel',
+    routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-hiring-cancel']}>
+          <HrHiringsPage hiringId="h-2" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // A hiring that was cancelled: the panel says who cancelled it, when and why.
+    name: 'hr-hiring-cancelled',
+    routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
+    render: () => page(<HrHiringsPage hiringId="h-4" />),
   },
   {
     name: 'hr-hirings-loading',

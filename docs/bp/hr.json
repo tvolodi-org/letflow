@@ -84,7 +84,7 @@
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2249",
+          "lib/letflow/api/authorization.ex:2251",
           "lib/letflow/api/tenant_grants.ex:158",
           "web/src/pages/admin/RolePermissionsCard.tsx:21",
           "lib/letflow/routers/tenant_role_grants.ex:38",
@@ -152,8 +152,8 @@
           "web/src/modules/hr/hrRoutes.tsx:55",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
-          "lib/letflow/modules/hr/router.ex:139",
-          "lib/letflow/modules/hr/router.ex:148",
+          "lib/letflow/modules/hr/router.ex:140",
+          "lib/letflow/modules/hr/router.ex:149",
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
           "web/src/modules/hr/hrRoutes.tsx:58",
@@ -186,9 +186,9 @@
           "lib/letflow/modules/org/masters.ex:433",
           "lib/letflow/modules/hr/cards.ex:172",
           "lib/letflow/modules/hr/cards.ex:214",
-          "lib/letflow/modules/hr/router.ex:142",
-          "lib/letflow/modules/hr/router.ex:152",
-          "lib/letflow/modules/hr/router.ex:165",
+          "lib/letflow/modules/hr/router.ex:143",
+          "lib/letflow/modules/hr/router.ex:153",
+          "lib/letflow/modules/hr/router.ex:166",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
           "web/src/modules/hr/index.ts:24",
@@ -260,8 +260,8 @@
           "lib/letflow/modules/hr/signers.ex:87",
           "lib/letflow/modules/hr/signers.ex:105",
           "lib/letflow/modules/hr/signers.ex:159",
-          "lib/letflow/modules/hr/router.ex:193",
-          "lib/letflow/modules/hr/router.ex:202"
+          "lib/letflow/modules/hr/router.ex:194",
+          "lib/letflow/modules/hr/router.ex:203"
         ],
         "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)",
         "inputs": [],
@@ -326,13 +326,13 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:225",
-          "lib/letflow/modules/hr/router.ex:255",
-          "lib/letflow/modules/hr/router.ex:262",
-          "lib/letflow/modules/hr/router.ex:286",
-          "lib/letflow/modules/hr/router.ex:309",
-          "lib/letflow/modules/hr/router.ex:326",
-          "lib/letflow/modules/hr/router.ex:235",
+          "lib/letflow/modules/hr/router.ex:226",
+          "lib/letflow/modules/hr/router.ex:256",
+          "lib/letflow/modules/hr/router.ex:263",
+          "lib/letflow/modules/hr/router.ex:287",
+          "lib/letflow/modules/hr/router.ex:310",
+          "lib/letflow/modules/hr/router.ex:327",
+          "lib/letflow/modules/hr/router.ex:236",
           "lib/letflow/modules/hr/orders.ex:55",
           "lib/letflow/modules/hr/orders.ex:100",
           "lib/letflow/modules/hr/orders.ex:138",
@@ -340,6 +340,7 @@
           "lib/letflow/modules/hr/order_print.ex:55",
           "web/src/modules/hr/hrRoutes.tsx:90",
           "web/src/modules/hr/hrRoutes.tsx:98",
+          "web/src/modules/hr/hrRoutes.tsx:106",
           "web/src/modules/hr/hrRoutes.tsx:111",
           "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
@@ -399,10 +400,10 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:293",
+          "lib/letflow/modules/hr/router.ex:294",
           "lib/letflow/modules/hr/orders.ex:188",
           "lib/letflow/modules/hr/orders.ex:217",
-          "lib/letflow/modules/hr/router.ex:286"
+          "lib/letflow/modules/hr/router.ex:287"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk",
         "inputs": [],
@@ -459,14 +460,14 @@
           "GET /orders/:id/history (planned)"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:215",
-          "lib/letflow/modules/hr/router.ex:248",
+          "lib/letflow/modules/hr/router.ex:216",
+          "lib/letflow/modules/hr/router.ex:249",
           "lib/letflow/modules/hr/orders.ex:352",
           "lib/letflow/modules/hr/orders.ex:343",
           "web/src/modules/hr/hrRoutes.tsx:87",
           "web/src/modules/hr/HrOrdersPage.tsx:56",
-          "lib/letflow/modules/hr/router.ex:242",
-          "lib/letflow/modules/hr/router.ex:275",
+          "lib/letflow/modules/hr/router.ex:243",
+          "lib/letflow/modules/hr/router.ex:276",
           "lib/letflow/modules/hr/orders.ex:354",
           "lib/letflow/modules/hr/orders.ex:345",
           "web/src/modules/hr/hrRoutes.tsx:87"
@@ -651,7 +652,7 @@
     "id": "BP-HR-31",
     "area": "hr",
     "title": "Hire an employee in five steps",
-    "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and \"not needed\" routes, and the completion of step 3 when the hiring order is approved. BUILT (T-4439, row B8): the hirings list, the hiring process view and the application form of the first step (web/src/modules/hr/HrHiringsPage.tsx, web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-31-hiring-ui.json. The screens are server-guarded and carry no client-side guard (the employee screens of BP-HR-03 do the same): the HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers) and the access list of the SPA (GET /me/access) does not carry that per-user grant, so the server refuses the calls of a caller without it (the list answers 403, a hiring answers as for an unknown id) and the menu entry of the list appears only when the access list carries the grant. PLANNED: the forms of the steps 2 to 5 (the contract, the ticks and the personal sheet), the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and \"not needed\" routes, and the completion of step 3 when the hiring order is approved. BUILT (T-4587): the cancel of a hiring that will not happen (a required reason, the state becomes `cancelled` with who, when and why, the DRAFT application, contract and hiring order of the candidate are deleted; refused with 422 `hiring_order_approved` once a hiring order is approved: the cancelling order of H2 is the way then). BUILT (T-4439, row B8): the hirings list, the hiring process view and the application form of the first step (web/src/modules/hr/HrHiringsPage.tsx, web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-31-hiring-ui.json. The screens carry the client-side guard of the role grant (T-4555, owner D-276 point 1: the HR access is a ROLE permission, `GET /me/access` carries it, so the SPA refuses a caller without it before the screen asks the server; the server refuses it too: the list answers 403, a hiring answers as for an unknown id, INV-5). PLANNED: the forms of the steps 2 to 5 (the contract, the ticks and the personal sheet), the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -668,6 +669,7 @@
           "Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)",
           "hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)",
           "application form: the candidate of the first step (built, T-4439)",
+          "hiring process view: the cancel of a hiring with its required reason (built, T-4587)",
           "hiring order (H2 order form)",
           "hr_hiring/application",
           "hr_hiring/contract",
@@ -682,6 +684,7 @@
           "start of hr_hiring, list and read (built)",
           "step completion with the evidence of the step, \"not needed\" with a reason, next step offered (built)",
           "step 3 completed by the approval of the hiring order (built)",
+          "cancel a hiring with a required reason while no hiring order is approved, its draft documents deleted (built, T-4587)",
           "create candidate, same-name check (built, BP-HR-03)",
           "Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)"
         ],
@@ -690,28 +693,31 @@
           "POST /api/v1/modules/hr/hirings",
           "GET /api/v1/modules/hr/hirings/:id",
           "POST /api/v1/modules/hr/hirings/:id/steps/:step/complete",
-          "POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed"
+          "POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed",
+          "POST /api/v1/modules/hr/hirings/:id/cancel"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/hiring_process.ex:60",
-          "lib/letflow/modules/hr/hiring_process.ex:97",
-          "lib/letflow/modules/hr/hiring_process.ex:103",
-          "lib/letflow/modules/hr/hiring_process.ex:136",
-          "lib/letflow/modules/hr/router.ex:421",
-          "lib/letflow/modules/hr/router.ex:427",
-          "lib/letflow/modules/hr/router.ex:434",
-          "lib/letflow/modules/hr/router.ex:441",
-          "lib/letflow/modules/hr/router.ex:445",
+          "lib/letflow/modules/hr/hiring_process.ex:73",
+          "lib/letflow/modules/hr/hiring_process.ex:124",
+          "lib/letflow/modules/hr/hiring_process.ex:130",
+          "lib/letflow/modules/hr/hiring_process.ex:163",
+          "lib/letflow/modules/hr/router.ex:469",
+          "lib/letflow/modules/hr/router.ex:474",
+          "lib/letflow/modules/hr/router.ex:481",
+          "lib/letflow/modules/hr/router.ex:488",
+          "lib/letflow/modules/hr/router.ex:492",
+          "lib/letflow/modules/hr/router.ex:496",
+          "lib/letflow/modules/hr/hiring_process.ex:110",
           "priv/modules/hr/generate_pack.exs:203",
           "web/src/modules/hr/HrHiringsPage.tsx:1",
-          "web/src/modules/hr/HrHiringPage.tsx:1",
-          "web/src/modules/hr/hr.api.ts:1",
-          "web/src/modules/hr/hrRoutes.tsx:106",
-          "web/src/modules/hr/hrRoutes.tsx:110",
+          "web/src/modules/hr/HrHiringPage.tsx:509",
+          "web/src/modules/hr/hr.api.ts:175",
           "web/src/modules/hr/hrRoutes.tsx:119",
-          "web/src/modules/hr/hrRoutes.tsx:127"
+          "web/src/modules/hr/hrRoutes.tsx:120",
+          "web/src/modules/hr/hrRoutes.tsx:127",
+          "web/src/modules/hr/hrRoutes.tsx:128"
         ],
-        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)",
+        "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; built (T-4587): the cancel of a hiring with its reason, on the screen and on the route; planned: the forms of the steps 2 to 5 (B9)",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -732,11 +738,14 @@
     ],
     "refusals": [
       "marking step 3 not needed is refused with a readable sentence",
+      "a cancel without a reason is refused with a readable sentence (422 field_invalid); nothing is changed",
+      "the cancel of a hiring whose order is approved is refused with 422 hiring_order_approved and the id of the order: the cancelling order of H2 is the way then",
+      "the cancel of a hiring that is not open (closed or already cancelled) is refused with 422 hiring_not_open",
       "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
       "the generic task routes (claim, assign, reassign, complete) answer 404 for a hiring step and POST /instances answers 404 for hr_hiring, for a tenant administrator too: only the HR routes start and move a hiring"
     ],
     "scenario": null,
-    "uat": "browser scenario: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task T-4439, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.",
+    "uat": "browser scenario: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task T-4439, D-275; the cancel path of T-4587 is in it); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
     "executed_by": "definition:hr_hiring",
@@ -836,9 +845,9 @@
         "code_refs": [
           "lib/letflow/modules/hr/cards.ex:307",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
-          "lib/letflow/modules/hr/router.ex:184",
+          "lib/letflow/modules/hr/router.ex:185",
           "lib/letflow/modules/hr/cards.ex:233",
-          "lib/letflow/modules/hr/router.ex:449"
+          "lib/letflow/modules/hr/router.ex:450"
         ],
         "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log",
         "inputs": [],
@@ -955,8 +964,8 @@
           "lib/letflow/modules/hr/order_print.ex:72",
           "lib/letflow/modules/hr/order_print.ex:203",
           "lib/letflow/modules/hr/card_print.ex:79",
-          "lib/letflow/modules/hr/router.ex:185",
-          "lib/letflow/modules/hr/router.ex:398",
+          "lib/letflow/modules/hr/router.ex:186",
+          "lib/letflow/modules/hr/router.ex:399",
           "lib/letflow/words.ex:128",
           "priv/print_forms/hr_order_hire.json:1",
           "priv/print_forms/hr_app_hire.json:1",
@@ -1086,7 +1095,7 @@
           "GET /api/v1/modules/hr/employees/:id/documents"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:272",
+          "lib/letflow/modules/hr/router.ex:273",
           "lib/letflow/modules/hr/orders.ex:386",
           "lib/letflow/modules/hr/settings.ex:27",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:445",
@@ -1094,7 +1103,7 @@
           "web/src/modules/hr/hrEmployees.api.ts:219",
           "web/src/modules/hr/HrOrderPage.tsx:130",
           "web/src/modules/hr/HrOrdersPage.tsx:65",
-          "lib/letflow/modules/hr/router.ex:340",
+          "lib/letflow/modules/hr/router.ex:341",
           "lib/letflow/modules/hr/orders.ex:388"
         ],
         "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line",
@@ -1153,14 +1162,14 @@
           "POST /api/v1/modules/hr/orders-for-signature/:id/print"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:343",
-          "lib/letflow/modules/hr/router.ex:348",
-          "lib/letflow/modules/hr/router.ex:358",
+          "lib/letflow/modules/hr/router.ex:344",
+          "lib/letflow/modules/hr/router.ex:349",
+          "lib/letflow/modules/hr/router.ex:359",
           "lib/letflow/modules/hr/signature_orders.ex:46",
           "lib/letflow/modules/hr/signature_orders.ex:99",
-          "lib/letflow/modules/hr/router.ex:403",
-          "lib/letflow/modules/hr/router.ex:408",
-          "lib/letflow/modules/hr/router.ex:418"
+          "lib/letflow/modules/hr/router.ex:404",
+          "lib/letflow/modules/hr/router.ex:409",
+          "lib/letflow/modules/hr/router.ex:419"
         ],
         "result": "the director has read and printed; the order state is unchanged",
         "inputs": [],

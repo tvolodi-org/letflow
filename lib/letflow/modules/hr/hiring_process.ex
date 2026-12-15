@@ -49,6 +49,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
+  alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Cards
   alias Letflow.EventStore.InstanceProjection
@@ -472,7 +473,8 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   end
 
   # The cancelled hirings carry who, when and why (the audit entry of `cancel/4`; an instance
-  # cancelled another way has the time only).
+  # cancelled another way has the time only). The actor is named by its display name: the screen shows
+  # a person, never a raw id (the rule 5 of the design system).
   defp views(prefix, projections) do
     ids = for %{status: :cancelled, instance_id: id} <- projections, do: id
 
@@ -484,22 +486,26 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       |> Repo.all(prefix: prefix)
       |> Map.new()
 
+    labels =
+      Instances.actor_labels_by_id(Enum.map(Map.values(entries), &elem(&1, 0)), prefix: prefix)
+
     Enum.map(projections, fn p ->
-      Map.put(view(p), "cancellation", cancellation(p, Map.get(entries, p.instance_id)))
+      Map.put(view(p), "cancellation", cancellation(p, Map.get(entries, p.instance_id), labels))
     end)
   end
 
-  defp cancellation(%{status: :cancelled, cancelled_at: at}, entry) do
+  defp cancellation(%{status: :cancelled, cancelled_at: at}, entry, labels) do
     {actor, after_state} = entry || {nil, %{}}
 
     %{
       "by" => actor,
+      "by_name" => labels[actor],
       "at" => at && DateTime.to_iso8601(at),
       "reason" => after_state["reason"]
     }
   end
 
-  defp cancellation(_projection, _entry), do: nil
+  defp cancellation(_projection, _entry, _labels), do: nil
 
   # Steps before the current node are over (a variable says how; without one, done), the current
   # one is `open`, later ones are `pending`. A variable of a later step is never read.

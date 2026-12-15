@@ -278,6 +278,15 @@ const en: Record<string, string> = {
   'hr.hiring.notNeededReason': 'Reason',
   'hr.hiring.notNeededConfirm': 'Mark the step not needed',
   'hr.hiring.notNeededSaved': 'The step is marked not needed.',
+  'hr.hiring.cancel': 'Cancel the hiring',
+  'hr.hiring.cancelSection': 'Why this hiring will not happen',
+  'hr.hiring.cancelReason': 'Reason of the cancellation',
+  'hr.hiring.cancelConfirm': 'Yes, cancel the hiring',
+  'hr.hiring.cancelRequired': 'Write why this hiring will not happen.',
+  'hr.hiring.cancelled': 'The hiring is cancelled.',
+  'hr.hiring.cancelledBy': 'Cancelled by',
+  'hr.hiring.cancelledAt': 'Cancelled at',
+  'hr.hiring.cancelledReason': 'Reason of the cancellation',
   'hr.hiring.started': 'Started',
   'hr.hiring.startedBy': 'Started by',
   'hr.hiring.application.title': 'The application of the candidate',
@@ -307,6 +316,9 @@ const en: Record<string, string> = {
     'The hiring order cannot be marked not needed: a hiring without it is not a hiring.',
   'hr.hiring.refusal.field_invalid': 'A field of the step is not valid.',
   'hr.hiring.refusal.definition_not_active': 'The hiring process is not active in this company yet.',
+  'hr.hiring.refusal.hiring_not_open': 'This hiring is not open: it is closed or already cancelled.',
+  'hr.hiring.refusal.hiring_order_approved':
+    'The hiring order of this hiring is already approved: cancel that order with a cancelling order.',
   'hr.hiring.refusal.failed': 'The step could not be saved. Nothing was changed.',
 }
 
@@ -582,6 +594,15 @@ const ru: Record<string, string> = {
   'hr.hiring.notNeededReason': 'Причина',
   'hr.hiring.notNeededConfirm': 'Отметить шаг «не требуется»',
   'hr.hiring.notNeededSaved': 'Шаг отмечен «не требуется».',
+  'hr.hiring.cancel': 'Отменить найм',
+  'hr.hiring.cancelSection': 'Почему этот найм не состоится',
+  'hr.hiring.cancelReason': 'Причина отмены',
+  'hr.hiring.cancelConfirm': 'Да, отменить найм',
+  'hr.hiring.cancelRequired': 'Напишите, почему этот найм не состоится.',
+  'hr.hiring.cancelled': 'Найм отменён.',
+  'hr.hiring.cancelledBy': 'Отменил',
+  'hr.hiring.cancelledAt': 'Отменён',
+  'hr.hiring.cancelledReason': 'Причина отмены',
   'hr.hiring.started': 'Начат',
   'hr.hiring.startedBy': 'Начал',
   'hr.hiring.application.title': 'Заявка кандидата',
@@ -610,6 +631,9 @@ const ru: Record<string, string> = {
     'Приказ о приёме нельзя отметить «не требуется»: найм без него не является наймом.',
   'hr.hiring.refusal.field_invalid': 'Поле шага заполнено неверно.',
   'hr.hiring.refusal.definition_not_active': 'Процесс найма ещё не активирован в этой компании.',
+  'hr.hiring.refusal.hiring_not_open': 'Этот найм не открыт: он закрыт или уже отменён.',
+  'hr.hiring.refusal.hiring_order_approved':
+    'Приказ о приёме по этому найму уже утверждён: отмените его отменяющим приказом.',
   'hr.hiring.refusal.failed': 'Не удалось сохранить шаг. Ничего не изменено.',
 }
 
@@ -883,6 +907,15 @@ const kk: Record<string, string> = {
   'hr.hiring.notNeededReason': 'Себеп',
   'hr.hiring.notNeededConfirm': 'Қадамды «қажет емес» деп белгілеу',
   'hr.hiring.notNeededSaved': 'Қадам «қажет емес» деп белгіленді.',
+  'hr.hiring.cancel': 'Жалдауды бас тарту',
+  'hr.hiring.cancelSection': 'Бұл жалдау неге болмайды',
+  'hr.hiring.cancelReason': 'Бас тарту себебі',
+  'hr.hiring.cancelConfirm': 'Иә, жалдауды бас тарту',
+  'hr.hiring.cancelRequired': 'Бұл жалдау неге болмайтынын жазыңыз.',
+  'hr.hiring.cancelled': 'Жалдау бас тарылды.',
+  'hr.hiring.cancelledBy': 'Бас тартқан',
+  'hr.hiring.cancelledAt': 'Бас тарылған уақыты',
+  'hr.hiring.cancelledReason': 'Бас тарту себебі',
   'hr.hiring.started': 'Басталған',
   'hr.hiring.startedBy': 'Бастаған',
   'hr.hiring.application.title': 'Үміткерушінің өтінімі',
@@ -911,6 +944,9 @@ const kk: Record<string, string> = {
     'Жұмысқа қабылдау туралы бұйрықты «қажет емес» деп белгілеуге болмайды: онысыз жалдау жалдау емес.',
   'hr.hiring.refusal.field_invalid': 'Қадам өрісі дұрыс толтырылмаған.',
   'hr.hiring.refusal.definition_not_active': 'Жалдау процесі осы компанияда әзірге белсендірілмеген.',
+  'hr.hiring.refusal.hiring_not_open': 'Бұл жалдау ашық емес: ол жабылған немесе әлдеқашан бас тарылған.',
+  'hr.hiring.refusal.hiring_order_approved':
+    'Осы жалдаудың жұмысқа қабылдау туралы бұйрығы мақұлданған: оны бас таратын бұйрықпен бас тартыңыз.',
   'hr.hiring.refusal.failed': 'Қадамды сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
 }
 

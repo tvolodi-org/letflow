@@ -50,9 +50,8 @@ const STEP_TONES: Record<string, StatusTone> = {
 
 /** The refusal the server names in the problem detail; the code is its own word. */
 function refusalId(err: unknown): string {
-  const e = err as { status?: number; details?: { detail?: string } } | null | undefined
+  const e = err as { status?: number; details?: { detail?: string; reason?: string } } | null | undefined
   if (e?.status === 403) return 'hr.hiring.refusal.failed'
-  const detail = e?.details?.detail
   const known = [
     'step_not_current',
     'step_evidence_missing',
@@ -60,8 +59,13 @@ function refusalId(err: unknown): string {
     'step_required',
     'field_invalid',
     'definition_not_active',
+    'hiring_not_open',
+    'hiring_order_approved',
   ]
-  if (detail && known.includes(detail)) return `hr.hiring.refusal.${detail}`
+  // The refusals of the module name their code in `detail`; the ones that carry an extension member name
+  // it in `reason` (the cancel of a hiring with an approved order names the order there).
+  const code = [e?.details?.detail, e?.details?.reason].find(d => d && known.includes(d))
+  if (code) return `hr.hiring.refusal.${code}`
   return 'hr.hiring.refusal.failed'
 }
 
@@ -292,12 +296,18 @@ export default function HrHiringPage({
   /** The refusal of the server under the field of the reason (the rule 3 of the design system: a write
    *  error stands next to the field the officer wrote in). */
   const [reasonError, setReasonError] = useState<string | null>(null)
+  /** The cancel of a hiring that will not happen (T-4587): the reason is required and the section opens
+   *  only when the officer asks for it. */
+  const [showCancel, setShowCancel] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelError, setCancelError] = useState<string | null>(null)
   /** What the application form of the open step holds and has not sent. */
   const [formDirty, setFormDirty] = useState(false)
 
   /** The pane of the list keeps the Escape key while the panel holds something unsent (a close would drop
-   *  it): the typed application of the step, or the typed reason of a step marked not needed. */
-  const dirty = formDirty || reason.trim() !== ''
+   *  it): the typed application of the step, the typed reason of a step marked not needed or the typed
+   *  reason of the cancel. */
+  const dirty = formDirty || reason.trim() !== '' || cancelReason.trim() !== ''
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -333,6 +343,32 @@ export default function HrHiringPage({
     },
     onError: (err: unknown) => setReasonError(t(refusalId(err))),
   })
+
+  /** The cancel of a hiring that will not happen (T-4587). The reason is required: the section refuses
+   *  an empty reason before the request, and the server refuses it too (`field_invalid`). A hiring whose
+   *  order is already approved is refused by the server (`hiring_order_approved`): the cancelling order
+   *  of H2 is the way then. */
+  const cancel = useMutation({
+    mutationFn: () => hrApi.cancelHiring(hiringId, cancelReason.trim()),
+    onSuccess: () => {
+      toast.success(t('hr.hiring.cancelled'))
+      setShowCancel(false)
+      setCancelReason('')
+      setCancelError(null)
+      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void hiring.refetch()
+    },
+    onError: (err: unknown) => setCancelError(t(refusalId(err))),
+  })
+
+  const submitCancel = (): void => {
+    if (cancelReason.trim() === '') {
+      setCancelError(t('hr.hiring.cancelRequired'))
+      return
+    }
+    setCancelError(null)
+    cancel.mutate()
+  }
 
   const status = (hiring.error as { status?: number } | null | undefined)?.status
   const forbidden = hiring.isError && (status === 401 || status === 403)
@@ -454,6 +490,81 @@ export default function HrHiringPage({
                       </FormSection>
                     </div>
                   )}
+                </div>
+              </section>
+            )}
+
+            {/* The cancel of a hiring that will not happen (T-4587). Only an OPEN hiring carries the
+                action: a closed or a cancelled one is refused by the server (`hiring_not_open`), and a
+                button that can only fail is a dead button (the owner checklist 13). */}
+            {loaded.state === 'open' && (
+              <section className="lf-card">
+                <div className="lf-card__body lf-form">
+                  <div className="lf-btn-row">
+                    <Button
+                      variant="secondary"
+                      onClick={() => setShowCancel(!showCancel)}
+                      aria-expanded={showCancel}
+                      aria-controls={showCancel ? 'hr-hiring-cancel-section' : undefined}
+                      data-testid="hr-hiring-cancel"
+                    >
+                      {t('hr.hiring.cancel')}
+                    </Button>
+                  </div>
+                  {showCancel && (
+                    <div id="hr-hiring-cancel-section">
+                      <FormSection title={t('hr.hiring.cancelSection')}>
+                        <Field
+                          label={t('hr.hiring.cancelReason')}
+                          error={cancelError ?? undefined}
+                          width="m"
+                        >
+                          <input
+                            id="hr-hiring-cancel-reason"
+                            value={cancelReason}
+                            onChange={(e) => setCancelReason(e.target.value)}
+                            data-testid="hr-hiring-cancel-reason"
+                          />
+                        </Field>
+                        <div className="lf-btn-row">
+                          <Button
+                            variant="danger"
+                            onClick={submitCancel}
+                            loading={cancel.isPending}
+                            data-testid="hr-hiring-cancel-confirm"
+                          >
+                            {t('hr.hiring.cancelConfirm')}
+                          </Button>
+                        </div>
+                      </FormSection>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* A cancelled hiring says who cancelled it, when and why (the audit entry of the cancel).
+                The officer is named by the display name the server resolved: a raw id is never shown. */}
+            {loaded.cancellation && (
+              <section className="lf-card">
+                <div className="lf-card__body lf-form" data-testid="hr-hiring-cancellation">
+                  <p className="lf-hint">
+                    {t('hr.hiring.cancelledAt')}
+                    {': '}
+                    <span className="mono">
+                      {loaded.cancellation.at ? loaded.cancellation.at.slice(0, 10) : '—'}
+                    </span>
+                    {loaded.cancellation.by_name
+                      ? ` · ${t('hr.hiring.cancelledBy')}: ${loaded.cancellation.by_name}`
+                      : ''}
+                  </p>
+                  {loaded.cancellation.reason ? (
+                    <p className="lf-hint" data-testid="hr-hiring-cancellation-reason">
+                      {t('hr.hiring.cancelledReason')}
+                      {': '}
+                      {loaded.cancellation.reason}
+                    </p>
+                  ) : null}
                 </div>
               </section>
             )}
