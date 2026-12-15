@@ -35,7 +35,7 @@ const WAIT = { timeout: 10_000 }
 const TEST_TIMEOUT = 20_000
 
 describe('the harness screens of the month timesheet', () => {
-  it('registers the five screens the screenshot matrix is taken of', () => {
+  it('registers the ten screens the screenshot matrix is taken of', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(
       expect.arrayContaining([
         'hr-timesheet',
@@ -43,6 +43,11 @@ describe('the harness screens of the month timesheet', () => {
         'hr-timesheet-closed',
         'hr-timesheet-empty',
         'hr-timesheet-print',
+        'hr-timesheet-close',
+        'hr-timesheet-reopen',
+        'hr-timesheet-history',
+        'hr-timesheet-warnings',
+        'hr-timesheet-print-error',
       ]),
     )
   })
@@ -83,5 +88,49 @@ describe('the harness screens of the month timesheet', () => {
   it('the sheet of the month is in Russian too', async () => {
     renderHarness('hr-timesheet', '?lang=ru')
     expect(await screen.findByText('Табель', undefined, WAIT)).toBeTruthy()
+  }, TEST_TIMEOUT)
+
+  it('the close screen opens the confirmation of the close with the warning of the conflicts', async () => {
+    renderHarness('hr-timesheet-close')
+    const dialog = await screen.findByTestId('hr-timesheet-close-dialog', undefined, WAIT)
+    expect(dialog.textContent).toContain('Close the month?')
+    // the month holds a cell with two kinds of time, so the dialog warns about it before it is closed
+    expect(dialog.textContent).toContain('cells hold two kinds of time at once')
+    // the conflicting cell of the grid behind the dialog names the conflict with a word
+    const cell = screen.getByTestId('hr-timesheet-cell-0-5')
+    expect(cell.querySelector('.sr-only')?.textContent).toBe('Conflict')
+  }, TEST_TIMEOUT)
+
+  it('the reopen screen opens the dialog of the reopening and names the missing reason', async () => {
+    renderHarness('hr-timesheet-reopen')
+    expect(await screen.findByTestId('hr-timesheet-reopen-dialog', undefined, WAIT)).toBeTruthy()
+    // the reason is required: the dialog says so under the field and asks for nothing of the server
+    expect(await screen.findByText('Write a reason.', undefined, WAIT)).toBeTruthy()
+  }, TEST_TIMEOUT)
+
+  it('the history screen shows the close and the reopen with its reason', async () => {
+    renderHarness('hr-timesheet-history')
+    const lines = await screen.findAllByTestId('hr-timesheet-history-line', undefined, WAIT)
+    expect(lines.length).toBe(2)
+    expect(lines[0].textContent).toContain('The month was closed.')
+    expect(lines[1].textContent).toContain('The month was reopened.')
+    expect(lines[1].textContent).toContain('A wrong day')
+  }, TEST_TIMEOUT)
+
+  it('the warnings screen shows the three warnings of the month', async () => {
+    renderHarness('hr-timesheet-warnings')
+    await screen.findByText('Invented Person One', undefined, WAIT)
+    const banners = screen.getAllByTestId('banner')
+    expect(banners.length).toBe(3)
+    expect(banners.every((b) => b.getAttribute('data-tone') === 'warning')).toBe(true)
+    expect(banners[0].textContent).toContain('cells hold two kinds of time at once')
+    expect(banners[1].textContent).toContain('These kinds have no code in the codes table')
+    expect(banners[2].textContent).toContain('does not cover this year')
+  }, TEST_TIMEOUT)
+
+  it('the print error screen shows the refusal of the print', async () => {
+    renderHarness('hr-timesheet-print-error')
+    expect(await screen.findByTestId('hr-timesheet-print-error', undefined, WAIT)).toBeTruthy()
+    expect(screen.getByText('The form could not be prepared.')).toBeTruthy()
   }, TEST_TIMEOUT)
 })

@@ -183,8 +183,12 @@ function TimesheetInner() {
               size="sm"
               onClick={() => openCell(row, cell)}
               data-testid={`hr-timesheet-cell-${rowNumber(row)}-${day}`}
+              title={cell.conflict ? t('hr.timesheet.cell.conflictTitle') : undefined}
             >
               {cell.conflict && <AlertTriangle size={12} aria-hidden="true" />}
+              {/* The glyph is decorative: the word names the conflict for a screen reader and for
+                  a person who cannot see the glyph (design system rule 5). */}
+              {cell.conflict && <span className="sr-only">{t('hr.timesheet.cell.conflict')}</span>}
               {cellLabel(cell)}
             </Button>
           )
@@ -296,20 +300,27 @@ function TimesheetInner() {
                 onPick={printSheet}
               />
             )}
-            {closed ? (
-              <Button variant="primary" onClick={() => setReopening(true)} data-testid="hr-timesheet-reopen">
-                {t('hr.timesheet.reopen')}
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={() => setClosing(true)} data-testid="hr-timesheet-close">
-                {t('hr.timesheet.close')}
-              </Button>
-            )}
+            {/* The actions of the month are only offered when the month is known: a month that
+                could not be read cannot be closed (owner checklist 13: no dead button). */}
+            {data &&
+              (closed ? (
+                <Button variant="primary" onClick={() => setReopening(true)} data-testid="hr-timesheet-reopen">
+                  {t('hr.timesheet.reopen')}
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => setClosing(true)} data-testid="hr-timesheet-close">
+                  {t('hr.timesheet.close')}
+                </Button>
+              ))}
           </>
         }
       />
       <QueryStateBoundary state={state} onRetry={() => void sheet.refetch()}>
-        {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
+        {pdf.error !== null && (
+          <div data-testid="hr-timesheet-print-error">
+            <Banner tone="danger">{t(pdf.error)}</Banner>
+          </div>
+        )}
         <div className="lf-toolbar">
           <Select
             name="hr-timesheet-year"
@@ -394,7 +405,7 @@ function TimesheetInner() {
                   <p className="lf-hint">{t('hr.timesheet.history.empty')}</p>
                 )}
                 {history.data?.items.map((line, i) => (
-                  <p key={`${line.at}-${i}`} className="lf-hint">
+                  <p key={`${line.at}-${i}`} className="lf-hint" data-testid="hr-timesheet-history-line">
                     {t(HISTORY_EVENT[line.event] ?? 'hr.timesheet.history.close')} —{' '}
                     {t('hr.timesheet.history.line', { at: line.at, actor: line.actor_id })}
                     {line.reason ? ` — ${line.reason}` : ''}

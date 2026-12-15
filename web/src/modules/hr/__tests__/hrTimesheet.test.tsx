@@ -48,7 +48,7 @@ function sheetFor(year: number, month: number) {
     date: `${year}-${pad(month)}-${pad(i + 1)}`,
     kind: 'worked_day',
     kinds: ['worked_day'],
-    hours: '8',
+    hours: '8' as string | null,
     code: 'hours',
     source: 'calendar',
     conflict: false,
@@ -72,7 +72,11 @@ function sheetFor(year: number, month: number) {
       },
     ],
     legend: [{ kind: 'worked_day', code: 'hours', legend: null }],
-    warnings: { conflicts: [], kinds_without_code: [], calendar_missing: false },
+    warnings: {
+      conflicts: [] as { card_id: string; date: string }[],
+      kinds_without_code: [] as string[],
+      calendar_missing: false,
+    },
     month_id: '33333333-3333-3333-3333-333333333333',
   }
 }
@@ -150,6 +154,65 @@ describe('H6-4 the month timesheet of the officer', () => {
     // the legend names the kind in the language of the screen, never the raw key or the word of the server
     expect(screen.getByTestId('hr-timesheet-legend')).toHaveTextContent('hours — Worked day')
     expect(screen.getByTestId('hr-timesheet-legend').textContent).not.toContain('worked_day')
+  })
+
+  it('names the conflict of a cell with a word, never with the glyph alone', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+      if (m) {
+        if (path.endsWith('/history')) return { items: [] }
+        const sheet = sheetFor(Number(m[1]), Number(m[2]))
+        const cell = sheet.rows[0].cells[4]
+        cell.conflict = true
+        cell.kind = 'sick_leave'
+        cell.kinds = ['sick_leave', 'overtime']
+        cell.code = 'Б'
+        cell.hours = null
+        sheet.warnings.conflicts.push({ card_id: CARD, date: cell.date })
+        return sheet
+      }
+      return {}
+    })
+    renderPage()
+    await screen.findByText('Invented Person One')
+
+    const button = screen.getByTestId('hr-timesheet-cell-0-5')
+    // the word names the conflict: for a screen reader and for a person who cannot see the glyph
+    expect(button.querySelector('.sr-only')?.textContent).toBe('Conflict')
+    expect(button).toHaveTextContent('Conflict')
+    // the glyph stays decorative
+    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    // the mouse reads the same thing in the tooltip
+    expect(button.getAttribute('title')).toBe('Conflict: this day holds two kinds of time at once.')
+  })
+
+  it('names the conflict of a cell in Russian too', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    try {
+      clientMock.get.mockImplementation(async (path: string) => {
+        const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+        if (m) {
+          if (path.endsWith('/history')) return { items: [] }
+          const sheet = sheetFor(Number(m[1]), Number(m[2]))
+          const cell = sheet.rows[0].cells[4]
+          cell.conflict = true
+          cell.kind = 'sick_leave'
+          cell.kinds = ['sick_leave', 'overtime']
+          cell.code = 'Б'
+          cell.hours = null
+          return sheet
+        }
+        return {}
+      })
+      renderPage()
+      await screen.findByText('Invented Person One')
+
+      const button = screen.getByTestId('hr-timesheet-cell-0-5')
+      expect(button.querySelector('.sr-only')?.textContent).toBe('Конфликт')
+      expect(button.getAttribute('title')).toBe('Конфликт: в этот день одновременно два вида времени.')
+    } finally {
+      useUiLocaleStore.getState().setLocaleTransient(null)
+    }
   })
 
   it('names the month and the weekday of a day in the language of the screen', async () => {
@@ -288,6 +351,21 @@ describe('H6-4 the month timesheet of the officer', () => {
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
     expect(clientMock.post.mock.calls[0][0]).toBe(`${MONTH_PATH}/reopen`)
     expect(clientMock.post.mock.calls[0][1]).toEqual({ reason: 'A wrong day' })
+  })
+
+  it('shows the banner of the load error with the retry when the month cannot be read', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path.endsWith('/history')) return { items: [] }
+      throw { status: 500, message: 'x', code: '500' }
+    })
+    renderPage()
+
+    expect(await screen.findByText('The timesheet of this month could not be loaded.')).toBeInTheDocument()
+    expect(screen.getByText('Try again')).toBeInTheDocument()
+    // the grid is not drawn: there is nothing to correct
+    expect(screen.queryByTestId('hr-timesheet-cell-0-3')).not.toBeInTheDocument()
+    // a month that could not be read cannot be closed: no dead button in the header
+    expect(screen.queryByTestId('hr-timesheet-close')).not.toBeInTheDocument()
   })
 
   it('shows the refusal of the server in the dialog of the cell', async () => {
