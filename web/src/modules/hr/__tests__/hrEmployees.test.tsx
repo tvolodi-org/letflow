@@ -1001,6 +1001,14 @@ describe('B9 the probation of the card', () => {
 })
 
 describe('B9 the tax-deduction statement of the card', () => {
+  it('names the statement once on the card: the section of the card and not the form again', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByLabelText('Date of the statement')).toBeInTheDocument()
+    // The heading of the section of the card names the statement; the form must not repeat it.
+    expect(screen.getAllByText('The tax-deduction statement')).toHaveLength(1)
+  })
+
   it('writes the ticks of the statement on the card', async () => {
     fakeServer()
     renderPage('/admin/hr/employees/card-1')

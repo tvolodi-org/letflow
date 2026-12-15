@@ -55,6 +55,7 @@ export default function HrDeductionsForm({
   cardId,
   hiringId,
   card,
+  title,
   onSaved,
   onDirtyChange,
 }: {
@@ -64,6 +65,8 @@ export default function HrDeductionsForm({
   hiringId?: string
   /** The stored statement of the card: the ticks and the date the form opens with. */
   card?: Record<string, unknown> | undefined
+  /** The heading of the form; empty when the screen around it already names the statement (the card). */
+  title?: string
   onSaved?: () => void
   onDirtyChange?: (dirty: boolean) => void
 }) {
@@ -118,7 +121,7 @@ export default function HrDeductionsForm({
   }
 
   return (
-    <FormSection title={t('hr.hiring.deductions.title')}>
+    <FormSection title={title}>
       <FormRow>
         <DateField
           label={t('hr.hiring.deductions.date')}
@@ -127,6 +130,11 @@ export default function HrDeductionsForm({
           error={dateError ?? undefined}
         />
       </FormRow>
+      {/* What the nine lines are: the kinds of tax deduction of the annex of the order (the wording of
+          each kind is the owner's form; the print form of the statement carries the same nine lines). */}
+      <p className="lf-hint" data-testid="hr-hiring-deductions-source">
+        {t('hr.hiring.deductions.source')}
+      </p>
       <FormRow>
         {ticks.map((value, index) => (
           <Checkbox

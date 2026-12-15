@@ -373,7 +373,7 @@ function ContractForm({
     const found: Record<string, string> = {}
     if (kind === '') found.kind = t('hr.hiring.contract.kindRequired')
     if (contractDate.trim() === '') found.contractDate = t('hr.hiring.contract.dateRequired')
-    if (startDate.trim() === '') found.startDate = t('hr.hiring.contract.dateRequired')
+    if (startDate.trim() === '') found.startDate = t('hr.hiring.contract.startDateRequired')
     if (unitId === '') found.unitId = t('hr.hiring.contract.unitRequired')
     if (positionId === '') found.positionId = t('hr.hiring.contract.positionRequired')
 
@@ -516,7 +516,10 @@ function ContractForm({
             data-testid="hr-hiring-contract-work-place"
           />
         </Field>
-        <Field label={t('hr.hiring.contract.salary')} error={errors.salary} width="s">
+        {/* The salary and the months of the probation are `m`: their errors are longer than a narrow
+            field, and the error of a narrow field runs past the card (the CSS of the design system lets
+            the error of an `s` field be wider than the field itself). */}
+        <Field label={t('hr.hiring.contract.salary')} error={errors.salary} width="m">
           <input
             id="hr-hiring-contract-salary"
             value={salary}
@@ -526,7 +529,7 @@ function ContractForm({
         </Field>
       </FormRow>
       <FormRow>
-        <Field label={t('hr.hiring.contract.probationMonths')} error={errors.probationMonths} width="s">
+        <Field label={t('hr.hiring.contract.probationMonths')} error={errors.probationMonths} width="m">
           <input
             id="hr-hiring-contract-probation-months"
             value={months}
@@ -534,26 +537,26 @@ function ContractForm({
             data-testid="hr-hiring-contract-probation-months"
           />
         </Field>
-        {months.trim() !== '' && (
-          <>
-            <DateField
-              label={t('hr.hiring.contract.probationFrom')}
-              value={from}
-              onChange={setFrom}
-              error={errors.probationFrom}
-            />
-            <DateField
-              label={t('hr.hiring.contract.probationTo')}
-              value={to}
-              onChange={value => {
-                setToTouched(true)
-                setTo(value)
-              }}
-              error={errors.probationTo}
-            />
-          </>
-        )}
       </FormRow>
+      {months.trim() !== '' && (
+        <FormRow>
+          <DateField
+            label={t('hr.hiring.contract.probationFrom')}
+            value={from}
+            onChange={setFrom}
+            error={errors.probationFrom}
+          />
+          <DateField
+            label={t('hr.hiring.contract.probationTo')}
+            value={to}
+            onChange={value => {
+              setToTouched(true)
+              setTo(value)
+            }}
+            error={errors.probationTo}
+          />
+        </FormRow>
+      )}
       {months.trim() === '' && (
         <FormRow>
           <Field label={t('hr.hiring.contract.probationReason')} error={errors.probationReason} width="m">
@@ -567,7 +570,7 @@ function ContractForm({
         </FormRow>
       )}
       {warning && (
-        <p className="lf-hint" data-testid="hr-hiring-contract-probation-warning">
+        <p className="lf-hint" role="status" data-testid="hr-hiring-contract-probation-warning">
           {warning}
         </p>
       )}
@@ -728,6 +731,7 @@ export default function HrHiringPage({
                   <HrDeductionsForm
                     cardId={loaded.employee_id ?? ''}
                     hiringId={loaded.id}
+                    title={t('hr.hiring.deductions.title')}
                     onSaved={() => void hiring.refetch()}
                     onDirtyChange={setFormDirty}
                   />

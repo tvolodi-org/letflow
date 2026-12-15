@@ -499,6 +499,30 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
     )
   })
 
+  it('names the start date in the error of the start date, not the date of the contract', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
+    // The date of the contract is written, the start date is not: the error under the start date must
+    // name the start date (the rule 10 of the design system: every error names its field).
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
+
+    const startDate = await screen.findByLabelText('Start date')
+    const errorId = startDate.getAttribute('aria-describedby')
+    expect(errorId).toBeTruthy()
+    expect(document.getElementById(errorId!)).toHaveTextContent('Write the start date of the work.')
+    // The message of the date of the contract stands under no field here: the contract date is written.
+    expect(screen.queryByText('Write the date of the contract.')).not.toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(
+      `${LIST}/h-2/steps/contract/complete`,
+      expect.anything(),
+    )
+  })
+
   it('refuses a probation that starts after it ends, with the field named', async () => {
     fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
     renderPage('/admin/hr/hirings/h-2')
@@ -576,6 +600,28 @@ describe('B9 the tax-deduction ticks of the hiring (step 4)', () => {
     )
     await waitFor(() =>
       expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/h-5/steps/deductions/complete`, {}),
+    )
+  })
+
+  it('says what the nine lines of the statement are', async () => {
+    const DEDUCTIONS_HIRING = {
+      ...OPEN_HIRING,
+      id: 'h-5',
+      steps: [
+        { step: 'application', state: 'done', reason: null },
+        { step: 'contract', state: 'done', reason: null },
+        { step: 'hiring_order', state: 'done', reason: null },
+        { step: 'deductions', state: 'open', reason: null },
+        { step: 'personal_sheet', state: 'pending', reason: null },
+      ],
+      next_step: 'deductions',
+      employee_id: 'c-1',
+    }
+    fakeServer([DEDUCTIONS_HIRING], DEDUCTIONS_HIRING)
+    renderPage('/admin/hr/hirings/h-5')
+    // The nine boxes name the kinds of the annex of the order: the officer reads what they tick.
+    expect(await screen.findByTestId('hr-hiring-deductions-source')).toHaveTextContent(
+      'The nine kinds of tax deduction of annex 1 of the order of the Minister of Finance of 1 February 2018 No. 102.',
     )
   })
 

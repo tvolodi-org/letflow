@@ -336,6 +336,7 @@ const en: Record<string, string> = {
   'hr.hiring.contract.probationDatesRequired': 'Write the start and the end of the probation.',
   'hr.hiring.contract.probationReasonRequired': 'Write why there is no probation.',
   'hr.hiring.contract.dateRequired': 'Write the date of the contract.',
+  'hr.hiring.contract.startDateRequired': 'Write the start date of the work.',
   'hr.hiring.contract.kindRequired': 'Choose the kind of the contract.',
   'hr.hiring.contract.unitRequired': 'Choose the org unit of the contract.',
   'hr.hiring.contract.positionRequired': 'Choose the position of the contract.',
@@ -346,6 +347,8 @@ const en: Record<string, string> = {
   // -- the tax-deduction ticks (step 4, build row B9; BP-HR-33) --
   'hr.hiring.deductions.title': 'The tax-deduction statement',
   'hr.hiring.deductions.date': 'Date of the statement',
+  'hr.hiring.deductions.source':
+    'The nine kinds of tax deduction of annex 1 of the order of the Minister of Finance of 1 February 2018 No. 102.',
   'hr.hiring.deductions.line1': 'Deduction 1',
   'hr.hiring.deductions.line2': 'Deduction 2',
   'hr.hiring.deductions.line3': 'Deduction 3',
@@ -717,6 +720,7 @@ const ru: Record<string, string> = {
   'hr.hiring.contract.probationDatesRequired': 'Укажите начало и конец испытательного срока.',
   'hr.hiring.contract.probationReasonRequired': 'Напишите, почему нет испытательного срока.',
   'hr.hiring.contract.dateRequired': 'Укажите дату договора.',
+  'hr.hiring.contract.startDateRequired': 'Укажите дату начала работы.',
   'hr.hiring.contract.kindRequired': 'Выберите вид договора.',
   'hr.hiring.contract.unitRequired': 'Выберите подразделение по договору.',
   'hr.hiring.contract.positionRequired': 'Выберите должность по договору.',
@@ -727,6 +731,8 @@ const ru: Record<string, string> = {
   // -- заявление о налоговых вычетах (шаг 4, задача B9; BP-HR-33) --
   'hr.hiring.deductions.title': 'Заявление о налоговых вычетах',
   'hr.hiring.deductions.date': 'Дата заявления',
+  'hr.hiring.deductions.source':
+    'Девять видов налоговых вычетов из приложения 1 приказа Министра финансов Республики Казахстан от 1 февраля 2018 года № 102.',
   'hr.hiring.deductions.line1': 'Вычет 1',
   'hr.hiring.deductions.line2': 'Вычет 2',
   'hr.hiring.deductions.line3': 'Вычет 3',
@@ -1064,14 +1070,17 @@ const kk: Record<string, string> = {
     'Осы компанияның бөлімдерін оқу мүмкін емес, сондықтан үміткерушіні осында жасау мүмкін емес.',
   'hr.hiring.application.personnelRequired': 'Үміткерушінің табельдік нөмірін жазыңыз.',
 
-  // -- еңбек шартқомы (2-қадам, B9 тапсырмасы; BP-HR-32) --
-  'hr.hiring.contract.title': 'Еңбек шартқомы',
-  'hr.hiring.contract.kind': 'Шартқомның түрі',
+  // -- еңбек шартасы (2-қадам, B9 тапсырмасы; BP-HR-32) --
+  // The wording of the contract follows the Kazakh of the printed labour contract (the print template
+  // `priv/print_forms/messages.json`, the keys `hr_contract.*`): the screen speaks the same word as the
+  // document the officer prints.
+  'hr.hiring.contract.title': 'Еңбек шартасы',
+  'hr.hiring.contract.kind': 'Шартқаның түрі',
   'hr.hiring.contract.chooseKind': 'Түрін таңдаңыз…',
   'hr.hiring.contract.kind.openEnded': 'Мерзімсіз',
   'hr.hiring.contract.kind.fixedTerm': 'Мерзімді',
-  'hr.hiring.contract.contractDate': 'Шартқомның күні',
-  'hr.hiring.contract.startDate': 'Жұмыс басталатын күн',
+  'hr.hiring.contract.contractDate': 'Шартқаның күні',
+  'hr.hiring.contract.startDate': 'Жұмысқа кіру күні',
   'hr.hiring.contract.endDate': 'Аяқталатын күн',
   'hr.hiring.contract.unit': 'Бөлім',
   'hr.hiring.contract.chooseUnit': 'Бөлімді таңдаңыз…',
@@ -1086,25 +1095,28 @@ const kk: Record<string, string> = {
   'hr.hiring.contract.probationReason': 'Сынақ мерзімі неге жоқ',
   'hr.hiring.contract.probationWarning':
     'Сынақ мерзімі үш айдан ұзақ. Заң көрсетеді, оны тексеріңіз.',
-  'hr.hiring.contract.submit': 'Шартқомды сақтап, қадамды орындау',
-  'hr.hiring.contract.saved': 'Шартқом сақталды, қадам орындалды.',
-  'hr.hiring.contract.endDateRequired': 'Мерзімді шартқомға аяқталатын күн керек.',
-  'hr.hiring.contract.endDateNotAllowed': 'Мерзімсіз шартқомда аяқталатын күн болмайды.',
-  'hr.hiring.contract.salaryRequired': 'Шартқом бойынша ақыны жазыңыз.',
+  'hr.hiring.contract.submit': 'Шартқаны сақтап, қадамды орындау',
+  'hr.hiring.contract.saved': 'Шартқа сақталды, қадам орындалды.',
+  'hr.hiring.contract.endDateRequired': 'Мерзімді шартқаға аяқталатын күн керек.',
+  'hr.hiring.contract.endDateNotAllowed': 'Мерзімсіз шартқада аяқталатын күн болмайды.',
+  'hr.hiring.contract.salaryRequired': 'Шартқа бойынша ақыны жазыңыз.',
   'hr.hiring.contract.probationDates': 'Сынақ мерзімі басталуынан кейін аяқталады.',
   'hr.hiring.contract.probationDatesRequired': 'Сынақ мерзімінің басы мен аяғын жазыңыз.',
   'hr.hiring.contract.probationReasonRequired': 'Сынақ мерзімі неге жоқ екенін жазыңыз.',
-  'hr.hiring.contract.dateRequired': 'Шартқомның күнін жазыңыз.',
-  'hr.hiring.contract.kindRequired': 'Шартқомның түрін таңдаңыз.',
-  'hr.hiring.contract.unitRequired': 'Шартқом бойынша бөлімді таңдаңыз.',
-  'hr.hiring.contract.positionRequired': 'Шартқом бойынша лауазымды таңдаңыз.',
-  'hr.hiring.contract.endDateBeforeStart': 'Шартқом басталуынан бұрын аяқталады.',
+  'hr.hiring.contract.dateRequired': 'Шартқаның күнін жазыңыз.',
+  'hr.hiring.contract.startDateRequired': 'Жұмысқа кіру күнін жазыңыз.',
+  'hr.hiring.contract.kindRequired': 'Шартқаның түрін таңдаңыз.',
+  'hr.hiring.contract.unitRequired': 'Шартқа бойынша бөлімді таңдаңыз.',
+  'hr.hiring.contract.positionRequired': 'Шартқа бойынша лауазымды таңдаңыз.',
+  'hr.hiring.contract.endDateBeforeStart': 'Шартқа басталуынан бұрын аяқталады.',
   'hr.hiring.contract.salaryInvalid': 'Ақ санмен жазылады.',
   'hr.hiring.contract.probationMonthsInvalid': 'Сынақ мерзімі — бүтін ай саны.',
 
   // -- салық шегерімдеріне өтініш (4-қадам, B9 тапсырмасы; BP-HR-33) --
   'hr.hiring.deductions.title': 'Салық шегерімдеріне өтініш',
   'hr.hiring.deductions.date': 'Өтініш күні',
+  'hr.hiring.deductions.source':
+    '2018 жылғы 1 ақпандағы Қазақстан Республикасы Қаржы министрінің № 102 бұйрығына 1-қосымшадағы салық шегерімдерінің тоғыз түрі.',
   'hr.hiring.deductions.line1': 'Шегерім 1',
   'hr.hiring.deductions.line2': 'Шегерім 2',
   'hr.hiring.deductions.line3': 'Шегерім 3',
