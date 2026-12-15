@@ -4986,7 +4986,7 @@
     "id": "BP-PLATFORM-61",
     "area": "platform",
     "title": "HR: order for work on a day off or a holiday, written to the timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind weekend_work of the order registry (series К), its checks of the body (a list of dates, each with hours; each date must be a day off or a holiday in the working calendar.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_weekend_work are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_weekend_work.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5013,7 +5013,9 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/documents.ex:299"
+          "lib/letflow/documents.ex:299",
+          "lib/letflow/modules/hr/time_orders.ex:47",
+          "lib/letflow/modules/hr/order_kinds.ex:29"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5068,7 +5070,7 @@
       "a user without HrAccess gets the forbidden answer; nothing changes"
     ],
     "tests": [],
-    "status": "planned",
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
     "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-61-hr-weekend-work-order-ui.json",
@@ -5078,7 +5080,7 @@
     "id": "BP-PLATFORM-62",
     "area": "platform",
     "title": "HR: overtime order, written to the timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind overtime of the order registry (series К), its checks of the body (one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED).), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_overtime are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_overtime.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5105,7 +5107,9 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/documents.ex:299"
+          "lib/letflow/documents.ex:299",
+          "lib/letflow/modules/hr/time_orders.ex:56",
+          "lib/letflow/modules/hr/order_kinds.ex:30"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5158,7 +5162,7 @@
       "a user without HrAccess gets the forbidden answer; nothing changes"
     ],
     "tests": [],
-    "status": "planned",
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
     "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-62-hr-overtime-order-ui.json",
@@ -5168,7 +5172,7 @@
     "id": "BP-PLATFORM-63",
     "area": "platform",
     "title": "HR: business trip order, written to the timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind business_trip of the order registry (series П), its checks of the body (destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_business_trip are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_business_trip.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5195,7 +5199,9 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/documents.ex:299"
+          "lib/letflow/documents.ex:299",
+          "lib/letflow/modules/hr/time_orders.ex:64",
+          "lib/letflow/modules/hr/order_kinds.ex:31"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5248,7 +5254,7 @@
       "a user without HrAccess gets the forbidden answer; nothing changes"
     ],
     "tests": [],
-    "status": "planned",
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
     "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-63-hr-business-trip-order-ui.json",

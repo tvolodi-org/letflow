@@ -102,7 +102,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
     |> Repo.insert!(prefix: schema)
   end
 
-  defp call(ctx, method, path, body \\ %{}, query \\ %{}) do
+  defp hr_call(ctx, method, path, body \\ %{}, query \\ %{}) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, query)
@@ -207,24 +207,24 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
   end
 
   test "TO-4: a draft is edited and deleted; a refusal is a 422 and writes nothing", ctx do
-    created = call(ctx, :post, "/orders", overtime([ctx.one]))
+    created = hr_call(ctx, :post, "/orders", overtime([ctx.one]))
     assert created.status == 201
     id = Jason.decode!(created.resp_body)["record_id"]
 
-    refused = call(ctx, :patch, "/orders/#{id}", %{"body" => %{"date" => "2026-02-03"}})
+    refused = hr_call(ctx, :patch, "/orders/#{id}", %{"body" => %{"date" => "2026-02-03"}})
     assert refused.status == 422
     assert Jason.decode!(refused.resp_body)["detail"] == "hours_invalid"
 
-    blank = call(ctx, :patch, "/orders/#{id}", %{"basis" => " "})
+    blank = hr_call(ctx, :patch, "/orders/#{id}", %{"basis" => " "})
     assert Jason.decode!(blank.resp_body)["detail"] == "consent_required"
 
     edited =
-      call(ctx, :patch, "/orders/#{id}", %{"body" => %{"date" => "2026-02-04", "hours" => "3"}})
+      hr_call(ctx, :patch, "/orders/#{id}", %{"body" => %{"date" => "2026-02-04", "hours" => "3"}})
 
     assert edited.status == 200
     assert Jason.decode!(edited.resp_body)["body"]["hours"] == "3"
-    assert call(ctx, :delete, "/orders/#{id}").status == 204
-    assert call(ctx, :get, "/orders/#{id}").status == 404
+    assert hr_call(ctx, :delete, "/orders/#{id}").status == 204
+    assert hr_call(ctx, :get, "/orders/#{id}").status == 404
 
     for {attrs, code} <- [
           {weekend([ctx.one], [day("2026-02-09", "4")]), "date_is_working_day"},
@@ -232,12 +232,12 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
           {trip([ctx.one], "2026-02-06", "2026-02-03"), "period_invalid"},
           {draft("business_trip", [ctx.one], %{}), "destination_required"}
         ] do
-      conn = call(ctx, :post, "/orders", attrs)
+      conn = hr_call(ctx, :post, "/orders", attrs)
       assert conn.status == 422
       assert Jason.decode!(conn.resp_body)["detail"] == code
     end
 
-    assert Jason.decode!(call(ctx, :get, "/orders").resp_body)["items"] == []
+    assert Jason.decode!(hr_call(ctx, :get, "/orders").resp_body)["items"] == []
   end
 
   test "TO-5: approval numbers the order and writes no time row; print and cancel", ctx do
@@ -248,11 +248,11 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
         ] do
       {:ok, order} = create(ctx, attrs)
       id = order["record_id"]
-      approved = call(ctx, :post, "/orders/#{id}/approve")
+      approved = hr_call(ctx, :post, "/orders/#{id}/approve")
       assert approved.status == 200
       assert is_binary(Jason.decode!(approved.resp_body)["number"])
 
-      conn = call(ctx, :post, "/orders/#{id}/print", %{}, %{"format" => "docx"})
+      conn = hr_call(ctx, :post, "/orders/#{id}/print", %{}, %{"format" => "docx"})
       assert conn.status == 200
       {:ok, files} = :zip.unzip(conn.resp_body, [:memory])
       {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
@@ -261,11 +261,14 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
       if attrs["kind"] == "business_trip", do: assert(xml =~ "10 units")
 
       cancel =
-        call(ctx, :post, "/orders/#{id}/cancel", %{"reason" => "Invented", "basis" => "Invented"})
+        hr_call(ctx, :post, "/orders/#{id}/cancel", %{
+          "reason" => "Invented",
+          "basis" => "Invented"
+        })
 
       assert cancel.status == 201
       cancel_id = Jason.decode!(cancel.resp_body)["record_id"]
-      assert call(ctx, :post, "/orders/#{cancel_id}/approve").status == 200
+      assert hr_call(ctx, :post, "/orders/#{cancel_id}/approve").status == 200
       assert {:ok, %{"state" => "cancelled"}} = Orders.get(ctx.a.schema_name, id)
     end
 

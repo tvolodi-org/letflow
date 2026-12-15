@@ -17,8 +17,14 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
 
   # The print form of every kind of the order engine (T-4428, T-4437: the hiring kind names
   # `hr_order_hire`; T-4591 adds the three time kinds).
-  @forms ["hr_order_bonus", "hr_order_business_trip", "hr_order_cancel", "hr_order_hire",
-          "hr_order_overtime", "hr_order_weekend_work"]
+  @forms [
+    "hr_order_bonus",
+    "hr_order_business_trip",
+    "hr_order_cancel",
+    "hr_order_hire",
+    "hr_order_overtime",
+    "hr_order_weekend_work"
+  ]
 
   defp labels({:ok, layout}) do
     for b <- layout["blocks"],
