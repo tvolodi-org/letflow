@@ -2857,7 +2857,7 @@
     "id": "BP-PLATFORM-32",
     "area": "platform",
     "title": "A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap",
-    "description": "Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. TODAY IN THE CODE (READ at origin/main, T-4215): Letflow.NumberSequences.cancel_number/4 (lib/letflow/number_sequences.ex:449) returns the number when it is the last of its series and otherwise keeps it used and writes a GAP line to the table number_sequence_gap_log; Letflow.NumberSequences.list_gap_log/2 (lib/letflow/number_sequences.ex:571) reads the log; the unit tests are in test/letflow/number_sequences/cancel_number_test.exs. MISSING: no route reads the gap log and no permission for it exists, and no document type calls cancel_number/4 (grep -rn 'cancel_number\\|list_gap_log' lib finds callers only inside number_sequences.ex), so the HR order cancel does not use it yet. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).",
+    "description": "Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. TODAY IN THE CODE (READ at origin/main, T-4215): Letflow.NumberSequences.cancel_number/4 (lib/letflow/number_sequences.ex:500) returns the number when it is the last of its series and otherwise keeps it used and writes a GAP line to the table number_sequence_gap_log; Letflow.NumberSequences.list_gap_log/2 (lib/letflow/number_sequences.ex:601) reads the log; the unit tests are in test/letflow/number_sequences/cancel_number_test.exs. MISSING: no route reads the gap log and no permission for it exists, and no document type calls cancel_number/4 (grep -rn 'cancel_number\\|list_gap_log' lib finds callers only inside number_sequences.ex), so the HR order cancel does not use it yet. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -2881,7 +2881,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:449"
+          "lib/letflow/number_sequences.ex:500"
         ],
         "result": "BUILT (T-4215, function level; no document type calls it yet): cancel of the LAST number returns it to the series and logs 'returned'"
       },
@@ -2893,7 +2893,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:449"
+          "lib/letflow/number_sequences.ex:500"
         ],
         "result": "BUILT (T-4215, function level): cancel of number n while n+1 exists keeps n used and writes a GAP line (series, period, number, actor, time) to number_sequence_gap_log"
       },
@@ -2905,7 +2905,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:571"
+          "lib/letflow/number_sequences.ex:601"
         ],
         "result": "PARTIAL: the function list_gap_log/2 exists (T-4215); PLANNED: the read route, its permission and the 403 for a user without it"
       }
