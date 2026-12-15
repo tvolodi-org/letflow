@@ -89,6 +89,13 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_order_hire.name': ['Order on employment', 'Приказ о приеме на работу', 'Жұмысқа қабылдау туралы бұйрық'],
   'officialForms.form.hr_tax_ded.code': ['HR-TAX-DED', 'HR-TAX-DED', 'HR-TAX-DED'],
   'officialForms.form.hr_tax_ded.name': ['Application for tax deductions', 'Заявление о налоговых вычетах', 'Салық шегерімі туралы өтініш'],
+  // The two hiring forms of T-4438: the labour contract and the personal sheet. Their kk wording
+  // of the FORMS is a machine draft (`priv/print_forms/messages.json`), so the screen shows the
+  // same short code in every language and the name of the printed title.
+  'officialForms.form.hr_contract.code': ['HR-CONTRACT', 'HR-CONTRACT', 'HR-CONTRACT'],
+  'officialForms.form.hr_contract.name': ['Labour contract', 'Трудовой договор', 'Еңбек шарттасы'],
+  'officialForms.form.hr_pers_sheet.code': ['HR-PERS-SHEET', 'HR-PERS-SHEET', 'HR-PERS-SHEET'],
+  'officialForms.form.hr_pers_sheet.name': ['Personal sheet', 'Личный лист работника', 'Жұмысшының жеке парағы'],
 
   // The month sheet (T-4415): the third HR form, with no ministry form code either (the catalog holds
   // `hr_timesheet.title`, no `<form>.form_code`), so the screen shows the platform's own short code.
