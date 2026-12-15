@@ -151,7 +151,8 @@
           "web/src/modules/hr/HrEmployeesPage.tsx:59",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
           "web/src/modules/hr/hrRoutes.tsx:57",
-          "web/src/modules/hr/hrRoutes.tsx:65"
+          "web/src/modules/hr/hrRoutes.tsx:65",
+          "web/src/modules/hr/hrRoutes.tsx:67"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status"
       },
@@ -321,6 +322,7 @@
           "lib/letflow/modules/hr/order_print.ex:55",
           "web/src/modules/hr/hrRoutes.tsx:89",
           "web/src/modules/hr/hrRoutes.tsx:97",
+          "web/src/modules/hr/hrRoutes.tsx:110",
           "web/src/modules/hr/HrOrderPage.tsx:85"
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk"
@@ -662,7 +664,9 @@
           "web/src/modules/hr/HrHiringPage.tsx:1",
           "web/src/modules/hr/hr.api.ts:1",
           "web/src/modules/hr/hrRoutes.tsx:105",
-          "web/src/modules/hr/hrRoutes.tsx:109"
+          "web/src/modules/hr/hrRoutes.tsx:109",
+          "web/src/modules/hr/hrRoutes.tsx:118",
+          "web/src/modules/hr/hrRoutes.tsx:126"
         ],
         "result": "built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)"
       }
