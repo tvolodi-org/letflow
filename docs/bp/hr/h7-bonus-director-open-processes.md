@@ -52,6 +52,37 @@ accounting, README A-1); the employee's own-data view (H8).
 **Dependency rule for the operator.** H7 builds nothing before H2 is merged (the documents it lists and the bonus form it opens are
 H2's). Part D also waits for H3 (an HR process exists only from H3 on). The build tasks in section 6 carry these `after` lines.
 
+### 2.1 What the platform already has for this
+
+For the Documents tab and "New document" of build row H7-3. Read on origin/main of 15 Dec 2026 (commit `533ebe259`, the trunk this
+branch now holds) and in the tree of this branch, where row H7-3 is built. Every pointer below was re-read at `533ebe259`: the trunk
+moved twice under the branch (from `031e10931` to `f8f306406`, a stock guide, and to `533ebe259`, the stock conclusions register), and
+no pointer of this section moved with either commit. The pointers into the files of this branch
+(`web/src/modules/hr/HrEmployeeCardPage.tsx`, `web/src/modules/hr/HrOrdersPage.tsx`, `web/src/modules/hr/HrOrderPage.tsx`) hold in
+the tree the branch ships with, where row H7-3 is built.
+
+Two modules solve the same kind of problem today. **stock** and **assets** keep their documents in a register of their own: the list in the
+pane of the document workspace (`DocLayout`), a "New" menu in the header of that screen
+(`web/src/modules/stock/documents/DocumentsWorkspace.tsx:345`, `web/src/modules/assets/documents/DocumentsWorkspace.tsx:76`) and a draft
+form of a kind at `.../new?kind=<kind>`. **assets** starts a document FROM a card as well: the card's action menu opens the draft form
+with the card as its line (`web/src/modules/assets/AssetCardActionsMenu.tsx:3`). **org** puts a record-scoped creation in the panel of the
+chosen record (`web/src/modules/org/UnitsPage.tsx:164`). The pattern this row follows: the documents of a record are a tab of that record's
+panel, the kinds come from the platform's one "New" menu, and the draft form of a kind opens with the record in the address.
+
+| What the platform has | Where | Reused or Deviates |
+|---|---|---|
+| One screen, the list beside the record | `web/src/components/ui/listDetail/ListDetail.tsx:73`; the employees screen `web/src/modules/hr/HrEmployeesPage.tsx:187`, the asset cards `web/src/modules/assets/AssetCardsPage.tsx:417` | Reused: the Documents tab is a tab of the card panel, the detail pane of the employees screen; it is not a screen and not a route of its own (baseline item 2) |
+| The tabs of a detail pane | the strip `web/src/components/ui/Tabs.tsx:24` and the tabs of a detail pane `web/src/components/ui/listDetail/DetailTabs.tsx:24` (the asset card `web/src/modules/assets/AssetCardsPage.tsx:320`); the card `web/src/modules/hr/HrEmployeeCardPage.tsx:371` | Reused: the Documents tab is the third tab of the strip the card already had (`web/src/modules/hr/HrEmployeeCardPage.tsx:374`), so the card carries one tab mechanism and not two; it keeps the shape of that screen, one panel at a time, because its panels are forms with their own state (`web/src/modules/hr/HrEmployeeCardPage.tsx:206`), which is not the assets module's variant (every panel stays mounted) |
+| The rows of a list | `web/src/components/ui/DataTable.tsx:127` | Reused: the rows of the tab are a `DataTable` with the columns of the H2 register (kind, number, date, state) |
+| The states of a list (loading, empty, error with a retry) | `web/src/components/ui/QueryStateBoundary.tsx:38` | Reused: the tab reads through that boundary and shows the error with a retry of its own |
+| The notice of a longer list | `web/src/components/ui/TruncatedNotice.tsx:5`; the assets shell `web/src/modules/assets/AssetsShell.tsx:149` | Reused: the server caps the list and the tab says so instead of hiding the cap |
+| The state of a row | `web/src/components/ui/StatusPill.tsx:27` | Reused: the state column is a pill with the tone of the order state |
+| The one "New" menu of a screen (R3 of `docs/design-system/page-header-actions.md`) | `web/src/components/ui/NewMenu.tsx:31`; the stock documents workspace `web/src/modules/stock/documents/DocumentsWorkspace.tsx:345` | Reused: the menu of the tab is that component, labelled "New document"; an item opens the draft form of its kind (`web/src/modules/hr/HrEmployeeCardPage.tsx:193`) |
+| One button per kind while the kinds are few (the same R3) | the start value of the kinds `lib/letflow/modules/hr/settings.ex:19` | Deviates because the kinds are a tenant setting read at runtime (`lib/letflow/modules/hr/settings.ex:27`), so the screen cannot know their number before the read; the menu takes the kinds of the server's answer (`web/src/modules/hr/HrEmployeeCardPage.tsx:202`) |
+| Where a creation action sits (R2 of the same page) | the panel of the record: the org unit `web/src/modules/org/UnitsPage.tsx:164`, the location `web/src/modules/locations/LocationTreePage.tsx:386` | Reused: a record-scoped creation stays in the panel of its record (the exception R2 names); the menu sits in the head of the tab that lists the documents (`web/src/modules/hr/HrEmployeeCardPage.tsx:454`) |
+| Starting a document of a kind from a record | the assets module: the card's action menu opens the draft form with the card as its line (`web/src/modules/assets/AssetCardActionsMenu.tsx:3`), the address carries the ids (`web/src/modules/assets/cardActions.ts:131`), the form prefills its lines (`web/src/modules/assets/documents/DocumentForm.tsx:61`) | Reused: the HR tab does the same, the address of the draft form carries the kind and the employee (`web/src/modules/hr/HrOrdersPage.tsx:58`), and the first line starts with that employee (`web/src/modules/hr/HrOrderPage.tsx:123`) |
+| The permission of the read | `web/src/modules/hr/hrPermissions.ts:10`; the route `lib/letflow/modules/hr/router.ex:328` | Reused: the tab is read with the module's own permission `HrAccess`, the atom the employee and order screens use; the route carries it and answers as not found for any other id |
+
 ## 3. Decisions (BA, by the documents; UNVERIFIED where marked)
 
 **D1. The Documents tab and "New document".**
