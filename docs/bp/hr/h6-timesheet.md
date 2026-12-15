@@ -27,7 +27,9 @@ business trip (series П). Payroll stays out: hours are shown, not paid (README 
 
 ## What the platform already has for this
 
-Read on 15 Dec 2026 (web task H6-4) at `origin/main` 00a2f8bcd (the tip of the product trunk that day, re-read after the trunk moved under the branch; the pointers below hold in that revision and in the tree this branch ships). Two modules compared for each problem that exists elsewhere.
+Read on 15 Dec 2026 (web task H6-4) at `origin/main` b9b33afdd (the tip of the product trunk after the merge of
+the hirings screens; every pointer below was re-read in that revision and in the tree this branch ships, and
+holds there). Two modules compared for each problem that exists elsewhere.
 
 - Month grid: the calendar `web/src/components/ui/CalendarGrid.tsx:42`, used by the maintenance calendar (`web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85`). **Deviates because** its properties (`CalendarGrid.tsx:7`) take one month and `renderDay(iso)`, and it lays the days out in weeks (`monthCells`, `CalendarGrid.tsx:23`): it has no row dimension, so it cannot carry employees by days. **Reused:** the platform table `DataTable` (`web/src/components/ui/DataTable.tsx:127`), one row per employee, one column per day.
 - Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx:155`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx:417`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
@@ -72,7 +74,7 @@ family of timesheet forms and of the sample.
 
 The module settings live in the HR module's tenant row (`tenant_modules.settings`), as H1 keeps its officers list there
 (h1-module-shell.md section 3.2, on the open branch of T-4377). The allowed tenant setting keys
-(`lib/letflow/identity/tenant_settings.ex:39`) are NOT extended: they are platform settings, these are HR settings.
+(`lib/letflow/identity/tenant_settings.ex:40`) are NOT extended: they are platform settings, these are HR settings.
 
 NOT changeable by a tenant: the list of kinds (system-fixed, D-268), the rule that a closed month refuses changes, the reason
 required for a correction and for a reopening. A tenant that wants another rule there asks for a core change (none is asked).

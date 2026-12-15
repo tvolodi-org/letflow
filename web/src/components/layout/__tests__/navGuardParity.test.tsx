@@ -51,6 +51,12 @@ const NO_GUARD = new Set([
   '/admin/hr/employees',
   // HR slice H6 (row H6-4): the month timesheet of the same officer, for the same reason.
   '/hr/timesheets',
+  // HR slice H3 (row B8): the hirings of the Chief HR Officer, for the same reason as the employee cards
+  // above: the per-user grant of the Chief HR Officer (BP-HR-02, D-276) reaches the server and not the
+  // access list of the SPA, so a client-side guard would refuse the screen to the very person the hiring
+  // process names. The server is the gate: every hiring route carries the policy key `:HrAccess`
+  // (lib/letflow/modules/hr/router.ex:474-497).
+  '/admin/hr/hirings',
 ])
 
 const entries = [

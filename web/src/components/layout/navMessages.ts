@@ -94,6 +94,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/hr/employees': 'Employees (HR)',
       '/admin/hr/orders': 'Orders',
       '/hr/timesheets': 'Timesheet',
+      '/admin/hr/hirings': 'Hirings',
     },
   },
   ru: {
@@ -172,6 +173,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/hr/employees': 'Сотрудники (HR)',
       '/admin/hr/orders': 'Приказы',
       '/hr/timesheets': 'Табель',
+      '/admin/hr/hirings': 'Наймы',
     },
   },
   kk: {
@@ -250,6 +252,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/hr/employees': 'Қызметкерлер (HR)',
       '/admin/hr/orders': 'Бұйрықтар',
       '/hr/timesheets': 'Табеу',
+      '/admin/hr/hirings': 'Жалдаулар',
     },
   },
 }

@@ -1,13 +1,16 @@
-/** web/src/modules/hr/index.ts — HR slice H1, build rows W1 and W2 (BP-HR-02, BP-HR-03) and HR slice H2, build
- *  row W1 (the order register and the order screens, BP-HR-21 to BP-HR-23). The HR module's ModuleDefinition
- *  (registered in web/src/modules/registry.ts): the Chief HR Officer list of the tenant administrator, the
- *  employee cards of the Chief HR Officer, the order register and the month timesheet (slice H6, row H6-4).
+/** web/src/modules/hr/index.ts — HR slice H1, build rows W1 and W2 (BP-HR-02, BP-HR-03), HR slice H2, build
+ *  row W1 (the order register and the order screens, BP-HR-21 to BP-HR-23), HR slice H3, build row B8 (the
+ *  hirings list and the hiring screens, BP-HR-31) and HR slice H6, build row H6-4 (the month timesheet).
+ *  The HR module's ModuleDefinition (registered in web/src/modules/registry.ts): the Chief HR Officer list of
+ *  the tenant administrator, the employee cards of the Chief HR Officer, the order register, the hirings and
+ *  the month timesheet.
  *
  *  SPA paths: admin/hr/officers (the Chief HR Officer list of the tenant administrator), admin/hr/employees (the
- *  employee cards), admin/hr/orders (the order register) and hr/timesheets (the timesheet). Nav labels are English literals (ModuleNavItem.label
- *  is a plain string); the screens themselves are en/ru/kk. The permission of an entry is the atom the server
- *  guards the routes of the screen with (`Letflow.Modules.Hr.Router`): `HrOfficersManage` for the officer list,
- *  `HrAccess` for the employees, the orders and the timesheet. `depends_on` is empty on purpose: the SPA module imports no other
+ *  employee cards), admin/hr/orders (the order register), admin/hr/hirings (the hirings list) and hr/timesheets
+ *  (the timesheet). Nav labels are English literals (ModuleNavItem.label is a plain string); the screens
+ *  themselves are en/ru/kk. The permission of an entry is the atom the server guards the routes with
+ *  (`Letflow.Modules.Hr.Router`): `HrOfficersManage` for the officer list, `HrAccess` for the employees, the
+ *  orders, the hirings and the timesheet. `depends_on` is empty on purpose: the SPA module imports no other
  *  module's code (the backend manifest of the module depends on org). */
 import type { ModuleDefinition } from '@/modules/types'
 import { HR_ACCESS, HR_OFFICERS_MANAGE } from './hrPermissions'
@@ -22,5 +25,6 @@ export const hrModuleDefinition: ModuleDefinition = {
     { to: '/admin/hr/employees', label: 'Employees (HR)', permission: HR_ACCESS },
     { to: '/admin/hr/orders', label: 'Orders', permission: HR_ACCESS },
     { to: '/hr/timesheets', label: 'Timesheet', permission: HR_ACCESS },
+    { to: '/admin/hr/hirings', label: 'Hirings', permission: HR_ACCESS },
   ],
 }

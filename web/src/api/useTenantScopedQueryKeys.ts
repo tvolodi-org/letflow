@@ -145,6 +145,11 @@ export function useTenantScopedQueryKeys() {
       /** HR slice H6 (row H6-4): the month sheet and its history. */
       timesheet: (year: number, month: number) => queryKeys.hr.timesheet(tenantId, year, month),
       timesheetHistory: (year: number, month: number) => queryKeys.hr.timesheetHistory(tenantId, year, month),
+      /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
+      hirings: () => queryKeys.hr.hirings(tenantId),
+      hiring: (id: string) => queryKeys.hr.hiring(tenantId, id),
+      /** The org units and positions the application form of the hiring offers (row B8). */
+      orgRefs: () => queryKeys.hr.orgRefs(tenantId),
     },
     /** HR slice 5 (T-4402): the tenant's table of the kinds of time. */
     timeCodes: {

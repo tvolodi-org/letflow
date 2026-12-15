@@ -36,7 +36,7 @@ import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
 import { parseFilename } from '@/lib/parseFilename'
 import { timesheetsApi, type TimesheetCell, type TimesheetRow } from '@/api/timesheets'
-import { HrIntlProvider, TIME_KIND_LABELS } from './hrMessages'
+import { HrIntlProvider, MONTH_NAMES, TIME_KIND_LABELS, WEEKDAY_LETTERS } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
 import type { PrintFormat, PrintLang } from './hrPrint'
 
@@ -133,7 +133,7 @@ function TimesheetInner() {
     () =>
       Array.from({ length: 12 }, (_, i) => ({
         value: String(i + 1),
-        label: new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2020, i, 1)),
+        label: (MONTH_NAMES[locale as UiLocale] ?? MONTH_NAMES.en)[i],
       })),
     [locale],
   )
@@ -167,7 +167,10 @@ function TimesheetInner() {
 
     const days = Array.from({ length: dayCount }, (_, i) => {
       const day = i + 1
-      const weekday = new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(year, month - 1, day))
+      const weekday =
+        (WEEKDAY_LETTERS[locale as UiLocale] ?? WEEKDAY_LETTERS.en)[
+          new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+        ]
       return {
         key: `d${day}`,
         label: `${day} ${weekday}`,

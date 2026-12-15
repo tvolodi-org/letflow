@@ -71,6 +71,7 @@ const REFUSED = ['permission-denied', 'access-error', 'not-found-page']
 // admin holds the start permission: its fixed and module entries plus the two startable processes (T-3298; T-4249 adds the
 // assets settings entry; T-4368 adds the maintenance calendar; T-4409 adds the HR officers entry). T-4513: Promotion
 // Reviews and DLQ left the company administrator's menu (they are tools of the platform now), so the count is two lower.
+// The HR entries (T-4439 adds the hirings entry) need `HrAccess`, which the company administrator does not hold.
 const EXPECTED_COUNT: Record<NavRole, number> = { admin: 58, storekeeper: 11, worker: 4, scoped: 2 }
 
 describe('T-1522 walk: every visible sidebar entry opens a page, for each role', () => {

@@ -14,6 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
 
 expect.extend(jestDomMatchers)
@@ -149,6 +150,52 @@ describe('H6-4 the month timesheet of the officer', () => {
     // the legend names the kind in the language of the screen, never the raw key or the word of the server
     expect(screen.getByTestId('hr-timesheet-legend')).toHaveTextContent('hours — Worked day')
     expect(screen.getByTestId('hr-timesheet-legend').textContent).not.toContain('worked_day')
+  })
+
+  it('names the month and the weekday of a day in the language of the screen', async () => {
+    fakeServer()
+    const { container } = renderPage()
+    await screen.findByText('Invented Person One')
+
+    const year = container.querySelector('select[name="hr-timesheet-year"]') as HTMLSelectElement
+    const month = container.querySelector('select[name="hr-timesheet-month"]') as HTMLSelectElement
+
+    // the month select shows the NAME of the month, never its number
+    fireEvent.change(month, { target: { value: '2' } })
+    expect(month.selectedOptions[0].textContent).toBe('February')
+    fireEvent.change(month, { target: { value: '6' } })
+    expect(month.selectedOptions[0].textContent).toBe('June')
+
+    // February of the year the screen offers (the last of its years): the header of every day carries
+    // the number of the day and the letter of its weekday, never the name of a weekday
+    const thisYear = year.options[year.options.length - 1].value
+    fireEvent.change(year, { target: { value: thisYear } })
+    fireEvent.change(month, { target: { value: '2' } })
+    const headers = await screen.findAllByText(/^\d{1,2} [A-ZА-Я]$/)
+    expect(headers.length).toBeGreaterThan(20)
+    expect(headers.every((h) => /^\d{1,2} [SMTWFS]$/.test(h.textContent ?? ''))).toBe(true)
+    // the first day of the month carries the letter of ITS weekday
+    const first = new Date(Date.UTC(Number(thisYear), 1, 1)).getUTCDay()
+    expect(headers[0].textContent).toBe(`1 ${['S', 'M', 'T', 'W', 'T', 'F', 'S'][first]}`)
+  })
+
+  it('names the month and the weekday of a day in Russian too', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    try {
+      fakeServer()
+      const { container } = renderPage()
+      await screen.findByText('Invented Person One')
+
+      const month = container.querySelector('select[name="hr-timesheet-month"]') as HTMLSelectElement
+      fireEvent.change(month, { target: { value: '2' } })
+      expect(month.selectedOptions[0].textContent).toBe('февраль')
+
+      const headers = await screen.findAllByText(/^\d{1,2} [А-Я]$/)
+      expect(headers.length).toBeGreaterThan(20)
+      expect(headers.every((h) => /^\d{1,2} [ВПСЧ]$/.test(h.textContent ?? ''))).toBe(true)
+    } finally {
+      useUiLocaleStore.getState().setLocaleTransient(null)
+    }
   })
 
   it('corrects a cell with a reason and the server is asked for the correction', async () => {

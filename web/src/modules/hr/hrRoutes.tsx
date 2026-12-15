@@ -1,11 +1,11 @@
 /** hrRoutes — route objects of the HR module (HR slice H1, build rows W1 and W2; HR slice H2, build row W1;
- *  BP-HR-02, BP-HR-03, BP-HR-21 to BP-HR-23); registry.ts wraps them in ModuleGuard. The Chief HR Officer
- *  screen of the tenant administrator is a list route, so it is in the menu (no entry in
- *  docs/design-system/navigation-exceptions.md). The employee screens of the Chief HR Officer (build row W2)
- *  are the list of the cards and the two routes that open a card or a new employee in its detail pane (the
- *  rule 2a of the design system: one record is read and written in the pane of the list). The order register
- *  of slice H2 (build row W1) is the only
- *  other route of the HR module that is in the menu; the order and the new order are actions of the register
+ *  HR slice H3, build row B8; BP-HR-02, BP-HR-03, BP-HR-21 to BP-HR-23, BP-HR-31); registry.ts wraps them in
+ *  ModuleGuard. The Chief HR Officer screen of the tenant administrator is a list route, so it is in the menu
+ *  (no entry in docs/design-system/navigation-exceptions.md). The employee screens of the Chief HR Officer
+ *  (build row W2) are the list of the cards and the two routes that open a card or a new employee in its
+ *  detail pane (the rule 2a of the design system: one record is read and written in the pane of the list). The
+ *  order register of slice H2 (build row W1) and the hirings list of slice H3 (build row B8) are the other
+ *  routes of the HR module that are in the menu; the order, the new order and the hiring are actions of them
  *  and live in docs/design-system/navigation-exceptions.md.
  *
  *  The month timesheet of the officer (`hr/timesheets`, slice H6, row H6-4) is a grid, not a list of records
@@ -13,17 +13,22 @@
  *  routes: the screen shows the server's 403 as the refusal page.
  *
  *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
- *  are the panes of one screen, and the screen stays mounted when the address changes.
+ *  are the panes of one screen, and the screen stays mounted when the address changes. The two hiring routes
+ *  render ONE element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the
+ *  two panes of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
  *
- *  The employee routes carry no `RequirePermission`: the HR permission of the Chief HR Officer is granted per
- *  user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA (`GET /me/access`) does
- *  not carry that per-user grant — the server refuses the calls of a caller without it (403 on the list, the
- *  same 404 as for an unknown card on a card, INV-5), and the screen shows that answer. */
+ *  The employee routes and the hiring routes carry no `RequirePermission`: the HR permission of the Chief HR
+ *  Officer is granted per user at the request edge (`Letflow.Api.HrOfficers`), and the access list of the SPA
+ *  (`GET /me/access`) does not carry that per-user grant — the server refuses the calls of a caller without it
+ *  (403 on the list, the same 404 as for an unknown card on a card, INV-5), and the screen shows that answer.
+ *  A client-side guard would refuse the screen to the very person the process names (the Chief HR Officer of
+ *  the list of the tenant administrator, BP-HR-02). */
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router-dom'
 import { useLocation, useParams } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
+import HrHiringsPage from './HrHiringsPage'
 import HrOfficersPage from './HrOfficersPage'
 import HrOrdersPage from './HrOrdersPage'
 import TimesheetPage from './TimesheetPage'
@@ -33,6 +38,16 @@ import { HR_ACCESS, HR_OFFICERS_MANAGE } from './hrPermissions'
 function HrOrderRoute(): ReactElement {
   const { id } = useParams()
   return <HrOrdersPage orderId={id} />
+}
+
+/** The hirings of the Chief HR Officer: the list and the hiring that is open are ONE screen (the rule 2a of
+ *  the design system: one record is read and written in the pane of the list, never on a page of its own).
+ *  Both routes render THIS element, so the screen stays mounted when the address changes: the list, its
+ *  columns and its loaded rows survive a click on a row, and the panel of the hiring is the pane of the list
+ *  (the employee routes of build row W2 do the same). */
+function HrHiringsRoute(): ReactElement {
+  const { id } = useParams()
+  return <HrHiringsPage hiringId={id} />
 }
 
 /** The employee screens of the Chief HR Officer: the list, the card and the create form are ONE screen (the
@@ -90,6 +105,14 @@ export const hrRouteObjects: RouteObject[] = [
             <HrOrderRoute />
           </RequirePermission>
         ),
+      },
+      {
+        path: 'hirings',
+        element: <HrHiringsRoute />,
+      },
+      {
+        path: 'hirings/:id',
+        element: <HrHiringsRoute />,
       },
     ],
   },
