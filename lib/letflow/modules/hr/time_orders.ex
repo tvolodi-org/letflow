@@ -4,7 +4,7 @@ defmodule Letflow.Modules.Hr.TimeOrders do
   `docs/bp/hr/entities.md` 1.5): the three order kinds about working time: `weekend_work` (work on a
   day off or holiday, series К), `overtime` (series К) and `business_trip` (series П).
 
-  This slice is plain documents: the module checks the `body` of a draft (`check/4`, called by
+  This slice is plain documents: the module checks the `body` of a draft (`check/3`, called by
   `Letflow.Modules.Hr.Orders` when a draft is created or changed) with checks that need no other
   record. An approval of these kinds posts nothing (the time rows, their reversal and the
   closed-month refusal are T-4447).
