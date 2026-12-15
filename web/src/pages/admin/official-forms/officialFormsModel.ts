@@ -10,7 +10,10 @@ export interface OfficialTemplateForm {
 /** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`.
  *  The two HR order forms (T-4428) are shipped forms like the others: the tenant's own active
  *  copy of them is what the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`),
- *  so the screen lists them and the tenant can replace them with its own Word template. */
+ *  so the screen lists them and the tenant can replace them with its own Word template.
+ *  The register of the HR order series (T-4592, `hr_order_register`) is a shipped form of the same
+ *  kind: the print of the register takes the tenant's own active copy of it too, so the screen
+ *  lists it as well. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
@@ -29,6 +32,7 @@ export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'hr_order_bonus', module: 'hr' },
   { id: 'hr_order_cancel', module: 'hr' },
   { id: 'hr_order_hire', module: 'hr' },
+  { id: 'hr_order_register', module: 'hr' },
   { id: 'hr_tax_ded', module: 'hr' },
 ]
 

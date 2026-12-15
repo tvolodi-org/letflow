@@ -75,6 +75,11 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_app_hire.name': ['Application for employment', 'Заявление о приеме на работу', 'Жұмысқа қабылдау туралы өтініш'],
   'officialForms.form.hr_order_hire.code': ['HR-ORDER-HIRE', 'HR-ORDER-HIRE', 'HR-ORDER-HIRE'],
   'officialForms.form.hr_order_hire.name': ['Order on employment', 'Приказ о приеме на работу', 'Жұмысқа қабылдау туралы бұйрық'],
+  // The register of the HR order series (T-4592): the printed list of the orders of one series.
+  // It carries no ministry form code either, so the screen shows the platform's own short code,
+  // the same in every language; the name is the printed title of the form.
+  'officialForms.form.hr_order_register.code': ['HR-REGISTER', 'HR-REGISTER', 'HR-REGISTER'],
+  'officialForms.form.hr_order_register.name': ['Register of orders', 'Реестр приказов', 'Бұйрықтар тізімі'],
   'officialForms.form.hr_tax_ded.code': ['HR-TAX-DED', 'HR-TAX-DED', 'HR-TAX-DED'],
   'officialForms.form.hr_tax_ded.name': ['Application for tax deductions', 'Заявление о налоговых вычетах', 'Салық шегерімі туралы өтініш'],
 
