@@ -353,6 +353,13 @@ defmodule Letflow.Modules.Hr.Orders do
   def get(prefix, id), do: ReadApi.lookup(prefix, id, [@type_name])
 
   @doc """
+  The number of orders the list of the register reads at most. The screen shows the same number
+  when its list is cut, and the printed register names it in its note.
+  """
+  @spec list_cap() :: pos_integer()
+  def list_cap, do: @list_cap
+
+  @doc """
   The orders of the tenant, filtered by `series` (`ls|k|p`), `state` and `year` (of `order_date`),
   newest date first, at most #{@list_cap} (`truncated` says when more exist). A bad filter value
   is `{:error, {:field_invalid, key}}`.

@@ -328,6 +328,9 @@ defmodule Letflow.Modules.Hr.Router do
   # one series); the state and the year are the filters of the screen. The KZ default template is
   # `hr_order_register`, the wording is `priv/print_forms/messages.json`. The route is declared
   # BEFORE `GET /orders/:id`, so the literal path is not read as an order id.
+  #
+  # The list of the server reads at most `Orders.list_cap/0` orders; the register says in its note
+  # when it holds only the first of them, so a cut register does not look like a complete one.
   authz_get "/orders/print-register", :HrAccess, scope: :tenant_wide do
     query = Plug.Conn.fetch_query_params(conn).query_params
 
@@ -335,8 +338,9 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, series} <- print_series(query["series"]),
          filters = register_filters(series, query),
-         {:ok, %{items: orders}} <- Orders.list(prefix(conn), filters),
-         {:ok, form, data} <- OrderPrint.register_data(prefix(conn), orders, filters, lang),
+         {:ok, %{items: orders, truncated: truncated}} <- Orders.list(prefix(conn), filters),
+         {:ok, form, data} <-
+           OrderPrint.register_data(prefix(conn), orders, filters, lang, truncated),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
       send_form(conn, bin, format, "register_" <> series)
     else

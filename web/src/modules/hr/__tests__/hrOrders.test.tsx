@@ -136,6 +136,15 @@ describe('W1 the order register', () => {
     expect(screen.queryByText('c-1')).not.toBeInTheDocument()
   })
 
+  it('names the kind of every row, never the key of the kind', async () => {
+    fakeServer([{ ...ORDER, record_id: 'o-9', kind: 'leave' }])
+    renderPage('/admin/hr/orders')
+    // the wording of the kind comes from the catalog of the module: a leave order reads "Leave",
+    // never the key of its kind
+    expect(await screen.findByText('Leave')).toBeInTheDocument()
+    expect(screen.queryByText('hr.orders.kind.leave')).not.toBeInTheDocument()
+  })
+
   it('asks the server for the series of the open tab and filters by state', async () => {
     fakeServer()
     renderPage('/admin/hr/orders')

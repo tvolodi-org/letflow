@@ -328,7 +328,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 **Steps.**
 
 1. **Chief HR Officer (a user in the hr_officers list)**: screen `Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)`, `hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)`, `application form: the candidate of the first step (built, T-4439)`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
-   Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; planned: the screens
+   Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; planned: the forms of the steps 2 to 5 (B9)
 
 **Refusals.**
 
@@ -343,7 +343,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task T-4439, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.
 - security: no
 
 ## BP-HR-32 -- Conclude a labour contract with probation

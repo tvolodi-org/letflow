@@ -9,7 +9,10 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
   screen (the series, the state, the year) decide the rows; P-5 the refusals (a bad series, a bad
   state, a bad year, a bad format, a bad language) write nothing; P-6 a caller without
   `:HrAccess` is refused (403) and another tenant never sees the orders of this tenant (INV-1,
-  INV-10).
+  INV-10); P-7 the kind column of every row carries the wording of the print catalog, never the
+  key of the kind (the `leave` kind, the review finding of 15 Dec 2026); P-8 the register carries
+  a note that says whether it holds every order the filter selected or only the first ones (the
+  cap of the list of the server).
 
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only
   (D-261).
@@ -29,6 +32,7 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
   alias Letflow.Entities.Records
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
   alias Letflow.TenantFixture
@@ -212,6 +216,23 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
     hr_call(t, :get, "/orders/print-register", user, %{}, query)
   end
 
+  # The line of one order of the register, as the mapper of the print builds it.
+  defp register_line(ctx, kind, lang \\ "ru") do
+    %{a: a, c1: c1} = ctx
+
+    order = %{
+      "kind" => kind,
+      "state" => "draft",
+      "order_date" => "2026-03-10",
+      "employees" => [c1]
+    }
+
+    {:ok, _form, data} =
+      OrderPrint.register_data(a.schema_name, [order], %{"series" => "k"}, lang)
+
+    data
+  end
+
   defp docx_text(bin) do
     {:ok, files} = :zip.unzip(bin, [:memory])
     {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
@@ -340,5 +361,59 @@ defmodule Letflow.Modules.Hr.OrderPrintTest do
     # the register of another tenant holds nothing of this tenant (INV-1)
     text = conn_text(register(b, ob, %{"series" => "k", "format" => "docx"}))
     refute text =~ "01-К"
+  end
+
+  test "P-7: the kind column carries the wording of the catalog, never the key of the kind",
+       ctx do
+    # every kind of the module has a wording in the print catalog (the `leave` kind had none:
+    # its line printed the raw key)
+    for kind <- Letflow.Modules.Hr.OrderKinds.kinds() do
+      line = register_line(ctx, kind)["lines"] |> List.first()
+      refute line["kind"] == kind, "the kind #{kind} prints its own key"
+      assert line["kind"] != ""
+    end
+
+    # the wording of the `leave` kind, in the two languages of the print
+    assert register_line(ctx, "leave")["lines"] |> List.first() |> Map.get("kind") == "Отпуск"
+
+    assert register_line(ctx, "leave", "kk")["lines"] |> List.first() |> Map.get("kind") ==
+             "Демалыс"
+  end
+
+  test "P-8: the register says whether it holds every order of the filter or only the first ones",
+       ctx do
+    # a register the server cut at its cap says how many of the orders it shows
+    %{a: a, c1: c1} = ctx
+
+    order = %{
+      "kind" => "leave",
+      "state" => "draft",
+      "order_date" => "2026-03-10",
+      "employees" => [c1]
+    }
+
+    {:ok, _form, data} =
+      OrderPrint.register_data(a.schema_name, [order], %{"series" => "k"}, "ru", true)
+
+    assert data["note"] =~ "500"
+    refute data["note"] =~ "{n}"
+
+    # a register that holds every order the filter selected says so
+    {:ok, _form, data} =
+      OrderPrint.register_data(a.schema_name, [order], %{"series" => "k"}, "ru", false)
+
+    assert data["note"] =~ "все приказы"
+    refute data["note"] =~ "500"
+  end
+
+  test "P-8b: the printed register carries the note under its rows", ctx do
+    %{a: a, o: o, c1: c1} = ctx
+    approved!(a, o, [c1])
+
+    text = conn_text(register(a, o, %{"series" => "k", "format" => "docx"}))
+    # the label of the note and its wording: the register of one order holds every order the
+    # filter selected, so it says so
+    assert text =~ "Примечание"
+    assert text =~ "все приказы"
   end
 end

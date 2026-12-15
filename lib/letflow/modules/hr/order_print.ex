@@ -36,6 +36,11 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   filtered list of the screen (the tab of the series, the state and the year), so the printed
   register and the screen show the same orders. The header carries the letters of the series and the
   year of the filter.
+
+  The register carries a NOTE under its rows: it says whether the printed rows are all the orders
+  the filter selected, or only the first `n` of them (the list of the server reads at most
+  `Letflow.Modules.Hr.Orders.list_cap/0` orders; the screen says the same when its list is cut).
+  A register that stops silently at the cap would look like a complete one.
   """
 
   alias Letflow.Documents.FormPrint
@@ -130,14 +135,18 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   its line carries none.
 
   The header carries the letters of the series and the year of the filter (blank when the filter
-  names no year). `{:ok, form, data}`; the form is the KZ default template `hr_order_register`, the
+  names no year). The note under the rows says whether the rows are all the orders the filter
+  selected or only the first `n` of them: `truncated` is the flag of the list of the server.
+
+  `{:ok, form, data}`; the form is the KZ default template `hr_order_register`, the
   wording is `priv/print_forms/messages.json`. `{:error, :unknown_series}` for a series the module
   does not know.
   """
-  @spec register_data(String.t(), [map()], map(), String.t()) ::
+  @spec register_data(String.t(), [map()], map(), String.t(), boolean()) ::
           {:ok, String.t(), map()} | {:error, term()}
-  def register_data(prefix, orders, filters, lang)
-      when is_binary(prefix) and is_list(orders) and is_map(filters) and is_binary(lang) do
+  def register_data(prefix, orders, filters, lang, truncated \\ false)
+      when is_binary(prefix) and is_list(orders) and is_map(filters) and is_binary(lang) and
+             is_boolean(truncated) do
     case OrderKinds.register_type(Map.get(filters, "series")) do
       {:ok, type} ->
         definition = series_definition(type, prefix)
@@ -162,7 +171,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
          %{
            "series" => letters(definition),
            "year" => text(Map.get(filters, "year")),
-           "lines" => lines
+           "lines" => lines,
+           "note" => register_note(truncated, lang)
          }}
 
       :error ->
@@ -237,6 +247,17 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   # The wording of the state: the same catalog, the same wording as the screen shows
   # ("Черновик", "Утверждён", ...). A state the catalog does not name prints its key.
   defp state_text(state, lang), do: catalog_text("hr_order_register.state.", state, lang)
+
+  # The note under the rows: the register says whether it holds all the orders the filter selected
+  # or only the first ones. The number of the cap is the one the list of the server reads (the
+  # screen shows the same number when its list is cut); the wording of the catalog carries the
+  # placeholder `{n}` for it.
+  defp register_note(truncated, lang) do
+    key = if truncated, do: "note.truncated", else: "note.all"
+
+    catalog_text("hr_order_register.", key, lang)
+    |> String.replace("{n}", Integer.to_string(Orders.list_cap()))
+  end
 
   # One value of the print catalog: the wording of the screen for that value, in the language of
   # the print. A value the catalog does not name prints its own key.
