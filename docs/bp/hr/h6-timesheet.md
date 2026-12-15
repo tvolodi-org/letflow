@@ -207,14 +207,17 @@ the signatures after the last row (decision D6; UAT assumption, to be confirmed 
 Each becomes `test/uat/browser/BP-PLATFORM-<n>-<name>.json` in the format of `docs/bp/uat-browser-scenario-format.md`, played by
 the generic driver; its first nightly verdict goes to the PM. The files are written in the build task that adds the screen
 (the format checks every label against the catalog, and the labels do not exist yet). Tenant: the HR acceptance tenant (sss-co,
-created when H1 is ready, D-265): **BLOCKED-by-environment until that tenant exists and H6 is built.** Actor: the Chief HR
-Officer of that tenant's roster (no such actor exists yet in `test/fixtures/uat/actors.yaml`; it is added when the tenant is
-created; no step is written for an actor that does not exist). Data: invented ("Employee A"), created by the API steps of the
+created when H1 is ready, D-265): **BLOCKED-by-environment until that tenant exists** (the screen of H6-4 is built; the print
+route of H6-5 and the order forms of H6-6 are not). Actor: the tenant administrator of that tenant (the inputs
+`tenant_admin_username` and `tenant_admin_password`); the HR permission is a permission of a ROLE (owner D-276 point 1: there
+is no parallel list of HR officers any more, BP-HR-02), so the run grants `HrAccess` to the Tenant administrator role the
+acting user holds and puts the grants of that role back in its cleanup; no step is written for an actor that does not exist.
+Data: invented ("Employee A"), created by the API steps of the
 file and cleaned by them. Values are read at the start (the month's norm, the computed cell), never hard-coded.
 
 | Planned file | Steps (business words) | Expected |
 |---|---|---|
-| `BP-PLATFORM-60-hr-timesheet-ui.json` | API: create Employee A working since before the month; open "Timesheet" for a past open month; read the cell of a working day and of a weekend; correct one working day to sick leave with a reason; save; close the month; try to correct another day; reopen without a reason; reopen with a reason; open "History"; print | the cells show the codes of the codes table; the correction shows its code and the totals move by one day; the closed month refuses the change with a readable sentence; reopen without a reason is refused; History shows close and reopen with the reason; the print opens. Cleanup: remove the correction, leave the month open as it was at the start |
+| `BP-PLATFORM-60-hr-timesheet-ui.json` | API: grant the HR permission to the Tenant administrator role (the HR access follows the role, owner D-276 point 1) and read the grants of that role back; API: create Employee A working since before the month; open "Timesheet" for a past open month; read the cell of a working day and of a weekend; correct one working day to sick leave with a reason; save; close the month; try to correct another day; reopen without a reason; reopen with a reason; open "History"; print | the cells show the codes of the codes table; the correction shows its code and the totals move by one day; the closed month refuses the change with a readable sentence; reopen without a reason is refused; History shows close and reopen with the reason; the print opens. Cleanup: dismiss Employee A, leave the month open as it was at the start, put the permissions of the role back |
 | `BP-PLATFORM-61-hr-weekend-work-order-ui.json` | create a work-on-a-day-off order for Employee A with two dates that are days off; approve it; open the month | the two cells show the holiday-work code and the hours; a date that is a working day is refused on the form. Cleanup: a cancelling order (H2) |
 | `BP-PLATFORM-62-hr-overtime-order-ui.json` | create an overtime order with hours with two decimals and the consent text; approve; open the month | the day shows the overtime hours beside the day's kind; without the consent text the order is refused. Cleanup: a cancelling order |
 | `BP-PLATFORM-63-hr-business-trip-order-ui.json` | create a trip order over four calendar days; approve; open the month | the form shows four calendar days; four cells show the trip code; "to" before "from" is refused. Cleanup: a cancelling order |
@@ -230,7 +233,7 @@ file and cleaned by them. Values are read at the start (the month's norm, the co
 | H6-4 | feat(web): the Timesheet screen (grid, cell dialog, close, reopen, history) + `BP-PLATFORM-60` browser file | `web/src/modules/hr/` page, hook, messages en/ru/kk, navigation, tests, the browser file, the screenshot matrix | H6-2, the H1 web shell (W1) | ~500 lines, ~10 files |
 | H6-5 | feat(hr): the KZ default template `hr_timesheet` (filled and empty) and the print route; the grid block in the renderer if section 5's check says it is missing (then flagged as a core change of the print module) | `priv/country_pack/KZ/` template file and `pack.json` `print_forms` line, `priv/print_forms/messages.json`, the print route, tests | H6-2 | ~400 lines, ~6 files |
 | H6-6 | feat(web): the three order forms on the H2 order screen + `BP-PLATFORM-61/62/63` browser files | `web/src/modules/hr/` order form sections, messages, tests, three browser files, shots | H6-3, the H2 web order screen | ~450 lines, ~10 files |
-| H6-7 | docs(bp): BP-PLATFORM-60..63 to `implemented` with their code_refs and browser files | `docs/bp/platform.json`, `docs/bp/platform.md` | H6-4, H6-5, H6-6 merged; the tenant sss-co and its Chief HR Officer actor exist | small |
+| H6-7 | docs(bp): BP-PLATFORM-60..63 to `implemented` with their code_refs and browser files | `docs/bp/platform.json`, `docs/bp/platform.md` | H6-4, H6-5, H6-6 merged; the tenant sss-co and its tenant administrator account exist | small |
 
 Order: H6-1, H6-2, then H6-3 / H6-4 / H6-5 in parallel (H6-3 and H6-5 both touch the hr router: give H6-5 `after` H6-3), then
 H6-6, then H6-7. Every backend task is a tenant-data path: security review, and the route-count and scope pins

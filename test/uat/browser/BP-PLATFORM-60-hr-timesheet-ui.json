@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H6, row H6-4 (BP-PLATFORM-60; design docs/bp/hr/h6-timesheet.md sections 4.1 and 6). The Chief HR Officer opens the month timesheet of the month before today, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history of the month. The acting user must hold the HR permission (HrAccess): the tenant administrator names him a Chief HR Officer (the list of the officers of the company, BP-HR-02) before the run — no built-in role holds it (D-276). The employee of the run is invented (D-261): the card of the API step, cleaned by the dismissal of the cleanup. The screen opens the month before today, because a month is closed after its last day (design D8); the picker of the screen changes it. The last step opens the print menu of the screen; the file it would download comes from the print route of the row H6-5 (the KZ default template), so no step downloads it. BLOCKED by the environment: the HR acceptance tenant sss-co and its Chief HR Officer actor do not exist yet (design section 6), so the first nightly verdict of this file is the one that settles it. The month the screen opens is the one before the day of the run; the cells are read through the test id of the cell (the text of a cell is the code of the day and repeats over the rows), never a date of the calendar written here. The labels of the steps are the Russian texts of the HR module's own catalogue (web/src/modules/hr/hrMessages.ts).",
+  "description": "HR slice H6, row H6-4 (BP-PLATFORM-60; design docs/bp/hr/h6-timesheet.md sections 4.1 and 6). The Chief HR Officer opens the month timesheet of the month before today, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history of the month. The acting user must hold the HR permission (HrAccess), and the file gives it to him: the tenant administrator grants the HR permission to a ROLE -- the normal model (owner D-276 point 1, 14 Dec 2026: there is no parallel list of HR officers any more, BP-HR-02), and the run grants it to the Tenant administrator role of the company, which the acting user holds, and puts the grants of that role back in its cleanup. No built-in role carries the HR permission by itself (D-276). The employee of the run is invented (D-261): the card of the API step, cleaned by the dismissal of the cleanup. The screen opens the month before today, because a month is closed after its last day (design D8); the picker of the screen changes it. The last step opens the print menu of the screen; the file it would download comes from the print route of the row H6-5 (the KZ default template), so no step downloads it. BLOCKED by the environment: the HR acceptance tenant sss-co and its tenant administrator account do not exist yet (design section 6), so the first nightly verdict of this file is the one that settles it. The month the screen opens is the one before the day of the run; the cells are read through the test id of the cell (the text of a cell is the code of the day and repeats over the rows), never a date of the calendar written here. The labels of the steps are the Russian texts of the HR module's own catalogue (web/src/modules/hr/hrMessages.ts).",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -27,6 +27,40 @@
     {
       "id": "U1",
       "actor": "tenant_admin",
+      "says": "Read the permissions the roles of the company carry: the run gives the list of the Tenant administrator role back in its cleanup.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-grants"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "admin_grants_before": {
+          "pick": "$.roles.TENANT_ADMIN",
+          "default": []
+        }
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "Give the role Tenant administrator of this company the HR permission: the HR access follows the role (owner D-276 point 1), so the HR menu and the HR data answer the user who holds it.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "TENANT_ADMIN",
+          "permissions": ["HrAccess"]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
       "says": "Create the employee of this run in the company: an invented person, never a real one.",
       "do": {
         "api": "POST",
@@ -46,7 +80,7 @@
       }
     },
     {
-      "id": "U2",
+      "id": "U4",
       "actor": "tenant_admin",
       "says": "Open the Timesheet entry of the menu: the sheet of the month before today.",
       "ui": [
@@ -69,7 +103,7 @@
       "wait_s": 60
     },
     {
-      "id": "U3",
+      "id": "U5",
       "actor": "tenant_admin",
       "says": "Open the cell of the third day of the row: the text of a cell is the code of the day and repeats over the rows, so the cell is named by its test id.",
       "ui": [
@@ -90,7 +124,7 @@
       ]
     },
     {
-      "id": "U4",
+      "id": "U6",
       "actor": "tenant_admin",
       "says": "Correct the cell to a sick leave with a reason and save it.",
       "ui": [
@@ -115,7 +149,7 @@
       ]
     },
     {
-      "id": "U5",
+      "id": "U7",
       "actor": "tenant_admin",
       "says": "Close the month: the sheet is frozen with the codes of today.",
       "ui": [
@@ -133,7 +167,7 @@
       ]
     },
     {
-      "id": "U6",
+      "id": "U8",
       "actor": "tenant_admin",
       "says": "Try to correct another day of the closed month: the change is refused with a readable sentence.",
       "ui": [
@@ -163,7 +197,7 @@
       ]
     },
     {
-      "id": "U7",
+      "id": "U9",
       "actor": "tenant_admin",
       "says": "Reopen the month without a reason: the screen refuses and names the field.",
       "ui": [
@@ -181,7 +215,7 @@
       ]
     },
     {
-      "id": "U8",
+      "id": "U10",
       "actor": "tenant_admin",
       "says": "Reopen the month with a reason: the month is open again and the reason stays in its history.",
       "ui": [
@@ -201,7 +235,7 @@
       ]
     },
     {
-      "id": "U9",
+      "id": "U11",
       "actor": "tenant_admin",
       "says": "Open the history of the month: the close and the reopen with the reason are there.",
       "ui": [
@@ -221,7 +255,7 @@
       "wait_s": 60
     },
     {
-      "id": "U10",
+      "id": "U12",
       "actor": "tenant_admin",
       "says": "Open the print menu of the month: the filled sheet and the empty form are offered, as PDF or Word.",
       "ui": [
@@ -242,6 +276,22 @@
         "path": "/api/v1/modules/hr/employees/${card_id}",
         "body": {
           "status": "dismissed"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "tenant_admin",
+      "says": "The permissions of the Tenant administrator role are back to what the run read, so nobody keeps a right the run gave.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "TENANT_ADMIN",
+          "permissions": "${admin_grants_before}"
         }
       },
       "expect": {
