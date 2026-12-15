@@ -1395,4 +1395,32 @@ defmodule Letflow.Tasks do
     raw = if sort, do: "#{raw}:#{next_offset}", else: raw
     Pagination.encode_cursor(raw)
   end
+
+  @doc """
+  Whether the generic task routes (complete, claim, assign, reassign) may act on this task
+  (T-4436): a task of a step marked `module_task` is moved by its module only, and answers
+  `:task_not_found` here (INV-5). An unknown or malformed id passes: the route's own lookup
+  answers it.
+  """
+  @spec generic_access(String.t(), keyword()) :: :ok | {:error, :task_not_found}
+  def generic_access(task_id, opts) do
+    prefix = Keyword.fetch!(opts, :prefix)
+
+    with {:ok, task_id} <- cast_task_id(task_id),
+         %Task{} = task <- Repo.get(Task, task_id, prefix: prefix),
+         %InstanceDefinitionSnapshot{} = snapshot <-
+           Repo.get(InstanceDefinitionSnapshot, task.instance_id, prefix: prefix),
+         {:ok, %Graph{} = graph} <- Graph.from_map(snapshot.graph),
+         true <-
+           Letflow.Engine.WriteTargets.module_task?(%{
+             graph
+             | nodes: nodes_of(graph, task.node_id)
+           }) do
+      {:error, :task_not_found}
+    else
+      _other -> :ok
+    end
+  end
+
+  defp nodes_of(%Graph{nodes: nodes}, node_id), do: Enum.filter(nodes, &(&1.id == node_id))
 end
