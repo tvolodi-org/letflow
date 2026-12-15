@@ -1,0 +1,18 @@
+{
+  "name": "hr_leave_application",
+  "display_name": "HR Leave Application",
+  "description": "T-4457 / HR slice H5 (design h5-vacation.md sections 1 and 8, build task H5-2). The leave application of one working employee: a document kind with no series. Restricted at install like the other HR types; written only by the HR routes.",
+  "fields": [
+    { "name": "employee_id", "type": "string", "required": true, "queried": true },
+    { "name": "application_date", "type": "date", "required": true, "queried": true },
+    { "name": "leave_type", "type": "enum", "enum_values": ["annual_leave", "unpaid_leave", "study_leave"] },
+    { "name": "date_from", "type": "date" },
+    { "name": "date_to", "type": "date" },
+    { "name": "pay_month", "type": "string" },
+    { "name": "not_needed_reason", "type": "string" },
+    { "name": "state", "type": "string", "required": true, "queried": true },
+    { "name": "counted_days", "type": "integer" },
+    { "name": "excluded_holidays", "type": "integer" },
+    { "name": "holidays_setting", "type": "string" }
+  ]
+}

@@ -35,7 +35,8 @@ defmodule Letflow.Modules.Hr.InstallTest do
     "hr_hiring_application",
     "hr_contract",
     "hr_contract_register",
-    "hr_assignment"
+    "hr_assignment",
+    "hr_leave_application"
   ]
   @install_opts Letflow.Routers.TenantModules.init([])
 
@@ -84,7 +85,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
     assert restricted(ctx.schema) == []
   end
 
-  test "I-2: install activates the twelve types, manages them and writes one restriction row each",
+  test "I-2: install activates the thirteen types, manages them and writes one restriction row each",
        ctx do
     assert install(ctx.tenant_id, "org").status == 201
     conn = install(ctx.tenant_id, "hr")

@@ -37,7 +37,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   end
 
   test "K-1: the registry holds bonus, cancellation and (H3 B2) hiring" do
-    assert OrderKinds.kinds() == ["bonus", "cancellation", "hiring"]
+    assert OrderKinds.kinds() == ["bonus", "cancellation", "hiring", "leave"]
     assert OrderKinds.known?("bonus")
     assert OrderKinds.series("hiring") == {:ok, "ls"}
     assert {:ok, %{employees: {1, 1}}} = OrderKinds.fetch("hiring")
@@ -114,6 +114,9 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     assert OrderKinds.print_form("bonus") == {:ok, "hr_order_bonus"}
     assert OrderKinds.print_form("cancellation") == {:ok, "hr_order_cancel"}
     assert OrderKinds.print_form("hiring") == {:ok, "hr_order_hire"}
+    # The leave order has no print template until H5-4: a print is refused, not a crash.
+    assert OrderKinds.print_form("leave") == {:error, :unknown_order_kind}
+    assert OrderPrint.empty_data("leave") == {:error, :unknown_order_kind}
     assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
   end
 
