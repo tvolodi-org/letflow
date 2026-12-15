@@ -261,6 +261,15 @@ export const queryKeys = {
   hr: {
     all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
     officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
+    /** HR slice H1 (row W2): the employee cards of the tenant and the org options of the create form. */
+    employees: (tenantId: string, filter: string) => [...queryKeys.hr.all(tenantId), 'employees', filter] as const,
+    /** The prefix of every list of the employee cards: a change of a card invalidates the list whatever its
+     *  filter is (the key of a list carries the filter). */
+    employeesAll: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'employees'] as const,
+    employee: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'one', id] as const,
+    employeeHistory: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'history', id] as const,
+    orgUnits: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-units'] as const,
+    orgPositions: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-positions'] as const,
     /** HR slice H2 (row W1): the order register and one order of it. */
     orders: (tenantId: string, filters?: Record<string, string>) =>
       [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,
