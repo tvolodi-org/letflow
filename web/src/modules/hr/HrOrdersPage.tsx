@@ -112,9 +112,9 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
 
   /**
    * The printed register of the series that is open: the same rows the list shows (the tab, the
-   * state and the year filters), one line per order -- the number, the date, the kind and the
-   * employees, never an IIN. The print language is the UI language (kk UI kk, else ru: the official
-   * forms exist in ru and kk only).
+   * state and the year filters), one line per order -- the number, the date, the kind, the
+   * employees and the state, never an IIN. The print language is the UI language (kk UI kk, else
+   * ru: the official forms exist in ru and kk only).
    */
   const printRegister = (): void => {
     void register.run(
