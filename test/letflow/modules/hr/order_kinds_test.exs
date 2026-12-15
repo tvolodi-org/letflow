@@ -15,8 +15,10 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.OrderPrint
 
-  @forms ~w(hr_order_bonus hr_order_cancel hr_order_weekend_work hr_order_overtime
-           hr_order_business_trip)
+  # The print form of every kind of the order engine (T-4428, T-4437: the hiring kind names
+  # `hr_order_hire`; T-4591 adds the three time kinds).
+  @forms ["hr_order_bonus", "hr_order_business_trip", "hr_order_cancel", "hr_order_hire",
+          "hr_order_overtime", "hr_order_weekend_work"]
 
   defp labels({:ok, layout}) do
     for b <- layout["blocks"],
@@ -67,7 +69,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     assert OrderKinds.definition_key("p") == "hr.order.p"
   end
 
-  test "P-1: both layouts validate against the catalog and every label has ru and kk" do
+  test "P-1: every layout validates against the catalog and every label has ru and kk" do
     cat = FormPrint.catalog()
 
     for form <- @forms do
@@ -105,7 +107,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     end
   end
 
-  test "P-4: both forms are the KZ defaults, so a tenant may copy them" do
+  test "P-4: every form is a KZ default, so a tenant may copy it" do
     for form <- @forms do
       assert form in CountryPack.print_forms("KZ")
     end
@@ -114,7 +116,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   test "P-5: the kind registry names the print form of every kind" do
     assert OrderKinds.print_form("bonus") == {:ok, "hr_order_bonus"}
     assert OrderKinds.print_form("cancellation") == {:ok, "hr_order_cancel"}
-    assert OrderKinds.print_form("hiring") == {:error, :unknown_order_kind}
+    assert OrderKinds.print_form("hiring") == {:ok, "hr_order_hire"}
     assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
   end
 

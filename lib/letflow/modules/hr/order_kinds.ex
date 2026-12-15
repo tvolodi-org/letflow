@@ -25,7 +25,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   @kinds %{
     "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
     "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"},
-    "hiring" => %{series: "ls", employees: {1, 1}},
+    "hiring" => %{series: "ls", employees: {1, 1}, form: "hr_order_hire"},
     "weekend_work" => %{series: "k", employees: {1, 200}, form: "hr_order_weekend_work"},
     "overtime" => %{series: "k", employees: {1, 1}, form: "hr_order_overtime"},
     "business_trip" => %{series: "p", employees: {1, 1}, form: "hr_order_business_trip"}

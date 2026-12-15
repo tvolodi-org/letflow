@@ -5,5 +5,5 @@
   "leave_minimums": [
     { "type": "annual", "days": 24, "unit": "calendar_days", "source": "UNVERIFIED against the Labour Code; docs/bp/hr/README.md A-17, D-267 B5" }
   ],
-  "print_forms": ["da1", "da2", "da3", "da4", "hr_order_bonus", "hr_order_business_trip", "hr_order_cancel", "hr_order_overtime", "hr_order_weekend_work", "inv10", "inv18", "inv8", "z1", "z2", "z3", "z5", "z6", "z7"]
+  "print_forms": ["da1", "da2", "da3", "da4", "hr_app_hire", "hr_order_bonus", "hr_order_business_trip", "hr_order_cancel", "hr_order_hire", "hr_order_overtime", "hr_order_weekend_work", "hr_tax_ded", "inv10", "inv18", "inv8", "z1", "z2", "z3", "z5", "z6", "z7"]
 }
