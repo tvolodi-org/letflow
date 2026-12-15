@@ -5,13 +5,14 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B10 (BP-HR-35): the Chief HR Officer of the company prints the documents of the hiring. The five forms of the slice are printed: the hiring order (the filled order from its card and the empty form from the register of the orders), the hiring application, the labour contract, the tax-deduction statement and the personal sheet (the filled form of each of them from the card of the employee, the empty form of each of them from the list of the cards). The empty form carries no employee data and no number: the run reads the file of the empty form through the API and proves that it holds no name of a person. The card is an invented person of the company (D-261): its id comes as an input of the run.",
+  "description": "HR slice H3, row B10 (BP-HR-35): the Chief HR Officer of the company prints the five forms of the hiring, each of them empty and filled, ten prints in all. The hiring application, the labour contract, the tax-deduction statement and the personal sheet are printed empty from the list of the cards and filled from the card of the employee; the hiring order is printed empty from the register of the orders and filled from the card of the order. Each print is clicked in the menu; the answer of the server for the same form is read through the API (status 200) where the print is a read, and the filled order is read back in the state printed. Not asserted here: the content of the files (the runner reads a status and JSON, not a PDF), so that an empty form carries no name and no number is proved by the server tests of the print forms, not by this run. The card is an invented person of the company (D-261) and the order is an approved hiring order of that person: their ids come as inputs of the run.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "employee_card_id"
+    "employee_card_id",
+    "hiring_order_id"
   ],
   "defaults": {
     "tenant_slug": "sss-co",
@@ -26,80 +27,32 @@
     }
   },
   "steps": [
-    {
-      "id": "U1",
-      "actor": "hr_officer",
-      "says": "Open the list of the cards: the empty form of every document of the hiring hangs on it, because an empty form needs no card.",
-      "ui": [
-        { "open": "menu:Сотрудники (HR)" },
-        { "click": { "id": "hr-employees-print-empty" } },
-        { "expect_visible": "Заявление о приёме" },
-        { "expect_visible": "Трудовой договор" },
-        { "expect_visible": "Заявление на налоговые вычеты" },
-        { "expect_visible": "Личный лист" },
-        { "screenshot": "print-empty-menu" }
-      ],
-      "wait_s": 60
-    },
-    {
-      "id": "U2",
-      "actor": "hr_officer",
-      "says": "Print the empty form of the labour contract: the file is downloaded and it carries no employee data and no number.",
-      "ui": [
-        { "click": { "id": "hr-employees-print-empty-hr_contract-pdf-ru" } },
-        { "screenshot": "print-empty-contract" }
-      ]
-    },
-    {
-      "id": "U3",
-      "actor": "hr_officer",
-      "says": "Open the card of the employee: the filled form of every document of the hiring hangs on it.",
-      "ui": [
-        { "open": "/admin/hr/employees/${employee_card_id}" },
-        { "click": { "id": "hr-employee-card-print" } },
-        { "expect_visible": "Заявление о приёме" },
-        { "expect_visible": "Трудовой договор" },
-        { "expect_visible": "Заявление на налоговые вычеты" },
-        { "expect_visible": "Личный лист" },
-        { "screenshot": "print-card-menu" }
-      ],
-      "wait_s": 60
-    },
-    {
-      "id": "U4",
-      "actor": "hr_officer",
-      "says": "Print the filled form of the personal sheet: the file is downloaded and it carries the card of the employee.",
-      "ui": [
-        { "click": { "id": "hr-employee-card-print-hr_pers_sheet-pdf-ru" } },
-        { "screenshot": "print-personal-sheet" }
-      ]
-    },
-    {
-      "id": "U5",
-      "actor": "hr_officer",
-      "says": "Open the register of the orders: the empty form of the hiring order hangs on it.",
-      "ui": [
-        { "open": "menu:Приказы" },
-        { "click": { "id": "hr-orders-print-empty" } },
-        { "expect_visible": "Приём на работу" },
-        { "screenshot": "print-empty-order-menu" }
-      ]
-    },
-    {
-      "id": "U6",
-      "actor": "hr_officer",
-      "says": "Print the empty form of the hiring order: the file is downloaded.",
-      "ui": [
-        { "click": { "id": "hr-orders-print-empty-hiring-pdf-ru" } },
-        { "screenshot": "print-empty-order" }
-      ]
-    }
+    {"id": "U1", "actor": "hr_officer", "says": "Print the empty form \"Заявление о приёме\" from the list of the cards: an empty form needs no card.", "ui": [{"open": "menu:Сотрудники (HR)"}, {"click": {"id": "hr-employees-print-empty"}}, {"expect_visible": "Заявление о приёме"}, {"click": {"id": "hr-employees-print-empty-hr_app_hire-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-application"}], "wait_s": 60},
+    {"id": "U2", "actor": "hr_officer", "says": "The server answers the empty form \"Заявление о приёме\" with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/print-empty?form=hr_app_hire&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U3", "actor": "hr_officer", "says": "Print the empty form \"Трудовой договор\" from the list of the cards: an empty form needs no card.", "ui": [{"click": {"id": "hr-employees-print-empty"}}, {"expect_visible": "Трудовой договор"}, {"click": {"id": "hr-employees-print-empty-hr_contract-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-contract"}]},
+    {"id": "U4", "actor": "hr_officer", "says": "The server answers the empty form \"Трудовой договор\" with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/print-empty?form=hr_contract&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U5", "actor": "hr_officer", "says": "Print the empty form \"Заявление на налоговые вычеты\" from the list of the cards: an empty form needs no card.", "ui": [{"click": {"id": "hr-employees-print-empty"}}, {"expect_visible": "Заявление на налоговые вычеты"}, {"click": {"id": "hr-employees-print-empty-hr_tax_ded-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-statement"}]},
+    {"id": "U6", "actor": "hr_officer", "says": "The server answers the empty form \"Заявление на налоговые вычеты\" with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/print-empty?form=hr_tax_ded&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U7", "actor": "hr_officer", "says": "Print the empty form \"Личный лист\" from the list of the cards: an empty form needs no card.", "ui": [{"click": {"id": "hr-employees-print-empty"}}, {"expect_visible": "Личный лист"}, {"click": {"id": "hr-employees-print-empty-hr_pers_sheet-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-personal-sheet"}]},
+    {"id": "U8", "actor": "hr_officer", "says": "The server answers the empty form \"Личный лист\" with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/print-empty?form=hr_pers_sheet&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U9", "actor": "hr_officer", "says": "Print the filled form \"Заявление о приёме\" from the card of the employee.", "ui": [{"open": "/admin/hr/employees/${employee_card_id}"}, {"click": {"id": "hr-employee-card-print"}}, {"expect_visible": "Заявление о приёме"}, {"click": {"id": "hr-employee-card-print-hr_app_hire-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-filled-application"}], "wait_s": 60},
+    {"id": "U10", "actor": "hr_officer", "says": "The server answers the filled form \"Заявление о приёме\" of the card with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/print?form=hr_app_hire&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U11", "actor": "hr_officer", "says": "Print the filled form \"Трудовой договор\" from the card of the employee.", "ui": [{"click": {"id": "hr-employee-card-print"}}, {"expect_visible": "Трудовой договор"}, {"click": {"id": "hr-employee-card-print-hr_contract-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-filled-contract"}]},
+    {"id": "U12", "actor": "hr_officer", "says": "The server answers the filled form \"Трудовой договор\" of the card with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/print?form=hr_contract&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U13", "actor": "hr_officer", "says": "Print the filled form \"Заявление на налоговые вычеты\" from the card of the employee.", "ui": [{"click": {"id": "hr-employee-card-print"}}, {"expect_visible": "Заявление на налоговые вычеты"}, {"click": {"id": "hr-employee-card-print-hr_tax_ded-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-filled-statement"}]},
+    {"id": "U14", "actor": "hr_officer", "says": "The server answers the filled form \"Заявление на налоговые вычеты\" of the card with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/print?form=hr_tax_ded&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U15", "actor": "hr_officer", "says": "Print the filled form \"Личный лист\" from the card of the employee.", "ui": [{"click": {"id": "hr-employee-card-print"}}, {"expect_visible": "Личный лист"}, {"click": {"id": "hr-employee-card-print-hr_pers_sheet-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-filled-personal-sheet"}]},
+    {"id": "U16", "actor": "hr_officer", "says": "The server answers the filled form \"Личный лист\" of the card with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/print?form=hr_pers_sheet&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U17", "actor": "hr_officer", "says": "Print the empty form of the hiring order from the register of the orders.", "ui": [{"open": "menu:Приказы"}, {"click": {"id": "hr-orders-print-empty"}}, {"expect_visible": "Приём на работу"}, {"click": {"id": "hr-orders-print-empty-hiring-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-order"}], "wait_s": 60},
+    {"id": "U18", "actor": "hr_officer", "says": "The server answers the empty form of the hiring order with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/orders/print-empty?kind=hiring&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U19", "actor": "hr_officer", "says": "Print the filled hiring order from its card.", "ui": [{"open": "/admin/hr/orders/${hiring_order_id}"}, {"click": {"id": "hr-order-print"}}, {"click": {"id": "hr-order-print-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-filled-order"}], "wait_s": 60},
+    {"id": "U20", "actor": "hr_officer", "says": "The filled print was made: the server has moved the order to the state printed.", "do": {"api": "GET", "path": "/api/v1/modules/hr/orders/${hiring_order_id}"}, "expect": {"status": 200, "json": {"$.state": "printed"}}}
   ],
   "cleanup": [
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "A print changes nothing: the card of the employee and the orders stay as they are. The run only reads the register.",
+      "says": "The run deletes nothing: a card print changes nothing and the printed order stays printed. The card is read back.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
       "expect": { "status": 200 }
     }

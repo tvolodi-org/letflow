@@ -135,4 +135,35 @@ describe('B10 the print of the documents of the card', () => {
       lang: 'kk',
     })
   })
+
+  const REFUSED = { details: { detail: 'form_template_outdated' } }
+  const REFUSED_TEXT = /The print template is out of date|Шаблон печатной формы устарел/
+
+  it('shows the refusal of a filled print on the card', async () => {
+    fakeServer()
+    clientMock.getBlob.mockRejectedValue(REFUSED)
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Employee Testovich')
+    expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-print'))
+    fireEvent.click(screen.getByTestId('hr-employee-card-print-hr_contract-pdf-ru'))
+
+    expect(await screen.findByText(REFUSED_TEXT)).toBeInTheDocument()
+    expect(saveBlobMock).not.toHaveBeenCalled()
+  })
+
+  it('shows the refusal of an empty print on the list of the cards', async () => {
+    fakeServer()
+    clientMock.getBlob.mockRejectedValue(REFUSED)
+    renderPage('/admin/hr/employees')
+    await screen.findByText('Invented Employee Testovich')
+    expect(screen.queryByText(REFUSED_TEXT)).toBeNull()
+
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty-hr_app_hire-docx-kk'))
+
+    expect(await screen.findByText(REFUSED_TEXT)).toBeInTheDocument()
+    expect(saveBlobMock).not.toHaveBeenCalled()
+  })
 })

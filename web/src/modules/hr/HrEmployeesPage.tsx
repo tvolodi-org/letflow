@@ -207,6 +207,7 @@ function HrEmployeesInner({
           </>
         }
       />
+      {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
       <QueryStateBoundary state={state} onRetry={() => void list.refetch()}>
         <ListDetail
           screen="hr.employees"

@@ -148,6 +148,12 @@ const settingsRoute: FixtureRoute = {
   }),
 }
 
+/** A print the server refuses (the template of the company is out of date): the page shows the reason. */
+const refusedPrintRoute = (path: string): FixtureRoute => ({
+  match: (p, method) => p.split('?')[0] === path && method === 'GET',
+  reply: () => ({ status: 422, body: { title: 'Fixture refusal', status: 422, detail: 'form_template_outdated' } }),
+})
+
 const page = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
@@ -220,6 +226,26 @@ export const hrRegistersScreens: HarnessScreen[] = [
     render: () =>
       page(
         <ClickTestIds ids={['hr-employees-print-empty']}>
+          <HrEmployeesPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-employee-card-print-refused',
+    routes: [refusedPrintRoute('/api/v1/modules/hr/employees/card-1/print'), cardRoute, orgRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-employee-card-print', 'hr-employee-card-print-hr_contract-pdf-ru']}>
+          <HrEmployeeCardPage id="card-1" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-employees-print-refused',
+    routes: [refusedPrintRoute('/api/v1/modules/hr/employees/print-empty'), employeesRoute, cardRoute, orgRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-employees-print-empty', 'hr-employees-print-empty-hr_contract-pdf-ru']}>
           <HrEmployeesPage />
         </ClickTestIds>,
       ),

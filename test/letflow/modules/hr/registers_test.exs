@@ -160,6 +160,30 @@ defmodule Letflow.Modules.Hr.RegistersTest do
     assert body_of(conn)["items"] == []
   end
 
+  test "a closed assignment is in a period only while it lasted", %{a: a, o: o} do
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org)
+
+    for {from_date, to_date} <- [{"2025-06-01", "2025-12-15"}, {"2025-09-01", "2026-02-10"}] do
+      put!(a.schema_name, "hr_assignment", %{
+        "employee_id" => card,
+        "unit_id" => org["unit"]["record_id"],
+        "position_id" => org["position"]["record_id"],
+        "from_date" => from_date,
+        "to_date" => to_date,
+        "opening_order_id" => Ecto.UUID.generate()
+      })
+    end
+
+    conn = hr_call(a, :get, "/registers/assignments", o, %{}, %{"from" => "2026-02-01"})
+    assert conn.status == 200, conn.resp_body
+    assert Enum.map(body_of(conn)["items"], & &1["to_date"]) == ["2026-02-10"]
+
+    conn = hr_call(a, :get, "/registers/assignments", o, %{}, %{"from" => "2026-02-11"})
+    assert conn.status == 200, conn.resp_body
+    assert body_of(conn)["items"] == []
+  end
+
   # R-4: a filter that is not a date.
   test "a filter that is not a date is refused with 422 field_invalid", %{a: a, o: o} do
     conn = hr_call(a, :get, "/registers/contracts", o, %{}, %{"from" => "yesterday"})

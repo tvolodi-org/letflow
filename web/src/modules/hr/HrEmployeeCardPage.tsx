@@ -375,6 +375,7 @@ function HrEmployeeCardInner({
         {current && (
           <>
             {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}

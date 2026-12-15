@@ -4,9 +4,11 @@ defmodule Letflow.Modules.Hr.Registers do
   registers of the hiring -- the contract register (`hr_contract_register`) and the assignment
   register (`hr_assignment`).
 
-  Both are plain tables of the HR module, not ledgers (D-225): a row is written only by the approve
-  event of its document and is read by the report screens. This module only READS them; it never
-  writes a row (the write is the posting of the document, `Letflow.Modules.Hr.Hiring`).
+  Both are plain tables of the HR module, not ledgers (D-225), read by the report screens. This
+  module only READS them; it never writes a row. By the design a row is written by the approve event
+  of its document. Today only the assignment register has a writer (the approval of a hiring order,
+  `Letflow.Modules.Hr.Hiring`); the posting of an approved contract into the contract register is
+  not built yet, so that register answers no row of the product's own flows.
 
   A row of the contract register carries the number of the contract (the number of its register row,
   allocated at the approval, padded the way the series pads), the date of the contract, the employee,

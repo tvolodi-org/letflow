@@ -870,7 +870,7 @@
     "id": "BP-HR-34",
     "area": "hr",
     "title": "Read the contract and assignment registers",
-    "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are written by the approve event of their document (the contract and the hiring order), never by hand. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The posting of an approved contract into the contract register is not built yet, so the contract register stays empty until that posting is built. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -896,8 +896,8 @@
           "GET /api/v1/modules/hr/registers/assignments"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/registers.ex:54",
-          "lib/letflow/modules/hr/registers.ex:84",
+          "lib/letflow/modules/hr/registers.ex:57",
+          "lib/letflow/modules/hr/registers.ex:88",
           "lib/letflow/modules/hr/router.ex:549",
           "lib/letflow/modules/hr/router.ex:559",
           "lib/letflow/api/authorization.ex:1696",
@@ -923,9 +923,9 @@
       "a caller without HrAccess is refused at the request edge (403); a filter that is not a date is 422 field_invalid and writes nothing"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "uat": "browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked yet.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-35",
@@ -977,8 +977,8 @@
           "lib/letflow/modules/hr/card_print.ex:185",
           "priv/print_forms/hr_contract.json:1",
           "priv/print_forms/hr_pers_sheet.json:1",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:362",
-          "web/src/modules/hr/HrEmployeesPage.tsx:214",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:337",
+          "web/src/modules/hr/HrEmployeesPage.tsx:190",
           "web/src/modules/hr/hrPrint.ts:30"
         ],
         "result": "built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built",
@@ -1105,7 +1105,7 @@
           "lib/letflow/modules/hr/router.ex:281",
           "lib/letflow/modules/hr/orders.ex:386",
           "lib/letflow/modules/hr/settings.ex:27",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:470",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:471",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:200",
           "web/src/modules/hr/hrEmployees.api.ts:219",
           "web/src/modules/hr/HrOrderPage.tsx:130",

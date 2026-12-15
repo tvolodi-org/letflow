@@ -5,14 +5,15 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B10 (BP-HR-34): the Chief HR Officer of the company reads the contract register and the assignment register, moves between the two registers and narrows them by a period. The rows of the registers are written by the approve event of the contract and of the hiring order (the runs of BP-HR-31 and BP-HR-32): the run of this file does not create a contract, so it reads the registers that the company holds and proves that the screen shows what the server answers. The employee is an invented person (D-261). The refusal step: the tenant administrator holds no HR grant, so the registers are not his and the route refuses him with the same answer as for an unknown register.",
+  "description": "HR slice H3, row B10 (BP-HR-34): the Chief HR Officer of the company reads the contract register and the assignment register, moves between the two registers and narrows the assignment register by a period. The assignment row is written by the approval of a hiring order (the run of BP-HR-31): the run takes the surname of that hired invented person (D-261) as an input, sees their row, sees it go when the period ends before the assignment began and sees it again when the period begins later than the assignment did (the assignment is open). Not asserted here: a row of the contract register, because the posting of a contract into that register is not built yet; of that register the run reads the answer and the columns only. The refusal step: the tenant administrator holds no HR grant and the route answers him 403.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
     "tenant_admin_username",
-    "tenant_admin_password"
+    "tenant_admin_password",
+    "employee_surname"
   ],
   "defaults": {
     "tenant_slug": "sss-co",
@@ -77,11 +78,16 @@
     {
       "id": "U5",
       "actor": "hr_officer",
-      "says": "Narrow the register by a period: the date field of the design system takes the day and the register answers with the rows of that period.",
+      "says": "The assignment of the hired person is a row; a period that ends before the assignment began holds no such row; without that end and with a later begin the open assignment is a row again.",
       "ui": [
-        { "fill": { "С даты": "01-01-2025" } },
-        { "expect_visible": "Подразделение" },
-        { "screenshot": "registers-period" }
+        { "expect_row": "${employee_surname}" },
+        { "fill": { "По дату": "01-01-2000" } },
+        { "expect_not_text": "${employee_surname}" },
+        { "screenshot": "registers-period-before" },
+        { "fill": { "По дату": "31-12-2099" } },
+        { "fill": { "С даты": "30-12-2099" } },
+        { "expect_row": "${employee_surname}" },
+        { "screenshot": "registers-period-open" }
       ]
     },
     {
