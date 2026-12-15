@@ -3,11 +3,13 @@
  *  hiring routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31). The Chief HR
  *  Officer list: a read of the stored list and a write that replaces it whole. The orders: the register (a
  *  read with filters), one order, the draft writes (create, edit, delete), the approval and the cancelling
- *  draft. The hirings: the list, one hiring, the start of a hiring, the completion of a step and the
- *  "not needed" of a step with its reason. No call sends a tenant identifier: the server reads the tenant
- *  from the session, so the data of one company can never reach another (INV-10). */
+ *  draft, and the print of an order (filled, or the empty form of a kind). The hirings: the list, one
+ *  hiring, the start of a hiring, the completion of a step and the "not needed" of a step with its reason.
+ *  No call sends a tenant identifier: the server reads the tenant from the session, so the data of one
+ *  company can never reach another (INV-10). */
 import { client } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
+import type { PrintFormat, PrintLang } from './hrPrint'
 
 const BASE = '/api/v1/modules/hr'
 
@@ -120,6 +122,12 @@ export const hrApi = {
   /** Creates the cancelling draft of an approved, printed or closed order. */
   cancelOrder: (id: string, attrs: { reason: string; basis: string; order_date?: string }) =>
     client.post<HrOrder>(`${BASE}/orders/${id}/cancel`, attrs),
+  /** The filled form of an approved or printed order; the server moves the order to `printed`. */
+  printOrder: (id: string, format: PrintFormat, lang: PrintLang) =>
+    client.postFile(`${BASE}/orders/${encodeURIComponent(id)}/print?format=${format}&lang=${lang}`, {}),
+  /** The empty form of a kind; it changes nothing. */
+  printEmptyOrder: (kind: string, format: PrintFormat, lang: PrintLang) =>
+    client.getBlob(`${BASE}/orders/print-empty`, { kind, format, lang }),
   /** The hirings of the company, newest first. */
   hirings: () => client.get<HrHiringList>(`${BASE}/hirings`),
   /** One hiring with its five steps. */

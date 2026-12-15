@@ -8,6 +8,9 @@
  *  officer writes the reason and the basis of the cancellation, the server creates the cancelling
  *  draft). The order of a kind `cancellation` keeps the employees of the order it cancels: they are
  *  shown, never changed.
+ *
+ *  "Print" (format and language) gives the filled form of an approved or printed order; the server moves
+ *  the order to `printed`. When the order cannot be printed the button is disabled and says why.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -23,9 +26,13 @@ import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
 import { dayIsoInZone } from '@/i18n/format'
+import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
+import { HrPrintMenu } from './HrPrintMenu'
+import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
 /** The states of an order (design 5.1) and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -229,6 +236,24 @@ export default function HrOrderPage({
     },
   })
 
+  const pdf = usePdfDownload(parseFilename)
+  /** The order whose print was refused: the refusal is not shown on another order the reader opens. */
+  const [printedId, setPrintedId] = useState<string | null>(null)
+  const printOrder = (of: HrOrder, format: PrintFormat, lang: PrintLang): void => {
+    setPrintedId(of.record_id)
+    void pdf.run(
+      `${of.record_id}-${format}-${lang}`,
+      async () => {
+        const file = await hrApi.printOrder(of.record_id, format, lang)
+        // the server has moved the order to `printed`
+        void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+        return file
+      },
+      `${of.record_id}.${format}`,
+      printErrorId,
+    )
+  }
+
   const status = (order.error as { status?: number } | null | undefined)?.status
   const notFound = order.isError && status === 404
   const forbidden = order.isError && (status === 401 || status === 403)
@@ -252,6 +277,17 @@ export default function HrOrderPage({
         }
         actions={
           <>
+            {loaded && (
+              <HrPrintMenu
+                key={loaded.record_id}
+                label={t('hr.print.card')}
+                testId="hr-order-print"
+                groups={[{ id: 'filled' }]}
+                busy={pdf.busyKey !== null}
+                blockedReasonId={printBlockedReason(loaded.kind, loaded.state)}
+                onPick={(_group, format, lang) => printOrder(loaded, format, lang)}
+              />
+            )}
             {isDraft && !isNew && (
               <Button
                 variant="ghost"
@@ -283,6 +319,7 @@ export default function HrOrderPage({
         {save.isError && <Banner tone="danger">{t(refusalId(save.error))}</Banner>}
         {approve.isError && <Banner tone="danger">{t(refusalId(approve.error))}</Banner>}
         {cancel.isError && <Banner tone="danger">{t(refusalId(cancel.error))}</Banner>}
+        {pdf.error !== null && printedId === loaded?.record_id && <Banner tone="danger">{t(pdf.error)}</Banner>}
 
         <section className="lf-card">
           <div className="lf-card__body lf-form">
