@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 56 process(es): 52 implemented, 2 partial, 2 planned. Executed by: 56 direct, 0 definition.
+The area `stock` has 58 process(es): 52 implemented, 2 partial, 4 planned. Executed by: 58 direct, 0 definition.
 
 ## The processes of the area
 
@@ -67,6 +67,8 @@ The area `stock` has 56 process(es): 52 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (Т... | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-STOCK-58 | Warn before an import or export conclusion ends | A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when... | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -2030,11 +2032,80 @@ A storekeeper or administrator opens a list of what to reorder: every item and p
 - UAT: API scenario test test/uat/processes/BP-STOCK-56-low-stock-minimum.json (set a minimum, read the below list, replace, refuse a negative, delete). The screen itself is NOT walked in a browser: the runner browser driver has no low-stock screen.
 - security: no
 
+## BP-STOCK-57 -- Keep the register of import and export conclusions
+
+A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record, validity, items, cancel and re-enter. TENANT CUSTOMIZATION: print template wording. Design: docs/bp/stock/conclusions.md. TODAY: not built; the item card has no customs code field.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockRead, StockPost, StockReverse
+- `TENANT_ADMIN` -- StockRead, StockPost, StockReverse; TenantSettingsManage (warning settings)
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `planned: admin/stock/conclusions (ListDetail)`, function `planned: Letflow.Modules.Stock.Conclusions`
+   Result: planned: a draft is saved and registered; the name is filled from number and date
+2. **STOREKEEPER**: screen `planned: admin/stock/conclusions (ListDetail)`, function `planned: list with filters item, kind, state, validity`
+   Result: planned: the conclusions of an item or a kind, nearest end date first
+3. **STOREKEEPER**: screen `planned: the conclusion panel`, function `planned: cancel with a reason; copy to a new draft`
+   Result: planned: the old conclusion stays, marked cancelled
+4. **STOREKEEPER**: screen `planned: Print in the panel and on the register`, function `planned: print forms stock_conclusion and stock_conclusion_register`
+   Result: planned: a record card of one conclusion, or the register ordered by item, kind and end date
+
+**Refusals.**
+
+- planned: a role without the stock permission: 403
+- planned: an item of another company: 404 (uniform, INV-5)
+- planned: end date before start date, or no item at registration: 422
+- planned: the same number and date twice: refused
+- planned: edit or delete of a registered conclusion: refused
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+## BP-STOCK-58 -- Warn before an import or export conclusion ends
+
+A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when unset). The recipients are users of the company chosen in the company settings; with none chosen nothing is sent. A script, not a process (D-223). It reuses the delivery log and the template registry of the asset expiry reminder. Design: docs/bp/stock/conclusions.md section 6. TODAY: not built.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockRead, StockPost, StockReverse
+- `TENANT_ADMIN` -- StockRead, StockPost, StockReverse; TenantSettingsManage (warning settings)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: screen `planned: card Conclusion warnings on the company settings page`, call `PATCH /api/v1/tenant/settings`, function `planned: tenant settings stock.conclusion_warning_days and stock.conclusion_warning_user_ids`
+   Result: planned: the days and the recipients are stored for the company (the route exists, the two keys do not)
+2. **SYSTEM**: function `planned: Letflow.Modules.Stock.ConclusionReminders.sweep`
+   Result: planned: one mail per recipient per conclusion and end date (code_ref: the asset reminder it is shaped on)
+
+**Refusals.**
+
+- planned: days outside 1 to 365 or more than 20 recipients: 422
+- planned: cancelled or expired conclusion: no mail
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-stock.md)
 
 This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 
-- 11 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
-- 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54
+- 13 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54, BP-STOCK-57, BP-STOCK-58
+- 6 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-57, BP-STOCK-58
