@@ -18,6 +18,8 @@ entry; they do not each need their own menu item.
 | `/admin/bilimbaga` | Legacy exam administration landing route. |
 | `/admin/bilimbaga/:entityType` | Exam entity browser from exam administration. |
 | `/admin/bilimbaga/exam-builder/:examId` | Builder action on an exam. |
+| `/admin/hr/employees/new` | New employee action on Employees (HR). |
+| `/admin/hr/employees/:id` | Selected employee card from Employees (HR). |
 | `/admin/hr/orders/new` | New order action on the HR order register. |
 | `/admin/hr/orders/:id` | Selected order from the HR order register. |
 | `/admin/maintenance/orders/:id` | Selected work order from Maintenance orders. |
