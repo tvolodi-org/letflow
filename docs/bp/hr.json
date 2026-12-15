@@ -332,10 +332,6 @@
           "web/src/modules/hr/hrRoutes.tsx:94",
           "web/src/modules/hr/hrRoutes.tsx:97",
           "web/src/modules/hr/hrRoutes.tsx:102",
-          "lib/letflow/modules/hr/orders.ex:100",
-          "lib/letflow/modules/hr/orders.ex:138",
-          "lib/letflow/modules/hr/orders.ex:163",
-          "lib/letflow/modules/hr/order_print.ex:55",
           "web/src/modules/hr/HrOrderPage.tsx:84"
 
         ],
@@ -454,8 +450,6 @@
           "lib/letflow/modules/hr/orders.ex:345",
           "lib/letflow/modules/hr/orders.ex:354",
           "web/src/modules/hr/hrRoutes.tsx:86",
-          "lib/letflow/modules/hr/router.ex:234",
-          "lib/letflow/modules/hr/router.ex:267",
           "lib/letflow/modules/hr/orders.ex:352",
           "lib/letflow/modules/hr/orders.ex:343",
           "web/src/modules/hr/HrOrdersPage.tsx:56"
