@@ -4902,7 +4902,7 @@
           "GET /api/v1/modules/hr/timesheets/:year/:month/history"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:85",
           "lib/letflow/country_pack/working_calendar.ex:107"
         ],
@@ -4921,7 +4921,7 @@
           "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163"
         ],
         "result": "a correction row and its change-log line"
       },
@@ -4939,7 +4939,7 @@
           "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:81"
         ],
         "result": "the month closed and frozen, or reopened with a reason in its history"
