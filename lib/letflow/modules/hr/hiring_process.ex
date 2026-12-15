@@ -39,6 +39,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   alias Letflow.Engine
   alias Letflow.Engine.Task
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.Hiring
   alias Letflow.Entities.Record.Latest
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Modules.ProcessActivator
@@ -94,6 +95,21 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   def complete(prefix, id, "application" = step, %{"employee_id" => card_id} = attrs, actor),
     do: bind(prefix, card_id, fn -> finish(prefix, id, step, attrs, actor, "done", nil) end)
 
+  # The labour contract (step 2, T-4440): the body IS the contract. It is written under the card's lock (one
+  # contract of one card) and the step is completed after it: the evidence of the step is the approved
+  # contract of the card. A refused save (the rules of `Letflow.Modules.Hr.ContractRules`) writes nothing.
+  def complete(prefix, id, "contract" = step, attrs, actor) when is_map(attrs) do
+    with {:ok, projection} <- fetch(prefix, id),
+         :ok <- check_current(projection, step),
+         {:ok, card_id} <- card_of(projection) do
+      bind(prefix, card_id, fn ->
+        with {:ok, _contract} <- Hiring.save_contract(prefix, card_id, attrs, actor) do
+          finish(prefix, id, step, %{}, actor, "done", nil)
+        end
+      end)
+    end
+  end
+
   def complete(prefix, id, step, attrs, actor),
     do: finish(prefix, id, step, attrs, actor, "done", nil)
 
@@ -130,6 +146,10 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       :error -> fun.()
     end
   end
+
+  # The card of the hiring (the candidate the steps 2 to 5 write on).
+  defp card_of(%{variables: %{"employee_id" => card_id}}) when is_binary(card_id), do: {:ok, card_id}
+  defp card_of(_projection), do: {:error, :step_evidence_missing}
 
   @doc "Completes the `hiring_order` step of the open hiring of `card_id`, when there is one."
   @spec order_approved(String.t(), String.t(), Ecto.UUID.t()) :: :ok

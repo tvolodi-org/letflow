@@ -35,6 +35,23 @@ export interface HrCard {
   education?: string | null
   pensioner?: boolean | null
   disability?: boolean | null
+  /** The statement of the tax deductions (HR slice H3, build row B9): the nine ticks of the Ministry form
+   *  and the date of the statement. */
+  tax_deduction_1?: boolean | null
+  tax_deduction_2?: boolean | null
+  tax_deduction_3?: boolean | null
+  tax_deduction_4?: boolean | null
+  tax_deduction_5?: boolean | null
+  tax_deduction_6?: boolean | null
+  tax_deduction_7?: boolean | null
+  tax_deduction_8?: boolean | null
+  tax_deduction_9?: boolean | null
+  tax_deduction_statement_date?: string | null
+  /** The probation of the card (HR slice H3, build row B9): the end date the hiring order copied and the
+   *  "probation passed" mark (the date and who wrote it). */
+  probation_end_date?: string | null
+  probation_passed_date?: string | null
+  probation_passed_by?: string | null
   /** The answer of a create or a change carries the warnings of the server (the same full name of another card). */
   warnings?: string[]
 }

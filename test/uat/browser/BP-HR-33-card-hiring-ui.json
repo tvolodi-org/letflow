@@ -1,0 +1,99 @@
+{
+  "id": "BP-HR-33-card-hiring-ui",
+  "bp_entry": "BP-HR-33",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H3, row B9 (BP-HR-33): the tax-deduction statement and the probation of the card of an employee. The statement is the nine ticks and the date of the statement; the ticks are stored on the card, so the form is on the card (the data lives there) and the same form is the step 4 of the hiring in the panel of the hiring. The probation is a data form of the card: the end date the hiring order copied and the mark that it passed. The employee of the run is an invented card of the company (D-261): its id comes as an input of the run, because a card needs a personnel number and an active org unit, which the run does not create. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ). The card of the run stays in the company: a card is not deleted, so the cleanup only reads it.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Open the card of the employee: the statement of the tax deductions and the probation are blocks of the card.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "expect_visible": "Карточка сотрудника" },
+        { "expect_visible": "Заявление о налоговых вычетах" },
+        { "expect_visible": "Испытательный срок" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "The statement needs its date: without it nothing is written.",
+      "ui": [
+        { "check": "Вычет 2" },
+        { "click": "Сохранить отметки" },
+        { "expect_readable_refusal": "Дата заявления" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Tick two lines of the statement, write its date and save them: the ticks are stored on the card.",
+      "ui": [
+        { "fill": { "Дата заявления": "01-12-2026" } },
+        { "check": "Вычет 5" },
+        { "screenshot": "the statement of the run" },
+        { "click": "Сохранить отметки" },
+        { "expect_text": "Отметки сохранены." }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Read the change log of the card: the two ticks the officer changed are named there.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/history" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "The printed statement of the card carries the ticks the officer wrote.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}/print?form=hr_tax_ded&format=pdf&lang=ru"
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "The probation of the card: the mark is offered only while the employee works and the card carries a probation.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "expect_visible": "Испытательный срок" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The card of the run stays in the company: a card is not deleted. The run only reads it.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 }
+    }
+  ]
+}

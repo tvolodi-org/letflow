@@ -16,6 +16,7 @@ import { ToastContainer } from '@/components/ui/Toast'
 import { clearAllToasts } from '@/hooks/useToast'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
+import type { HrCard } from '../hrEmployees.api'
 
 expect.extend(jestDomMatchers)
 
@@ -36,7 +37,7 @@ vi.mock('@/components/ui/layout/isWideHost', () => ({ isWideHost: () => hostMock
 const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
 
 /** An invented card of the company (D-261: no real person). */
-const CARD = {
+const CARD: HrCard = {
   record_id: 'card-1',
   personnel_number: '000001',
   org_unit_id: 'unit-1',
@@ -141,6 +142,7 @@ function renderPage(at: string) {
 beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
+  clientMock.put.mockReset()
   clientMock.patch.mockReset()
   entitiesMock.queryRecords.mockReset()
   hostMock.wide = false
@@ -949,5 +951,90 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(screen.queryByText('false')).not.toBeInTheDocument()
     // the date of the statement reads as a date, not as the raw value of the server
     expect(screen.queryByText('2026-12-01')).not.toBeInTheDocument()
+  })
+})
+
+describe('B9 the probation of the card', () => {
+  it('shows the end of the probation and marks it as passed', async () => {
+    fakeServer({ card: { ...CARD, probation_end_date: '2026-03-01' } })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-probation-ends')).toHaveTextContent(
+      'The probation ends on 2026-03-01.',
+    )
+    fireEvent.click(screen.getByTestId('hr-employee-probation-mark'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith('/api/v1/modules/hr/employees/card-1/probation-passed', {}),
+    )
+  })
+
+  it('hides the mark when the probation is already marked', async () => {
+    fakeServer({
+      card: { ...CARD, probation_end_date: '2026-03-01', probation_passed_date: '2026-02-14' },
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-probation-passed')).toHaveTextContent(
+      'The probation passed on 2026-02-14.',
+    )
+    expect(screen.queryByTestId('hr-employee-probation-mark')).toBeNull()
+  })
+
+  it('says that the card carries no probation', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-probation-none')).toHaveTextContent(
+      'This card carries no probation.',
+    )
+    expect(screen.queryByTestId('hr-employee-probation-mark')).toBeNull()
+  })
+
+  it('says why the mark was refused', async () => {
+    fakeServer({ card: { ...CARD, probation_end_date: '2026-03-01' } })
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'already_passed')
+    })
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.click(await screen.findByTestId('hr-employee-probation-mark'))
+    expect(
+      await screen.findByText('The probation of this card is already marked as passed.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('B9 the tax-deduction statement of the card', () => {
+  it('writes the ticks of the statement on the card', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.change(await screen.findByLabelText('Date of the statement'), { target: { value: '2026-12-01' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-2'))
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-5'))
+    fireEvent.click(screen.getByTestId('hr-hiring-deductions-submit'))
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(
+        '/api/v1/modules/hr/employees/card-1/deductions',
+        expect.objectContaining({ tax_deduction_statement_date: '2026-12-01', tax_deduction_2: true, tax_deduction_5: true }),
+      ),
+    )
+  })
+
+  it('opens with the ticks and the date the card carries', async () => {
+    fakeServer({
+      card: {
+        ...CARD,
+        tax_deduction_1: true,
+        tax_deduction_statement_date: '2026-12-01',
+      },
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByLabelText('Date of the statement')).toHaveValue('2026-12-01')
+    expect(screen.getByTestId('hr-hiring-deduction-1')).toBeChecked()
+    expect(screen.getByTestId('hr-hiring-deduction-2')).not.toBeChecked()
+  })
+
+  it('refuses the statement without a date, with the field named', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-deductions-submit'))
+    expect(await screen.findByText('Write the date of the statement.')).toBeInTheDocument()
+    expect(clientMock.put).not.toHaveBeenCalled()
   })
 })
