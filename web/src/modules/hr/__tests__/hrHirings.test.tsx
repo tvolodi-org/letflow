@@ -70,6 +70,7 @@ const CLOSED_HIRING = {
   ],
   next_step: null,
   employee_id: 'c-1',
+  started_at: '2026-12-10T08:00:00Z',
 }
 const UNIT = { record_id: 'u-1', field_values: { code: 'HR', name: 'Human resources', active: true } }
 const POSITION = { record_id: 'p-1', field_values: { code: 'HR-SPEC', name: 'HR specialist', org_unit_id: 'u-1', active: true } }
@@ -133,7 +134,9 @@ describe('B8 the hirings list', () => {
     fakeServer()
     renderPage('/admin/hr/hirings')
     expect(await screen.findByText('Application')).toBeInTheDocument()
-    expect(screen.getByText('Open')).toBeInTheDocument()
+    // The state is read through the test id of the pill, not through its word: the filter of the list
+    // offers the same word as an option (the way the orders screen reads its own pill).
+    expect(screen.getByTestId('hr-hiring-state-h-1')).toHaveTextContent('Open')
     expect(screen.getByText('2026-12-15')).toBeInTheDocument()
   })
 
@@ -197,9 +200,10 @@ describe('B8 the hirings list', () => {
       return {}
     })
     renderPage('/admin/hr/hirings')
-    await screen.findByText('2026-12-15')
+    // The rows are waited for through the test id of their state pill: the date of the column is read
+    // from the text, and the panel of the hiring shows the same date.
+    await screen.findByTestId('hr-hiring-state-h-3')
     expect(screen.getByTestId('hr-hiring-state-h-1')).toBeInTheDocument()
-    expect(screen.getByTestId('hr-hiring-state-h-3')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('State'), { target: { value: 'closed' } })
 
