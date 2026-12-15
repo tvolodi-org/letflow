@@ -958,8 +958,8 @@
           "web/src/modules/hr/HrEmployeeCardPage.tsx:445",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:193",
           "web/src/modules/hr/hrEmployees.api.ts:219",
-          "web/src/modules/hr/HrOrderPage.tsx:123",
-          "web/src/modules/hr/HrOrdersPage.tsx:58"
+          "web/src/modules/hr/HrOrderPage.tsx:130",
+          "web/src/modules/hr/HrOrdersPage.tsx:65"
         ],
         "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line"
       }
