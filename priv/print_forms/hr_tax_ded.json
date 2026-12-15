@@ -1,0 +1,32 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_tax_ded",
+  "page": {"orientation": "portrait", "margins_mm": [20, 15, 20, 22.5], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "annex_line", "label": "hr_tax_ded.annex"},
+    {"type": "title", "label": "hr_tax_ded.title"},
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_tax_ded.to"},
+      {"key": "employee", "label": "hr_tax_ded.from"}
+    ]},
+    {"type": "field", "key": "org_bin", "label": "hr_tax_ded.to_bin"},
+    {"type": "field", "key": "iin", "label": "hr_tax_ded.iin"},
+    {"type": "field", "key": "citizen", "label": "hr_tax_ded.citizen"},
+    {"type": "field", "key": "statement_date", "label": "hr_tax_ded.statement_date"},
+    {"type": "field", "key": "tax_deduction_1", "label": "hr_tax_ded.line1"},
+    {"type": "field", "key": "tax_deduction_2", "label": "hr_tax_ded.line2"},
+    {"type": "field", "key": "tax_deduction_3", "label": "hr_tax_ded.line3"},
+    {"type": "field", "key": "tax_deduction_4", "label": "hr_tax_ded.line4"},
+    {"type": "field", "key": "tax_deduction_5", "label": "hr_tax_ded.line5"},
+    {"type": "field", "key": "tax_deduction_6", "label": "hr_tax_ded.line6"},
+    {"type": "field", "key": "tax_deduction_7", "label": "hr_tax_ded.line7"},
+    {"type": "field", "key": "tax_deduction_8", "label": "hr_tax_ded.line8"},
+    {"type": "field", "key": "tax_deduction_9", "label": "hr_tax_ded.line9"},
+    {"type": "text", "label": "hr_tax_ded.attached"},
+    {"type": "text", "label": "hr_tax_ded.attached_line"},
+    {"type": "text", "label": "hr_tax_ded.attached_line"},
+    {"type": "text", "label": "hr_tax_ded.confirm1"},
+    {"type": "text", "label": "hr_tax_ded.confirm2"},
+    {"type": "signature_table", "key": "employee", "label": "hr_tax_ded.signed_by", "parts": ["name"]}
+  ]
+}
