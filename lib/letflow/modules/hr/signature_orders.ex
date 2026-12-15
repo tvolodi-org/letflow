@@ -6,7 +6,8 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
   Called by `Letflow.Modules.Hr.Router` after `:HrOrdersSignRead` passed at the request edge. The
   caller reads three things and changes nothing:
 
-  * `list/1`: the orders of every kind in the states `approved` and `printed`, oldest first (the one
+  * `list/1`: the orders of every kind that has a print form (`leave` has none until H5-4, so it
+    is not listed and not readable here) in the states `approved` and `printed`, oldest first (the one
     waiting longest on top). Never a draft, an executed, a closed or a cancelled order.
   * `get/2`: ONE such order with the fields its print carries (kind, number, date, title, basis,
     the body lines with the short names and amounts, the printed signer and the fields of the kind
@@ -48,7 +49,8 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
       from(r in Latest,
         where:
           r.entity_type == ^@type_name and not r.deleted and
-            fragment("?->>'state' = ANY(?)", r.field_values, ^@states),
+            fragment("?->>'state' = ANY(?)", r.field_values, ^@states) and
+            fragment("?->>'kind' = ANY(?)", r.field_values, ^OrderKinds.printable_kinds()),
         order_by: [asc: fragment("?->>'order_date'", r.field_values), asc: r.record_id],
         limit: ^(@list_cap + 1)
       )
@@ -124,8 +126,11 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
   # The order of this tenant in a waiting state; every other id and state is "not found".
   defp waiting(prefix, id) do
     case Orders.get(prefix, id) do
-      {:ok, %{"state" => state} = order} when state in @states -> {:ok, order}
-      _ -> {:error, :not_found}
+      {:ok, %{"state" => state, "kind" => kind} = order} when state in @states ->
+        if kind in OrderKinds.printable_kinds(), do: {:ok, order}, else: {:error, :not_found}
+
+      _ ->
+        {:error, :not_found}
     end
   end
 
