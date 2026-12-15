@@ -1637,6 +1637,11 @@ defmodule Letflow.Api.Authorization do
   # permission of the module's own (catalog rule: `{:undeclared_route_permission, permission}`),
   # and `:HrAccess` is a core permission.
   def endpoint_policy_key("PUT", "/modules/hr/employees/:id/deductions"), do: :HrAccess
+  # T-4437 (HR H3 B6): the print of a card document (the hiring application and the tax-deduction
+  # statement) and the empty form of a card print. The LITERAL path of the empty form stands
+  # BEFORE the `:id` clause, so "print-empty" is not read as a card id.
+  def endpoint_policy_key("GET", "/modules/hr/employees/print-empty"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/employees/:id/print"), do: :HrAccess
   # T-4425 (HR B2): the draft order routes of module hr are the HR officer's.
   def endpoint_policy_key("GET", "/modules/hr/orders"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/orders"), do: :HrAccess

@@ -31,7 +31,7 @@
           "lib/letflow/plugs/api_pipeline.ex:248",
           "lib/letflow/modules/org/org.ex:168"
         ],
-        "result": "planned: hr is installed; the two HR types exist, are managed and restricted; the officer list is empty"
+        "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet"
       }
     ],
     "inputs": [
@@ -115,7 +115,7 @@
     "id": "BP-HR-03",
     "area": "hr",
     "title": "Keep the HR card of an employee and read its change history",
-    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers); the access list of the SPA (GET /me/access) does not carry that per-user grant, so the screens are server-guarded (the list answers 403, a card answers the same 404 as an unknown card) and the menu entry of the list appears only when the access list carries the grant. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission follows the role (T-4555, D-276): the request edge gives it to every user whose role carries the grant, and GET /me/access reports it, so the menu entry of the list shows for those users; a caller without it gets 403 on the list and the same 404 as for an unknown card on a card. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -338,7 +338,7 @@
     ],
     "refusals": [
       "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
-      "a tenant administrator not in the officer list opening hr/orders by address gets the not-found page; nothing changes"
+      "a tenant administrator whose role carries no HR permission opening hr/orders by address gets the not-found page; nothing changes"
     ],
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.",
@@ -853,7 +853,7 @@
     "id": "BP-HR-35",
     "area": "hr",
     "title": "Print the hiring documents, filled or empty",
-    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print today -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). PLANNED: the labour contract and the personal sheet (B7). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -881,10 +881,24 @@
           "Russian words function"
         ],
         "route": [
-          "planned"
+          "GET /api/v1/modules/hr/employees/:id/print",
+          "GET /api/v1/modules/hr/employees/print-empty",
+          "POST /api/v1/modules/hr/orders/:id/print",
+          "GET /api/v1/modules/hr/orders/print-empty",
+          "planned (the contract and the personal sheet, B7)"
         ],
-        "code_refs": [],
-        "result": "planned: the docx of each form"
+        "code_refs": [
+          "lib/letflow/modules/hr/order_print.ex:72",
+          "lib/letflow/modules/hr/order_print.ex:195",
+          "lib/letflow/modules/hr/card_print.ex:79",
+          "lib/letflow/modules/hr/router.ex:192",
+          "lib/letflow/modules/hr/router.ex:405",
+          "lib/letflow/words.ex:128",
+          "priv/print_forms/hr_order_hire.json:1",
+          "priv/print_forms/hr_app_hire.json:1",
+          "priv/print_forms/hr_tax_ded.json:1"
+        ],
+        "result": "partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7"
       }
     ],
     "inputs": [
@@ -900,7 +914,7 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-71",

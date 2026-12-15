@@ -3,8 +3,8 @@
  *  The card of an employee: the list, the create (the org employee and its card in one server write), the read,
  *  the change and the change log (design `docs/bp/hr/h1-module-shell.md` sections 4.2 and 4.3). No call sends a
  *  tenant identifier: the server reads the tenant from the session, so the card of one tenant can never reach
- *  another (INV-10). The permission of every call is `HrAccess`, which the Chief HR Officer list grants at the
- *  request edge (`Letflow.Api.HrOfficers`). */
+ *  another (INV-10). The permission of every call is `HrAccess`, which the request edge gives to a user whose
+ *  role carries the tenant's grant (`Letflow.Api.TenantGrants`, T-4555). */
 import { client } from '@/api/client'
 
 const BASE = '/api/v1/modules/hr'

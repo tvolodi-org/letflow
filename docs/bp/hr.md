@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 18 process(es): 9 partial, 9 planned. Executed by: 17 direct, 1 definition.
+The area `hr` has 18 process(es): 10 partial, 8 planned. Executed by: 17 direct, 1 definition.
 
 ## The processes of the area
 
@@ -25,7 +25,7 @@ The area `hr` has 18 process(es): 9 partial, 9 planned. Executed by: 17 direct, 
 | BP-HR-32 | Conclude a labour contract with probation | The Chief HR Officer fills the contract form, approves it and prints it (H3). | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 | BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
-| BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user whose role carries the HR permission), TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user whose role carries the HR permission), TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
@@ -41,7 +41,7 @@ The tenant administrator installs the common HR module (id hr, needs the org mod
 **Steps.**
 
 1. **TENANT_ADMIN**: screen `the modules screen of the tenant administrator (existing)`, call `POST /api/v1/tenant/modules`, function `module install (existing); planned: Letflow.Modules.Hr.on_install/3 activates the two types and writes the restriction rows`
-   Result: planned: hr is installed; the two HR types exist, are managed and restricted; the officer list is empty
+   Result: planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet
 
 **Refusals.**
 
@@ -93,7 +93,7 @@ The tenant administrator gives the HR permission to a ROLE, and every user who h
 
 ## BP-HR-03 -- Keep the HR card of an employee and read its change history
 
-The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission of the Chief HR Officer is granted per user at the request edge (Letflow.Api.HrOfficers); the access list of the SPA (GET /me/access) does not carry that per-user grant, so the screens are server-guarded (the list answers 403, a card answers the same 404 as an unknown card) and the menu entry of the list appears only when the access list carries the grant. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
+The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission follows the role (T-4555, D-276): the request edge gives it to every user whose role carries the grant, and GET /me/access reports it, so the menu entry of the list shows for those users; a caller without it gets 403 on the list and the same 404 as for an unknown card on a card. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.
 
 **Actors and their permissions.**
 
@@ -170,7 +170,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 **Refusals.**
 
 - a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
-- a tenant administrator not in the officer list opening hr/orders by address gets the not-found page; nothing changes
+- a tenant administrator whose role carries no HR permission opening hr/orders by address gets the not-found page; nothing changes
 
 **Runner scenario.**
 
@@ -436,7 +436,7 @@ The Chief HR Officer reads the contract and assignment registers filtered by dat
 
 ## BP-HR-35 -- Print the hiring documents, filled or empty
 
-The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print today -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). PLANNED: the labour contract and the personal sheet (B7). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -445,8 +445,8 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `print buttons of the five forms`, call `planned`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
-   Result: planned: the docx of each form
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `print buttons of the five forms`, call `GET /api/v1/modules/hr/employees/:id/print`, `GET /api/v1/modules/hr/employees/print-empty`, `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, `planned (the contract and the personal sheet, B7)`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
+   Result: partial (B6): the hiring order, the hiring application and the tax-deduction statement print filled and empty; the labour contract and the personal sheet come with B7
 
 **Refusals.**
 
@@ -458,7 +458,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
 - security: no
 

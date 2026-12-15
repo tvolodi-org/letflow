@@ -14,6 +14,15 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   series ("№ 03-К"), not the system label ("HR-2026-03-К"): the owner's examples print the number
   and the series letters (design 4.2, source S3: the printed number form "№ NN-Л/С").
 
+  T-4437 (HR slice H3, build task B6; design `docs/bp/hr/h3-hiring.md` section 6) adds the layout
+  of the HIRING order (`priv/print_forms/hr_order_hire.json`) and its data: the position and the
+  unit of the order's body, the date of the order, the start date and the probation dates in
+  Russian words, the salary in figures and in Russian words (`Letflow.Words`, the B4 function), and
+  the acquaintance word in the gender of the employee card (A-30). The wording of the word is the
+  template's text (the message catalog), so the tenant's own copy carries it. The words of the
+  salary state the SAME amount as the figures above them: the whole tenge in words and the tiyn
+  (a hundredth of a tenge) in digits -- a fraction is never rounded away.
+
   Nothing is invented: a value the platform does not hold prints blank. The company name and BIN are
   the legal entity of the unit of the order's employees; the signer's name and title are the Company
   signer valid on the order date (`Letflow.Modules.Hr.Signers.signer_on/3`). No masking, encryption,
@@ -25,10 +34,15 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
+  alias Letflow.Words
+
+  import Letflow.Modules.Hr.PrintValues,
+    only: [date_words: 1, full_name: 1, name_of: 3, text: 1, word_of: 2]
 
   @card "hr_employee_card"
   @employee "org_employee"
   @unit "org_unit"
+  @position "org_position"
   @company "org_legal_entity"
 
   @doc """
@@ -47,32 +61,41 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   order date, the basis, the reason (the bonus reason or the reason of the cancellation), the short
   names of the employees, the number and the date of the cancelled order (a cancelling order), the
   lines of the bonus order (the employee and the amount) and the signer (the name and the title).
+  The hiring order adds its own values (the place, the employee, the position, the unit, the start
+  date, the salary, the probation and the acquaintance word).
+
+  `lang` is the language of the print ("ru" or "kk"): the wording of the acquaintance word comes
+  from the message catalog of that language.
 
   Refusals: `{:error, :unknown_order_kind}` (a kind without a print form) and
   `{:error, :print_not_available}` (the order has no number of its series yet).
   """
-  @spec data(String.t(), map()) :: {:ok, String.t(), map()} | {:error, term()}
-  def data(prefix, order) when is_binary(prefix) and is_map(order) do
+  @spec data(String.t(), map(), String.t()) :: {:ok, String.t(), map()} | {:error, term()}
+  def data(prefix, order, lang \\ "ru") when is_binary(prefix) and is_map(order) do
     with {:ok, form} <- OrderKinds.print_form(order["kind"]),
          {:ok, number} <- printed_number(prefix, order),
          company_data = company(prefix, order),
          signer_data = signer(prefix, order, company_data),
-         cited_data = cited(prefix, order) do
+         cited_data = cited(prefix, order),
+         hiring_data = hiring(prefix, order, lang) do
       {:ok, form,
-       %{
-         "org_name" => text(company_data["name"]),
-         "org_bin" => text(company_data["bin"]),
-         "number" => number,
-         "order_date" => date(order["order_date"]),
-         "basis" => text(order["basis"]),
-         "reason" => text(reason_of(order)),
-         "employees" => Orders.short_names(prefix, List.wrap(order["employees"])),
-         "cancels_number" => cited_data.number,
-         "cancels_date" => cited_data.date,
-         "lines" => lines(prefix, order),
-         "signer" => text(signer_data["name"]),
-         "signer_position" => text(signer_data["title"])
-       }}
+       Map.merge(
+         %{
+           "org_name" => text(company_data["name"]),
+           "org_bin" => text(company_data["bin"]),
+           "number" => number,
+           "order_date" => date(order["order_date"]),
+           "basis" => text(order["basis"]),
+           "reason" => text(reason_of(order)),
+           "employees" => Orders.short_names(prefix, List.wrap(order["employees"])),
+           "cancels_number" => cited_data.number,
+           "cancels_date" => cited_data.date,
+           "lines" => lines(prefix, order),
+           "signer" => text(signer_data["name"]),
+           "signer_position" => text(signer_data["title"])
+         },
+         hiring_data
+       )}
     end
   end
 
@@ -164,7 +187,138 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   defp reason_of(%{"body" => %{"reason" => reason}}), do: reason
   defp reason_of(_order), do: ""
 
-  # The date of the form: DD.MM.YYYY, the Russian convention of the printed forms.
+  # --- the hiring order (T-4437, H3 B6) ---------------------------------------------------------
+
+  # The values the hiring layout names and the other layouts do not: the place of the order, the
+  # employee, the position and the unit of the body, the start date and the probation in Russian
+  # words, the salary in figures and in words, the legal basis and the acquaintance word. The
+  # date of the hiring order is in Russian words as well (design section 6, "Russian words"); the
+  # orders of the other kinds keep the date of their own layout (H2).
+  defp hiring(prefix, %{"kind" => "hiring"} = order, lang) do
+    body = Map.get(order, "body") || %{}
+    card = card_of(prefix, order)
+
+    %{
+      "place" => text(order["place"]),
+      "order_date" => date_words(order["order_date"]),
+      "employee" => full_name(card),
+      "position" => name_of(prefix, body["position_id"], @position),
+      "unit" => name_of(prefix, body["unit_id"], @unit),
+      "start_date" => date_words(body["start_date"]),
+      "salary" => salary_text(body["salary"]),
+      "salary_words" => amount_words(body["salary"]),
+      "probation" => probation(body),
+      "legal_basis" => text(order["legal_basis"]),
+      "acquaintance" => acquaintance(card, lang)
+    }
+  end
+
+  defp hiring(_prefix, _order, _lang), do: %{}
+
+  defp card_of(prefix, order) do
+    with [id | _] <- List.wrap(order["employees"]),
+         {:ok, card} <- ReadApi.lookup(prefix, id, [@card]) do
+      card
+    else
+      _ -> %{}
+    end
+  end
+
+  # The salary in figures: the stored amount as a plain text. The store keeps the amount as it
+  # was written (a JSON number, a decimal or a text amount), so every form of it is printed.
+  defp salary_text(%Decimal{} = value), do: Decimal.to_string(value, :normal)
+  defp salary_text(value) when is_binary(value), do: value
+  defp salary_text(value) when is_integer(value), do: Integer.to_string(value)
+
+  defp salary_text(value) when is_float(value),
+    do: Decimal.to_string(Decimal.from_float(value), :normal)
+
+  defp salary_text(_value), do: ""
+
+  # The salary in Russian words. The salary is stored with two decimals (a tiyn is a hundredth of
+  # a tenge), so the words state the whole tenge in words and the tiyn in digits: the words and
+  # the figures above them state the SAME amount. A fraction is never rounded away --
+  # `Letflow.Words.amount_in_words/1` refuses a fraction of a tenge, so the tenge is truncated
+  # (never rounded up) and the tiyn that was cut off is printed after it.
+  defp amount_words(value) do
+    case decimal(value) do
+      nil ->
+        ""
+
+      amount ->
+        case whole_and_tiyn(amount) do
+          {:ok, whole, tiyn} ->
+            case Words.amount_in_words(whole) do
+              {:ok, words} -> words_with_tiyn(words, tiyn)
+              {:error, _} -> ""
+            end
+
+          :error ->
+            ""
+        end
+    end
+  end
+
+  # The amount as its whole tenge and its tiyn (a hundredth of a tenge). An amount finer than a
+  # tiyn cannot be stated in words, so it is refused and the words stay blank: nothing is
+  # invented and no amount is rounded.
+  defp whole_and_tiyn(amount) do
+    hundredths = Decimal.mult(amount, 100)
+
+    if Decimal.integer?(hundredths) do
+      tiyn = rem(Decimal.to_integer(hundredths), 100)
+      {:ok, div(Decimal.to_integer(hundredths), 100), tiyn}
+    else
+      :error
+    end
+  end
+
+  # The words of the amount: the whole tenge in words and the tiyn in digits. A whole amount has
+  # no tiyn, so it carries the words of the tenge alone.
+  defp words_with_tiyn(words, 0), do: words
+
+  defp words_with_tiyn(words, tiyn) do
+    words <> " тенге " <> String.pad_leading(Integer.to_string(tiyn), 2, "0") <> " тиын"
+  end
+
+  defp decimal(%Decimal{} = value), do: value
+  defp decimal(value) when is_integer(value), do: Decimal.new(value)
+  defp decimal(value) when is_float(value), do: Decimal.from_float(value)
+
+  defp decimal(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> decimal
+      _ -> nil
+    end
+  end
+
+  defp decimal(_value), do: nil
+
+  # The probation of the body: the two dates in Russian words.
+  defp probation(body) do
+    [body["probation_from"], body["probation_to"]]
+    |> Enum.map(&date_words/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.join(" - ")
+  end
+
+  # The acquaintance word in the gender of the card (A-30). The wording of the word is the
+  # template's text (the message catalog), so the tenant's own copy carries it.
+  defp acquaintance(card, lang) do
+    with {:ok, word} <-
+           Words.gender_form(
+             card["gender"],
+             word_of("hr_order_hire.acquaintance_male", lang),
+             word_of("hr_order_hire.acquaintance_female", lang)
+           ) do
+      word
+    else
+      _ -> ""
+    end
+  end
+
+  # The date of the form of the other kinds: DD.MM.YYYY, the Russian convention of the printed
+  # forms (the hiring order prints its date in Russian words, design section 6).
   defp date(value) when is_binary(value) and byte_size(value) <= 10 do
     case Date.from_iso8601(value) do
       {:ok, day} ->
@@ -179,7 +333,4 @@ defmodule Letflow.Modules.Hr.OrderPrint do
 
   defp pad(value) when value < 10, do: "0" <> Integer.to_string(value)
   defp pad(value), do: Integer.to_string(value)
-
-  defp text(value) when is_binary(value), do: value
-  defp text(_value), do: ""
 end
