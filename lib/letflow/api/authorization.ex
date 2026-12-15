@@ -1681,6 +1681,13 @@ defmodule Letflow.Api.Authorization do
 
   def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
 
+  # T-4457 (HR H5-2): the leave application.
+  def endpoint_policy_key("POST", "/modules/hr/leave-applications"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/leave-applications/:id"), do: :HrAccess
+  def endpoint_policy_key("PATCH", "/modules/hr/leave-applications/:id"), do: :HrAccess
+  def endpoint_policy_key("POST", "/modules/hr/leave-applications/:id/approve"), do: :HrAccess
+  def endpoint_policy_key("DELETE", "/modules/hr/leave-applications/:id"), do: :HrAccess
+
   # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
   def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess
