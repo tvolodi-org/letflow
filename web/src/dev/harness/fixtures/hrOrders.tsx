@@ -77,6 +77,16 @@ const deniedOrderRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
   reply: () => ({ status: 403, body: { title: 'Fixture refusal', status: 403, detail: 'employees_invalid' } }),
 }
+/** The print the server refuses: the banner of the order says why. */
+const refusedPrintRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/o-1/print') && method === 'POST',
+  reply: () => ({ status: 422, body: { title: 'Fixture refusal', status: 422, detail: 'form_template_outdated' } }),
+}
+/** The empty form the server refuses: the banner of the register says why. */
+const refusedEmptyRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/print-empty') && method === 'GET',
+  reply: () => ({ status: 422, body: { title: 'Fixture refusal', status: 422, detail: 'form_template_outdated' } }),
+}
 /** The zone of the tenant: the date of a new order is today in this zone. */
 const settingsRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/tenant/settings' && method === 'GET',
@@ -180,6 +190,46 @@ export const hrOrdersScreens: HarnessScreen[] = [
       page(
         <ClickTestIds ids={['hr-order-save']}>
           <HrOrdersPage orderId="o-3" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-order-print-menu',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-print']}>
+          <HrOrdersPage orderId="o-1" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-order-print-refused',
+    routes: [listRoute(ORDERS), refusedPrintRoute, orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-print', 'hr-order-print-pdf-ru']}>
+          <HrOrdersPage orderId="o-1" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-orders-print-empty',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-print-empty']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-orders-print-empty-refused',
+    routes: [listRoute(ORDERS), refusedEmptyRoute, orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus-pdf-ru']}>
+          <HrOrdersPage />
         </ClickTestIds>,
       ),
   },
