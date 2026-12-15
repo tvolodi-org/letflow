@@ -89,6 +89,21 @@ defmodule Letflow.CiHeavyPathsTest do
     assert ci =~
              "TEST_PARALLEL_RETRY_FAILED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}"
 
+    # T-4518: the crash-only retry is EXTENDED-run only too (never push CI / PR checks /
+    # merge queue), and the shard job has a step that puts the runner's one-line
+    # summary of the retry into the run summary.
+    assert ci =~
+             "TEST_PARALLEL_RETRY_CRASHED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}"
+
+    assert ci =~
+             "TEST_PARALLEL_CRASH_RETRY_LOG: ${{ runner.temp }}/crash-retry-shard-${{ matrix.shard }}.txt"
+
+    assert ci =~ "name: Crash retry summary"
+
+    # ...and that step must WRITE the runner's one-line summary into the run
+    # summary: a step whose body does nothing would pass the assertions above.
+    assert ci =~ ~s|cat "$log" >> "$GITHUB_STEP_SUMMARY"|
+
     assert ci =~ "name: Backend gate (mix letflow.check)"
     assert ci =~ "name: Frontend gate (npm run check)"
   end

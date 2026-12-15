@@ -8,7 +8,9 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
   `:HrAccess` passes the edge of an `:HrAccess` route; R-3 the tenant administrator does NOT get HR
   by catch-all; R-4 the grant is per tenant; R-5 the store refuses an atom outside the closed set
   and a platform role, and writes one audit line; R-6 the officers routes are gone; R-7 the
-  director's right (`:HrOrdersSignRead`, T-4443) is a role permission like every other one.
+  director's right (`:HrOrdersSignRead`, T-4443) is a role permission like every other one; R-8 the
+  access list of the SPA (`GET /me/access`) carries the grant of the role, so the HR menu shows for
+  the holders of the role (the owner's question of 15 Dec 2026).
 
   `async: false`: tenant provisioning switches the sandbox to `:auto` and the install runs DDL.
   Invented users only (D-261).
@@ -34,6 +36,7 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
   @install_opts Letflow.Routers.TenantModules.init([])
   @hr_opts HrRouter.init([])
   @seq_opts SeqRouter.init([])
+  @me_opts Letflow.Routers.Me.init([])
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4555-a")
@@ -100,6 +103,17 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4555-trace")
     |> SeqRouter.call(@seq_opts)
+  end
+
+  # The caller's own access list -- the list the SPA reads (`GET /me/access`) and builds its menu from.
+  defp me_access(t, roles, user_id) do
+    resp =
+      conn(:get, "/access")
+      |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
+      |> assign(:trace_id, "t4555-me-trace")
+      |> Letflow.Routers.Me.call(@me_opts)
+
+    Jason.decode!(resp.resp_body)
   end
 
   defp audit_lines(t) do
@@ -260,6 +274,22 @@ defmodule Letflow.Modules.Hr.RoleAccessTest do
 
     # the grant of another role does not reach him
     assert hr(a, :get, "/orders-for-signature", ["TASK_WORKER"], %{}, u1.id).status == 404
+  end
+
+  test "R-8 the access list of the SPA carries the role grant, so the HR menu shows for the holders",
+       %{a: a, u1: u1} do
+    # Without the grant the caller's access list (`GET /me/access`) carries no HR permission: the menu of
+    # the SPA shows no HR entry for him.
+    refute "HrAccess" in me_access(a, ["TASK_WORKER"], u1.id)["permissions"]
+
+    {:ok, _} = TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: u1.id})
+
+    # With the grant the same caller's access list carries it: the SPA's menu shows the HR entries and
+    # the routes of the module open for him.
+    assert "HrAccess" in me_access(a, ["TASK_WORKER"], u1.id)["permissions"]
+
+    # The grant of another role does not reach him.
+    refute "HrAccess" in me_access(a, ["TENANT_ADMIN"], u1.id)["permissions"]
   end
 
   test "R-6 the officers list and its routes are gone", %{a: a, u1: u1} do

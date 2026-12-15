@@ -44,6 +44,14 @@ describe('describeInstallError', () => {
     expect(describeInstallError(err(422, 'missing dependency: org'), 'hr', none, 'en')).toContain('hr needs: org.')
   })
 
+  it('the hr row names the HR access of the module', () => {
+    const hr = INSTALLABLE_MODULES.find((m) => m.id === 'hr')
+    // T-4555 (owner D-276 point 1): the HR module has no officers screen any more -- the HR access is a
+    // permission of a role, so the row names the one atom the module's menu needs. The administrator grants
+    // it to a role on the groups page; the install itself grants nothing.
+    expect(hr?.permissions).toEqual(['HrAccess'])
+  })
+
   it('422 other shows the server detail', () => {
     expect(describeInstallError(err(422, 'rationale is required'), 'hr', none, 'en')).toBe('rationale is required')
     expect(describeInstallError(err(422), 'hr', none, 'en')).toContain('not installed')

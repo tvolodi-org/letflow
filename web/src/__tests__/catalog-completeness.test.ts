@@ -255,6 +255,7 @@ function unimportedCatalogs(
  * until the owner's native check (docs/assets/i18n-gaps.md).
  */
 const KK_SAME_AS_RU_OK: Record<string, string> = {
+  'hr:hr.employees.card.tab': 'loanword, same spelling in Kazakh (the HR card is called карточка in Kazakh too)',
   'reportProblem:factScreen': 'loanword, same spelling in Kazakh',
   'officialForms:officialForms.col.module': 'loanword, same spelling in Kazakh',
   'officialForms:officialForms.place.paragraph': 'loanword, same spelling in Kazakh',

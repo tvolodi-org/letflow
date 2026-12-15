@@ -2,7 +2,7 @@
 /**
  * T-4555 (owner D-276 point 1): the harness screens of the "Roles and permissions" card.
  *
- * The screens of the HR state pick the task worker role the way the user picks it -- the native setter of
+ * The screens of the HR state pick the tenant administrator role the way the user picks it -- the native setter of
  * the select and the change event the browser sends -- because the headless shot tool cannot click. The
  * screen holds the ready signal until the card has drawn the boxes of the picked role, so the shot shows the
  * HR permission box and not the card before the pick.
@@ -12,7 +12,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HarnessPage } from '../HarnessPage'
 import { HARNESS_SCREENS } from '../registry'
-import { TASK_WORKER_ROLE } from '@/auth/access'
+import { TENANT_ADMIN_ROLE } from '@/auth/access'
 
 function renderHarness(screenName: string) {
   return render(
@@ -37,10 +37,10 @@ describe('the harness screens of the roles and permissions card', () => {
     )
   })
 
-  it('the screen of the HR state picks the task worker role and shows the ticked HR box', async () => {
+  it('the screen of the HR state picks the tenant administrator role and shows the ticked HR box', async () => {
     renderHarness('role-grant-hr')
     const picker = (await screen.findByRole('combobox')) as HTMLSelectElement
-    await waitFor(() => expect(picker.value).toBe(TASK_WORKER_ROLE))
+    await waitFor(() => expect(picker.value).toBe(TENANT_ADMIN_ROLE))
 
     const hr = (await screen.findByTestId('grant-HrAccess')) as HTMLInputElement
     expect(hr.checked).toBe(true)
@@ -54,7 +54,7 @@ describe('the harness screens of the roles and permissions card', () => {
   it('the screen before the grant shows the empty HR boxes', async () => {
     renderHarness('role-grant-hr-unticked')
     const picker = (await screen.findByRole('combobox')) as HTMLSelectElement
-    await waitFor(() => expect(picker.value).toBe(TASK_WORKER_ROLE))
+    await waitFor(() => expect(picker.value).toBe(TENANT_ADMIN_ROLE))
 
     expect(((await screen.findByTestId('grant-HrAccess')) as HTMLInputElement).checked).toBe(false)
     expect(((await screen.findByTestId('grant-HrOrdersSignRead')) as HTMLInputElement).checked).toBe(false)

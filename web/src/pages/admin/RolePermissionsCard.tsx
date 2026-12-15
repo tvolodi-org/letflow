@@ -16,12 +16,13 @@ import { FormActions } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import { roleGrantMessages, roleGrantPermissionLabels } from './roleGrantMessages'
+import { roleGrantMessages, roleGrantPermissionLabels, roleGrantPermissionNotes } from './roleGrantMessages'
 
 export default function RolePermissionsCard() {
   const uiLocale = useUiLocale()
   const m = roleGrantMessages[uiLocale]
   const permissionLabels = roleGrantPermissionLabels[uiLocale]
+  const permissionNotes = roleGrantPermissionNotes[uiLocale]
   const qc = useQueryClient()
   const key = useTenantScopedQueryKeys().admin.roleGrants()
   const [role, setRole] = useState<string | null>(null)
@@ -98,13 +99,19 @@ export default function RolePermissionsCard() {
                 {m.permission}
               </span>
               {grantablePermissions.map((permission) => (
-                <Checkbox
-                  key={permission}
-                  data-testid={`grant-${permission}`}
-                  label={permissionLabels[permission] ?? permission}
-                  checked={current.includes(permission)}
-                  onChange={(on) => toggle(permission, on)}
-                />
+                <div key={permission} className="lf-grant-card__permission">
+                  <Checkbox
+                    data-testid={`grant-${permission}`}
+                    label={permissionLabels[permission] ?? permission}
+                    checked={current.includes(permission)}
+                    onChange={(on) => toggle(permission, on)}
+                  />
+                  {permissionNotes[permission] && (
+                    <p className="lf-grant-card__note" data-testid={`grant-note-${permission}`}>
+                      {permissionNotes[permission]}
+                    </p>
+                  )}
+                </div>
               ))}
             </div>
           )}

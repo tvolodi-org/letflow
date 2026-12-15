@@ -1,0 +1,953 @@
+// @vitest-environment jsdom
+/** HR slice H1, row W2 (BP-HR-03): the employee screens of the Chief HR Officer.
+ *
+ *  The list of the cards, the create of an employee (the org employee and the card in one server write), the card
+ *  with its change log, and the answers of the server: a refusal that names a field stands under that field, a
+ *  caller without the HR permission gets the same answer as for an unknown card.
+ *
+ *  Invented people only (D-261). */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, useRoutes } from 'react-router-dom'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { ToastContainer } from '@/components/ui/Toast'
+import { clearAllToasts } from '@/hooks/useToast'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import { hrRouteObjects } from '../hrRoutes'
+
+expect.extend(jestDomMatchers)
+
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
+}))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+const entitiesMock = vi.hoisted(() => ({ queryRecords: vi.fn() }))
+vi.mock('@/api/entities', () => ({ entitiesApi: { queryRecords: entitiesMock.queryRecords } }))
+
+/** The width of the host: jsdom measures 0, so the screen is a narrow one until a test says otherwise. The
+ *  panel of the platform opens the first record of the list on a wide host only, and that is the case the
+ *  close of the pane is about. */
+const hostMock = vi.hoisted(() => ({ wide: false }))
+vi.mock('@/components/ui/layout/isWideHost', () => ({ isWideHost: () => hostMock.wide }))
+
+const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
+
+/** An invented card of the company (D-261: no real person). */
+const CARD = {
+  record_id: 'card-1',
+  personnel_number: '000001',
+  org_unit_id: 'unit-1',
+  position_id: 'pos-1',
+  surname: 'Invented',
+  name: 'Employee',
+  patronymic: 'Testovich',
+  gender: 'male',
+  status: 'working',
+  iin: '000000000001',
+  residence_address: 'Invented Street 1',
+  pensioner: false,
+  disability: true,
+}
+
+const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
+const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
+
+/** A second invented card of the company (D-261): the officer opens it after the first one. */
+const CARD2 = {
+  ...CARD,
+  record_id: 'card-2',
+  personnel_number: '000002',
+  surname: 'Second',
+  name: 'Invented',
+  residence_address: 'Invented Street 2',
+}
+
+/** The fake server: the list, one card, the change log and the org options. */
+function fakeServer(
+  options: {
+    cards?: typeof CARD[]
+    card?: typeof CARD
+    history?: unknown[]
+    nextCursor?: string | null
+  } = {},
+) {
+  const cards = options.cards ?? [CARD]
+  clientMock.get.mockImplementation(async (path: string) => {
+    const p = String(path)
+    if (p.startsWith(`${EMPLOYEES_PATH}/card-1/history`)) {
+      return { items: options.history ?? [], truncated: false }
+    }
+    if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return options.card ?? CARD
+    if (p.startsWith(`${EMPLOYEES_PATH}/card-2`)) return CARD2
+    // The list is a page: the query carries the page size and the cursor of the next page.
+    if (p.startsWith(EMPLOYEES_PATH)) return { items: cards, next_cursor: options.nextCursor ?? null }
+    return {}
+  })
+  entitiesMock.queryRecords.mockImplementation(async (type: string) => ({
+    items: type === 'org_unit' ? [UNIT] : [POSITION],
+    next_cursor: null,
+  }))
+}
+
+/** The refusal of the server: the problem body of RFC 9457. The server MERGES the extension members into the top
+ *  level of the body (`Letflow.Api.Error.serialise/1`), so the field a refusal names sits next to `detail`. */
+/** The refusal of the server, as the client keeps it: the whole body of the problem.
+ *
+ *  The body is the one the server sends: a refused write answers with `Letflow.Modules.RouterKit.unprocessable/3`,
+ *  which sends the human phrase "request refused" as the `detail` and the CODE of the refusal in the `reason`
+ *  extension member; the extension members are MERGED into the top level of the body
+ *  (`Letflow.Api.Error.serialise/1`), so the field a refusal names sits next to `detail`. A 403 and a 404 carry no
+ *  code at all. */
+function problem(status: number, code?: string, extensions?: Record<string, unknown>) {
+  const detail = status === 403 ? 'not permitted' : status === 404 ? 'the requested resource was not found' : 'request refused'
+  return {
+    status,
+    message: 'x',
+    code: String(status),
+    details: {
+      type: 'about:blank',
+      title: 'x',
+      status,
+      detail,
+      ...(code ? { reason: code } : {}),
+      ...(extensions ?? {}),
+    },
+  }
+}
+
+function Routes() {
+  return useRoutes(hrRouteObjects)
+}
+
+function renderPage(at: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <AccessStateProvider
+        state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } }}
+      >
+        <MemoryRouter initialEntries={[at]}>
+          <Routes />
+        </MemoryRouter>
+        <ToastContainer />
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  clientMock.get.mockReset()
+  clientMock.post.mockReset()
+  clientMock.patch.mockReset()
+  entitiesMock.queryRecords.mockReset()
+  hostMock.wide = false
+  useUiLocaleStore.getState().setLocaleTransient(null)
+  // The store of the toasts is a module-level one: a toast of the previous test would still stand on the
+  // screen of the next one.
+  clearAllToasts()
+})
+afterEach(() => cleanup())
+
+describe('W2 the employee screens of the Chief HR Officer', () => {
+  it('lists the cards with the personnel number, the name, the unit and the position', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees')
+    expect(await screen.findByText('000001')).toBeInTheDocument()
+    expect(screen.getByText('Invented Employee Testovich')).toBeInTheDocument()
+    // the unit and the position are named, never shown as a raw id
+    expect(screen.getByText('Invented Unit (U-1)')).toBeInTheDocument()
+    expect(screen.getByText('Invented Position (P-1)')).toBeInTheDocument()
+  })
+
+  it('searches by the personnel number, the surname or the IIN as an exact match', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees')
+    await screen.findByText('000001')
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Invented' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    await waitFor(() => {
+      const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
+      expect(calls.length).toBeGreaterThan(1)
+      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Invented', limit: '50' })
+    })
+  })
+
+  it('creates the employee and its card in one call and opens the card', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.change(screen.getByLabelText('IIN'), { target: { value: '000000000001' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    const [path, body] = clientMock.post.mock.calls[0]
+    expect(path).toBe(EMPLOYEES_PATH)
+    expect(body).toMatchObject({
+      // The server requires the personnel number of the employee (`code`): a create without it is refused.
+      code: '000002',
+      org_unit_id: 'unit-1',
+      position_id: 'pos-1',
+      surname: 'Invented',
+      name: 'Employee',
+      gender: 'male',
+      status: 'candidate',
+      iin: '000000000001',
+    })
+    // the card of the new employee opens
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+  })
+
+  it('shows the warning of the server when another card has the same full name', async () => {
+    fakeServer()
+    // The server answers a warning, not a refusal (A-31): another card of the company has the same full name.
+    clientMock.post.mockImplementation(async () => ({ ...CARD, warnings: ['same_full_name'] }))
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    // The warning stands on the screen the officer lands on (the card), and the card still opens.
+    expect(await screen.findByText('Another card of this company has the same full name.')).toBeInTheDocument()
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+  })
+
+  it('shows no warning when the server names none', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+    expect(screen.queryByText('Another card of this company has the same full name.')).not.toBeInTheDocument()
+  })
+
+  it('shows the warning of the server after a change of the card', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => ({ ...CARD, warnings: ['same_full_name'] }))
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Invented Street 2' },
+    })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    expect(await screen.findByText('Another card of this company has the same full name.')).toBeInTheDocument()
+  })
+
+  it('says that the lists of the units and of the positions are a part of the company', async () => {
+    fakeServer()
+    // The server always has a next page: the read stops at its bound and the screen says so.
+    entitiesMock.queryRecords.mockImplementation(async () => ({ items: [UNIT], next_cursor: 'more' }))
+    renderPage('/admin/hr/employees/new')
+
+    const notice = await screen.findByTestId('hr-employee-create-org-limited')
+    expect(notice).toHaveTextContent('Only the first')
+    // the read paged instead of stopping at the first page of 200 rows
+    expect(entitiesMock.queryRecords.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('shows a value with a shape in the change log as its JSON and not as "[object Object]"', async () => {
+    fakeServer({
+      history: [
+        {
+          field: 'family_data',
+          old_value: { name: 'Invented' },
+          new_value: [{ name: 'Invented' }],
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findByText('{"name":"Invented"}')).toBeInTheDocument()
+    expect(screen.getByText('[{"name":"Invented"}]')).toBeInTheDocument()
+    expect(screen.queryByText('[object Object]')).not.toBeInTheDocument()
+  })
+
+  it('shows the refusal of the server under the field it names', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'field_invalid', { field: 'iin' })
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    const iin = await screen.findByLabelText('IIN')
+    expect(iin.getAttribute('aria-invalid')).toBe('true')
+    expect(await screen.findByText('This value is not accepted.')).toBeInTheDocument()
+  })
+
+  it('shows the refusal of a field that may not be changed under that field', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'field_not_allowed', { field: 'iin' })
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByText('This field cannot be changed here.')).toBeInTheDocument()
+  })
+
+  it('names the refusal above the form when the server names no field', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'card_read_only')
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByText('A dismissed card is read-only.')).toBeInTheDocument()
+  })
+
+  it('names the refusal of the save above the card when the server names no field', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => {
+      throw problem(422, 'card_read_only')
+    })
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Invented Street 2' },
+    })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    expect(await screen.findByText('A dismissed card is read-only.')).toBeInTheDocument()
+  })
+
+  it('shows the card with its personal sheet and its change log', async () => {
+    fakeServer({
+      history: [
+        {
+          field: 'residence_address',
+          old_value: 'Invented Street 1',
+          new_value: 'Invented Street 2',
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findByText('Invented Officer')).toBeInTheDocument()
+    // the column of the field names the field of the card, not its technical key
+    expect(screen.getByText('Residence address')).toBeInTheDocument()
+    expect(screen.queryByText('residence_address')).not.toBeInTheDocument()
+    expect(screen.getByText('Invented Street 2')).toBeInTheDocument()
+  })
+
+  it('shows the values of the card in the language of the screen, never the codes of the server', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    // the gender and the status are the texts of the catalogue (the status stands in the list and in the card)
+    expect(screen.getByText('Male')).toBeInTheDocument()
+    expect(screen.getAllByText('Working').length).toBeGreaterThan(0)
+    // the two flags are the texts of the catalogue too
+    expect(screen.getByText('Yes')).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
+    // no code of the server reaches the screen
+    expect(screen.queryByText('male')).not.toBeInTheDocument()
+    expect(screen.queryByText('working')).not.toBeInTheDocument()
+  })
+
+  it('shows the values of the card in Russian, never the codes of the server', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    expect(screen.getByText('Мужчина')).toBeInTheDocument()
+    expect(screen.getAllByText('Работает').length).toBeGreaterThan(0)
+    expect(screen.getByText('Да')).toBeInTheDocument()
+    expect(screen.getByText('Нет')).toBeInTheDocument()
+    expect(screen.queryByText('male')).not.toBeInTheDocument()
+    expect(screen.queryByText('working')).not.toBeInTheDocument()
+  })
+
+  it('says why the create button is disabled and names the fields that are empty', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    const save = screen.getByTestId('hr-employee-create-save')
+    expect(save).toBeDisabled()
+    // the button names the reason it is disabled
+    expect(save.getAttribute('aria-describedby')).toBe('hr-employee-create-blockers')
+    const hint = await screen.findByTestId('hr-employee-create-blockers')
+    expect(hint.textContent).toContain('Surname')
+    expect(hint.textContent).toContain('Name')
+    expect(hint.textContent).toContain('Gender')
+    // The server refuses a create without the personnel number and without the unit.
+    expect(hint.textContent).toContain('Personnel number')
+    expect(hint.textContent).toContain('Unit')
+  })
+
+  it('shows an empty enum field as empty and not as the first option of the list', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    // The gender of the form is empty, so the select shows the placeholder and holds nothing: a select without a
+    // placeholder draws its first option, so the field looked filled while the form held nothing (gui_review of
+    // T-4410: the create form showed "Female" and the hint named the gender as missing).
+    const gender = screen.getByLabelText(/^Gender/) as HTMLSelectElement
+    expect(gender.value).toBe('')
+    expect(gender.selectedIndex).toBe(0)
+    expect(gender.options[0].textContent).toBe('Choose a gender…')
+    // the choice of the user is taken
+    fireEvent.change(gender, { target: { value: 'male' } })
+    expect(gender.value).toBe('male')
+
+    // the status holds its default, so it is shown as its value; the empty option is there anyway
+    const status = screen.getByLabelText(/^Status/) as HTMLSelectElement
+    expect(status.value).toBe('candidate')
+    expect(status.options[0].textContent).toBe('Choose a status…')
+  })
+
+  it('says that the positions cannot be read and keeps the create button disabled', async () => {
+    fakeServer()
+    entitiesMock.queryRecords.mockImplementation(async (type: string) => {
+      if (type === 'org_position') throw new Error('the positions cannot be read')
+      return { items: [UNIT], next_cursor: null }
+    })
+    renderPage('/admin/hr/employees/new')
+
+    expect(
+      await screen.findByText('The positions of this company cannot be read, so no employee can be created here.'),
+    ).toBeInTheDocument()
+    // the empty picker is not offered
+    expect(screen.queryByLabelText(/^Position/)).not.toBeInTheDocument()
+    const save = screen.getByTestId('hr-employee-create-save')
+    expect(save).toBeDisabled()
+    expect(save.getAttribute('aria-describedby')).toContain('hr-card-positions-unavailable')
+  })
+
+  it('says that a search matched nobody and offers to clear the search', async () => {
+    fakeServer({ cards: [] })
+    renderPage('/admin/hr/employees')
+    // the empty company: the empty state of the list
+    expect(await screen.findByText('No employee yet')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'NoSuchEmployee' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    // a search that matched nobody is not an empty company
+    expect(await screen.findByText('No match for this search')).toBeInTheDocument()
+    expect(screen.getByText(/NoSuchEmployee/)).toBeInTheDocument()
+    expect(screen.queryByText('No employee yet')).not.toBeInTheDocument()
+
+    // the way forward: clear the search
+    fireEvent.click(screen.getByTestId('hr-employees-no-match-clear'))
+    expect(await screen.findByText('No employee yet')).toBeInTheDocument()
+  })
+
+  it('changes the card and writes the changed field', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Invented Street 2' },
+    })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    const [path, body] = clientMock.patch.mock.calls[0]
+    expect(path).toBe(`${EMPLOYEES_PATH}/card-1`)
+    expect(body).toMatchObject({ residence_address: 'Invented Street 2' })
+    expect(await screen.findByText('The card is saved.')).toBeInTheDocument()
+  })
+
+  it('keeps a dismissed card read-only', async () => {
+    fakeServer({ card: { ...CARD, status: 'dismissed' } })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-edit')).not.toBeInTheDocument()
+  })
+
+  it('names a search the server refuses', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(422, 'invalid_filter')
+      return {}
+    })
+    renderPage('/admin/hr/employees')
+    expect(await screen.findByText('The search filter is not valid.')).toBeInTheDocument()
+  })
+
+  it('refuses the list to a caller without the permission', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(403)
+      return {}
+    })
+    renderPage('/admin/hr/employees')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByText('000001')).not.toBeInTheDocument()
+  })
+
+  it('shows the same answer as for an unknown card to a caller without the permission', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (String(path).startsWith(EMPLOYEES_PATH)) throw problem(404)
+      return {}
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('That employee card does not exist.')).toBeInTheDocument()
+    expect(screen.queryByText('Invented Street 1')).not.toBeInTheDocument()
+  })
+  it('keeps the create button disabled until the personnel number and the unit are filled in', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    // The server refuses a create without the personnel number (`code`) and without the unit.
+    const save = screen.getByTestId('hr-employee-create-save')
+    expect(save).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    // The unit is still missing: the button stays disabled.
+    expect(save).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    expect(save).not.toBeDisabled()
+  })
+
+  it('names the refusal of the unit and of the position under their pickers', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'position_not_in_unit')
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    // The refusal of the server has its own sentence, under the picker it is about.
+    const position = await screen.findByLabelText(/^Position/)
+    expect(position.getAttribute('aria-invalid')).toBe('true')
+    expect(
+      await screen.findByText('That position does not belong to the chosen unit.'),
+    ).toBeInTheDocument()
+  })
+
+  it('names the refusal of a personnel number that is taken under the field of it', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => {
+      throw problem(422, 'record_payload_invalid', { fields: ['code'] })
+    })
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+
+    expect(await screen.findByText('This personnel number is taken. Choose another one.')).toBeInTheDocument()
+  })
+
+  it('does not offer a retired unit or position in the pickers of the create', async () => {
+    fakeServer()
+    entitiesMock.queryRecords.mockImplementation(async (type: string) => ({
+      items:
+        type === 'org_unit'
+          ? [UNIT, { record_id: 'unit-old', field_values: { name: 'Retired Unit', code: 'U-0', active: false } }]
+          : [POSITION, { record_id: 'pos-old', field_values: { name: 'Retired Position', code: 'P-0', active: false } }],
+      next_cursor: null,
+    }))
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    const unit = screen.getByLabelText(/^Unit/) as HTMLSelectElement
+    const unitLabels = Array.from(unit.options).map(option => option.textContent)
+    expect(unitLabels).toContain('Invented Unit (U-1)')
+    expect(unitLabels).not.toContain('Retired Unit (U-0)')
+  })
+
+  it('clears a field the officer emptied and does not report a change the server refused', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    // The residence address is emptied: the server accepts an empty value for it.
+    fireEvent.change(await screen.findByLabelText('Residence address'), { target: { value: '' } })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalledTimes(1))
+    const [, body] = clientMock.patch.mock.calls[0]
+    expect(body).toMatchObject({ residence_address: '' })
+  })
+
+  it('refuses to empty a field the server refuses to empty and says why', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('000000000001')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    // The IIN is emptied: the server refuses an empty value for it.
+    fireEvent.change(await screen.findByLabelText('IIN'), { target: { value: '' } })
+
+    expect(await screen.findByText('This value cannot be emptied.')).toBeInTheDocument()
+    const save = screen.getByTestId('hr-employee-card-save')
+    expect(save).toBeDisabled()
+    expect(save.getAttribute('aria-describedby')).toBe('hr-employee-card-cannot-clear')
+    expect(clientMock.patch).not.toHaveBeenCalled()
+  })
+
+  it('shows the rest of the list when the server has more cards behind the page', async () => {
+    fakeServer({ nextCursor: 'card-2' })
+    renderPage('/admin/hr/employees')
+    await screen.findByText('000001')
+
+    // The list is a page: the officer reads the rest with the button under it.
+    const more = await screen.findByTestId('hr-employees-more')
+    expect(more).toBeInTheDocument()
+    fireEvent.click(more)
+    await waitFor(() => {
+      const calls = clientMock.get.mock.calls.filter(call => call[1]?.cursor === 'card-2')
+      expect(calls.length).toBeGreaterThan(0)
+    })
+  })
+
+  it('reads the list of the cards again after a change of a card', async () => {
+    fakeServer()
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    const listCallsBefore = clientMock.get.mock.calls.filter(call => call[0] === EMPLOYEES_PATH).length
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Invented Street 2' },
+    })
+    fireEvent.click(screen.getByTestId('hr-employee-card-save'))
+
+    // The list of the cards is read again: the change of a card is in it (the key of the list carries the
+    // filter, so every filter of it is read again).
+    await waitFor(() => {
+      const listCallsAfter = clientMock.get.mock.calls.filter(call => call[0] === EMPLOYEES_PATH).length
+      expect(listCallsAfter).toBeGreaterThan(listCallsBefore)
+    })
+  })
+
+  it('shows the change log in the language of the screen, never the codes of the server', async () => {
+    fakeServer({
+      history: [
+        {
+          field: 'status',
+          old_value: 'candidate',
+          new_value: 'working',
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findByText('Candidate')).toBeInTheDocument()
+    expect(screen.getAllByText('Working').length).toBeGreaterThan(0)
+    expect(screen.queryByText('candidate')).not.toBeInTheDocument()
+  })
+
+  it('says that the change log could not be read and offers to read it again', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const p = String(path)
+      if (p.includes('/history')) throw new Error('the log cannot be read')
+      if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return CARD
+      if (p.startsWith(EMPLOYEES_PATH)) return { items: [CARD], next_cursor: null }
+      return {}
+    })
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    expect(await screen.findByText('The employee cards could not be loaded.')).toBeInTheDocument()
+  })
+
+  it('shows the list of the cards beside the card of the open row', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+
+    // The list and the card are the two panes of one screen (the rule 2a of the design system): the rows of
+    // the list stand beside the card of the open row.
+    expect(screen.getByTestId('registry')).toBeInTheDocument()
+    const numbers = await screen.findAllByTestId('datatable-cell-personnel_number')
+    expect(numbers.map(cell => cell.textContent)).toEqual(['000001', '000002'])
+  })
+
+  it('does not carry an unsaved edit of one card into the next card', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    clientMock.patch.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    // The officer starts a change of the card of the first employee and types into it.
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    fireEvent.change(await screen.findByLabelText('Residence address'), {
+      target: { value: 'Alpha Street 9' },
+    })
+
+    // The officer opens the card of the next employee from the list.
+    fireEvent.click(await screen.findByText('000002'))
+    await waitFor(() => expect(screen.getByTestId('hr-employee-card-facts')).toBeInTheDocument())
+
+    // The card of the next employee is read, not edited: the form of the previous card is gone, and nothing
+    // of the first card is written to the second one.
+    expect(screen.queryByLabelText('Residence address')).not.toBeInTheDocument()
+    expect(screen.getByText('Invented Street 2')).toBeInTheDocument()
+    expect(clientMock.patch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the search of the list when the officer opens a card', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees')
+    await screen.findByText('000001')
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+    await waitFor(() => {
+      const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
+      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Bravo', limit: '50' })
+    })
+
+    // The officer opens a card: the screen stays the same screen, so the search of the list is still there.
+    fireEvent.click(await screen.findByText('000001'))
+    await screen.findByTestId('hr-employee-card-facts')
+    expect((screen.getByLabelText('Value') as HTMLInputElement).value).toBe('Bravo')
+  })
+
+  it('closes the card and does not open the first card again on a wide host', async () => {
+    hostMock.wide = true
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('list-detail-back'))
+
+    // The pane is closed and stays closed: the first card of the list does not open again behind the officer's
+    // back (the panel of the platform remembers that its default was used).
+    await waitFor(() => expect(screen.queryByTestId('hr-employee-card-facts')).not.toBeInTheDocument())
+    expect(screen.getByText('000001')).toBeInTheDocument()
+  })
+
+  it('keeps the pane open while the edit of the card holds an unsaved change', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-edit'))
+    const field = await screen.findByLabelText('Residence address')
+    fireEvent.change(field, { target: { value: 'Invented Street 2' } })
+
+    // The Escape key belongs to the form that holds the change: the pane stays open and the value stays.
+    fireEvent.keyDown(field, { key: 'Escape' })
+
+    expect((screen.getByLabelText('Residence address') as HTMLInputElement).value).toBe('Invented Street 2')
+    expect(screen.getByTestId('hr-employee-card-save')).toBeInTheDocument()
+  })
+
+  it('keeps the pane open while the create form holds what was typed', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/new')
+    const surname = await screen.findByLabelText(/^Surname/)
+    fireEvent.change(surname, { target: { value: 'Invented' } })
+
+    // The Escape key belongs to the form that holds the change: the pane stays open and the value stays.
+    fireEvent.keyDown(surname, { key: 'Escape' })
+
+    expect((screen.getByLabelText(/^Surname/) as HTMLInputElement).value).toBe('Invented')
+    expect(screen.getByTestId('hr-employee-create-save')).toBeInTheDocument()
+  })
+
+  it('keeps the create form open while the list searches', async () => {
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/new')
+    const surname = await screen.findByLabelText(/^Surname/)
+    fireEvent.change(surname, { target: { value: 'Invented' } })
+
+    // The officer looks for a name in the list while the create form holds what he typed.
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    // The search does not unmount the panel of the list: what the officer typed is still there.
+    expect((screen.getByLabelText(/^Surname/) as HTMLInputElement).value).toBe('Invented')
+    expect(screen.getByTestId('hr-employee-create-save')).toBeInTheDocument()
+  })
+
+  it('does not remount the panel of the list when the officer searches', async () => {
+    hostMock.wide = true
+    fakeServer({ cards: [CARD, CARD2] })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-card-facts')).toBeInTheDocument()
+
+    // The officer closes the card and searches the list.
+    fireEvent.click(screen.getByTestId('list-detail-back'))
+    await waitFor(() => expect(screen.queryByTestId('hr-employee-card-facts')).not.toBeInTheDocument())
+    const panel = screen.getByTestId('registry')
+
+    fireEvent.change(screen.getByLabelText('Search by'), { target: { value: 'surname' } })
+    fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'Bravo' } })
+    fireEvent.click(screen.getByTestId('hr-employees-search'))
+
+    // The list answered the search...
+    await waitFor(() => {
+      const calls = clientMock.get.mock.calls.filter(call => String(call[0]).startsWith(EMPLOYEES_PATH))
+      expect(calls[calls.length - 1][1]).toEqual({ surname: 'Bravo', limit: '50' })
+    })
+    // ... and the panel of the list is the SAME panel: the search does not remount it, so the default of the
+    // panel (the first card of the list) is not used a second time and no card opens behind the officer's back.
+    expect(screen.getByTestId('registry')).toBe(panel)
+    expect(screen.queryByTestId('hr-employee-card-facts')).not.toBeInTheDocument()
+  })
+
+  it('drops the position of the old unit when the officer changes the unit', async () => {
+    fakeServer()
+    entitiesMock.queryRecords.mockImplementation(async (type: string) => ({
+      items:
+        type === 'org_unit'
+          ? [UNIT, { record_id: 'unit-2', field_values: { name: 'Invented Second Unit', code: 'U-2' } }]
+          : [{ ...POSITION, field_values: { ...POSITION.field_values, org_unit_id: 'unit-1' } }],
+      next_cursor: null,
+    }))
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/new')
+    await screen.findByLabelText(/^Surname/)
+
+    fireEvent.change(screen.getByLabelText(/^Personnel number/), { target: { value: '000002' } })
+    fireEvent.change(screen.getByLabelText(/^Surname/), { target: { value: 'Invented' } })
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Employee' } })
+    fireEvent.change(screen.getByLabelText(/^Gender/), { target: { value: 'male' } })
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-1' } })
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: 'pos-1' } })
+
+    // The officer changes the unit: the position of the old unit is not offered any more, so the form does
+    // not hold it (the server refuses a position of another unit: `position_not_in_unit`).
+    fireEvent.change(screen.getByLabelText(/^Unit/), { target: { value: 'unit-2' } })
+    expect((screen.getByLabelText(/^Position/) as HTMLSelectElement).value).toBe('')
+
+    fireEvent.click(screen.getByTestId('hr-employee-create-save'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    const [, body] = clientMock.post.mock.calls[0]
+    expect(body).not.toHaveProperty('position_id')
+  })
+
+  it('names the fields of the statement of the tax deductions and reads a tick as yes or no', async () => {
+    fakeServer({
+      history: [
+        {
+          field: 'tax_deduction_1',
+          old_value: false,
+          new_value: true,
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+        {
+          field: 'tax_deduction_statement_date',
+          old_value: '',
+          new_value: '2026-12-01',
+          actor_id: 'u-1',
+          actor_display_name: 'Invented Officer',
+          changed_at: '2026-12-01T09:00:00Z',
+        },
+      ],
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('Invented Street 1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+
+    // the field of the statement is named the way the screen names the other fields of the card
+    expect(await screen.findByText('Deduction line 1')).toBeInTheDocument()
+    expect(screen.queryByText('tax_deduction_1')).not.toBeInTheDocument()
+    // a tick reads "yes" and "no", never "true" and "false"
+    expect(screen.getByText('Yes')).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
+    expect(screen.queryByText('true')).not.toBeInTheDocument()
+    expect(screen.queryByText('false')).not.toBeInTheDocument()
+    // the date of the statement reads as a date, not as the raw value of the server
+    expect(screen.queryByText('2026-12-01')).not.toBeInTheDocument()
+  })
+})

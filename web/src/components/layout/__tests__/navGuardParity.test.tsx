@@ -45,6 +45,10 @@ collect(appRoutes, '', guards)
 const NO_GUARD = new Set([
   '/instances', '/tasks', '/definitions', '/admin/metrics', '/solution-packs', '/admin/module-lifecycle',
   '/exam', '/admin/questions',
+  // T-4555 (owner D-276 point 1): the employee cards of the Chief HR Officer are NOT in this list any more.
+  // The HR permission is a permission of a ROLE, and the access list of the SPA (`GET /me/access`) carries it
+  // (the request edge loads the tenant's grant overlay), so the employee routes carry `RequirePermission`
+  // like the order routes -- the rule of the per-user officer list is gone.
 ])
 
 const entries = [

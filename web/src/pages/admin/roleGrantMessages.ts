@@ -60,6 +60,24 @@ export const roleGrantMessages: Record<UiLocale, RoleGrantMessages> = {
 }
 
 /**
+ * The plain line under a permission box, per UI language. The HR access carries it (T-4555, owner D-276
+ * point 1, and the owner's question of 15 Dec 2026): the grant is per ROLE, and the built-in roles have
+ * many holders -- granting the HR access to the role of the task workers gives it to every task worker.
+ * The card says so where the administrator ticks the box.
+ */
+export const roleGrantPermissionNotes: Record<UiLocale, Record<string, string>> = {
+  en: {
+    HrAccess: 'Every user who holds this role gets it — pick a role with few holders.',
+  },
+  ru: {
+    HrAccess: 'Это право получает каждый, кто имеет эту роль — выбирайте роль, где людей мало.',
+  },
+  kk: {
+    HrAccess: 'Бұл құқықты осы рөлді ұстаған әркім алады — адамдары аз рөлді таңдаңыз.',
+  },
+}
+
+/**
  * The plain-word name of every permission the tenant may switch on, per UI language. The atoms are
  * the closed set of `Authorization.grantable/0` (lib/letflow/api/authorization.ex); an atom the
  * server adds later shows as itself until it gets its line here.

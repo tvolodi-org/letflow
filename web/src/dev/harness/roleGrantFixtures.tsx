@@ -6,7 +6,7 @@
  *  HR permissions are the ones the owner granted), `role-grant-hr-unticked` = the same card before the grant. */
 import { useEffect, useRef } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
-import { STOREKEEPER_ROLE, TASK_WORKER_ROLE } from '@/auth/access'
+import { STOREKEEPER_ROLE, TASK_WORKER_ROLE, TENANT_ADMIN_ROLE } from '@/auth/access'
 import RolePermissionsCard from '@/pages/admin/RolePermissionsCard'
 import { holdHarnessReady } from './fixtureFetch'
 import type { HarnessScreen } from './types'
@@ -33,13 +33,15 @@ const body = (roles: Record<string, string[]>) => ({
   },
 })
 
-/** The rows of the HR screens: the task worker's row is the row the server sends for that role
- *  (`Authorization.grantable/0` gives every tenant-assignable role the two HR permissions). */
+/** The rows of the HR screens: the tenant administrator's row is the row the server sends for that role
+ *  (`Authorization.grantable/0` gives every tenant-assignable role the two HR permissions). The example of
+ *  the screen is the tenant administrator -- a role with FEW holders (T-4555, the owner's question of
+ *  15 Dec 2026: the grant reaches EVERY holder of the role, so the example is a role with few of them). */
 const hrBody = (roles: Record<string, string[]>) => ({
   roles,
   grantable: {
     [STOREKEEPER_ROLE]: ['AssetsRead', 'AssetsPost'],
-    [TASK_WORKER_ROLE]: ['HrAccess', 'HrOrdersSignRead'],
+    [TENANT_ADMIN_ROLE]: ['HrAccess', 'HrOrdersSignRead'],
   },
 })
 
@@ -65,8 +67,8 @@ const getRoute = {
   reply: () => ({ status: 200, body: body({ [STOREKEEPER_ROLE]: ['AssetsRead', 'AssetsPost'] }) }),
 }
 
-/** Picks the task worker role in the role picker, the way the user picks it: the native setter of the select
- *  and the change event the browser sends. The screen holds the ready signal until the card has drawn the
+/** Picks the tenant administrator role in the role picker, the way the user picks it: the native setter of the
+ *  select and the change event the browser sends. The screen holds the ready signal until the card has drawn the
  *  boxes of the picked role, so the shot shows the picked role and not the card before the pick. */
 function PickHrRole() {
   useEffect(() => {
@@ -77,7 +79,7 @@ function PickHrRole() {
       )
       if (!select) return
       window.clearInterval(timer)
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, TASK_WORKER_ROLE)
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, TENANT_ADMIN_ROLE)
       select.dispatchEvent(new Event('change', { bubbles: true }))
       // The card draws the boxes of the picked role in the next render; the ready signal waits for the quiet
       // of the fixture requests, so the shot comes after that render.
@@ -148,11 +150,11 @@ export const roleGrantScreens: HarnessScreen[] = [
     render: () => <Driver />,
   },
   {
-    // The card with the task worker role picked and the HR permission ticked: the state the tenant
+    // The card with the tenant administrator role picked and the HR permission ticked: the state the tenant
     // administrator leaves the card in after granting the HR access to a role (the owner defect, D-276).
     name: 'role-grant-hr',
     routes: [
-      { match: (p, m) => isGrants(p) && m === 'GET', reply: () => ({ status: 200, body: hrBody({ [TASK_WORKER_ROLE]: ['HrAccess'] }) }) },
+      { match: (p, m) => isGrants(p) && m === 'GET', reply: () => ({ status: 200, body: hrBody({ [TENANT_ADMIN_ROLE]: ['HrAccess'] }) }) },
     ],
     render: () => <PickHrRole />,
   },
@@ -160,7 +162,7 @@ export const roleGrantScreens: HarnessScreen[] = [
     // The same card before the grant: the boxes of the HR permissions are empty.
     name: 'role-grant-hr-unticked',
     routes: [
-      { match: (p, m) => isGrants(p) && m === 'GET', reply: () => ({ status: 200, body: hrBody({ [TASK_WORKER_ROLE]: [] }) }) },
+      { match: (p, m) => isGrants(p) && m === 'GET', reply: () => ({ status: 200, body: hrBody({ [TENANT_ADMIN_ROLE]: [] }) }) },
     ],
     render: () => <PickHrRole />,
   },

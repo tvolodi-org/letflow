@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "T-4555 (owner D-276 point 1, 14 Dec 2026): the HR access follows the NORMAL model -- the tenant administrator gives a ROLE the HR permission and every user who holds that role gets the HR menu, the HR processes and the HR data. There is no parallel list of people any more: the Chief HR Officer list (the screen admin/hr/officers and its two routes) is GONE with the director's order-signers list, and the HR permission is a permission of a role like every other permission. The run happens on a throw-away tenant of the run (never on the owner's company and never on real data): the platform administrator registers it through the platform's own form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), the first administrator signs in on the tenant's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one), installs the HR module through the module lifecycle screen, opens the address of the HR register BEFORE the grant (the not-allowed page: no HR menu entry and no HR data -- a user whose role carries nothing has neither), then opens the Users and groups page, ticks the HR permission on the role card and saves it. The card sends the whole list of the role, so the save replaces it. After the save the SAME account has the HR menu entry and the HR register opens: the permission follows the ROLE, and the role is what the administrator gave it to. LIMIT (named, not hidden): the throw-away tenant has ONE login (the first administrator), so the 'ordinary user without the role' is the same account BEFORE the grant and the 'user with the role' is the same account AFTER it; the run therefore proves the rule 'the permission follows the role, not the person', not the multi-user case of it. The Employees screen of the design (row W2) is NOT built yet, so the HR screen of the run is the order register of slice H2 (BP-HR-21), the HR screen that exists. The refusal of the route before the grant is the product's own model for a missing permission (the plain not-allowed page of the SPA); the status of the answer behind it is the product's, not this file's.",
+  "description": "T-4555 (owner D-276 point 1, 14 Dec 2026): the HR access follows the NORMAL model -- the tenant administrator gives a ROLE the HR permission and every user who holds that role gets the HR menu, the HR processes and the HR data. There is no parallel list of people any more: the Chief HR Officer list (the screen admin/hr/officers and its two routes) is GONE with the director's order-signers list, and the HR permission is a permission of a role like every other permission. The run happens on a throw-away tenant of the run (never on the owner's company and never on real data): the platform administrator registers it through the platform's own form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), the first administrator signs in on the tenant's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one), installs the HR module through the module lifecycle screen, opens the address of the HR register BEFORE the grant (the not-allowed page: no HR menu entry and no HR data -- a user whose role carries nothing has neither), then opens the Users and groups page, ticks the HR permission on the role card and saves it. The card sends the whole list of the role, so the save replaces it. After the save the SAME account has the HR menu entry and the HR register opens: the permission follows the ROLE, and the role is what the administrator gave it to: every user who holds the role gets the HR menu, the HR processes and the HR data (the built-in roles have many holders -- the tenant administrator of this run has one -- so the example is a role with few holders). LIMIT (named, not hidden): the throw-away tenant has ONE login (the first administrator), so the 'ordinary user without the role' is the same account BEFORE the grant and the 'user with the role' is the same account AFTER it; the run therefore proves the rule 'the permission follows the role, not the person', not the multi-user case of it. The module has TWO menu entries, the employees (the employee cards of row W2, built by the trunk) and the orders (the register of slice H2, BP-HR-21); the run checks that BOTH of them are in the menu of the caller whose role carries the HR access, and opens the order register of slice H2. The refusal of the route before the grant is the product's own model for a missing permission (the plain not-allowed page of the SPA); the status of the answer behind it is the product's, not this file's.",
   "inputs": [
     "slug",
     "hostname_suffix",
@@ -156,7 +156,7 @@
     {
       "id": "U11",
       "actor": "tenant_admin",
-      "says": "The administrator opens the Users and groups page: the card 'Roles and permissions' is there, with the role picker and the permissions each role may carry. The administrator picks the role of the company (Tenant administrator), and the HR permission appears because the tenant has the HR module.",
+      "says": "The administrator opens the Users and groups page: the card 'Roles and permissions' is there, with the role picker and the permissions each role may carry. The administrator picks the role of the company (Tenant administrator -- a role with few holders, because the grant reaches EVERY user who holds the role), and the HR permission appears because the tenant has the HR module.",
       "ui": [
         { "open": "/admin/groups" },
         { "expect_visible": "Roles and permissions" },
@@ -169,7 +169,7 @@
     {
       "id": "U12",
       "actor": "tenant_admin",
-      "says": "The administrator ticks the HR permission of that role and saves it. The card sends the whole list of the role, so the save replaces it; the server writes one audit line and answers with the saved list.",
+      "says": "The administrator ticks the HR permission of that role and saves it. The card says in one line that the grant reaches every user who holds the role. The card sends the whole list of the role, so the save replaces it; the server writes one audit line and answers with the saved list.",
       "ui": [
         { "check": "Work with HR: employee cards, orders and time sheets" },
         { "click": "Save" },
@@ -181,9 +181,10 @@
     {
       "id": "U13",
       "actor": "tenant_admin",
-      "says": "The grant is read at the request edge: the administrator opens the home screen again and the HR entry of the menu is there now, and the register of orders opens.",
+      "says": "The grant is read at the request edge: the administrator opens the home screen again and BOTH entries of the HR module are in the menu now (the employees and the orders), and the register of orders opens.",
       "ui": [
         { "open": "/" },
+        { "expect_visible": "Employees (HR)" },
         { "expect_visible": "Orders" },
         { "open": "menu:Orders" },
         { "expect_visible": "New order" },

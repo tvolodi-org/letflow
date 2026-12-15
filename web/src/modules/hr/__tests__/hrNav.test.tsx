@@ -13,6 +13,7 @@ import { HR_ACCESS } from '@/modules/hr/hrPermissions'
 
 const HR_INSTALLED = [{ module_id: 'hr', version: '1.0.0' }]
 const HR_ORDERS = '/admin/hr/orders'
+const HR_EMPLOYEES = '/admin/hr/employees'
 
 /** The targets of the menu a caller with these permissions sees (the module entries of the installed modules). */
 function navTargets(permissions: string[]): string[] {
@@ -35,5 +36,26 @@ describe('the HR menu entry follows the HR permission', () => {
 
   it('hides the orders entry for a caller without the HR permission', () => {
     expect(navTargets(['TasksRead', 'MembershipsRead'])).not.toContain(HR_ORDERS)
+  })
+
+  // The owner's question of 15 Dec 2026: the permission follows the ROLE, so a caller whose role carries
+  // the HR access sees BOTH entries of the HR module (the employees and the orders) -- the list the SPA
+  // reads is `GET /me/access`, and the server answers it from the tenant's grant overlay
+  // (`Letflow.Api.TenantGrants`), so the grant of the role reaches the menu.
+  it('shows both entries of the HR module for a caller whose role carries the HR permission', () => {
+    const entries = getInstalledModuleNavItems(HR_INSTALLED).map((i) => i.to)
+
+    expect(entries).toEqual([HR_EMPLOYEES, HR_ORDERS])
+
+    const targets = navTargets([HR_ACCESS])
+    expect(targets).toContain(HR_EMPLOYEES)
+    expect(targets).toContain(HR_ORDERS)
+  })
+
+  it('shows neither entry of the HR module for a caller whose role carries no HR permission', () => {
+    const targets = navTargets(['TasksRead', 'MembershipsRead'])
+
+    expect(targets).not.toContain(HR_EMPLOYEES)
+    expect(targets).not.toContain(HR_ORDERS)
   })
 })

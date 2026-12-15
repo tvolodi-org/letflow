@@ -114,4 +114,16 @@ describe('RolePermissionsCard', () => {
     expect(group).toBeInTheDocument()
     expect(group).toContainElement(screen.getByTestId('grant-AssetsRead'))
   })
+
+  // The owner's question of 15 Dec 2026: the grant is per ROLE, so the card must say in one plain line
+  // that every user who holds the role gets it -- the built-in roles have many holders.
+  it('the HR row says in one plain line that the grant reaches every holder of the role', async () => {
+    get.mockResolvedValue(body({ [STOREKEEPER_ROLE]: ['AssetsRead'], [TASK_WORKER_ROLE]: ['HrAccess'] }))
+    renderCard()
+    await screen.findByTestId('grant-AssetsRead')
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: TASK_WORKER_ROLE } })
+
+    const note = await screen.findByTestId('grant-note-HrAccess')
+    expect(note).toHaveTextContent('Every user who holds this role gets it')
+  })
 })
