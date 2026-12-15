@@ -102,7 +102,7 @@ change does; nothing is masked (D-277).
 
 | Step | Actor and permission | Screen | Route (planned) | Function (planned) |
 |---|---|---|---|---|
-| see the table | tenant administrator, new permission `TimeCodesManage` (in the administrator's catch-all; configuration, not HR data, so not carved out like `:HrAccess`, `lib/letflow/api/authorization.ex:2213`) | `admin/time-codes` (mounted like `admin/approval-routes`, `web/src/router.tsx:181`) | `GET /api/v1/time-codes` (forwarded like `/approval-routes`, `lib/letflow/plugs/api_pipeline.ex:228`) | `Letflow.TimeCodes.table/1` |
+| see the table | tenant administrator, new permission `TimeCodesManage` (in the administrator's catch-all; configuration, not HR data, so not carved out like `:HrAccess`, `lib/letflow/api/authorization.ex:2215`) | `admin/time-codes` (mounted like `admin/approval-routes`, `web/src/router.tsx:181`) | `GET /api/v1/time-codes` (forwarded like `/approval-routes`, `lib/letflow/plugs/api_pipeline.ex:228`) | `Letflow.TimeCodes.table/1` |
 | change a row | same | same, inline row edit, Save | `PUT /api/v1/time-codes/:kind` | `Letflow.TimeCodes.put_row/3` |
 | reset a row to the default | same | same, "Reset to default" per row | `DELETE /api/v1/time-codes/:kind` (removes the stored row) | `Letflow.TimeCodes.reset_row/2` |
 | show a kind as a code | any HR screen or print (H5, H6), reading inside its own route under `:HrAccess` | — | — (server-side call, no route of its own) | `Letflow.TimeCodes.code_for/2`, `legend_for/2` (the legend of the kinds used), `missing/2` (kinds used with no code) |

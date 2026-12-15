@@ -38,6 +38,8 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
     "letflow/modules/codes/writes.ex",
     "letflow/modules/exam/snapshot.ex",
     "letflow/modules/hr/cards.ex",
+    # T-4587: the cancel of a hiring audits the reason and the ids of the deleted drafts only.
+    "letflow/modules/hr/hiring_process.ex",
     "letflow/modules/hr/signature_orders.ex",
     "letflow/modules/hr/signers.ex",
     "letflow/modules/locations/links.ex",

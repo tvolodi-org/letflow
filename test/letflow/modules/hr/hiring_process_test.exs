@@ -313,6 +313,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
           {:get, "/hirings/#{id}"},
           {:post, "/hirings/#{id}/steps/application/complete"},
           {:post, "/hirings/#{id}/steps/application/not-needed"},
+          {:post, "/hirings/#{id}/cancel"},
           {:post, "/employees/#{id}/probation-passed"}
         ] do
       assert hr_call(a, method, path, other).status == 403, "#{method} #{path}"
@@ -493,6 +494,152 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     view = ok!(hr_call(a, :get, "/hirings", o), 200)
     assert view["truncated"]
     assert length(view["items"]) == 200
+  end
+
+  defp cancel(t, o, id, body \\ %{"reason" => "The candidate withdrew"}),
+    do: hr_call(t, :post, "/hirings/#{id}/cancel", o, body)
+
+  defp application!(t, card, state),
+    do:
+      put!(t.schema_name, "hr_hiring_application", %{
+        "employee_id" => card,
+        "application_date" => "2026-03-01",
+        "state" => state
+      })
+
+  defp live?(t, type, id),
+    do: match?({:ok, _}, Letflow.Modules.ReadApi.lookup(t.schema_name, id, [type]))
+
+  test "C-1: a cancelled hiring is closed with its reason; only its drafts are deleted", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    bystander = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    approved_contract = contract!(a, cand, "approved")
+    draft_contract = contract!(a, cand, "draft")
+    draft_application = application!(a, cand, "draft")
+    draft_order = hiring_order!(a, o, cand, approved_contract)
+    other_contract = contract!(a, bystander, "draft")
+    other_order = hiring_order!(a, o, bystander, contract!(a, bystander, "approved"))
+
+    view = ok!(cancel(a, o, id), 200)
+    assert view["state"] == "cancelled"
+    assert view["next_step"] == nil
+    assert view["employee_id"] == cand
+
+    assert %{"by" => ^o, "reason" => "The candidate withdrew", "at" => at} = view["cancellation"]
+    assert {:ok, _, _} = DateTime.from_iso8601(at)
+
+    refute live?(a, "hr_contract", draft_contract)
+    refute live?(a, "hr_hiring_application", draft_application)
+    refute live?(a, "hr_order", draft_order)
+    assert live?(a, "hr_contract", approved_contract)
+    assert live?(a, "hr_contract", other_contract)
+    assert live?(a, "hr_order", other_order)
+    assert card(a, o, cand)["status"] == "candidate"
+
+    assert [%{"id" => ^id, "state" => "cancelled", "cancellation" => %{"by" => ^o}}] =
+             ok!(hr_call(a, :get, "/hirings", o), 200)["items"]
+
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200) == view
+
+    refused!(cancel(a, o, id), "hiring_not_open")
+    refused!(step(a, o, id, "contract"), "step_not_current")
+
+    # The card is free for a new hiring.
+    second = start!(a, o)
+    ok!(step(a, o, second, "application", %{"employee_id" => cand}), 200)
+  end
+
+  test "C-2: a hiring without a candidate is cancelled; a bad body or id changes nothing", ctx do
+    %{a: a, b: b, o: o, ob: ob} = ctx
+    id = start!(a, o)
+
+    for body <- [
+          %{},
+          %{"reason" => "  "},
+          %{"reason" => 5},
+          %{"reason" => String.duplicate("a", 501)},
+          %{"reason" => "a" <> <<0>>},
+          %{"reason" => "x", "tenant_id" => b.tenant_id},
+          [1]
+        ] do
+      refused!(cancel(a, o, id, body), "field_invalid")
+    end
+
+    assert cancel(b, ob, id).status == 404
+    assert cancel(a, o, Ecto.UUID.generate(), %{}).status == 404
+    assert cancel(a, o, "nonsense").status == 404
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["state"] == "open"
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["cancellation"] == nil
+
+    view = ok!(cancel(a, o, id), 200)
+    assert view["state"] == "cancelled"
+    assert view["employee_id"] == nil
+  end
+
+  test "C-3: an approved hiring order blocks the cancel until it is cancelled by an order", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+    k = contract!(a, cand, "approved")
+    ok!(step(a, o, id, "contract"), 200)
+    draft_contract = contract!(a, cand, "draft")
+    order = hiring_order!(a, o, cand, k)
+    ok!(hr_call(a, :post, "/orders/#{order}/approve", o), 200)
+
+    conn = cancel(a, o, id)
+    refused!(conn, "hiring_order_approved")
+    assert Jason.decode!(conn.resp_body)["order_id"] == order
+    assert live?(a, "hr_contract", draft_contract)
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["state"] == "open"
+
+    cancelling =
+      ok!(
+        hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "reason" => "Mistake",
+          "basis" => "Note"
+        }),
+        201
+      )
+
+    ok!(hr_call(a, :post, "/orders/#{cancelling["record_id"]}/approve", o), 200)
+
+    assert ok!(cancel(a, o, id), 200)["state"] == "cancelled"
+    refute live?(a, "hr_contract", draft_contract)
+    assert live?(a, "hr_order", order)
+    assert live?(a, "hr_order", cancelling["record_id"])
+  end
+
+  test "C-4: a finished hiring is not cancelled", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    body = %{"employee_id" => cand, "reason" => "Referral"}
+    ok!(skip(a, o, id, "application", body), 200)
+    ok!(skip(a, o, id, "contract", %{"reason" => "Signed earlier"}), 200)
+    order = hiring_order!(a, o, cand, contract!(a, cand, "approved"))
+    ok!(hr_call(a, :post, "/orders/#{order}/approve", o), 200)
+    ok!(skip(a, o, id, "deductions", %{"reason" => "None"}), 200)
+    assert ok!(skip(a, o, id, "personal_sheet", %{"reason" => "Later"}), 200)["state"] == "closed"
+
+    refused!(cancel(a, o, id), "hiring_order_approved")
+
+    cancelling =
+      ok!(
+        hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "reason" => "Mistake",
+          "basis" => "Note"
+        }),
+        201
+      )
+
+    ok!(hr_call(a, :post, "/orders/#{cancelling["record_id"]}/approve", o), 200)
+    refused!(cancel(a, o, id), "hiring_not_open")
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["state"] == "closed"
   end
 
   # The lock is taken on a connection of its own, so the sandbox's one connection cannot fake it.

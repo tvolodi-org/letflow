@@ -1679,6 +1679,8 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/not-needed"),
     do: :HrAccess
 
+  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/cancel"), do: :HrAccess
+
   def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
 
   # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.

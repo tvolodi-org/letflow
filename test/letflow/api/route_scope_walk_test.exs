@@ -396,6 +396,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/hirings/:id", :tenant_wide},
                  {"POST", "/hirings/:id/steps/:step/complete", :tenant_wide},
                  {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
+                 {"POST", "/hirings/:id/cancel", :tenant_wide},
                  {"POST", "/employees/:id/probation-passed", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},

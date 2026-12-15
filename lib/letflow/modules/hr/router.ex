@@ -89,6 +89,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /hirings/:id` | 200 the hiring; 404 for any id that is not a hiring of this tenant |
   | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
   | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
+  | `POST /hirings/:id/cancel` (body `reason`, T-4587) | 200 the hiring, state `cancelled`, its draft documents deleted; 422 `field_invalid`, `hiring_not_open`, `hiring_order_approved` (`order_id`: cancel that order by a cancelling order) |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
   `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
@@ -498,6 +499,15 @@ defmodule Letflow.Modules.Hr.Router do
     finish_step(conn, &HiringProcess.not_needed/5)
   end
 
+  authz_post "/hirings/:id/cancel", :HrAccess, scope: :tenant_wide do
+    user = conn.assigns.auth_context.user_id
+
+    case HiringProcess.cancel(prefix(conn), id, conn.body_params, user) do
+      {:ok, hiring} -> Response.ok(conn, hiring)
+      {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
   authz_post "/employees/:id/probation-passed", :HrAccess, scope: :tenant_wide do
     case Cards.mark_probation_passed(prefix(conn), id, conn.assigns.auth_context.user_id) do
       {:ok, card} -> Response.ok(conn, card)
@@ -521,11 +531,17 @@ defmodule Letflow.Modules.Hr.Router do
   defp hiring_error(conn, :definition_not_active),
     do: Response.send_problem(conn, Letflow.Api.Error.conflict("definition_not_active"))
 
+  defp hiring_error(conn, {:hiring_order_approved, order_id}),
+    do: RouterKit.unprocessable(conn, "hiring_order_approved", %{"order_id" => order_id})
+
+  defp hiring_error(conn, :cancel_contention),
+    do: Response.send_problem(conn, Letflow.Api.Error.conflict("cancel_contention"))
+
   defp hiring_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")
 
   defp hiring_error(conn, reason)
-       when reason in ~w(step_not_current step_evidence_missing step_required already_hiring not_working no_probation already_passed)a,
+       when reason in ~w(step_not_current step_evidence_missing step_required already_hiring not_working no_probation already_passed hiring_not_open)a,
        do: Response.unprocessable(conn, Atom.to_string(reason))
 
   defp hiring_error(conn, _server_fault), do: Response.internal_error(conn)

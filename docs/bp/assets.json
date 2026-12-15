@@ -1375,7 +1375,7 @@
           "lib/letflow/modules/assets/router.ex:373",
           "lib/letflow/modules/assets/router.ex:311",
           "lib/letflow/modules/assets/router.ex:433",
-          "lib/letflow/api/authorization.ex:2077",
+          "lib/letflow/api/authorization.ex:2079",
           "test/letflow/modules/assets/storekeeper_assets_test.exs:1",
           "test/letflow/modules/assets/assets_approve_tasks_test.exs:1"
         ],
