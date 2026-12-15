@@ -1170,6 +1170,19 @@ jobs:
           # (`mix test --failed`) and writes every pass-on-retry to the flake ledger. Push CI, PR
           # checks and the merge queue leave it empty, so a flake there still fails.
           TEST_PARALLEL_RETRY_FAILED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
+          # T-4518: the EXTENDED run only re-runs a shard whose partitions CRASHED
+          # without a test failing (a partition with no "Result:" line, or one that
+          # exited nonzero with 0 parsed failures), once, inside the same run. A real
+          # test failure is NEVER retried and fails the run as it does today; if the
+          # retry crashes again the run is red. Extended run 49018001703 (13 Dec 2026,
+          # shard 6/8) and run 48992374096 (12 Dec 15:35, shards 1/8 and 7/8) were red
+          # with no failing test at all. Push CI, PR checks and the merge queue leave
+          # it empty, so a crash there still fails.
+          TEST_PARALLEL_RETRY_CRASHED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
+          # Where the runner writes its one-line summary of the retry (which shard was
+          # retried and why); the step below puts it in the run summary, so a retry is
+          # visible and not hidden.
+          TEST_PARALLEL_CRASH_RETRY_LOG: ${{ runner.temp }}/crash-retry-shard-${{ matrix.shard }}.txt
           # T-4501: the per-partition wall-clock bound (scripts/test_parallel.sh, default
           # 1800 s) fired on the EXTENDED run: the runner TERMs the partition's process
           # group, the BEAM shuts down, the :ex_unit application's ExUnit.Server ETS table
@@ -1197,6 +1210,17 @@ jobs:
           # governs.
           TEST_PARALLEL_PARTITION_TIMEOUT_S: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '3000' || '' }}
           TEST_PARALLEL_FLAKE_LEDGER: ${{ runner.temp }}/flake-ledger-shard-${{ matrix.shard }}.tsv
+
+      - name: Crash retry summary
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.shard_start.outputs.ts != ''
+        shell: bash
+        run: |
+          # T-4518: the runner writes ONE line per retried shard (which shard, which
+          # partitions, why). It goes into the run summary so a retry is visible.
+          log="$RUNNER_TEMP/crash-retry-shard-${{ matrix.shard }}.txt"
+          if [ -s "$log" ]; then
+            cat "$log" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Flake ledger
         if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.shard_start.outputs.ts != ''
