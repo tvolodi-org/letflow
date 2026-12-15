@@ -27,10 +27,10 @@ business trip (series П). Payroll stays out: hours are shown, not paid (README 
 
 ## What the platform already has for this
 
-Read on 15 Dec 2026 (web task H6-4), at the trunk of that day. Two modules compared for each problem that exists elsewhere.
+Read on 15 Dec 2026 (web task H6-4) at `origin/main` db328dd61 (the tip of the product trunk that day). Two modules compared for each problem that exists elsewhere.
 
 - Month grid: the calendar `web/src/components/ui/CalendarGrid.tsx:42`, used by the maintenance calendar (`web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85`). **Deviates because** its properties (`CalendarGrid.tsx:7`) take one month and `renderDay(iso)`, and it lays the days out in weeks (`monthCells`, `CalendarGrid.tsx:23`): it has no row dimension, so it cannot carry employees by days. **Reused:** the platform table `DataTable` (`web/src/components/ui/DataTable.tsx:127`), one row per employee, one column per day.
-- Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx:117`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx:417`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
+- Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx:127`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx:417`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
 - Print: the print menus of stock (`web/src/modules/stock/forms/OfficialFormMenu.tsx:33`) and assets (`web/src/modules/assets/documents/AssetFormMenu.tsx:31`). **Reused:** their parts, `PortalMenu` (`web/src/components/ui/PortalMenu.tsx:20`) and `usePdfDownload` (`web/src/hooks/usePdfDownload.ts:12`), in the HR print menu `HrPrintMenu` (the HR module does not import another module). The routes and the template are row H6-5.
 - Access: **Reused:** the permission `HrAccess`; the screen checks the permission only, never a role name. No approval route and no process step (owner, 15 Dec 2026).
 - baseline: 1 (access by permission) followed by the screen; baseline: 3 (no sign screen) followed; baseline: 6 (history tab) followed; baseline: 7 (one way) followed; baseline: 9 and 10 (KZ words, three languages, 390 px, printable) followed.
@@ -134,7 +134,7 @@ last day, not dismissed before the first day). Rows are ordered by full name (de
 
 | Step | Actor (permission) | Screen (planned) | Route (planned) | Function (planned) | Result |
 |---|---|---|---|---|---|
-| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:159`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Hr.Timesheets.sheet/3` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
+| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:163`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Hr.Timesheets.sheet/3` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
 | correct a cell | same | cell dialog: kind (a list of kinds shown by their codes), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/4` | an `hr_time_record` row with source `correction`; the change-log line |
 | remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/3` | the cell is computed again; the change-log line |
 | close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/3` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
