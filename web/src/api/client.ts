@@ -423,6 +423,11 @@ export const client = {
   /** POST with a JSON body and a binary answer (REQ-675 template: the export route). Throws the same
    *  ApiError as the other calls. */
   async postBlob(path: string, body: unknown): Promise<{ blob: Blob; contentType: string }> {
+    const { blob, contentType } = await client.postFile(path, body)
+    return { blob, contentType }
+  },
+  /** postBlob() for a file the server names: also returns the `Content-Disposition` header. */
+  async postFile(path: string, body: unknown): Promise<{ blob: Blob; contentType: string; contentDisposition: string | null }> {
     const response = await authedFetch(
       `${BASE_URL}${path}`,
       { method: 'POST', body: JSON.stringify(body) },
@@ -431,7 +436,7 @@ export const client = {
     await throwOnErrorResponse(response)
     const blob = await response.blob()
     const contentType = response.headers.get('Content-Type') ?? blob.type ?? 'application/octet-stream'
-    return { blob, contentType }
+    return { blob, contentType, contentDisposition: response.headers.get('Content-Disposition') }
   },
   postWithHeaders<T>(path: string, body: unknown, extraHeaders: Record<string, string>): Promise<T> {
     return request<T>(path, {
