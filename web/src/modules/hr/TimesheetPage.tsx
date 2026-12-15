@@ -5,7 +5,8 @@
  *  cells of an OPEN month at every read (the working calendar of the country and the approved orders);
  *  the officer corrects one cell with a reason, closes the month (the sheet is frozen with the codes
  *  snapshot) and reopens it with a reason that stays in its history. A closed month refuses every
- *  change.
+ *  change. "Print" gives the sheet of the month (filled, or the empty form to fill by hand) as PDF or
+ *  Word, in Russian or Kazakh; the server builds the form (build row H6-5).
  *
  *  The screen of the officer, not of the tenant administrator: the routes are guarded by `HrAccess`,
  *  a plain permission the tenant administrator may grant (D-276). Nothing here is masked or encrypted
@@ -29,11 +30,15 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { Tabs } from '@/components/ui/Tabs'
 import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useTimesheetActions, useTimesheetHistory, useTimesheetSheet } from '@/hooks/useTimesheet'
 import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
-import type { TimesheetCell, TimesheetRow } from '@/api/timesheets'
+import { parseFilename } from '@/lib/parseFilename'
+import { timesheetsApi, type TimesheetCell, type TimesheetRow } from '@/api/timesheets'
 import { HrIntlProvider, TIME_KIND_LABELS } from './hrMessages'
+import { HrPrintMenu } from './HrPrintMenu'
+import type { PrintFormat, PrintLang } from './hrPrint'
 
 /** The refusal codes of the month routes (`Letflow.Modules.Hr.Timesheets`); each names its own rule. */
 const REFUSALS = [
@@ -92,6 +97,7 @@ function TimesheetInner() {
   )
   const locale = useUiLocale()
   const toast = useToast()
+  const pdf = usePdfDownload(parseFilename)
   const [year, setYear] = useState(() => previousMonth().year)
   const [month, setMonth] = useState(() => previousMonth().month)
   const [tab, setTab] = useState('sheet')
@@ -144,6 +150,12 @@ function TimesheetInner() {
         value,
         label: names[locale as UiLocale] ?? names.en,
       })),
+    [locale],
+  )
+
+  /** The name of a kind of time in the language of the screen (an unknown kind is shown as it is). */
+  const kindName = useCallback(
+    (kind: string): string => TIME_KIND_LABELS[kind]?.[locale as UiLocale] ?? kind,
     [locale],
   )
 
@@ -240,6 +252,17 @@ function TimesheetInner() {
     })
   }
 
+  /** The filled sheet of the month, or the empty form of it, as PDF or Word. */
+  function printSheet(group: string, format: PrintFormat, lang: PrintLang): void {
+    const call = group === 'empty' ? timesheetsApi.printEmpty : timesheetsApi.print
+    void pdf.run(
+      `${group}-${format}-${lang}`,
+      () => call(year, month, format, lang),
+      `hr_timesheet-${year}-${month}.${format}`,
+      () => 'hr.timesheet.print.failed',
+    )
+  }
+
   const status = (sheet.error as { status?: number } | null | undefined)?.status
   const state: RendererState = sheet.isLoading
     ? 'loading'
@@ -257,19 +280,34 @@ function TimesheetInner() {
         title={t('hr.timesheet.title')}
         lede={t('hr.timesheet.lede')}
         actions={
-          closed ? (
-            <Button variant="primary" onClick={() => setReopening(true)} data-testid="hr-timesheet-reopen">
-              {t('hr.timesheet.reopen')}
-            </Button>
-          ) : (
-            <Button variant="primary" onClick={() => setClosing(true)} data-testid="hr-timesheet-close">
-              {t('hr.timesheet.close')}
-            </Button>
-          )
+          <>
+            {data && (
+              <HrPrintMenu
+                label={t('hr.timesheet.print')}
+                testId="hr-timesheet-print"
+                groups={[
+                  { id: 'filled', title: t('hr.timesheet.print.filled') },
+                  { id: 'empty', title: t('hr.timesheet.print.empty') },
+                ]}
+                busy={pdf.busyKey !== null}
+                onPick={printSheet}
+              />
+            )}
+            {closed ? (
+              <Button variant="primary" onClick={() => setReopening(true)} data-testid="hr-timesheet-reopen">
+                {t('hr.timesheet.reopen')}
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => setClosing(true)} data-testid="hr-timesheet-close">
+                {t('hr.timesheet.close')}
+              </Button>
+            )}
+          </>
         }
       />
       <QueryStateBoundary state={state} onRetry={() => void sheet.refetch()}>
-        <div className="lf-form">
+        {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
+        <div className="lf-toolbar">
           <Select
             name="hr-timesheet-year"
             label={t('hr.timesheet.year')}
@@ -305,7 +343,7 @@ function TimesheetInner() {
         {conflicts > 0 && <Banner tone="warning">{t('hr.timesheet.warnings.conflicts', { count: conflicts })}</Banner>}
         {(warnings?.kinds_without_code.length ?? 0) > 0 && (
           <Banner tone="warning">
-            {t('hr.timesheet.warnings.codes', { kinds: warnings?.kinds_without_code.join(', ') })}
+            {t('hr.timesheet.warnings.codes', { kinds: (warnings?.kinds_without_code ?? []).map(kindName).join(', ') })}
           </Banner>
         )}
         {warnings?.calendar_missing && (
@@ -329,19 +367,20 @@ function TimesheetInner() {
             />
             {tab === 'sheet' ? (
               <>
-                <div className="lf-table-wrap">
-                  <DataTable
-                    data={data.rows}
-                    getRowId={(row) => row.card_id}
-                    emptyMessage={t('hr.timesheet.empty.title')}
-                    emptyText={t('hr.timesheet.empty.text')}
-                    columns={columns}
-                    density="compact"
-                  />
-                </div>
+                <DataTable
+                  data={data.rows}
+                  getRowId={(row) => row.card_id}
+                  emptyMessage={t('hr.timesheet.empty.title')}
+                  emptyText={t('hr.timesheet.empty.text')}
+                  // An empty month keeps the name column only: the message is not centred over 31 days.
+                  columns={data.rows.length > 0 ? columns : columns.slice(0, 1)}
+                  density="compact"
+                />
                 {data.legend.length > 0 && (
                   <p className="lf-hint" data-testid="hr-timesheet-legend">
-                    {t('hr.timesheet.legend')}: {data.legend.map((l) => `${l.code} — ${l.legend ?? l.kind}`).join('; ')}
+                    {t('hr.timesheet.legend')}: {data.legend
+                      .map((l) => `${l.code === 'hours' ? t('hr.timesheet.legend.hours') : l.code} — ${l.legend ?? kindName(l.kind)}`)
+                      .join('; ')}
                   </p>
                 )}
               </>
@@ -376,7 +415,7 @@ function TimesheetInner() {
         testId="hr-timesheet-cell-dialog"
       >
         <div className="lf-form">
-          <p className="lf-hint">{t('hr.timesheet.cell.computed')}</p>
+          <p className="lf-hint">{t(open?.cell.correction_id ? 'hr.timesheet.cell.corrected' : 'hr.timesheet.cell.computed')}</p>
           <Select
             name="hr-timesheet-kind"
             label={t('hr.timesheet.cell.kind')}

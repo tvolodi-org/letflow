@@ -255,7 +255,9 @@ const en: Record<string, string> = {
   'hr.timesheet.cell.uncorrect': 'Back to computed',
   'hr.timesheet.cell.uncorrected': 'The correction is removed. The cell is computed again.',
   'hr.timesheet.cell.computed': 'The cell is computed from the calendar and the approved orders.',
+  'hr.timesheet.cell.corrected': 'The cell was corrected by hand. The computed value comes back when the correction is removed.',
   'hr.timesheet.legend': 'The codes of this month',
+  'hr.timesheet.legend.hours': 'hours',
   'hr.timesheet.warnings.conflicts': '{count} cells hold two kinds of time at once. Correct them before closing.',
   'hr.timesheet.warnings.codes': 'These kinds have no code in the codes table: {kinds}.',
   'hr.timesheet.warnings.calendar': 'The working calendar of {country} does not cover this year.',
@@ -282,6 +284,14 @@ const en: Record<string, string> = {
   'hr.timesheet.refusal.forbidden': 'You may not open the timesheet of this company.',
   'hr.timesheet.refusal.not_found': 'The timesheet of this month was not found.',
   'hr.timesheet.refusal.failed': 'The action failed. Nothing was changed.',
+  'hr.timesheet.print': 'Print',
+  'hr.timesheet.print.filled': 'Sheet of the month',
+  'hr.timesheet.print.empty': 'Empty form',
+  'hr.timesheet.print.failed': 'The form could not be prepared.',
+  'hr.print.item.pdf.ru': 'PDF, in Russian',
+  'hr.print.item.pdf.kk': 'PDF, in Kazakh',
+  'hr.print.item.docx.ru': 'Word (.docx), in Russian',
+  'hr.print.item.docx.kk': 'Word (.docx), in Kazakh',
 }
 
 const ru: Record<string, string> = {
@@ -534,7 +544,9 @@ const ru: Record<string, string> = {
   'hr.timesheet.cell.uncorrect': 'Вернуть расчётное',
   'hr.timesheet.cell.uncorrected': 'Исправление удалено. Ячейка снова считается по календарю и приказам.',
   'hr.timesheet.cell.computed': 'Ячейка посчитана по календарю и утверждённым приказам.',
+  'hr.timesheet.cell.corrected': 'Ячейка исправлена вручную. Расчётное значение вернётся после удаления исправления.',
   'hr.timesheet.legend': 'Коды этого месяца',
+  'hr.timesheet.legend.hours': 'часы',
   'hr.timesheet.warnings.conflicts': 'В {count} ячейках два вида времени сразу. Исправьте их перед закрытием.',
   'hr.timesheet.warnings.codes': 'У этих видов времени нет кода в таблице кодов: {kinds}.',
   'hr.timesheet.warnings.calendar': 'Рабочий календарь страны {country} не покрывает этот год.',
@@ -561,6 +573,14 @@ const ru: Record<string, string> = {
   'hr.timesheet.refusal.forbidden': 'Вы не можете открыть табель этой компании.',
   'hr.timesheet.refusal.not_found': 'Табель за этот месяц не найден.',
   'hr.timesheet.refusal.failed': 'Действие не выполнено. Ничего не изменено.',
+  'hr.timesheet.print': 'Печать',
+  'hr.timesheet.print.filled': 'Табель за месяц',
+  'hr.timesheet.print.empty': 'Пустой бланк',
+  'hr.timesheet.print.failed': 'Не удалось подготовить форму.',
+  'hr.print.item.pdf.ru': 'PDF на русском',
+  'hr.print.item.pdf.kk': 'PDF на казахском',
+  'hr.print.item.docx.ru': 'Word (.docx) на русском',
+  'hr.print.item.docx.kk': 'Word (.docx) на казахском',
 }
 
 const kk: Record<string, string> = {
@@ -811,7 +831,9 @@ const kk: Record<string, string> = {
   'hr.timesheet.cell.uncorrect': 'Есептелген қалпына қайтару',
   'hr.timesheet.cell.uncorrected': 'Түзету жойылды. Ұяшық қайта есептелді.',
   'hr.timesheet.cell.computed': 'Ұяшық күндегі күн мен бекілген бұйрықтар бойынша есептелген.',
+  'hr.timesheet.cell.corrected': 'Ұяшық қолмен түзетілген. Түзету жойылғаннан кейін есептелген мән қайтады.',
   'hr.timesheet.legend': 'Осы айдағы кодтар',
+  'hr.timesheet.legend.hours': 'сағат',
   'hr.timesheet.warnings.conflicts': '{count} ұяшықта бірден екі уақыт түрі бар. Жабу алдында түзетіңіз.',
   'hr.timesheet.warnings.codes': 'Осы уақыт түрлерінің код тақтасында коды жоқ: {kinds}.',
   'hr.timesheet.warnings.calendar': '{country} елсінің жұмыс күндегі күнтариғы бұл жылды қамтымайды.',
@@ -836,6 +858,14 @@ const kk: Record<string, string> = {
   'hr.timesheet.refusal.forbidden': 'Сіз осы компанияның табеуін аша алмайсыз.',
   'hr.timesheet.refusal.not_found': 'Осы айдың табеуі табылмады.',
   'hr.timesheet.refusal.failed': 'Әрекет орындалмады. Ештеңе өзгерген жоқ.',
+  'hr.timesheet.print': 'Басып шығару',
+  'hr.timesheet.print.filled': 'Айлық табель',
+  'hr.timesheet.print.empty': 'Бос бланк',
+  'hr.timesheet.print.failed': 'Нысанды дайындау мүмкін болмады.',
+  'hr.print.item.pdf.ru': 'PDF орыс тілінде',
+  'hr.print.item.pdf.kk': 'PDF қазақ тілінде',
+  'hr.print.item.docx.ru': 'Word (.docx) орыс тілінде',
+  'hr.print.item.docx.kk': 'Word (.docx) қазақ тілінде',
 }
 
 /** The closed list of the kinds of time (D-268: the system fixes them, a tenant never adds one) with their

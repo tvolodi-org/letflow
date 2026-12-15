@@ -4872,7 +4872,7 @@
     "id": "BP-PLATFORM-60",
     "area": "platform",
     "title": "HR: fill, correct, close, reopen and print the month timesheet (design H6)",
-    "description": "BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen and the history, with the browser scenario of the screen); the print of the sheet (H6-5) and the three orders (H6-3, H6-6) are not built.",
+    "description": "BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen); the template and the print route of the sheet (H6-5) and the three orders (H6-3, H6-6) are not built.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4904,10 +4904,10 @@
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:85",
           "lib/letflow/country_pack/working_calendar.ex:107",
-          "web/src/modules/hr/TimesheetPage.tsx:87",
-          "web/src/modules/hr/TimesheetPage.tsx:156",
-          "web/src/modules/hr/hrRoutes.tsx:28",
-          "web/src/modules/hr/hrRoutes.tsx:31",
+          "web/src/modules/hr/TimesheetPage.tsx:92",
+          "web/src/modules/hr/TimesheetPage.tsx:163",
+          "web/src/modules/hr/hrRoutes.tsx:97",
+          "web/src/modules/hr/hrRoutes.tsx:98",
           "web/src/api/timesheets.ts:77",
           "web/src/hooks/useTimesheet.ts:20",
           "lib/letflow/modules/hr/timesheets.ex:66"
@@ -4928,8 +4928,8 @@
           "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "web/src/modules/hr/TimesheetPage.tsx:209",
+          "lib/letflow/api/authorization.ex:163",
+          "web/src/modules/hr/TimesheetPage.tsx:220",
           "web/src/hooks/useTimesheet.ts:41"
         ],
         "result": "a correction row and its change-log line"
@@ -4948,17 +4948,17 @@
           "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:81",
-          "web/src/modules/hr/TimesheetPage.tsx:262",
-          "web/src/modules/hr/TimesheetPage.tsx:266"
+          "web/src/modules/hr/TimesheetPage.tsx:297",
+          "web/src/modules/hr/TimesheetPage.tsx:301"
         ],
         "result": "the month closed and frozen, or reopened with a reason in its history"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)"
+          "the Print menu of the screen: the filled sheet and the empty form (built, H6-4); the KZ default template hr_timesheet and the print route are planned H6-5"
         ],
         "functions": [
           "Letflow.Documents.OfficialFormTemplates.active_for_print",
@@ -4968,6 +4968,7 @@
           "planned GET /api/v1/modules/hr/timesheets/:year/:month/print"
         ],
         "code_refs": [
+          "web/src/modules/hr/TimesheetPage.tsx:285",
           "lib/letflow/documents/official_form_templates.ex:209",
           "lib/letflow/documents/official_form_templates.ex:77"
         ],
@@ -4998,7 +4999,7 @@
     "scenario": null,
     "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json",
     "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7",
-    "uat": "browser scenario (D-275, written by task T-4414 as test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json): the Chief HR Officer of the company opens the Timesheet entry of the menu, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history. The print of the sheet is the row H6-5 and the three order forms are the row H6-6: neither is a step of this file yet. BLOCKED by the environment: the HR acceptance tenant sss-co and its Chief HR Officer actor do not exist yet (design section 6), and no built-in role holds the HR permission (D-276), so the tenant administrator names the acting user a Chief HR Officer before the run. The first nightly verdict of this file settles it."
+    "uat": "browser scenario (D-275, written by task T-4414 as test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json): the Chief HR Officer of the company opens the Timesheet entry of the menu, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history. The last step opens the print menu; the print route and template are the row H6-5 and the three order forms are the row H6-6. BLOCKED by the environment: the HR acceptance tenant sss-co and its Chief HR Officer actor do not exist yet (design section 6), and no built-in role holds the HR permission (D-276), so the tenant administrator names the acting user a Chief HR Officer before the run. The first nightly verdict of this file settles it."
   },
   {
     "id": "BP-PLATFORM-61",

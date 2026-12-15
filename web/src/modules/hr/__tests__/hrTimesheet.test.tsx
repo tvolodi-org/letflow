@@ -21,7 +21,9 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
-const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), getBlob: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+const saveBlobMock = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/saveBlob', () => ({ saveBlob: saveBlobMock }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const CARD = '11111111-1111-1111-1111-111111111111'
@@ -50,7 +52,7 @@ function sheetFor(year: number, month: number) {
     source: 'calendar',
     conflict: false,
     extra: [],
-    correction_id: null,
+    correction_id: null as string | null,
   }))
   return {
     year,
@@ -131,6 +133,8 @@ beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
   clientMock.delete.mockReset()
+  clientMock.getBlob.mockReset()
+  saveBlobMock.mockReset()
 })
 afterEach(() => cleanup())
 
@@ -142,6 +146,9 @@ describe('H6-4 the month timesheet of the officer', () => {
     expect(screen.getByTestId('hr-timesheet-norm')).toHaveTextContent('20 working days, 160 hours')
     // the cell of a working day shows the hours (the code of the kind is the word "hours")
     expect(screen.getByTestId('hr-timesheet-cell-0-3')).toHaveTextContent('8')
+    // the legend names the kind in the language of the screen, never the raw key or the word of the server
+    expect(screen.getByTestId('hr-timesheet-legend')).toHaveTextContent('hours — Worked day')
+    expect(screen.getByTestId('hr-timesheet-legend').textContent).not.toContain('worked_day')
   })
 
   it('corrects a cell with a reason and the server is asked for the correction', async () => {
@@ -196,6 +203,9 @@ describe('H6-4 the month timesheet of the officer', () => {
     renderPage()
     await openThirdCell()
 
+    // a corrected cell says so: it is not "computed from the calendar"
+    expect(screen.getByText(/corrected by hand/)).toBeInTheDocument()
+    expect(screen.queryByText(/is computed from the calendar/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('hr-timesheet-uncorrect'))
     await waitFor(() => expect(clientMock.delete).toHaveBeenCalledTimes(1))
     expect(clientMock.delete.mock.calls[0][0]).toBe(`${MONTH_PATH}/corrections/${CORRECTION}`)
@@ -249,6 +259,40 @@ describe('H6-4 the month timesheet of the officer', () => {
     ).toBeInTheDocument()
   })
 
+  it('prints the sheet of the month and the empty form as PDF or Word, in Russian or Kazakh', async () => {
+    fakeServer()
+    clientMock.getBlob.mockResolvedValue({ blob: new Blob(['x']), contentDisposition: null })
+    renderPage()
+    await screen.findByText('Invented Person One')
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-print'))
+    fireEvent.click(screen.getByTestId('hr-timesheet-print-filled-pdf-ru'))
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledTimes(1))
+    expect(clientMock.getBlob).toHaveBeenLastCalledWith(`${MONTH_PATH}/print`, { format: 'pdf', lang: 'ru' })
+    expect(saveBlobMock.mock.calls[0][1]).toBe(`hr_timesheet-${YEAR}-${MONTH}.pdf`)
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-print'))
+    fireEvent.click(screen.getByTestId('hr-timesheet-print-empty-docx-kk'))
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledTimes(2))
+    expect(clientMock.getBlob).toHaveBeenLastCalledWith(`${SHEET_PATH}/print-empty`, {
+      year: YEAR,
+      month: MONTH,
+      format: 'docx',
+      lang: 'kk',
+    })
+  })
+
+  it('says that the form could not be prepared when the print is refused', async () => {
+    fakeServer()
+    clientMock.getBlob.mockRejectedValue(problem(422, 'print_not_available'))
+    renderPage()
+    await screen.findByText('Invented Person One')
+    fireEvent.click(screen.getByTestId('hr-timesheet-print'))
+    fireEvent.click(screen.getByTestId('hr-timesheet-print-filled-pdf-kk'))
+    expect(await screen.findByText('The form could not be prepared.')).toBeInTheDocument()
+    expect(saveBlobMock).not.toHaveBeenCalled()
+  })
+
   it('says that nobody works in the month when the sheet has no rows', async () => {
     fakeServer()
     clientMock.get.mockImplementation(async (path: string) => {
@@ -261,6 +305,8 @@ describe('H6-4 the month timesheet of the officer', () => {
     })
     renderPage()
     expect(await screen.findByText('Nobody works in this month')).toBeInTheDocument()
+    // the empty sheet draws no day columns, so the message stays in view
+    expect(screen.queryByRole('columnheader', { name: /^1 / })).not.toBeInTheDocument()
   })
 
   it('shows the close and the reopen with their reason in the history', async () => {

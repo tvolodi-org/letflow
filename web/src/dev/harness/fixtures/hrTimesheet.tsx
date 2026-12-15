@@ -1,5 +1,5 @@
 /** Harness fixtures of the month timesheet screen (HR slice H6, row H6-4; BP-PLATFORM-60): the grid of
- *  the month, the dialog of a cell, the closed month and the empty month. Invented people only (D-261).
+ *  the month, the dialog of a cell, the print menu, the closed month and the empty month. Invented people only (D-261).
  *  Own file (one registry line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -46,7 +46,11 @@ function sheetOf(state: 'open' | 'closed', withRows = true, asked?: { year: numb
     conflict: false,
     extra: [],
     correction_id: null,
-  }))
+  })).map((c) => {
+    // Saturdays and Sundays are days off, as the server derives them from the working calendar
+    const weekday = new Date(`${c.date}T00:00:00Z`).getUTCDay()
+    return weekday === 0 || weekday === 6 ? { ...c, kind: 'day_off', kinds: ['day_off'], hours: null, code: 'В' } : c
+  })
   const sick = {
     ...cells[2],
     kind: 'sick_leave',
@@ -74,6 +78,7 @@ function sheetOf(state: 'open' | 'closed', withRows = true, asked?: { year: numb
     rows,
     legend: [
       { kind: 'worked_day', code: 'hours', legend: null },
+      { kind: 'day_off', code: 'В', legend: 'Выходной день' },
       { kind: 'sick_leave', code: 'Б', legend: 'Больничный (временная нетрудоспособность)' },
     ],
     warnings: { conflicts: [], kinds_without_code: [], calendar_missing: false },
@@ -129,15 +134,15 @@ const page = (): ReactElement => (
   </AuthContext.Provider>
 )
 
-/** Opens the dialog of the third day of the first row: the cell dialog of the screen. */
-function Drive(): ReactElement {
+/** Clicks the element of `testId` once the sheet is drawn: the cell dialog or the print menu of the screen. */
+function Drive({ testId }: { testId: string }): ReactElement {
   useEffect(() => {
     const release = holdHarnessReady()
     let tries = 0
     const timer = window.setInterval(() => {
-      const cell = document.querySelector<HTMLButtonElement>('[data-testid="hr-timesheet-cell-0-3"]')
-      if (cell) {
-        cell.click()
+      const target = document.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)
+      if (target) {
+        target.click()
         window.clearInterval(timer)
         release()
         return
@@ -151,17 +156,17 @@ function Drive(): ReactElement {
       window.clearInterval(timer)
       release()
     }
-  }, [])
+  }, [testId])
   return <TimesheetPage />
 }
 
-const drivenPage = (): ReactElement => (
+const drivenPage = (testId: string): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
       <div className="lf-main">
         <main className="lf-content">
           <RequirePermission permission="HrAccess">
-            <Drive />
+            <Drive testId={testId} />
           </RequirePermission>
         </main>
       </div>
@@ -171,7 +176,8 @@ const drivenPage = (): ReactElement => (
 
 export const hrTimesheetScreens: HarnessScreen[] = [
   { name: 'hr-timesheet', routes: [sheetRoute('open'), historyRoute], render: () => page() },
-  { name: 'hr-timesheet-cell', routes: [sheetRoute('open'), historyRoute, writeRoute], render: () => drivenPage() },
+  { name: 'hr-timesheet-cell', routes: [sheetRoute('open'), historyRoute, writeRoute], render: () => drivenPage('hr-timesheet-cell-0-3') },
+  { name: 'hr-timesheet-print', routes: [sheetRoute('open'), historyRoute], render: () => drivenPage('hr-timesheet-print') },
   { name: 'hr-timesheet-closed', routes: [sheetRoute('closed'), historyRoute], render: () => page() },
   { name: 'hr-timesheet-empty', routes: [sheetRoute('open', false), historyRoute], render: () => page() },
 ]

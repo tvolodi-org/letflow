@@ -25,6 +25,18 @@ paper signatures "prepared by" and "head". A closed month refuses every change u
 its history. Three order kinds feed the sheet and are built here: work on a day off or holiday (series К), overtime (series К),
 business trip (series П). Payroll stays out: hours are shown, not paid (README scope).
 
+## What the platform already has for this
+
+Read on 15 Dec 2026 (web task H6-4), at the trunk of that day. Two modules compared for each problem that exists elsewhere.
+
+- Month grid: the calendar `web/src/components/ui/CalendarGrid.tsx:42`, used by the maintenance calendar (`web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85`). **Deviates because** its properties (`CalendarGrid.tsx:7`) take one month and `renderDay(iso)`, and it lays the days out in weeks (`monthCells`, `CalendarGrid.tsx:23`): it has no row dimension, so it cannot carry employees by days. **Reused:** the platform table `DataTable` (`web/src/components/ui/DataTable.tsx:127`), one row per employee, one column per day.
+- Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx:117`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx:417`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
+- Print: the print menus of stock (`web/src/modules/stock/forms/OfficialFormMenu.tsx:33`) and assets (`web/src/modules/assets/documents/AssetFormMenu.tsx:31`). **Reused:** their parts, `PortalMenu` (`web/src/components/ui/PortalMenu.tsx:20`) and `usePdfDownload` (`web/src/hooks/usePdfDownload.ts:12`), in the HR print menu `HrPrintMenu` (the HR module does not import another module). The routes and the template are row H6-5.
+- Access: **Reused:** the permission `HrAccess`; the screen checks the permission only, never a role name. No approval route and no process step (owner, 15 Dec 2026).
+- baseline: 1 (access by permission) followed by the screen; baseline: 3 (no sign screen) followed; baseline: 6 (history tab) followed; baseline: 7 (one way) followed; baseline: 9 and 10 (KZ words, three languages, 390 px, printable) followed.
+- baseline: 2 (list and panel) DEVIATES because a month sheet is one document, not a list of records (operator, 15 Dec 2026).
+- baseline: 5 (search, filter, sort) DEVIATES because the sheet is the whole month, filtered by year and month and ordered by full name (decision D3, section 8), with no row cap.
+
 ## 1. Sources and practice (D-251, D-252)
 
 **Practice followed:** working time is recorded per employee per day by KIND of time, worked time as a number of hours and

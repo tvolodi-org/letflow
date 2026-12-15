@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H6, row H6-4 (BP-PLATFORM-60; design docs/bp/hr/h6-timesheet.md sections 4.1 and 6). The Chief HR Officer opens the month timesheet of the month before today, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history of the month. The acting user must hold the HR permission (HrAccess): the tenant administrator names him a Chief HR Officer (the list of the officers of the company, BP-HR-02) before the run — no built-in role holds it (D-276). The employee of the run is invented (D-261): the card of the API step, cleaned by the dismissal of the cleanup. The screen opens the month before today, because a month is closed after its last day (design D8); the picker of the screen changes it. The print of the sheet is the row H6-5 (the KZ default template and the print route); it is not a step of this file yet. BLOCKED by the environment: the HR acceptance tenant sss-co and its Chief HR Officer actor do not exist yet (design section 6), so the first nightly verdict of this file is the one that settles it. The month the screen opens is the one before the day of the run; the cells are read through the test id of the cell (the text of a cell is the code of the day and repeats over the rows), never a date of the calendar written here. The labels of the steps are the Russian texts of the HR module's own catalogue (web/src/modules/hr/hrMessages.ts).",
+  "description": "HR slice H6, row H6-4 (BP-PLATFORM-60; design docs/bp/hr/h6-timesheet.md sections 4.1 and 6). The Chief HR Officer opens the month timesheet of the month before today, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history of the month. The acting user must hold the HR permission (HrAccess): the tenant administrator names him a Chief HR Officer (the list of the officers of the company, BP-HR-02) before the run — no built-in role holds it (D-276). The employee of the run is invented (D-261): the card of the API step, cleaned by the dismissal of the cleanup. The screen opens the month before today, because a month is closed after its last day (design D8); the picker of the screen changes it. The last step opens the print menu of the screen; the file it would download comes from the print route of the row H6-5 (the KZ default template), so no step downloads it. BLOCKED by the environment: the HR acceptance tenant sss-co and its Chief HR Officer actor do not exist yet (design section 6), so the first nightly verdict of this file is the one that settles it. The month the screen opens is the one before the day of the run; the cells are read through the test id of the cell (the text of a cell is the code of the day and repeats over the rows), never a date of the calendar written here. The labels of the steps are the Russian texts of the HR module's own catalogue (web/src/modules/hr/hrMessages.ts).",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -219,6 +219,17 @@
         }
       ],
       "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "Open the print menu of the month: the filled sheet and the empty form are offered, as PDF or Word.",
+      "ui": [
+        { "click": "Печать" },
+        { "expect_visible": "Табель за месяц" },
+        { "expect_visible": "Пустой бланк" },
+        { "expect_visible": "PDF на русском" }
+      ]
     }
   ],
   "cleanup": [

@@ -49,6 +49,8 @@ const NO_GUARD = new Set([
   // the request edge (Letflow.Api.HrOfficers) and the access list of the SPA does not carry that grant, so the
   // server refuses the calls of a caller without it (403 on the list, the same 404 as for an unknown card).
   '/admin/hr/employees',
+  // HR slice H6 (row H6-4): the month timesheet of the same officer, for the same reason.
+  '/hr/timesheets',
 ])
 
 const entries = [

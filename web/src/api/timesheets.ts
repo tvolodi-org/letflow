@@ -77,6 +77,12 @@ export const timesheetsApi = {
   sheet: (year: number, month: number) => client.get<TimesheetSheet>(`${BASE}/${year}/${month}`),
   history: (year: number, month: number) =>
     client.get<{ items: TimesheetHistoryLine[] }>(`${BASE}/${year}/${month}/history`),
+  /** The sheet of the month as a printed form (server: BP-PLATFORM-60, build row H6-5). */
+  print: (year: number, month: number, format: 'pdf' | 'docx', lang: 'ru' | 'kk') =>
+    client.getBlob(`${BASE}/${year}/${month}/print`, { format, lang }),
+  /** The same form with the employees of the month and empty cells, to be filled by hand. */
+  printEmpty: (year: number, month: number, format: 'pdf' | 'docx', lang: 'ru' | 'kk') =>
+    client.getBlob(`${BASE}/print-empty`, { year, month, format, lang }),
   /** Saves the correction of one cell; a second correction of the same cell replaces the first. */
   correct: (year: number, month: number, body: TimesheetCorrection) =>
     client.post<{ id: string }>(`${BASE}/${year}/${month}/corrections`, body),
