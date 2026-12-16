@@ -84,7 +84,7 @@
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2268",
+          "lib/letflow/api/authorization.ex:2280",
           "lib/letflow/api/tenant_grants.ex:158",
           "web/src/pages/admin/RolePermissionsCard.tsx:21",
           "lib/letflow/routers/tenant_role_grants.ex::PUT /api/v1/tenant/role-grants",
@@ -152,7 +152,7 @@
           "web/src/modules/hr/hrRoutes.tsx:64",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
-          "lib/letflow/modules/hr/router.ex:162",
+          "lib/letflow/modules/hr/router.ex:185",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "web/src/modules/hr/HrEmployeesPage.tsx:64",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
@@ -333,10 +333,10 @@
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/documents",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
           "lib/letflow/modules/hr/orders.ex:55",
-          "lib/letflow/modules/hr/orders.ex:100",
-          "lib/letflow/modules/hr/orders.ex:138",
-          "lib/letflow/modules/hr/orders.ex:163",
-          "lib/letflow/modules/hr/order_print.ex:95",
+          "lib/letflow/modules/hr/orders.ex:104",
+          "lib/letflow/modules/hr/orders.ex:142",
+          "lib/letflow/modules/hr/orders.ex:167",
+          "lib/letflow/modules/hr/order_print.ex:114",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
           "web/src/modules/hr/hrRoutes.tsx::orders/:id -> HrOrderRoute",
@@ -399,8 +399,8 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty",
-          "lib/letflow/modules/hr/orders.ex:188",
-          "lib/letflow/modules/hr/orders.ex:217"
+          "lib/letflow/modules/hr/orders.ex:192",
+          "lib/letflow/modules/hr/orders.ex:221"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk",
         "inputs": [],
@@ -430,7 +430,7 @@
     "id": "BP-HR-23",
     "area": "hr",
     "title": "Read the order register",
-    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, \"Printed registers\"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -449,26 +449,33 @@
         ],
         "functions": [
           "register list",
-          "history read"
+          "history read",
+          "the printed register of the series (T-4592, built: the KZ default template, one line per order -- the number, the date, the kind, the employees and the state; no IIN, no document number)"
         ],
         "route": [
           "GET /api/v1/modules/hr/orders",
           "GET /api/v1/modules/hr/orders/:id",
-          "GET /orders/:id/history (planned)"
+          "GET /orders/:id/history (planned)",
+          "GET /api/v1/modules/hr/orders/print-register"
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/signers",
-          "lib/letflow/modules/hr/orders.ex:352",
-          "lib/letflow/modules/hr/orders.ex:343",
+          "lib/letflow/modules/hr/orders.ex:370",
+          "lib/letflow/modules/hr/orders.ex:354",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
-          "web/src/modules/hr/HrOrdersPage.tsx:56",
+          "web/src/modules/hr/HrOrdersPage.tsx:57",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
-          "lib/letflow/modules/hr/orders.ex:354",
-          "lib/letflow/modules/hr/orders.ex:345"
+          "lib/letflow/modules/hr/orders.ex:372",
+          "lib/letflow/modules/hr/orders.ex:356",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-register",
+          "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
+          "web/src/modules/hr/HrOrdersPage.tsx:163",
+          "lib/letflow/modules/hr/order_print.ex:148",
+          "priv/print_forms/hr_order_register.json:9"
         ],
-        "result": "built: the list; no IIN",
+        "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number)",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -706,7 +713,7 @@
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings/:id/cancel",
           "lib/letflow/modules/hr/hiring_process.ex:111",
-          "priv/modules/hr/generate_pack.exs:203",
+          "priv/modules/hr/generate_pack.exs:205",
           "web/src/modules/hr/HrHiringsPage.tsx:1",
           "web/src/modules/hr/HrHiringPage.tsx:1",
           "web/src/modules/hr/hr.api.ts:1",
@@ -782,7 +789,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/contract_rules.ex::Letflow.Modules.Hr.ContractRules.check",
           "web/src/modules/hr/HrHiringPage.tsx:359",
-          "lib/letflow/modules/hr/hr.ex:185",
+          "lib/letflow/modules/hr/hr.ex:195",
           "priv/modules/hr/entity_definitions/hr_contract.json:1",
           "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
         ],
@@ -908,9 +915,9 @@
         "code_refs": [
           "lib/letflow/modules/hr/registers.ex:57",
           "lib/letflow/modules/hr/registers.ex:88",
-          "lib/letflow/modules/hr/router.ex:559",
-          "lib/letflow/modules/hr/router.ex:569",
-          "lib/letflow/api/authorization.ex:1698",
+          "lib/letflow/modules/hr/router.ex:571",
+          "lib/letflow/modules/hr/router.ex:581",
+          "lib/letflow/api/authorization.ex:1710",
           "web/src/modules/hr/HrRegistersPage.tsx:51",
           "web/src/modules/hr/hr.api.ts:203",
           "web/src/modules/hr/hrRoutes.tsx:144",
@@ -975,8 +982,8 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/order_print.ex:85",
-          "lib/letflow/modules/hr/order_print.ex:220",
+          "lib/letflow/modules/hr/order_print.ex:104",
+          "lib/letflow/modules/hr/order_print.ex:416",
           "lib/letflow/modules/hr/card_print.ex:94",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/history",
@@ -1010,6 +1017,96 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+    "status": "partial"
+  },
+  {
+    "id": "BP-HR-41",
+    "area": "hr",
+    "title": "Dismiss an employee: application or notice, then the dismissal order",
+    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and print and screens are later tasks (H4-3, H4-4). Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
+    "actors": [
+      {
+        "role": "Chief HR Officer (a user whose role carries the HR permission)",
+        "permission": "HrAccess"
+      }
+    ],
+    "preconditions": [
+      "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
+      "the employee card is working"
+    ],
+    "tasks": [
+      {
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+        "forms": [
+          "application form (planned)",
+          "notice form (planned)"
+        ],
+        "functions": [
+          "create a draft, execute and approve",
+          "delete a draft, cancel an approved document (no open dismissal order)",
+          "notice number (series hr.notice, per year) and notice register row"
+        ],
+        "route": [
+          "POST /api/v1/modules/hr/dismissal-documents",
+          "GET /api/v1/modules/hr/dismissal-documents/:id",
+          "POST /api/v1/modules/hr/dismissal-documents/:id/approve",
+          "DELETE /api/v1/modules/hr/dismissal-documents/:id",
+          "POST /api/v1/modules/hr/dismissal-documents/:id/cancel"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/dismissal-documents/:id",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents/:id/approve",
+          "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/dismissal-documents/:id",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents/:id/cancel",
+          "lib/letflow/modules/hr/dismissal_documents.ex:47",
+          "lib/letflow/modules/hr/dismissal_documents.ex:93",
+          "lib/letflow/modules/hr/dismissal_documents.ex:117",
+          "lib/letflow/modules/hr/dismissal_documents.ex:137"
+        ],
+        "result": "an approved application, or an approved notice with its number"
+      },
+      {
+        "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+        "forms": [
+          "order form (planned)"
+        ],
+        "functions": [
+          "refusal rules R1 to R6",
+          "copy position, unit and contract from the open assignment"
+        ],
+        "route": [
+          "POST /api/v1/modules/hr/orders"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/hr/dismissal.ex:54"
+        ],
+        "result": "a draft dismissal order; approval and its effects are planned (H4-2)"
+      }
+    ],
+    "inputs": [
+      "basis document fields",
+      "last working day",
+      "typed compensation days and amount"
+    ],
+    "outputs": [
+      "basis document",
+      "notice register row",
+      "draft dismissal order"
+    ],
+    "refusals": [
+      "an employee who is not working",
+      "the probation type with no probation, a passed or an ended one",
+      "a last working day before the start of the assignment",
+      "a second open dismissal order",
+      "no approved basis document and no reason",
+      "negative or fractional compensation days, a negative amount",
+      "deleting a document that is not a draft; cancelling one that is not approved, or while a dismissal order is open",
+      "a caller without HrAccess is refused; nothing changes"
+    ],
+    "scenario": null,
+    "uat": "browser outlines: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json and BP-PLATFORM-65-dismissal-probation-ui.json (planned, H4-5); layout in h4-dismissal.md section 4. Not walked until built.",
+    "requirement": "no REQ entry on main yet: HR slice H4 design docs/bp/hr/h4-dismissal.md section 5 (H4-1 to H4-5); owner D-276, D-277",
     "status": "partial"
   },
   {
@@ -1117,7 +1214,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/leave_movements.ex:49",
           "lib/letflow/modules/hr/leave_movements.ex:74",
-          "lib/letflow/modules/hr/router.ex:253"
+          "lib/letflow/modules/hr/router.ex:265"
         ],
         "result": "the stored balance and its movements; a correction movement stored"
       }
@@ -1145,7 +1242,7 @@
       "lib/letflow/modules/hr/leave_movements.ex:49",
       "lib/letflow/modules/hr/leave_movements.ex:74",
       "lib/letflow/modules/hr/leave_movements.ex:131",
-      "lib/letflow/modules/hr/router.ex:253"
+      "lib/letflow/modules/hr/router.ex:265"
     ],
     "browser_scenario": "yes: test/uat/browser/BP-HR-52-leave-ui.json"
   },
@@ -1183,15 +1280,15 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders",
-          "lib/letflow/modules/hr/orders.ex:386",
+          "lib/letflow/modules/hr/orders.ex:404",
           "lib/letflow/modules/hr/settings.ex:27",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:594",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:288",
           "web/src/modules/hr/hrEmployees.api.ts:219",
           "web/src/modules/hr/HrOrderPage.tsx:130",
-          "web/src/modules/hr/HrOrdersPage.tsx:65",
+          "web/src/modules/hr/HrOrdersPage.tsx:66",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
-          "lib/letflow/modules/hr/orders.ex:388"
+          "lib/letflow/modules/hr/orders.ex:406"
         ],
         "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line",
         "inputs": [],

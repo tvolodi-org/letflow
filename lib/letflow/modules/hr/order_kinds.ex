@@ -5,7 +5,9 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   A kind says which series its approved orders are numbered in (`:ls` = Л/С, `:k` = К, `:p` = П) and
   how many employees an order of the kind may name. Later slices add their kind here (hiring and
-  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card); H5-2 (T-4457)
+  dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card);
+  H4-1 (T-4451) adds `dismissal` (Л/С, one working card, `Letflow.Modules.Hr.Dismissal`; no posting
+  until H4-2, so its approval is refused); H5-2 (T-4457)
   adds `leave` (К, one working card) and H5-4 (T-4459) gives it its print template
   `hr_order_leave`.
   T-4591 adds `weekend_work`, `overtime` (series К) and `business_trip` (series П), plain documents
@@ -29,6 +31,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
     "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
     "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"},
     "hiring" => %{series: "ls", employees: {1, 1}, form: "hr_order_hire"},
+    "dismissal" => %{series: "ls", employees: {1, 1}},
     "leave" => %{series: "k", employees: {1, 1}, form: "hr_order_leave"},
     "weekend_work" => %{series: "k", employees: {1, 200}, form: "hr_order_weekend_work"},
     "overtime" => %{series: "k", employees: {1, 1}, form: "hr_order_overtime"},

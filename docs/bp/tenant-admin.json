@@ -2082,7 +2082,7 @@
         "route": "PUT /api/v1/number-sequences/:key/counter",
         "code_refs": [
           "lib/letflow/routers/number_sequences.ex:61",
-          "lib/letflow/number_sequences.ex:603"
+          "lib/letflow/number_sequences.ex:654"
         ],
         "result": "BUILT (T-4374, D-262 item 4, API level): the HR permission (HrAccess, not the administrator's) sets the last used number of a series, never below a number already issued, with an audit line (who, series, old, new, reason). NOT BUILT: the stored grant that lets a tenant administrator give HrAccess (comes with the HR module) and the edit screen"
       }
@@ -3251,7 +3251,7 @@
           "lib/letflow/routers/identity.ex:278",
           "lib/letflow/routers/identity.ex:202",
           "lib/letflow/plugs/authorize.ex:121",
-          "lib/letflow/api/authorization.ex:2325"
+          "lib/letflow/api/authorization.ex:2337"
         ],
         "result": "403 Forbidden, detail 'insufficient permissions' (one body for every refusal)"
       }
@@ -3443,8 +3443,8 @@
           "GET /api/v1/ledger-settings"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2127",
-          "lib/letflow/api/authorization.ex:2130"
+          "lib/letflow/api/authorization.ex:2139",
+          "lib/letflow/api/authorization.ex:2142"
         ],
         "result": "403 Forbidden, detail 'insufficient permissions' (one body for every refusal)"
       }
@@ -3501,7 +3501,7 @@
         "code_refs": [
           "lib/letflow/modules/stock/router.ex:482",
           "lib/letflow/modules/stock/stock.ex:453",
-          "lib/letflow/api/authorization.ex:2145"
+          "lib/letflow/api/authorization.ex:2157"
         ],
         "result": "200 can_approve true"
       },

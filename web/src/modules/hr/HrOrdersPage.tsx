@@ -32,6 +32,7 @@ import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { parseFilename } from '@/lib/parseFilename'
+import { getUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi, type HrOrder } from './hr.api'
 import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
@@ -77,6 +78,8 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const [picked, setPicked] = useState<string | null>(orderId ?? null)
   /** True while the officer writes a new draft in the detail pane. */
   const [creating, setCreating] = useState(newOrder ?? false)
+  /** The download of the printed register of the series that is open. */
+  const register = usePdfDownload(parseFilename)
   /** Counts the drafts the officer starts: it is part of the key of the draft form, so "New order" always
    *  mounts an empty form and no value of the last draft or of the open order is carried over. */
   const [draftSeq, setDraftSeq] = useState(0)
@@ -124,6 +127,27 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
     navigate(`/admin/hr/orders/new?kind=${encodeURIComponent(kind)}`)
   }
 
+  /**
+   * The printed register of the series that is open: the same rows the list shows (the tab, the
+   * state and the year filters), one line per order -- the number, the date, the kind, the
+   * employees and the state, never an IIN. The print language is the UI language (kk UI kk, else
+   * ru: the official forms exist in ru and kk only).
+   */
+  const printRegister = (): void => {
+    void register.run(
+      'register',
+      () =>
+        hrApi.printRegister({
+          series,
+          state: state || undefined,
+          year: year || undefined,
+          lang: getUiLocale() === 'kk' ? 'kk' : 'ru',
+        }),
+      `register-${series}.pdf`,
+      () => 'hr.orders.printError',
+    )
+  }
+
   const detail = creating ? (
     <HrOrderPage
       key={`new:${draftSeq}:${draftKind ?? ''}:${draftEmployee ?? ''}`}
@@ -141,8 +165,21 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
         title={t('hr.orders.title')}
         lede={t('hr.orders.lede')}
         actions={
-          <>
-            {!forbidden && (
+          // A refused register shows no action (the rule 3 of the design system, the owner checklist 13:
+          // no dead button): the officer without the HR permission cannot read the orders, so the print
+          // of the register, the empty forms and the new order are not offered next to the refusal of
+          // the server — they would only fail on it. The same shape as the hirings screen
+          // (HrHiringsPage, the build row B8 of T-4439).
+          forbidden ? undefined : (
+            <>
+              <Button
+                variant="secondary"
+                onClick={printRegister}
+                disabled={register.busyKey !== null}
+                data-testid="hr-orders-print-register"
+              >
+                {t('hr.orders.printRegister')}
+              </Button>
               <HrPrintMenu
                 label={t('hr.print.empty')}
                 testId="hr-orders-print-empty"
@@ -157,19 +194,20 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                   )
                 }}
               />
-            )}
-            <NewMenu
-              label={t('hr.orders.new')}
-              data-testid="hr-orders-new"
-              items={DRAFT_KINDS.map((kind) => ({
-                id: kind,
-                label: t(`hr.orders.kind.${kind}`),
-                onSelect: () => startNew(kind),
-              }))}
-            />
-          </>
+              <NewMenu
+                label={t('hr.orders.new')}
+                data-testid="hr-orders-new"
+                items={DRAFT_KINDS.map((kind) => ({
+                  id: kind,
+                  label: t(`hr.orders.kind.${kind}`),
+                  onSelect: () => startNew(kind),
+                }))}
+              />
+            </>
+          )
         }
       />
+      {register.error !== null && <Banner tone="danger">{t(register.error)}</Banner>}
       {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <ListDetail
