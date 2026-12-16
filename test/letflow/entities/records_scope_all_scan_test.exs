@@ -108,6 +108,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # REQ-701: the count sheet writers (create and update of lines, entries and the order header)
     "lib/letflow/modules/stock/count_sheet.ex" => 2,
     # REQ-717: count_signature rows and the order header update (signing, differences)
+    # T-4599: the conclusion register writes (create, update, delete; tenant-wide managed types).
+    "lib/letflow/modules/stock/conclusions.ex" => 3,
     "lib/letflow/modules/stock/count_differences.ex" => 2,
     "lib/letflow/record_triggers/apply.ex" => 3,
     "lib/letflow/scheduler/record_deadline_sweep.ex" => 1,
