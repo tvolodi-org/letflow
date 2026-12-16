@@ -335,7 +335,7 @@
           "lib/letflow/modules/hr/orders.ex:104",
           "lib/letflow/modules/hr/orders.ex:142",
           "lib/letflow/modules/hr/orders.ex:167",
-          "lib/letflow/modules/hr/order_print.ex:114",
+          "lib/letflow/modules/hr/order_print.ex:120",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
           "web/src/modules/hr/hrRoutes.tsx::orders/:id -> HrOrderRoute",
@@ -471,7 +471,7 @@
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-register",
           "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
           "web/src/modules/hr/HrOrdersPage.tsx:163",
-          "lib/letflow/modules/hr/order_print.ex:148",
+          "lib/letflow/modules/hr/order_print.ex:154",
           "priv/print_forms/hr_order_register.json:9"
         ],
         "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number)",
@@ -981,16 +981,16 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/order_print.ex:104",
-          "lib/letflow/modules/hr/order_print.ex:416",
-          "lib/letflow/modules/hr/card_print.ex:94",
+          "lib/letflow/modules/hr/order_print.ex:110",
+          "lib/letflow/modules/hr/order_print.ex:422",
+          "lib/letflow/modules/hr/card_print.ex:100",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/history",
           "lib/letflow/words.ex:128",
           "priv/print_forms/hr_order_hire.json:1",
           "priv/print_forms/hr_app_hire.json:1",
           "priv/print_forms/hr_tax_ded.json:1",
-          "lib/letflow/modules/hr/card_print.ex:264",
+          "lib/letflow/modules/hr/card_print.ex:364",
           "priv/print_forms/hr_contract.json:1",
           "priv/print_forms/hr_pers_sheet.json:1",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:427",
@@ -1022,7 +1022,7 @@
     "id": "BP-HR-41",
     "area": "hr",
     "title": "Dismiss an employee: application or notice, then the dismissal order",
-    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and print and screens are later tasks (H4-3, H4-4). Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
+    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and the screens are a later task (H4-4). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1349,7 +1349,7 @@
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month",
           "lib/letflow/modules/hr/signature_orders.ex:46",
-          "lib/letflow/modules/hr/signature_orders.ex:101",
+          "lib/letflow/modules/hr/signature_orders.ex:103",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/close"
         ],
