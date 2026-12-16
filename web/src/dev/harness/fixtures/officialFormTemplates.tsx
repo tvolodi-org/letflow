@@ -169,6 +169,8 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // shows the code and the name of the form, so the shot carries the new names of the catalog of
   // the screen.
   mkScreen('official-forms-hr-leave', { props: { initialSelectedKey: 'hr_order_leave' } }),
+  // T-4453: one of the four dismissal forms, selected (the longest name and code of the four).
+  mkScreen('official-forms-hr-dismissal', { props: { initialSelectedKey: 'hr_order_dismissal_probation' } }),
   // T-4438: the labour contract of the list, selected. Its row stands below the fold of the
   // list too, so the detail header is the place where a shot shows its code and its name.
   mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
