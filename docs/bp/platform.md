@@ -2505,7 +2505,7 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 
 ## BP-PLATFORM-67 -- Let a module declare its own permissions, so that building it edits no core file (design)
 
-DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change permissions and other things of the core; docs/bp/platform-module-independence.md). Today a module manifest can already declare the module's permissions and the permission of each of its routes, but it cannot say that a permission is kept from the company administrator or that the administrator may give it to a role. HR needs both, so its permission is a core permission and every HR route adds a line to lib/letflow/api/authorization.ex. The design: two optional manifest keys, and the HR permission and route lines move into the HR manifest with no change of who may do what. Resolving a permission is a system function, not a routed process (D-223). Nothing is built and no build task is queued.
+DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change permissions and other things of the core; docs/bp/platform-module-independence.md). Today a module can already declare permissions that the company administrator gets automatically, and the permission of each of its routes. It cannot declare a permission that nobody holds until the administrator gives it to a role. HR needs that kind, so it is written into core code and every HR route adds a line to lib/letflow/api/authorization.ex. The design (owner D-286): each module has a data file with its permissions, the kind of each from a closed list owned by the core, and the permission of each route; the core reads the files and keeps the grant rules. Six mergeable slices, with no change of who may do what. Resolving a permission is a system function, not a routed process (D-223). This task builds nothing and queues no build task.
 
 **Actors and their permissions.**
 
@@ -2514,15 +2514,15 @@ DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change per
 
 **Steps.**
 
-1. **any signed-in user**: screen `no screen of its own: the check runs on every request to a module's route`, call `every route under /api/v1/modules/<module>/`, function `today: a module's route gets its permission from the manifest route_policies`, `today: an HR route gets its permission from a clause of the core function endpoint_policy_key`, `planned: an HR route gets it from the HR manifest, like the routes of stock`
-   Result: the request is let through or refused by the permission of its route; planned: the same answer, with the HR lines declared in the HR module
-2. **tenant administrator**: screen `the role permissions card on the groups page (exists)`, call `PUT /api/v1/tenant/role-grants`, function `today: which permission may be given to which role is a constant of the core`, `planned: the module manifest says which of its permissions may be given to a role and which are kept from the administrator`
+1. **any signed-in user**: screen `no screen of its own: the check runs on every request to a module's route`, call `every route under /api/v1/modules/<module>/`, function `today: a module's route gets its permission from the manifest route_policies`, `today: an HR route gets its permission from a clause of the core function endpoint_policy_key`, `planned: a module's route, HR's included, gets it from the module's data file`
+   Result: the request is let through or refused by the permission of its route; planned: the same answer, with the HR lines declared in the HR module's data file
+2. **tenant administrator**: screen `the role permissions card on the groups page (exists)`, call `PUT /api/v1/tenant/role-grants`, function `today: which permission may be given to which role is a constant of the core`, `planned: the module's data file gives each permission a kind (ordinary or restricted) and the core's rule for that kind decides who may hold it`
    Result: a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change
 
 **Refusals.**
 
 - a caller whose roles do not hold the permission of the route is refused
-- planned: a manifest that marks as private or grantable a permission the module does not own is refused by the catalog
+- planned: a data file that names an unknown kind, a core permission or another module's permission is refused by the catalog
 
 **Runner scenario.**
 
@@ -2530,7 +2530,7 @@ DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change per
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform-module-independence.md section 5)
+- implementation: `planned` (requirement: no REQ entry: design only, no build task queued; the six slices are described in docs/bp/platform-module-independence.md section 5)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
