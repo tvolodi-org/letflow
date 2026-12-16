@@ -2243,7 +2243,7 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
    Result: a correction row and its change-log line
 3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (planned, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/close`, `POST /api/v1/modules/hr/timesheets/:year/:month/reopen`, function `planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)`, `Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)`
    Result: the month closed and frozen, or reopened with a reason in its history
-4. **Chief HR Officer**: screen `Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet)`, call `GET /api/v1/modules/hr/timesheets/:year/:month/print`, `GET /api/v1/modules/hr/timesheets/print-empty`, function `Letflow.Modules.Hr.TimesheetPrint.data/5`, `Letflow.Modules.Hr.TimesheetPrint.empty_data/5`, `Letflow.Documents.FormPrint.build/5`
+4. **Chief HR Officer**: screen `Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet; the weekend and holiday shading and the page break every 15 rows of the design are left out)`, call `GET /api/v1/modules/hr/timesheets/:year/:month/print`, `GET /api/v1/modules/hr/timesheets/print-empty`, function `Letflow.Modules.Hr.TimesheetPrint.data/5`, `Letflow.Modules.Hr.TimesheetPrint.empty_data/5`, `Letflow.Documents.FormPrint.build/5`
    Result: the sheet printed for the signatures 'prepared by' and 'head'
 
 **Refusals.**

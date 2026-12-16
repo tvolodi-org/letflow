@@ -118,7 +118,9 @@ defmodule Letflow.Documents.PrintLayout do
     ctx = %{
       declared: declared_pairs(declared_fields),
       restricted: MapSet.new(pairs(opt(opts, :restricted))),
-      locked: pairs(opt(opts, :locked))
+      locked: pairs(opt(opts, :locked)),
+      # Code-only: only the platform's own form renderer passes it, a tenant layout cannot.
+      grid?: opt(opts, :grid) == true
     }
 
     violations =
@@ -302,7 +304,7 @@ defmodule Letflow.Documents.PrintLayout do
         else: []
       ) ++
       if(Map.has_key?(block, "grid"),
-        do: field_check(block, "grid", path, &(&1 == true)),
+        do: field_check(block, "grid", path, &(&1 == true and ctx.grid?)),
         else: []
       )
   end

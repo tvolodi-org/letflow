@@ -52,7 +52,7 @@ defmodule Letflow.Documents.FormPrint.Pdf do
     declared =
       Map.new(tables, fn {et, {_rows, keys}} -> {et, keys} end) |> Map.put("doc", Map.keys(doc))
 
-    case PrintLayout.render(layout, projection, declared, footer: footer) do
+    case PrintLayout.render(layout, projection, declared, footer: footer, grid: true) do
       {:ok, pdf} ->
         {:ok, pdf}
 

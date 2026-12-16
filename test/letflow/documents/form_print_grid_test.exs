@@ -11,6 +11,7 @@ defmodule Letflow.Documents.FormPrintGridTest do
   use ExUnit.Case, async: true
 
   alias Letflow.Documents.FormPrint
+  alias Letflow.Documents.PrintLayout
 
   defp docx_xml(bin) do
     {:ok, files} = :zip.unzip(bin, [:memory])
@@ -142,6 +143,26 @@ defmodule Letflow.Documents.FormPrintGridTest do
     refute text =~ "Фамилия, имя, отчество"
     refute text =~ "пн"
     refute text =~ "Invented Employee"
+  end
+
+  test "G-6 the grid opt-in is for the platform renderer only: a tenant layout is refused it" do
+    layout = %{
+      "layout_schema_version" => 1,
+      "blocks" => [
+        %{"type" => "page", "size" => "A4", "margin_mm" => 10, "font" => "dejavu-sans"},
+        %{
+          "type" => "table",
+          "entity_type" => "t",
+          "grid" => true,
+          "columns" => [%{"field_name" => "a", "header" => "A", "width" => 1}]
+        }
+      ]
+    }
+
+    declared = %{"t" => ["a"]}
+    assert {:error, violations} = PrintLayout.validate(layout, declared, [])
+    assert Enum.any?(violations, &(&1.path == ["blocks", 1, "grid"]))
+    assert PrintLayout.validate(layout, declared, grid: true) == :ok
   end
 
   test "G-5 the wording of a column comes from the catalog, a missing key prints blank" do

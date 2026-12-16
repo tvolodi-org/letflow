@@ -23,13 +23,15 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
   last day of the month (H1 `signer_on/3`); the line of the person who prepared the sheet stays
   blank (the paper signature). No masking, encryption, reveal action or read log (D-277,
   postponed). Invented data only (D-261).
+
+  LEFT OUT of this slice (design section 5 names both): the shading of weekends and holidays and
+  the page break after every 15 rows. The grid block has neither.
   """
 
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.ReadApi
-  alias Letflow.TimeCodes
 
   @form "hr_timesheet"
   @card "hr_employee_card"
@@ -71,7 +73,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
 
   defp build(prefix, sheet, lang, mode) do
     rows = sheet["rows"] || []
-    table = TimeCodes.table(prefix)
+    table = Timesheets.codes_table(prefix, sheet["year"], sheet["month"])
     days = days_of(sheet)
     company = company(prefix, rows)
     head = head(prefix, company, sheet)
@@ -232,21 +234,32 @@ defmodule Letflow.Modules.Hr.TimesheetPrint do
     end
   end
 
-  # The company of the sheet: the legal entity of the unit of the first employee. No employee, no
-  # unit or no company gives an empty company, so the form prints blank there.
+  # The company of the sheet: the one legal entity of the units of the employees. No company, or
+  # employees of more than one company, gives an empty company: the name, the BIN and the head
+  # print blank rather than one company's over the rows of another.
   defp company(prefix, rows) do
-    rows
-    |> Enum.find_value(%{}, fn row ->
-      with id when is_binary(id) <- row["card_id"],
-           {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
-           {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], [@employee]),
-           {:ok, unit} <- ReadApi.lookup(prefix, employee["org_unit_id"], [@unit]),
-           {:ok, company} <- ReadApi.lookup(prefix, unit["legal_entity_id"], [@company]) do
-        company
-      else
-        _ -> nil
-      end
-    end)
+    companies =
+      rows
+      |> Enum.map(&company_of(prefix, &1))
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq_by(& &1["record_id"])
+
+    case companies do
+      [one] -> one
+      _ -> %{}
+    end
+  end
+
+  defp company_of(prefix, row) do
+    with id when is_binary(id) <- row["card_id"],
+         {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
+         {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], [@employee]),
+         {:ok, unit} <- ReadApi.lookup(prefix, employee["org_unit_id"], [@unit]),
+         {:ok, company} <- ReadApi.lookup(prefix, unit["legal_entity_id"], [@company]) do
+      company
+    else
+      _ -> nil
+    end
   end
 
   # The head of the sheet: the Company signer valid on the last day of the month (H1 `signer_on/3`).

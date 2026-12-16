@@ -4945,7 +4945,7 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet)"
+          "Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet; the weekend and holiday shading and the page break every 15 rows of the design are left out)"
         ],
         "functions": [
           "Letflow.Modules.Hr.TimesheetPrint.data/5",
@@ -4957,11 +4957,9 @@
           "GET /api/v1/modules/hr/timesheets/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/timesheet_print.ex:50",
-          "lib/letflow/modules/hr/timesheet_print.ex:64",
-          "lib/letflow/documents/form_print.ex:730",
-          "lib/letflow/documents/official_form_templates.ex:209",
-          "lib/letflow/documents/official_form_templates.ex:77"
+          "lib/letflow/modules/hr/timesheet_print.ex:52",
+          "lib/letflow/modules/hr/timesheet_print.ex:66",
+          "lib/letflow/documents/form_print.ex:730"
         ],
         "result": "the sheet printed for the signatures 'prepared by' and 'head'"
       }

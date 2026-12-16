@@ -24,12 +24,12 @@ const UI: Record<string, Triple> = {
   'officialForms.notice.platformRenderedShort': [
     'This form is printed by the platform itself.',
     'Эту форму печатает сама платформа.',
-    'Бұл нысанды платформа өзі басылады.',
+    'Бұл нысанды платформа өзі басады.',
   ],
   'officialForms.notice.platformRendered': [
     'The platform prints this form in the standard layout. A company template is not used for it yet.',
     'Платформа печатает эту форму по стандартной форме. Свой шаблон для неё пока не используется.',
-    'Платформа бұл нысанды стандартты түрде басылады. Оның үшін өз үлгісі әлі қолданылмайды.',
+    'Платформа бұл нысанды стандартты түрде басады. Оның үшін өз үлгісі әлі қолданылмайды.',
   ],
   'officialForms.list.label': ['Official forms', 'Официальные формы', 'Ресми нысандар'],
   'officialForms.col.form': ['Form', 'Форма', 'Нысан'],

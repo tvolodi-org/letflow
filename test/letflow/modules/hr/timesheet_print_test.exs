@@ -9,7 +9,8 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
   the month, the columns of the kinds counted in the totals) and the cells of the rows; TP-2 the
   empty print holds the employees and no cell; TP-3 the routes answer the printed form; TP-4 the
   refusals (no `HrAccess` -- the grant is a ROLE grant of one tenant, T-4555 --, a month outside
-  the year).
+  the year); TP-5 the company, the signer and the position; TP-6 overtime and conflict cells;
+  TP-7 a closed month prints with its codes snapshot.
 
   Invented people only (D-261). `async: false`: tenant provisioning switches the sandbox to
   `:auto`.
@@ -28,10 +29,13 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr.Router, as: HrRouter
+  alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.Hr.TimesheetPrint
+  alias Letflow.Modules.Hr.Timesheets
   alias Letflow.OrgFixture
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
+  alias Letflow.TimeCodes
 
   @install_opts Letflow.Routers.TenantModules.init([])
   @hr_opts HrRouter.init([])
@@ -82,7 +86,20 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
     |> Letflow.Routers.TenantModules.call(@install_opts)
   end
 
-  defp card!(t, unit, surname, status) do
+  # An invented company with a unit and a position, and one working card in it.
+  defp card_in_company!(t, code) do
+    org = fn type, extra ->
+      OrgFixture.create!(t.schema_name, type, OrgFixture.values(type, code, extra)).record_id
+    end
+
+    company = org.("org_legal_entity", %{})
+    unit = org.("org_unit", %{"legal_entity_id" => company})
+    position = org.("org_position", %{"org_unit_id" => unit})
+    card!(t, unit, "Employee#{code}", "working", %{"position_id" => position})
+    company
+  end
+
+  defp card!(t, unit, surname, status, extra \\ %{}) do
     attrs = %{
       "code" => "000#{System.unique_integer([:positive])}",
       "org_unit_id" => unit,
@@ -92,6 +109,7 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
       "status" => status
     }
 
+    attrs = Map.merge(attrs, extra)
     {:ok, card} = Cards.create(t.schema_name, attrs, %{actor_id: Ecto.UUID.generate()})
     card["record_id"]
   end
@@ -170,6 +188,77 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
     assert row["hours"] == "160"
   end
 
+  test "TP-5 the company, the signer of the last day and the position come from the records",
+       ctx do
+    prefix = ctx.a.schema_name
+    company = card_in_company!(ctx.a, "cone")
+
+    attrs = %{
+      "legal_entity_id" => company,
+      "name" => "Invented Head",
+      "title" => "Director",
+      "valid_from" => "2026-01-01"
+    }
+
+    {:ok, _} = Signers.create(prefix, attrs, %{actor_id: ctx.o})
+    {_form, data} = print_data(ctx.a)
+
+    assert data["org_name"] == "LE cone"
+    assert data["org_bin"] == "123456789012"
+    assert data["head"] == "Invented Head"
+    assert data["head_position"] == "Director"
+    assert Enum.any?(data["rows"], &(&1["position"] == "Position cone"))
+    assert %{"code" => "В", "legend" => legend} = Enum.find(data["legend"], &(&1["code"] == "В"))
+    assert legend != ""
+
+    # Employees of a second company: no company's name, BIN or head stands over both.
+    card_in_company!(ctx.a, "ctwo")
+    {_form, mixed} = print_data(ctx.a)
+    assert [mixed["org_name"], mixed["org_bin"], mixed["head"]] == ["", "", ""]
+  end
+
+  test "TP-6 a cell with overtime adds the hours, a cell with two kinds shows both codes", ctx do
+    day = fn date, kind, hours -> %{card_id: ctx.one, date: date, kind: kind, hours: hours} end
+
+    {:ok, 3} =
+      Timesheets.record_order_days(ctx.a.schema_name, Ecto.UUID.generate(), [
+        day.(~D[2026-02-03], "overtime", "2"),
+        day.(~D[2026-02-04], "sick_leave", nil),
+        day.(~D[2026-02-04], "annual_leave", nil)
+      ])
+
+    {_form, data} = print_data(ctx.a)
+    [row] = data["rows"]
+    assert row["d3"] == "8+2"
+    assert row["d4"] in ["Б/О", "О/Б"]
+  end
+
+  test "TP-7 a closed month prints with the codes it was closed with", ctx do
+    prefix = ctx.a.schema_name
+    day = %{card_id: ctx.one, date: ~D[2026-02-04], kind: "sick_leave"}
+    {:ok, 1} = Timesheets.record_order_days(prefix, Ecto.UUID.generate(), [day])
+    actor = %{actor_id: ctx.o, today: ~D[2026-03-10]}
+    {:ok, %{"state" => "closed"}} = Timesheets.close(prefix, 2026, 2, actor)
+
+    {_form, before} = print_data(ctx.a)
+    [row] = before["rows"]
+    assert {row["d2"], row["d4"], row["count_sick_leave"]} == {"8", "Б", "1"}
+
+    who = %{user_id: ctx.o}
+
+    {:ok, _} =
+      TimeCodes.put_row(prefix, "sick_leave", %{"code" => "ZS", "in_totals" => false}, who)
+
+    off = %{"code" => "ZW", "counts_as_worked" => false}
+    {:ok, _} = TimeCodes.put_row(prefix, "worked_day", off, who)
+
+    assert print_data(ctx.a) == {"hr_timesheet", before}
+
+    # An open month reads the live table.
+    {_form, march} = print_data(ctx.a, 2026, 3)
+    refute Enum.any?(march["totals_columns"], &(&1["key"] == "count_sick_leave"))
+  end
+
   test "TP-2 the empty print holds the employees and no cell", ctx do
     {:ok, form, data} =
       TimesheetPrint.empty_data(ctx.a.schema_name, 2026, 2, "ru", %{})
@@ -211,6 +300,11 @@ defmodule Letflow.Modules.Hr.TimesheetPrintTest do
              403
 
     assert hr_call(ctx.b, :get, "/timesheets/2026/2/print", ctx.other, %{}, ["TENANT_ADMIN"]).status ==
+             403
+
+    empty = %{"year" => "2026", "month" => "2"}
+
+    assert hr_call(ctx.a, :get, "/timesheets/print-empty", ctx.other, empty, ["TENANT_ADMIN"]).status ==
              403
 
     # The grant is per tenant and does not travel: the holder of the granted role of tenant a is
