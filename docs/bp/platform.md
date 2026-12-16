@@ -2146,7 +2146,7 @@ Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-
    Result: the application approved with its counted days, printed filled or empty, or marked not needed with a reason
 3. **Chief HR Officer**: screen `leave order form (planned, H5-6)`, call `planned HR module route (H5-2, H5-3)`, function `Letflow.Documents.issue (K-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `the 'taken' movement of the balance and the stored count (H5-3, built)`
    Result: the order approved and numbered; the balance reduced by the counted days (annual leave only)
-4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H5-4)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H5-4)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
 
 **Refusals.**

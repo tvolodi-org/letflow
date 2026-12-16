@@ -466,7 +466,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 ## BP-HR-51 -- Grant a leave: application and leave order
 
-The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order. PLANNED: print (H5-4), screens (H5-6). Until H5-4 a leave order has no print form, so it is not listed or readable among the director's orders for signature (BP-HR-72).
+The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order. PLANNED: screens (H5-6).
 
 **Actors and their permissions.**
 

@@ -26,6 +26,13 @@ defmodule Letflow.Modules.Hr.CardPrint do
   them by their number and the tenant's own copy carries the wording. No masking, encryption,
   reveal action or read log (D-277, postponed). Invented data only (D-261).
 
+  T-4459 (HR slice H5, build task H5-4) adds the third card document: the LEAVE application
+  (`priv/print_forms/hr_app_leave.json`). It carries the company and its director, the employee
+  with the position and the unit, the type of the leave, the span, the counted days in figures
+  and in Russian words and the typed pay month. The application printed is the newest draft or
+  approved one of the card (by application date, then by creation time); a leave marked not
+  needed is no application, and a card without one prints the empty form.
+
   T-4438 (HR slice H3, build task B7; design `docs/bp/hr/h3-hiring.md` section 6) adds the two
   forms of the card that the hiring order and the application do not carry: the labour contract
   (`priv/print_forms/hr_contract.json`) and the personal sheet
@@ -59,15 +66,22 @@ defmodule Letflow.Modules.Hr.CardPrint do
   import Letflow.Modules.Hr.PrintValues,
     only: [
       date_words: 1,
+      days_text: 1,
+      days_words: 1,
       full_name: 1,
       name_of: 3,
+      no_pay_clause?: 1,
+      position_of: 2,
       salary_text: 1,
       salary_words: 1,
       text: 1,
+      type_name: 2,
+      unit_of: 2,
       word_of: 2
     ]
 
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
@@ -76,13 +90,14 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   @card "hr_employee_card"
   @application "hr_hiring_application"
+  @leave_application "hr_leave_application"
   @contract "hr_contract"
   @contract_register "hr_contract_register"
   @employee "org_employee"
   @unit "org_unit"
   @position "org_position"
   @company "org_legal_entity"
-  @forms ["hr_app_hire", "hr_tax_ded", "hr_contract", "hr_pers_sheet"]
+  @forms ["hr_app_hire", "hr_app_leave", "hr_contract", "hr_pers_sheet", "hr_tax_ded"]
 
   # The box of a deduction line: the line is ticked by the employee, so the mark is the form's own
   # furniture and not the data of the card.
@@ -120,6 +135,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
     with {:ok, card} <- card(prefix, id) do
       case form do
         "hr_app_hire" -> {:ok, form, application(prefix, card)}
+        "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang)}
         "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang)}
         "hr_contract" -> {:ok, form, contract(prefix, card, lang)}
         "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang)}
@@ -148,6 +164,69 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "applicant" => full_name(card)
     }
   end
+
+  # --- the leave application (T-4459, H5-4) -----------------------------------------------------
+
+  # The leave application of the card: the newest draft or approved one that is not deleted. Its count is not
+  # stored on a draft, so the read is the one of the leave slice (`Leave.get/2`), which computes
+  # the count of the days and names the holidays it did not count.
+  defp leave_application(prefix, card, lang) do
+    application = leave_view(prefix, card["record_id"])
+    company = company(prefix, card)
+    signer = signer(prefix, company, application["application_date"])
+    days = count_of(application)
+
+    %{
+      "org_name" => text(company["name"]),
+      "director" => text(signer["name"]),
+      "employee" => full_name(card),
+      "position" => position_of(prefix, card),
+      "unit" => unit_of(prefix, card),
+      "leave_type" => type_name(application["leave_type"], lang),
+      "date_from" => date_words(application["date_from"]),
+      "date_to" => date_words(application["date_to"]),
+      "days" => days_text(days),
+      "days_words" => days_words(days),
+      "pay_month" => text(application["pay_month"]),
+      "no_pay_clause" => no_pay_clause?(application["leave_type"]),
+      "applicant" => full_name(card),
+      "application_date" => date_words(application["application_date"])
+    }
+  end
+
+  # The newest leave application of the card, read as the leave slice reads it.
+  defp leave_view(prefix, card_id) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == ^@leave_application and not r.deleted and
+            fragment("?->>'employee_id' = ?", r.field_values, ^card_id) and
+            fragment("?->>'state' in ('draft', 'approved')", r.field_values),
+        order_by: [
+          desc: fragment("?->>'application_date'", r.field_values),
+          desc: r.inserted_at,
+          asc: r.record_id
+        ],
+        limit: 1
+      )
+
+    case Repo.one(q, prefix: prefix) do
+      nil ->
+        %{}
+
+      row ->
+        case Leave.get(prefix, row.record_id) do
+          {:ok, view} -> view
+          {:error, _} -> %{}
+        end
+    end
+  end
+
+  # The counted days of the application: a draft carries them under "count" (the read computes
+  # them), an approved one carries them stored (D3).
+  defp count_of(%{"count" => %{"days" => days}}), do: days
+  defp count_of(%{"counted_days" => days}), do: days
+  defp count_of(_application), do: nil
 
   # --- the tax-deduction statement ---------------------------------------------------------------
 
