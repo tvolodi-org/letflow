@@ -33,6 +33,12 @@ defmodule Letflow.Modules.Hr.CardPrint do
   approved one of the card (by application date, then by creation time); a leave marked not
   needed is no application, and a card without one prints the empty form.
 
+  T-4453 (HR slice H4, build task H4-3; design `docs/bp/hr/h4-dismissal.md` section 1) adds the two
+  basis documents of a dismissal: the employee's APPLICATION (`hr_app_dismissal`) and the
+  employer's NOTICE of a negative probation result (`hr_notice_dismissal`, with its grounds and,
+  once approved, its number). The document printed is the newest draft or approved one of its
+  kind for the card; a card without one prints the form prefilled with the employee only.
+
   T-4438 (HR slice H3, build task B7; design `docs/bp/hr/h3-hiring.md` section 6) adds the two
   forms of the card that the hiring order and the application do not carry: the labour contract
   (`priv/print_forms/hr_contract.json`) and the personal sheet
@@ -97,7 +103,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
   @unit "org_unit"
   @position "org_position"
   @company "org_legal_entity"
-  @forms ["hr_app_hire", "hr_app_leave", "hr_contract", "hr_pers_sheet", "hr_tax_ded"]
+  @forms ~w(hr_app_dismissal hr_app_hire hr_app_leave hr_contract hr_notice_dismissal
+            hr_pers_sheet hr_tax_ded)
 
   # The box of a deduction line: the line is ticked by the employee, so the mark is the form's own
   # furniture and not the data of the card.
@@ -136,6 +143,8 @@ defmodule Letflow.Modules.Hr.CardPrint do
       case form do
         "hr_app_hire" -> {:ok, form, application(prefix, card)}
         "hr_app_leave" -> {:ok, form, leave_application(prefix, card, lang)}
+        "hr_app_dismissal" -> {:ok, form, dismissal_application(prefix, card)}
+        "hr_notice_dismissal" -> {:ok, form, dismissal_notice(prefix, card)}
         "hr_tax_ded" -> {:ok, form, statement(prefix, card, lang)}
         "hr_contract" -> {:ok, form, contract(prefix, card, lang)}
         "hr_pers_sheet" -> {:ok, form, personal_sheet(prefix, card, lang)}
@@ -227,6 +236,97 @@ defmodule Letflow.Modules.Hr.CardPrint do
   defp count_of(%{"count" => %{"days" => days}}), do: days
   defp count_of(%{"counted_days" => days}), do: days
   defp count_of(_application), do: nil
+
+  # --- the basis documents of a dismissal (T-4453, H4-3) ----------------------------------------
+
+  defp dismissal_application(prefix, card) do
+    document = dismissal_document(prefix, card, "application")
+
+    Map.merge(dismissal_common(prefix, card, document), %{
+      "director" => text(signer_of(prefix, card, document)["name"]),
+      "applicant" => full_name(card),
+      "application_date" => date_words(document["document_date"])
+    })
+  end
+
+  defp dismissal_notice(prefix, card) do
+    document = dismissal_document(prefix, card, "notice")
+    signer = signer_of(prefix, card, document)
+
+    grounds =
+      document["grounds"]
+      |> List.wrap()
+      |> Enum.with_index(1)
+      |> Enum.map(fn {line, no} -> %{"no" => Integer.to_string(no), "ground" => text(line)} end)
+
+    Map.merge(dismissal_common(prefix, card, document), %{
+      "number" => notice_number(prefix, document),
+      "notice_date" => date_words(document["document_date"]),
+      "postal_address" => text(document["postal_address"]),
+      "personal_email" => text(document["personal_email"]),
+      "subject" => text(document["title"]),
+      "no_subject" => text(document["title"]) == "",
+      "legal_basis" => text(document["legal_basis"]),
+      "no_legal_basis" => text(document["legal_basis"]) == "",
+      "grounds" => grounds,
+      "signer" => text(signer["name"]),
+      "signer_position" => text(signer["title"])
+    })
+  end
+
+  defp dismissal_common(prefix, card, document) do
+    company = company(prefix, card)
+
+    position =
+      if document["position_id"],
+        do: name_of(prefix, document["position_id"], @position),
+        else: position_of(prefix, card)
+
+    unit =
+      if document["unit_id"],
+        do: name_of(prefix, document["unit_id"], @unit),
+        else: unit_of(prefix, card)
+
+    %{
+      "org_name" => text(company["name"]),
+      "org_bin" => text(company["bin"]),
+      "employee" => full_name(card),
+      "position" => position,
+      "unit" => unit,
+      "place" => text(document["place"]),
+      "free_text" => text(document["free_text"]),
+      "no_free_text" => text(document["free_text"]) == ""
+    }
+  end
+
+  defp signer_of(prefix, card, document),
+    do: signer(prefix, company(prefix, card), document["document_date"])
+
+  defp notice_number(prefix, %{"register_row_id" => row}) when is_binary(row),
+    do: NumberSequences.number_for("hr_notice_register", row, prefix) || ""
+
+  defp notice_number(_prefix, _document), do: ""
+
+  # The newest draft or approved document of the kind for the card, or an empty map.
+  defp dismissal_document(prefix, card, kind) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == "hr_dismissal_document" and not r.deleted and
+            fragment("?->>'employee_id' = ?", r.field_values, ^card["record_id"]) and
+            fragment("?->>'kind' = ?", r.field_values, ^kind) and
+            fragment("?->>'state' in ('draft', 'approved')", r.field_values),
+        order_by: [
+          desc: fragment("?->>'document_date'", r.field_values),
+          desc: r.inserted_at,
+          asc: r.record_id
+        ],
+        limit: 1,
+        select: r.field_values
+      )
+
+    Repo.one(q, prefix: prefix) || %{}
+  end
 
   # --- the tax-deduction statement ---------------------------------------------------------------
 

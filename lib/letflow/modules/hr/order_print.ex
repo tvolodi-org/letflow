@@ -49,6 +49,11 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   and the acquaintance word in the gender of the card. The legal basis of the order is the wording
   of the template (the design's D10: it is template text and stays UNVERIFIED), so the tenant's
   own copy carries it.
+
+  T-4453 (HR slice H4, build task H4-3; design `docs/bp/hr/h4-dismissal.md` section 1) adds the two
+  layouts of the DISMISSAL order, one per type of the order's body. The basis document is the
+  application or the notice the body names; the amount line is left out when a filled order
+  carries no amount (D2). The legal sentences are template text and stay UNVERIFIED (D8).
   """
 
   alias Letflow.Documents.FormPrint
@@ -64,6 +69,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     only: [
       date_words: 1,
       days_text: 1,
+      days_words: 1,
       full_name: 1,
       name_of: 3,
       no_pay_clause?: 1,
@@ -90,9 +96,9 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   The form and the data of the EMPTY print of a kind: the layout with every value blank (the empty
   form changes nothing, design 5.1). `{:ok, form, data}` or `{:error, :unknown_order_kind}`.
   """
-  @spec empty_data(term()) :: {:ok, String.t(), map()} | {:error, :unknown_order_kind}
-  def empty_data(kind) do
-    with {:ok, form} <- OrderKinds.print_form(kind), do: {:ok, form, %{}}
+  @spec empty_data(term(), term()) :: {:ok, String.t(), map()} | {:error, :unknown_order_kind}
+  def empty_data(kind, type \\ nil) do
+    with {:ok, form} <- OrderKinds.print_form(kind, type), do: {:ok, form, %{}}
   end
 
   @doc """
@@ -115,13 +121,13 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   """
   @spec data(String.t(), map(), String.t()) :: {:ok, String.t(), map()} | {:error, term()}
   def data(prefix, order, lang \\ "ru") when is_binary(prefix) and is_map(order) do
-    with {:ok, form} <- OrderKinds.print_form(order["kind"]),
+    with {:ok, form} <- OrderKinds.print_form(order["kind"], type_of(order)),
          {:ok, number} <- printed_number(prefix, order),
          company_data = company(prefix, order),
          signer_data = signer(prefix, order, company_data),
          cited_data = cited(prefix, order),
          hiring_data = hiring(prefix, order, lang),
-         leave_data = leave(prefix, order, lang) do
+         leave_data = Map.merge(leave(prefix, order, lang), dismissal(prefix, order)) do
       {:ok, form,
        Map.merge(
          Map.merge(
@@ -522,6 +528,51 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       _ -> ""
     end
   end
+
+  # --- the dismissal order (T-4453, H4-3) -------------------------------------------------------
+
+  defp type_of(%{"body" => %{"type" => type}}), do: type
+  defp type_of(_order), do: nil
+
+  defp dismissal(prefix, %{"kind" => "dismissal", "body" => %{} = body} = order) do
+    basis = basis_document(prefix, body["application_id"] || body["notice_id"])
+    amount = body["compensation_amount"]
+
+    %{
+      "place" => text(order["place"]),
+      "employee" => full_name(card_of(prefix, order)),
+      "position" => name_of(prefix, body["position_id"], @position),
+      "unit" => name_of(prefix, body["unit_id"], @unit),
+      "termination_date" => date_words(body["last_working_day"]),
+      "contract_number" => text(body["contract_number"]),
+      "contract_date" => date_words(body["contract_date"]),
+      "compensation_days" => days_text(body["compensation_days"]),
+      "compensation_days_words" => days_words(body["compensation_days"]),
+      "compensation_amount" => salary_text(amount),
+      "compensation_amount_words" => salary_words(amount),
+      "no_amount" => salary_text(amount) == "",
+      "basis_date" => date_words(basis["document_date"]),
+      "basis_number" => notice_number(prefix, basis),
+      "no_basis_document" => basis == %{},
+      "no_basis_text" => text(order["basis"]) == ""
+    }
+  end
+
+  defp dismissal(_prefix, _order), do: %{}
+
+  defp basis_document(prefix, id) when is_binary(id) do
+    case ReadApi.lookup(prefix, id, ["hr_dismissal_document"]) do
+      {:ok, document} -> document
+      _ -> %{}
+    end
+  end
+
+  defp basis_document(_prefix, _id), do: %{}
+
+  defp notice_number(prefix, %{"register_row_id" => row}) when is_binary(row),
+    do: NumberSequences.number_for("hr_notice_register", row, prefix) || ""
+
+  defp notice_number(_prefix, _document), do: ""
 
   defp card_of(prefix, order) do
     with [id | _] <- List.wrap(order["employees"]),

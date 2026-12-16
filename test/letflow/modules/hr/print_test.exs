@@ -99,9 +99,11 @@ defmodule Letflow.Modules.Hr.PrintTest do
     # T-4459 (H5-4) adds the leave application as the third card document; the list is sorted
     # (the moduledoc of the module).
     assert CardPrint.forms() == [
+             "hr_app_dismissal",
              "hr_app_hire",
              "hr_app_leave",
              "hr_contract",
+             "hr_notice_dismissal",
              "hr_pers_sheet",
              "hr_tax_ded"
            ]
