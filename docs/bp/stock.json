@@ -4400,7 +4400,7 @@
   "id": "BP-STOCK-57",
   "area": "stock",
   "title": "Keep the register of import and export conclusions",
-  "description": "A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register and its print. TENANT CUSTOMIZATION (upgrade-safe): a company .docx copy of the two print forms (refused when a later release makes it outdated); own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: the write API is built (slice S2, T-4599: create, change, register, cancel, delete with audit); the read API, the screen and the print are not built. The item card has no customs code field.",
+  "description": "A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register and its print. TENANT CUSTOMIZATION (upgrade-safe): a company .docx copy of the two print forms (refused when a later release makes it outdated); own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: the write API is built (slice S2, T-4599: create, change, register, cancel, delete with audit); the read API is built (slice S3, T-4600: list with filters and one record with items and history); the screen and the print are not built. The item card has no customs code field.",
   "actors": [
    {
     "role": "STOREKEEPER",
@@ -4434,10 +4434,10 @@
      "DELETE /api/v1/modules/stock/conclusions/:id"
     ],
     "code_refs": [
-     "lib/letflow/modules/stock/router.ex:478",
-     "lib/letflow/modules/stock/router.ex:486",
-     "lib/letflow/modules/stock/router.ex:494",
-     "lib/letflow/modules/stock/router.ex:510",
+     "lib/letflow/modules/stock/router.ex:508",
+     "lib/letflow/modules/stock/router.ex:516",
+     "lib/letflow/modules/stock/router.ex:524",
+     "lib/letflow/modules/stock/router.ex:540",
      "lib/letflow/modules/stock/conclusions.ex:40"
     ],
     "result": "through the API (the screen is planned): a draft is saved, replaced, deleted and registered; the name is filled from number and date"
@@ -4448,11 +4448,19 @@
      "planned: admin/stock/conclusions (ListDetail)"
     ],
     "functions": [
-     "planned: list with filters item, kind, state, validity"
+     "Letflow.Modules.Stock.ConclusionReads.list",
+     "Letflow.Modules.Stock.ConclusionReads.get"
     ],
-    "route": null,
-    "code_refs": [],
-    "result": "planned: the conclusions of an item or a kind, nearest end date first"
+    "route": [
+     "GET /api/v1/modules/stock/conclusions",
+     "GET /api/v1/modules/stock/conclusions/:id"
+    ],
+    "code_refs": [
+     "lib/letflow/modules/stock/router.ex:480",
+     "lib/letflow/modules/stock/router.ex:493",
+     "lib/letflow/modules/stock/conclusion_reads.ex:67"
+    ],
+    "result": "through the API (the screen is planned): the conclusions of an item or a kind, nearest end date first; one conclusion with its items and history"
    },
    {
     "actor": "STOREKEEPER",
@@ -4467,7 +4475,7 @@
      "POST /api/v1/modules/stock/conclusions/:id/cancel"
     ],
     "code_refs": [
-     "lib/letflow/modules/stock/router.ex:502",
+     "lib/letflow/modules/stock/router.ex:532",
      "lib/letflow/modules/stock/conclusions.ex:97"
     ],
     "result": "through the API (the screen is planned): the registered conclusion stays, marked cancelled with the reason"
