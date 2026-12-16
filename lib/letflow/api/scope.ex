@@ -125,7 +125,7 @@ defmodule Letflow.Api.Scope do
             platform_tenant?: boolean(),
             roles: [Authorization.role()],
             grants: Letflow.Api.Scope.Grants.t() | :token | :not_loaded,
-            role_overlay: Authorization.role_overlay()
+            role_overlay: Authorization.role_overlay_input()
           }
   end
 
@@ -488,11 +488,12 @@ defmodule Letflow.Api.Scope do
     end
   end
 
-  # The overlay the plug assigned for this request; a context that did not pass the plug loads it once.
+  # The overlay the plug assigned for this request; a context that did not pass the plug gets its
+  # own lazy reader. Building the principal issues no overlay query (T-4613).
   defp role_overlay_for(conn, roles, prefix) do
     case Map.get(conn.assigns, :role_overlay) do
-      overlay when is_map(overlay) -> overlay
-      _absent -> Letflow.Api.TenantGrants.load_for(roles, prefix)
+      overlay when is_map(overlay) or is_function(overlay, 1) -> overlay
+      _absent -> Letflow.Api.TenantGrants.lazy_for(roles, prefix)
     end
   end
 

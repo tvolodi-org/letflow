@@ -713,7 +713,9 @@ defmodule Letflow.Modules.Hr.Timesheets do
 
   # -- reads ------------------------------------------------------------------------------------
 
-  defp country(prefix) do
+  @doc "The country of the tenant (its calendar), the default country when it names none."
+  @spec country(String.t()) :: String.t()
+  def country(prefix) do
     with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
          {:ok, tenant} <- Identity.get_tenant(tenant_id) do
       CountryPack.country_of(tenant.settings)

@@ -827,7 +827,7 @@ defmodule Letflow.Api.Authorization do
             user_id: String.t(),
             roles: [Letflow.Api.Authorization.role()],
             platform_tenant?: boolean(),
-            role_overlay: Letflow.Api.Authorization.role_overlay()
+            role_overlay: Letflow.Api.Authorization.role_overlay_input()
           }
   end
 
@@ -2155,7 +2155,12 @@ defmodule Letflow.Api.Authorization do
   value, like `platform_tenant?`. `%{}` is the baseline matrix. The overlay is sanitised against
   `grantable/0` and is only consulted for tenant-scope permissions.
   """
-  @spec has_permission_in_scope?([role()], permission() | atom(), boolean(), role_overlay()) ::
+  @spec has_permission_in_scope?(
+          [role()],
+          permission() | atom(),
+          boolean(),
+          role_overlay_input()
+        ) ::
           boolean()
   def has_permission_in_scope?(roles, permission, platform_tenant?, overlay) do
     case permission_scope(permission) do
@@ -2233,6 +2238,12 @@ defmodule Letflow.Api.Authorization do
   @typedoc "Per-tenant add-only grants: role => granted permission atoms (closed by `grantable/0`)."
   @type role_overlay :: %{optional(role()) => [atom()]}
 
+  @typedoc """
+  What a decision takes as overlay: the map itself, or the request's lazy reader of it
+  (`Letflow.Api.TenantGrants.lazy_for/3`), called with the permission asked about.
+  """
+  @type role_overlay_input :: role_overlay() | (atom() -> role_overlay())
+
   @doc """
   The closed set of grants a tenant may switch on (T-1570, D-097): STOREKEEPER may read and post
   assets. T-4555 (owner D-276 point 1, 14 Dec 2026): the HR permissions are grantable to EVERY
@@ -2274,12 +2285,16 @@ defmodule Letflow.Api.Authorization do
 
   def sanitize_overlay(_), do: %{}
 
-  @doc "`role_allows?/2` plus the tenant's overlay (pure; `%{}` equals `role_allows?/2`)."
+  @doc "`role_allows?/2` plus the tenant's overlay (`%{}` equals `role_allows?/2`). A lazy overlay (T-4613) is called only when the baseline refuses and `grantable/0` could grant the pair."
   @spec role_allows?(role(), permission() | atom(), term()) :: boolean()
   def role_allows?(role, permission, overlay) do
     role_allows?(role, permission) or
-      permission in Map.get(sanitize_overlay(overlay), role, [])
+      (permission in Map.get(grantable(), role, []) and
+         permission in Map.get(sanitize_overlay(overlay_for(overlay, permission)), role, []))
   end
+
+  defp overlay_for(fun, permission) when is_function(fun, 1), do: fun.(permission)
+  defp overlay_for(overlay, _permission), do: overlay
 
   @spec core_role_allows?(role(), permission()) :: boolean()
   defp core_role_allows?(role, permission)

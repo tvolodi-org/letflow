@@ -8,6 +8,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card); H5-2 (T-4457)
   adds `leave` (К, one working card) and H5-4 (T-4459) gives it its print template
   `hr_order_leave`.
+  T-4591 adds `weekend_work`, `overtime` (series К) and `business_trip` (series П), plain documents
+  whose approval posts nothing until T-4447 (`Letflow.Modules.Hr.TimeOrders`).
 
   `cancellation` has no fixed series: it is numbered in the series of the order it cancels
   (design decision 2), so `series/2` takes that order's series for it.
@@ -16,16 +18,21 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   `hr_order_bonus`, `cancellation` the form `hr_order_cancel` (T-4428, build task B5; the
   layouts are `priv/print_forms/hr_order_bonus.json` and `hr_order_cancel.json`, the wording is
   `priv/print_forms/messages.json`), `hiring` the form `hr_order_hire` (T-4437, H3 B6) and `leave`
-  the form `hr_order_leave` (T-4459, H5-4).
+  the form `hr_order_leave` (T-4459, H5-4). The three T-4591 kinds print `hr_order_weekend_work`,
+  `hr_order_overtime` and `hr_order_business_trip`.
   """
 
   @series ~w(ls k p)
+  @time_kinds ~w(weekend_work overtime business_trip)
 
   @kinds %{
     "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
     "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"},
     "hiring" => %{series: "ls", employees: {1, 1}, form: "hr_order_hire"},
-    "leave" => %{series: "k", employees: {1, 1}, form: "hr_order_leave"}
+    "leave" => %{series: "k", employees: {1, 1}, form: "hr_order_leave"},
+    "weekend_work" => %{series: "k", employees: {1, 200}, form: "hr_order_weekend_work"},
+    "overtime" => %{series: "k", employees: {1, 1}, form: "hr_order_overtime"},
+    "business_trip" => %{series: "p", employees: {1, 1}, form: "hr_order_business_trip"}
   }
 
   @doc "The three series keys."
@@ -90,7 +97,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   posts nothing (its register line is its only record); `cancellation` cancels the cited order
   (`Orders.apply_cancellation/2`, T-4427); a kind with no posting yet is refused so nothing is
   approved by accident. Later slices add their clause; `{:error, reason}` refuses the approval
-  and rolls back its number.
+  and rolls back its number. The three time kinds post nothing yet (T-4447 adds their rows).
   """
   @spec post(term(), map(), map()) :: :ok | {:error, term()}
   def post("bonus", _order, _ctx), do: :ok
@@ -102,11 +109,13 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def post("cancellation", order, ctx),
     do: Letflow.Modules.Hr.Orders.apply_cancellation(order, ctx)
 
+  def post(kind, _order, _ctx) when kind in @time_kinds, do: :ok
+
   def post(_kind, _order, _ctx), do: {:error, :kind_not_postable}
 
   @doc """
   The reversal of a kind's postings, run when an order of that kind is cancelled (design 4.3).
-  `bonus` posted nothing, so it reverses nothing; a kind with no reversal yet refuses, so an order
+  `bonus` and the three time kinds posted nothing, so they reverse nothing; a kind with no reversal yet refuses, so an order
   is never cancelled without undoing its effect. `cancellation` is not cancellable.
   """
   @spec reverse(term(), map(), map()) :: :ok | {:error, term()}
@@ -115,5 +124,6 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def reverse("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.reverse(order, ctx)
   # A cancelled leave order stops counting in the balance (it is derived from the live orders).
   def reverse("leave", _order, _ctx), do: :ok
+  def reverse(kind, _order, _ctx) when kind in @time_kinds, do: :ok
   def reverse(_kind, _order, _ctx), do: {:error, :order_not_cancellable}
 end
