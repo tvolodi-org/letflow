@@ -1,0 +1,17 @@
+{
+  "name": "stock_conclusion_item",
+  "display_name": "Stock import/export conclusion (line)",
+  "description": "T-4598 / BP-STOCK-01 slice S1 (design docs/bp/stock/conclusions.md section 4). One item of one conclusion: a catalog item the conclusion covers. conclusion_id is the record_id of the stock_conclusion header (not the document id); the foreign_keys entry fk_stock_conclusion_item_conclusion_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). catalog_item_id is the record id of a module catalog_items item (another pack: no foreign key; the module checks that the item is active at registration). line_no is the position 1..n of the item under the conclusion. Each item is on a conclusion once and an item may be on many conclusions. The type is tenant-wide like its header (decision 0051 M4): it has no org_unit_id and no scope column. Written only by module stock (managed type): the generic record write routes refuse it.",
+  "fields": [
+    {"name": "conclusion_id", "type": "string", "required": true, "queried": true},
+    {"name": "catalog_item_id", "type": "string", "required": true, "queried": true},
+    {"name": "line_no", "type": "integer", "required": true}
+  ],
+  "foreign_keys": [
+    {"name": "fk_stock_conclusion_item_conclusion_id", "field": "conclusion_id", "references_entity": "stock_conclusion"}
+  ],
+  "indexes": [
+    {"name": "idx_stock_conclusion_item_conclusion_id", "fields": ["conclusion_id"]},
+    {"name": "idx_stock_conclusion_item_catalog_item_id", "fields": ["catalog_item_id"]}
+  ]
+}
