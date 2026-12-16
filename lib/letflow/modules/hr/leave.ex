@@ -12,9 +12,11 @@ defmodule Letflow.Modules.Hr.Leave do
   at approval only; a draft shows it as a warning with the year), `:application_not_done` (R6).
 
   Warnings, never refusals: `balance_exceeded` (D5, annual leave) and `colleague_on_leave` (A-18).
-  The balance here is the accrual from the assignment start plus the stored movements of the
-  register (T-4458: the taken, returned and correction rows); the accrual per working month and the
-  recalculation read are T-4593.
+  The balance here is `Letflow.Modules.Hr.LeaveMovements.balance_at/3`, the one balance function:
+  the accrual per full month from the assignment start plus the stored movements of the register.
+  A leave is subtracted once, by its `taken` movement; the approved orders are not summed.
+
+  No balance is shown, and no balance warning given, for an employee without an assignment.
   The count of a draft is computed on read and never stored. The tenant is the `prefix` only (INV-1).
   """
 
@@ -25,13 +27,11 @@ defmodule Letflow.Modules.Hr.Leave do
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
-  alias Letflow.Identity
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
-  alias Letflow.TenantProvisioning
 
   @application "hr_leave_application"
   @card "hr_employee_card"
@@ -204,7 +204,7 @@ defmodule Letflow.Modules.Hr.Leave do
   defp check_type(_), do: {:error, {:field_invalid, "leave_type"}}
 
   defp check_span(prefix, emp, from, to) do
-    start = assignment_start(prefix, emp)
+    start = LeaveMovements.assignment_start(prefix, emp)
 
     cond do
       Date.diff(to, from) < 0 or Date.diff(to, from) >= @span_max ->
@@ -274,7 +274,7 @@ defmodule Letflow.Modules.Hr.Leave do
   defp count(prefix, leave) do
     with {:ok, from} <- date(leave, "date_from"),
          {:ok, to} <- date(leave, "date_to") do
-      settings = settings(prefix)
+      settings = LeaveMovements.settings(prefix)
       country = CountryPack.country_of(settings)
 
       case WorkingCalendar.leave_days(country, from, to, settings["leave.public_holidays"]) do
@@ -336,71 +336,15 @@ defmodule Letflow.Modules.Hr.Leave do
 
   defp balance_warning(_leave, _count, _balance), do: []
 
-  # Earned: days per year / 12 for each full month from the assignment start to `as_of`, two
-  # decimals (D4). The stored part of the balance is the sum of the movements of the register
-  # (T-4458: the taken, returned and correction rows of `Letflow.Modules.Hr.LeaveMovements`); the
-  # earned days are the computed side (the recalculation read is T-4593). `nil` without an
-  # assignment (nothing to accrue from).
+  # `nil` without an assignment (nothing to accrue from).
   defp balance(prefix, emp, as_of) do
-    with %Date{} = start <- assignment_start(prefix, emp),
-         {:ok, date} <- date(%{"d" => as_of}, "d") do
-      full = (date.year - start.year) * 12 + date.month - start.month
-
-      months =
-        if date.day < start.day and date != Date.end_of_month(date), do: full - 1, else: full
-
-      days_per_year(prefix)
-      |> Decimal.mult(max(months, 0))
-      |> Decimal.div(12)
-      |> Decimal.round(2)
-      |> Decimal.add(LeaveMovements.stored_balance(prefix, emp))
+    with {:ok, date} <- date(%{"d" => as_of}, "d"),
+         %{start: %Date{}, balance: balance} <- LeaveMovements.balance_at(prefix, emp, date) do
+      balance
     else
       _ -> nil
     end
   end
-
-  defp days_per_year(prefix) do
-    settings = settings(prefix)
-
-    days =
-      case settings["leave.days_per_year"] do
-        d when is_integer(d) ->
-          d
-
-        _ ->
-          case CountryPack.leave_minimum(CountryPack.country_of(settings), "annual") do
-            %{days: d} -> d
-            _ -> 0
-          end
-      end
-
-    Decimal.new(days)
-  end
-
-  defp settings(prefix) do
-    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
-         {:ok, %{settings: %{} = settings}} <- Identity.get_tenant(tenant_id) do
-      settings
-    else
-      _ -> %{}
-    end
-  end
-
-  defp assignment_start(prefix, emp) when is_binary(emp) do
-    from(r in Latest,
-      where:
-        r.entity_type == "hr_assignment" and not r.deleted and
-          fragment("lower(?->>'employee_id') = ?", r.field_values, ^emp),
-      select: min(fragment("?->>'from_date'", r.field_values))
-    )
-    |> Repo.one(prefix: prefix)
-    |> case do
-      nil -> nil
-      date -> Date.from_iso8601!(date)
-    end
-  end
-
-  defp assignment_start(_prefix, _emp), do: nil
 
   # Approved, not cancelled leave orders that touch the span: of `emp` (`own?`) or of others.
   defp overlaps(emp, leave, own_order, own?) do

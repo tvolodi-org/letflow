@@ -23,6 +23,7 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
+  alias Letflow.Identity
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Router, as: HrRouter
@@ -419,5 +420,126 @@ defmodule Letflow.Modules.Hr.LeaveMovementsTest do
     assert hr_call(a, :get, "/employees/#{Ecto.UUID.generate()}/leave-balance", o).status == 404
     assert count(b, "hr_leave_movement") == 0
     assert count(a, "hr_leave_movement") == 0
+  end
+
+  # T-4593: the computed side of the balance (design section 3, D4).
+  defp recalc(t, o, emp, as_of, query \\ "") do
+    read = hr_call(t, :get, "/employees/#{emp}/leave-balance?as_of=#{as_of}#{query}", o)
+    assert read.status == 200, read.resp_body
+    body_of(read)
+  end
+
+  test "B-6 the accrual counts full months from the assignment start, also from a month end",
+       %{a: a, o: o, emp: emp} do
+    for {as_of, earned} <- [
+          {"2025-12-31", "0.00"},
+          {"2026-02-14", "0.00"},
+          {"2026-02-15", "2.00"},
+          {"2026-04-10", "4.00"},
+          {"2027-01-15", "24.00"}
+        ] do
+      assert %{"as_of" => ^as_of, "earned" => ^earned, "recalculated_balance" => ^earned} =
+               recalc(a, o, emp, as_of)
+    end
+
+    late = card!(a.schema_name, "working")
+    assignment!(a.schema_name, late, "2026-01-31")
+
+    for {as_of, earned} <- [
+          {"2026-02-27", "0.00"},
+          {"2026-02-28", "2.00"},
+          {"2026-03-30", "2.00"},
+          {"2026-04-30", "6.00"}
+        ] do
+      assert recalc(a, o, late, as_of)["earned"] == earned
+    end
+  end
+
+  test "B-7 without an assignment nothing is earned and the balance is the stored sum", %{
+    a: a,
+    o: o
+  } do
+    bare = card!(a.schema_name, "working")
+
+    assert %{"earned" => nil, "recalculated_balance" => "0.00"} = recalc(a, o, bare, "2026-04-10")
+
+    assert correct(a, o, bare, %{"days" => "3.25", "reason" => "opening balance"}).status == 201
+    assert %{"earned" => nil, "recalculated_balance" => "3.25"} = recalc(a, o, bare, "2026-04-10")
+  end
+
+  test "B-8 a changed days-per-year setting recalculates every month; nothing is stored", %{
+    a: a,
+    o: o,
+    emp: emp
+  } do
+    assert recalc(a, o, emp, "2026-04-15")["earned"] == "6.00"
+
+    {:ok, tenant} = Identity.get_tenant(a.tenant_id)
+
+    {:ok, _} =
+      Identity.update_tenant_settings(tenant.slug, %{settings: %{"leave.days_per_year" => 28}})
+
+    assert recalc(a, o, emp, "2026-04-15")["earned"] == "7.00"
+
+    lines = recalc(a, o, emp, "2026-04-15", "&accrual=months")["accrual"]
+
+    assert lines == [
+             %{"date" => "2026-02-15", "days" => "2.33"},
+             %{"date" => "2026-03-15", "days" => "2.34"},
+             %{"date" => "2026-04-15", "days" => "2.33"}
+           ]
+
+    refute Map.has_key?(recalc(a, o, emp, "2026-04-15"), "accrual")
+    assert count(a, "hr_leave_movement") == 0
+  end
+
+  test "B-9 the balance is the earned days plus the movements; a leave is subtracted once", %{
+    a: a,
+    o: o,
+    emp: emp
+  } do
+    assert correct(a, o, emp, %{"days" => "5.5", "reason" => "opening balance"}).status == 201
+    assert correct(a, o, emp, %{"days" => "-1.25", "reason" => "days taken back"}).status == 201
+    assert recalc(a, o, emp, "2026-04-15")["recalculated_balance"] == "10.25"
+
+    order = order!(a, o, emp, approved_app!(a, o, emp)["record_id"])
+    assert approve(a, o, order).status == 200
+
+    read = recalc(a, o, emp, "2026-04-15")
+    assert %{"earned" => "6.00", "balance" => "-1.75", "recalculated_balance" => "4.25"} = read
+
+    # the draft of a later application is warned against the same balance
+    later =
+      apply!(a, o, emp, %{
+        "application_date" => "2026-04-15",
+        "date_from" => "2026-06-01",
+        "date_to" => "2026-06-10"
+      })
+
+    assert later["balance"] == read["recalculated_balance"]
+    assert [%{"code" => "balance_exceeded", "excess" => "5.75"}] = later["warnings"]
+  end
+
+  test "B-10 an as_of that is not a date is a 422; for another tenant it is still the 404", %{
+    a: a,
+    b: b,
+    o: o,
+    ob: ob,
+    emp: emp
+  } do
+    path = "/employees/#{emp}/leave-balance"
+
+    for query <- [
+          "as_of=tomorrow",
+          "as_of=2026-02-30",
+          "as_of=9999-12-31",
+          "as_of=",
+          "as_of[x]=1",
+          "accrual=years"
+        ] do
+      refused(hr_call(a, :get, "#{path}?#{query}", o), "field_invalid")
+    end
+
+    assert hr_call(b, :get, "#{path}?as_of=tomorrow", ob).status == 404
   end
 end
