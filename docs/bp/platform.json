@@ -4829,7 +4829,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2263"
+          "lib/letflow/api/authorization.ex:2269"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
@@ -4899,7 +4899,7 @@
         ],
         "route": [
           "GET /api/v1/modules/hr/timesheets/:year/:month",
-      "GET /api/v1/modules/hr/timesheets/:year/:month/history"
+          "GET /api/v1/modules/hr/timesheets/:year/:month/history"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:163",
@@ -4918,7 +4918,7 @@
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/corrections",
-      "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
+          "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:163"
@@ -4936,7 +4936,7 @@
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/close",
-      "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
+          "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:163",

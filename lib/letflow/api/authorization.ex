@@ -1690,6 +1690,12 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/leave-applications/:id/approve"), do: :HrAccess
   def endpoint_policy_key("DELETE", "/modules/hr/leave-applications/:id"), do: :HrAccess
 
+  # T-4441 (HR H3 B10): the two registers of the hiring are the HR officer's, like the card. The
+  # module manifest cannot carry this key: a `route_policies` entry may only name a permission of
+  # the module's own, and `:HrAccess` is a core permission.
+  def endpoint_policy_key("GET", "/modules/hr/registers/contracts"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/registers/assignments"), do: :HrAccess
+
   # T-4458 (HR H5-3): the leave balance register of a card and its correction are the HR
   # officer's, like the card.
   def endpoint_policy_key("GET", "/modules/hr/employees/:id/leave-balance"), do: :HrAccess

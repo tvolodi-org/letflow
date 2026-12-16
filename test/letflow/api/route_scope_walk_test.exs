@@ -403,6 +403,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"PATCH", "/leave-applications/:id", :tenant_wide},
                  {"POST", "/leave-applications/:id/approve", :tenant_wide},
                  {"DELETE", "/leave-applications/:id", :tenant_wide},
+                 # T-4441 (H3 B10): the two reads of the registers of the hiring, both declared tenant-wide.
+                 {"GET", "/registers/contracts", :tenant_wide},
+                 {"GET", "/registers/assignments", :tenant_wide},
                  # T-4458 (H5-3): the leave balance register of a card and its correction
                  {"GET", "/employees/:id/leave-balance", :tenant_wide},
                  {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},

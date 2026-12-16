@@ -101,6 +101,14 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /leave-applications/:id/approve` | 200 the approved application with its count |
   | `DELETE /leave-applications/:id` | 204 the draft is deleted; 422 `application_not_draft` |
 
+  T-4441 (H3 B10) adds the two registers of the hiring, all `:HrAccess`; they are read-only
+  reports (the rows are written by the approve event of their document, never by hand):
+
+  | Route | Ok |
+  |---|---|
+  | `GET /registers/contracts` (query `from`, `to` — the period of the contract date) | 200 `{"items": [...], "truncated": bool}`; 422 `field_invalid` |
+  | `GET /registers/assignments` (query `from`, `to` — the period the assignment overlaps) | 200 `{"items": [...], "truncated": bool}`; 422 `field_invalid` |
+
   T-4458 (H5-3) adds the leave balance register of a card (`Letflow.Modules.Hr.LeaveMovements`),
   all `:HrAccess`:
 
@@ -134,6 +142,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.RouterKit
   alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Orders
+  alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.Hr.SignatureOrders
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.Signers
@@ -568,6 +577,28 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4441 (H3 B10): the two registers of the hiring (the contract register and the assignment
+  # register). Both are read-only reports; the filter is a period (`from`, `to`).
+  authz_get "/registers/contracts", :HrAccess, scope: :tenant_wide do
+    case Registers.contracts(prefix(conn), conn.query_params) do
+      {:ok, %{items: items, truncated: truncated}} ->
+        Response.ok(conn, %{"items" => items, "truncated" => truncated})
+
+      {:error, reason} ->
+        register_error(conn, reason)
+    end
+  end
+
+  authz_get "/registers/assignments", :HrAccess, scope: :tenant_wide do
+    case Registers.assignments(prefix(conn), conn.query_params) do
+      {:ok, %{items: items, truncated: truncated}} ->
+        Response.ok(conn, %{"items" => items, "truncated" => truncated})
+
+      {:error, reason} ->
+        register_error(conn, reason)
+    end
+  end
+
   authz_unmatched(:ordinary)
 
   defp finish_step(conn, fun) do
@@ -693,6 +724,10 @@ defmodule Letflow.Modules.Hr.Router do
     do: Response.unprocessable(conn, "field_not_allowed")
 
   defp order_error(conn, _server_fault), do: Response.internal_error(conn)
+
+  # T-4441 (H3 B10): the registers answer a bad filter with the plain 422 of the module.
+  defp register_error(conn, {:field_invalid, _key}),
+    do: Response.unprocessable(conn, "field_invalid")
 
   # -- the print of an order (T-4428, H2 B5) -----------------------------------------------------
 

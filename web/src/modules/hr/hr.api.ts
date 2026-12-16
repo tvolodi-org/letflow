@@ -111,6 +111,44 @@ export interface HrHiringList {
   truncated: boolean
 }
 
+/** One row of the contract register (BP-HR-34): the number of the contract, the date, the employee,
+ *  the kind of the contract, the dates of the work and the state. No IIN and no document number:
+ *  the personal data of the card stays on the card. */
+export interface HrContractRegisterRow {
+  record_id: string
+  number: string
+  contract_date: string
+  employee: string
+  kind: string
+  start_date: string
+  end_date: string | null
+  state: string
+}
+
+/** One row of the assignment register (BP-HR-34): the employee, the unit, the position, the dates of
+ *  the assignment (`to_date` empty while the employee works) and the orders that opened and closed
+ *  it. */
+export interface HrAssignmentRegisterRow {
+  record_id: string
+  employee: string
+  unit: string
+  position: string
+  from_date: string
+  to_date: string | null
+}
+
+/** The rows of a register, newest first; `truncated` says when more exist than the server read. */
+export interface HrRegisterList<TRow> {
+  items: TRow[]
+  truncated: boolean
+}
+
+/** The period of a register: `from` and `to` are ISO dates, empty for no bound. */
+export interface HrRegisterFilters {
+  from?: string
+  to?: string
+}
+
 /** The card of a candidate: the names, the gender, the status and the personnel number. The create
  *  answers the `warnings` of the same names (A-31): the screen shows them, they are not a refusal. */
 export interface HrCandidate {
@@ -181,4 +219,24 @@ export const hrApi = {
     client.put<HrCard>(`${BASE}/employees/${seg(id)}/deductions`, attrs),
   /** The "probation passed" mark of the card: the date and who (the server writes both). */
   markProbationPassed: (id: string) => client.post<HrCard>(`${BASE}/employees/${seg(id)}/probation-passed`, {}),
+  /** The contract register (BP-HR-34): the rows of the tenant, the newest contract first. */
+  contractRegister: (filters: HrRegisterFilters) =>
+    client.get<HrRegisterList<HrContractRegisterRow>>(`${BASE}/registers/contracts`, {
+      from: filters.from,
+      to: filters.to,
+    }),
+  /** The assignment register (BP-HR-34): the rows of the tenant, the newest assignment first. */
+  assignmentRegister: (filters: HrRegisterFilters) =>
+    client.get<HrRegisterList<HrAssignmentRegisterRow>>(`${BASE}/registers/assignments`, {
+      from: filters.from,
+      to: filters.to,
+    }),
+  /** The FILLED print of a card document (the hiring application, the labour contract, the
+   *  tax-deduction statement, the personal sheet): the form of the card, the format and the
+   *  language. The state of the card is not touched. */
+  printCardForm: (id: string, form: string, format: PrintFormat, lang: PrintLang) =>
+    client.getBlob(`${BASE}/employees/${encodeURIComponent(id)}/print`, { form, format, lang }),
+  /** The EMPTY print of a card document: the layout with every value blank. */
+  printEmptyCardForm: (form: string, format: PrintFormat, lang: PrintLang) =>
+    client.getBlob(`${BASE}/employees/print-empty`, { form, format, lang }),
 }
