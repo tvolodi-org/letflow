@@ -177,6 +177,13 @@ defmodule Letflow.Modules.Hr.PrintValues do
   def type_name("study_leave", lang), do: word_of("hr_leave.type_study", lang)
   def type_name(_type, _lang), do: ""
 
+  @doc """
+  Whether a filled leave print leaves out the leave-pay clause (`hide_if` of the two layouts):
+  true for the two types that are not annual paid leave. No type (the empty print) keeps it.
+  """
+  @spec no_pay_clause?(term()) :: boolean()
+  def no_pay_clause?(type), do: type in ["unpaid_leave", "study_leave"]
+
   @doc "The counted days of a leave as a plain text; blank when the platform holds no count."
   @spec days_text(term()) :: String.t()
   def days_text(days) when is_integer(days), do: Integer.to_string(days)

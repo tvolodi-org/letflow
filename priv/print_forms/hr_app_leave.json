@@ -81,6 +81,7 @@
     {
       "type": "field",
       "key": "pay_month",
+      "hide_if": "no_pay_clause",
       "label": "hr_app_leave.pay_month"
     },
     {

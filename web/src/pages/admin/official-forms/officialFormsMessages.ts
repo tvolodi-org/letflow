@@ -81,7 +81,7 @@ const UI: Record<string, Triple> = {
   // the FORMS is a machine draft (`priv/print_forms/messages.json`), so the screen shows the same
   // short code in every language and the name of the printed title.
   'officialForms.form.hr_app_leave.code': ['HR-APP-LEAVE', 'HR-APP-LEAVE', 'HR-APP-LEAVE'],
-  'officialForms.form.hr_app_leave.name': ['Application for leave', 'Заявление о предоставлении отпуска', 'Отпуска беруге қатынасты туралы өтініш'],
+  'officialForms.form.hr_app_leave.name': ['Application for leave', 'Заявление о предоставлении отпуска', 'Еңбек демалысын беру туралы өтініш'],
   'officialForms.form.hr_order_leave.code': ['HR-ORDER-LEAVE', 'HR-ORDER-LEAVE', 'HR-ORDER-LEAVE'],
   'officialForms.form.hr_order_leave.name': ['Order on leave', 'Приказ о предоставлении отпуска', 'Отпуска беру туралы бұйрық'],
   // The two hiring forms of T-4438: the labour contract and the personal sheet. Their kk wording

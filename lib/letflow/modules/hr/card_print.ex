@@ -29,9 +29,9 @@ defmodule Letflow.Modules.Hr.CardPrint do
   T-4459 (HR slice H5, build task H5-4) adds the third card document: the LEAVE application
   (`priv/print_forms/hr_app_leave.json`). It carries the company and its director, the employee
   with the position and the unit, the type of the leave, the span, the counted days in figures
-  and in Russian words and the typed pay month. The application printed is the newest one of the
-  card that is not deleted (a card holds one leave application per leave); a card without one
-  prints the empty form.
+  and in Russian words and the typed pay month. The application printed is the newest draft or
+  approved one of the card (by application date, then by creation time); a leave marked not
+  needed is no application, and a card without one prints the empty form.
 
   T-4438 (HR slice H3, build task B7; design `docs/bp/hr/h3-hiring.md` section 6) adds the two
   forms of the card that the hiring order and the application do not carry: the labour contract
@@ -70,6 +70,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       days_words: 1,
       full_name: 1,
       name_of: 3,
+      no_pay_clause?: 1,
       position_of: 2,
       salary_text: 1,
       salary_words: 1,
@@ -166,7 +167,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
 
   # --- the leave application (T-4459, H5-4) -----------------------------------------------------
 
-  # The leave application of the card: the newest one that is not deleted. Its count is not
+  # The leave application of the card: the newest draft or approved one that is not deleted. Its count is not
   # stored on a draft, so the read is the one of the leave slice (`Leave.get/2`), which computes
   # the count of the days and names the holidays it did not count.
   defp leave_application(prefix, card, lang) do
@@ -187,6 +188,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
       "days" => days_text(days),
       "days_words" => days_words(days),
       "pay_month" => text(application["pay_month"]),
+      "no_pay_clause" => no_pay_clause?(application["leave_type"]),
       "applicant" => full_name(card),
       "application_date" => date_words(application["application_date"])
     }
@@ -198,8 +200,13 @@ defmodule Letflow.Modules.Hr.CardPrint do
       from(r in Latest,
         where:
           r.entity_type == ^@leave_application and not r.deleted and
-            fragment("?->>'employee_id' = ?", r.field_values, ^card_id),
-        order_by: [desc: fragment("?->>'application_date'", r.field_values), asc: r.record_id],
+            fragment("?->>'employee_id' = ?", r.field_values, ^card_id) and
+            fragment("?->>'state' in ('draft', 'approved')", r.field_values),
+        order_by: [
+          desc: fragment("?->>'application_date'", r.field_values),
+          desc: r.inserted_at,
+          asc: r.record_id
+        ],
         limit: 1
       )
 

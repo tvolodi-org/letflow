@@ -353,7 +353,9 @@ defmodule Letflow.Modules.Hr.LeavePrintTest do
     # the basis: the application the order is based on
     assert text =~ "Заявление работника от 01.03.2026"
     # the typed pay month and the company and the signer
-    assert text =~ "с зарплаты месяца"
+    assert text =~
+             ~r/Главному бухгалтеру: выплатить отпускные вместе с заработной платой за месяц:\s+с зарплаты месяца/
+
     assert text =~ org.company["name"]
     assert text =~ "Invented Director"
     # the acquaintance word in the gender of the card (A-30)
@@ -482,5 +484,91 @@ defmodule Letflow.Modules.Hr.LeavePrintTest do
 
     assert printed.status == 200, printed.resp_body
     assert docx_text(printed.resp_body) =~ "ПРИКАЗ о предоставлении отпуска"
+  end
+
+  test "L-10: the pay clause prints on an annual leave only, on the order and the application",
+       ctx do
+    %{a: a} = ctx
+    org = org!(a.schema_name)
+    card = card!(a.schema_name, org, "male")
+    order = order!(a, order!(ctx, card, application!(ctx, card)))
+    clause = "выплатить отпускные"
+
+    for type <- ["unpaid_leave", "study_leave"] do
+      other = put_in(order, ["body", "leave_type"], type)
+      {:ok, form, data} = OrderPrint.data(a.schema_name, other)
+      {:ok, docx} = Letflow.Documents.FormPrint.build(form, data, "ru", :docx)
+      assert docx_text(docx) =~ "Testov Aman Qyzmet"
+      refute docx_text(docx) =~ clause, type
+    end
+
+    {:ok, empty} = Letflow.Documents.FormPrint.build("hr_order_leave", %{}, "ru", :docx)
+    assert docx_text(empty) =~ clause
+
+    for {type, date, shown} <- [
+          {"unpaid_leave", "2026-04-01", false},
+          {"study_leave", "2026-05-01", false},
+          {"annual_leave", "2026-06-01", true}
+        ] do
+      leave!(a, card, "draft", date, type)
+      {:ok, form, data} = CardPrint.data("hr_app_leave", a.schema_name, card)
+      {:ok, docx} = Letflow.Documents.FormPrint.build(form, data, "ru", :docx)
+      assert docx_text(docx) =~ "Отпускные денежные средства выплачивать" == shown, type
+    end
+  end
+
+  test "L-11: a newer leave marked not needed does not replace the leave application", ctx do
+    %{a: a} = ctx
+    card = card!(a.schema_name, org!(a.schema_name), "male")
+    application!(ctx, card)
+    not_needed!(a, card)
+
+    {:ok, _form, data} = CardPrint.data("hr_app_leave", a.schema_name, card)
+    assert data["application_date"] == "01 марта 2026 года"
+    assert data["leave_type"] == "Ежегодный оплачиваемый отпуск"
+    assert data["days"] == "7"
+  end
+
+  test "L-12: a card with only a leave marked not needed prints the empty application", ctx do
+    %{a: a} = ctx
+    card = card!(a.schema_name, org!(a.schema_name), "male")
+    not_needed!(a, card)
+
+    {:ok, _form, data} = CardPrint.data("hr_app_leave", a.schema_name, card)
+    assert data["application_date"] == ""
+    assert data["leave_type"] == ""
+  end
+
+  test "L-13: of two applications of the same date the one created last is printed", ctx do
+    %{a: a} = ctx
+    card = card!(a.schema_name, org!(a.schema_name), "male")
+    types = ~w(unpaid_leave study_leave annual_leave unpaid_leave study_leave)
+
+    for type <- types do
+      id = leave!(a, card, "draft", "2026-03-01", type)
+      {:ok, _form, data} = CardPrint.data("hr_app_leave", a.schema_name, card)
+      assert data["leave_type"] == Letflow.Modules.Hr.PrintValues.type_name(type, "ru"), id
+    end
+  end
+
+  # An application stored directly: the read of the print is under test, not the leave rules.
+  defp leave!(t, card, state, date, type) do
+    put!(t.schema_name, "hr_leave_application", %{
+      "employee_id" => card,
+      "application_date" => date,
+      "leave_type" => type,
+      "date_from" => @date_from,
+      "date_to" => @date_to,
+      "state" => state
+    })
+  end
+
+  defp not_needed!(t, card) do
+    put!(t.schema_name, "hr_leave_application", %{
+      "employee_id" => card,
+      "application_date" => "2026-06-01",
+      "not_needed_reason" => "invented reason",
+      "state" => "not_needed"
+    })
   end
 end

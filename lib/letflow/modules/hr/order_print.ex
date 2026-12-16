@@ -51,6 +51,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       days_text: 1,
       full_name: 1,
       name_of: 3,
+      no_pay_clause?: 1,
       position_of: 2,
       salary_text: 1,
       salary_words: 1,
@@ -305,6 +306,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
       "date_to" => date_words(body["date_to"]),
       "days" => days_text(body["counted_days"]),
       "pay_month" => text(body["pay_month"]),
+      "no_pay_clause" => no_pay_clause?(body["leave_type"]),
       "acquaintance" => leave_acquaintance(card, lang)
     }
   end
