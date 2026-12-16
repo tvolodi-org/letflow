@@ -99,6 +99,7 @@ import {
   wbKk,
 } from '@/modules/stock/workbook/workbookMessages'
 import { lowEn, lowRu, lowKk } from '@/modules/stock/lowStock/lowStockMessages'
+import { conclEn, conclRu, conclKk } from '@/modules/stock/conclusions/conclusionMessages'
 import { linesMessages } from '@/components/ui/lines/linesMessages'
 import {
   documentsEn as assetsDocEn,
@@ -580,6 +581,9 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('stock.qc', fromSplit(qcEn, qcRu, qcKk))
   })
 
+  it('conclusionMessages (sub-catalog): all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('stock.concl', fromSplit(conclEn, conclRu, conclKk))
+  })
   it('lowStockMessages (sub-catalog): all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('stock.low', fromSplit(lowEn, lowRu, lowKk))
   })
@@ -715,6 +719,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['stock.qc', fromSplit(qcEn, qcRu, qcKk)],
       ['stock.wb', fromSplit(wbEn, wbRu, wbKk)],
       ['stock.low', fromSplit(lowEn, lowRu, lowKk)],
+      ['stock.concl', fromSplit(conclEn, conclRu, conclKk)],
       ['formMessages', formMessages],
       ['layoutMessages', layoutMessages],
       ['nav', navMessages],
