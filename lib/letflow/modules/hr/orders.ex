@@ -18,7 +18,8 @@ defmodule Letflow.Modules.Hr.Orders do
   cancelling order is numbered in the same series just before; design 5.3).
 
   Refusals write nothing: `:unknown_order_kind`, `:employees_invalid`, `{:field_invalid, key}`,
-  `{:field_not_allowed, key}`, `:order_not_draft`, `:order_not_approved`, `:order_not_printed`,
+  `{:field_not_allowed, key}`, the refusals of the time kinds
+  (`Letflow.Modules.Hr.TimeOrders`; a blank overtime `basis` is `:consent_required`), `:order_not_draft`, `:order_not_approved`, `:order_not_printed`,
   `:not_found` (an unknown, deleted, foreign
   or other-type id: INV-5). Byte bounds come first (`basis`, `title`, `legal_basis`, `place` at
   most 500 bytes).
@@ -34,6 +35,7 @@ defmodule Letflow.Modules.Hr.Orders do
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.Hr.TimeOrders
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
   alias Letflow.Repo
@@ -514,14 +516,23 @@ defmodule Letflow.Modules.Hr.Orders do
   end
 
   defp validate(prefix, fv) do
-    with :ok <- check_basis(Map.get(fv, "basis")),
+    with :ok <- check_basis(Map.get(fv, "kind"), Map.get(fv, "basis")),
          :ok <- check_optional_texts(fv),
          :ok <- check_date(Map.get(fv, "order_date")),
          {:ok, ids} <- check_employees(prefix, fv),
-         :ok <- check_body(Map.get(fv, "kind"), Map.get(fv, "body"), ids) do
+         :ok <- check_kind_body(prefix, Map.get(fv, "kind"), Map.get(fv, "body"), ids) do
       :ok
     end
   end
+
+  # The basis of an overtime order is the employee's consent (entities.md 1.5).
+  defp check_basis("overtime", v) do
+    if is_nil(v) or (is_binary(v) and byte_size(v) <= @text_max and String.trim(v) == ""),
+      do: {:error, :consent_required},
+      else: check_basis(v)
+  end
+
+  defp check_basis(_kind, v), do: check_basis(v)
 
   defp check_basis(v) when is_binary(v) do
     if byte_size(v) <= @text_max and String.trim(v) != "",
@@ -576,6 +587,12 @@ defmodule Letflow.Modules.Hr.Orders do
   end
 
   defp card_ok?(_prefix, _kind, _id), do: false
+
+  defp check_kind_body(prefix, kind, body, ids) do
+    if TimeOrders.handles?(kind),
+      do: TimeOrders.check(prefix, kind, body),
+      else: check_body(kind, body, ids)
+  end
 
   # Kind `bonus`: `reason` text and `lines` of an employee of the order and an amount > 0 with at
   # most two decimals (a digit-bounded text, so the decimal parser never sees a huge number).

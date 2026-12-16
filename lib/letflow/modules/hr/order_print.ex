@@ -3,7 +3,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   T-4428 (HR slice H2, build task B5; design `docs/bp/hr/h2-order-engine.md` 4.2, 4.3, 5.1 and
   6): the printed form of an order -- the filled one and the empty one.
 
-  A form is DATA: `priv/print_forms/hr_order_bonus.json` and `hr_order_cancel.json` are the two KZ
+  A form is DATA: `priv/print_forms/hr_order_*.json` are the KZ
   default layouts of the kinds of the registry (`Letflow.Modules.Hr.OrderKinds.print_form/1`), the
   wording is `priv/print_forms/messages.json`. The platform renders them
   (`Letflow.Documents.FormPrint.build/5`); the `.docx` of a tenant that has an own active copy of
@@ -47,6 +47,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Signers
+  alias Letflow.Modules.Hr.TimeOrders
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
   alias Letflow.Words
@@ -87,7 +88,9 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   The data carries the values the layout names: the company name and BIN, the printed number, the
   order date, the basis, the reason (the bonus reason or the reason of the cancellation), the short
   names of the employees, the number and the date of the cancelled order (a cancelling order), the
-  lines of the bonus order (the employee and the amount) and the signer (the name and the title).
+  lines of the bonus order (the employee and the amount), the body fields of the three time kinds
+  (T-4591: dates and hours, the overtime date, hours and multiplier, the trip with its count of
+  calendar days) and the signer (the name and the title).
   The hiring order adds its own values (the place, the employee, the position, the unit, the start
   date, the salary, the probation and the acquaintance word).
 
@@ -121,7 +124,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
            "signer" => text(signer_data["name"]),
            "signer_position" => text(signer_data["title"])
          },
-         hiring_data
+         Map.merge(hiring_data, time_data(order))
        )}
     end
   end
@@ -387,6 +390,47 @@ defmodule Letflow.Modules.Hr.OrderPrint do
     do: Orders.short_names(prefix, [Map.get(line, "employee_id")])
 
   defp employee_name(_prefix, _line), do: ""
+
+  # The body values of the three time kinds (T-4591). A tick prints "+" in every language.
+  defp time_data(%{"kind" => "weekend_work", "body" => %{} = body}) do
+    dates =
+      body["dates"]
+      |> List.wrap()
+      |> Enum.with_index(1)
+      |> Enum.map(fn {d, no} ->
+        %{"no" => Integer.to_string(no), "date" => date(d["date"]), "hours" => text(d["hours"])}
+      end)
+
+    %{
+      "dates" => dates,
+      "consent" => if(body["consent"] == true, do: "+", else: ""),
+      "pay_note" => text(body["pay_note"])
+    }
+  end
+
+  defp time_data(%{"kind" => "overtime", "body" => %{} = body}) do
+    %{
+      "work_date" => date(body["date"]),
+      "work_hours" => text(body["hours"]),
+      "pay_multiplier" => text(body["pay_multiplier"])
+    }
+  end
+
+  defp time_data(%{"kind" => "business_trip", "body" => %{} = body}) do
+    days = TimeOrders.trip_calendar_days(body)
+
+    %{
+      "destination" => text(body["destination"]),
+      "purpose" => text(body["purpose"]),
+      "trip_from" => date(body["from"]),
+      "trip_to" => date(body["to"]),
+      "trip_days" => if(days, do: Integer.to_string(days), else: ""),
+      "daily_rate" => text(body["daily_rate"]),
+      "expense_lines" => text(body["expense_lines"])
+    }
+  end
+
+  defp time_data(_order), do: %{}
 
   defp reason_of(%{"body" => %{"reason" => reason}}), do: reason
   defp reason_of(_order), do: ""
