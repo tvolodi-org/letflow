@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import AppearanceSettingsPage from '@/pages/admin/AppearanceSettingsPage'
 import { CompanyNameTimezone } from '@/pages/admin/CompanyNameTimezone'
 import { ConclusionWarnings } from '@/pages/admin/ConclusionWarnings'
 import type { UserSession } from '@/types/api'
@@ -23,24 +24,42 @@ const routes: FixtureRoute[] = [
     }),
   },
   {
-    match: (path, method) => path === '/api/v1/identity/users' && method === 'GET',
+    // The preferences of the caller: the "document layout" card of the company settings page
+    // reads the tenant default of the layout from here.
+    match: (path, method) => path === '/api/v1/me/preferences' && method === 'GET',
     reply: () => ({
       status: 200,
       body: {
-        items: [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            username: 'a.sultanova',
-            display_name: 'Aigul Sultanova',
-            email: 'a.sultanova@example.test',
-          },
-          {
-            id: '22222222-2222-4222-8222-222222222222',
-            username: 'd.ivanov',
-            display_name: 'Dmitry Ivanov',
-            email: 'd.ivanov@example.test',
-          },
-        ],
+        preferences: {},
+        effective: {},
+        tenant_defaults: { 'ui.document_layout_default': 'row' },
+      },
+    }),
+  },
+  {
+    match: (path, method) => path === '/api/v1/identity/users' && method === 'GET',
+    // The `empty` state of the harness answers no user at all: the card then shows its
+    // own "nobody to choose" state (T-4605).
+    reply: state => ({
+      status: 200,
+      body: {
+        items:
+          state === 'empty'
+            ? []
+            : [
+                {
+                  id: '11111111-1111-4111-8111-111111111111',
+                  username: 'a.sultanova',
+                  display_name: 'Aigul Sultanova',
+                  email: 'a.sultanova@example.test',
+                },
+                {
+                  id: '22222222-2222-4222-8222-222222222222',
+                  username: 'd.ivanov',
+                  display_name: 'Dmitry Ivanov',
+                  email: 'd.ivanov@example.test',
+                },
+              ],
         next_cursor: null,
         count: 2,
       },
@@ -66,4 +85,7 @@ function withAuth(page: ReactElement): ReactElement {
 export const companySettingsScreens: HarnessScreen[] = [
   { name: 'company-name-timezone', routes, render: () => withAuth(<CompanyNameTimezone />) },
   { name: 'conclusion-warnings', routes, render: () => withAuth(<ConclusionWarnings />) },
+  // The company settings page itself: the card of the "Conclusion warnings" section in the
+  // place the page shows it (the third card of the page).
+  { name: 'appearance-settings', routes, render: () => withAuth(<AppearanceSettingsPage />) },
 ]
