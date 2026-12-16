@@ -151,13 +151,43 @@ describe('the leave application', () => {
     expect(clientMock.patch).toHaveBeenCalledWith(`${BASE}/leave-applications/app-1`, expect.objectContaining({ date_to: '2026-03-12' }))
   })
 
+  it('the end-date helper goes past a first span that holds only public holidays', async () => {
+    await openForm()
+    type('Leave from', '2026-03-21')
+    type('Days of leave', '3')
+    const zero = { details: { detail: 'leave_days_zero' } }
+    clientMock.post.mockRejectedValueOnce(zero).mockRejectedValueOnce(zero).mockResolvedValueOnce(draft(1))
+    clientMock.patch.mockResolvedValueOnce(draft(3))
+    fireEvent.click(screen.getByTestId('hr-leave-propose'))
+    await waitFor(() => expect(screen.getByLabelText('Leave to')).toHaveValue('2026-03-27'))
+    expect(clientMock.post.mock.calls.map((c) => c[1].date_to)).toEqual(['2026-03-23', '2026-03-24', '2026-03-25'])
+    expect(clientMock.patch).toHaveBeenCalledWith(`${BASE}/leave-applications/app-1`, expect.objectContaining({ date_to: '2026-03-27' }))
+    expect(screen.queryByText('This period has no day of leave to count.')).not.toBeInTheDocument()
+  })
+
+  it('a change after the count hides the old count and holds the approval until it is counted again', async () => {
+    await openForm()
+    fillDates()
+    clientMock.post.mockResolvedValueOnce(draft(11))
+    fireEvent.click(screen.getByTestId('hr-leave-save'))
+    await screen.findByTestId('hr-leave-days')
+    type('Leave to', '2026-03-20')
+    expect(screen.queryByTestId('hr-leave-preview')).not.toBeInTheDocument()
+    expect(screen.getByTestId('hr-leave-approve')).toBeDisabled()
+    expect(screen.getByTestId('hr-leave-recount')).toBeInTheDocument()
+    clientMock.patch.mockResolvedValueOnce(draft(16))
+    fireEvent.click(screen.getByTestId('hr-leave-save'))
+    expect(await screen.findByTestId('hr-leave-days')).toHaveTextContent('16')
+    expect(screen.getByTestId('hr-leave-approve')).toBeEnabled()
+    expect(screen.queryByTestId('hr-leave-recount')).not.toBeInTheDocument()
+  })
+
   it('approves the draft and creates the leave order from it', async () => {
     await openForm()
     fillDates()
     clientMock.post.mockResolvedValueOnce(draft(11))
     fireEvent.click(screen.getByTestId('hr-leave-save'))
     await screen.findByTestId('hr-leave-approve')
-    clientMock.patch.mockResolvedValueOnce(draft(11))
     clientMock.post.mockResolvedValueOnce({ record_id: 'app-1', state: 'approved', counted_days: 11 })
     fireEvent.click(screen.getByTestId('hr-leave-approve'))
     expect(await screen.findByTestId('hr-leave-approved')).toHaveTextContent('Days counted: 11')
@@ -222,6 +252,17 @@ describe('the leave order', () => {
         }),
       ),
     )
+  })
+
+  it('a cleared pay month is sent as null, so the server does not take it from the application again', async () => {
+    clientMock.get.mockResolvedValue(order('draft', { pay_month: 'February' }))
+    clientMock.patch.mockResolvedValue(order('draft', {}))
+    wrap(<HrOrderPage orderId="order-9" />)
+    await waitFor(() => expect(screen.getByLabelText('Pay with the salary of month')).toHaveValue('February'))
+    type('Pay with the salary of month', '')
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalled())
+    expect(clientMock.patch.mock.calls[0]?.[1].body.pay_month).toBeNull()
   })
 
   it('a refused approval names the year without a calendar (R5)', async () => {

@@ -72,6 +72,14 @@
       ]
     },
     {
+      "id": "U4b",
+      "actor": "hr_officer",
+      "says": "Read the register again: only a run that recorded its correction takes it back in the cleanup.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
+      "expect": { "status": 200 },
+      "save": { "correction_recorded": "$.balance" }
+    },
+    {
       "id": "U5",
       "actor": "hr_officer",
       "says": "Write the leave application: the server counts the days of the draft and the screen shows them with the balance.",
@@ -98,6 +106,7 @@
     {
       "id": "c1",
       "actor": "hr_officer",
+      "requires": ["correction_recorded"],
       "says": "The register only grows: the correction of the run is taken back with an opposite correction.",
       "do": {
         "api": "POST",

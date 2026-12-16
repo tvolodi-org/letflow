@@ -367,10 +367,21 @@ describe('the print of the orders', () => {
     expect(saveBlobMock).not.toHaveBeenCalled()
   })
 
+  it('prints an approved leave order', async () => {
+    const leave = { ...ORDER, kind: 'leave' }
+    fakeServer([leave], leave)
+    clientMock.postFile.mockResolvedValue(PDF)
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByText('HR-2026-03-К', { selector: '[data-testid="hr-order-number"]' })
+    expect(screen.getByTestId('hr-order-print')).toBeEnabled()
+    fireEvent.click(screen.getByTestId('hr-order-print'))
+    fireEvent.click(screen.getByTestId('hr-order-print-pdf-ru'))
+    await waitFor(() => expect(clientMock.postFile).toHaveBeenCalledWith(`${LIST}/o-1/print?format=pdf&lang=ru`, {}))
+  })
+
   it.each([
-    // `leave` is a kind the server knows (the trunk of 15 Dec 2026) and it has no print form: the
-    // button is disabled with the reason, never an error. `other` is a kind the server does not
-    // know at all: the same answer.
+    // A kind without a print form: the button is disabled with the reason, never an error (`leave`
+    // has a form and is tested above). `other` is a kind the server does not know: the same answer.
     ['a kind without a print form', { ...ORDER, kind: 'kind_without_form' }, 'No print form for this kind.'],
     ['an unknown kind', { ...ORDER, kind: 'other' }, 'No print form for this kind.'],
     ['a draft', DRAFT, 'The order can be printed after it is approved.'],

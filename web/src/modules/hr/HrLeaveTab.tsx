@@ -53,6 +53,9 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
   const [reason, setReason] = useState('')
   const [wantedDays, setWantedDays] = useState('')
   const [application, setApplication] = useState<LeaveApplication | null>(null)
+  /** What the last count was made of: an edit after it makes the count and its warnings stale. */
+  const [counted, setCounted] = useState('')
+  const draftKey = (date: string, next: LeaveValues) => JSON.stringify([date, leaveAttrs(next)])
 
   /** Saves the draft (the first save creates it): the answer carries the server's count and warnings. */
   async function saveDraft(next: LeaveValues, current: LeaveApplication | null): Promise<LeaveApplication> {
@@ -61,6 +64,7 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
       ? await hrLeaveApi.updateApplication(current.record_id, { pay_month: null, ...attrs })
       : await hrLeaveApi.createApplication({ employee_id: cardId, ...attrs })
     setApplication(saved)
+    setCounted(draftKey(applicationDate, next))
     return saved
   }
 
@@ -71,17 +75,24 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
       } else if (what === 'propose') {
         // "End date for N days": the server counts; the end moves on by the days it did not count.
         const wanted = Number(wantedDays)
+        // A span of public holidays only is refused as a draft (R3): the end moves on by one day.
         let end = addDays(values.date_from, wanted - 1)
-        let saved = await saveDraft({ ...values, date_to: end }, application)
-        for (let i = 0; i < 10 && saved.count && saved.count.days < wanted; i++) {
+        let saved = application
+        for (let i = 0; ; i++) {
+          try {
+            saved = await saveDraft({ ...values, date_to: end }, saved)
+          } catch (err) {
+            if (i >= 30 || leaveRefusalId(err) !== 'hr.leave.refusal.leave_days_zero') throw err
+            end = addDays(end, 1)
+            continue
+          }
+          setValues({ ...values, date_to: end })
+          if (i >= 30 || !saved.count || saved.count.days >= wanted) break
           end = addDays(end, wanted - saved.count.days)
-          saved = await saveDraft({ ...values, date_to: end }, saved)
         }
-        setValues({ ...values, date_to: end })
       } else if (what === 'approve' && application) {
-        // What the officer typed after the last count is saved first, so the approval never drops it.
-        const saved = await saveDraft(values, application)
-        setApplication(await hrLeaveApi.approveApplication(saved.record_id))
+        // The button is held while the draft differs from the counted one: nothing to save here.
+        setApplication(await hrLeaveApi.approveApplication(application.record_id))
       } else if (what === 'notNeeded') {
         setApplication(
           await hrLeaveApi.createApplication({
@@ -116,6 +127,7 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
   const busy = action.isPending
   const datesReady = values.date_from !== '' && values.date_to !== ''
   const wanted = Number(wantedDays)
+  const stale = state === 'draft' && draftKey(applicationDate, values) !== counted
 
   return (
     <section className="lf-card" aria-labelledby="hr-leave-application-title">
@@ -161,7 +173,12 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
             </div>
           </>
         )}
-        {application && state === 'draft' && <LeavePreviewLines preview={application} />}
+        {application && state === 'draft' && !stale && <LeavePreviewLines preview={application} />}
+        {stale && (
+          <p className="lf-hint" id="hr-leave-recount" data-testid="hr-leave-recount">
+            {t('hr.leave.application.recount')}
+          </p>
+        )}
         {state === 'approved' && (
           <p data-testid="hr-leave-approved">{t('hr.leave.application.approved', { days: application?.counted_days ?? 0 })}</p>
         )}
@@ -206,7 +223,7 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
               </Button>
               {application && (
                 <>
-                  <Button variant="primary" loading={busy} onClick={() => action.mutate('approve')} data-testid="hr-leave-approve">
+                  <Button variant="primary" loading={busy} disabled={stale} onClick={() => action.mutate('approve')} data-testid="hr-leave-approve">
                     {t('hr.leave.application.approve')}
                   </Button>
                   <Button variant="ghost" disabled={busy} onClick={() => action.mutate('delete')} data-testid="hr-leave-delete">

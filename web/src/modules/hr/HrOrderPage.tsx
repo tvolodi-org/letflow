@@ -202,7 +202,12 @@ export default function HrOrderPage({
     : isTimeKind
       ? bodyOfKind(orderKind, timeBody)
       : isLeave
-        ? { application_id: loaded?.body?.application_id, ...leaveAttrs(leave) }
+        ? // An empty pay month is sent as null: a missing key is filled from the application again.
+          {
+            application_id: loaded?.body?.application_id,
+            ...(leave.leave_type === 'annual_leave' ? { pay_month: null } : {}),
+            ...leaveAttrs(leave),
+          }
         : { reason, lines: lines.filter((l) => l.employee_id !== '') }
   const attrs = {
     order_date: orderDate,

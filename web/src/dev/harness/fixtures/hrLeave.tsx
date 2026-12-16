@@ -99,7 +99,7 @@ function Play({ steps }: { steps: Step[] }): null {
         el.dispatchEvent(new Event('input', { bubbles: true }))
       }
       i += 1
-    }, 40)
+    }, 10)
     return () => window.clearInterval(timer)
   }, [steps])
   return null
@@ -141,6 +141,11 @@ export const hrLeaveScreens: HarnessScreen[] = [
   tab('hr-leave-error', cardRoutes('working', { detail: 'the balance cannot be read' }, 500)),
   tab('hr-leave-not-working', cardRoutes('candidate')),
   tab('hr-leave-application', [...cardRoutes(), at('/leave-applications', 'POST', { record_id: 'app-1', state: 'draft', ...PREVIEW }, 201)], (lang) => STEPS[lang]),
+  tab('hr-leave-recount', [...cardRoutes(), at('/leave-applications', 'POST', { record_id: 'app-1', state: 'draft', ...PREVIEW }, 201)], (lang) => [
+    ...STEPS[lang],
+    { click: 'hr-leave-days' },
+    { type: [2, day(lang, '2026-03-20')] },
+  ]),
   tab(
     'hr-leave-correction',
     [...cardRoutes(), at('/employees/card-1/leave-balance/corrections', 'POST', { detail: 'reason_required' }, 422)],
