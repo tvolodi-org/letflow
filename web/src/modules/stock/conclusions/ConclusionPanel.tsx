@@ -12,6 +12,7 @@ import { DataTable } from '@/components/ui/DataTable'
 import { DateField } from '@/components/ui/DateField'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
+import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/hooks/useToast'
 import { SearchSelect } from '../documents/SearchSelect'
@@ -127,21 +128,31 @@ export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initia
     <form className="lf-form" data-testid="conclusion-form" onSubmit={(e) => { e.preventDefault(); write.mutate('save') }}>
       {refused?.field === '' && <Banner tone="danger">{t(`err.${refused.message}`)}</Banner>}
       {!registered && (
-        <>
-          {text('number', 'col.number')}
-          {date('conclusion_date', 'col.date')}
-          <Select label={t('field.kind')} width="m" error={error('kind')} value={values.kind} onChange={(kind) => set({ kind })} placeholder={t('choose')} options={['import', 'export'].map((value) => ({ value, label: t(`kind.${value}`) }))} />
-          {text('tnved_code', 'col.tnved', true, t('tnvedHint'))}
-          {date('valid_from', 'col.from')}
-          {date('valid_to', 'col.to')}
-        </>
+        <FormSection>
+          <FormRow>
+            {text('number', 'col.number')}
+            {date('conclusion_date', 'col.date')}
+          </FormRow>
+          <FormRow>
+            <Select label={t('field.kind')} width="m" error={error('kind')} value={values.kind} onChange={(kind) => set({ kind })} placeholder={t('choose')} options={['import', 'export'].map((value) => ({ value, label: t(`kind.${value}`) }))} />
+            {text('tnved_code', 'col.tnved', true, t('tnvedHint'))}
+          </FormRow>
+          <FormRow>
+            {date('valid_from', 'col.from')}
+            {date('valid_to', 'col.to')}
+          </FormRow>
+        </FormSection>
       )}
-      {text('issued_by', 'field.issuedBy')}
-      <Field label={t('field.note')} error={error('note')} optional>
-        <textarea name="note" rows={3} value={values.note} onChange={(e) => set({ note: e.target.value })} />
-      </Field>
+      <FormSection>
+        <FormRow>{text('issued_by', 'field.issuedBy')}</FormRow>
+        <FormRow>
+          <Field label={t('field.note')} error={error('note')} optional>
+            <textarea name="note" rows={3} value={values.note} onChange={(e) => set({ note: e.target.value })} />
+          </Field>
+        </FormRow>
+      </FormSection>
       {!registered && (
-        <>
+        <FormSection>
           <SearchSelect label={t('item.add')} error={error('items')} value="" onChange={add} placeholder={t('choose')} options={items.filter((o) => !chosen.has(o.value))} />
           <DataTable
             data={values.items}
@@ -157,18 +168,22 @@ export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initia
               },
             ]}
           />
-        </>
+        </FormSection>
       )}
-      <div className="lf-btn-row">
-        <Button variant="primary" type="submit" loading={write.isPending}>{t(registered ? 'action.save' : 'action.saveDraft')}</Button>
-        {conclusion?.state === 'draft' && (
-          <>
-            <Button variant="secondary" disabled={write.isPending} onClick={() => write.mutate('register')}>{t('action.register')}</Button>
-            <Button variant="danger" disabled={write.isPending} onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
-          </>
-        )}
-        {(!conclusion || registered) && <Button variant="secondary" onClick={() => (onDone ? onDone() : onOpen(null))}>{t('action.close')}</Button>}
-      </div>
+      <FormActions
+        saving={write.isPending}
+        primary={<Button variant="primary" type="submit" loading={write.isPending}>{t(registered ? 'action.save' : 'action.saveDraft')}</Button>}
+        secondary={
+          conclusion?.state === 'draft' ? (
+            <>
+              <Button variant="secondary" disabled={write.isPending} onClick={() => write.mutate('register')}>{t('action.register')}</Button>
+              <Button variant="danger" disabled={write.isPending} onClick={() => setDeleting(true)}>{t('action.delete')}</Button>
+            </>
+          ) : (
+            <Button variant="secondary" onClick={() => (onDone ? onDone() : onOpen(null))}>{t('action.close')}</Button>
+          )
+        }
+      />
       <ConfirmDialog
         open={deleting}
         title={t('delete.title')}

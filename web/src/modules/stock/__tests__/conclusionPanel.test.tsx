@@ -80,6 +80,13 @@ describe('new and draft', () => {
     await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(`${URL}/c1`, { ...FIELDS, items: ['i1', 'i9'] }))
   })
 
+  it('the draft actions are the shared FormActions row', async () => {
+    await openAs('draft')
+    for (const name of ['Save draft', 'Register', 'Delete draft']) {
+      expect(screen.getByRole('button', { name }).closest('.lf-form__actions')).not.toBeNull()
+    }
+  })
+
   it('Register saves what is on the form first, then registers', async () => {
     await openAs('draft')
     fireEvent.click(within(screen.getByText(/P-9 Old pump/).closest('tr')!).getByRole('button', { name: 'Remove' }))
