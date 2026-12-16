@@ -18,6 +18,8 @@ export interface NavItem {
   enabled?: () => boolean
   /** Hidden when the user may import no type (REQ-675; per-type permission, T-1522). */
   needsImportTypes?: boolean
+  /** The label in the user's language, when the entry brings its own words (T-4630: server menu records). */
+  localizedLabel?: string
 }
 
 export interface NavGroupDef {
@@ -32,7 +34,7 @@ export interface VisibleNavGroup extends NavGroupDef {
 export function visibleNavGroups(args: {
   groups: NavGroupDef[]
   items: NavItem[]
-  moduleItems: { to: string; label: string; permission: string; platformOnly?: boolean }[]
+  moduleItems: { to: string; label: string; localizedLabel?: string; permission: string; platformOnly?: boolean }[]
   can: (permission: string) => boolean
   isPlatformTenant: boolean
   importTypeCount: number

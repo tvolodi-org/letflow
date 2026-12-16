@@ -454,6 +454,8 @@ export const queryKeys = {
     /** REQ-406 — installed-module list is tenant-scoped because it exposes
      *  per-tenant business data, even though the route lives under /me. */
     modules: (tenantId: string) => ['tenant', tenantId, 'me', 'modules'] as const,
+    /** T-4630 — the side-menu records; under the modules key, so an install or uninstall refetches them too. */
+    menu: (tenantId: string) => ['tenant', tenantId, 'me', 'modules', 'menu'] as const,
     /** T-1391 — the user's preferences and the effective values; tenant-scoped (tenant defaults are tenant data). */
     preferences: (tenantId: string) => ['tenant', tenantId, 'me', 'preferences'] as const,
     /** T-2403 — the tenant's own app_name and timezone (GET /tenant/settings); tenant-scoped. */

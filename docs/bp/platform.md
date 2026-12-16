@@ -2451,7 +2451,7 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
 
 ## BP-PLATFORM-66 -- Show the side menu from a menu register (design)
 
-DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.
+DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its six items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). PLANNED: slices 2 to 5 (hierarchy, search, collapse control on top, the other modules).
 
 **Actors and their permissions.**
 
@@ -2461,8 +2461,8 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 
 1. **any signed-in user**: screen `the side menu of the web shell (exists, built from lists in code)`, call `GET /api/v1/me/access`, `GET /api/v1/me/modules`, `GET /api/v1/definitions/startable`, function `today: visibleNavGroups filters the joined lists by permission in the browser`, `today: Letflow.Modules.Installs.list_installed gives the active modules`
    Result: today: the person sees the items of the installed modules that their permissions allow
-2. **any signed-in user**: screen `the side menu of the web shell, reading the server's answer with today's lists as fallback (planned)`, call `planned GET /api/v1/me/menu`, function `planned: menu records in the module manifest, answered per person`
-   Result: planned: the same menu, built from the records of the installed modules instead of lists in web code
+2. **any signed-in user**: screen `the side menu of the web shell, reading the server's answer with today's lists as fallback`, call `GET /api/v1/me/menu`, function `Letflow.Modules.Menu.for_caller`
+   Result: the same menu; the stock items come from the module's records (slice 1), the other modules' items still from lists in web code
 3. **any signed-in user**: screen `the side menu of the web shell with module groups and sub-groups (planned, requirement R1)`, call `planned GET /api/v1/me/menu`, function `planned: group records in the module manifest, drawn as a tree of up to 3 levels`
    Result: planned: the person opens a group such as HR and finds the screen under its sub-group
 4. **any signed-in user**: screen `the search field in the pinned header of the side menu, outside the scrolling tree (planned, requirement R2)`, call `no request`, function `planned: narrowing of the person's own menu tree in the browser by the label in the person's language`
@@ -2482,7 +2482,7 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry: design only, no build task queued; the five slices are described in docs/bp/platform-side-menu.md section 5)
+- implementation: `planned` (requirement: no REQ entry: slice 1 is T-4630; the five slices are described in docs/bp/platform-side-menu.md section 5)
 - UAT: planned -- no runner scenario yet.
 - security: no
 

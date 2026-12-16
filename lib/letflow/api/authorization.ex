@@ -1790,6 +1790,9 @@ defmodule Letflow.Api.Authorization do
   # /api/v1/me/access). See this module's moduledoc "MyAccessRead" section.
   def endpoint_policy_key("GET", "/me/access"), do: :MyAccessRead
 
+  # T-4630: the caller's own side menu (the installed modules' menu records); same permission.
+  def endpoint_policy_key("GET", "/me/menu"), do: :MyAccessRead
+
   # T-2195: the bare GET /me answers the same as /me/access (it was :Unknown, hence a 403 for every role).
   def endpoint_policy_key("GET", "/me"), do: :MyAccessRead
 

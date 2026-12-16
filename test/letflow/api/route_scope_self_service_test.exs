@@ -44,6 +44,7 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
     "GET /me/memberships MembershipsRead",
     "GET /me/modules MyModulesRead",
     "GET /me/access MyAccessRead",
+    "GET /me/menu MyAccessRead",
     "GET /me/preferences MyAccessRead",
     "PUT /me/preferences MyPreferencesSet",
     "GET /me/notifications MyAccessRead",
@@ -417,6 +418,12 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
                    key: :MyAccessRead,
                    class: :self_service,
                    ruling: "SEC-REQ-449-access"
+                 },
+                 %{
+                   route: "GET /me/menu",
+                   key: :MyAccessRead,
+                   class: :self_service,
+                   ruling: "SEC-T4630-menu-get"
                  },
                  # T-1389: the first non-GET self_service entry (the caller's own preferences)
                  %{

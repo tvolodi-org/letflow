@@ -5510,7 +5510,7 @@
     "id": "BP-PLATFORM-66",
     "area": "platform",
     "title": "Show the side menu from a menu register (design)",
-    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its six items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). PLANNED: slices 2 to 5 (hierarchy, search, collapse control on top, the other modules).",
     "actors": [
       {
         "role": "any signed-in user",
@@ -5519,7 +5519,7 @@
     ],
     "preconditions": [
       "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 6",
-      "none of the five slices of docs/bp/platform-side-menu.md section 5 is queued or on main"
+      "slice 1 of docs/bp/platform-side-menu.md section 5 is built (T-4630); slices 2 to 5 are not on main"
     ],
     "tasks": [
       {
@@ -5537,8 +5537,8 @@
           "GET /api/v1/definitions/startable"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:220",
-          "web/src/components/layout/navVisibility.ts:32",
+          "web/src/components/layout/AppShell.tsx:223",
+          "web/src/components/layout/navVisibility.ts:34",
           "lib/letflow/modules/installs.ex:133"
         ],
         "result": "today: the person sees the items of the installed modules that their permissions allow"
@@ -5546,19 +5546,20 @@
       {
         "actor": "any signed-in user",
         "forms": [
-          "the side menu of the web shell, reading the server's answer with today's lists as fallback (planned)"
+          "the side menu of the web shell, reading the server's answer with today's lists as fallback"
         ],
         "functions": [
-          "planned: menu records in the module manifest, answered per person"
+          "Letflow.Modules.Menu.for_caller"
         ],
         "route": [
-          "planned GET /api/v1/me/menu"
+          "GET /api/v1/me/menu"
         ],
         "code_refs": [
-          "lib/letflow/modules/module.ex:137",
-          "lib/letflow/routers/me.ex:122"
+          "lib/letflow/modules/menu.ex:30",
+          "lib/letflow/routers/me.ex:138",
+          "web/src/hooks/useMenu.ts:25"
         ],
-        "result": "planned: the same menu, built from the records of the installed modules instead of lists in web code"
+        "result": "the same menu; the stock items come from the module's records (slice 1), the other modules' items still from lists in web code"
       },
       {
         "actor": "any signed-in user",
@@ -5572,7 +5573,7 @@
           "planned GET /api/v1/me/menu"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:244",
+          "web/src/components/layout/AppShell.tsx:247",
           "web/src/components/ui/TreeView.tsx:49"
         ],
         "result": "planned: the person opens a group such as HR and finds the screen under its sub-group"
@@ -5589,7 +5590,7 @@
           "no request"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:243",
+          "web/src/components/layout/AppShell.tsx:246",
           "web/src/components/layout/navMessages.ts:262"
         ],
         "result": "planned: typing leaves the matching items with their parents; clearing gives the full menu back"
@@ -5607,9 +5608,9 @@
           "PUT /api/v1/me/preferences"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:271",
+          "web/src/components/layout/AppShell.tsx:277",
           "web/src/components/ui/layout/splitEngine.ts:107",
-          "lib/letflow/routers/me.ex:134"
+          "lib/letflow/routers/me.ex:146"
         ],
         "result": "the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, today without a button of its own (planned: Close menu in the pinned header)"
       }
@@ -5631,6 +5632,6 @@
     "status": "planned",
     "executed_by": "direct",
     "scenario": null,
-    "requirement": "no REQ entry: design only, no build task queued; the five slices are described in docs/bp/platform-side-menu.md section 5"
+    "requirement": "no REQ entry: slice 1 is T-4630; the five slices are described in docs/bp/platform-side-menu.md section 5"
   }
 ]

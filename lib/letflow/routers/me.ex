@@ -14,6 +14,7 @@ defmodule Letflow.Routers.Me do
   | handle_list_memberships | `GET /me/memberships` | `Letflow.Identity.list_memberships_for_subject/1` | `:MembershipsRead` | 200 |
   | handle_list_modules | `GET /me/modules` | `Letflow.Modules.Installs.list_installed/1` | `:MyModulesRead` | 200 |
   | handle_get_access | `GET /me/access` | `Letflow.Api.Authorization` (pure, per request) | `:MyAccessRead` | 200 |
+  | handle_get_menu | `GET /me/menu` | `Letflow.Modules.Menu.for_caller/3` | `:MyAccessRead` | 200 |
   | handle_get_preferences | `GET /me/preferences` | `Letflow.UserPreferences.list/2` | `:MyAccessRead` | 200 |
   | handle_put_preferences | `PUT /me/preferences` | `Letflow.UserPreferences.put/3` | `:MyPreferencesSet` | 200 / 422 |
   | handle_list_notifications | `GET /me/notifications` | `Letflow.UserNotifications.list/3` | `:MyAccessRead` | 200 |
@@ -48,6 +49,12 @@ defmodule Letflow.Routers.Me do
   four keys, `roles`, `permissions`, `platform_tenant` and the caller's own
   `user_id` (the tenant user record the SPA cannot derive from the token);
   no tenant id, no path/query/header value is read.
+
+  ## `GET /me/menu` (T-4630)
+
+  The side-menu records of the modules active in the caller's company, without the items whose
+  permission the caller does not hold (the same permission list `GET /me/access` answers). Prefix
+  from `conn.assigns.scoped_opts`; no path, query or header value is read. Presentation only.
 
   ## `/me/preferences` (T-1389)
 
@@ -102,6 +109,7 @@ defmodule Letflow.Routers.Me do
   alias Letflow.Identity.TenantMembership
   alias Letflow.Identity.User
   alias Letflow.Modules.Installs
+  alias Letflow.Modules.Menu
   alias Letflow.Modules.TenantModule
   alias Letflow.PlatformTenant
   alias Letflow.ProblemReports
@@ -125,6 +133,10 @@ defmodule Letflow.Routers.Me do
 
   authz_get "/access", :MyAccessRead, scope: :self_service do
     handle_get_access(conn)
+  end
+
+  authz_get "/menu", :MyAccessRead, scope: :self_service do
+    handle_get_menu(conn)
   end
 
   authz_get "/preferences", :MyAccessRead, scope: :self_service do
@@ -354,6 +366,17 @@ defmodule Letflow.Routers.Me do
       |> Enum.map(&installed_module_json/1)
 
     Response.ok(conn, %{"installed_modules" => installed_modules})
+  end
+
+  # ── GET /me/menu (T-4630) ────────────────────────────────────────────────
+
+  @spec handle_get_menu(Plug.Conn.t()) :: Plug.Conn.t()
+  defp handle_get_menu(conn) do
+    prefix = Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+    installed = Installs.list_installed(prefix: prefix) |> Enum.map(& &1.module_id)
+    {_roles, permissions} = access_lists(conn)
+
+    Response.ok(conn, Menu.for_caller(installed, permissions))
   end
 
   # ── GET /me/access (REQ-449) ────────────────────────────────────────────

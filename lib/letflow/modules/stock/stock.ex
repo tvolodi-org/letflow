@@ -470,6 +470,55 @@ defmodule Letflow.Modules.Stock do
     version: "0.30.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
+    # T-4630: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "stock.documents",
+        order: 10,
+        route: "/admin/stock/documents",
+        permission: :StockRead,
+        label: %{
+          "en" => "Stock documents",
+          "ru" => "Складские документы",
+          "kk" => "Қойма құжаттары"
+        }
+      },
+      %{
+        key: "stock.balances",
+        order: 20,
+        route: "/admin/stock/balances",
+        permission: :StockRead,
+        label: %{"en" => "Balances", "ru" => "Остатки", "kk" => "Қалдықтар"}
+      },
+      %{
+        key: "stock.movements",
+        order: 30,
+        route: "/admin/stock/movements",
+        permission: :StockRead,
+        label: %{"en" => "Movements", "ru" => "Движения", "kk" => "Қозғалыстар"}
+      },
+      %{
+        key: "stock.counts",
+        order: 40,
+        route: "/admin/stock/counts",
+        permission: :StockRead,
+        label: %{"en" => "Counts", "ru" => "Инвентаризации", "kk" => "Түгендеулер"}
+      },
+      %{
+        key: "stock.low_stock",
+        order: 50,
+        route: "/admin/stock/low-stock",
+        permission: :StockRead,
+        label: %{"en" => "Low stock", "ru" => "Ниже минимума", "kk" => "Минимумнан төмен"}
+      },
+      %{
+        key: "stock.quick_count",
+        order: 60,
+        route: "/admin/stock/quick-count",
+        permission: :StockQuickCount,
+        label: %{"en" => "Quick count", "ru" => "Быстрый пересчёт", "kk" => "Жылдам санақ"}
+      }
+    ],
     depends_on: ["catalog_items", "codes", "locations", "org"],
     pack: "modules/stock/pack.json",
     permissions: [
