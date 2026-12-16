@@ -49,6 +49,8 @@ const NO_GUARD = new Set([
   // The HR permission is a permission of a ROLE, and the access list of the SPA (`GET /me/access`) carries it
   // (the request edge loads the tenant's grant overlay), so the employee routes carry `RequirePermission`
   // like the order routes -- the rule of the per-user officer list is gone.
+  // T-4414 (HR slice H6, row H6-4): the month timesheet is NOT in this list either -- it carries
+  // `RequirePermission` with the same atom (`HrAccess`) for the same reason.
 ])
 
 const entries = [
