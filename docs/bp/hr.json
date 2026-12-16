@@ -152,7 +152,6 @@
           "web/src/modules/hr/hrRoutes.tsx:64",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
-          "lib/letflow/modules/hr/router.ex:185",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "web/src/modules/hr/HrEmployeesPage.tsx:64",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
@@ -915,13 +914,13 @@
         "code_refs": [
           "lib/letflow/modules/hr/registers.ex:57",
           "lib/letflow/modules/hr/registers.ex:88",
-          "lib/letflow/modules/hr/router.ex:571",
-          "lib/letflow/modules/hr/router.ex:581",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders-for-signature/:id",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders-for-signature/:id/print",
           "lib/letflow/api/authorization.ex:1710",
           "web/src/modules/hr/HrRegistersPage.tsx:51",
           "web/src/modules/hr/hr.api.ts:203",
-          "web/src/modules/hr/hrRoutes.tsx:144",
-          "web/src/modules/hr/hrRoutes.tsx:152"
+          "web/src/modules/hr/hrRoutes.tsx::registers/contracts -> HrRegistersPage",
+          "web/src/modules/hr/hrRoutes.tsx::registers/assignments -> HrRegistersPage"
         ],
         "result": "built: the rows of the register of the company, narrowed by a period; no IIN and no document number",
         "inputs": [],
@@ -1214,7 +1213,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/leave_movements.ex:49",
           "lib/letflow/modules/hr/leave_movements.ex:74",
-          "lib/letflow/modules/hr/router.ex:265"
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history"
         ],
         "result": "the stored balance and its movements; a correction movement stored"
       }

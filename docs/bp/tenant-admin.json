@@ -30,9 +30,8 @@
           "web/src/auth/ProtectedRoute.tsx:30",
           "web/src/auth/tenantConfig.ts:83",
           "web/src/auth/tenantConfig.ts:92",
-          "lib/letflow/routers/tenant_config.ex:231",
-          "lib/letflow/routers/tenant_config.ex:273",
-          "lib/letflow/routers/tenant_config.ex:350"
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config",
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config/logo"
         ],
         "result": "PATH 1a, host to company: with no company code known the page asks by host (?host=); a company code in the address (?realm=) or stored in the tab (sessionStorage bpm_realm_slug) wins. A known active company with a realm answers its own sign-in realm, client id, branding and type; an unknown host, the bare host and no parameter answer the same default body (200, never an error); the answer is not cached after a failed read (tenantConfig.ts:96)."
       },
@@ -44,7 +43,7 @@
         "code_refs": [
           "web/src/auth/ProtectedRoute.tsx:38",
           "web/src/auth/tenantConfig.ts:196",
-          "lib/letflow/routers/tenant_config.ex:289"
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config/logo"
         ],
         "result": "PATH 1b, unknown company code: an explicit code that names no company never reaches the identity provider; the page shows the company-not-found screen (web/src/auth/CompanyNotFound.tsx) and forgets the code."
       },
@@ -107,7 +106,7 @@
         "functions": [],
         "route": "GET /api/v1/me/memberships",
         "code_refs": [
-          "lib/letflow/routers/me.ex:117"
+          "lib/letflow/routers/me.ex::GET /api/v1/me"
         ],
         "result": "the person's memberships of this company are listed (this company only)."
       },
@@ -124,7 +123,7 @@
           "apps/mobile/lib/bootstrap/navigation_bootstrap.dart:240",
           "apps/mobile/lib/auth/auth.dart:260",
           "apps/mobile/lib/auth/auth.dart:278",
-          "lib/letflow/routers/mobile_tenant_config.ex:215"
+          "lib/letflow/routers/mobile_tenant_config.ex::GET /api/mobile/tenant-config"
         ],
         "result": "PATH 2, phone app: the app is NOT given a company address. It sends one server (build-time LETFLOW_API_BASE_URL, api_client.dart:395) the COMPANY CODE the person typed (?slug=); a known company answers its realm (company_found true), an unknown code answers the default body with company_found false and the app stops (tenantNotFound). After sign-in through the native OIDC library the app stores a pointer {realm_url, slug} of the last active company (LastActiveTenantPointer, written by writeLastActiveTenant) and the refresh token under that code, and reopens into that company."
       },
@@ -193,7 +192,7 @@
         "functions": [],
         "route": "GET /api/v1/me/access",
         "code_refs": [
-          "lib/letflow/routers/me.ex:125"
+          "lib/letflow/routers/me.ex::GET /api/v1/me/modules"
         ],
         "result": "the effective permissions of the caller are returned; the menu is built from them"
       },
@@ -203,7 +202,7 @@
         "functions": [],
         "route": "GET /api/v1/me/modules",
         "code_refs": [
-          "lib/letflow/routers/me.ex:121"
+          "lib/letflow/routers/me.ex::GET /api/v1/me/memberships"
         ],
         "result": "the installed modules the caller may use are returned"
       },
@@ -215,7 +214,7 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/router.tsx:128"
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the dashboard is shown"
       }
@@ -255,8 +254,9 @@
         "functions": [],
         "route": "GET /api/v1/identity/users",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:219",
-          "web/src/router.tsx:143"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the users of this company only are listed"
       },
@@ -268,8 +268,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/users",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:202",
-          "web/src/router.tsx:143"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a user is created in this company"
       },
@@ -281,8 +282,9 @@
         "functions": [],
         "route": "GET /api/v1/identity/users/:id",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:223",
-          "web/src/router.tsx:145"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users/:id",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "one user is shown with groups and roles"
       },
@@ -294,8 +296,9 @@
         "functions": [],
         "route": "PATCH /api/v1/identity/users/:id",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:227",
-          "web/src/router.tsx:145"
+          "lib/letflow/routers/identity.ex::PATCH /api/v1/identity/users/:id",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the profile is changed; the last interactive tenant-wide administrator may not be demoted when scope enforcement is on"
       }
@@ -340,8 +343,9 @@
         "functions": [],
         "route": "GET /api/v1/identity/users/import-template",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:208",
-          "web/src/router.tsx:144"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users/import-template",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the xlsx template is downloaded"
       },
@@ -353,8 +357,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/users/import",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:212",
-          "web/src/router.tsx:144"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users/import",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the file is checked with dry_run=true, then loaded atomically (all rows or none)"
       }
@@ -398,8 +403,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/users/:id/sign-in",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:235",
-          "web/src/router.tsx:145"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users/:id/sign-in",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a temporary password is shown once; 409 sign_in_creation_off while the flag is off"
       },
@@ -411,8 +417,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/users/:id/reset-password",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:231",
-          "web/src/router.tsx:145"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users/:id/reset-password",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "202 and a 'forgot password' mail; one accepted request per user per window, a repeat answers the same 202 and writes nothing"
       }
@@ -454,8 +461,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/users/:id/status",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:239",
-          "web/src/router.tsx:145"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users/:id/status",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the status of the user changes and an audit entry is written"
       }
@@ -497,8 +505,9 @@
         "functions": [],
         "route": "PUT /api/v1/identity/users/:id/service-principal",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:245",
-          "web/src/router.tsx:145"
+          "lib/letflow/routers/identity.ex::PUT /api/v1/identity/users/:id/service-principal",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the flag is set or cleared"
       }
@@ -540,8 +549,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/groups",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:249",
-          "web/src/router.tsx:146"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/groups",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a group is created"
       },
@@ -553,8 +563,9 @@
         "functions": [],
         "route": "GET /api/v1/identity/groups",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:253",
-          "web/src/router.tsx:146"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/groups",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "groups are listed"
       },
@@ -566,8 +577,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/groups/:id/members",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:261",
-          "web/src/router.tsx:146"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/groups/:id/members",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a user is added to a group"
       },
@@ -579,8 +591,9 @@
         "functions": [],
         "route": "GET /api/v1/identity/groups/:id/members",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:265",
-          "web/src/router.tsx:146"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/groups/:id/members",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "members are listed page by page (cursor)"
       },
@@ -592,8 +605,9 @@
         "functions": [],
         "route": "DELETE /api/v1/identity/groups/:id/members/:user_id",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:269",
-          "web/src/router.tsx:146"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/groups/:id/members/:user_id",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a member is removed (refused if it would leave no tenant-wide admin under enforcement)"
       },
@@ -605,8 +619,9 @@
         "functions": [],
         "route": "DELETE /api/v1/identity/groups/:id",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:257",
-          "web/src/router.tsx:146"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/groups/:id",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a group is deleted"
       }
@@ -648,7 +663,7 @@
         "functions": [],
         "route": "GET /api/v1/identity/roles",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:304"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/roles"
         ],
         "result": "roles and their groups are listed"
       },
@@ -658,7 +673,7 @@
         "functions": [],
         "route": "POST /api/v1/identity/roles",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:308"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/roles"
         ],
         "result": "a role name is bound to a group; a name already bound to another group answers 409 role_already_bound"
       },
@@ -668,7 +683,7 @@
         "functions": [],
         "route": "POST /api/v1/identity/roles/:id/rebind",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:312"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/roles/:id/rebind"
         ],
         "result": "the role moves to another group with a mandatory reason; audit entry role.rebound with old and new group"
       }
@@ -769,7 +784,7 @@
         "functions": [],
         "route": "POST /api/v1/tenant/role-scope-grants",
         "code_refs": [
-          "lib/letflow/routers/tenant_role_scope_grants.ex:32"
+          "lib/letflow/routers/tenant_role_scope_grants.ex::POST /api/v1/tenant/role-scope-grants"
         ],
         "result": "a scope grant is created"
       },
@@ -779,7 +794,7 @@
         "functions": [],
         "route": "GET /api/v1/tenant/role-scope-grants",
         "code_refs": [
-          "lib/letflow/routers/tenant_role_scope_grants.ex:36"
+          "lib/letflow/routers/tenant_role_scope_grants.ex::GET /api/v1/tenant/role-scope-grants"
         ],
         "result": "scope grants are listed"
       },
@@ -789,7 +804,7 @@
         "functions": [],
         "route": "POST /api/v1/tenant/role-scope-grants/make-tenant-wide",
         "code_refs": [
-          "lib/letflow/routers/tenant_role_scope_grants.ex:40"
+          "lib/letflow/routers/tenant_role_scope_grants.ex::POST /api/v1/tenant/role-scope-grants/make-tenant-wide"
         ],
         "result": "a grant is made tenant-wide"
       },
@@ -799,7 +814,7 @@
         "functions": [],
         "route": "DELETE /api/v1/tenant/role-scope-grants/:id",
         "code_refs": [
-          "lib/letflow/routers/tenant_role_scope_grants.ex:44"
+          "lib/letflow/routers/tenant_role_scope_grants.ex::DELETE /api/v1/tenant/role-scope-grants/:id"
         ],
         "result": "a grant is removed (refused for the last interactive tenant-wide administrator under enforcement)"
       },
@@ -809,7 +824,7 @@
         "functions": [],
         "route": "PUT /api/v1/entity-scope-declarations/:entity_type",
         "code_refs": [
-          "lib/letflow/routers/entity_scope_declarations.ex:29"
+          "lib/letflow/routers/entity_scope_declarations.ex::PUT /api/v1/entity-scope-declarations/:entity_type"
         ],
         "result": "an entity type is declared as restricted by scope"
       },
@@ -819,7 +834,7 @@
         "functions": [],
         "route": "GET /api/v1/entity-scope-declarations",
         "code_refs": [
-          "lib/letflow/routers/entity_scope_declarations.ex:44"
+          "lib/letflow/routers/entity_scope_declarations.ex::GET /api/v1/entity-scope-declarations"
         ],
         "result": "the declarations are listed"
       },
@@ -829,7 +844,7 @@
         "functions": [],
         "route": "GET /api/v1/tenant/scope-node-paths/consistency",
         "code_refs": [
-          "lib/letflow/routers/tenant_scope_node_paths.ex:25"
+          "lib/letflow/routers/tenant_scope_node_paths.ex::GET /api/v1/tenant/scope-node-paths/consistency"
         ],
         "result": "the tree's paths are checked for consistency"
       }
@@ -875,7 +890,7 @@
         "functions": [],
         "route": "GET /api/v1/tenant/scope-enforcement",
         "code_refs": [
-          "lib/letflow/routers/tenant_scope_enforcement.ex:50"
+          "lib/letflow/routers/tenant_scope_enforcement.ex::GET /api/v1/tenant/scope-enforcement"
         ],
         "result": "the current mode is read"
       },
@@ -885,7 +900,7 @@
         "functions": [],
         "route": "GET /api/v1/tenant/scope-enforcement/integrity",
         "code_refs": [
-          "lib/letflow/routers/tenant_scope_enforcement.ex:58"
+          "lib/letflow/routers/tenant_scope_enforcement.ex::GET /api/v1/tenant/scope-enforcement/integrity"
         ],
         "result": "the integrity snapshot with the on_gate block is read"
       },
@@ -895,7 +910,7 @@
         "functions": [],
         "route": "GET /api/v1/tenant/scope-enforcement/token-preconditions",
         "code_refs": [
-          "lib/letflow/routers/tenant_scope_enforcement.ex:62"
+          "lib/letflow/routers/tenant_scope_enforcement.ex::GET /api/v1/tenant/scope-enforcement/token-preconditions"
         ],
         "result": "the token preconditions are read"
       },
@@ -905,7 +920,7 @@
         "functions": [],
         "route": "PUT /api/v1/tenant/scope-enforcement",
         "code_refs": [
-          "lib/letflow/routers/tenant_scope_enforcement.ex:54"
+          "lib/letflow/routers/tenant_scope_enforcement.ex::PUT /api/v1/tenant/scope-enforcement"
         ],
         "result": "the mode is changed with a reason where required"
       }
@@ -947,7 +962,7 @@
         "functions": [],
         "route": "GET /api/v1/identity/pending-admin-grants",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:318"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants"
         ],
         "result": "pending administrator grants are listed"
       }
@@ -987,8 +1002,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/tokens",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:278",
-          "web/src/router.tsx:147"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/tokens",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a token is minted; the plaintext appears only in this answer"
       },
@@ -1000,8 +1016,9 @@
         "functions": [],
         "route": "GET /api/v1/identity/tokens",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:282",
-          "web/src/router.tsx:147"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/tokens",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "tokens are listed without plaintext"
       },
@@ -1013,8 +1030,9 @@
         "functions": [],
         "route": "DELETE /api/v1/identity/tokens/:id",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:286",
-          "web/src/router.tsx:147"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/tokens/:id",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a token is revoked"
       }
@@ -1060,8 +1078,9 @@
         "functions": [],
         "route": "GET /api/v1/identity/shared-stock-access",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:292",
-          "web/src/router.tsx:147"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/shared-stock-access",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the shared access exists or not is read"
       },
@@ -1073,8 +1092,9 @@
         "functions": [],
         "route": "POST /api/v1/identity/shared-stock-access",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:296",
-          "web/src/router.tsx:147"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/shared-stock-access",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the value is created and shown once"
       },
@@ -1086,8 +1106,9 @@
         "functions": [],
         "route": "DELETE /api/v1/identity/shared-stock-access",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:300",
-          "web/src/router.tsx:147"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/shared-stock-access",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the value is revoked"
       }
@@ -1128,7 +1149,9 @@
         "route": "GET /api/v1/tenant/settings",
         "code_refs": [
           "lib/letflow/routers/tenant_settings.ex:42",
-          "web/src/router.tsx:149"
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage"
         ],
         "result": "settings are read"
       },
@@ -1140,8 +1163,10 @@
         "functions": [],
         "route": "PATCH /api/v1/tenant/settings",
         "code_refs": [
-          "lib/letflow/routers/tenant_settings.ex:46",
-          "web/src/router.tsx:149"
+          "lib/letflow/routers/tenant_settings.ex::GET /api/v1/tenant/settings",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage"
         ],
         "result": "a partial change is merged into the stored settings; a rejected key is audited without failing the rest"
       }
@@ -1182,8 +1207,10 @@
         "functions": [],
         "route": "PUT /api/v1/tenant/logo",
         "code_refs": [
-          "lib/letflow/routers/tenant_logo.ex:25",
-          "web/src/router.tsx:149"
+          "lib/letflow/routers/tenant_logo.ex::PUT /api/v1/tenant/logo",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage"
         ],
         "result": "a logo is uploaded after type, size and signature checks"
       },
@@ -1195,8 +1222,10 @@
         "functions": [],
         "route": "DELETE /api/v1/tenant/logo",
         "code_refs": [
-          "lib/letflow/routers/tenant_logo.ex:29",
-          "web/src/router.tsx:149"
+          "lib/letflow/routers/tenant_logo.ex::DELETE /api/v1/tenant/logo",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage"
         ],
         "result": "the logo is deleted"
       },
@@ -1206,7 +1235,7 @@
         "functions": [],
         "route": "GET /api/mobile/tenant-config",
         "code_refs": [
-          "lib/letflow/routers/mobile_tenant_config.ex:215"
+          "lib/letflow/routers/mobile_tenant_config.ex::GET /api/mobile/tenant-config"
         ],
         "result": "the mobile app reads the company configuration including the logo"
       }
@@ -1246,7 +1275,7 @@
         "functions": [],
         "route": "GET /api/v1/tenant/config-bundle",
         "code_refs": [
-          "lib/letflow/routers/tenant_config_bundle.ex:28"
+          "lib/letflow/routers/tenant_config_bundle.ex::GET /api/v1/tenant/config-bundle"
         ],
         "result": "the bundle is downloaded; parts the caller may not read are left out"
       },
@@ -1256,7 +1285,7 @@
         "functions": [],
         "route": "POST /api/v1/tenant/config-bundle/import",
         "code_refs": [
-          "lib/letflow/routers/tenant_config_bundle.ex:32"
+          "lib/letflow/routers/tenant_config_bundle.ex::POST /api/v1/tenant/config-bundle/import"
         ],
         "result": "a bundle is imported; module settings need ModulesManage too"
       }
@@ -1297,7 +1326,7 @@
         "functions": [],
         "route": "GET /api/v1/me/modules",
         "code_refs": [
-          "lib/letflow/routers/me.ex:121"
+          "lib/letflow/routers/me.ex::GET /api/v1/me/memberships"
         ],
         "result": "the installed modules (module id and version) are listed for any signed-in user, the administrator and the storekeeper alike"
       },
@@ -1310,7 +1339,14 @@
         "route": "POST /api/v1/tenant/modules",
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex:63",
-          "web/src/router.tsx:159"
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage"
         ],
         "result": "a module is installed"
       },
@@ -1322,8 +1358,15 @@
         "functions": [],
         "route": "POST /api/v1/tenant/solutions",
         "code_refs": [
-          "lib/letflow/routers/tenant_solutions.ex:30",
-          "web/src/router.tsx:159"
+          "lib/letflow/routers/tenant_solutions.ex::POST /api/v1/tenant/solutions",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage"
         ],
         "result": "a solution is installed with one required rationale"
       },
@@ -1335,8 +1378,15 @@
         "functions": [],
         "route": "PUT /api/v1/tenant/modules/:module_id/settings",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:67",
-          "web/src/router.tsx:159"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage"
         ],
         "result": "module settings are saved"
       },
@@ -1351,9 +1401,16 @@
           "POST /api/v1/tenant/modules/:module_id/upgrade"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:79",
-          "lib/letflow/routers/tenant_modules.ex:83",
-          "web/src/router.tsx:159"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/uninstall",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/reactivate",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage"
         ],
         "result": "an upgrade plan is read, then the upgrade applied"
       },
@@ -1365,8 +1422,15 @@
         "functions": [],
         "route": "POST /api/v1/tenant/modules/:module_id/rollback",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:87",
-          "web/src/router.tsx:159"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/upgrade/plan",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage"
         ],
         "result": "an upgrade is rolled back"
       },
@@ -1381,9 +1445,16 @@
           "POST /api/v1/tenant/modules/:module_id/reactivate"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:71",
-          "lib/letflow/routers/tenant_modules.ex:75",
-          "web/src/router.tsx:159"
+          "lib/letflow/routers/tenant_modules.ex::GET /api/v1/tenant/modules/:module_id/settings",
+          "lib/letflow/routers/tenant_modules.ex::PUT /api/v1/tenant/modules/:module_id/settings",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage"
         ],
         "result": "a module is uninstalled and later reactivated"
       },
@@ -1393,7 +1464,7 @@
         "functions": [],
         "route": "POST /api/v1/tenant/modules/:module_id/ensure-seeds",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:91"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/upgrade"
         ],
         "result": "the seeds of an installed module are ensured"
       }
@@ -1449,12 +1520,18 @@
         ],
         "route": "GET /api/v1/approval-rules",
         "code_refs": [
-          "lib/letflow/routers/approval_rules.ex:32",
-          "web/src/router.tsx:155",
-          "lib/letflow/approval_rules.ex:78",
-          "lib/letflow/engine/approval_rule_setting.ex:48",
-          "lib/letflow/engine/approval_rule_setting.ex:68",
-          "lib/letflow/engine/approval_rule_setting.ex:94"
+          "lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage",
+          "lib/letflow/approval_rules.ex::Letflow.ApprovalRules.list",
+          "lib/letflow/engine/approval_rule_setting.ex::Letflow.Engine.ApprovalRuleSetting.read",
+          "lib/letflow/engine/approval_rule_setting.ex::Letflow.Engine.ApprovalRuleSetting.default_off",
+          "lib/letflow/engine/approval_rule_setting.ex::Letflow.Engine.ApprovalRuleSetting.effective"
         ],
         "result": "steps with their current setting, including rows of steps no longer in an active definition, are listed"
       },
@@ -1466,7 +1543,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/engine/approval_rule_setting.ex:128",
+          "lib/letflow/engine/approval_rule_setting.ex::Letflow.Engine.ApprovalRuleSetting.off_steps",
           "lib/letflow/definitions/role_binding.ex:213"
         ],
         "result": "when a definition is saved, the separate-person warning of a role binding is not shown for steps whose switch is OFF (lib/letflow/definitions/role_binding.ex:213, read-only use of the setting)"
@@ -1479,7 +1556,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/approval_rules.ex:69",
+          "lib/letflow/approval_rules.ex::Letflow.ApprovalRules.four_eyes_off?",
           "lib/letflow/modules/stock/documents.ex:310",
           "lib/letflow/modules/stock/old_app_writes.ex:262"
         ],
@@ -1495,9 +1572,15 @@
         ],
         "route": "PUT /api/v1/approval-rules/:definition_name/:node_id",
         "code_refs": [
-          "lib/letflow/routers/approval_rules.ex:38",
-          "web/src/router.tsx:155",
-          "lib/letflow/approval_rules.ex:115"
+          "lib/letflow/routers/approval_rules.ex::PUT /api/v1/approval-rules/:definition_name/:node_id",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage",
+          "lib/letflow/approval_rules.ex::Letflow.ApprovalRules.put"
         ],
         "result": "the switch is written after body, reason and step-existence checks; a PUT equal to the current value writes nothing"
       }
@@ -1548,8 +1631,8 @@
         ],
         "route": "POST /api/v1/tasks/:id/claim",
         "code_refs": [
-          "lib/letflow/engine/separation_of_duties.ex:184",
-          "lib/letflow/routers/tasks.ex:163"
+          "lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check_for_claim",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/:id"
         ],
         "result": "early feedback at claim; fail-open, completion decides"
       },
@@ -1561,8 +1644,8 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/engine/separation_of_duties.ex:82",
-          "lib/letflow/routers/tasks.ex:159"
+          "lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "the authority check inside the completion transaction; a self-approval under an OFF switch is audited task.self_approved"
       },
@@ -1576,10 +1659,10 @@
         ],
         "route": "GET /api/v1/tasks/:id",
         "code_refs": [
-          "lib/letflow/approval_rules.ex:54",
-          "lib/letflow/approval_rules.ex:69",
-          "lib/letflow/engine/approval_rule_setting.ex:159",
-          "lib/letflow/routers/tasks.ex:340"
+          "lib/letflow/approval_rules.ex::Letflow.ApprovalRules.self_approval_allowed?",
+          "lib/letflow/approval_rules.ex::Letflow.ApprovalRules.four_eyes_off?",
+          "lib/letflow/engine/approval_rule_setting.ex::Letflow.Engine.ApprovalRuleSetting.off_for_instance_step",
+          "lib/letflow/routers/tasks.ex::POST /api/v1/tasks/:id/reassign"
         ],
         "result": "the task detail tells the web whether self-approval is allowed (interactive and effective OFF)"
       }
@@ -1622,8 +1705,14 @@
         "functions": [],
         "route": "GET /api/v1/ledger-settings",
         "code_refs": [
-          "lib/letflow/routers/ledger_settings.ex:30",
-          "web/src/router.tsx:156"
+          "lib/letflow/routers/ledger_settings.ex::GET /api/v1/ledger-settings",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage"
         ],
         "result": "the registrations with their setting are listed"
       },
@@ -1635,8 +1724,14 @@
         "functions": [],
         "route": "PUT /api/v1/ledger-settings/:registration",
         "code_refs": [
-          "lib/letflow/routers/ledger_settings.ex:36",
-          "web/src/router.tsx:156"
+          "lib/letflow/routers/ledger_settings.ex::PUT /api/v1/ledger-settings/:registration",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage"
         ],
         "result": "the setting of one registration is changed and audited"
       }
@@ -1683,7 +1778,8 @@
         "route": "GET /api/v1/audit",
         "code_refs": [
           "lib/letflow/routers/audit.ex:155",
-          "web/src/router.tsx:148"
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage"
         ],
         "result": "entries of this company only are listed, newest first, with filters"
       }
@@ -1724,7 +1820,7 @@
         "functions": [],
         "route": "GET /api/v1/me/notifications",
         "code_refs": [
-          "lib/letflow/routers/me.ex:137"
+          "lib/letflow/routers/me.ex::PUT /api/v1/me/preferences"
         ],
         "result": "own notifications are listed"
       },
@@ -1734,7 +1830,7 @@
         "functions": [],
         "route": "POST /api/v1/me/notifications/read",
         "code_refs": [
-          "lib/letflow/routers/me.ex:141"
+          "lib/letflow/routers/me.ex::GET /api/v1/me/notifications"
         ],
         "result": "own notifications are marked read"
       }
@@ -1772,8 +1868,11 @@
         "functions": [],
         "route": "GET /api/v1/me/preferences",
         "code_refs": [
-          "lib/letflow/routers/me.ex:129",
-          "web/src/router.tsx:150"
+          "lib/letflow/routers/me.ex::GET /api/v1/me/access",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage"
         ],
         "result": "preferences are read"
       },
@@ -1785,8 +1884,11 @@
         "functions": [],
         "route": "PUT /api/v1/me/preferences",
         "code_refs": [
-          "lib/letflow/routers/me.ex:133",
-          "web/src/router.tsx:150"
+          "lib/letflow/routers/me.ex::GET /api/v1/me/preferences",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage"
         ],
         "result": "preferences are saved"
       },
@@ -1798,8 +1900,12 @@
         "functions": [],
         "route": "POST /api/v1/me/problem-reports",
         "code_refs": [
-          "lib/letflow/routers/me.ex:145",
-          "web/src/router.tsx:151"
+          "lib/letflow/routers/me.ex::POST /api/v1/me/notifications/read",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage"
         ],
         "result": "a problem report is sent"
       },
@@ -1811,8 +1917,12 @@
         "functions": [],
         "route": "GET /api/v1/me/problem-reports",
         "code_refs": [
-          "lib/letflow/routers/me.ex:149",
-          "web/src/router.tsx:151"
+          "lib/letflow/routers/me.ex::POST /api/v1/me/problem-reports",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage"
         ],
         "result": "own reports are listed"
       }
@@ -1863,7 +1973,7 @@
         "functions": [],
         "route": "PUT /api/v1/notification-templates/:template_key",
         "code_refs": [
-          "lib/letflow/routers/notification_templates.ex:44"
+          "lib/letflow/routers/notification_templates.ex::GET /api/v1/notification-templates"
         ],
         "result": "a template is overridden"
       },
@@ -1873,7 +1983,7 @@
         "functions": [],
         "route": "POST /api/v1/notification-templates/:template_key/preview",
         "code_refs": [
-          "lib/letflow/routers/notification_templates.ex:52"
+          "lib/letflow/routers/notification_templates.ex::GET /api/v1/notification-templates"
         ],
         "result": "a template is previewed"
       },
@@ -1883,7 +1993,7 @@
         "functions": [],
         "route": "DELETE /api/v1/notification-templates/:template_key",
         "code_refs": [
-          "lib/letflow/routers/notification_templates.ex:48"
+          "lib/letflow/routers/notification_templates.ex::GET /api/v1/notification-templates"
         ],
         "result": "the override is removed"
       },
@@ -1893,7 +2003,7 @@
         "functions": [],
         "route": "GET /api/v1/notification-deliveries",
         "code_refs": [
-          "lib/letflow/routers/notification_deliveries.ex:22"
+          "lib/letflow/routers/notification_deliveries.ex::GET /api/v1/notification-deliveries"
         ],
         "result": "deliveries are listed (newest first, at most 100, optional status filter)"
       }
@@ -1942,8 +2052,14 @@
         "functions": [],
         "route": "GET /api/v1/currencies",
         "code_refs": [
-          "lib/letflow/routers/currencies.ex:28",
-          "web/src/router.tsx:153"
+          "lib/letflow/routers/currencies.ex::GET /api/v1/currencies",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage"
         ],
         "result": "currencies are listed"
       },
@@ -1955,8 +2071,14 @@
         "functions": [],
         "route": "PUT /api/v1/currencies/:code",
         "code_refs": [
-          "lib/letflow/routers/currencies.ex:32",
-          "web/src/router.tsx:153"
+          "lib/letflow/routers/currencies.ex::PUT /api/v1/currencies/:code",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage"
         ],
         "result": "a currency is switched on/off or made the tenant currency"
       }
@@ -1998,7 +2120,7 @@
         "functions": [],
         "route": "GET /api/v1/labels",
         "code_refs": [
-          "lib/letflow/routers/labels.ex:29"
+          "lib/letflow/routers/labels.ex::GET /api/v1/labels"
         ],
         "result": "overrides are read for a locale"
       },
@@ -2008,7 +2130,7 @@
         "functions": [],
         "route": "PUT /api/v1/labels/:message_id",
         "code_refs": [
-          "lib/letflow/routers/labels.ex:33"
+          "lib/letflow/routers/labels.ex::PUT /api/v1/labels/:message_id"
         ],
         "result": "a wording is set for a message and a locale"
       },
@@ -2018,7 +2140,7 @@
         "functions": [],
         "route": "DELETE /api/v1/labels/:message_id",
         "code_refs": [
-          "lib/letflow/routers/labels.ex:37"
+          "lib/letflow/routers/labels.ex::DELETE /api/v1/labels/:message_id"
         ],
         "result": "a wording is removed"
       }
@@ -2059,7 +2181,7 @@
         "functions": [],
         "route": "POST /api/v1/number-sequences",
         "code_refs": [
-          "lib/letflow/routers/number_sequences.ex:39"
+          "lib/letflow/routers/number_sequences.ex::POST /api/v1/number-sequences"
         ],
         "result": "a definition is created (201)"
       },
@@ -2069,7 +2191,7 @@
         "functions": [],
         "route": "GET /api/v1/number-sequences",
         "code_refs": [
-          "lib/letflow/routers/number_sequences.ex:49"
+          "lib/letflow/routers/number_sequences.ex::GET /api/v1/number-sequences"
         ],
         "result": "definitions are listed ordered by key, each with its last used number of the current period (counter)"
       },
@@ -2081,7 +2203,7 @@
         ],
         "route": "PUT /api/v1/number-sequences/:key/counter",
         "code_refs": [
-          "lib/letflow/routers/number_sequences.ex:61",
+          "lib/letflow/routers/number_sequences.ex::PUT /api/v1/number-sequences/:key/counter",
           "lib/letflow/number_sequences.ex:654"
         ],
         "result": "BUILT (T-4374, D-262 item 4, API level): the HR permission (HrAccess, not the administrator's) sets the last used number of a series, never below a number already issued, with an audit line (who, series, old, new, reason). NOT BUILT: the stored grant that lets a tenant administrator give HrAccess (comes with the HR module) and the edit screen"
@@ -2127,7 +2249,7 @@
         "functions": [],
         "route": "GET /api/v1/data-export/datasets",
         "code_refs": [
-          "lib/letflow/routers/data_export.ex:12"
+          "lib/letflow/routers/data_export.ex::GET /api/v1/data-export/datasets"
         ],
         "result": "datasets are listed"
       },
@@ -2137,7 +2259,7 @@
         "functions": [],
         "route": "POST /api/v1/data-export",
         "code_refs": [
-          "lib/letflow/routers/data_export.ex:16"
+          "lib/letflow/routers/data_export.ex::POST /api/v1/data-export"
         ],
         "result": "a dataset file is downloaded with no-store caching; x-export-truncated lists truncated datasets"
       }
@@ -2179,8 +2301,21 @@
         "functions": [],
         "route": "GET /api/v1/help/resolved",
         "code_refs": [
-          "lib/letflow/routers/help.ex:111",
-          "web/src/router.tsx:168"
+          "lib/letflow/routers/help.ex::GET /api/v1/help/resolved",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "the resolved help text for a topic is read"
       },
@@ -2192,7 +2327,12 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/router.tsx:152"
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage"
         ],
         "result": "the print-template override page opens"
       },
@@ -2204,7 +2344,13 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/router.tsx:154"
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage"
         ],
         "result": "the official-form template page opens"
       },
@@ -2216,7 +2362,13 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/router.tsx:158"
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage"
         ],
         "result": "the master-data import page opens"
       }
@@ -2273,7 +2425,7 @@
         "functions": [],
         "route": "POST /api/v1/tasks/:id/claim",
         "code_refs": [
-          "lib/letflow/routers/tasks.ex:163"
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/:id"
         ],
         "result": "a task is claimed"
       },
@@ -2283,7 +2435,7 @@
         "functions": [],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/routers/tasks.ex:159"
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "a task is completed"
       }
@@ -2328,8 +2480,8 @@
           "POST /api/v1/identity/users"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:219",
-          "lib/letflow/routers/identity.ex:202"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users",
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users"
         ],
         "result": "UsersManage routes"
       },
@@ -2342,7 +2494,7 @@
           "POST /api/v1/tenant/modules"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_settings.ex:46",
+          "lib/letflow/routers/tenant_settings.ex::GET /api/v1/tenant/settings",
           "lib/letflow/routers/tenant_modules.ex:63"
         ],
         "result": "settings and module routes"
@@ -2356,8 +2508,8 @@
           "PUT /api/v1/ledger-settings/:registration"
         ],
         "code_refs": [
-          "lib/letflow/routers/approval_rules.ex:38",
-          "lib/letflow/routers/ledger_settings.ex:36"
+          "lib/letflow/routers/approval_rules.ex::PUT /api/v1/approval-rules/:definition_name/:node_id",
+          "lib/letflow/routers/ledger_settings.ex::PUT /api/v1/ledger-settings/:registration"
         ],
         "result": "approval and ledger switch routes (TENANT_ADMIN only)"
       },
@@ -2382,10 +2534,10 @@
           "PUT /api/v1/currencies/:code"
         ],
         "code_refs": [
-          "lib/letflow/routers/data_export.ex:16",
-          "lib/letflow/routers/number_sequences.ex:39",
-          "lib/letflow/routers/labels.ex:33",
-          "lib/letflow/routers/currencies.ex:32"
+          "lib/letflow/routers/data_export.ex::POST /api/v1/data-export",
+          "lib/letflow/routers/number_sequences.ex::POST /api/v1/number-sequences",
+          "lib/letflow/routers/labels.ex::PUT /api/v1/labels/:message_id",
+          "lib/letflow/routers/currencies.ex::PUT /api/v1/currencies/:code"
         ],
         "result": "export, number sequences, labels, currencies writes"
       }
@@ -2440,9 +2592,9 @@
           "POST /api/v1/identity/users/:id/status"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:223",
-          "lib/letflow/routers/identity.ex:227",
-          "lib/letflow/routers/identity.ex:239"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users/:id",
+          "lib/letflow/routers/identity.ex::PATCH /api/v1/identity/users/:id",
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users/:id/status"
         ],
         "result": "read and change a user of B"
       },
@@ -2455,8 +2607,8 @@
           "DELETE /api/v1/identity/groups/:id/members/:user_id"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:257",
-          "lib/letflow/routers/identity.ex:269"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/groups/:id",
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/groups/:id/members/:user_id"
         ],
         "result": "delete a group and a member of B"
       },
@@ -2469,8 +2621,8 @@
           "DELETE /api/v1/tenant/role-scope-grants/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:286",
-          "lib/letflow/routers/tenant_role_scope_grants.ex:44"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/tokens/:id",
+          "lib/letflow/routers/tenant_role_scope_grants.ex::DELETE /api/v1/tenant/role-scope-grants/:id"
         ],
         "result": "revoke a token and remove a scope grant of B"
       },
@@ -2483,8 +2635,8 @@
           "PATCH /api/v1/tenant/settings"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_solutions.ex:30",
-          "lib/letflow/routers/tenant_settings.ex:46"
+          "lib/letflow/routers/tenant_solutions.ex::POST /api/v1/tenant/solutions",
+          "lib/letflow/routers/tenant_settings.ex::GET /api/v1/tenant/settings"
         ],
         "result": "a tenant_id in the body or query is never read"
       }
@@ -2537,7 +2689,7 @@
         "functions": [],
         "route": "POST /api/v1/identity/tokens",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:278"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/tokens"
         ],
         "result": "mint a token from a token or with a foreign role"
       },
@@ -2547,7 +2699,7 @@
         "functions": [],
         "route": "POST /api/v1/identity/roles/:id/rebind",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:312"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/roles/:id/rebind"
         ],
         "result": "rebind a role"
       },
@@ -2560,8 +2712,8 @@
           "PATCH /api/v1/identity/users/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:239",
-          "lib/letflow/routers/identity.ex:227"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users/:id/status",
+          "lib/letflow/routers/identity.ex::PATCH /api/v1/identity/users/:id"
         ],
         "result": "deactivate or demote the last interactive tenant-wide administrator"
       }
@@ -2620,7 +2772,7 @@
         "functions": [],
         "route": "PUT /api/v1/tenant/scope-enforcement",
         "code_refs": [
-          "lib/letflow/routers/tenant_scope_enforcement.ex:54"
+          "lib/letflow/routers/tenant_scope_enforcement.ex::PUT /api/v1/tenant/scope-enforcement"
         ],
         "result": "PUT the mode"
       },
@@ -2630,7 +2782,7 @@
         "functions": [],
         "route": "PUT /api/v1/tenant/scope-enforcement",
         "code_refs": [
-          "lib/letflow/routers/tenant_scope_enforcement.ex:54"
+          "lib/letflow/routers/tenant_scope_enforcement.ex::PUT /api/v1/tenant/scope-enforcement"
         ],
         "result": "off to on directly"
       }
@@ -2695,9 +2847,9 @@
           "GET /api/tenant-config/logo"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_config.ex:231",
-          "lib/letflow/routers/mobile_tenant_config.ex:215",
-          "lib/letflow/routers/tenant_config.ex:235"
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config",
+          "lib/letflow/routers/mobile_tenant_config.ex::GET /api/mobile/tenant-config",
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config/logo"
         ],
         "result": "public configuration of an unknown or inactive company"
       }
@@ -2749,7 +2901,7 @@
         "functions": [],
         "route": "PUT /api/v1/tenant/logo",
         "code_refs": [
-          "lib/letflow/routers/tenant_logo.ex:25"
+          "lib/letflow/routers/tenant_logo.ex::PUT /api/v1/tenant/logo"
         ],
         "result": "logo with a wrong content type, wrong signature, oversize"
       },
@@ -2759,7 +2911,7 @@
         "functions": [],
         "route": "POST /api/v1/identity/users/import",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:212"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users/import"
         ],
         "result": "xlsx with a bad row or not an xlsx"
       },
@@ -2769,7 +2921,7 @@
         "functions": [],
         "route": "POST /api/v1/tenant/config-bundle/import",
         "code_refs": [
-          "lib/letflow/routers/tenant_config_bundle.ex:32"
+          "lib/letflow/routers/tenant_config_bundle.ex::POST /api/v1/tenant/config-bundle/import"
         ],
         "result": "bundle with an unknown schema version or crafted keys"
       }
@@ -2822,7 +2974,7 @@
         "functions": [],
         "route": "POST /api/v1/identity/shared-stock-access",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:296"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/shared-stock-access"
         ],
         "result": "create shared access"
       },
@@ -2835,7 +2987,7 @@
           "GET /api/v1/audit"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:219",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users",
           "lib/letflow/routers/audit.ex:155"
         ],
         "result": "call administration routes"
@@ -2888,7 +3040,7 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/engine/separation_of_duties.ex:82"
+          "lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check"
         ],
         "result": "complete a step that must be done by another person"
       },
@@ -2898,7 +3050,7 @@
         "functions": [],
         "route": "PUT /api/v1/approval-rules/:definition_name/:node_id",
         "code_refs": [
-          "lib/letflow/routers/approval_rules.ex:38"
+          "lib/letflow/routers/approval_rules.ex::PUT /api/v1/approval-rules/:definition_name/:node_id"
         ],
         "result": "switch the rule"
       }
@@ -2951,7 +3103,7 @@
         "functions": [],
         "route": "PATCH /api/v1/tenant/settings",
         "code_refs": [
-          "lib/letflow/routers/tenant_settings.ex:46"
+          "lib/letflow/routers/tenant_settings.ex::GET /api/v1/tenant/settings"
         ],
         "result": "settings with out-of-scope keys"
       },
@@ -2961,7 +3113,7 @@
         "functions": [],
         "route": "POST /api/v1/number-sequences",
         "code_refs": [
-          "lib/letflow/routers/number_sequences.ex:39"
+          "lib/letflow/routers/number_sequences.ex::POST /api/v1/number-sequences"
         ],
         "result": "number sequence with extra keys"
       },
@@ -2971,7 +3123,7 @@
         "functions": [],
         "route": "PUT /api/v1/approval-rules/:definition_name/:node_id",
         "code_refs": [
-          "lib/letflow/routers/approval_rules.ex:38"
+          "lib/letflow/routers/approval_rules.ex::PUT /api/v1/approval-rules/:definition_name/:node_id"
         ],
         "result": "approval rule with no reason or unknown step"
       },
@@ -2981,7 +3133,7 @@
         "functions": [],
         "route": "POST /api/v1/tenant/solutions",
         "code_refs": [
-          "lib/letflow/routers/tenant_solutions.ex:30"
+          "lib/letflow/routers/tenant_solutions.ex::POST /api/v1/tenant/solutions"
         ],
         "result": "solution install with blank rationale"
       }
@@ -3034,8 +3186,8 @@
           "GET /api/tenant-config"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_config.ex:231",
-          "lib/letflow/routers/tenant_config.ex:350"
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config",
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config/logo"
         ],
         "result": "known host: the company's realm; unknown host, bare host, unknown code, no parameter: the same default body"
       },
@@ -3045,7 +3197,7 @@
         "functions": [],
         "route": "GET /api/tenant-config/logo",
         "code_refs": [
-          "lib/letflow/routers/tenant_config.ex:235"
+          "lib/letflow/routers/tenant_config.ex::GET /api/tenant-config/logo"
         ],
         "result": "404 Not Found, detail 'the requested resource was not found' (one body for every miss, INV-5) for an unknown or missing code"
       },
@@ -3055,8 +3207,7 @@
         "functions": [],
         "route": "GET /api/mobile/tenant-config",
         "code_refs": [
-          "lib/letflow/routers/mobile_tenant_config.ex:215",
-          "lib/letflow/routers/mobile_tenant_config.ex:229"
+          "lib/letflow/routers/mobile_tenant_config.ex::GET /api/mobile/tenant-config"
         ],
         "result": "company_found true with the company's realm, or false with the default realm"
       }
@@ -3112,7 +3263,7 @@
         ],
         "code_refs": [
           "lib/letflow/plugs/auth_pipeline.ex:133",
-          "lib/letflow/routers/me.ex:117"
+          "lib/letflow/routers/me.ex::GET /api/v1/me"
         ],
         "result": "the memberships list only company B, on company A's address"
       },
@@ -3125,8 +3276,8 @@
           "GET /api/v1/modules/stock/documents/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:223",
-          "lib/letflow/modules/stock/router.ex:754",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users/:id",
+          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/documents/:id/issue",
           "lib/letflow/api/error.ex:199"
         ],
         "result": "404 Not Found, detail 'the requested resource was not found' (one body for every miss, INV-5) for A's ids and for an id that does not exist"
@@ -3140,8 +3291,8 @@
           "GET /api/v1/identity/tokens"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:278",
-          "lib/letflow/routers/identity.ex:282"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/tokens",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/tokens"
         ],
         "result": "A's own API token is minted and stays active after B's attempt"
       },
@@ -3151,7 +3302,7 @@
         "functions": [],
         "route": "DELETE /api/v1/identity/tokens/:id",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:286"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/tokens/:id"
         ],
         "result": "404 Not Found, detail 'the requested resource was not found' (one body for every miss, INV-5); A's token is not revoked"
       },
@@ -3161,7 +3312,7 @@
         "functions": [],
         "route": "DELETE /api/v1/identity/tokens/:id",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:286"
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/tokens/:id"
         ],
         "result": "A revokes its own token (200, status revoked)"
       }
@@ -3218,13 +3369,13 @@
           "GET /api/v1/identity/shared-stock-access"
         ],
         "code_refs": [
-          "lib/letflow/routers/approval_rules.ex:32",
-          "lib/letflow/routers/ledger_settings.ex:30",
+          "lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules",
+          "lib/letflow/routers/ledger_settings.ex::GET /api/v1/ledger-settings",
           "lib/letflow/routers/audit.ex:155",
-          "lib/letflow/routers/identity.ex:282",
-          "lib/letflow/routers/identity.ex:219",
-          "lib/letflow/routers/identity.ex:253",
-          "lib/letflow/routers/identity.ex:292"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/tokens",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/users",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/groups",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/shared-stock-access"
         ],
         "result": "200 for each read"
       },
@@ -3246,10 +3397,10 @@
           "GET /api/v1/identity/shared-stock-access"
         ],
         "code_refs": [
-          "lib/letflow/routers/approval_rules.ex:38",
-          "lib/letflow/routers/ledger_settings.ex:36",
-          "lib/letflow/routers/identity.ex:278",
-          "lib/letflow/routers/identity.ex:202",
+          "lib/letflow/routers/approval_rules.ex::PUT /api/v1/approval-rules/:definition_name/:node_id",
+          "lib/letflow/routers/ledger_settings.ex::PUT /api/v1/ledger-settings/:registration",
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/tokens",
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/users",
           "lib/letflow/plugs/authorize.ex:121",
           "lib/letflow/api/authorization.ex:2337"
         ],
@@ -3311,7 +3462,7 @@
           "DELETE /api/v1/identity/shared-stock-access"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:1086"
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants"
         ],
         "result": "403 Forbidden, detail 'insufficient permissions' (one body for every refusal)"
       },
@@ -3324,9 +3475,8 @@
           "GET /api/v1/identity/shared-stock-access"
         ],
         "code_refs": [
-          "lib/letflow/routers/identity.ex:296",
-          "lib/letflow/routers/identity.ex:1096",
-          "lib/letflow/routers/identity.ex:1108"
+          "lib/letflow/routers/identity.ex::POST /api/v1/identity/shared-stock-access",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants"
         ],
         "result": "201 with the value once (create, then rotate); the status shows exists, created_by, rotated_at and never the value"
       },
@@ -3336,9 +3486,9 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "lib/letflow/routers/shared_stock_access.ex:149",
-          "lib/letflow/routers/shared_stock_access.ex:85",
-          "lib/letflow/routers/shared_stock_access.ex:106"
+          "lib/letflow/routers/shared_stock_access.ex::POST /qoimeks/:tenant_slug/movements/:id/reverse",
+          "lib/letflow/routers/shared_stock_access.ex::GET /qoimeks/:tenant_slug/catalog",
+          "lib/letflow/routers/shared_stock_access.ex::GET /qoimeks/:tenant_slug/movements"
         ],
         "result": "catalog and movements read with the value; after revoke 401 'invalid or expired bearer token'"
       },
@@ -3348,8 +3498,8 @@
         "functions": [],
         "route": "DELETE /api/v1/identity/shared-stock-access",
         "code_refs": [
-          "lib/letflow/routers/identity.ex:300",
-          "lib/letflow/routers/identity.ex:1134",
+          "lib/letflow/routers/identity.ex::DELETE /api/v1/identity/shared-stock-access",
+          "lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants",
           "lib/letflow/shared_stock_access.ex:99"
         ],
         "result": "204; a second revoke 404 Not Found, detail 'the requested resource was not found' (one body for every miss, INV-5)"
@@ -3409,10 +3559,10 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenants.ex:213",
-          "lib/letflow/routers/tenants.ex:217",
+          "lib/letflow/routers/tenants.ex::POST /api/v1/tenants",
           "lib/letflow/routers/tenants.ex:209",
           "lib/letflow/routers/platform_status.ex:45",
-          "lib/letflow/routers/platform_status.ex:49"
+          "lib/letflow/routers/platform_status.ex::GET /api/v1/platform-status/backup"
         ],
         "result": "403 Forbidden, detail 'insufficient permissions' (one body for every refusal)"
       },
@@ -3429,7 +3579,7 @@
         "code_refs": [
           "lib/letflow/routers/me.ex:113",
           "lib/letflow/routers/tenants.ex:213",
-          "lib/letflow/routers/tenants.ex:217",
+          "lib/letflow/routers/tenants.ex::POST /api/v1/tenants",
           "lib/letflow/routers/platform_status.ex:45"
         ],
         "result": "200; me shows platform_tenant true"
@@ -3489,7 +3639,7 @@
         "functions": [],
         "route": "GET /api/v1/modules/stock/approval-access",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:482"
+          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/conclusions"
         ],
         "result": "403 Forbidden, detail 'insufficient permissions' (one body for every refusal)"
       },
@@ -3499,7 +3649,7 @@
         "functions": [],
         "route": "GET /api/v1/modules/stock/approval-access",
         "code_refs": [
-          "lib/letflow/modules/stock/router.ex:482",
+          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/conclusions",
           "lib/letflow/modules/stock/stock.ex:453",
           "lib/letflow/api/authorization.ex:2157"
         ],
@@ -3566,11 +3716,16 @@
         "route": "GET /api/v1/tasks/inbox?page_size=N&cursor=<next_cursor>",
         "code_refs": [
           "lib/letflow/routers/tasks.ex:147",
-          "lib/letflow/routers/tasks.ex:244",
-          "lib/letflow/routers/tasks.ex:298",
+          "lib/letflow/routers/tasks.ex::POST /api/v1/tasks/:id/reassign",
           "lib/letflow/api/pagination.ex:230",
           "web/src/api/tasks.ts:63",
-          "web/src/router.tsx:154",
+          "web/src/router.tsx::dashboard -> TenantDashboardPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::definitions/:id/rollback -> DefinitionRollbackPage",
           "lib/letflow/tasks.ex:240",
           "lib/letflow/api/pagination.ex:54"
         ],
