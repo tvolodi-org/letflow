@@ -7,6 +7,7 @@ DELETE /modules/assets/cards/:id/photos/:photo_id AssetsRead
 DELETE /modules/assets/documents/:id AssetsPost
 DELETE /modules/exam/assignments/:record_id ExamAuthoringWrite
 DELETE /modules/exam/authoring/:entity_type/:record_id ExamAuthoringWrite
+DELETE /modules/stock/conclusions/:id StockPost
 DELETE /modules/stock/minimums/:id StockPost
 DELETE /onboarding/:id/pending-admins/:grant_id TenantsManage
 DELETE /outbound-destinations OutboundDestinationsManage
@@ -258,6 +259,9 @@ POST /modules/procurement/purchase-requests/:id/lines/:line_no/reference Procure
 POST /modules/procurement/purchase-requests/:id/lines/:line_no/supplier ProcurementLineRecord
 POST /modules/procurement/purchase-requests/:id/revise ProcurementRequestWrite
 POST /modules/procurement/purchase-requests/:id/submit ProcurementRequestWrite
+POST /modules/stock/conclusions StockPost
+POST /modules/stock/conclusions/:id/cancel StockReverse
+POST /modules/stock/conclusions/:id/register StockPost
 POST /modules/stock/counts StockCountOrder
 POST /modules/stock/counts/:id/cancel StockCountOrder
 POST /modules/stock/counts/:id/close StockCountRecord
@@ -347,6 +351,7 @@ PUT /modules/maintenance/cards/:card_id/class MaintenancePlanManage
 PUT /modules/maintenance/classes/:id MaintenancePlanManage
 PUT /modules/maintenance/classes/:id/plan MaintenancePlanManage
 PUT /modules/maintenance/settings MaintenancePlanManage
+PUT /modules/stock/conclusions/:id StockPost
 PUT /modules/stock/counts/:id StockCountOrder
 PUT /modules/stock/counts/:id/lines/:line_no/count StockCountRecord
 PUT /modules/stock/minimums StockPost
