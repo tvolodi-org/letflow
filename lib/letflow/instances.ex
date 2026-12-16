@@ -187,9 +187,21 @@ defmodule Letflow.Instances do
   """
   @spec actor_labels([Event.t()], opts()) :: %{Ecto.UUID.t() => String.t()}
   def actor_labels(events, opts) when is_list(events) and is_list(opts) do
-    ids = events |> Enum.map(& &1.actor_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+    events
+    |> Enum.map(& &1.actor_id)
+    |> actor_labels_by_id(opts)
+  end
 
-    case ids do
+  @doc """
+  The readable label of each of the given actors: the user's non-blank `display_name`, else the `username`;
+  an actor with neither (deleted user, platform sentinel) is absent. One query, tenant `prefix`, no e-mail.
+
+  Read by a screen that names the person behind an action it reads from another table (the cancel of a
+  hiring, T-4587: the audit entry names the actor, the screen shows the name and never the raw id).
+  """
+  @spec actor_labels_by_id([Ecto.UUID.t() | nil], opts()) :: %{Ecto.UUID.t() => String.t()}
+  def actor_labels_by_id(ids, opts) when is_list(ids) and is_list(opts) do
+    case ids |> Enum.reject(&is_nil/1) |> Enum.uniq() do
       [] ->
         %{}
 

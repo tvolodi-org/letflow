@@ -1685,6 +1685,8 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/not-needed"),
     do: :HrAccess
 
+  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/cancel"), do: :HrAccess
+
   def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
 
   # T-4457 (HR H5-2): the leave application.
