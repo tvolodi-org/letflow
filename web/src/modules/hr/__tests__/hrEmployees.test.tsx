@@ -16,6 +16,9 @@ import { ToastContainer } from '@/components/ui/Toast'
 import { clearAllToasts } from '@/hooks/useToast'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
+import type { HrCard } from '../hrEmployees.api'
+import { queryKeys } from '@/api/queryKeys'
+import { formatDate } from '@/i18n/format'
 
 expect.extend(jestDomMatchers)
 
@@ -36,7 +39,7 @@ vi.mock('@/components/ui/layout/isWideHost', () => ({ isWideHost: () => hostMock
 const EMPLOYEES_PATH = '/api/v1/modules/hr/employees'
 
 /** An invented card of the company (D-261: no real person). */
-const CARD = {
+const CARD: HrCard = {
   record_id: 'card-1',
   personnel_number: '000001',
   org_unit_id: 'unit-1',
@@ -122,8 +125,7 @@ function Routes() {
   return useRoutes(hrRouteObjects)
 }
 
-function renderPage(at: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderPage(at: string, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider
@@ -141,6 +143,7 @@ function renderPage(at: string) {
 beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
+  clientMock.put.mockReset()
   clientMock.patch.mockReset()
   entitiesMock.queryRecords.mockReset()
   hostMock.wide = false
@@ -949,5 +952,166 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(screen.queryByText('false')).not.toBeInTheDocument()
     // the date of the statement reads as a date, not as the raw value of the server
     expect(screen.queryByText('2026-12-01')).not.toBeInTheDocument()
+  })
+})
+
+describe('B9 the probation of the card', () => {
+  it('shows the end of the probation and marks it as passed', async () => {
+    fakeServer({ card: { ...CARD, probation_end_date: '2026-03-01' } })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-probation-ends')).toHaveTextContent(
+      `The probation ends on ${formatDate('2026-03-01', undefined, 'en')}.`,
+    )
+    fireEvent.click(screen.getByTestId('hr-employee-probation-mark'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith('/api/v1/modules/hr/employees/card-1/probation-passed', {}),
+    )
+  })
+
+  it('hides the mark when the probation is already marked', async () => {
+    fakeServer({
+      card: { ...CARD, probation_end_date: '2026-03-01', probation_passed_date: '2026-02-14' },
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-probation-passed')).toHaveTextContent(
+      `The probation passed on ${formatDate('2026-02-14', undefined, 'en')}.`,
+    )
+    expect(screen.queryByTestId('hr-employee-probation-mark')).toBeNull()
+  })
+
+  it('says that the card carries no probation', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByTestId('hr-employee-probation-none')).toHaveTextContent(
+      'This card carries no probation.',
+    )
+    expect(screen.queryByTestId('hr-employee-probation-mark')).toBeNull()
+  })
+
+  it('says why the mark was refused', async () => {
+    fakeServer({ card: { ...CARD, probation_end_date: '2026-03-01' } })
+    clientMock.post.mockImplementation(async () => {
+      // The shape the hr router sends for this route: the code is the `detail`, there is no `reason`.
+      throw problem(422, undefined, { detail: 'already_passed' })
+    })
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.click(await screen.findByTestId('hr-employee-probation-mark'))
+    expect(
+      await screen.findByText('The probation of this card is already marked as passed.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('B9 the tax-deduction statement of the card', () => {
+  it('fills the statement from the read of this mount, not from a cached card', async () => {
+    fakeServer({
+      card: { ...CARD, tax_deduction_1: true, tax_deduction_3: true, tax_deduction_statement_date: '2026-12-01' } as typeof CARD,
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(queryKeys.hr.employee('tid-hr', 'card-1'), CARD)
+    renderPage('/admin/hr/employees/card-1', qc)
+    fireEvent.click(await screen.findByTestId('hr-hiring-deduction-5'))
+    expect(screen.getByTestId('hr-hiring-deduction-1')).toBeChecked()
+    expect(screen.getByTestId('hr-hiring-deduction-3')).toBeChecked()
+    fireEvent.click(screen.getByTestId('hr-hiring-deductions-submit'))
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(
+        '/api/v1/modules/hr/employees/card-1/deductions',
+        expect.objectContaining({ tax_deduction_1: true, tax_deduction_3: true, tax_deduction_5: true }),
+      ),
+    )
+  })
+
+  it('re-fills an untouched statement from a newer read and does not call it unsaved', async () => {
+    let stored: typeof CARD = CARD
+    fakeServer()
+    const answer = clientMock.get.getMockImplementation() as (path: string) => Promise<unknown>
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${EMPLOYEES_PATH}/card-1` ? stored : answer(path),
+    )
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderPage('/admin/hr/employees/card-1', qc)
+    expect(await screen.findByTestId('hr-hiring-deduction-2')).not.toBeChecked()
+    stored = { ...CARD, tax_deduction_2: true } as typeof CARD
+    await qc.invalidateQueries({ queryKey: queryKeys.hr.employee('tid-hr', 'card-1') })
+    await waitFor(() => expect(screen.getByTestId('hr-hiring-deduction-2')).toBeChecked())
+    // Nothing was typed, so Escape closes the pane.
+    fireEvent.keyDown(screen.getByTestId('hr-hiring-deduction-2'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-deduction-2')).toBeNull())
+  })
+
+  it('offers no statement form on a dismissed card', async () => {
+    fakeServer({ card: { ...CARD, status: 'dismissed' } })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-hiring-deductions-submit')).toBeNull()
+  })
+
+  it('names the statement once on the card: the section of the card and not the form again', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByLabelText('Date of the statement')).toBeInTheDocument()
+    // The heading of the section of the card names the statement; the form must not repeat it.
+    expect(screen.getAllByText('The tax-deduction statement')).toHaveLength(1)
+  })
+
+  it('writes the ticks of the statement on the card', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.change(await screen.findByLabelText('Date of the statement'), { target: { value: '2026-12-01' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-2'))
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-5'))
+    fireEvent.click(screen.getByTestId('hr-hiring-deductions-submit'))
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(
+        '/api/v1/modules/hr/employees/card-1/deductions',
+        expect.objectContaining({ tax_deduction_statement_date: '2026-12-01', tax_deduction_2: true, tax_deduction_5: true }),
+      ),
+    )
+  })
+
+  it('keeps the pane open while the statement holds an unsaved tick', async () => {
+    hostMock.wide = true
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    const tick = await screen.findByTestId('hr-hiring-deduction-2')
+    fireEvent.click(tick)
+    fireEvent.keyDown(screen.getByTestId('hr-hiring-deduction-2'), { key: 'Escape' })
+    expect(screen.getByTestId('hr-hiring-deduction-2')).toBeInTheDocument()
+    // Taking the tick back leaves nothing unsent: the Escape key closes the pane again.
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-2'))
+    fireEvent.keyDown(screen.getByTestId('hr-hiring-deduction-2'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-deduction-2')).toBeNull())
+  })
+
+  it('keeps an unsaved tick across a switch to another tab and back', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-deduction-2'))
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Card' }))
+    expect(screen.getByTestId('hr-hiring-deduction-2')).toBeChecked()
+  })
+
+  it('opens with the ticks and the date the card carries', async () => {
+    fakeServer({
+      card: {
+        ...CARD,
+        tax_deduction_1: true,
+        tax_deduction_statement_date: '2026-12-01',
+      },
+    })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByLabelText('Date of the statement')).toHaveValue('2026-12-01')
+    expect(screen.getByTestId('hr-hiring-deduction-1')).toBeChecked()
+    expect(screen.getByTestId('hr-hiring-deduction-2')).not.toBeChecked()
+  })
+
+  it('refuses the statement without a date, with the field named', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-deductions-submit'))
+    expect(await screen.findByText('Write the date of the statement.')).toBeInTheDocument()
+    expect(clientMock.put).not.toHaveBeenCalled()
   })
 })

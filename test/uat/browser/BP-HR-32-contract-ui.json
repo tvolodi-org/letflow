@@ -1,0 +1,161 @@
+{
+  "id": "BP-HR-32-contract-ui",
+  "bp_entry": "BP-HR-32",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H3, row B9 (BP-HR-32): the Chief HR Officer of the company concludes a labour contract in the panel of the hiring. The form of the contract is the step 2 of the hiring, and the forms of the steps live in the panel of the hiring (the owner rule of 15 Dec 2026): there is no page of the contract of its own. The run refuses a fixed-term contract without an end date and a probation that starts after it ends, then saves the contract and completes the step. The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit and the position are inputs of the run too: the run does not create the org structure, and the contract names both. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ). The contract of the run stays with the card of the candidate: a contract is not deleted, so the cleanup only reads the hiring.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "org_unit_name",
+    "org_position_name",
+    "personnel_number"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Read the register of the hirings before the run: the hirings that are already there are not the hiring of this run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the entry of the menu: the list of the hirings.",
+      "ui": [
+        { "open": "menu:Наймы" },
+        { "expect_visible": "Новый найм" },
+        { "expect_visible": "Текущий шаг" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Start a new hiring: it opens with its five steps and the application step open.",
+      "ui": [
+        { "click": "Новый найм" },
+        { "expect_visible": "Заявка" },
+        { "expect_visible": "Трудовой договор" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Read the register again: the hiring of this run is the newest open one, and its id is kept for the last step of the run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200 },
+      "save": { "new_hiring_id": "$.items[?state=open].id" }
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done.",
+      "ui": [
+        {
+          "fill": {
+            "Фамилия": "Айбын",
+            "Имя": "Алия",
+            "Отчество": "Сериковна",
+            "Табельный номер": "${personnel_number}"
+          }
+        },
+        { "select": { "Пол": "Женский" } },
+        { "select": { "Структурное подразделение": "${org_unit_name}" } },
+        { "click": "Создать кандидата и выполнить шаг" },
+        { "expect_text": "Карточка кандидата создана, шаг заявки выполнен." }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "The contract step is open: its form is in the panel of the hiring, next to the five steps.",
+      "ui": [
+        { "expect_visible": "Вид договора" },
+        { "expect_visible": "Дата договора" },
+        { "expect_visible": "Оклад (тенге)" },
+        { "expect_visible": "Место работы" }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "The rule of the term: a fixed-term contract needs an end date. The refusal stands under the field of the end date.",
+      "ui": [
+        {
+          "fill": {
+            "Дата договора": "15-12-2026",
+            "Дата начала работы": "01-01-2027"
+          }
+        },
+        { "select": { "Вид договора": "Срочный" } },
+        { "select": { "Подразделение": "${org_unit_name}" } },
+        { "select": { "Должность": "${org_position_name}" } },
+        { "fill": { "Оклад (тенге)": "150000" } },
+        { "click": "Сохранить договор и выполнить шаг" },
+        { "expect_readable_refusal": "Дата окончания" }
+      ]
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "The rule of the probation: the probation cannot start after it ends. The refusal stands under the field of the end of the probation.",
+      "ui": [
+        { "select": { "Вид договора": "Бессрочный" } },
+        { "fill": { "Испытательный срок (месяцев)": "3" } },
+        { "fill": { "Испытательный срок с": "01-03-2027" } },
+        { "fill": { "Испытательный срок по": "01-02-2027" } },
+        { "click": "Сохранить договор и выполнить шаг" },
+        { "expect_readable_refusal": "Испытательный срок по" }
+      ]
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "Fill the contract the way the rules read it and save it: the contract is written and the step is done.",
+      "ui": [
+        { "fill": { "Испытательный срок по": "01-06-2027" } },
+        { "fill": { "Место работы": "UAT: офис 1" } },
+        { "screenshot": "the contract of the run" },
+        { "click": "Сохранить договор и выполнить шаг" },
+        { "expect_text": "Договор сохранён, шаг выполнен." }
+      ]
+    },
+    {
+      "id": "U10",
+      "actor": "hr_officer",
+      "says": "Read the hiring of the run: the contract step is done and the next step (the hiring order) is open.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": {
+        "status": 200,
+        "json": { "$.items[?id=${new_hiring_id}].next_step": "hiring_order" }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The hiring of the run stays in the register: a hiring is not deleted. The run only reads the register.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200 }
+    }
+  ]
+}
