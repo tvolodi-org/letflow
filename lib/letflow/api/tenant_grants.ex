@@ -106,19 +106,80 @@ defmodule Letflow.Api.TenantGrants do
   for everyone else).
   """
   @spec load_for([atom()], String.t()) :: Authorization.role_overlay()
-  def load_for(roles, prefix) when is_list(roles) and is_binary(prefix) do
-    wanted = roles |> Enum.flat_map(&Map.get(Authorization.grantable(), &1, [])) |> Enum.uniq()
-
-    module_ids =
-      @stores
-      |> Enum.filter(fn {_m, _k, _kind, perms} -> Enum.any?(perms, &(&1 in wanted)) end)
-      |> Enum.map(&elem(&1, 0))
-      |> Enum.uniq()
-
-    load_modules(prefix, module_ids)
-  end
+  def load_for(roles, prefix) when is_list(roles) and is_binary(prefix),
+    do: load_modules(prefix, module_ids_for(roles))
 
   def load_for(_roles, _prefix), do: %{}
+
+  @typedoc "Settings maps of active `tenant_modules` rows this request has already read, by module id."
+  @type preloaded :: %{optional(String.t()) => map() | nil}
+
+  @doc """
+  The overlay of one request, read lazily (T-4613): nothing is queried until
+  `Letflow.Api.Authorization.role_allows?/3` asks about a permission that one of `roles` may be
+  granted and does not hold anyway. Only the store of that permission is read, once per returned
+  value (memoised in the calling process, one slot per process). `preloaded` carries the settings
+  of rows an earlier step of the same request has loaded; such a store issues no query.
+  `%{}` when no role of the caller may be granted anything.
+  """
+  @spec lazy_for([atom()], String.t(), preloaded()) :: Authorization.role_overlay_input()
+  def lazy_for(roles, prefix, preloaded \\ %{}) when is_list(roles) and is_binary(prefix) do
+    case module_ids_for(roles) do
+      [] ->
+        %{}
+
+      module_ids ->
+        ref = make_ref()
+
+        fn
+          :all ->
+            load_memoised(ref, prefix, module_ids, preloaded)
+
+          permission ->
+            owner = permission_module(permission)
+            ids = Enum.filter(module_ids, &(&1 == owner))
+            load_memoised(ref, prefix, ids, preloaded)
+        end
+    end
+  end
+
+  @doc "The whole overlay map of a request's (possibly lazy) overlay; `%{}` for anything else."
+  @spec resolve(term()) :: Authorization.role_overlay()
+  def resolve(fun) when is_function(fun, 1), do: fun.(:all)
+  def resolve(overlay) when is_map(overlay), do: overlay
+  def resolve(_other), do: %{}
+
+  defp load_memoised(ref, prefix, module_ids, preloaded) do
+    loaded =
+      case Process.get({__MODULE__, :request_memo}) do
+        {^ref, stores} -> stores
+        _other_request -> %{}
+      end
+
+    loaded =
+      Enum.reduce(module_ids, loaded, fn module_id, acc ->
+        Map.put_new_lazy(acc, module_id, fn -> load_modules(prefix, [module_id], preloaded) end)
+      end)
+
+    Process.put({__MODULE__, :request_memo}, {ref, loaded})
+
+    loaded
+    |> Map.take(module_ids)
+    |> Map.values()
+    |> Enum.reduce(%{}, &merge_overlays(&2, &1))
+  end
+
+  defp merge_overlays(left, right),
+    do: Map.merge(left, right, fn _role, a, b -> Enum.uniq(a ++ b) end)
+
+  defp module_ids_for(roles) do
+    wanted = roles |> Enum.flat_map(&Map.get(Authorization.grantable(), &1, [])) |> Enum.uniq()
+
+    @stores
+    |> Enum.filter(fn {_m, _k, _kind, perms} -> Enum.any?(perms, &(&1 in wanted)) end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.uniq()
+  end
 
   @doc "The stored grants of the tenant as strings, `role => [permission]`, in `grantable/0` order."
   @spec roles(Authorization.role_overlay()) :: %{String.t() => [String.t()]}
@@ -288,10 +349,11 @@ defmodule Letflow.Api.TenantGrants do
   end
 
   # The overlay of every module that holds grantable permissions, merged.
-  defp load_modules(prefix, module_ids) when is_list(module_ids) do
+  defp load_modules(prefix, module_ids, preloaded \\ %{}) when is_list(module_ids) do
     Enum.reduce(@stores, %{}, fn {module_id, key, kind, perms}, acc ->
       if module_id in module_ids do
-        Map.merge(acc, store_overlay(prefix, module_id, key, kind, perms))
+        settings = settings_of(prefix, module_id, preloaded)
+        merge_overlays(acc, store_overlay(settings, key, kind, perms))
       else
         acc
       end
@@ -302,13 +364,25 @@ defmodule Letflow.Api.TenantGrants do
       %{}
   end
 
-  defp store_overlay(prefix, module_id, key, kind, perms) do
-    case fetch_row(prefix, module_id) do
+  defp settings_of(prefix, module_id, preloaded) do
+    case Map.fetch(preloaded, module_id) do
+      {:ok, settings} ->
+        settings || %{}
+
+      :error ->
+        case fetch_row(prefix, module_id) do
+          nil -> nil
+          row -> row.settings || %{}
+        end
+    end
+  end
+
+  defp store_overlay(settings, key, kind, perms) do
+    case settings do
       nil ->
         %{}
 
-      row ->
-        settings = row.settings || %{}
+      settings ->
         kept = Enum.filter(perms, &(Atom.to_string(&1) in stored_values(settings, key, kind)))
 
         case kind do

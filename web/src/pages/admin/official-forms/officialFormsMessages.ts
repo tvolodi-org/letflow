@@ -101,6 +101,15 @@ const UI: Record<string, Triple> = {
   // `hr_timesheet.title`, no `<form>.form_code`), so the screen shows the platform's own short code.
   'officialForms.form.hr_timesheet.code': ['HR-TIMESHEET', 'HR-TIMESHEET', 'HR-TIMESHEET'],
   'officialForms.form.hr_timesheet.name': ['Timesheet of working hours', 'Табель учёта рабочего времени', 'Жұмыс уақытын есепке алу табелі'],
+  // The three time orders (T-4591): work on a day off, overtime and a business trip. They are our
+  // own templates too, so the screen shows the same short code in every language and the name of
+  // the printed title.
+  'officialForms.form.hr_order_weekend_work.code': ['HR-DAYOFF', 'HR-DAYOFF', 'HR-DAYOFF'],
+  'officialForms.form.hr_order_weekend_work.name': ['Order on work on a day off or holiday', 'Приказ о работе в выходной или праздничный день', 'Демалыс немесе мереке күні жұмысқа тарту туралы бұйрық'],
+  'officialForms.form.hr_order_overtime.code': ['HR-OVERTIME', 'HR-OVERTIME', 'HR-OVERTIME'],
+  'officialForms.form.hr_order_overtime.name': ['Order on overtime work', 'Приказ о сверхурочной работе', 'Үстеме жұмысқа тарту туралы бұйрық'],
+  'officialForms.form.hr_order_business_trip.code': ['HR-TRIP', 'HR-TRIP', 'HR-TRIP'],
+  'officialForms.form.hr_order_business_trip.name': ['Order on a business trip', 'Приказ о командировке', 'Іссапарға жіберу туралы бұйрық'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],

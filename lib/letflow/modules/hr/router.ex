@@ -67,7 +67,8 @@ defmodule Letflow.Modules.Hr.Router do
 
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
-  `field_not_allowed`, `order_not_draft`, `order_not_approved`, `order_not_printed`,
+  `field_not_allowed`, `dates_required`, `date_is_working_day`, `hours_invalid`, `consent_required`,
+  `period_invalid`, `destination_required` (T-4591, the body of the time kinds), `order_not_draft`, `order_not_approved`, `order_not_printed`,
   `print_not_available`, `card_read_only` (a dismissed card is read-only:
   `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
@@ -671,6 +672,10 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :print_not_available),
     do: Response.unprocessable(conn, "print_not_available")
+
+  defp order_error(conn, code)
+       when code in ~w(dates_required date_is_working_day hours_invalid consent_required period_invalid destination_required)a,
+       do: Response.unprocessable(conn, Atom.to_string(code))
 
   defp order_error(conn, :kind_not_postable),
     do: Response.unprocessable(conn, "kind_not_postable")

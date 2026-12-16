@@ -167,6 +167,12 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
   // T-4438: the personal sheet of the list, selected (the same reason).
   mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
+  // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).
+  // The screen shows the code and the name of the selected form, so the shot carries the new
+  // names of the catalog of the screen.
+  mkScreen('official-forms-hr-weekend', { props: { initialSelectedKey: 'hr_order_weekend_work' } }),
+  mkScreen('official-forms-hr-overtime', { props: { initialSelectedKey: 'hr_order_overtime' } }),
+  mkScreen('official-forms-hr-trip', { props: { initialSelectedKey: 'hr_order_business_trip' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {
