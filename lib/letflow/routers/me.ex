@@ -384,7 +384,7 @@ defmodule Letflow.Routers.Me do
 
     # T-1570 (D-097): the same overlay the gate used (`Plugs.Authorize` assigns it), so this list,
     # and the sidebar built from it, cannot disagree with enforcement.
-    overlay = Map.get(conn.assigns, :role_overlay, %{})
+    overlay = Letflow.Api.TenantGrants.resolve(Map.get(conn.assigns, :role_overlay, %{}))
 
     permissions =
       for permission <- Authorization.permissions(),

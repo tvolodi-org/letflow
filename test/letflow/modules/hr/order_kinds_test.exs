@@ -16,8 +16,15 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   alias Letflow.Modules.Hr.OrderPrint
 
   # The print form of every kind of the order engine (T-4428, T-4437: the hiring kind names
-  # `hr_order_hire`).
-  @forms ["hr_order_bonus", "hr_order_cancel", "hr_order_hire"]
+  # `hr_order_hire`; T-4591 adds the three time kinds).
+  @forms [
+    "hr_order_bonus",
+    "hr_order_business_trip",
+    "hr_order_cancel",
+    "hr_order_hire",
+    "hr_order_overtime",
+    "hr_order_weekend_work"
+  ]
 
   defp labels({:ok, layout}) do
     for b <- layout["blocks"],
@@ -36,8 +43,18 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     xml
   end
 
-  test "K-1: the registry holds bonus, cancellation and (H3 B2) hiring" do
-    assert OrderKinds.kinds() == ["bonus", "cancellation", "hiring", "leave"]
+  test "K-1: the registry holds bonus, cancellation, hiring (H3 B2), leave (H5-2) and the time kinds (T-4591)" do
+    assert OrderKinds.kinds() ==
+             [
+               "bonus",
+               "business_trip",
+               "cancellation",
+               "hiring",
+               "leave",
+               "overtime",
+               "weekend_work"
+             ]
+
     assert OrderKinds.known?("bonus")
     assert OrderKinds.series("hiring") == {:ok, "ls"}
     assert {:ok, %{employees: {1, 1}}} = OrderKinds.fetch("hiring")
@@ -118,6 +135,21 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     assert OrderKinds.print_form("leave") == {:error, :unknown_order_kind}
     assert OrderPrint.empty_data("leave") == {:error, :unknown_order_kind}
     assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
+  end
+
+  test "P-8: the three time kinds name their print form and are numbered in К and П (T-4591)" do
+    for {kind, series, max} <- [
+          {"weekend_work", "k", 200},
+          {"overtime", "k", 1},
+          {"business_trip", "p", 1}
+        ] do
+      assert OrderKinds.series(kind) == {:ok, series}
+      assert {:ok, %{employees: {1, ^max}}} = OrderKinds.fetch(kind)
+      assert OrderKinds.print_form(kind) == {:ok, "hr_order_" <> kind}
+      assert OrderPrint.empty_data(kind) == {:ok, "hr_order_" <> kind, %{}}
+      assert OrderKinds.post(kind, %{}, %{}) == :ok
+      assert OrderKinds.reverse(kind, %{}, %{}) == :ok
+    end
   end
 
   test "P-6: the empty form carries no value at all" do

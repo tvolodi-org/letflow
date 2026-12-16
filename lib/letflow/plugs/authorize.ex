@@ -134,10 +134,14 @@ defmodule Letflow.Plugs.Authorize do
         ctx = access_context(conn, %{})
 
         # T-1570 (D-097): the tenant's add-only grant overlay, an explicit input of the pure
-        # decision; read with the plug's own prefix, `%{}` unless a grantable role is held.
+        # decision; read with the plug's own prefix, `%{}` unless a grantable role is held. T-4613:
+        # lazy -- a tenant_modules query happens only when a check asks about a permission the
+        # caller could hold through a grant, and reuses the row the module gate already read.
         # T-4555 (D-276 point 1): the overlay is per ROLE -- the HR module follows the normal
         # model, there is no parallel list of people any more.
-        overlay = Letflow.Api.TenantGrants.load_for(ctx.roles, schema)
+        overlay =
+          Letflow.Api.TenantGrants.lazy_for(ctx.roles, schema, preloaded_settings(conn, schema))
+
         ctx = %{ctx | role_overlay: overlay}
 
         # No :policy_key private key present (a plain get/post/patch/delete)
@@ -160,6 +164,14 @@ defmodule Letflow.Plugs.Authorize do
             |> assign(:access_decision, decision)
             |> apply_scope_mode(ctx, policy_key)
         end
+    end
+  end
+
+  # The settings `Letflow.Routers.Modules` read with its version gate, only for the same schema.
+  defp preloaded_settings(conn, schema) do
+    case Map.get(conn.private, :letflow_module_settings) do
+      {^schema, module_id, settings} -> %{module_id => settings}
+      _none -> %{}
     end
   end
 
