@@ -40,10 +40,9 @@ defmodule Letflow.Modules.Hr do
   the second per-user list (`hr_order_signers`) is gone with it, and `:HrOrdersSignRead` (the one
   atom the module still declares) is granted to a role like every other permission.
 
-  The module version moves to 0.8.0 because the permission atom leaves the platform: the two
-  administrator catch-alls lose `:HrOfficersManage`, and the narrowing is declared in
-  `widens_grants` (GH #2586 / decision 0055 D7) -- a declaration is inert unless the module
-  version moves.
+  The module version moved to 0.8.0 because the permission atom left the platform; that release
+  carried the narrowing in `widens_grants` (GH #2586 / decision 0055 D7). The declaration is gone
+  since 0.9.0: it describes one version step, and at the next one it matches no narrowing.
 
   ## H2 order types (T-4424, build task B1)
 
@@ -77,6 +76,13 @@ defmodule Letflow.Modules.Hr do
 
   The pack ships the process `hr_hiring` (`Letflow.Modules.Hr.HiringProcess`) and the card gets the
   probation fields: the end date (from the approved hiring order) and the "passed" mark.
+
+  ## H4-1 dismissal documents (T-4451, re-queued as T-4618), version 0.10.0
+
+  (0.10.0 because T-4458 took 0.9.0 on the trunk.) Adds the document type `hr_dismissal_document` (application and notice), the register
+  `hr_notice_register` (restricted like the other HR types), the notice series `hr.notice` (prefix
+  `HR`, padding 2, per year, D3) and the order kind `dismissal`
+  (`Letflow.Modules.Hr.Dismissal`).
 
   ## H5-2 leave documents (T-4457), version 0.7.0
 
@@ -141,6 +147,8 @@ defmodule Letflow.Modules.Hr do
     "hr_contract",
     "hr_contract_register",
     "hr_assignment",
+    "hr_dismissal_document",
+    "hr_notice_register",
     "hr_leave_application",
     "hr_leave_movement"
   ]
@@ -159,7 +167,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.9.0",
+    version: "0.10.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
@@ -185,6 +193,8 @@ defmodule Letflow.Modules.Hr do
       "hr_contract",
       "hr_contract_register",
       "hr_assignment",
+      "hr_dismissal_document",
+      "hr_notice_register",
       "hr_leave_application",
       "hr_leave_movement"
     ],
@@ -201,6 +211,8 @@ defmodule Letflow.Modules.Hr do
       "hr_contract" => :tenant_wide,
       "hr_contract_register" => :tenant_wide,
       "hr_assignment" => :tenant_wide,
+      "hr_dismissal_document" => :tenant_wide,
+      "hr_notice_register" => :tenant_wide,
       "hr_leave_application" => :tenant_wide,
       "hr_leave_movement" => :tenant_wide
     },
@@ -214,9 +226,10 @@ defmodule Letflow.Modules.Hr do
   def on_install(prefix, _settings, ctx) do
     with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
          :ok <- create_series(prefix) do
-      with :ok <- create_contract_series(prefix) do
-        with :ok <- drop_legacy_officers(prefix), do: restrict_types(prefix)
-      end
+      with :ok <- create_contract_series(prefix),
+           :ok <- create_notice_series(prefix),
+           :ok <- drop_legacy_officers(prefix),
+           do: restrict_types(prefix)
     end
   end
 
@@ -265,6 +278,29 @@ defmodule Letflow.Modules.Hr do
         case NumberSequences.create_definition(attrs, prefix, module_id: "hr") do
           {:ok, _definition} -> :ok
           {:error, reason} -> {:error, {:series_definition_failed, "contract", reason}}
+        end
+    end
+  end
+
+  # T-4451 (H4-1, design D3): the number series of the employer's notice, restarting each year.
+  # Idempotent like `create_series/1`.
+  defp create_notice_series(prefix) do
+    case NumberSequences.fetch_binding("hr_notice_register", prefix) do
+      {:ok, _existing} ->
+        :ok
+
+      :none ->
+        attrs = %{
+          key: "hr.notice",
+          entity_type: "hr_notice_register",
+          prefix: "HR",
+          padding: 2,
+          period: "year"
+        }
+
+        case NumberSequences.create_definition(attrs, prefix, module_id: "hr") do
+          {:ok, _definition} -> :ok
+          {:error, reason} -> {:error, {:series_definition_failed, "notice", reason}}
         end
     end
   end

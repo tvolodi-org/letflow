@@ -389,6 +389,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/orders/:id/print", :tenant_wide},
                  {"GET", "/orders/print-empty", :tenant_wide},
                  {"POST", "/orders/:id/close", :tenant_wide},
+                 # T-4592: the printed register of one series, tenant-wide
+                 {"GET", "/orders/print-register", :tenant_wide},
                  # T-4443 (H7-2): the director's orders-for-signature read and print, tenant-wide
                  {"GET", "/orders-for-signature", :tenant_wide},
                  {"GET", "/orders-for-signature/:id", :tenant_wide},
@@ -401,6 +403,12 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
                  {"POST", "/hirings/:id/cancel", :tenant_wide},
                  {"POST", "/employees/:id/probation-passed", :tenant_wide},
+                 # T-4451 (H4-1): the basis documents of a dismissal
+                 {"POST", "/dismissal-documents", :tenant_wide},
+                 {"GET", "/dismissal-documents/:id", :tenant_wide},
+                 {"POST", "/dismissal-documents/:id/approve", :tenant_wide},
+                 {"DELETE", "/dismissal-documents/:id", :tenant_wide},
+                 {"POST", "/dismissal-documents/:id/cancel", :tenant_wide},
                  # T-4457 (H5-2): the leave application routes, declared tenant-wide
                  {"POST", "/leave-applications", :tenant_wide},
                  {"GET", "/leave-applications/:id", :tenant_wide},

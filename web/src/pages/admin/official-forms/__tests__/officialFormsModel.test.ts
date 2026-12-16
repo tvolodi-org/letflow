@@ -1,7 +1,8 @@
 // @vitest-environment node
 /** T-1983 model tests M1-M7: registry vs priv/print_forms, per-form state, refusal codes vs the Elixir source,
  *  places, reason codes, conflict mapping, rollbackable. */
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { OfficialFormTemplateMeta } from '@/api/officialFormTemplates'
@@ -32,18 +33,59 @@ function row(over: Partial<OfficialFormTemplateMeta>): OfficialFormTemplateMeta 
   }
 }
 
+/** The source of truth: the layouts shipped in `priv/print_forms`. */
+function shippedForms(dir: string): string[] {
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json') && f !== 'messages.json')
+    .map((f) => f.replace(/\.json$/, ''))
+    .sort()
+}
+
+/** One `failed-file:` line per disagreement, naming the file that has no counterpart: the team's checks read
+ *  it to tell the change that caused the red from a change that only met it (T-4641). */
+function registryMismatches(registry: readonly string[], shipped: readonly string[]): string[] {
+  const model = 'web/src/pages/admin/official-forms/officialFormsModel.ts'
+  return [
+    ...shipped.filter((id) => !registry.includes(id)).flatMap((id) => [
+      `${id} is shipped but not in OFFICIAL_TEMPLATE_FORMS: add it to ${model}, with its code and name in officialFormsMessages.ts`,
+      `failed-file: priv/print_forms/${id}.json`,
+    ]),
+    ...registry.filter((id) => !shipped.includes(id)).flatMap((id) => [
+      `${id} is in OFFICIAL_TEMPLATE_FORMS but priv/print_forms/${id}.json does not exist`,
+      `failed-file: ${model}`,
+    ]),
+  ]
+}
+
+const PRINT_FORMS = join(REPO, 'priv', 'print_forms')
+const registryIds = OFFICIAL_TEMPLATE_FORMS.map((f) => f.id)
+
 describe('M1 registry vs priv/print_forms', () => {
   it('has exactly the shipped forms, each with en/ru/kk code and name', () => {
-    const shipped = readdirSync(join(REPO, 'priv', 'print_forms'))
-      .filter((f) => f.endsWith('.json') && f !== 'messages.json')
-      .map((f) => f.replace(/\.json$/, ''))
-      .sort()
-    expect(OFFICIAL_TEMPLATE_FORMS.map((f) => f.id).sort()).toEqual(shipped)
+    const problems = registryMismatches(registryIds, shippedForms(PRINT_FORMS))
+    expect(problems, ['registry and priv/print_forms disagree', ...problems, ''].join('\n')).toEqual([])
+    expect(new Set(registryIds).size).toBe(registryIds.length)
     for (const lang of ['en', 'ru', 'kk'] as const) {
       for (const f of OFFICIAL_TEMPLATE_FORMS) {
         expect(officialFormsMessages[lang][`officialForms.form.${f.id}.code`]).toBeTruthy()
         expect(officialFormsMessages[lang][`officialForms.form.${f.id}.name`]).toBeTruthy()
       }
+    }
+  })
+
+  it('still fails on a real mismatch: a shipped form the registry lacks, a registry id that is not shipped', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'print-forms-'))
+    try {
+      for (const f of ['z1.json', 'hr_order_new.json', 'messages.json', 'notes.txt']) writeFileSync(join(dir, f), '{}')
+      expect(shippedForms(dir)).toEqual(['hr_order_new', 'z1'])
+      const problems = registryMismatches(['z1', 'gone'], shippedForms(dir))
+      expect(problems.filter((l) => l.startsWith('failed-file:'))).toEqual([
+        'failed-file: priv/print_forms/hr_order_new.json',
+        'failed-file: web/src/pages/admin/official-forms/officialFormsModel.ts',
+      ])
+      expect(registryMismatches(['z1', 'hr_order_new'], shippedForms(dir))).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 
@@ -56,50 +98,12 @@ describe('M1 registry vs priv/print_forms', () => {
   })
 })
 
-describe('M1b the HR forms (T-4544, T-4437, T-4415, T-4438, T-4459, T-4591)', () => {
-  it('lists the HR forms as the forms of the HR module', () => {
-    expect(OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr').map((f) => f.id)).toEqual([
-      'hr_app_hire',
-      'hr_app_leave',
-      'hr_contract',
-      'hr_order_bonus',
-      'hr_order_business_trip',
-      'hr_order_cancel',
-      'hr_order_hire',
-      'hr_order_leave',
-      'hr_order_overtime',
-      'hr_order_weekend_work',
-      'hr_pers_sheet',
-      'hr_tax_ded',
-      'hr_timesheet',
-    ])
-    for (const id of ['hr_order_weekend_work', 'hr_order_overtime', 'hr_order_business_trip']) {
-      for (const lang of ['en', 'ru', 'kk'] as const) {
-        expect(officialFormsMessages[lang][`officialForms.form.${id}.name`]).toBeTruthy()
-      }
-    }
-  })
-
-  it('names the HR forms in every language', () => {
-    for (const form of [
-      'hr_app_hire',
-      'hr_app_leave',
-      'hr_contract',
-      'hr_order_bonus',
-      'hr_order_business_trip',
-      'hr_order_cancel',
-      'hr_order_hire',
-      'hr_order_leave',
-      'hr_order_overtime',
-      'hr_order_weekend_work',
-      'hr_pers_sheet',
-      'hr_tax_ded',
-      'hr_timesheet',
-    ]) {
-      expect(officialFormsMessages.en[`officialForms.form.${form}.name`]).toBeTruthy()
-      expect(officialFormsMessages.ru[`officialForms.form.${form}.name`]).toBeTruthy()
-      expect(officialFormsMessages.kk[`officialForms.form.${form}.name`]).toBeTruthy()
-    }
+// The HR ids are read from priv/print_forms (`hr_` prefix): a new HR form edits no list in this file (T-4641).
+describe('M1b the HR forms', () => {
+  it('the forms of the HR module are exactly the shipped hr_ forms', () => {
+    const hr = OFFICIAL_TEMPLATE_FORMS.filter((f) => f.module === 'hr').map((f) => f.id).sort()
+    expect(hr.length).toBeGreaterThan(0)
+    expect(hr).toEqual(shippedForms(PRINT_FORMS).filter((id) => id.startsWith('hr_')))
   })
 })
 

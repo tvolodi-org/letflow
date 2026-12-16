@@ -18,6 +18,32 @@ function section(heading: string): string {
   return NOTE.slice(i, j < 0 ? undefined : j)
 }
 
+type Pack = { definitions?: { graph?: { nodes?: { attributes?: unknown }[] } }[] }
+
+const BASE_KEYS = [...new Set<string>([...Object.values(FORMAT_KEYS).flat(), 'form_schema', 'module_writes', 'endpoint', 'service_id', 'distinct_from'])]
+
+/** Per key without a decision: what to do, then a `failed-file:` line for each pack that ships it (the note itself
+ *  for a key of the code), so the team's checks give the red to the change that brought the key (T-4641). */
+function undecidedKeys(inventory: string, packs: Record<string, Pack>): string[] {
+  const table = inventory.split('\n').filter((l) => l.startsWith('|'))
+  const decided = (key: string) => table.some((l) => l.includes(`\`${key}\``) && /SHOWN|SUMMARISED|DOCUMENTED|IGNORED/.test(l))
+  const sources = new Map<string, Set<string>>(BASE_KEYS.map((k) => [k, new Set<string>()]))
+  for (const [rel, pack] of Object.entries(packs)) {
+    for (const d of pack.definitions ?? []) {
+      for (const n of d.graph?.nodes ?? []) {
+        const a = typeof n.attributes === 'string' ? (JSON.parse(n.attributes) as object) : n.attributes
+        if (a && typeof a === 'object') for (const k of Object.keys(a)) sources.set(k, (sources.get(k) ?? new Set<string>()).add(rel))
+      }
+    }
+  }
+  return [...sources]
+    .filter(([key]) => !decided(key))
+    .flatMap(([key, rels]) => [
+      `\`${key}\` has no row with a decision (SHOWN, SUMMARISED, DOCUMENTED or IGNORED): add it to "What the definition holds" in docs/design/process-designer.md`,
+      ...(rels.size > 0 ? [...rels] : ['docs/design/process-designer.md']).map((f) => `failed-file: ${f}`),
+    ])
+}
+
 describe('process designer note', () => {
   it('D1 has the required sections and a licence on every library row', () => {
     for (const h of ['Library choice', 'What the definition holds', 'Instance path', 'Accessibility', 'Large definitions']) section(h)
@@ -29,23 +55,23 @@ describe('process designer note', () => {
   })
 
   it('D2 every known key and every shipped attribute key is in the inventory with a decision', () => {
-    const table = section('What the definition holds')
-      .split('\n')
-      .filter((l) => l.startsWith('|'))
-    const decided = (key: string) => table.some((l) => l.includes(`\`${key}\``) && /SHOWN|SUMMARISED|DOCUMENTED|IGNORED/.test(l))
-    const keys = new Set<string>(Object.values(FORMAT_KEYS).flat())
-    for (const rel of fg.sync('priv/modules/*/pack.json', { cwd: REPO })) {
-      const pack = JSON.parse(readFileSync(join(REPO, rel), 'utf8')) as { definitions?: { graph?: { nodes?: { attributes?: unknown }[] } }[] }
-      for (const d of pack.definitions ?? []) {
-        for (const n of d.graph?.nodes ?? []) {
-          const a = typeof n.attributes === 'string' ? (JSON.parse(n.attributes) as object) : n.attributes
-          if (a && typeof a === 'object') for (const k of Object.keys(a)) keys.add(k)
-        }
-      }
-    }
-    for (const k of ['form_schema', 'module_writes', 'endpoint', 'service_id', 'distinct_from']) keys.add(k)
-    const missing = [...keys].filter((k) => !decided(k))
-    expect(missing).toEqual([])
+    const packs = Object.fromEntries(
+      fg.sync('priv/modules/*/pack.json', { cwd: REPO }).map((rel) => [rel, JSON.parse(readFileSync(join(REPO, rel), 'utf8')) as Pack]),
+    )
+    expect(Object.keys(packs).length).toBeGreaterThan(0)
+    const problems = undecidedKeys(section('What the definition holds'), packs)
+    expect(problems, ['attribute keys without a decision in the note', ...problems, ''].join('\n')).toEqual([])
+  })
+
+  it('D2 still fails on a real mismatch and names the file that brought the key', () => {
+    const table = [...BASE_KEYS, 'decided_key'].map((k) => `| \`${k}\` | SHOWN |`).join('\n')
+    const pack = (attributes: unknown): Pack => ({ definitions: [{ graph: { nodes: [{ attributes }] } }] })
+    expect(undecidedKeys(table, { 'priv/modules/a/pack.json': pack({ decided_key: 1 }) })).toEqual([])
+    expect(undecidedKeys(table, { 'priv/modules/b/pack.json': pack('{"new_key":1}') })).toEqual([
+      '`new_key` has no row with a decision (SHOWN, SUMMARISED, DOCUMENTED or IGNORED): add it to "What the definition holds" in docs/design/process-designer.md',
+      'failed-file: priv/modules/b/pack.json',
+    ])
+    expect(undecidedKeys('', {}).at(-1)).toBe('failed-file: docs/design/process-designer.md')
   })
 
   it('D3 the instance-path section names its evidence sources', () => {
