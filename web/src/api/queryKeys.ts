@@ -282,6 +282,11 @@ export const queryKeys = {
     orders: (tenantId: string, filters?: Record<string, string>) =>
       [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,
     order: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'orders', id] as const,
+    /** HR slice H6 (row H6-4): the month sheet and its history. */
+    timesheet: (tenantId: string, year: number, month: number) =>
+      [...queryKeys.hr.all(tenantId), 'timesheet', year, month] as const,
+    timesheetHistory: (tenantId: string, year: number, month: number) =>
+      [...queryKeys.hr.all(tenantId), 'timesheet', year, month, 'history'] as const,
     /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
     hirings: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'hirings'] as const,
     hiring: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'hirings', id] as const,
