@@ -581,10 +581,18 @@ export default function HrOrderPage({
               </FormSection>
             )}
 
+            {isDraft && !isNew && isDismissal && (
+              // Held until the effects of the order exist (build row H4-2): the server refuses it until then.
+              <p className="lf-hint" id="hr-order-approve-reason">
+                {t('hr.dismissal.refusal.kind_not_postable')}
+              </p>
+            )}
             {isDraft && !isNew && (
               <div className="lf-btn-row">
                 <Button
                   variant="primary"
+                  disabled={isDismissal}
+                  aria-describedby={isDismissal ? 'hr-order-approve-reason' : undefined}
                   onClick={() => {
                     void approveOrder()
                   }}

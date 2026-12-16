@@ -82,6 +82,38 @@ describe('the Dismiss button of the card', () => {
     expect(screen.queryByTestId('hr-employee-documents-new')).toBeNull()
   })
 
+  it.each([
+    ['dismissed', false],
+    ['working', true],
+  ])('the Leave tab of a %s card offers the balance correction: %s', async (status, offered) => {
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${BASE}/employees/card-1`
+        ? { record_id: 'card-1', surname: 'Invented', name: 'Employee', status }
+        : path === `${BASE}/employees/card-1/leave-balance`
+          ? { balance: '3', movements: [] }
+          : { items: [], next_cursor: null },
+    )
+    wrap(<HrEmployeeCardPage id="card-1" initialTab="leave" />)
+    await screen.findByTestId('hr-leave-balance')
+    expect(screen.queryByTestId('hr-leave-correct') !== null).toBe(offered)
+  })
+
+  it('text typed in the dismissal tab makes the card dirty, so closing the pane asks first', async () => {
+    const onDirtyChange = vi.fn()
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${BASE}/employees/card-1`
+        ? { record_id: 'card-1', surname: 'Invented', name: 'Employee', status: 'working' }
+        : { items: [], next_cursor: null },
+    )
+    wrap(<HrEmployeeCardPage id="card-1" onDirtyChange={onDirtyChange} />)
+    fireEvent.click(await screen.findByTestId('hr-employee-card-dismiss'))
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true)
+    type('City', 'Inventedburg')
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true))
+    type('City', '')
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false))
+  })
+
   it('a working card keeps the New document menu', async () => {
     card('working')
     fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }))
@@ -213,11 +245,13 @@ describe('the dismissal order on the order screen', () => {
     )
   })
 
-  it('an approval the server does not allow yet says that the employee stays working', async () => {
-    clientMock.post.mockRejectedValue(refused('kind_not_postable'))
+  it('the approval is held until the effects exist, and says before any click that the employee stays working', async () => {
     wrap(<HrOrderPage orderId="order-1" />)
     await waitFor(() => expect(screen.getByLabelText('Unused leave, days')).toHaveValue('5'))
-    fireEvent.click(screen.getByTestId('hr-order-approve'))
-    expect(await screen.findByText('A dismissal order cannot be approved yet. It stays a draft and the employee stays working.')).toBeInTheDocument()
+    const approve = screen.getByTestId('hr-order-approve')
+    expect(approve).toBeDisabled()
+    expect(approve).toHaveAccessibleDescription('A dismissal order cannot be approved yet. It stays a draft and the employee stays working.')
+    fireEvent.click(approve)
+    expect(clientMock.post).not.toHaveBeenCalled()
   })
 })

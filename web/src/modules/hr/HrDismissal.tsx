@@ -6,7 +6,7 @@
  *  opens in the order screen. These are plain documents: nothing here changes the card (the effects of an
  *  approved order are build row H4-2), and the screen claims no such effect. Every rule (R1 to R6) is the
  *  server's; the screen shows its answer. */
-import { useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
@@ -86,8 +86,11 @@ export function HrDismissalTab({
   cardId,
   initialType = 'agreement',
   initialDocument = null,
+  onDirtyChange,
 }: {
   cardId: string
+  /** Tells the card that the tab holds typed text which closing the pane would drop. */
+  onDirtyChange?: (dirty: boolean) => void
   /** The type and the basis document the tab starts with (the harness states of the screen). */
   initialType?: DismissalType
   initialDocument?: DismissalDocument | null
@@ -108,6 +111,15 @@ export function HrDismissalTab({
   /** The basis line of the order: the screen proposes it from the document until the officer types one. */
   const [typedBasis, setTypedBasis] = useState<string | null>(null)
   const [order, setOrder] = useState(() => readDismissalValues(undefined))
+
+  const dirty =
+    (doc === null && Object.values(fields).some((value) => value.trim() !== '')) ||
+    typedBasis !== null ||
+    Object.values(order).some((value) => value.trim() !== '')
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
 
   const kind = type === 'agreement' ? 'application' : 'notice'
   const skip = kind === 'application' && notNeeded

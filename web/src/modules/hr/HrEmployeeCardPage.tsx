@@ -308,6 +308,7 @@ function HrEmployeeCardInner({
   /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
    *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
   const [statementDirty, setStatementDirty] = useState(false)
+  const [dismissalDirty, setDismissalDirty] = useState(false)
   const editDirty = editing
     ? HR_CARD_FIELDS.some(field => {
         const typed = values[field.key]
@@ -317,7 +318,7 @@ function HrEmployeeCardInner({
         return typedText !== storedText
       })
     : false
-  const dirty = editDirty || statementDirty
+  const dirty = editDirty || statementDirty || dismissalDirty
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -618,13 +619,13 @@ function HrEmployeeCardInner({
 
             {leaveSeen && (
               <div hidden={tab !== 'leave'}>
-                <HrLeaveTab key={current.record_id} cardId={current.record_id} working={current.status === 'working'} />
+                <HrLeaveTab key={current.record_id} cardId={current.record_id} working={current.status === 'working'} readOnly={current.status === 'dismissed'} />
               </div>
             )}
 
             {dismissalSeen && current.status === 'working' && (
               <div hidden={tab !== 'dismissal'}>
-                <HrDismissalTab key={current.record_id} cardId={current.record_id} />
+                <HrDismissalTab key={current.record_id} cardId={current.record_id} onDirtyChange={setDismissalDirty} />
               </div>
             )}
 

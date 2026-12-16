@@ -343,6 +343,22 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     render: () => page(<HrEmployeesPage employeeId="card-long" />),
   },
   {
+    // The Leave tab of a dismissed card: the balance is shown, no correction is offered.
+    name: 'hr-employee-card-dismissed-leave',
+    initialPath: '/admin/hr/employees/card-dismissed',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [
+      employeesRoute(ALL_CARDS),
+      dismissedCardRoute,
+      orgUnitRoute,
+      {
+        match: (path, method) => path === '/api/v1/modules/hr/employees/card-dismissed/leave-balance' && method === 'GET',
+        reply: () => ({ status: 200, body: { balance: '3', movements: [] } }),
+      },
+    ],
+    render: () => page(<HrEmployeesPage employeeId="card-dismissed" initialTab="leave" />),
+  },
+  {
     // A dismissed card is read-only: the screen says so and offers no change of the card.
     name: 'hr-employee-card-dismissed',
     initialPath: '/admin/hr/employees/card-dismissed',
