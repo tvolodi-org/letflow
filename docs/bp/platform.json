@@ -4457,7 +4457,7 @@
     "id": "BP-PLATFORM-55",
     "area": "platform",
     "title": "HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)",
-    "description": "Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are H5-3 and are NOT built yet: today the balance is derived from the approved orders). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order is to write a 'returned' movement (H5-3, not built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).",
+    "description": "Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are built (H5-3, T-4458, see BP-HR-52): the balance is the accrual plus the stored movements). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement (H5-3, built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4483,7 +4483,7 @@
           "planned HR module route (H5-2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163"
         ],
         "result": "a leave process is open, or a readable refusal"
       },
@@ -4515,7 +4515,7 @@
         "functions": [
           "Letflow.Documents.issue (K-series number at approval)",
           "Letflow.Approval.Stage one-action fact (two log facts)",
-          "planned: the 'taken' movement of the balance and the stored count (H5-3)"
+          "the 'taken' movement of the balance and the stored count (H5-3, built)"
         ],
         "route": [
           "planned HR module route (H5-2, H5-3)"
@@ -4570,7 +4570,7 @@
     "id": "BP-PLATFORM-56",
     "area": "platform",
     "title": "HR: correct an employee's vacation balance with a reason, including the opening balance (design H5)",
-    "description": "DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. Nothing is built.",
+    "description": "DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. The API of H5-3 is built, see BP-HR-52 (docs/bp/hr/h5-vacation.md): the register of the movements, the plain read of the stored balance and the correction route. NOT built: the computed monthly accrual (T-4593) and the screens (H5-6).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4588,14 +4588,16 @@
           "employee card: balance movements list and correction form (planned, H5-6)"
         ],
         "functions": [
-          "planned: the balance register and the correction with refusal R7 (H5-3)"
+          "the balance register and the correction with refusal R7 (H5-3, built)"
         ],
         "route": [
-          "planned HR module route (H5-3; path set by H1)"
+          "GET /api/v1/modules/hr/employees/:id/leave-balance",
+          "POST /api/v1/modules/hr/employees/:id/leave-balance/corrections"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/identity/tenant_settings.ex:39"
+          "lib/letflow/api/authorization.ex:163",
+          "lib/letflow/identity/tenant_settings.ex:40",
+          "lib/letflow/modules/hr/leave_movements.ex:74"
         ],
         "result": "a correction movement stored, the balance changed by its days, a change-log line"
       }
@@ -4647,7 +4649,7 @@
         "code_refs": [
           "lib/letflow/routers/tenant_settings.ex:11",
           "lib/letflow/routers/tenant_settings.ex:88",
-          "lib/letflow/identity/tenant_settings.ex:39",
+          "lib/letflow/identity/tenant_settings.ex:40",
           "lib/letflow/identity/tenant.ex:413",
           "lib/letflow/country_pack.ex:58"
         ],
@@ -4827,7 +4829,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2271"
+          "lib/letflow/api/authorization.ex:2282"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
@@ -4872,7 +4874,7 @@
     "id": "BP-PLATFORM-60",
     "area": "platform",
     "title": "HR: fill, correct, close, reopen and print the month timesheet (design H6)",
-    "description": "BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen); the template and the print route of the sheet (H6-5) and the three orders (H6-3, H6-6) are not built.",
+    "description": "BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the KZ default template built on the owner's sample layout (D-276, D-268); the grid of the sheet is rendered by the platform, so a tenant's own copy of the template is not used for it yet (T-4415). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen) and the print of the sheet (the KZ default template, the two print routes and the grid block of the print module, H6-5, T-4415) is built; the three orders (H6-3, H6-6) are not built.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4959,16 +4961,21 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "the Print menu of the screen: the filled sheet and the empty form (built, H6-4); the KZ default template hr_timesheet and the print route are planned H6-5"
+          "the Print menu of the screen: the filled sheet and the empty form (built, H6-4); Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet; the weekend and holiday shading and the page break every 15 rows of the design are left out)"
         ],
         "functions": [
-          "Letflow.Documents.OfficialFormTemplates.active_for_print",
-          "Letflow.Documents.OfficialFormTemplates.copy_default"
+          "Letflow.Modules.Hr.TimesheetPrint.data/5",
+          "Letflow.Modules.Hr.TimesheetPrint.empty_data/5",
+          "Letflow.Documents.FormPrint.build/5"
         ],
         "route": [
-          "planned GET /api/v1/modules/hr/timesheets/:year/:month/print"
+          "GET /api/v1/modules/hr/timesheets/:year/:month/print",
+          "GET /api/v1/modules/hr/timesheets/print-empty"
         ],
         "code_refs": [
+          "lib/letflow/modules/hr/timesheet_print.ex:52",
+          "lib/letflow/modules/hr/timesheet_print.ex:66",
+          "lib/letflow/documents/form_print.ex:730",
           "web/src/modules/hr/TimesheetPage.tsx:337",
           "lib/letflow/documents/official_form_templates.ex:209",
           "lib/letflow/documents/official_form_templates.ex:77"
@@ -4988,7 +4995,8 @@
       "a day outside the employment: day_outside_employment",
       "hours below 0 or above 24 a day: hours_invalid",
       "close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended",
-      "a user without HrAccess (the tenant administrator included: he holds none until a role of his carries the grant, owner D-276 point 1) gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes"
+      "a user without HrAccess (the tenant administrator included: he holds none until a role of his carries the grant, owner D-276 point 1) gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes",
+      "the print of the sheet: a month outside 1..12: invalid_month; an unknown format or language: invalid_format, invalid_lang"
     ],
     "tests": [
       "test/letflow/modules/hr/timesheet_actions_test.exs",
@@ -5032,7 +5040,7 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:47",
           "lib/letflow/modules/hr/order_kinds.ex:31"
@@ -5053,7 +5061,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576",
           "lib/letflow/country_pack/working_calendar.ex:85"
         ],
@@ -5126,7 +5134,7 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:56",
           "lib/letflow/modules/hr/order_kinds.ex:32"
@@ -5147,7 +5155,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
@@ -5218,7 +5226,7 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:64",
           "lib/letflow/modules/hr/order_kinds.ex:33"
@@ -5239,7 +5247,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
@@ -5309,7 +5317,7 @@
           "planned HR module route (H4-1; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163"
         ],
         "result": "a dismissal process is open, or a readable refusal"
       },
@@ -5344,7 +5352,7 @@
           "planned HR module route (H4-2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
           "lib/letflow/number_sequences.ex:329"
@@ -5417,7 +5425,7 @@
           "planned HR module route (H4-1; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163"
         ],
         "result": "a dismissal process is open, or a readable refusal"
       },
@@ -5455,7 +5463,7 @@
           "planned HR module route (H4-2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
           "lib/letflow/number_sequences.ex:329"
@@ -5502,7 +5510,7 @@
     "id": "BP-PLATFORM-66",
     "area": "platform",
     "title": "Show the side menu from a menu register (design)",
-    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
     "actors": [
       {
         "role": "any signed-in user",
@@ -5510,8 +5518,8 @@
       }
     ],
     "preconditions": [
-      "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 5",
-      "the first slice is not queued; none of it is on main"
+      "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 6",
+      "none of the five slices of docs/bp/platform-side-menu.md section 5 is queued or on main"
     ],
     "tasks": [
       {
@@ -5551,6 +5559,59 @@
           "lib/letflow/routers/me.ex:122"
         ],
         "result": "planned: the same menu, built from the records of the installed modules instead of lists in web code"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the side menu of the web shell with module groups and sub-groups (planned, requirement R1)"
+        ],
+        "functions": [
+          "planned: group records in the module manifest, drawn as a tree of up to 3 levels"
+        ],
+        "route": [
+          "planned GET /api/v1/me/menu"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:244",
+          "web/src/components/ui/TreeView.tsx:49"
+        ],
+        "result": "planned: the person opens a group such as HR and finds the screen under its sub-group"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the search field in the pinned header of the side menu, outside the scrolling tree (planned, requirement R2)"
+        ],
+        "functions": [
+          "planned: narrowing of the person's own menu tree in the browser by the label in the person's language"
+        ],
+        "route": [
+          "no request"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:243",
+          "web/src/components/layout/navMessages.ts:262"
+        ],
+        "result": "planned: typing leaves the matching items with their parents; clearing gives the full menu back"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the collapse button of the side menu (exists at the bottom, inside the scrolling menu; planned pinned in the upper part, requirement R3)"
+        ],
+        "functions": [
+          "today: the collapsed state is saved per user in the preference ui.layout"
+        ],
+        "route": [
+          "GET /api/v1/me/preferences",
+          "PUT /api/v1/me/preferences"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:271",
+          "web/src/components/ui/layout/splitEngine.ts:107",
+          "lib/letflow/routers/me.ex:134"
+        ],
+        "result": "the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, today without a button of its own (planned: Close menu in the pinned header)"
       }
     ],
     "inputs": [
@@ -5570,6 +5631,6 @@
     "status": "planned",
     "executed_by": "direct",
     "scenario": null,
-    "requirement": "no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform-side-menu.md section 4"
+    "requirement": "no REQ entry: design only, no build task queued; the five slices are described in docs/bp/platform-side-menu.md section 5"
   }
 ]

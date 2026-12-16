@@ -17,7 +17,7 @@ import { formatDate } from '@/i18n/format'
 import { CopyDefaultDialog } from './CopyDefaultDialog'
 import { FieldPicker } from './FieldPicker'
 import { RefusalList } from './RefusalList'
-import { TEMPLATE_LOCALES, formState, knownReasonId, rollbackable, rowsOf } from './officialFormsModel'
+import { TEMPLATE_LOCALES, formState, knownReasonId, rollbackable, rowsOf, usesCompanyTemplate } from './officialFormsModel'
 
 export interface CopyResult {
   ok: boolean
@@ -93,6 +93,10 @@ export function OfficialFormDetail(props: Props) {
   const date = (v: string | null) => (v ? formatDate(v, { year: 'numeric', month: 'numeric', day: 'numeric' }, locale) : '—')
   const langName = (l: string) => t(`officialForms.locale.${l}`)
   const byId = new Map(formRows.map((r) => [r.id, r]))
+  /** A form the platform prints itself (the month sheet, T-4415): the print reads the shipped
+   *  layout and never an own copy of the template, so the panel offers no template action and
+   *  says why (owner checklist 13 and 23: no dead button, no promise the print does not keep). */
+  const ownTemplate = usesCompanyTemplate(form)
 
   const columns: DataTableColumn<OfficialFormTemplateMeta>[] = [
     {
@@ -212,50 +216,63 @@ export function OfficialFormDetail(props: Props) {
         path={t(`officialForms.form.${form}.code`)}
         actions={
           <>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={onStarter} data-testid="official-forms-starter">
-              {t('officialForms.action.downloadStarter')}
-            </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setCopyError(null); setCopyOpen(true) }} data-testid="official-forms-copy-default">
-              {t('officialForms.action.copyDefault')}
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => setOpen((o) => !o)} data-testid="official-forms-upload-toggle">
-              {t('officialForms.action.upload')}
-            </Button>
+            {ownTemplate && (
+              <>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={onStarter} data-testid="official-forms-starter">
+                  {t('officialForms.action.downloadStarter')}
+                </Button>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => { setCopyError(null); setCopyOpen(true) }} data-testid="official-forms-copy-default">
+                  {t('officialForms.action.copyDefault')}
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => setOpen((o) => !o)} data-testid="official-forms-upload-toggle">
+                  {t('officialForms.action.upload')}
+                </Button>
+              </>
+            )}
             <Button variant="ghost" size="sm" iconOnly label={t('officialForms.close')} icon={<X className="lf-icon" aria-hidden="true" />} onClick={onClose} />
           </>
         }
       />
       <div className="lf-card__body lf-form">
+        {!ownTemplate && (
+          <Banner tone="info">
+            <span data-testid="official-forms-platform-rendered">{t('officialForms.notice.platformRendered')}</span>
+          </Banner>
+        )}
         <FormSection title={t('officialForms.section.current')}>
           <ul data-testid="official-forms-current" aria-busy={loading || undefined}>
             {!loading && TEMPLATE_LOCALES.filter((l) => l !== 'default' || state.active.some((r) => r.locale === 'default')).map((l) => {
               const a = state.active.find((r) => r.locale === l)
               return (
                 <li key={l}>
-                  {a
+                  {a && ownTemplate
                     ? t('officialForms.current.own', { lang: langName(l), n: a.version_no, date: date(a.activated_at) })
                     : t('officialForms.current.standard', { lang: langName(l) })}
                 </li>
               )
             })}
           </ul>
-          <p className="caption lf-faint">{t('officialForms.current.pdf')}</p>
-          <p className="caption lf-faint">{t('officialForms.current.pdfEdited')}</p>
+          {ownTemplate && <p className="caption lf-faint">{t('officialForms.current.pdf')}</p>}
+          {ownTemplate && <p className="caption lf-faint">{t('officialForms.current.pdfEdited')}</p>}
         </FormSection>
 
-        <FormSection title={t('officialForms.howto.title')}>
-          <ol data-testid="official-forms-howto">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <li key={n}>{t(`officialForms.howto.${n}`)}</li>
-            ))}
-          </ol>
-        </FormSection>
+        {ownTemplate && (
+          <FormSection title={t('officialForms.howto.title')}>
+            <ol data-testid="official-forms-howto">
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <li key={n}>{t(`officialForms.howto.${n}`)}</li>
+              ))}
+            </ol>
+          </FormSection>
+        )}
 
-        <FormSection title={t('officialForms.fields.title')}>
-          <FieldPicker form={form} />
-        </FormSection>
+        {ownTemplate && (
+          <FormSection title={t('officialForms.fields.title')}>
+            <FieldPicker form={form} />
+          </FormSection>
+        )}
 
-        {open && (
+        {ownTemplate && open && (
           <FormSection title={t('officialForms.section.upload')}>
             <div data-testid="official-forms-upload">
               <Select
@@ -294,18 +311,20 @@ export function OfficialFormDetail(props: Props) {
           </FormSection>
         )}
 
-        <FormSection title={t('officialForms.section.versions')}>
-          <DataTable
-            density="compact"
-            columns={columns}
-            data={formRows}
-            isLoading={loading}
-            getRowId={(r) => r.id}
-            emptyMessage={t('officialForms.versions.empty')}
-            emptyText={t('officialForms.versions.emptyText')}
-            labels={{ loading: t('officialForms.loading'), retry: t('officialForms.retry') }}
-          />
-        </FormSection>
+        {ownTemplate && (
+          <FormSection title={t('officialForms.section.versions')}>
+            <DataTable
+              density="compact"
+              columns={columns}
+              data={formRows}
+              isLoading={loading}
+              getRowId={(r) => r.id}
+              emptyMessage={t('officialForms.versions.empty')}
+              emptyText={t('officialForms.versions.emptyText')}
+              labels={{ loading: t('officialForms.loading'), retry: t('officialForms.retry') }}
+            />
+          </FormSection>
+        )}
       </div>
       {copyOpen && (
         <CopyDefaultDialog

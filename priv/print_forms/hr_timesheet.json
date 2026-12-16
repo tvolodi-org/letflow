@@ -1,0 +1,24 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_timesheet",
+  "page": {"orientation": "landscape", "margins_mm": [15, 10, 15, 10], "font_pt": 11, "table_font_pt": 7},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_timesheet.org_name"},
+      {"key": "org_bin", "label": "hr_timesheet.org_bin"}
+    ]},
+    {"type": "title", "label": "hr_timesheet.title"},
+    {"type": "field", "key": "month_year", "label": "hr_timesheet.month_year"},
+    {"type": "boxed_pairs", "cells": [
+      {"key": "norm_days", "label": "hr_timesheet.norm_days"},
+      {"key": "norm_hours", "label": "hr_timesheet.norm_hours"}
+    ]},
+    {"type": "grid", "grid_rows": "rows", "grid_columns": "columns", "grid_days": "days", "grid_totals": "totals_columns"},
+    {"type": "table", "rows": "legend", "columns": [
+      {"key": "code", "label": "hr_timesheet.c_code", "width": 8},
+      {"key": "legend", "label": "hr_timesheet.c_meaning", "width" : 60}
+    ]},
+    {"type": "signature_table", "key": "prepared_by", "label": "hr_timesheet.prepared_by", "parts": ["name", "position"]},
+    {"type": "signature_table", "key": "head", "label": "hr_timesheet.head", "parts": ["name", "position"]}
+  ]
+}

@@ -43,6 +43,7 @@ import {
   formState,
   rowsOf,
   uploadErrorKey,
+  usesCompanyTemplate,
   type OfficialTemplateForm,
 } from './officialFormsModel'
 
@@ -248,7 +249,11 @@ function OfficialFormTemplatesInner(props: OfficialFormTemplatesPageProps) {
     <>
       <PageHeader eyebrow={t('officialForms.eyebrow')} title={t('officialForms.title')} lede={t('officialForms.lede')} />
       <Banner tone="info">
-        <span data-testid="official-forms-notice">{t('officialForms.notice.printsPending')}</span>
+        <span data-testid="official-forms-notice">
+          {selected && !usesCompanyTemplate(selected.id)
+            ? t('officialForms.notice.platformRenderedShort')
+            : t('officialForms.notice.printsPending')}
+        </span>
       </Banner>
       <QueryStateBoundary
         state={list.isError ? classifyError(list.error) : 'success'}

@@ -8,12 +8,14 @@ export interface OfficialTemplateForm {
 }
 
 /** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`.
- *  The two HR order forms (T-4428) are shipped forms like the others: the tenant's own active
- *  copy of them is what the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`),
- *  so the screen lists them and the tenant can replace them with its own Word template.
- *  The register of the HR order series (T-4592, `hr_order_register`) is a shipped form of the same
- *  kind: the print of the register takes the tenant's own active copy of it too, so the screen
- *  lists it as well. */
+ *  The HR forms are shipped forms like the others: the tenant's own active copy of them is what
+ *  the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`), so the screen lists
+ *  them and the tenant can replace them with its own Word template. The month sheet (T-4415) is
+ *  listed here too, but its grid is rendered by the platform (the print reads the KZ default
+ *  layout, not a copy of the template), so the tenant's own copy of the sheet is not used by the
+ *  print yet: the screen offers no template action for it and says why.
+ *  The register of the HR order series (T-4592, `hr_order_register`) is a shipped form too: the
+ *  print of the register takes the tenant's own active copy of it, so the screen lists it. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
@@ -41,7 +43,19 @@ export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'hr_order_weekend_work', module: 'hr' },
   { id: 'hr_pers_sheet', module: 'hr' },
   { id: 'hr_tax_ded', module: 'hr' },
+  { id: 'hr_timesheet', module: 'hr' },
 ]
+
+/** The forms whose print the platform renders itself (T-4415): the month sheet is a GRID whose
+ *  columns are data, so the print reads the KZ default layout and never an own copy of the
+ *  template. A company template of such a form is not used by the print yet, so the screen offers
+ *  no template action for it (the detail panel says why). */
+export const PLATFORM_RENDERED_FORMS: readonly string[] = ['hr_timesheet']
+
+/** Whether the print of the form reads the company's own template. */
+export function usesCompanyTemplate(form: string): boolean {
+  return !PLATFORM_RENDERED_FORMS.includes(form)
+}
 
 /** `FormTemplate.refusal_codes/0`; test M3 pins the list to the Elixir source. */
 export const REFUSAL_CODES = [

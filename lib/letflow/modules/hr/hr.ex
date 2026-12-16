@@ -78,6 +78,23 @@ defmodule Letflow.Modules.Hr do
 
   Adds the type `hr_leave_application` and the order kind `leave` (`Letflow.Modules.Hr.Leave`).
 
+  ## H5-3 leave balance register (T-4458), version 0.9.0
+
+  Adds the type `hr_leave_movement`, the register of the leave balance
+  (`Letflow.Modules.Hr.LeaveMovements`): one row per movement (taken, returned, compensation,
+  correction), the correction route and the plain read of the stored balance. The computed
+  accrual is not part of this version (T-4593).
+
+  The version is 0.9.0, not 0.8.0: T-4555 already took 0.8.0 on the trunk (the Chief HR Officer
+  list is gone), and a version that is not above the one already deployed is a change no tenant
+  would upgrade to. The module has no per-module upgrade hook (`on_upgrade/2` is not a callback
+  of `Letflow.Modules.Module`), so the version is a stamp here: the register starts empty and the
+  officer records the opening balance with a correction.
+
+  The `widens_grants` declaration of 0.8.0 is removed in this version: it declared a narrowing
+  that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
+  a module whose version moves when no narrowing row matches it.
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -120,7 +137,8 @@ defmodule Letflow.Modules.Hr do
     "hr_contract",
     "hr_contract_register",
     "hr_assignment",
-    "hr_leave_application"
+    "hr_leave_application",
+    "hr_leave_movement"
   ]
 
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
@@ -137,19 +155,12 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.8.0",
+    version: "0.9.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
     permissions: [:HrOrdersSignRead],
     role_grants: %{},
-    # T-4555 (owner D-276 point 1): the Chief HR Officer list and its permission `:HrOfficersManage`
-    # are gone, so the two roles that held it through the administrator catch-alls lose it. The
-    # narrowing is declared here (GH #2586 / REQ-498, decision 0055 D7).
-    widens_grants: [
-      {:PLATFORM_ADMIN, :HrOfficersManage},
-      {:TENANT_ADMIN, :HrOfficersManage}
-    ],
     required_roles: [],
     settings_schema: nil,
     route_policies: [
@@ -170,7 +181,8 @@ defmodule Letflow.Modules.Hr do
       "hr_contract",
       "hr_contract_register",
       "hr_assignment",
-      "hr_leave_application"
+      "hr_leave_application",
+      "hr_leave_movement"
     ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -185,7 +197,8 @@ defmodule Letflow.Modules.Hr do
       "hr_contract" => :tenant_wide,
       "hr_contract_register" => :tenant_wide,
       "hr_assignment" => :tenant_wide,
-      "hr_leave_application" => :tenant_wide
+      "hr_leave_application" => :tenant_wide,
+      "hr_leave_movement" => :tenant_wide
     },
     import_functions: []
   )
