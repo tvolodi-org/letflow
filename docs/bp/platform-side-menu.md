@@ -5,7 +5,8 @@ understand it should be a register (db table) where we put a record with paramet
 items as the required structure. It should be routine."
 
 **Amended 16 Dec 2026 (task T-4629)** with the owner's three additions: a menu hierarchy, a quick search over the menu, and the
-collapse of the menu with its control in the upper part. They are section 4. The slice table is section 5.
+collapse of the menu with its control in the upper part. They are section 4. The slice table is section 5. The owner then made one
+point explicit: the collapse control and the search box are pinned at the top, and only the tree scrolls (section 4.4).
 
 **Design only. No code is changed and no build task is queued.** Every statement about today was read in the code on the trunk,
 commit `d5361519b`, and for the three additions on commit `4e2fa6a99`. Each one names its file and line.
@@ -19,7 +20,9 @@ commit `d5361519b`, and for the three additions on commit `4e2fa6a99`. Each one 
   company keeps only its own changes in a table.
 - The work is five slices, each merged on its own (section 5). The first is small: one server endpoint and one module moved
   over. Nothing changes for the user on that day. Then come the hierarchy, the search, the collapse control and the other modules.
-- Collapse to icons is already built and already remembered per user. What changes is the place of its button (section 4.3).
+- Collapse to icons is already built and already remembered per user. Its button is at the bottom of the menu, inside the part that
+  scrolls, which is why you have to scroll down to find it (section 4.3). Moving it to a pinned place at the top is a few-line fix:
+  2 files, about 20 lines (section 4.4). Nothing is built or queued here.
 
 ## 1. How the menu works today
 
@@ -269,7 +272,8 @@ form with no routing and no waiting. Neither is a business process. No register 
 5. The module manifest on the server knows nothing about the menu, and no endpoint answers "the menu of this person".
 6. A company administrator cannot hide or reorder anything.
 7. There is no hierarchy and no way to find an item by typing. A person with all modules reads 57 links.
-8. The collapse button is at the bottom of the menu, below all the links. The owner wants it at the top.
+8. The collapse button is at the bottom of the menu, below all the links, and the whole menu scrolls as one piece. With a long menu
+   the person has to scroll down to reach it. The owner wants it pinned at the top, always visible.
 
 ## 4. The three additions of the owner (16 Dec 2026)
 
@@ -326,7 +330,8 @@ names wrap to a second line. Nothing scrolls sideways. Opening a group does not 
 
 **Required.**
 
-- R2.1 One text field at the top of the menu, under the company name and above the links. Placeholder: "Search the menu" /
+- R2.1 One text field in the pinned header of the menu (section 4.4), under the company name and above the tree. It does not scroll:
+  it is visible however far the tree is scrolled. Placeholder: "Search the menu" /
   "Поиск по меню" / "Мәзірден іздеу" (proposed words). Search and filter are this one field: typing narrows the tree.
 - R2.2 It matches the label in the language the person uses now, the same text the link shows. It matches any part of the label and
   ignores upper and lower case. In Russian, "е" also finds "ё". It does not search the other two languages.
@@ -342,7 +347,8 @@ names wrap to a second line. Nothing scrolls sideways. Opening a group does not 
 - R2.9 In the icon rail there is no room for a field. The rail shows a search icon; pressing it expands the menu and puts the cursor
   in the field.
 
-**At 390 px.** The field is the first thing in the drawer after the company name, full width of the drawer. It does not take the
+**At 390 px.** The field is in the same pinned header of the drawer, after the company name, full width of the drawer. It does not
+scroll with the tree. It does not take the
 cursor by itself when the drawer opens, because the phone keyboard would cover the links.
 
 ### 4.3 Requirement R3: collapse of the menu, control in the upper part
@@ -356,6 +362,7 @@ cursor by itself when the drawer opens, because the phone keyboard would cover t
 | Remembered per user | Built. `user_preferences`, key `ui.layout`, field `shell.sidenav.collapsed`; "Reset layout" clears it | `splitEngine.ts:105-108`, `preferences.ts:19-21`, `AppShell.tsx:290-299` |
 | Words in en, ru, kk | Built | `layoutMessages.ts:30-31`, `:46-47`, `:62-63` |
 | **Where the button is** | **At the bottom, in the menu's footer, after all the links** | `AppShell.tsx:270-283` |
+| **Is it inside the scrolling part?** | **Yes.** The whole menu, the `aside` at `AppShell.tsx:233`, is the one scroll container (`height: 100vh; overflow-y: auto`). Company name, links and footer scroll together. When the links are taller than the window, the button is below the visible area | `components.css:259`, `:271`, `base.css:28-30` |
 | Under 900 px | No rail. The menu is a drawer and the button is hidden | `AppShell.tsx:174`, `components.css:857`, `:1042-1043` |
 
 **Required.**
@@ -365,13 +372,43 @@ cursor by itself when the drawer opens, because the phone keyboard would cover t
 - R3.2 It does what it does today, with the same words and the same icon. The divider keeps working.
 - R3.3 The state stays where it is kept today: per user, per company, in `ui.layout`. No new setting. A person who collapsed the menu
   finds it collapsed after a reload and on another device. The slice proves both with a test.
-- R3.4 The button stays in place when a long menu is scrolled, so it can always be reached.
-- R3.5 Sign out, Reset layout, the theme switch and the person's name stay in the footer.
+- R3.4 **The button is constantly visible.** It is in the pinned header of the menu (section 4.4), outside the part that scrolls. A
+  person never scrolls to reach it, in the full menu and in the icon rail, whatever the number of links and wherever the tree is scrolled to.
+- R3.5 Sign out, Reset layout, the theme switch and the person's name stay in the footer. The footer is outside the scrolling part too.
 
 **At 390 px** (and everywhere under 900 px, the breakpoint of the design system as built, `AppShell.tsx:37`). Per the design system
-the sidebar becomes a drawer on a phone (`docs/design-system/principles.md:73`). There is no rail and no collapse button. The menu
-button in the top bar opens and closes the drawer, as today. A collapsed state saved on a desktop does not affect the drawer: the
-drawer always shows full labels (`AppShell.tsx:174`).
+the sidebar becomes a drawer on a phone (`docs/design-system/principles.md:73`). There is no rail: to collapse a drawer is to close it.
+So the same place in the pinned header holds a "Close menu" button, with the words that already exist
+(`web/src/components/ui/uiMessages.ts:36`). Today the open drawer has no close button of its own: the collapse button is hidden
+there (`components.css:857`) and the drawer closes by the dark background, Escape or navigation. Those three keep working, and the
+menu button in the top bar still opens the drawer. A collapsed state saved on a desktop does not affect the drawer: the drawer
+always shows full labels (`AppShell.tsx:174`).
+
+### 4.4 The pinned header: only the tree scrolls (owner's clarification, binds R2 and R3)
+
+The menu has three parts, one under the other. The same three parts at 1440 px, in the icon rail and in the drawer at 390 px.
+
+| Part, from the top | What is in it | Scrolls? |
+|---|---|---|
+| Header | company name, the collapse button (at 390 px: "Close menu"), the search box (in the rail: the search icon) | **No. Pinned** |
+| Tree | the section headings, groups and links; with a search text, the matches and their parents | **Yes. This is the only scroll container** |
+| Footer | person's name and roles, Sign out, Reset layout, theme | No. Pinned at the bottom |
+
+How, in the existing files: the `aside` (`components.css:259`) stops scrolling and keeps its height and its column layout; the `nav`
+(`AppShell.tsx:243`) takes the remaining height and gets `overflow-y: auto`. Today the `nav` has `display: contents`
+(`base.css:28-30`); that rule is replaced. `components.css` is generated, so the new rules go into `base.css`.
+
+**Is it a small fix today, before the five slices? Yes.** To get only "the collapse button is always visible at the top":
+
+| File | Line | Change | Size |
+|---|---|---|---|
+| `web/src/components/layout/AppShell.tsx` | `271-283` | cut the button out of the footer and paste it as the first child of the `aside`, after line `233` | 13 lines moved, none written |
+| `web/src/styles/base.css` | new rule | `.lf-sidenav__toggle`: `position: sticky`, `top: 0`, a `z-index` and the menu's own background colour | about 6 lines |
+
+That is 2 files and about 20 lines. The existing tests find the button by its test id, not by its place
+(`web/src/components/layout/__tests__/AppShell.sidenav.test.tsx:67`). The fix does not include the search box, the split into three
+parts or the "Close menu" button at 390 px: those are slices 3 and 4. **It is not built here and nothing is queued.** If it is taken
+first, slice 4 gets smaller by the same lines.
 
 ## 5. The slice table: five slices
 
@@ -382,8 +419,8 @@ reading the files, tests included, not measurements. A new route also moves a fe
 |---|---|---|---|
 | 1. Endpoint and one module moved | nothing visible | 12 | 580 |
 | 2. Hierarchy | stock appears as Warehouse > Operations, Reports | 12 | 600 |
-| 3. Quick search and filter | the search field over the whole menu | 8 | 450 |
-| 4. Collapse control on top | the collapse button at the top of the menu | 4 | 160 |
+| 3. Quick search and filter | the search box pinned over the menu; only the tree scrolls | 9 | 500 |
+| 4. Collapse control on top | the collapse button pinned at the top of the menu; "Close menu" in the drawer | 5 | 230 |
 | 5. The other modules moved | HR, Assets, Maintenance and the rest appear as groups | 14 | 560 |
 
 In every slice, if the server's answer fails, the shell draws today's flat lists. The search and the collapse do not depend on the answer.
@@ -446,25 +483,35 @@ records have no `parent` yet, so they draw flat. No database table.
 | `web/src/components/layout/NavSearch.tsx` (new) | the field, the keys, the result count, the search icon in the rail | 110 |
 | `web/src/components/layout/AppShell.tsx` | place the field, pass the narrowed tree on | 30 |
 | `web/src/components/layout/navMessages.ts` | placeholder, "Nothing found", result count in en, ru, kk | 15 |
-| `web/src/styles/base.css` | the field on the dark menu, expanded, rail, drawer | 25 |
+| `web/src/styles/base.css` | the split into header, tree and footer with the tree as the only scroll container (section 4.4); the field on the dark menu, expanded, rail, drawer | 40 |
+| `web/tests/e2e/side-menu-pinned.spec.ts` (new) | the browser screenshot check below | 35 |
 | `web/src/components/layout/__tests__/navSearch.test.ts` (new) | matching: parents kept, group match, case, ё, no match | 80 |
 | `web/src/components/layout/__tests__/AppShell.search.test.tsx` (new) | keys, Escape in the drawer, clear after navigation, rail icon, ru and kk | 110 |
 | `docs/bp/platform.json` and `platform.md` | the map | 10 |
 
 - **Tests:** R2.2 to R2.9. At 390 px: screenshots of the drawer with a query that matches and one that does not.
-- **Stays unchanged:** the server, completely; the tree when the field is empty; permissions; the collapse state.
+- **Acceptance, browser screenshot check with a LONG list:** a menu with more links than fit the window (all groups open, a window
+  600 px tall). Scroll the tree to its last link and take a screenshot, at 1440 px and at 390 px with the drawer open. Pass when, without
+  any other scrolling: the last link is visible; the search box is visible in the same place as before the scroll; the collapse control
+  is visible at 1440 px (in this slice still in the footer, which is pinned from this slice on). A screenshot of the top of the list
+  alone does not pass.
+- **Stays unchanged:** the server, completely; the links of the tree when the field is empty; permissions; the collapse state.
 
 ### Slice 4: the collapse control in the upper part
 
 | File | Change | Lines, about |
 |---|---|---|
-| `web/src/components/layout/AppShell.tsx` | move the existing button from the footer to the brand row | 40 |
-| `web/src/styles/base.css` | the button in the brand row and in the rail, fixed while the links scroll | 30 |
+| `web/src/components/layout/AppShell.tsx` | move the existing button from the footer to the pinned header; "Close menu" in its place under 900 px | 50 |
+| `web/src/styles/base.css` | the button in the header: full menu, rail, drawer | 30 |
+| `web/tests/e2e/side-menu-pinned.spec.ts` | extend the screenshot check of slice 3: rail, and the control in the header | 60 |
 | `web/src/components/layout/__tests__/AppShell.sidenav.test.tsx` | the button is above the first link and only once; state restored from the server's value | 80 |
 | `docs/bp/platform.json` and `platform.md` | the map | 10 |
 
-- **Tests:** R3.1 to R3.5; the existing tests N1 to N5 stay green. Screenshots at 1440 expanded and collapsed, and at 390 the drawer
-  without the button.
+- **Tests:** R3.1 to R3.5; the existing tests N1 to N5 stay green.
+- **Acceptance, browser screenshot check with a LONG list:** the same long menu as in slice 3. Scroll the tree to its last link and take a
+  screenshot in three states: 1440 px full menu, 1440 px icon rail, 390 px drawer open. Pass when, without any other scrolling: the
+  collapse control is visible in the header, above the tree (at 390 px: "Close menu"); the search box is visible under it (in the rail:
+  the search icon); pressing the control from this scrolled state collapses the menu (at 390 px: closes the drawer).
 - **Stays unchanged:** how collapsing works, the rail's width, the divider, the preference key and the server, the drawer under 900 px,
   the rest of the footer.
 
