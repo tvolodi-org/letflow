@@ -59,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.29.0"
+    assert m.version == "0.30.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -89,7 +89,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_quick_count",
              "stock_quick_count_line",
              "stock_inspection",
-             "stock_inspection_line"
+             "stock_inspection_line",
+             "stock_conclusion",
+             "stock_conclusion_item"
            ]
 
     assert Enum.map(m.write_handlers, & &1.name) == [
@@ -154,7 +156,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_quick_count" => {:column, "org_unit_id"},
              "stock_quick_count_line" => {:column, "org_unit_id"},
              "stock_inspection" => {:column, "org_unit_id"},
-             "stock_inspection_line" => {:column, "org_unit_id"}
+             "stock_inspection_line" => {:column, "org_unit_id"},
+             "stock_conclusion" => :tenant_wide,
+             "stock_conclusion_item" => :tenant_wide
            }
 
     assert m.route_policies == [

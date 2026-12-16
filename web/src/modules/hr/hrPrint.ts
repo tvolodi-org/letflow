@@ -1,5 +1,6 @@
-/** hrPrint — what the print actions of the HR orders know (BP-HR-21): the kinds that have a print form,
- *  why one order cannot be printed and the words of a refused print.
+/** hrPrint — what the print actions of the HR orders and of the employee card know (BP-HR-21,
+ *  BP-HR-35): the kinds that have a print form, the card documents that have one, why one order
+ *  cannot be printed and the words of a refused print.
  *
  *  The server's registry (`lib/letflow/modules/hr/order_kinds.ex`) is the authority: its
  *  `printable_kinds/0` is every kind that names a `form` there. `PRINTABLE_KINDS` mirrors that list —
@@ -16,6 +17,17 @@ export const PRINTABLE_KINDS = [
   'weekend_work',
   'overtime',
   'business_trip',
+] as const
+
+/** The card documents of the hiring that have a print form (BP-HR-35; the layouts of build rows
+ *  B6 and B7): the hiring application, the labour contract, the tax-deduction statement and the
+ *  personal sheet. The FILLED print is of the card of the employee, the EMPTY print carries no
+ *  employee data and no number (design 5.1). */
+export const CARD_PRINT_FORMS = [
+  { id: 'hr_app_hire', messageId: 'hr.print.form.application' },
+  { id: 'hr_contract', messageId: 'hr.print.form.contract' },
+  { id: 'hr_tax_ded', messageId: 'hr.print.form.statement' },
+  { id: 'hr_pers_sheet', messageId: 'hr.print.form.persSheet' },
 ] as const
 
 export function hasPrintForm(kind: string): boolean {
@@ -41,6 +53,9 @@ const PRINT_REFUSALS: Readonly<Record<string, string>> = {
   print_not_available: 'hr.print.error.notAvailable',
   print_unsupported_character: 'hr.print.error.character',
   form_template_outdated: 'hr.print.error.template',
+  invalid_form: 'hr.print.error.notAvailable',
+  invalid_format: 'hr.print.error.failed',
+  invalid_lang: 'hr.print.error.failed',
 }
 
 /** The message of a refused print; the code of the refusal is the problem detail of the server. */

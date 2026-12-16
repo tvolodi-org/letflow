@@ -18,6 +18,12 @@ P-1 row of section 1 changed with it), the pointer of `lib/letflow/modules/hr/ro
 `lib/letflow/modules/hr/hr.ex` of the map. The owner asked for NO questions on details (D-276): where a source cannot be read, this page
 decides by the specification pages and the owner's sample documents and marks the point **UNVERIFIED**; the PM is told afterwards.
 
+**Amended by build task B10 (T-4441, 15 Dec 2026):** the addresses of the two registers (section 7) are the real
+SPA paths of the HR module (`/admin/hr/registers/contracts` and `/admin/hr/registers/assignments`), the filter of the
+assignment register is a period (`from`, `to`), the print row of section 7 says where the print buttons hang, and the
+deviations of section 7 name the shape of the two registers (a table, not a list with a record beside it). The code
+pointers of this page were re-read at commit `23df6cfa1` (15 Dec 2026), the trunk this branch carries.
+
 **Sources read.** `docs/bp/hr/` (README V4, entities, processes, controls, first-slice, uat-outlines), `docs/bp/hr/hr-audit-2026-12.md`
 (section 1.1 hiring, section 2 row 8), `docs/bp/uat-browser-scenario-format.md`, `docs/bp/README.md` (entry schema), and the code
 named below. The owner's example documents (outside every repository) were opened **in place** for layout and field names only:
@@ -185,9 +191,9 @@ for an actor that does not exist.
 | Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
 | Tax-deduction ticks (step 4) | nine ticks, date — the form is on the CARD (the data lives there) and in the pane of the hiring (B9, T-4440) | `BP-HR-33-card-hiring-ui.json` | tick two lines; the statement is written on the card; the change log shows the two ticks |
 | Card: probation block and "probation passed" | probation end, mark — in the pane of the employee card (B9, T-4440) | `BP-HR-33-card-hiring-ui.json` | the mark is offered only to a working employee with a probation; set the mark; the mark button disappears; the change log has it |
-| Contract register `/hr/registers/contracts` | rows | `BP-HR-34-registers-ui.json` | the contract of this run is a row |
-| Assignment register `/hr/registers/assignments` | rows, filter by date | `BP-HR-34-registers-ui.json` | the assignment of this run is a row with an empty "to" |
-| Print (every form, filled and empty) | the docx | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
+| Contract register `/admin/hr/registers/contracts` | rows | `BP-HR-34-registers-ui.json` | the contract of this run is a row (not asserted until the posting of a contract into the register is built) |
+| Assignment register `/admin/hr/registers/assignments` | rows, filter by period (`from`, `to`) | `BP-HR-34-registers-ui.json` | the assignment of this run is a row with an empty "to" |
+| Print (every form, filled and empty) | the docx: the FILLED form of the four documents of the card hangs on the card, the EMPTY form of the four hangs on the list of the cards; the hiring order prints from its card and its empty form from the register of the orders | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
 
 **Known limits of the contract form as built (B9, T-4440).**
 1. The form stores the contract with the state `approved` and there is **no approval event** behind it: no contract number is
@@ -237,6 +243,7 @@ REUSED and what DEVIATES, with the file that carries it.
 | No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
 | The salary and the length of the probation are typed as digits, not picked from a list | the salary is a decimal of the contract (an amount in tenge, A-6) and the probation a whole number of months with no upper limit (design 5: the limit of the law was not read): a picker would have to carry every amount the officer may type |
 | The form of the contract checks the rules of the save before the server is asked | the rules live on the server (`Letflow.Modules.Hr.ContractRules`, B1) and the server refuses the same rules; the screen checks them too, so the officer sees the field that is wrong before the write. The check of the screen is not the rule of the platform (the server is) |
+| The two registers are TABLES, not a list with a record beside it | a row of the contract register is a number, a date, an employee, a kind and a state; a row of the assignment register is an employee, a unit, a position and two dates. A row is written by the approve event of its document and is never written by hand, so there is nothing to open and nothing to edit beside it: the screen keeps the grid of the design system (the owner order of 15 Dec 2026: a screen with no list+record shape keeps its shape and says so) |
 
 ## 8. Process-map rows (BP docs)
 
@@ -273,7 +280,7 @@ Order top to bottom. "Needs" names what must be MERGED first (a task that only w
 | B7 | feat(hr): print templates 2: the labour contract and the personal sheet (ru, KZ default) | two layouts, message keys (the contract is the longest text), pack list, tests; BP-HR-35 | B6, B1 | M (about 6 files; split the contract alone if its text passes 500 lines) |
 | B8 | feat(hr): screens: Hirings list, hiring process view, application form, with browser scenario `BP-HR-31-hiring-ui.json` and the shot matrix | web pages under the HR module, route registration, i18n keys, the scenario file | B3 | M (about 10 files) |
 | B9 | feat(hr): screens: contract form, ticks form, probation block, with `BP-HR-32-contract-ui.json` and `BP-HR-33-card-hiring-ui.json` — BUILT (T-4440, 15 Dec 2026: the screens are in the panel of the hiring and on the card of the employee; the contract is written by the server with the rules of B1) | web pages, i18n keys, two scenario files | B8, B5 | M (about 10 files) |
-| B10 | feat(hr): screens: contract and assignment registers, print buttons, with `BP-HR-34-registers-ui.json` and `BP-HR-35-hiring-print-ui.json` | web pages, i18n keys, two scenario files; BP-HR-34 | B9, B7 | M (about 8 files) |
+| B10 | feat(hr): screens: contract and assignment registers, print buttons, with `BP-HR-34-registers-ui.json` and `BP-HR-35-hiring-print-ui.json` | web pages, i18n keys, two scenario files, the two read routes of the registers (`lib/letflow/modules/hr/registers.ex`); BP-HR-34 | B9, B7 | M (about 8 files) |
 
 Every build task runs on a test tenant of the suite; none creates a tenant or installs the module on a host (D-276). The browser
 scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.

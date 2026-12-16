@@ -287,6 +287,10 @@ export const queryKeys = {
     hiring: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'hirings', id] as const,
     /** The org units and positions the application form of the hiring offers (row B8). */
     orgRefs: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-refs'] as const,
+    /** HR slice H3 (row B10): the two registers of the hiring (the contracts and the assignments);
+     *  the period filter is part of the key. */
+    registers: (tenantId: string, tab: string, from: string, to: string) =>
+      [...queryKeys.hr.all(tenantId), 'registers', tab, from, to] as const,
   },
 
   /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */

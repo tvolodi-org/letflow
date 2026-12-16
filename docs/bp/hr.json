@@ -84,7 +84,7 @@
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2249",
+          "lib/letflow/api/authorization.ex:2255",
           "lib/letflow/api/tenant_grants.ex:158",
           "web/src/pages/admin/RolePermissionsCard.tsx:21",
           "lib/letflow/routers/tenant_role_grants.ex::PUT /api/v1/tenant/role-grants",
@@ -149,15 +149,15 @@
           "POST /api/v1/modules/hr/employees"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:55",
+          "web/src/modules/hr/hrRoutes.tsx:58",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
-          "lib/letflow/modules/hr/router.ex:139",
+          "lib/letflow/modules/hr/router.ex:148",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
-          "web/src/modules/hr/HrEmployeesPage.tsx:59",
+          "web/src/modules/hr/HrEmployeesPage.tsx:64",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:58",
-          "web/src/modules/hr/hrRoutes.tsx:66",
+          "web/src/modules/hr/hrRoutes.tsx:61",
+          "web/src/modules/hr/hrRoutes.tsx:69",
           "web/src/modules/hr/hrRoutes.tsx::admin/hr"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status",
@@ -181,7 +181,7 @@
           "GET /api/v1/modules/hr/employees/:id/history"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:55",
+          "web/src/modules/hr/hrRoutes.tsx:58",
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:433",
           "lib/letflow/modules/hr/cards.ex:172",
@@ -189,8 +189,8 @@
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/print-empty",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:127",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:120",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:131",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:124",
           "web/src/modules/hr/index.ts:24",
           "web/src/modules/hr/hrRoutes.tsx::employees -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::employees/new -> HrEmployeesRoute"
@@ -336,7 +336,7 @@
           "lib/letflow/modules/hr/orders.ex:100",
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
-          "lib/letflow/modules/hr/order_print.ex:55",
+          "lib/letflow/modules/hr/order_print.ex:95",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
           "web/src/modules/hr/hrRoutes.tsx::orders/:id -> HrOrderRoute",
@@ -834,7 +834,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/cards.ex:307",
           "web/src/modules/hr/HrDeductionsForm.tsx:71",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:125",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:129",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
           "lib/letflow/modules/hr/cards.ex:233",
@@ -870,7 +870,7 @@
     "id": "BP-HR-34",
     "area": "hr",
     "title": "Read the contract and assignment registers",
-    "description": "The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The posting of an approved contract into the contract register is not built yet, so the contract register stays empty until that posting is built. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -884,41 +884,54 @@
       {
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
-          "Contract register /hr/registers/contracts",
-          "Assignment register /hr/registers/assignments"
+          "Contract register /admin/hr/registers/contracts",
+          "Assignment register /admin/hr/registers/assignments"
         ],
         "functions": [
-          "filter by date"
+          "filter by period (from, to)",
+          "the read of both registers"
         ],
         "route": [
-          "planned"
+          "GET /api/v1/modules/hr/registers/contracts",
+          "GET /api/v1/modules/hr/registers/assignments"
         ],
-        "code_refs": [],
-        "result": "planned: the rows of the run",
+        "code_refs": [
+          "lib/letflow/modules/hr/registers.ex:57",
+          "lib/letflow/modules/hr/registers.ex:88",
+          "lib/letflow/modules/hr/router.ex:549",
+          "lib/letflow/modules/hr/router.ex:559",
+          "lib/letflow/api/authorization.ex:1696",
+          "web/src/modules/hr/HrRegistersPage.tsx:51",
+          "web/src/modules/hr/hr.api.ts:203",
+          "web/src/modules/hr/hrRoutes.tsx:138",
+          "web/src/modules/hr/hrRoutes.tsx:146"
+        ],
+        "result": "built: the rows of the register of the company, narrowed by a period; no IIN and no document number",
         "inputs": [],
         "outputs": [],
         "refusals": []
       }
     ],
     "inputs": [
-      "date filter"
+      "the period of the register (from, to)"
     ],
     "outputs": [
-      "register rows"
+      "the rows of the contract register",
+      "the rows of the assignment register"
     ],
     "refusals": [
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess is refused at the request edge (403); a filter that is not a date is 422 field_invalid and writes nothing"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.",
+    "uat": "browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked yet.",
     "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-35",
     "area": "hr",
     "title": "Print the hiring documents, filled or empty",
-    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). BUILT (B7, T-4438): the two forms of the card that the order and the application do not carry -- the labour contract (hr_contract) and the personal sheet (hr_pers_sheet) -- print through the two card print routes, with their ru/kk wording and their KZ default layouts. PLANNED: the print buttons of the screens (B10). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). BUILT (B7, T-4438): the two forms of the card that the order and the application do not carry -- the labour contract (hr_contract) and the personal sheet (hr_pers_sheet) -- print through the two card print routes, with their ru/kk wording and their KZ default layouts. BUILT (B10, T-4441): the print buttons of the screens -- the filled form of the four documents of the card hangs on the card (web/src/modules/hr/HrEmployeeCardPage.tsx) and the empty form of the four hangs on the list of the cards (web/src/modules/hr/HrEmployeesPage.tsx); the hiring order prints from its card and its empty form from the register of the orders (row W1). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -952,20 +965,23 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/order_print.ex:72",
-          "lib/letflow/modules/hr/order_print.ex:203",
-          "lib/letflow/modules/hr/card_print.ex:79",
+          "lib/letflow/modules/hr/order_print.ex:85",
+          "lib/letflow/modules/hr/order_print.ex:220",
+          "lib/letflow/modules/hr/card_print.ex:94",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/history",
           "lib/letflow/words.ex:128",
           "priv/print_forms/hr_order_hire.json:1",
           "priv/print_forms/hr_app_hire.json:1",
           "priv/print_forms/hr_tax_ded.json:1",
-          "lib/letflow/modules/hr/card_print.ex:185",
+          "lib/letflow/modules/hr/card_print.ex:264",
           "priv/print_forms/hr_contract.json:1",
-          "priv/print_forms/hr_pers_sheet.json:1"
+          "priv/print_forms/hr_pers_sheet.json:1",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:427",
+          "web/src/modules/hr/HrEmployeesPage.tsx:190",
+          "web/src/modules/hr/hrPrint.ts:30"
         ],
-        "result": "built (B6, B7): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are planned (B10)",
+        "result": "built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -990,7 +1006,7 @@
     "id": "BP-HR-51",
     "area": "hr",
     "title": "Grant a leave: application and leave order",
-    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. PLANNED: balance movements (H5-3), print (H5-4), screens (H5-6). Until H5-4 a leave order has no print form, so it is not listed or readable among the director's orders for signature (BP-HR-72).",
+    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). PLANNED: balance movements (H5-3), screens (H5-6).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1089,8 +1105,8 @@
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders",
           "lib/letflow/modules/hr/orders.ex:386",
           "lib/letflow/modules/hr/settings.ex:27",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:568",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:281",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:594",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:288",
           "web/src/modules/hr/hrEmployees.api.ts:219",
           "web/src/modules/hr/HrOrderPage.tsx:130",
           "web/src/modules/hr/HrOrdersPage.tsx:65",
@@ -1157,7 +1173,7 @@
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month",
           "lib/letflow/modules/hr/signature_orders.ex:46",
-          "lib/letflow/modules/hr/signature_orders.ex:99",
+          "lib/letflow/modules/hr/signature_orders.ex:101",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/close"
         ],
