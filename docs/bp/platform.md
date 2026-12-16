@@ -2395,7 +2395,7 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 ## BP-PLATFORM-64 -- HR: dismiss an employee by agreement of the parties (design H4)
 
-DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 is built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the print templates (H4-3), the screens (H4-4) and the browser scenarios (H4-5).
+DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 and the KZ default print templates of H4-3 are built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the screens (H4-4) and the browser scenarios (H4-5).
 
 **Actors and their permissions.**
 
@@ -2409,7 +2409,7 @@ DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is
    Result: the employee's application approved, printed filled or empty
 3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the order approved and numbered; assignment closed; status dismissed; card read-only
-4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
 
 **Refusals.**
@@ -2432,7 +2432,7 @@ DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is
 
 ## BP-PLATFORM-65 -- HR: dismiss an employee for a negative probation result, with the employer's notice (design H4)
 
-DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 is built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the print templates (H4-3), the screens (H4-4) and the browser scenarios (H4-5).
+DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 and the KZ default print templates of H4-3 are built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the screens (H4-4) and the browser scenarios (H4-5).
 
 **Actors and their permissions.**
 
@@ -2446,7 +2446,7 @@ DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is
    Result: the employer's notice approved, printed filled or empty
 3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the order approved and numbered; assignment closed; status dismissed; card read-only
-4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, planned H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
 
 **Refusals.**
