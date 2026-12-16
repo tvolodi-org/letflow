@@ -32,11 +32,15 @@ export interface TenantSettingsPatchResponse {
   settings: Record<string, unknown> // full merged settings map (REQ-382 §3 step 9b)
 }
 
-/** T-2403 — `GET /api/v1/tenant/settings`: the effective company name (null when never set) and time zone. */
+/** T-2403 — `GET /api/v1/tenant/settings`: the effective company name (null when never set) and time zone.
+ *  T-4605 — the two keys of the stock conclusion warning: the window in days (30 when the company
+ *  set none) and the users of the company that are warned (empty = nobody). */
 export interface TenantSettingsAnswer {
   tenant_id: string
   app_name: string | null
   timezone: string
+  'stock.conclusion_warning_days': number
+  'stock.conclusion_warning_user_ids': string[]
 }
 
 export const tenantSettingsApi = {
@@ -51,4 +55,10 @@ export const tenantSettingsApi = {
   /** T-1391 — the tenant default of the document-form layout (flat top-level key, like the colour). */
   patchDocumentLayoutDefault: (layout: string) =>
     client.patch<TenantSettingsPatchResponse>('/api/v1/tenant/settings', { 'ui.document_layout_default': layout }),
+  /** T-4605 — the warning window of the stock conclusion register and the users that are warned
+   *  (flat top-level keys, like the colour and the layout). */
+  patchConclusionWarnings: (body: {
+    'stock.conclusion_warning_days': number
+    'stock.conclusion_warning_user_ids': string[]
+  }) => client.patch<TenantSettingsPatchResponse>('/api/v1/tenant/settings', body),
 }

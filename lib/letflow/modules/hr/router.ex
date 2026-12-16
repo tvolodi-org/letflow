@@ -56,7 +56,7 @@ defmodule Letflow.Modules.Hr.Router do
   |---|---|
   | `POST /orders/:id/print` (query `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form (`application/pdf` or the `.docx`); the state becomes `printed` and the number is fixed; 404 for any id that is not an order of this tenant; 422 `order_not_approved`, `print_not_available`, `invalid_format`, `invalid_lang` |
   | `POST /orders/:id/close` | 200 the order; the state becomes `closed`; 422 `order_not_printed` |
-  | `GET /orders/print-empty?kind=` (query `format`, `lang`) | 200 the empty form of the kind; 422 `unknown_order_kind`, `invalid_format`, `invalid_lang` |
+  | `GET /orders/print-empty?kind=` (query `format`, `lang`; `type` for the kind `dismissal`) | 200 the empty form of the kind; 422 `unknown_order_kind`, `invalid_format`, `invalid_lang` |
 
   The print of the filled order and the empty form use the KZ default templates of the kinds
   (`hr_order_bonus`, `hr_order_cancel`, `hr_order_hire`); a `.docx` of a tenant that has an own
@@ -355,7 +355,7 @@ defmodule Letflow.Modules.Hr.Router do
 
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
-         {:ok, form, data} <- OrderPrint.empty_data(query["kind"]),
+         {:ok, form, data} <- OrderPrint.empty_data(query["kind"], query["type"]),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
       send_form(conn, bin, format, form <> "_empty")
     else

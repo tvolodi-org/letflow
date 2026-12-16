@@ -15,6 +15,7 @@ defmodule Letflow.Modules.Stock.ConclusionReadsTest do
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Identity
   alias Letflow.Identity.User
   alias Letflow.Modules.Stock.ConclusionReads, as: Reads
   alias Letflow.Repo
@@ -22,6 +23,7 @@ defmodule Letflow.Modules.Stock.ConclusionReadsTest do
   alias Letflow.StockFixture, as: S
   alias Letflow.StockPostingFixture, as: P
   alias Letflow.Support.RoleScopeGrantsFixture, as: RSG
+  alias Letflow.TenantProvisioning
 
   @moduletag timeout: 300_000
 
@@ -64,6 +66,17 @@ defmodule Letflow.Modules.Stock.ConclusionReadsTest do
   defp numbers(ctx, query) do
     answer = read!(ctx, "?" <> URI.encode_query(query))
     Enum.map(answer["rows"], & &1["number"])
+  end
+
+  # T-4605 (slice S8): the company's own warning window -- the setting of the tenant the prefix names.
+  defp set_warning_days!(ctx, days) do
+    {:ok, tenant_id} = TenantProvisioning.tenant_id_for_schema_name(ctx.schema)
+    {:ok, tenant} = Identity.get_tenant(tenant_id)
+
+    {:ok, _tenant} =
+      Identity.update_tenant_settings(tenant.slug, %{
+        "settings" => Map.put(tenant.settings || %{}, "stock.conclusion_warning_days", days)
+      })
   end
 
   describe "validity borders" do
@@ -109,6 +122,26 @@ defmodule Letflow.Modules.Stock.ConclusionReadsTest do
           assert found == if(class == expected, do: [{"B-1", class}], else: []), "#{today}"
         end
       end
+    end
+  end
+
+  describe "the company's warning window (T-4605, slice S8)" do
+    test "without a setting the window is 30 days", ctx do
+      id = registered!(ctx, "W-30", %{"valid_to" => day(45)})
+
+      assert %{"validity" => "valid"} = read!(ctx, "/#{id}")
+      assert numbers(ctx, validity: "ending") == []
+      assert numbers(ctx, validity: "valid") == ["W-30"]
+    end
+
+    test "with the setting at 60 a conclusion that ends in 45 days reads and filters as ending",
+         ctx do
+      set_warning_days!(ctx, 60)
+      id = registered!(ctx, "W-60", %{"valid_to" => day(45)})
+
+      assert %{"validity" => "ending"} = read!(ctx, "/#{id}")
+      assert numbers(ctx, validity: "ending") == ["W-60"]
+      assert numbers(ctx, validity: "valid") == []
     end
   end
 
