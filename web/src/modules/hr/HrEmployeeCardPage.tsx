@@ -31,7 +31,7 @@ import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
-import HrDeductionsForm from './HrDeductionsForm'
+import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
 import { HR_ORDER_TONES, hrApi } from './hr.api'
 import {
@@ -125,6 +125,7 @@ function fieldKind(field: string): HrFieldSpec['kind'] | undefined {
 function ProbationBlock({ card }: { card: HrCard }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const locale = useUiLocale()
   const queryClient = useQueryClient()
   const keys = useTenantScopedQueryKeys()
   const toast = useToast()
@@ -158,11 +159,11 @@ function ProbationBlock({ card }: { card: HrCard }) {
       <div className="lf-card__body lf-form">
         {passedOn !== '' ? (
           <p data-testid="hr-employee-probation-passed">
-            {t('hr.employees.card.probation.passed', { date: passedOn })}
+            {t('hr.employees.card.probation.passed', { date: formatDate(passedOn, undefined, locale) })}
           </p>
         ) : endsOn !== '' ? (
           <p data-testid="hr-employee-probation-ends">
-            {t('hr.employees.card.probation.endsOn', { date: endsOn })}
+            {t('hr.employees.card.probation.endsOn', { date: formatDate(endsOn, undefined, locale) })}
           </p>
         ) : (
           <p data-testid="hr-employee-probation-none">{t('hr.employees.card.probation.none')}</p>
@@ -217,7 +218,9 @@ function HrEmployeeCardInner({
     queryFn: () => hrEmployeesApi.read(id),
     enabled: id !== '',
     retry: false,
+    refetchOnMount: 'always',
   })
+  const fresh = useFreshCardRead(card)
   const history = useQuery({
     queryKey: keys.hr.employeeHistory(id),
     queryFn: () => hrEmployeesApi.history(id),
@@ -530,7 +533,8 @@ function HrEmployeeCardInner({
 
             {tab === 'card' && <ProbationBlock card={current} />}
 
-            {tab === 'card' && (
+            {/* A dismissed card is read-only: the server refuses the statement (`card_read_only`). */}
+            {tab === 'card' && !dismissed && (
               <section className="lf-card" aria-labelledby="hr-employee-deductions-title">
                 <div className="lf-card__head">
                   <h3 className="lf-card__title" id="hr-employee-deductions-title">
@@ -541,12 +545,18 @@ function HrEmployeeCardInner({
                   {/* The statement of the tax deductions is a form of the card (the data lives there); the
                       form of the step 4 of the hiring is the same one (the forms of the steps live in the
                       panel of the hiring). */}
-                  <HrDeductionsForm
-                    cardId={current.record_id}
-                    card={current as unknown as Record<string, unknown>}
-                    onSaved={() => void card.refetch()}
-                    onDirtyChange={setStatementDirty}
-                  />
+                  {/* Only a card read by this mount fills the form; a failed read has the banner with the
+                      retry above the tabs. */}
+                  {fresh ? (
+                    <HrDeductionsForm
+                      cardId={current.record_id}
+                      card={current as unknown as Record<string, unknown>}
+                      onSaved={() => void card.refetch()}
+                      onDirtyChange={setStatementDirty}
+                    />
+                  ) : (
+                    <QueryStateBoundary state={card.isError ? 'success' : 'loading'}>{null}</QueryStateBoundary>
+                  )}
                 </div>
               </section>
             )}

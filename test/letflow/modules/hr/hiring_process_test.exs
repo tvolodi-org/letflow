@@ -589,6 +589,44 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert row["salary"] == 250_000
   end
 
+  # The other request of the same hiring finishes the step between the outer check and the card's lock: the
+  # handler runs in this process, right after the lock query, before the locked body.
+  test "P-14: a contract request that lost the step to another one writes nothing", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    handler = "t4440-p14-" <> id
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:letflow, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if query =~ "pg_advisory_lock(" do
+            :telemetry.detach(handler)
+
+            {:ok, _} =
+              Letflow.Modules.Hr.Hiring.save_contract(a.schema_name, cand, contract_attrs(), o)
+
+            ok!(step(a, o, id, "contract"), 200)
+          end
+        end,
+        nil
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    refused!(
+      step(a, o, id, "contract", contract_attrs(%{"salary" => "999999"})),
+      "step_not_current"
+    )
+
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "hiring_order"
+    assert [%{"salary" => 250_000}] = contracts(a)
+  end
+
   test "P-13: a contract value the record schema refuses is a 422, not a 500", ctx do
     %{a: a, o: o} = ctx
     cand = candidate!(a)

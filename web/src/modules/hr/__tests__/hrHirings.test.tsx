@@ -19,6 +19,8 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
+import { queryKeys } from '@/api/queryKeys'
+
 const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
@@ -116,8 +118,11 @@ function fakeServer(items: unknown[] = [OPEN_HIRING], one: unknown = OPEN_HIRING
   })
 }
 
-function renderPage(at: string, permissions: string[] = ['HrAccess']) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderPage(
+  at: string,
+  permissions: string[] = ['HrAccess'],
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider
@@ -566,6 +571,20 @@ describe('B9 the labour contract of the hiring (step 2)', () => {
   })
 })
 
+describe('B9 the start of the probation', () => {
+  it('follows a corrected start date until the officer writes it', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Start date'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-02-15' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
+    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-15')
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-03-01' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-02-20' } })
+    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-03-01')
+  })
+})
+
 describe('B9 the contract form names what stops the save', () => {
   const fill = async (skip: 'kind' | 'unit' | 'position') => {
     fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
@@ -680,6 +699,23 @@ describe('B9 the tax-deduction ticks of the hiring (step 4)', () => {
         }),
       ),
     )
+  })
+
+  it('shows the banner and no Save when the read of the card fails over a cached card', async () => {
+    const stored = { ...OPEN_HIRING, id: 'h-5', next_step: 'deductions', employee_id: 'c-1' }
+    fakeServer([stored], stored)
+    const answer = clientMock.get.getMockImplementation() as (path: string) => Promise<unknown>
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === `${CANDIDATES}/c-1`) throw problem(500, 'internal')
+      return answer(path)
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(queryKeys.hr.employee('tid-hr', 'c-1'), { record_id: 'c-1' })
+    renderPage('/admin/hr/hirings/h-5', ['HrAccess'], qc)
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(`${CANDIDATES}/c-1`))
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-hiring-deductions-submit')).toBeNull()
+    expect(clientMock.put).not.toHaveBeenCalled()
   })
 
   it('says what the nine lines of the statement are', async () => {

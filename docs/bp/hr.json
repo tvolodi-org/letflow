@@ -696,9 +696,9 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/hiring_process.ex:61",
-          "lib/letflow/modules/hr/hiring_process.ex:118",
-          "lib/letflow/modules/hr/hiring_process.ex:124",
-          "lib/letflow/modules/hr/hiring_process.ex:163",
+          "lib/letflow/modules/hr/hiring_process.ex:122",
+          "lib/letflow/modules/hr/hiring_process.ex:128",
+          "lib/letflow/modules/hr/hiring_process.ex:167",
           "lib/letflow/modules/hr/router.ex:468",
           "lib/letflow/modules/hr/router.ex:473",
           "lib/letflow/modules/hr/router.ex:480",
@@ -776,7 +776,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/contract_rules.ex:33",
           "lib/letflow/modules/hr/hiring.ex:68",
-          "web/src/modules/hr/HrHiringPage.tsx:302",
+          "web/src/modules/hr/HrHiringPage.tsx:304",
           "lib/letflow/modules/hr/hr.ex:185",
           "priv/modules/hr/entity_definitions/hr_contract.json:1",
           "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
@@ -838,7 +838,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/cards.ex:307",
-          "web/src/modules/hr/HrDeductionsForm.tsx:54",
+          "web/src/modules/hr/HrDeductionsForm.tsx:71",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:123",
           "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
           "lib/letflow/modules/hr/router.ex:225",
@@ -1094,8 +1094,8 @@
           "lib/letflow/modules/hr/router.ex:272",
           "lib/letflow/modules/hr/orders.ex:386",
           "lib/letflow/modules/hr/settings.ex:27",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:445",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:193",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:448",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx:194",
           "web/src/modules/hr/hrEmployees.api.ts:219",
           "web/src/modules/hr/HrOrderPage.tsx:130",
           "web/src/modules/hr/HrOrdersPage.tsx:65",

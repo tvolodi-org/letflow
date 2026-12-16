@@ -32,7 +32,7 @@ import { useToast } from '@/hooks/useToast'
 import { fetchAllRecords } from '@/lib/entities/fetchAllRecords'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
 import { hrApi, type HrHiring, type HrHiringStep } from './hr.api'
-import HrDeductionsForm from './HrDeductionsForm'
+import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import { hrEmployeesApi } from './hrEmployees.api'
 
 /** The states of a hiring and the tone of their pill. */
@@ -90,7 +90,10 @@ function DeductionsStep({
     refetchOnMount: 'always',
   })
 
-  if (card.isError && !card.data) {
+  // A cached card may be older than the statement: the form waits for a successful read of this mount.
+  const fresh = useFreshCardRead(card)
+
+  if (card.isError && !fresh) {
     return (
       <Banner
         tone="danger"
@@ -105,8 +108,7 @@ function DeductionsStep({
     )
   }
 
-  // A cached card may be older than the statement: wait for the read of this mount.
-  const loaded = card.isFetchedAfterMount ? card.data : undefined
+  const loaded = fresh ? card.data : undefined
   return (
     <QueryStateBoundary state={loaded ? 'success' : 'loading'}>
       {loaded && (
@@ -380,6 +382,8 @@ function ContractForm({
   const [salary, setSalary] = useState('')
   const [months, setMonths] = useState('')
   const [from, setFrom] = useState('')
+  /** The start of the probation follows the start date until the officer writes it. */
+  const [fromTouched, setFromTouched] = useState(false)
   const [to, setTo] = useState('')
   /** The officer may correct the end of the probation: a corrected value is never overwritten by the
    *  proposal of the system. */
@@ -392,7 +396,7 @@ function ContractForm({
   /** The start of the probation is the start of the contract, unless the officer writes another date. */
   const changeStartDate = (value: string): void => {
     setStartDate(value)
-    if (from === '') setFrom(value)
+    if (!fromTouched) setFrom(value)
   }
 
   /** The end of the probation is proposed: the same day of the month, the length after. */
@@ -605,7 +609,10 @@ function ContractForm({
           <DateField
             label={t('hr.hiring.contract.probationFrom')}
             value={from}
-            onChange={setFrom}
+            onChange={value => {
+              setFromTouched(true)
+              setFrom(value)
+            }}
             error={errors.probationFrom}
           />
           <DateField

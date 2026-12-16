@@ -51,6 +51,23 @@ export function deductionDate(card: Record<string, unknown> | undefined): string
   return typeof value === 'string' ? value : ''
 }
 
+function statementOf(card: Record<string, unknown> | undefined): { ticks: boolean[]; date: string } {
+  return {
+    ticks: Array.from({ length: DEDUCTION_LINES }, (_, index) => deductionTick(card, index + 1)),
+    date: deductionDate(card),
+  }
+}
+
+/** True once a read of the card made by THIS mount has succeeded. The statement is written whole (all nine
+ *  ticks), so a form filled from a cached card could erase a stored one: the form is shown only after it. It
+ *  stays true afterwards, so a later failed refetch does not drop what the officer is typing. */
+export function useFreshCardRead(query: { isFetchedAfterMount: boolean; isSuccess: boolean }): boolean {
+  const [fresh, setFresh] = useState(false)
+  const now = query.isFetchedAfterMount && query.isSuccess
+  if (now && !fresh) setFresh(true)
+  return fresh || now
+}
+
 export default function HrDeductionsForm({
   cardId,
   hiringId,
@@ -76,16 +93,26 @@ export default function HrDeductionsForm({
   const keys = useTenantScopedQueryKeys()
   const toast = useToast()
 
-  const [ticks, setTicks] = useState<boolean[]>(
-    Array.from({ length: DEDUCTION_LINES }, (_, index) => deductionTick(card, index + 1)),
-  )
-  const [date, setDate] = useState(deductionDate(card))
+  /** The statement the form was filled with. A newer card (a refetch) re-fills a form the officer has not
+   *  touched; a touched one keeps what was typed. */
+  const [seed, setSeed] = useState(() => statementOf(card))
+  const [seenCard, setSeenCard] = useState(card)
+  const [ticks, setTicks] = useState<boolean[]>(seed.ticks)
+  const [date, setDate] = useState(seed.date)
   const [dateError, setDateError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   /** What the officer has typed and not sent: the pane of the list keeps the Escape key while it does. */
-  const dirty =
-    date !== deductionDate(card) || ticks.some((value, index) => value !== deductionTick(card, index + 1))
+  const dirty = date !== seed.date || ticks.some((value, index) => value !== seed.ticks[index])
+  if (card !== seenCard) {
+    setSeenCard(card)
+    if (!dirty) {
+      const next = statementOf(card)
+      setSeed(next)
+      setTicks(next.ticks)
+      setDate(next.date)
+    }
+  }
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -102,6 +129,8 @@ export default function HrDeductionsForm({
       if (hiringId) await hrApi.completeHiringStep(hiringId, 'deductions', {})
     },
     onSuccess: () => {
+      // What was sent is what the card carries now.
+      setSeed({ ticks, date })
       // The toast of the card says only that the ticks are saved; the toast of the hiring also says that
       // the step is done (the panel completes the step after the write).
       toast.success(t(hiringId ? 'hr.hiring.deductions.saved' : 'hr.hiring.deductions.savedCard'))

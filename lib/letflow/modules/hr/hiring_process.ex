@@ -108,7 +108,11 @@ defmodule Letflow.Modules.Hr.HiringProcess do
          :ok <- check_current(projection, step),
          {:ok, card_id} <- card_of(projection) do
       bind(prefix, card_id, fn ->
-        with {:ok, _contract} <- Hiring.save_contract(prefix, card_id, attrs, actor) do
+        # The check above ran without the lock: another request may have completed the step since, and
+        # this one must then not touch the contract of the card.
+        with {:ok, locked} <- fetch(prefix, id),
+             :ok <- check_current(locked, step),
+             {:ok, _contract} <- Hiring.save_contract(prefix, card_id, attrs, actor) do
           finish(prefix, id, step, %{}, actor, "done", nil)
         end
       end)

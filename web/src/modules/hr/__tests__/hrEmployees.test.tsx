@@ -17,6 +17,8 @@ import { clearAllToasts } from '@/hooks/useToast'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
 import type { HrCard } from '../hrEmployees.api'
+import { queryKeys } from '@/api/queryKeys'
+import { formatDate } from '@/i18n/format'
 
 expect.extend(jestDomMatchers)
 
@@ -123,8 +125,7 @@ function Routes() {
   return useRoutes(hrRouteObjects)
 }
 
-function renderPage(at: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderPage(at: string, qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider
@@ -959,7 +960,7 @@ describe('B9 the probation of the card', () => {
     fakeServer({ card: { ...CARD, probation_end_date: '2026-03-01' } })
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByTestId('hr-employee-probation-ends')).toHaveTextContent(
-      'The probation ends on 2026-03-01.',
+      `The probation ends on ${formatDate('2026-03-01', undefined, 'en')}.`,
     )
     fireEvent.click(screen.getByTestId('hr-employee-probation-mark'))
     await waitFor(() =>
@@ -973,7 +974,7 @@ describe('B9 the probation of the card', () => {
     })
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByTestId('hr-employee-probation-passed')).toHaveTextContent(
-      'The probation passed on 2026-02-14.',
+      `The probation passed on ${formatDate('2026-02-14', undefined, 'en')}.`,
     )
     expect(screen.queryByTestId('hr-employee-probation-mark')).toBeNull()
   })
@@ -1002,6 +1003,50 @@ describe('B9 the probation of the card', () => {
 })
 
 describe('B9 the tax-deduction statement of the card', () => {
+  it('fills the statement from the read of this mount, not from a cached card', async () => {
+    fakeServer({
+      card: { ...CARD, tax_deduction_1: true, tax_deduction_3: true, tax_deduction_statement_date: '2026-12-01' } as typeof CARD,
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(queryKeys.hr.employee('tid-hr', 'card-1'), CARD)
+    renderPage('/admin/hr/employees/card-1', qc)
+    fireEvent.click(await screen.findByTestId('hr-hiring-deduction-5'))
+    expect(screen.getByTestId('hr-hiring-deduction-1')).toBeChecked()
+    expect(screen.getByTestId('hr-hiring-deduction-3')).toBeChecked()
+    fireEvent.click(screen.getByTestId('hr-hiring-deductions-submit'))
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(
+        '/api/v1/modules/hr/employees/card-1/deductions',
+        expect.objectContaining({ tax_deduction_1: true, tax_deduction_3: true, tax_deduction_5: true }),
+      ),
+    )
+  })
+
+  it('re-fills an untouched statement from a newer read and does not call it unsaved', async () => {
+    let stored: typeof CARD = CARD
+    fakeServer()
+    const answer = clientMock.get.getMockImplementation() as (path: string) => Promise<unknown>
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${EMPLOYEES_PATH}/card-1` ? stored : answer(path),
+    )
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderPage('/admin/hr/employees/card-1', qc)
+    expect(await screen.findByTestId('hr-hiring-deduction-2')).not.toBeChecked()
+    stored = { ...CARD, tax_deduction_2: true } as typeof CARD
+    await qc.invalidateQueries({ queryKey: queryKeys.hr.employee('tid-hr', 'card-1') })
+    await waitFor(() => expect(screen.getByTestId('hr-hiring-deduction-2')).toBeChecked())
+    // Nothing was typed, so Escape closes the pane.
+    fireEvent.keyDown(screen.getByTestId('hr-hiring-deduction-2'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('hr-hiring-deduction-2')).toBeNull())
+  })
+
+  it('offers no statement form on a dismissed card', async () => {
+    fakeServer({ card: { ...CARD, status: 'dismissed' } })
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-hiring-deductions-submit')).toBeNull()
+  })
+
   it('names the statement once on the card: the section of the card and not the form again', async () => {
     fakeServer()
     renderPage('/admin/hr/employees/card-1')
