@@ -49,7 +49,6 @@ afterEach(() => cleanup())
 
 describe('new and draft', () => {
   it('New opens the form; Save draft creates with the typed fields and the picked item', async () => {
-    clientMock.get.mockResolvedValue({ rows: [], total: 0 })
     renderStock(PATH, withPost)
     fireEvent.click((await screen.findAllByRole('button', { name: 'New conclusion' }))[0])
     const form = within(await screen.findByTestId('conclusion-form'))
