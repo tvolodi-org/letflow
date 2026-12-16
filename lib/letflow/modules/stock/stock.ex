@@ -574,7 +574,14 @@ defmodule Letflow.Modules.Stock do
       {"POST", "/voice/documents/:id/post-confirm", :StockPost},
       {"GET", "/minimums", :StockRead},
       {"PUT", "/minimums", :StockPost},
-      {"DELETE", "/minimums/:id", :StockPost}
+      {"DELETE", "/minimums/:id", :StockPost},
+      {"GET", "/conclusions", :StockRead},
+      {"GET", "/conclusions/:id", :StockRead},
+      {"POST", "/conclusions", :StockPost},
+      {"PUT", "/conclusions/:id", :StockPost},
+      {"POST", "/conclusions/:id/register", :StockPost},
+      {"POST", "/conclusions/:id/cancel", :StockReverse},
+      {"DELETE", "/conclusions/:id", :StockPost}
     ],
     manages_entity_types: [
       "stock_receipt",

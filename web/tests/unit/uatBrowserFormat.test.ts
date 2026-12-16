@@ -650,3 +650,28 @@ describe('the order of the rows (T-4482)', () => {
     )
   })
 })
+
+describe('the leave scenarios prove the balance through the register (T-4462)', () => {
+  // `expect.json` values are not templated, so these files assert a movement with a `save` path that names it
+  // by kind, source and days: a wrong movement reads nothing and the driver fails the step.
+  const vars = { order_id: 'o1', cancel_id: 'x1', counted_days: '6', run_id: 'r1' }
+  const pathOf = (file: string, step: string, name: string): string => {
+    const s = JSON.parse(readFileSync(join(DIR, file), 'utf8')) as Scenario
+    const st = [...s.steps, ...s.cleanup].find((x) => x.id === step)
+    return subst(st?.save?.[name] ?? '', vars)
+  }
+  const annual = 'BP-PLATFORM-55-annual-leave-ui.json'
+  const setting = 'BP-PLATFORM-57-leave-holidays-setting-ui.json'
+  const reason = 'UAT: корректировка r1'
+  const cases = [
+    { file: annual, step: 'U6b', name: 'taken_id', row: { kind: 'taken', source_id: 'o1', days: '-6.00' }, wrong: { days: '-7.00' } },
+    { file: annual, step: 'U6b', name: 'taken_id', row: { kind: 'taken', source_id: 'o1', days: '-6.00' }, wrong: { source_id: 'older' } },
+    { file: annual, step: 'c3', name: 'returned_id', row: { kind: 'returned', source_id: 'x1', days: '6.00' }, wrong: { source_id: 'older' } },
+    { file: setting, step: 'U4c', name: 'correction_id', row: { kind: 'correction', reason, days: '1.50' }, wrong: { days: '15.00' } },
+  ]
+  it.each(cases)('$file $step: the right movement is read, $wrong is not', ({ file, step, name, row, wrong }) => {
+    const path = pathOf(file, step, name)
+    expect(readPath({ movements: [{ ...row, id: 'm1' }] }, path)).toBe('m1')
+    expect(readPath({ movements: [{ ...row, ...wrong, id: 'm1' }] }, path)).toBeUndefined()
+  })
+})

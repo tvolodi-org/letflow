@@ -75,6 +75,14 @@ describe('AppShell side nav', () => {
     expect(app(container)).toHaveAttribute('data-nav', 'expanded')
   })
 
+  it('N1b the toggle is pinned above the scrolling list: first child of the aside, outside the nav and the footer', async () => {
+    await renderShell()
+    const toggle = await screen.findByTestId('sidenav-toggle')
+    expect(screen.getByTestId('sidenav').firstElementChild).toBe(toggle)
+    expect(toggle.closest('nav')).toBeNull()
+    expect(toggle.closest('.lf-sidenav__foot')).toBeNull()
+  })
+
   it('N2 the toggle label is translated (ru, kk)', async () => {
     const { useUiLocaleStore } = await import('@/i18n/uiLocaleStore')
     act(() => useUiLocaleStore.getState().setLocale('ru'))

@@ -223,7 +223,14 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              {"POST", "/voice/documents/:id/post-confirm", :StockPost},
              {"GET", "/minimums", :StockRead},
              {"PUT", "/minimums", :StockPost},
-             {"DELETE", "/minimums/:id", :StockPost}
+             {"DELETE", "/minimums/:id", :StockPost},
+             {"GET", "/conclusions", :StockRead},
+             {"GET", "/conclusions/:id", :StockRead},
+             {"POST", "/conclusions", :StockPost},
+             {"PUT", "/conclusions/:id", :StockPost},
+             {"POST", "/conclusions/:id/register", :StockPost},
+             {"POST", "/conclusions/:id/cancel", :StockReverse},
+             {"DELETE", "/conclusions/:id", :StockPost}
            ]
 
     assert Stock.router() == Letflow.Modules.Stock.Router
@@ -333,7 +340,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # T-3581: voice_post_guard.ex (the server re-check before a voice post; reads through Repo for its own lookups) makes 65.
     # T-4225: minimums.ex (the minimum per item and place; reads and writes stock_minimum through Repo) makes 66.
     # T-4250: posting_guard.ex (the composed posting guard, freeze first then the lot rule; reads the lot status through Repo) makes 67.
-    assert length(files) == 67
+    # T-4599: conclusions.ex (the conclusion register writes; Repo for its advisory lock and own-type reads) makes 68.
+    # T-4600: conclusion_reads.ex (the conclusion register reads; Repo for own-type and catalog record reads) makes 69.
+    assert length(files) == 69
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
@@ -351,7 +360,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # GH 3735 R7: document_numbers.ex reads the core document and type rows (own tables) for the movement number.
     own_tables = fn path ->
       path =~
-        ~r{stock/(minimums\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
+        ~r{stock/(minimums\.ex|conclusions\.ex|conclusion_reads\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
     end
 
     for {path, source} <- sources,

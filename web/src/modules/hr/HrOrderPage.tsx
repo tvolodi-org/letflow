@@ -32,6 +32,8 @@ import { dayIsoInZone } from '@/i18n/format'
 import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
 import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
+import { EMPTY_LEAVE, LeaveFields, LeaveOrderEmployee, LeavePreviewLines, leaveAttrs, readLeaveValues, type LeaveValues } from './HrLeaveForms'
+import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
@@ -86,7 +88,8 @@ function refusalId(err: unknown): string {
     'destination_required',
   ]
   if (detail && known.includes(detail)) return `hr.order.refusal.${detail}`
-  return 'hr.order.refusal.failed'
+  const leaveId = leaveRefusalId(err)
+  return leaveId === 'hr.leave.refusal.failed' ? 'hr.order.refusal.failed' : leaveId
 }
 
 export default function HrOrderPage({
@@ -142,6 +145,8 @@ export default function HrOrderPage({
   const [showMissingDates, setShowMissingDates] = useState(false)
   /** The body of the three time kinds (HR slice H6, row H6-6): the fields of the kind of the order. */
   const [timeBody, setTimeBody] = useState<TimeOrderBody>(() => readTimeBody(undefined))
+  /** The fields of a leave order (HR slice H5, row H5-6); the application it cites stays as loaded. */
+  const [leave, setLeave] = useState<LeaveValues>(EMPTY_LEAVE)
   const [cancelling, setCancelling] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelBasis, setCancelBasis] = useState('')
@@ -169,9 +174,12 @@ export default function HrOrderPage({
         : isTimeOrderKind(loaded.kind)
           ? // The time kinds name their employees in the order itself, not in the lines of the body.
             (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
-          : [{ ...EMPTY_LINE }],
+          : loaded.kind === 'leave'
+            ? (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
+            : [{ ...EMPTY_LINE }],
     )
     setTimeBody(readTimeBody(loaded.body))
+    setLeave(readLeaveValues(loaded.body))
     setDirty(false)
   }, [loaded])
 
@@ -181,17 +189,26 @@ export default function HrOrderPage({
   const orderKind = loaded?.kind ?? newKind
   /** One of the three kinds of the working time (HR slice H6, row H6-6): its own form and its own body. */
   const isTimeKind = isTimeOrderKind(orderKind)
+  /** A leave order (HR slice H5, row H5-6): one employee, the fields of the leave as its body. */
+  const isLeave = orderKind === 'leave'
   /** The overtime order: the consent of the employee is its basis. */
   const isOvertime = orderKind === 'overtime'
   /** The overtime order names one employee; the work on a day off names many. */
-  const oneEmployee = isTimeKind && orderKind !== 'weekend_work'
+  const oneEmployee = isLeave || (isTimeKind && orderKind !== 'weekend_work')
   const employees = lines.map((l) => l.employee_id).filter((id) => id !== '')
 
   const body = isCancellation
     ? { reason }
     : isTimeKind
       ? bodyOfKind(orderKind, timeBody)
-      : { reason, lines: lines.filter((l) => l.employee_id !== '') }
+      : isLeave
+        ? // An empty pay month is sent as null: a missing key is filled from the application again.
+          {
+            application_id: loaded?.body?.application_id,
+            ...(leave.leave_type === 'annual_leave' ? { pay_month: null } : {}),
+            ...leaveAttrs(leave),
+          }
+        : { reason, lines: lines.filter((l) => l.employee_id !== '') }
   const attrs = {
     order_date: orderDate,
     place,
@@ -349,8 +366,8 @@ export default function HrOrderPage({
       <QueryStateBoundary state={rendererState} onRetry={() => void order.refetch()}>
         {notFound && <Banner tone="info">{t('hr.order.loadError')}</Banner>}
         {order.isError && !notFound && <Banner tone="danger">{t('hr.order.loadError')}</Banner>}
-        {save.isError && <Banner tone="danger">{t(refusalId(save.error))}</Banner>}
-        {approve.isError && <Banner tone="danger">{t(refusalId(approve.error))}</Banner>}
+        {save.isError && <Banner tone="danger">{t(refusalId(save.error), { year: leaveRefusalYear(save.error) })}</Banner>}
+        {approve.isError && <Banner tone="danger">{t(refusalId(approve.error), { year: leaveRefusalYear(approve.error) })}</Banner>}
         {cancel.isError && <Banner tone="danger">{t(refusalId(cancel.error))}</Banner>}
         {pdf.error !== null && printedId === loaded?.record_id && <Banner tone="danger">{t(pdf.error)}</Banner>}
 
@@ -422,7 +439,7 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            {!isTimeKind && (
+            {!isTimeKind && !isLeave && (
               <Field label={t('hr.order.field.reason')} width="m">
                 <input
                   id="hr-order-reason"
@@ -447,9 +464,38 @@ export default function HrOrderPage({
               />
             )}
 
+            {isLeave && loaded && (
+              <FormSection title={t('hr.leave.order.section')}>
+                <LeaveFields
+                  values={leave}
+                  disabled={!isDraft}
+                  onChange={(next) => {
+                    setLeave(next)
+                    setDirty(true)
+                  }}
+                />
+                {isDraft ? (
+                  <LeavePreviewLines preview={loaded} />
+                ) : (
+                  typeof loaded.body?.counted_days === 'number' && (
+                    <p data-testid="hr-leave-order-stored">
+                      {t('hr.leave.order.stored', {
+                        days: loaded.body.counted_days,
+                        holidays: Number(loaded.body?.excluded_holidays ?? 0),
+                      })}
+                    </p>
+                  )
+                )}
+              </FormSection>
+            )}
+
             {!isCancellation && (
               <FormSection title={t('hr.orders.column.employees')}>
-                {lines.map((line, index) => (
+                {lines.map((line, index) =>
+                  isLeave && loaded ? (
+                    // before the loaded employees reach the lines the one line is empty: no card to read
+                    line.employee_id !== '' && <LeaveOrderEmployee key={line.employee_id} cardId={line.employee_id} />
+                  ) : (
                   <FormRow key={index}>
                     <Field label={t('hr.order.field.card')} width="m">
                       <input
@@ -461,7 +507,7 @@ export default function HrOrderPage({
                         }}
                       />
                     </Field>
-                    {!isTimeKind && (
+                    {!isTimeKind && !isLeave && (
                       <Field label={t('hr.order.field.amount')} width="s">
                         <input
                           name={`hr-order-amount-${index}`}
@@ -488,7 +534,8 @@ export default function HrOrderPage({
                       </Button>
                     )}
                   </FormRow>
-                ))}
+                  ),
+                )}
                 {!oneEmployee && (
                   <div className="lf-btn-row">
                     <Button
