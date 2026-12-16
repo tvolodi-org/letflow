@@ -94,8 +94,13 @@ const POSITION = { record_id: 'p-1', field_values: { code: 'HR-SPEC', name: 'HR 
 /** A second invented hiring: the list of the company carries more than one hiring. */
 const SECOND_HIRING = { ...OPEN_HIRING, id: 'h-2', started_at: '2026-12-14T08:00:00Z' }
 
-function problem(status: number, detail: string) {
-  return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
+function problem(status: number, detail: string, reason?: string) {
+  return {
+    status,
+    message: 'x',
+    code: String(status),
+    details: { type: 'about:blank', title: 'x', status, detail, ...(reason ? { reason } : {}) },
+  }
 }
 
 /** The fake server of the screens: the hirings, one hiring, the org refs and the candidate card. */
@@ -372,6 +377,96 @@ describe('B8 the hiring process', () => {
     await screen.findByTestId('hr-hiring-step-application')
     const header = screen.getByTestId('detail-header')
     expect(header.querySelector('.lf-detail-head__path')).toBeNull()
+  })
+})
+
+/** T-4587: a hiring that will not happen is cancelled with a typed reason. The server refuses it once a
+ *  hiring order of the hiring is approved (the cancelling order of H2 is the way then). */
+describe('T-4587 the cancel of a hiring', () => {
+  /** A cancelled hiring: the state is `cancelled` and the audit entry of the cancel says who, when and
+   *  why. */
+  const CANCELLED_HIRING = {
+    ...OPEN_HIRING,
+    id: 'h-4',
+    state: 'cancelled',
+    steps: [
+      { step: 'application', state: 'done', reason: null },
+      { step: 'contract', state: 'pending', reason: null },
+      { step: 'hiring_order', state: 'pending', reason: null },
+      { step: 'deductions', state: 'pending', reason: null },
+      { step: 'personal_sheet', state: 'pending', reason: null },
+    ],
+    next_step: null,
+    employee_id: 'c-1',
+    cancellation: { by: 'u-1', by_name: 'Aizada S.', at: '2026-12-15T09:00:00Z', reason: 'The candidate withdrew.' },
+  }
+
+  it('cancels the hiring with the typed reason', async () => {
+    fakeServer()
+    renderPage('/admin/hr/hirings/h-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-cancel'))
+    fireEvent.change(screen.getByTestId('hr-hiring-cancel-reason'), {
+      target: { value: 'The candidate withdrew.' },
+    })
+    fireEvent.click(screen.getByTestId('hr-hiring-cancel-confirm'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/h-1/cancel`, { reason: 'The candidate withdrew.' }),
+    )
+  })
+
+  it('refuses a cancel without a reason and asks for it in plain words', async () => {
+    // The reason is required (the owner rule of 15 Dec 2026: where a rule says "not deletable", the
+    // end of the record is a cancel with a reason). The screen says so under the field, without a request.
+    fakeServer()
+    renderPage('/admin/hr/hirings/h-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-cancel'))
+    fireEvent.click(screen.getByTestId('hr-hiring-cancel-confirm'))
+    expect(
+      await screen.findByText('Write why this hiring will not happen.'),
+    ).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(`${LIST}/h-1/cancel`, expect.anything())
+  })
+
+  it('says in plain words that a hiring with an approved order is not cancelled', async () => {
+    // The server names the refusal in the `reason` extension and the id of the order next to it: the
+    // cancelling order of H2 is the way then.
+    fakeServer()
+    clientMock.post.mockImplementation(async (path: string) => {
+      if (path.endsWith('/cancel')) throw problem(422, 'request refused', 'hiring_order_approved')
+      return OPEN_HIRING
+    })
+    renderPage('/admin/hr/hirings/h-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-cancel'))
+    fireEvent.change(screen.getByTestId('hr-hiring-cancel-reason'), {
+      target: { value: 'The candidate withdrew.' },
+    })
+    fireEvent.click(screen.getByTestId('hr-hiring-cancel-confirm'))
+    expect(
+      await screen.findByText(
+        'The hiring order of this hiring is already approved: cancel that order with a cancelling order.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows who cancelled the hiring, when and why', async () => {
+    fakeServer([CANCELLED_HIRING], CANCELLED_HIRING)
+    renderPage('/admin/hr/hirings/h-4')
+    const block = await screen.findByTestId('hr-hiring-cancellation')
+    expect(block).toHaveTextContent('2026-12-15')
+    // The officer is named, not numbered: the screen shows the display name the server resolved and
+    // never the raw id (the rule 5 of the design system).
+    expect(block).toHaveTextContent('Aizada S.')
+    expect(block).not.toHaveTextContent('u-1')
+    expect(screen.getByTestId('hr-hiring-cancellation-reason')).toHaveTextContent('The candidate withdrew.')
+  })
+
+  it('offers no cancel on a hiring that is not open', async () => {
+    // The owner checklist 13 (no dead button): the server refuses the cancel of a closed or a cancelled
+    // hiring (`hiring_not_open`), so the action is not offered at all.
+    fakeServer([CLOSED_HIRING], CLOSED_HIRING)
+    renderPage('/admin/hr/hirings/h-3')
+    await screen.findByTestId('hr-hiring-step-application')
+    expect(screen.queryByTestId('hr-hiring-cancel')).toBeNull()
   })
 })
 

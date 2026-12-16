@@ -23,6 +23,13 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   module starts the process, and the generic task routes answer for its tasks as for a missing
   one, so the rules above cannot be walked around.
 
+  A hiring that will not happen is cancelled (`cancel/4`, T-4587): allowed while the card has no
+  approved hiring order (`:hiring_order_approved`; the cancelling order of H2 is the way then).
+  The instance is cancelled, the DRAFT application, contract and hiring order of its card are
+  deleted (their record histories stay), and the actor, time and reason are kept in the audit entry
+  `hr.hiring_cancelled`, all in one transaction. A finished or cancelled hiring is
+  `:hiring_not_open`.
+
   The state of a step is read from the instance: the engine's current node, plus the variables a
   completion writes (`<step>_state`, `<step>_reason`). The definition is activated at the first
   start by the system activator, only while every row of the name is the unmodified HR draft.
@@ -33,14 +40,19 @@ defmodule Letflow.Modules.Hr.HiringProcess do
 
   require Logger
 
+  alias Letflow.Audit
   alias Letflow.Definitions
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Engine
   alias Letflow.Engine.Task
-  alias Letflow.Modules.Hr.Cards
+  alias Letflow.Entities.ManagedTypes
   alias Letflow.Modules.Hr.Hiring
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.Records
+  alias Letflow.Instances
+  alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.Cards
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.Modules.ProcessActivator
   alias Letflow.Modules.ReadApi
@@ -51,6 +63,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   @card "hr_employee_card"
   @reason_max_bytes 500
   @list_cap 200
+  @cancel_action "hr.hiring_cancelled"
 
   @doc "The step keys, in order (also the node ids of the definition)."
   @spec steps() :: [String.t()]
@@ -78,7 +91,7 @@ defmodule Letflow.Modules.Hr.HiringProcess do
 
     {:ok,
      %{
-       items: rows |> Enum.take(@list_cap) |> Enum.map(&view/1),
+       items: views(prefix, Enum.take(rows, @list_cap)),
        truncated: length(rows) > @list_cap
      }}
   end
@@ -86,7 +99,21 @@ defmodule Letflow.Modules.Hr.HiringProcess do
   @doc "One hiring; `:not_found` for any id that is not a hiring of this tenant (INV-5)."
   @spec get(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
   def get(prefix, id) when is_binary(prefix) do
-    with {:ok, projection} <- fetch(prefix, id), do: {:ok, view(projection)}
+    with {:ok, projection} <- fetch(prefix, id), do: {:ok, hd(views(prefix, [projection]))}
+  end
+
+  @doc """
+  Cancels a hiring that will not happen; `attrs` holds `reason` (required, at most
+  #{@reason_max_bytes} bytes) and nothing else. Refusals write nothing: `:not_found`,
+  `{:field_invalid, "reason" | "body"}`, `{:hiring_order_approved, order_id}`, `:hiring_not_open`.
+  """
+  @spec cancel(String.t(), term(), term(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
+  def cancel(prefix, id, attrs, actor) when is_binary(prefix) do
+    with {:ok, projection} <- fetch(prefix, id),
+         {:ok, reason} <- cancel_reason(attrs),
+         {:ok, _} <- cancel_transaction(prefix, projection, reason, actor) do
+      get(prefix, projection.instance_id)
+    end
   end
 
   @doc "Completes the current step; `attrs` holds `employee_id` for `application`, else nothing."
@@ -178,6 +205,155 @@ defmodule Letflow.Modules.Hr.HiringProcess do
     end
 
     :ok
+  end
+
+  # --- cancellation ----------------------------------------------------------------------------
+
+  defp cancel_reason(%{"reason" => reason} = attrs)
+       when map_size(attrs) == 1 and is_binary(reason) and byte_size(reason) <= @reason_max_bytes do
+    # A NUL byte cannot be stored (INV-8).
+    if String.valid?(reason) and not String.contains?(reason, <<0>>) and String.trim(reason) != "",
+      do: {:ok, reason},
+      else: {:error, {:field_invalid, "reason"}}
+  end
+
+  defp cancel_reason(%{"reason" => _} = attrs) when map_size(attrs) == 1,
+    do: {:error, {:field_invalid, "reason"}}
+
+  defp cancel_reason(%{} = attrs) when map_size(attrs) == 0,
+    do: {:error, {:field_invalid, "reason"}}
+
+  defp cancel_reason(_), do: {:error, {:field_invalid, "body"}}
+
+  # The instance is cancelled FIRST: that locks it, so a step completed at the same time is over
+  # before the card is read. A refusal after it rolls the cancel back. The refusal is put into
+  # words after the transaction: a failed cancel has already marked it rollback-only.
+  defp cancel_transaction(prefix, %{instance_id: id}, reason, actor) do
+    result =
+      Repo.transaction(fn ->
+        with :ok <- cancel_instance(prefix, id, actor),
+             {:ok, projection} <- fetch(prefix, id),
+             {:ok, deleted} <- remove_drafts(prefix, projection, actor),
+             :ok <- audit_cancel(prefix, id, reason, deleted, actor) do
+          :ok
+        else
+          {:error, error} -> Repo.rollback(error)
+        end
+      end)
+
+    with {:error, error} <- result, do: {:error, cancel_refusal(prefix, id, error)}
+  end
+
+  defp cancel_instance(prefix, id, actor) do
+    attrs = %{actor_id: actor, idempotency_key: "hr-hiring-cancel:" <> Ecto.UUID.generate()}
+
+    case Engine.cancel_instance(id, attrs, prefix: prefix) do
+      {:ok, _} -> :ok
+      {:error, _} = err -> err
+    end
+  end
+
+  # A finished hiring whose order is still approved is told about the order, not about its state.
+  defp cancel_refusal(prefix, id, {:instance_already_terminal, :completed}) do
+    with {:ok, %{variables: %{"employee_id" => card_id}}} <- fetch(prefix, id),
+         %{} = order <- Enum.find(hiring_orders(prefix, card_id), &approved?/1) do
+      {:hiring_order_approved, order.record_id}
+    else
+      _ -> :hiring_not_open
+    end
+  end
+
+  defp cancel_refusal(_prefix, _id, {:instance_already_terminal, _}), do: :hiring_not_open
+  defp cancel_refusal(_prefix, _id, error), do: error
+
+  # The drafts of the card are this hiring's unless another open hiring holds the card (only a
+  # hiring in error can share it). The hiring orders are locked first, so an approval in flight is
+  # either refused here or finds its draft gone.
+  defp remove_drafts(prefix, %{variables: %{"employee_id" => card_id}} = projection, actor) do
+    orders = hiring_orders(prefix, card_id)
+
+    cond do
+      order = Enum.find(orders, &approved?/1) ->
+        {:error, {:hiring_order_approved, order.record_id}}
+
+      bound_elsewhere?(prefix, card_id, projection.instance_id) ->
+        {:ok, []}
+
+      true ->
+        (documents(prefix, card_id) ++ orders)
+        |> Enum.filter(&(&1.field_values["state"] == "draft"))
+        |> delete_all(prefix, actor)
+    end
+  end
+
+  defp remove_drafts(_prefix, _projection, _actor), do: {:ok, []}
+
+  defp approved?(order), do: order.field_values["state"] in ~w(approved printed closed)
+
+  defp hiring_orders(prefix, card_id) do
+    as_employee = [card_id]
+
+    from(r in Latest,
+      where:
+        r.entity_type == "hr_order" and not r.deleted and
+          fragment("?->>'kind' = 'hiring'", r.field_values) and
+          fragment("?->'employees' @> ?::jsonb", r.field_values, ^as_employee),
+      order_by: r.record_id,
+      lock: "FOR UPDATE"
+    )
+    |> Repo.all(prefix: prefix)
+  end
+
+  # The application and the contract of the card (the orders are read by `hiring_orders/2`).
+  defp documents(prefix, card_id) do
+    types = ["hr_hiring_application", "hr_contract"]
+
+    from(r in Latest,
+      where:
+        r.entity_type in ^types and not r.deleted and
+          fragment("?->>'employee_id' = ?", r.field_values, ^card_id),
+      order_by: r.record_id,
+      lock: "FOR UPDATE"
+    )
+    |> Repo.all(prefix: prefix)
+  end
+
+  defp delete_all(rows, prefix, actor) do
+    owner = ManagedTypes.owner_for!(Hr)
+
+    Enum.reduce_while(rows, {:ok, []}, fn row, {:ok, deleted} ->
+      attrs = %{
+        entity_type: row.entity_type,
+        record_id: row.record_id,
+        actor_id: actor,
+        idempotency_key: Ecto.UUID.generate()
+      }
+
+      # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+      case Records.delete_record(attrs, prefix, owner) do
+        {:ok, _} ->
+          {:cont, {:ok, [%{"type" => row.entity_type, "id" => row.record_id} | deleted]}}
+
+        {:error, _} = err ->
+          {:halt, err}
+      end
+    end)
+  end
+
+  defp audit_cancel(prefix, id, reason, deleted, actor) do
+    attrs = %{
+      actor_id: actor,
+      action: @cancel_action,
+      resource_type: "instance",
+      resource_id: id,
+      before_state: nil,
+      after_state: %{"reason" => reason, "deleted_drafts" => deleted}
+    }
+
+    case Audit.insert_entry(Repo, attrs, prefix) do
+      {:ok, _entry} -> :ok
+      {:error, error} -> {:error, {:audit_failed, error}}
+    end
   end
 
   # --- completion ------------------------------------------------------------------------------
@@ -326,6 +502,41 @@ defmodule Letflow.Modules.Hr.HiringProcess do
       prefix: prefix
     )
   end
+
+  # The cancelled hirings carry who, when and why (the audit entry of `cancel/4`; an instance
+  # cancelled another way has the time only). The actor is named by its display name: the screen shows
+  # a person, never a raw id (the rule 5 of the design system).
+  defp views(prefix, projections) do
+    ids = for %{status: :cancelled, instance_id: id} <- projections, do: id
+
+    entries =
+      from(e in Audit.Entry,
+        where: e.action == @cancel_action and e.resource_id in ^ids,
+        select: {e.resource_id, {e.actor_id, e.after_state}}
+      )
+      |> Repo.all(prefix: prefix)
+      |> Map.new()
+
+    labels =
+      Instances.actor_labels_by_id(Enum.map(Map.values(entries), &elem(&1, 0)), prefix: prefix)
+
+    Enum.map(projections, fn p ->
+      Map.put(view(p), "cancellation", cancellation(p, Map.get(entries, p.instance_id), labels))
+    end)
+  end
+
+  defp cancellation(%{status: :cancelled, cancelled_at: at}, entry, labels) do
+    {actor, after_state} = entry || {nil, %{}}
+
+    %{
+      "by" => actor,
+      "by_name" => labels[actor],
+      "at" => at && DateTime.to_iso8601(at),
+      "reason" => after_state["reason"]
+    }
+  end
+
+  defp cancellation(_projection, _entry, _labels), do: nil
 
   # Steps before the current node are over (a variable says how; without one, done), the current
   # one is `open`, later ones are `pending`. A variable of a later step is never read.

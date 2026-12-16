@@ -5,7 +5,7 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B8 (BP-HR-31): the Chief HR Officer of the company starts a hiring, fills the application of the candidate and completes the first step of the hiring, sees the readable refusal of a step whose evidence is missing, and marks the open step not needed with a typed reason. The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit is an input of the run too: the run does not create the org structure, and the card of the candidate belongs to a unit. The form of the contract and the form of the tax-deduction ticks came with row B9 of the hiring screens: they are in the panel of the hiring, and the run marks the contract step not needed to walk on. The form of the hiring order comes with a later row, so the server still refuses the completion of that step, and the run proves that refusal. The hiring of the run stays in the register: a hiring is not deleted, so the cleanup only reads the register.",
+  "description": "HR slice H3, row B8 (BP-HR-31): the Chief HR Officer of the company starts a hiring, fills the application of the candidate and completes the first step of the hiring, sees the readable refusal of a step whose evidence is missing, marks the open step not needed with a typed reason and finally cancels the hiring that will not happen (T-4587: the reason is required, the hiring becomes cancelled and stays in the register). The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit is an input of the run too: the run does not create the org structure, and the card of the candidate belongs to a unit. The form of the contract and the form of the tax-deduction ticks came with row B9 of the hiring screens: they are in the panel of the hiring, and the run marks the contract step not needed to walk on. The form of the hiring order comes with a later row, so the server still refuses the completion of that step, and the run proves that refusal. The hiring of the run stays in the register: a hiring is not deleted, so the cleanup only reads the register.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -123,6 +123,25 @@
       "says": "The hiring of the run is in the register and is still open: the run read it by its id.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
       "expect": { "status": 200, "json": { "$.items[?id=${new_hiring_id}].state": "open" } }
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "Cancel the hiring that will not happen: the reason is required, the hiring becomes cancelled and its draft documents are removed.",
+      "ui": [
+        { "click": "Отменить найм" },
+        { "expect_visible": "Причина отмены" },
+        { "fill": { "Причина отмены": "UAT: кандидат отказался от работы." } },
+        { "click": "Да, отменить найм" },
+        { "expect_text": "Найм отменён." }
+      ]
+    },
+    {
+      "id": "U10",
+      "actor": "hr_officer",
+      "says": "The hiring of the run is cancelled and stays in the register: a cancelled hiring is kept, not deleted.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/hirings" },
+      "expect": { "status": 200, "json": { "$.items[?id=${new_hiring_id}].state": "cancelled" } }
     }
   ],
   "cleanup": [
