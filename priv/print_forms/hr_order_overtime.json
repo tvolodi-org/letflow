@@ -1,0 +1,21 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_order_overtime",
+  "page": {"orientation": "portrait", "margins_mm": [20, 15, 20, 22.5], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_order.org_name"},
+      {"key": "org_bin", "label": "hr_order.org_bin"},
+      {"key": "number", "label": "hr_order.number"},
+      {"key": "order_date", "label": "hr_order.date"}
+    ]},
+    {"type": "title", "label": "hr_order_overtime.title"},
+    {"type": "field", "key": "employees", "label": "hr_order.employees"},
+    {"type": "field", "key": "work_date", "label": "hr_order_overtime.date"},
+    {"type": "field", "key": "work_hours", "label": "hr_order_overtime.hours"},
+    {"type": "field", "key": "pay_multiplier", "label": "hr_order_overtime.pay_multiplier"},
+    {"type": "field", "key": "basis", "label": "hr_order_overtime.consent"},
+    {"type": "field", "key": "acquainted", "label": "hr_order.acquainted"},
+    {"type": "signature_table", "key": "signer", "label": "hr_order.signed_by", "parts": ["name", "position"]}
+  ]
+}

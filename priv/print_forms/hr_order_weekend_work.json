@@ -1,0 +1,26 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_order_weekend_work",
+  "page": {"orientation": "portrait", "margins_mm": [20, 15, 20, 22.5], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_order.org_name"},
+      {"key": "org_bin", "label": "hr_order.org_bin"},
+      {"key": "number", "label": "hr_order.number"},
+      {"key": "order_date", "label": "hr_order.date"}
+    ]},
+    {"type": "title", "label": "hr_order_weekend_work.title"},
+    {"type": "field", "key": "employees", "label": "hr_order.employees"},
+    {"type": "table", "rows": "dates", "totals": {"label": "hr_order_weekend_work.total", "sum": ["hours"]},
+     "columns": [
+       {"key": "no", "label": "hr_order_weekend_work.c1", "width": 10},
+       {"key": "date", "label": "hr_order_weekend_work.c2", "width": 60},
+       {"key": "hours", "label": "hr_order_weekend_work.c3", "width": 30, "decimals": 2}
+     ]},
+    {"type": "field", "key": "basis", "label": "hr_order.basis"},
+    {"type": "field", "key": "consent", "label": "hr_order_weekend_work.consent"},
+    {"type": "field", "key": "pay_note", "label": "hr_order_weekend_work.pay_note"},
+    {"type": "field", "key": "acquainted", "label": "hr_order.acquainted"},
+    {"type": "signature_table", "key": "signer", "label": "hr_order.signed_by", "parts": ["name", "position"]}
+  ]
+}

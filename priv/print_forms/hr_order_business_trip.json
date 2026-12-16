@@ -1,0 +1,25 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_order_business_trip",
+  "page": {"orientation": "portrait", "margins_mm": [20, 15, 20, 22.5], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_order.org_name"},
+      {"key": "org_bin", "label": "hr_order.org_bin"},
+      {"key": "number", "label": "hr_order.number"},
+      {"key": "order_date", "label": "hr_order.date"}
+    ]},
+    {"type": "title", "label": "hr_order_business_trip.title"},
+    {"type": "field", "key": "employees", "label": "hr_order.employees"},
+    {"type": "field", "key": "destination", "label": "hr_order_business_trip.destination"},
+    {"type": "field", "key": "purpose", "label": "hr_order_business_trip.purpose"},
+    {"type": "field", "key": "trip_from", "label": "hr_order_business_trip.from"},
+    {"type": "field", "key": "trip_to", "label": "hr_order_business_trip.to"},
+    {"type": "field", "key": "trip_days", "label": "hr_order_business_trip.days"},
+    {"type": "field", "key": "daily_rate", "label": "hr_order_business_trip.daily_rate"},
+    {"type": "field", "key": "expense_lines", "label": "hr_order_business_trip.expense_lines"},
+    {"type": "field", "key": "basis", "label": "hr_order.basis"},
+    {"type": "field", "key": "acquainted", "label": "hr_order.acquainted"},
+    {"type": "signature_table", "key": "signer", "label": "hr_order.signed_by", "parts": ["name", "position"]}
+  ]
+}
