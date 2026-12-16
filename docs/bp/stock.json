@@ -4400,7 +4400,7 @@
   "id": "BP-STOCK-57",
   "area": "stock",
   "title": "Keep the register of import and export conclusions",
-  "description": "A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register and its print. TENANT CUSTOMIZATION (upgrade-safe): a company .docx copy of the two print forms (refused when a later release makes it outdated); own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: the write API is built (slice S2, T-4599: create, change, register, cancel, delete with audit); the read API, the screen and the print are not built. The item card has no customs code field.",
+  "description": "A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it (the application issues nothing itself, owner decision D-285): number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register. TENANT CUSTOMIZATION: none on this record; own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: the write API is built (slice S2, T-4599: create, change, register, cancel, delete with audit); the read API and the screen are not built. The item card has no customs code field.",
   "actors": [
    {
     "role": "STOREKEEPER",
@@ -4471,18 +4471,6 @@
      "lib/letflow/modules/stock/conclusions.ex:97"
     ],
     "result": "through the API (the screen is planned): the registered conclusion stays, marked cancelled with the reason"
-   },
-   {
-    "actor": "STOREKEEPER",
-    "forms": [
-     "planned: Print in the panel and on the register"
-    ],
-    "functions": [
-     "planned: print forms stock_conclusion and stock_conclusion_register"
-    ],
-    "route": null,
-    "code_refs": [],
-    "result": "planned: a record card of one conclusion, or the register ordered by item, kind and end date"
    }
   ],
   "inputs": [
@@ -4495,9 +4483,7 @@
    "items"
   ],
   "outputs": [
-   "the register record",
-   "a printed card",
-   "a printed register"
+   "the register record"
   ],
   "refusals": [
    "planned: a role without the stock permission: 403",
@@ -4508,7 +4494,7 @@
   ],
   "scenario": null,
   "status": "planned",
-  "requirement": "no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595)"
+  "requirement": "no REQ entry on main yet: build slices S1-S5 and S8-S10 of docs/bp/stock/conclusions.md (task T-4595; S6 and S7 withdrawn, D-285)"
  },
  {
   "id": "BP-STOCK-58",
@@ -4572,6 +4558,6 @@
   ],
   "scenario": null,
   "status": "planned",
-  "requirement": "no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595)"
+  "requirement": "no REQ entry on main yet: build slices S1-S5 and S8-S10 of docs/bp/stock/conclusions.md (task T-4595; S6 and S7 withdrawn, D-285)"
  }
 ]
