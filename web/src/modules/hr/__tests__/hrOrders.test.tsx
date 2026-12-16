@@ -204,7 +204,10 @@ describe('W1 the order register', () => {
     fakeServer()
     renderPage('/admin/hr/orders')
     await screen.findByText('HR-2026-03-К')
+    // the menu of the register names the kind of the draft (HR slice H6, row H6-6: the bonus and the
+    // three kinds of the working time)
     fireEvent.click(screen.getByTestId('hr-orders-new'))
+    fireEvent.click(await screen.findByTestId('hr-orders-new-bonus'))
     expect(await screen.findByLabelText('Basis')).toBeInTheDocument()
   })
 

@@ -255,6 +255,10 @@ function unimportedCatalogs(
  * until the owner's native check (docs/assets/i18n-gaps.md).
  */
 const KK_SAME_AS_RU_OK: Record<string, string> = {
+  'nav:items./hr/timesheets': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
+  'hr:hr.timesheet.eyebrow': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
+  'hr:hr.timesheet.title': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
+  'hr:hr.timesheet.tab.sheet': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.employees.card.tab': 'loanword, same spelling in Kazakh (the HR card is called карточка in Kazakh too)',
   'reportProblem:factScreen': 'loanword, same spelling in Kazakh',
   'officialForms:officialForms.col.module': 'loanword, same spelling in Kazakh',

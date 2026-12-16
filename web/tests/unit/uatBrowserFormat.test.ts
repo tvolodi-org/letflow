@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, realOpener, countedLabelRe, driverCases, type Session } from '../e2e/uat-browser/driver'
-import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
+import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, previousMonthVars, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
 const DIR = join(ROOT, 'test', 'uat', 'browser')
@@ -138,6 +138,10 @@ describe('templating, failure line, secrets', () => {
     expect(isReadableRefusal('The action failed. Try again.')).toBe(false)
     expect(isReadableRefusal('Slug is reserved')).toBe(true)
     expect(isReadableRefusal('Bad')).toBe(false)
+  })
+  it('names the month before the day of the run, over the turn of the year too (T-4414)', () => {
+    expect(previousMonthVars(new Date(2026, 11, 16))).toEqual({ previous_month_year: '2026', previous_month: '11' })
+    expect(previousMonthVars(new Date(2027, 0, 1))).toEqual({ previous_month_year: '2026', previous_month: '12' })
   })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
   it('a path of a save names a list item by its key, never by its position (T-4482)', () => {
@@ -339,6 +343,21 @@ describe('an API step that must HOLD something (T-4507)', () => {
     await playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never })
     expect(calls.filter((u) => u.includes('/me/modules'))).toEqual([])  // the marked step is not run: the leg stays green
   })
+  it('a save path names the list item of this run: the variables are put into it', async () => {
+    const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
+    const vars: Record<string, string> = { run_id: 'mine' }
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: fakePage, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    const items = [{ id: 'o-old', basis: 'UAT: order other' }, { id: 'o-mine', basis: 'UAT: order mine' }]
+    const request = { fetch: async () => ({ status: () => 200, text: async () => JSON.stringify({ items }) }) }
+    const step = { id: 'c1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 }, save: { found: '$.items[?basis=UAT: order ${run_id}].id' } }
+    const sc: Scenario = { id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900', steps: [], cleanup: [step] }
+    await playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never })
+    expect(vars.found).toBe('o-mine')
+  })
   it('the validator accepts a json expectation and refuses a bad one', () => {
     const s = good()
     s.steps.push({ id: 'U5', actor: 'admin', do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: wants } })
@@ -485,6 +504,20 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
     expect(saved.filter((k) => /pass|secret|token/i.test(k))).toEqual([])
     // The throw-away tenant is purged at the end.
     expect(raw.cleanup.map((s) => s.do?.path)).toContain('/api/v1/tenants/${slug}/purge')
+  })
+
+  it('the browser scenario of the timesheet (T-4414) saves only paths and restores the role grants as a list', () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-60-hr-timesheet-ui.json'), 'utf8')) as Scenario
+    // The driver reads every save value as a path (readPath): an object there throws at the step.
+    for (const step of [...raw.steps, ...raw.cleanup]) {
+      for (const path of Object.values(step.save ?? {})) expect(typeof path).toBe('string')
+    }
+    // The PUT of the cleanup sends a JSON list, never a substituted string.
+    const restore = raw.cleanup.find((s) => s.do?.api === 'PUT' && s.do?.path === '/api/v1/tenant/role-grants')
+    expect(restore).toBeDefined()
+    const body = restore!.do!.body as { role: string; permissions: unknown }
+    expect(body.role).toBe('TENANT_ADMIN')
+    expect(Array.isArray(body.permissions)).toBe(true)
   })
 })
 
