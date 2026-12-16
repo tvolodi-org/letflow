@@ -51,6 +51,7 @@
       "says": "Open the form of a new order.",
       "ui": [
         { "click": "Новый приказ" },
+        { "click": "Премирование" },
         { "expect_visible": "Основание" },
         { "expect_visible": "ID карточки сотрудника" }
       ]
@@ -113,6 +114,7 @@
       "says": "A draft without a basis is refused with a readable sentence under the field.",
       "ui": [
         { "click": "Новый приказ" },
+        { "click": "Премирование" },
         { "click": "Сохранить черновик" },
         { "expect_readable_refusal": "Основание" }
       ]

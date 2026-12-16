@@ -31,6 +31,7 @@ import { useToast } from '@/hooks/useToast'
 import { dayIsoInZone } from '@/i18n/format'
 import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
+import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
@@ -76,6 +77,13 @@ function refusalId(err: unknown): string {
     'order_not_cancellable',
     'employees_invalid',
     'field_invalid',
+    // The three time kinds (HR slice H6, row H6-6): the body of the order of the working time.
+    'dates_required',
+    'date_is_working_day',
+    'hours_invalid',
+    'consent_required',
+    'period_invalid',
+    'destination_required',
   ]
   if (detail && known.includes(detail)) return `hr.order.refusal.${detail}`
   return 'hr.order.refusal.failed'
@@ -115,7 +123,7 @@ export default function HrOrderPage({
   const timezone = settings.data?.timezone ?? null
   const isNew = !orderId
   /** The kind of a new draft: the one the "New document" menu of the employee card names in the address
-   *  (HR slice H7, build row H7-3); the register's own "New order" button starts a bonus order. */
+   *  (HR slice H7, build row H7-3) or the "New order" menu of the register; without one it is a bonus order. */
   const newKind = kind ?? 'bonus'
   const [orderDate, setOrderDate] = useState(() => todayIn(null))
   const dateTouched = useRef(false)
@@ -130,6 +138,10 @@ export default function HrOrderPage({
     { ...EMPTY_LINE, employee_id: isNew ? (prefillEmployee ?? '') : '' },
   ])
   const [basisError, setBasisError] = useState<string | null>(null)
+  /** True after a save or an approval was tried: the form names its empty required dates. */
+  const [showMissingDates, setShowMissingDates] = useState(false)
+  /** The body of the three time kinds (HR slice H6, row H6-6): the fields of the kind of the order. */
+  const [timeBody, setTimeBody] = useState<TimeOrderBody>(() => readTimeBody(undefined))
   const [cancelling, setCancelling] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelBasis, setCancelBasis] = useState('')
@@ -154,16 +166,32 @@ export default function HrOrderPage({
     setLines(
       Array.isArray(loadedLines) && loadedLines.length > 0
         ? loadedLines.map((l) => ({ employee_id: String(l.employee_id ?? ''), amount: String(l.amount ?? '') }))
-        : [{ ...EMPTY_LINE }],
+        : isTimeOrderKind(loaded.kind)
+          ? // The time kinds name their employees in the order itself, not in the lines of the body.
+            (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
+          : [{ ...EMPTY_LINE }],
     )
+    setTimeBody(readTimeBody(loaded.body))
     setDirty(false)
   }, [loaded])
 
   const isDraft = isNew || loaded?.state === 'draft'
   const isCancellation = loaded?.kind === 'cancellation'
+  /** The kind of the order that is open: the one of the loaded order, the one of the new draft. */
+  const orderKind = loaded?.kind ?? newKind
+  /** One of the three kinds of the working time (HR slice H6, row H6-6): its own form and its own body. */
+  const isTimeKind = isTimeOrderKind(orderKind)
+  /** The overtime order: the consent of the employee is its basis. */
+  const isOvertime = orderKind === 'overtime'
+  /** The overtime order names one employee; the work on a day off names many. */
+  const oneEmployee = isTimeKind && orderKind !== 'weekend_work'
   const employees = lines.map((l) => l.employee_id).filter((id) => id !== '')
 
-  const body = isCancellation ? { reason } : { reason, lines: lines.filter((l) => l.employee_id !== '') }
+  const body = isCancellation
+    ? { reason }
+    : isTimeKind
+      ? bodyOfKind(orderKind, timeBody)
+      : { reason, lines: lines.filter((l) => l.employee_id !== '') }
   const attrs = {
     order_date: orderDate,
     place,
@@ -185,13 +213,22 @@ export default function HrOrderPage({
     },
   })
 
-  /** The basis is required (design 4.4): the screen refuses it under the field, without a request. */
+  /** What the screen refuses before a request, each under its field: a blank basis, an empty required date. */
+  const checkForm = (): boolean => {
+    const noBasis = basis.trim() === ''
+    setBasisError(
+      noBasis ? t(isOvertime ? 'hr.order.refusal.consent_required' : 'hr.order.refusal.basisRequired') : null,
+    )
+    const missingDate = isTimeOrderKind(orderKind) && hasMissingDate(orderKind, timeBody)
+    setShowMissingDates(missingDate)
+    return !noBasis && !missingDate
+  }
+
+  /** The basis is required (design 4.4): the screen refuses it under the field, without a request.
+   *  The basis of an overtime order is the consent of the employee (HR slice H6, row H6-6: the server
+   *  refuses a blank basis of that kind with `consent_required`). */
   const saveOrder = (): void => {
-    if (basis.trim() === '') {
-      setBasisError(t('hr.order.refusal.basisRequired'))
-      return
-    }
-    setBasisError(null)
+    if (!checkForm()) return
     save.mutate()
   }
 
@@ -214,11 +251,7 @@ export default function HrOrderPage({
   /** "Execute and approve" approves the order as the server holds it. The edits of the officer that were
    *  not saved yet are saved first, so that the approval never drops them. */
   const approveOrder = async (): Promise<void> => {
-    if (basis.trim() === '') {
-      setBasisError(t('hr.order.refusal.basisRequired'))
-      return
-    }
-    setBasisError(null)
+    if (!checkForm()) return
     try {
       if (dirty) await save.mutateAsync()
       await approve.mutateAsync()
@@ -375,7 +408,11 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.basis')} error={basisError ?? undefined} width="m">
+            <Field
+              label={t(isOvertime ? 'hr.order.field.consentBasis' : 'hr.order.field.basis')}
+              error={basisError ?? undefined}
+              width="m"
+            >
               <input
                 id="hr-order-basis"
                 value={basis}
@@ -385,16 +422,30 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.reason')} width="m">
-              <input
-                id="hr-order-reason"
-                value={reason}
-                onChange={(e) => {
-                  setReason(e.target.value)
+            {!isTimeKind && (
+              <Field label={t('hr.order.field.reason')} width="m">
+                <input
+                  id="hr-order-reason"
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value)
+                    setDirty(true)
+                  }}
+                />
+              </Field>
+            )}
+
+            {isTimeKind && (
+              <HrOrderForms
+                showMissingDates={showMissingDates}
+                kind={orderKind}
+                body={timeBody}
+                onChange={(next) => {
+                  setTimeBody(next)
                   setDirty(true)
                 }}
               />
-            </Field>
+            )}
 
             {!isCancellation && (
               <FormSection title={t('hr.orders.column.employees')}>
@@ -410,43 +461,49 @@ export default function HrOrderPage({
                         }}
                       />
                     </Field>
-                    <Field label={t('hr.order.field.amount')} width="s">
-                      <input
-                        name={`hr-order-amount-${index}`}
-                        value={line.amount}
-                        onChange={(e) => {
-                          setLines(lines.map((l, i) => (i === index ? { ...l, amount: e.target.value } : l)))
+                    {!isTimeKind && (
+                      <Field label={t('hr.order.field.amount')} width="s">
+                        <input
+                          name={`hr-order-amount-${index}`}
+                          value={line.amount}
+                          onChange={(e) => {
+                            setLines(lines.map((l, i) => (i === index ? { ...l, amount: e.target.value } : l)))
+                            setDirty(true)
+                          }}
+                        />
+                      </Field>
+                    )}
+                    {!oneEmployee && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setLines(lines.filter((_, i) => i !== index))
                           setDirty(true)
                         }}
-                      />
-                    </Field>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setLines(lines.filter((_, i) => i !== index))
-                        setDirty(true)
-                      }}
-                      data-testid={`hr-order-remove-line-${index}`}
-                    >
-                      <span aria-hidden="true">{t('hr.order.removeLine')}</span>
-                      <span className="sr-only">{t('hr.order.removeLineOf', { n: index + 1 })}</span>
-                    </Button>
+                        data-testid={`hr-order-remove-line-${index}`}
+                      >
+                        <span aria-hidden="true">{t('hr.order.removeLine')}</span>
+                        <span className="sr-only">{t('hr.order.removeLineOf', { n: index + 1 })}</span>
+                      </Button>
+                    )}
                   </FormRow>
                 ))}
-                <div className="lf-btn-row">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setLines([...lines, { ...EMPTY_LINE }])
-                      setDirty(true)
-                    }}
-                    data-testid="hr-order-add-line"
-                  >
-                    {t('hr.order.addLine')}
-                  </Button>
-                </div>
+                {!oneEmployee && (
+                  <div className="lf-btn-row">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setLines([...lines, { ...EMPTY_LINE }])
+                        setDirty(true)
+                      }}
+                      data-testid="hr-order-add-line"
+                    >
+                      {t('hr.order.addLine')}
+                    </Button>
+                  </div>
+                )}
               </FormSection>
             )}
 
