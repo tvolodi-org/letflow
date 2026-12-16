@@ -9,7 +9,7 @@ copied here), D-277 (masking, encryption and reveal are postponed: nothing in th
 [hr-audit-2026-12.md](hr-audit-2026-12.md) section 1.2 and section 2 row 11. Specification it builds on:
 [first-slice.md](first-slice.md) "H6 timesheet, specified", [processes.md](processes.md) 2.2 (steps T1 to T4),
 [entities.md](entities.md) 1.9 and 1.12, [controls.md](controls.md), [uat-outlines.md](uat-outlines.md) U-4. Read against the
-trunk at commit d9a3ff8bc. Process rows: BP-PLATFORM-60 to BP-PLATFORM-63 in `docs/bp/platform.json` (status `planned`).
+trunk at commit d9a3ff8bc. Process rows: BP-PLATFORM-60 to BP-PLATFORM-63 in `docs/bp/platform.json` (status `partial`).
 
 **The question "does the officer's own form match the sample?" (audit section 3 question 3) is CLOSED by D-276:** the owner
 answered "built from the sample; the form is a tenant template/setting; no more questions". The default form below is the
@@ -24,6 +24,21 @@ the norm of the month; the officer closes the month (the sheet is frozen with th
 paper signatures "prepared by" and "head". A closed month refuses every change until it is reopened with a reason that stays in
 its history. Three order kinds feed the sheet and are built here: work on a day off or holiday (series К), overtime (series К),
 business trip (series П). Payroll stays out: hours are shown, not paid (README scope).
+
+## What the platform already has for this
+
+Read on 15 Dec 2026 (web task H6-4) at `origin/main` b9b33afdd (the tip of the product trunk after the merge of
+the hirings screens) and re-read on 16 Dec 2026 at `origin/main` 23df6cfa1 (the tip after the merge of the HR role
+grants, T-4555): every pointer below was re-read in that revision and in the tree this branch ships, and holds
+there. Two modules compared for each problem that exists elsewhere.
+
+- Month grid: the calendar `web/src/components/ui/CalendarGrid.tsx:42`, used by the maintenance calendar (`web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85`). **Deviates because** its properties (`CalendarGrid.tsx:7`) take one month and `renderDay(iso)`, and it lays the days out in weeks (`monthCells`, `CalendarGrid.tsx:23`): it has no row dimension, so it cannot carry employees by days. **Reused:** the platform table `DataTable` (`web/src/components/ui/DataTable.tsx:127`), one row per employee, one column per day.
+- Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx:155`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx:417`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
+- Print: the print menus of stock (`web/src/modules/stock/forms/OfficialFormMenu.tsx:33`) and assets (`web/src/modules/assets/documents/AssetFormMenu.tsx:31`). **Reused:** their parts, `PortalMenu` (`web/src/components/ui/PortalMenu.tsx:20`) and `usePdfDownload` (`web/src/hooks/usePdfDownload.ts:12`), in the HR print menu `HrPrintMenu` (the HR module does not import another module). The routes and the template are row H6-5.
+- Access: **Reused:** the permission `HrAccess`; the screen checks the permission only, never a role name. No approval route and no process step (owner, 15 Dec 2026).
+- baseline: 1 (access by permission) followed by the screen; baseline: 3 (no sign screen) followed; baseline: 6 (history tab) followed; baseline: 7 (one way) followed; baseline: 9 and 10 (KZ words, three languages, 390 px, printable) followed.
+- baseline: 2 (list and panel) DEVIATES because a month sheet is one document, not a list of records (operator, 15 Dec 2026).
+- baseline: 5 (search, filter, sort) DEVIATES because the sheet is the whole month, filtered by year and month and ordered by full name (decision D3, section 8), with no row cap.
 
 ## 1. Sources and practice (D-251, D-252)
 
@@ -58,9 +73,10 @@ family of timesheet forms and of the sample.
 | Rounding of hours (В7) | HR module setting `timesheet.hours_rounding` (planned): `0.01`, `0.25`, `0.5` or `1` | `0.01` (two decimals, as the overtime example writes hours) |
 | Warn or refuse at close when an order is still open | HR module setting `timesheet.close_with_open_orders` (planned): `warn` or `refuse` | `warn` (processes.md 2.2: "shown with a warning before closing") |
 
-The module settings live in the HR module's tenant row (`tenant_modules.settings`), as H1 keeps its officers list there
-(h1-module-shell.md section 3.2, on the open branch of T-4377). The allowed tenant setting keys
-(`lib/letflow/identity/tenant_settings.ex:39`) are NOT extended: they are platform settings, these are HR settings.
+The module settings live in the HR module's tenant row (`tenant_modules.settings`), as the HR role grants live there now
+(T-4555, owner D-276 point 1: the key `role_grants` of that row holds `role => [permission]`; h1-module-shell.md section 3.2
+keeps the design record of the officers list this replaced). The allowed tenant setting keys
+(`lib/letflow/identity/tenant_settings.ex:40`) are NOT extended: they are platform settings, these are HR settings.
 
 NOT changeable by a tenant: the list of kinds (system-fixed, D-268), the rule that a closed month refuses changes, the reason
 required for a correction and for a reopening. A tenant that wants another rule there asks for a core change (none is asked).
@@ -120,15 +136,18 @@ last day, not dismissed before the first day). Rows are ordered by full name (de
 
 ### 4.1 The month sheet (BP-PLATFORM-60, processes.md T1)
 
-| Step | Actor (permission) | Screen (planned) | Route (planned) | Function (planned) | Result |
+| Step | Actor (permission) | Screen | Route | Function | Result |
 |---|---|---|---|---|---|
-| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:159`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Hr.Timesheets.sheet/3` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
-| correct a cell | same | cell dialog: kind (a list of kinds shown by their codes), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/4` | an `hr_time_record` row with source `correction`; the change-log line |
-| remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/3` | the cell is computed again; the change-log line |
-| close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/3` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
-| reopen the month | same | "Reopen" button, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/reopen` | `Timesheets.reopen/4` | state `open`; a history line with the reason |
-| print | same | "Print" button (filled), "Print empty" (A-4) | `GET /api/v1/modules/hr/timesheets/:year/:month/print` | `OfficialFormTemplates.active_for_print/3` (`official_form_templates.ex:209`) with the sheet (frozen if closed) | the sheet for the paper signatures |
+| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:163`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Modules.Hr.Timesheets.sheet/4` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
+| correct a cell | same | cell dialog: kind (a list of kinds shown by their names), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/5` | an `hr_time_record` row with source `correction`; the change-log line |
+| remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/5` | the cell is computed again; the change-log line |
+| close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/4` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
+| reopen the month | same | "Reopen" button, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/reopen` | `Timesheets.reopen/5` | state `open`; a history line with the reason |
+| print | same | "Print" button (filled), "Print empty" (A-4) | `GET /api/v1/modules/hr/timesheets/:year/:month/print` (planned, H6-5: not served yet) | `OfficialFormTemplates.active_for_print/3` (`official_form_templates.ex:209`) with the sheet (frozen if closed) | the sheet for the paper signatures |
 | see the history | same | tab "History" of the month | `GET /api/v1/modules/hr/timesheets/:year/:month/history` | `Timesheets.history/3` | close and reopen events with actor, time, reason; corrections with old and new value |
+
+The functions of the table are the built ones (H6-1 and H6-2, T-4412 and T-4413, on the trunk of 15 Dec 2026): the module is
+`Letflow.Modules.Hr.Timesheets`, and every function of it that writes takes the actor in its options (`%{actor_id: ...}`).
 
 Refusals (each names its field; planned reasons):
 
@@ -144,7 +163,7 @@ Refusals (each names its field; planned reasons):
 | close of a month whose working calendar is missing (`covers?`, `working_calendar.ex:81`) | `calendar_missing` |
 | close of a month that has not ended yet (UAT assumption, to be confirmed by the process owner: a month is closed on or after its last day) | `month_not_ended` |
 | reopen without a reason | `reason_required` |
-| a caller without `HrAccess` (the tenant administrator not in the officers list included) | the platform's forbidden answer on the month routes; a correction id of another tenant or unknown is the same not-found (INV-5); nothing changes |
+| a caller without `HrAccess` (the tenant administrator holds no HR grant until he grants the atom to a role) | the platform's forbidden answer on the month routes; a correction id of another tenant or unknown is the same not-found (INV-5); nothing changes |
 
 ### 4.2 The three orders (BP-PLATFORM-61, 62, 63; processes.md T2, T3, T4)
 
@@ -189,14 +208,17 @@ the signatures after the last row (decision D6; UAT assumption, to be confirmed 
 Each becomes `test/uat/browser/BP-PLATFORM-<n>-<name>.json` in the format of `docs/bp/uat-browser-scenario-format.md`, played by
 the generic driver; its first nightly verdict goes to the PM. The files are written in the build task that adds the screen
 (the format checks every label against the catalog, and the labels do not exist yet). Tenant: the HR acceptance tenant (sss-co,
-created when H1 is ready, D-265): **BLOCKED-by-environment until that tenant exists and H6 is built.** Actor: the Chief HR
-Officer of that tenant's roster (no such actor exists yet in `test/fixtures/uat/actors.yaml`; it is added when the tenant is
-created; no step is written for an actor that does not exist). Data: invented ("Employee A"), created by the API steps of the
+created when H1 is ready, D-265): **BLOCKED-by-environment until that tenant exists** (the screen of H6-4 is built; the print
+route of H6-5 and the order forms of H6-6 are not). Actor: the tenant administrator of that tenant (the inputs
+`tenant_admin_username` and `tenant_admin_password`); the HR permission is a permission of a ROLE (owner D-276 point 1: there
+is no parallel list of HR officers any more, BP-HR-02), so the run grants `HrAccess` to the Tenant administrator role the
+acting user holds and puts the grants of that role back in its cleanup; no step is written for an actor that does not exist.
+Data: invented ("Employee A"), created by the API steps of the
 file and cleaned by them. Values are read at the start (the month's norm, the computed cell), never hard-coded.
 
 | Planned file | Steps (business words) | Expected |
 |---|---|---|
-| `BP-PLATFORM-60-hr-timesheet-ui.json` | API: create Employee A working since before the month; open "Timesheet" for a past open month; read the cell of a working day and of a weekend; correct one working day to sick leave with a reason; save; close the month; try to correct another day; reopen without a reason; reopen with a reason; open "History"; print | the cells show the codes of the codes table; the correction shows its code and the totals move by one day; the closed month refuses the change with a readable sentence; reopen without a reason is refused; History shows close and reopen with the reason; the print opens. Cleanup: remove the correction, leave the month open as it was at the start |
+| `BP-PLATFORM-60-hr-timesheet-ui.json` | API: grant the HR permission to the Tenant administrator role (the HR access follows the role, owner D-276 point 1) and read the grants of that role back; API: create Employee A working since before the month; open "Timesheet" for a past open month; read the cell of a working day and of a weekend; correct one working day to sick leave with a reason; save; close the month; try to correct another day; reopen without a reason; reopen with a reason; open "History"; print | the cells show the codes of the codes table; the correction shows its code and the totals move by one day; the closed month refuses the change with a readable sentence; reopen without a reason is refused; History shows close and reopen with the reason; the print opens. Cleanup: dismiss Employee A, leave the month open as it was at the start, put the permissions of the role back |
 | `BP-PLATFORM-61-hr-weekend-work-order-ui.json` | create a work-on-a-day-off order for Employee A with two dates that are days off; approve it; open the month | the two cells show the holiday-work code and the hours; a date that is a working day is refused on the form. Cleanup: a cancelling order (H2) |
 | `BP-PLATFORM-62-hr-overtime-order-ui.json` | create an overtime order with hours with two decimals and the consent text; approve; open the month | the day shows the overtime hours beside the day's kind; without the consent text the order is refused. Cleanup: a cancelling order |
 | `BP-PLATFORM-63-hr-business-trip-order-ui.json` | create a trip order over four calendar days; approve; open the month | the form shows four calendar days; four cells show the trip code; "to" before "from" is refused. Cleanup: a cancelling order |
@@ -210,9 +232,9 @@ file and cleaned by them. Values are read at the start (the month's norm, the co
 | H6-2 | feat(hr): corrections, close (with the snapshot) and reopen, history; the month routes; `record_order_days/3` and its reversal; the H4/H5 calls if they are on main | `timesheets.ex`, the hr router, tests incl. the INV-10 cross-tenant negative test of each new route and the forbidden case of the administrator not in the list | H6-1 | ~450 lines, ~5 files; moves the route-count pins |
 | H6-3 | feat(hr): the three order kinds (work on a day off, overtime, business trip): forms, checks, effects at approval and the reversal by the cancelling order; the closed-month refusal at approval | order kind definitions under `priv/modules/hr/`, the kind handlers, tests | H6-2, H2 (order engine, series К and П) | ~450 lines, ~8 files (split per kind if it grows) |
 | H6-4 | feat(web): the Timesheet screen (grid, cell dialog, close, reopen, history) + `BP-PLATFORM-60` browser file | `web/src/modules/hr/` page, hook, messages en/ru/kk, navigation, tests, the browser file, the screenshot matrix | H6-2, the H1 web shell (W1) | ~500 lines, ~10 files |
-| H6-5 | feat(hr): the KZ default template `hr_timesheet` (filled and empty) and the print route; the grid block in the renderer if section 5's check says it is missing (then flagged as a core change of the print module) | `priv/country_pack/KZ/` template file and `pack.json` `print_forms` line, `priv/print_forms/messages.json`, the print route, tests | H6-2 | ~400 lines, ~6 files |
+| H6-5 | feat(hr): the KZ default template `hr_timesheet` (filled and empty) and the two print routes the screen of H6-4 already calls, `GET /api/v1/modules/hr/timesheets/:year/:month/print` and `GET /api/v1/modules/hr/timesheets/print-empty`; the grid block in the renderer if section 5's check says it is missing (then flagged as a core change of the print module) | `priv/country_pack/KZ/` template file and `pack.json` `print_forms` line, `priv/print_forms/messages.json`, the print route, tests | H6-2 | ~400 lines, ~6 files |
 | H6-6 | feat(web): the three order forms on the H2 order screen + `BP-PLATFORM-61/62/63` browser files | `web/src/modules/hr/` order form sections, messages, tests, three browser files, shots | H6-3, the H2 web order screen | ~450 lines, ~10 files |
-| H6-7 | docs(bp): BP-PLATFORM-60..63 to `implemented` with their code_refs and browser files | `docs/bp/platform.json`, `docs/bp/platform.md` | H6-4, H6-5, H6-6 merged; the tenant sss-co and its Chief HR Officer actor exist | small |
+| H6-7 | docs(bp): BP-PLATFORM-60..63 to `implemented` with their code_refs and browser files | `docs/bp/platform.json`, `docs/bp/platform.md` | H6-4, H6-5, H6-6 merged; the tenant sss-co and its tenant administrator account exist | small |
 
 Order: H6-1, H6-2, then H6-3 / H6-4 / H6-5 in parallel (H6-3 and H6-5 both touch the hr router: give H6-5 `after` H6-3), then
 H6-6, then H6-7. Every backend task is a tenant-data path: security review, and the route-count and scope pins
