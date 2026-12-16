@@ -79,6 +79,12 @@ function fakeServer(
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone }
     return {}
   })
+  clientMock.getBlob.mockResolvedValue({
+    blob: new Blob(['pdf']),
+    contentType: 'application/pdf',
+    contentDisposition: null,
+    headers: new Headers(),
+  })
   clientMock.post.mockResolvedValue(one)
   clientMock.patch.mockResolvedValue(one)
   clientMock.delete.mockResolvedValue(undefined)
@@ -106,9 +112,12 @@ function Routes() {
 
 beforeEach(() => {
   clientMock.get.mockReset()
+  clientMock.getBlob.mockReset()
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
   clientMock.delete.mockReset()
+  // jsdom has no object URLs: the download of the printed register needs one
+  URL.createObjectURL = vi.fn(() => 'blob:x')
   clientMock.postFile.mockReset()
   clientMock.getBlob.mockReset()
   saveBlobMock.mockReset()
@@ -125,6 +134,15 @@ describe('W1 the order register', () => {
     // the employees are shown as a count, never as a card id
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.queryByText('c-1')).not.toBeInTheDocument()
+  })
+
+  it('names the kind of every row, never the key of the kind', async () => {
+    fakeServer([{ ...ORDER, record_id: 'o-9', kind: 'leave' }])
+    renderPage('/admin/hr/orders')
+    // the wording of the kind comes from the catalog of the module: a leave order reads "Leave",
+    // never the key of its kind
+    expect(await screen.findByText('Leave')).toBeInTheDocument()
+    expect(screen.queryByText('hr.orders.kind.leave')).not.toBeInTheDocument()
   })
 
   it('asks the server for the series of the open tab and filters by state', async () => {
@@ -162,6 +180,26 @@ describe('W1 the order register', () => {
     expect(screen.getByTestId('registry-details')).toContainElement(record)
   })
 
+  it('prints the register of the series that is open, with the filters of the screen', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    // the filters of the screen are the filters of the printed register: the state and the year
+    // the officer has chosen, and the series of the tab that is open
+    const stateSelect = document.querySelector('select[name="hr-orders-filter-state"]')!
+    const yearSelect = document.querySelector('select[name="hr-orders-filter-year"]')! as HTMLSelectElement
+    const year = Array.from(yearSelect.options)
+      .map((o) => o.value)
+      .filter(Boolean)[0]!
+    fireEvent.change(stateSelect, { target: { value: 'approved' } })
+    fireEvent.change(yearSelect, { target: { value: year } })
+    fireEvent.click(screen.getByTestId('hr-orders-print-register'))
+    await waitFor(() => expect(clientMock.getBlob).toHaveBeenCalledTimes(1))
+    const [path, params] = clientMock.getBlob.mock.calls[0]
+    expect(path).toBe(`${LIST}/print-register`)
+    expect(params).toMatchObject({ series: 'k', state: 'approved', year, lang: 'ru' })
+  })
+
   it('opens the new draft in the detail pane of the register', async () => {
     fakeServer()
     renderPage('/admin/hr/orders')
@@ -171,6 +209,23 @@ describe('W1 the order register', () => {
     fireEvent.click(screen.getByTestId('hr-orders-new'))
     fireEvent.click(await screen.findByTestId('hr-orders-new-bonus'))
     expect(await screen.findByLabelText('Basis')).toBeInTheDocument()
+  })
+
+  it('offers no action of the header when the server refuses the list', async () => {
+    // The rule 3 of the design system (a no-permission state hides the action) and the owner checklist 13
+    // (no dead button): the officer without the HR permission cannot read the orders, so the print of the
+    // register, the empty forms and the new order are not offered next to the refusal of the server —
+    // they would only fail on it. The same shape as the hirings screen (HrHiringsPage).
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) throw problem(403, 'forbidden')
+      return {}
+    })
+    renderPage('/admin/hr/orders')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-orders-print-register')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-print-empty')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-new')).toBeNull()
+    expect(screen.queryByTestId('page-header-actions')).toBeNull()
   })
 })
 

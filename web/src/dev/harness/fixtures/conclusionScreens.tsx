@@ -1,8 +1,9 @@
-/** BP-STOCK-57 slice S4 harness screens: the conclusions register states for screenshots. */
+/** BP-STOCK-57 slices S4 and S5 harness screens: the conclusions register and panel states for screenshots. */
+import { useEffect } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ConclusionsPageHarness } from '@/modules/stock/conclusions/ConclusionsPage'
-import type { ConclusionRow } from '@/modules/stock/conclusions/conclusions.api'
+import type { ConclusionRow, ConclusionView } from '@/modules/stock/conclusions/conclusions.api'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
@@ -15,7 +16,9 @@ const SESSION = {
   logout: () => {},
   setSession: () => {},
 } as unknown as AuthContextValue
-const READ = { status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions: ['StockRead'] } }
+const access = (...permissions: string[]) => ({ status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } })
+const READ = access('StockRead')
+const WRITE = access('StockRead', 'StockPost', 'StockReverse')
 
 const row = (n: number, over: Partial<ConclusionRow>): ConclusionRow => ({
   id: `c${n}`, number: `KZ-${n}`, conclusion_date: '2026-01-10', name: `KZ-${n} от 10.01.2026`, kind: 'export', tnved_code: '8413709900',
@@ -28,8 +31,11 @@ const ROWS = [
   row(12, { valid_to: '2026-11-30', validity: 'expired', item_count: 4 }),
   row(20, { kind: 'import', state: 'draft', validity: null, item_count: 0 }),
 ]
-const VIEW = {
-  ...ROWS[0], issued_by: 'Комитет промышленности', note: 'Насосы для поставки в Омск',
+const VIEW: ConclusionView = {
+  ...ROWS[0], history: [
+    { action: 'registered', at: '2026-01-10T09:40:00Z', actor_name: 'Aigerim S.' },
+    { action: 'created', at: '2026-01-10T09:12:00Z', actor_name: 'Aigerim S.' },
+  ], issued_by: 'Комитет промышленности', note: 'Насосы для поставки в Омск',
   items: [
     { id: 'i1', code: 'PMP-100', name: 'Насос центробежный НЦ-100', unit: 'шт', active: true },
     { id: 'i2', code: 'PMP-200', name: 'Насос погружной / Батырмалы сорғы', unit: 'шт', active: false },
@@ -40,28 +46,58 @@ const masters: FixtureRoute = {
   match: (p, m) => p === '/api/v1/entities/query' && m === 'POST',
   reply: () => ({ status: 200, body: { items: [], next_cursor: null } }),
 }
-function api(rows: ConclusionRow[], total = rows.length, status = 200): FixtureRoute {
+function api(rows: ConclusionRow[], total = rows.length, status = 200, view = VIEW): FixtureRoute {
   return {
     match: (p, m) => p.startsWith('/api/v1/modules/stock/conclusions') && m === 'GET',
     reply: (_s, p) =>
       status !== 200
         ? { status, body: { type: 'about:blank', title: 'x', status } }
-        : { status, body: p.startsWith('/api/v1/modules/stock/conclusions/') ? VIEW : { rows, total, page: 1, limit: 50 } },
+        : { status, body: p.startsWith('/api/v1/modules/stock/conclusions/') ? view : { rows, total, page: 1, limit: 50 } },
   }
 }
-const screen = (name: string, routes: FixtureRoute[], id = '', props: { initialSearch?: string; initialTab?: string; autoSelect?: boolean } = {}): HarnessScreen => ({
+type Props = Parameters<typeof ConclusionsPageHarness>[0] & { pressSave?: boolean }
+/** Presses the form's Save once it is drawn, so the capture shows the refusal the fixture's PUT answers. */
+function PressSave() {
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const save = document.querySelector<HTMLButtonElement>('[data-testid="conclusion-form"] button[type="submit"]')
+      if (!save) return
+      clearInterval(timer)
+      save.click()
+    }, 50)
+    return () => clearInterval(timer)
+  }, [])
+  return null
+}
+const screen = (name: string, routes: FixtureRoute[], id = '', props: Props = {}, state = READ): HarnessScreen => ({
   name: `stock-conclusions-${name}`,
   routes: [masters, ...routes],
   initialPath: `/admin/stock/conclusions${id}`,
   routePattern: '/admin/stock/conclusions/:id?',
   render: () => (
     <AuthContext.Provider value={SESSION}>
-      <AccessStateProvider state={READ}><div className="lf-host"><ConclusionsPageHarness {...props} /></div></AccessStateProvider>
+      <AccessStateProvider state={state}><div className="lf-host"><ConclusionsPageHarness {...props} />{props.pressSave && <PressSave />}</div></AccessStateProvider>
     </AuthContext.Provider>
   ),
 })
 
+const DRAFT: ConclusionView = { ...VIEW, state: 'draft', validity: null, history: VIEW.history?.slice(1) }
+const refusedSave: FixtureRoute = {
+  match: (_p, m) => m === 'PUT',
+  reply: () => ({ status: 422, body: { type: 'about:blank', title: 'x', status: 422, reason: 'validity_order', field: 'valid_to' } }),
+}
+
 export const conclusionScreens: HarnessScreen[] = [
+  screen('new', [api(ROWS)], '/new', {}, WRITE),
+  screen('draft', [api(ROWS, 5, 200, DRAFT)], '/c17', {}, WRITE),
+  screen('refused', [refusedSave, api(ROWS, 5, 200, DRAFT)], '/c17', { pressSave: true }, WRITE),
+  screen('delete', [api(ROWS, 5, 200, DRAFT)], '/c17', { initialDialog: 'delete' }, WRITE),
+  screen('registered', [api(ROWS)], '/c17', {}, WRITE),
+  screen('edit-note', [api(ROWS)], '/c17', { initialEditing: true }, WRITE),
+  screen('cancel', [api(ROWS)], '/c17', { initialDialog: 'cancel' }, WRITE),
+  screen('cancelled', [api(ROWS, 5, 200, { ...VIEW, state: 'cancelled', validity: null, cancel_reason: 'Ошибка в коде ТН ВЭД' })], '/c17', {}, WRITE),
+  screen('history', [api(ROWS)], '/c17', { initialTab: 'history' }, WRITE),
+  screen('first-use', [api([])], '', {}, WRITE),
   screen('list', [api(ROWS)], '', { autoSelect: false }),
   screen('open', [api(ROWS)], '/c17'),
   screen('items', [api(ROWS)], '/c17', { initialTab: 'items' }),

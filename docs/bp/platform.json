@@ -2857,7 +2857,7 @@
     "id": "BP-PLATFORM-32",
     "area": "platform",
     "title": "A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap",
-    "description": "Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. TODAY IN THE CODE (READ at origin/main, T-4215): Letflow.NumberSequences.cancel_number/4 (lib/letflow/number_sequences.ex:449) returns the number when it is the last of its series and otherwise keeps it used and writes a GAP line to the table number_sequence_gap_log; Letflow.NumberSequences.list_gap_log/2 (lib/letflow/number_sequences.ex:550) reads the log; the unit tests are in test/letflow/number_sequences/cancel_number_test.exs. MISSING: no route reads the gap log and no permission for it exists, and no document type calls cancel_number/4 (grep -rn 'cancel_number\\|list_gap_log' lib finds callers only inside number_sequences.ex), so the HR order cancel does not use it yet. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).",
+    "description": "Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. TODAY IN THE CODE (READ at origin/main, T-4215): Letflow.NumberSequences.cancel_number/4 (lib/letflow/number_sequences.ex:500) returns the number when it is the last of its series and otherwise keeps it used and writes a GAP line to the table number_sequence_gap_log; Letflow.NumberSequences.list_gap_log/2 (lib/letflow/number_sequences.ex:601) reads the log; the unit tests are in test/letflow/number_sequences/cancel_number_test.exs. MISSING: no route reads the gap log and no permission for it exists, and no document type calls cancel_number/4 (grep -rn 'cancel_number\\|list_gap_log' lib finds callers only inside number_sequences.ex), so the HR order cancel does not use it yet. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -2881,7 +2881,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:449"
+          "lib/letflow/number_sequences.ex:500"
         ],
         "result": "BUILT (T-4215, function level; no document type calls it yet): cancel of the LAST number returns it to the series and logs 'returned'"
       },
@@ -2893,7 +2893,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:449"
+          "lib/letflow/number_sequences.ex:500"
         ],
         "result": "BUILT (T-4215, function level): cancel of number n while n+1 exists keeps n used and writes a GAP line (series, period, number, actor, time) to number_sequence_gap_log"
       },
@@ -2905,7 +2905,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:550"
+          "lib/letflow/number_sequences.ex:601"
         ],
         "result": "PARTIAL: the function list_gap_log/2 exists (T-4215); PLANNED: the read route, its permission and the 403 for a user without it"
       }
@@ -4843,7 +4843,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2273"
+          "lib/letflow/api/authorization.ex:2294"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
@@ -5057,7 +5057,7 @@
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:47",
-          "lib/letflow/modules/hr/order_kinds.ex:31"
+          "lib/letflow/modules/hr/order_kinds.ex:33"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5151,7 +5151,7 @@
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:56",
-          "lib/letflow/modules/hr/order_kinds.ex:32"
+          "lib/letflow/modules/hr/order_kinds.ex:35"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5243,7 +5243,7 @@
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:64",
-          "lib/letflow/modules/hr/order_kinds.ex:33"
+          "lib/letflow/modules/hr/order_kinds.ex:36"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5306,7 +5306,7 @@
     "id": "BP-PLATFORM-64",
     "area": "platform",
     "title": "HR: dismiss an employee by agreement of the parties (design H4)",
-    "description": "DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 is built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the print templates (H4-3), the screens (H4-4) and the browser scenarios (H4-5).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5325,10 +5325,10 @@
           "employee card: Dismiss button and type choice (planned, H4-4)"
         ],
         "functions": [
-          "planned: refusal rules R1, R2, R4 (H4-1)"
+          "refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)"
         ],
         "route": [
-          "planned HR module route (H4-1; path set by H1)"
+          "HR module routes (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:163"
@@ -5344,7 +5344,7 @@
           "Letflow.Documents.create_draft"
         ],
         "route": [
-          "planned HR module route (H4-1)"
+          "HR module route (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
           "lib/letflow/documents.ex:299"
@@ -5414,7 +5414,7 @@
     "id": "BP-PLATFORM-65",
     "area": "platform",
     "title": "HR: dismiss an employee for a negative probation result, with the employer's notice (design H4)",
-    "description": "DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 is built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the print templates (H4-3), the screens (H4-4) and the browser scenarios (H4-5).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5433,10 +5433,10 @@
           "employee card: Dismiss button and type choice (planned, H4-4)"
         ],
         "functions": [
-          "planned: refusal rules R1, R2, R4 (H4-1)"
+          "refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)"
         ],
         "route": [
-          "planned HR module route (H4-1; path set by H1)"
+          "HR module routes (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:163"
@@ -5450,11 +5450,11 @@
         ],
         "functions": [
           "Letflow.Documents.create_draft",
-          "planned: the notice series number at approval (D3)",
+          "the notice series number at approval (D3; built in H4-1)",
           "Letflow.NumberSequences.allocate (the number at approval)"
         ],
         "route": [
-          "planned HR module route (H4-1)"
+          "HR module route (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
           "lib/letflow/documents.ex:299",
@@ -5681,10 +5681,10 @@
           "every route under /api/v1/modules/<module>/"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:1851",
+          "lib/letflow/api/authorization.ex:1866",
           "lib/letflow/api/authorization.ex:1629",
-          "lib/letflow/modules/hr/hr.ex:166",
-          "lib/letflow/modules/stock/stock.ex:570"
+          "lib/letflow/modules/hr/hr.ex:174",
+          "lib/letflow/modules/stock/stock.ex:514"
         ],
         "result": "the request is let through or refused by the permission of its route; planned: the same answer, with the HR lines declared in the HR module's data file"
       },
@@ -5701,8 +5701,8 @@
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2279",
-          "lib/letflow/api/authorization.ex:2358",
+          "lib/letflow/api/authorization.ex:2291",
+          "lib/letflow/api/authorization.ex:2370",
           "lib/letflow/modules/catalog.ex:714"
         ],
         "result": "a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change"

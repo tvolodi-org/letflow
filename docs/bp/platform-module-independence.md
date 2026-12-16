@@ -103,7 +103,7 @@ company today and stays there.
 
 A module cannot invent a kind, name a role or mark another module's permission. One exception exists today and is owner decision 1:
 the manifests of stock, codes and exam say that a built-in role (the storekeeper, the exam candidate) gets some of their permissions from
-the start (`lib/letflow/modules/stock/stock.ex:544`, `codes/codes.ex:110`, `exam/exam.ex:62`).
+the start (`lib/letflow/modules/stock/stock.ex:488`, `codes/codes.ex:110`, `exam/exam.ex:62`).
 
 **The permission set stays reviewable.** Every declared permission, its module and what each role gets are already printed into the generated
 permission matrix, `priv/permission_matrix/effective.golden`, by `mix letflow.permission_matrix --write`, and the check compares it on
@@ -118,9 +118,9 @@ A: **stock** and **HR**.
 
 A. The module registry, manifest and catalog:
 
-- A module names its own permissions (`lib/letflow/modules/stock/stock.ex:531`) and the core adds them to the list of all
+- A module names its own permissions (`lib/letflow/modules/stock/stock.ex:475`) and the core adds them to the list of all
   permissions (`lib/letflow/api/authorization.ex:788`). **Reused.** Only the place they are written changes, from Elixir code to the data file.
-- A module says which permission each of its routes needs (`stock.ex:570`) and the core finds it when a request comes
+- A module says which permission each of its routes needs (`stock.ex:514`) and the core finds it when a request comes
   (`authorization.ex:1851`). **Reused.** Stock has 118 commits and only 2 of them added a route line to the central file.
 - The catalog refuses a manifest that names a permission of the core or a permission it does not own
   (`lib/letflow/modules/catalog.ex:794`, `:840`). **Reused** unchanged. It is also the reason HR could not list its routes while
@@ -210,7 +210,7 @@ D-286 already settles the rest: data declared by the module, rules in the core, 
 not wait for it.
 
 **1. May a new module say which built-in role gets its permissions from the start?** Today three modules do: stock and codes say "the storekeeper gets these"
-(`lib/letflow/modules/stock/stock.ex:544`, `codes/codes.ex:110`) and exam says the same for the candidate (`exam/exam.ex:62`). D-286 says a module only declares and never decides who gets it.
+(`lib/letflow/modules/stock/stock.ex:488`, `codes/codes.ex:110`) and exam says the same for the candidate (`exam/exam.ex:62`). D-286 says a module only declares and never decides who gets it.
 *Recommendation: no.* The data file has no roles in it. A new module's `ordinary` permission starts with the company administrator only,
 and the administrator gives it on. What the three modules give today stays exactly as it is, as a list owned by the core: nobody loses
 access.

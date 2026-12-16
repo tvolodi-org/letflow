@@ -45,7 +45,7 @@
           "PATCH /api/v1/modules/assets/cards/:id"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
           "web/src/modules/assets/assetsRoutes.tsx:21",
           "lib/letflow/modules/assets/router.ex:179",
           "lib/letflow/modules/assets/router.ex:185"
@@ -62,9 +62,9 @@
         ],
         "route": "GET /api/v1/modules/assets/cards/:id/lock",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/documents/checks.ex:298",
-          "lib/letflow/modules/assets/router.ex:200"
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.held?",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/cards/:id/lock"
         ],
         "result": "whether the card has a posted document (held)"
       },
@@ -76,8 +76,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/cards/:id/retire",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/router.ex:191"
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/cards/:id/retire"
         ],
         "result": "the card is retired (inactive); it can no longer be used on documents"
       },
@@ -89,8 +89,8 @@
         "functions": [],
         "route": "GET /api/v1/modules/assets/cards/:id/print",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/router.ex:220"
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/cards/:id/print"
         ],
         "result": "the official form ДА-2 (pdf or docx, ru or kk)"
       }
@@ -138,8 +138,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/cards/:id/photos",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/router.ex:235"
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/cards/:id/photos"
         ],
         "result": "a photo (original and optional thumbnail) is stored"
       },
@@ -155,10 +155,10 @@
           "GET /api/v1/modules/assets/cards/:id/photos/:photo_id/thumbnail"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/router.ex:231",
-          "lib/letflow/modules/assets/router.ex:239",
-          "lib/letflow/modules/assets/router.ex:243"
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/cards/:id/photos",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/cards/:id/photos/:photo_id/original",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/cards/:id/photos/:photo_id/thumbnail"
         ],
         "result": "the gallery list and the two images"
       },
@@ -174,10 +174,10 @@
           "PUT /api/v1/modules/assets/cards/:id/photos/order"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/router.ex:247",
-          "lib/letflow/modules/assets/router.ex:251",
-          "lib/letflow/modules/assets/router.ex:255"
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/router.ex::PATCH /api/v1/modules/assets/cards/:id/photos/:photo_id",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/cards/:id/photos/:photo_id/main",
+          "lib/letflow/modules/assets/router.ex::PUT /api/v1/modules/assets/cards/:id/photos/order"
         ],
         "result": "caption, main photo and order are saved"
       },
@@ -189,8 +189,8 @@
         "functions": [],
         "route": "DELETE /api/v1/modules/assets/cards/:id/photos/:photo_id",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/router.ex:259"
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/router.ex::DELETE /api/v1/modules/assets/cards/:id/photos/:photo_id"
         ],
         "result": "the photo is removed (own-photo delete for non-admins is 403)"
       }
@@ -247,8 +247,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:25",
-          "lib/letflow/modules/assets/router.ex:324"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/new -> DocumentNewPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents"
         ],
         "result": "a draft commission document"
       },
@@ -268,15 +268,15 @@
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/issue",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/documents/checks.ex:54",
-          "lib/letflow/modules/assets/documents/checks.ex:48",
-          "lib/letflow/modules/assets/documents/checks.ex:67",
-          "lib/letflow/modules/assets/documents/checks.ex:190",
-          "lib/letflow/modules/assets/documents/checks.ex:200",
-          "lib/letflow/modules/assets/documents/checks.ex:244",
-          "lib/letflow/modules/assets/documents/checks.ex:253",
-          "lib/letflow/modules/assets/router.ex:348"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.event_time",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.lateness_seconds",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.masters",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.org_unit",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.employee",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.card_lookup",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.quantity_ok?",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/issue"
         ],
         "result": "the master checks run (refusal reasons 422); the document is fixed (issued) and the post process starts with a task addressed to the tenant administrator role"
       },
@@ -295,7 +295,7 @@
         "code_refs": [
           "priv/modules/assets/pack.json:54",
           "lib/letflow/modules/assets/assets.ex:422",
-          "lib/letflow/modules/assets/ledger_policy/declare.ex:57"
+          "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
       },
@@ -311,10 +311,10 @@
           "GET /api/v1/modules/assets/balances"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "web/src/modules/assets/assetsRoutes.tsx:27",
-          "lib/letflow/modules/assets/router.ex:408",
-          "lib/letflow/modules/assets/router.ex:263"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "web/src/modules/assets/assetsRoutes.tsx::balances -> BalancesPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/documents/:id",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/balances"
         ],
         "result": "the document reads posted; the register shows the placement"
       }
@@ -369,8 +369,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:25",
-          "lib/letflow/modules/assets/router.ex:324"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/new -> DocumentNewPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents"
         ],
         "result": "a draft change document"
       },
@@ -389,14 +389,14 @@
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/issue",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/documents/checks.ex:54",
-          "lib/letflow/modules/assets/documents/checks.ex:48",
-          "lib/letflow/modules/assets/documents/checks.ex:67",
-          "lib/letflow/modules/assets/documents/checks.ex:190",
-          "lib/letflow/modules/assets/documents/checks.ex:200",
-          "lib/letflow/modules/assets/documents/checks.ex:244",
-          "lib/letflow/modules/assets/router.ex:348"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.event_time",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.lateness_seconds",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.masters",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.org_unit",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.employee",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.card_lookup",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/issue"
         ],
         "result": "the master checks run (refusal reasons 422); the document is fixed (issued) and the post process starts with a task addressed to the tenant administrator role"
       },
@@ -413,9 +413,9 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:181",
+          "priv/modules/assets/pack.json::assets_change/post",
           "lib/letflow/modules/assets/assets.ex:422",
-          "lib/letflow/modules/assets/ledger_policy/declare.ex:57"
+          "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
       },
@@ -431,10 +431,10 @@
           "GET /api/v1/modules/assets/balances"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "web/src/modules/assets/assetsRoutes.tsx:27",
-          "lib/letflow/modules/assets/router.ex:408",
-          "lib/letflow/modules/assets/router.ex:263"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "web/src/modules/assets/assetsRoutes.tsx::balances -> BalancesPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/documents/:id",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/balances"
         ],
         "result": "the document reads posted; the register shows the placement"
       }
@@ -490,8 +490,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:25",
-          "lib/letflow/modules/assets/router.ex:324"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/new -> DocumentNewPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents"
         ],
         "result": "a draft hand over document"
       },
@@ -510,14 +510,14 @@
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/issue",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/documents/checks.ex:54",
-          "lib/letflow/modules/assets/documents/checks.ex:48",
-          "lib/letflow/modules/assets/documents/checks.ex:67",
-          "lib/letflow/modules/assets/documents/checks.ex:190",
-          "lib/letflow/modules/assets/documents/checks.ex:200",
-          "lib/letflow/modules/assets/documents/checks.ex:244",
-          "lib/letflow/modules/assets/router.ex:348"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.event_time",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.lateness_seconds",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.masters",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.org_unit",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.employee",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.card_lookup",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/issue"
         ],
         "result": "the master checks run (refusal reasons 422); the document is fixed (issued) and the post process starts with a task addressed to the tenant administrator role"
       },
@@ -534,9 +534,9 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:243",
+          "priv/modules/assets/pack.json::assets_handover/post",
           "lib/letflow/modules/assets/assets.ex:422",
-          "lib/letflow/modules/assets/ledger_policy/declare.ex:57"
+          "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
       },
@@ -552,10 +552,10 @@
           "GET /api/v1/modules/assets/balances"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "web/src/modules/assets/assetsRoutes.tsx:27",
-          "lib/letflow/modules/assets/router.ex:408",
-          "lib/letflow/modules/assets/router.ex:263"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "web/src/modules/assets/assetsRoutes.tsx::balances -> BalancesPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/documents/:id",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/balances"
         ],
         "result": "the document reads posted; the register shows the placement"
       }
@@ -611,8 +611,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:25",
-          "lib/letflow/modules/assets/router.ex:324"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/new -> DocumentNewPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents"
         ],
         "result": "a draft write-off document"
       },
@@ -630,13 +630,13 @@
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/issue",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/documents/checks.ex:54",
-          "lib/letflow/modules/assets/documents/checks.ex:48",
-          "lib/letflow/modules/assets/documents/checks.ex:67",
-          "lib/letflow/modules/assets/documents/checks.ex:244",
-          "lib/letflow/modules/assets/documents/checks.ex:253",
-          "lib/letflow/modules/assets/router.ex:348"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.event_time",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.lateness_seconds",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.masters",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.card_lookup",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.quantity_ok?",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/issue"
         ],
         "result": "the master checks run (refusal reasons 422); the document is fixed (issued) and the post process starts with a task addressed to the tenant administrator role"
       },
@@ -653,9 +653,9 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:305",
+          "priv/modules/assets/pack.json::assets_writeoff/post",
           "lib/letflow/modules/assets/assets.ex:422",
-          "lib/letflow/modules/assets/ledger_policy/declare.ex:57"
+          "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
       },
@@ -671,10 +671,10 @@
           "GET /api/v1/modules/assets/balances"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "web/src/modules/assets/assetsRoutes.tsx:27",
-          "lib/letflow/modules/assets/router.ex:408",
-          "lib/letflow/modules/assets/router.ex:263"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "web/src/modules/assets/assetsRoutes.tsx::balances -> BalancesPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/documents/:id",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/balances"
         ],
         "result": "the document reads posted; the register shows the placement"
       }
@@ -731,8 +731,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:25",
-          "lib/letflow/modules/assets/router.ex:324"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/new -> DocumentNewPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents"
         ],
         "result": "a draft kind_change document"
       },
@@ -748,11 +748,11 @@
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/issue",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/documents/kind_change_checks.ex:40",
-          "lib/letflow/modules/assets/documents/checks.ex:190",
-          "lib/letflow/modules/assets/documents/checks.ex:67",
-          "lib/letflow/modules/assets/router.ex:348"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/documents/kind_change_checks.ex::Letflow.Modules.Assets.Documents.KindChangeChecks.run",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.org_unit",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.masters",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/issue"
         ],
         "result": "checks of org unit, catalog items, locations and card register; issued; the assets_kind_change process starts"
       },
@@ -769,9 +769,9 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:391",
+          "priv/modules/assets/pack.json::assets_kind_change/post",
           "lib/letflow/modules/assets/assets.ex:453",
-          "lib/letflow/modules/assets/ledger_policy/declare.ex:57"
+          "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "one transaction: new cards with entry kind_change_in and the stock leg (see BP-STOCK-18)"
       }
@@ -826,8 +826,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:25",
-          "lib/letflow/modules/assets/router.ex:324"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/new -> DocumentNewPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents"
         ],
         "result": "a draft opening document"
       },
@@ -844,12 +844,12 @@
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/check",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/documents/opening_checks.ex:40",
-          "lib/letflow/modules/assets/documents/opening_checks.ex:53",
-          "lib/letflow/modules/assets/documents/opening_checks.ex:65",
-          "lib/letflow/modules/assets/documents/opening_checks.ex:89",
-          "lib/letflow/modules/assets/router.ex:364"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/documents/opening_checks.ex::Letflow.Modules.Assets.Documents.OpeningChecks.check_all",
+          "lib/letflow/modules/assets/documents/opening_checks.ex::Letflow.Modules.Assets.Documents.OpeningChecks.header",
+          "lib/letflow/modules/assets/documents/opening_checks.ex::Letflow.Modules.Assets.Documents.OpeningChecks.first_failure",
+          "lib/letflow/modules/assets/documents/opening_checks.ex::Letflow.Modules.Assets.Documents.OpeningChecks.register_readable?",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/check"
         ],
         "result": "header and per-line reasons; nothing written; the register is read in full only by a whole-register reader (fail closed)"
       },
@@ -863,9 +863,9 @@
         ],
         "route": "POST /api/v1/modules/assets/documents/:id/issue",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/documents/checks.ex:67",
-          "lib/letflow/modules/assets/router.ex:348"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/documents/checks.ex::Letflow.Modules.Assets.Documents.Checks.masters",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/issue"
         ],
         "result": "issued; the assets_opening instance starts with a submit task"
       },
@@ -877,7 +877,7 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "priv/modules/assets/pack.json:432"
+          "priv/modules/assets/pack.json::assets_opening/submit"
         ],
         "result": "the preparer completes submit"
       },
@@ -894,9 +894,9 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:468",
+          "priv/modules/assets/pack.json::assets_opening/approve",
           "lib/letflow/modules/assets/assets.ex:422",
-          "lib/letflow/modules/assets/ledger_policy/declare.ex:57"
+          "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "a second person completes approve; each card enters the register once, at its posting time"
       }
@@ -938,8 +938,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents/:id/reverse",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/router.ex:373"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/reverse"
         ],
         "result": "the reversal instance starts"
       },
@@ -955,7 +955,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:119",
+          "priv/modules/assets/pack.json::assets_reversal/reverse",
           "lib/letflow/modules/assets/assets.ex:437"
         ],
         "result": "the document reads reversed; the placement is removed from the register"
@@ -1003,8 +1003,8 @@
         "functions": [],
         "route": "GET /api/v1/modules/assets/documents",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:24",
-          "lib/letflow/modules/assets/router.ex:399"
+          "web/src/modules/assets/assetsRoutes.tsx::documents -> DocumentsPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/documents"
         ],
         "result": "a page of documents"
       },
@@ -1019,9 +1019,9 @@
           "DELETE /api/v1/modules/assets/documents/:id"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/router.ex:330",
-          "lib/letflow/modules/assets/router.ex:339"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/router.ex::PUT /api/v1/modules/assets/documents/:id",
+          "lib/letflow/modules/assets/router.ex::DELETE /api/v1/modules/assets/documents/:id"
         ],
         "result": "the draft is replaced or discarded"
       },
@@ -1033,8 +1033,8 @@
         "functions": [],
         "route": "GET /api/v1/modules/assets/documents/:id/print",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/router.ex:417"
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/documents/:id/print"
         ],
         "result": "the plain A4 act or the official form ДА-1, ДА-3 or ДА-4 of an issued document"
       }
@@ -1088,11 +1088,11 @@
           "POST /api/v1/modules/assets/counts/:id/cancel"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:29",
-          "lib/letflow/modules/assets/router.ex:433",
-          "lib/letflow/modules/assets/router.ex:439",
-          "lib/letflow/modules/assets/router.ex:445",
-          "lib/letflow/modules/assets/router.ex:453"
+          "web/src/modules/assets/assetsRoutes.tsx::counts -> AssetCountsPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts",
+          "lib/letflow/modules/assets/router.ex::PUT /api/v1/modules/assets/counts/:id",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/issue",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/cancel"
         ],
         "result": "count order drafted, issued or cancelled"
       },
@@ -1108,10 +1108,10 @@
           "GET /api/v1/modules/assets/counts/:id"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:30",
-          "lib/letflow/modules/assets/router.ex:474",
-          "lib/letflow/modules/assets/router.ex:461",
-          "lib/letflow/modules/assets/router.ex:467"
+          "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/open",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id"
         ],
         "result": "the count opens; with a freeze the scope is stored and other documents are refused"
       },
@@ -1129,12 +1129,12 @@
           "GET /api/v1/modules/assets/counts/:id/entries"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:30",
-          "lib/letflow/modules/assets/router.ex:525",
-          "lib/letflow/modules/assets/router.ex:487",
-          "lib/letflow/modules/assets/router.ex:499",
-          "lib/letflow/modules/assets/router.ex:519",
-          "lib/letflow/modules/assets/router.ex:536"
+          "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/lines",
+          "lib/letflow/modules/assets/router.ex::PUT /api/v1/modules/assets/counts/:id/lines/:line_no",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/surplus-lines",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/scan",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/entries"
         ],
         "result": "found or missing per line, surplus cards, scanner entries in an append-only log"
       },
@@ -1151,11 +1151,11 @@
           "GET /api/v1/modules/assets/counts/:id/print/sheet"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:30",
-          "lib/letflow/modules/assets/router.ex:505",
-          "lib/letflow/modules/assets/router.ex:513",
-          "lib/letflow/modules/assets/router.ex:547",
-          "lib/letflow/modules/assets/router.ex:555"
+          "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/close",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/sheet-signatures",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/sheet-document",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/print/sheet"
         ],
         "result": "the sheet is issued and signed; printable on Инв-8 or a plain sheet"
       }
@@ -1201,10 +1201,10 @@
           "POST /api/v1/modules/assets/counts/:id/result/sign"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:30",
-          "lib/letflow/modules/assets/router.ex:561",
-          "lib/letflow/modules/assets/router.ex:567",
-          "lib/letflow/modules/assets/router.ex:583"
+          "web/src/modules/assets/assetsRoutes.tsx::counts/:id -> AssetCountsPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id/result",
+          "lib/letflow/modules/assets/router.ex::PUT /api/v1/modules/assets/counts/:id/result/lines/:line_no",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts/:id/result/sign"
         ],
         "result": "decisions saved; on signing the draft documents are created and assets_count.result is issued"
       }
@@ -1254,11 +1254,11 @@
           "GET /api/v1/modules/assets/movements"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:27",
-          "web/src/modules/assets/assetsRoutes.tsx:28",
-          "web/src/modules/assets/assetsRoutes.tsx:31",
-          "lib/letflow/modules/assets/router.ex:263",
-          "lib/letflow/modules/assets/router.ex:289"
+          "web/src/modules/assets/assetsRoutes.tsx::balances -> BalancesPage",
+          "web/src/modules/assets/assetsRoutes.tsx::movements -> MovementsPage",
+          "web/src/modules/assets/assetsRoutes.tsx::help/:topic -> AssetsHelpPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/balances",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/movements"
         ],
         "result": "register rows and the movement journal"
       },
@@ -1268,7 +1268,7 @@
         "functions": [],
         "route": "GET /api/v1/modules/assets/reconcile",
         "code_refs": [
-          "lib/letflow/modules/assets/router.ex:311"
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/reconcile"
         ],
         "result": "ledger mismatches and checks"
       }
@@ -1312,11 +1312,11 @@
           "GET /api/v1/modules/assets/counts/:id"
         ],
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:26",
-          "lib/letflow/modules/assets/router.ex:408",
-          "lib/letflow/modules/assets/router.ex:373",
-          "lib/letflow/modules/assets/router.ex:200",
-          "lib/letflow/modules/assets/router.ex:467",
+          "web/src/modules/assets/assetsRoutes.tsx::documents/:id -> DocumentPage",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/documents/:id",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/reverse",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/cards/:id/lock",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id",
           "test/letflow/modules/asset_stock_isolation_test.exs:1"
         ],
         "result": "uniform 404 for every id route; the owner's token is not 404"
@@ -1372,10 +1372,10 @@
         ],
         "code_refs": [
           "lib/letflow/modules/assets/router.ex:179",
-          "lib/letflow/modules/assets/router.ex:373",
-          "lib/letflow/modules/assets/router.ex:311",
-          "lib/letflow/modules/assets/router.ex:433",
-          "lib/letflow/api/authorization.ex:2085",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/reverse",
+          "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/reconcile",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts",
+          "lib/letflow/api/authorization.ex:2097",
           "test/letflow/modules/assets/storekeeper_assets_test.exs:1",
           "test/letflow/modules/assets/assets_approve_tasks_test.exs:1"
         ],
@@ -1416,8 +1416,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/cards/:id/photos",
         "code_refs": [
-          "web/src/modules/assets/assetsRoutes.tsx:23",
-          "lib/letflow/modules/assets/router.ex:235",
+          "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/cards/:id/photos",
           "lib/letflow/modules/assets/card_photos.ex:308",
           "test/letflow/modules/assets/card_photos_test.exs:1"
         ],
@@ -1518,7 +1518,7 @@
           "POST /api/v1/modules/assets/documents/:id/issue"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:526"
+          "priv/modules/assets/pack.json::assets_acquire/request"
         ],
         "result": "the issuing administrator's request, completed by module code at the issue"
       },
@@ -1533,7 +1533,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:537"
+          "priv/modules/assets/pack.json::assets_acquire/decide"
         ],
         "result": "a second administrator decides on the acquisition"
       },
@@ -1548,7 +1548,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:591"
+          "priv/modules/assets/pack.json::assets_acquire/commission"
         ],
         "result": "the assets_commission child posts the entry"
       },
@@ -1563,7 +1563,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:599"
+          "priv/modules/assets/pack.json::assets_acquire/receive"
         ],
         "result": "the reception of the asset is confirmed"
       }
@@ -1624,7 +1624,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/assets/assets.ex:327",
-          "lib/letflow/routers/tenant_modules.ex:72",
+          "lib/letflow/routers/tenant_modules.ex::PUT /api/v1/tenant/modules/:module_id/settings",
           "lib/letflow/routers/tenant_modules.ex:418",
           "lib/letflow/modules/installs.ex:845",
           "lib/letflow/modules/installs.ex:919",
@@ -1645,7 +1645,7 @@
           "GET /api/v1/tenant/modules/assets/settings"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:68",
+          "lib/letflow/routers/tenant_modules.ex::GET /api/v1/tenant/modules/:module_id/settings",
           "lib/letflow/routers/tenant_modules.ex:406",
           "lib/letflow/modules/installs.ex:133",
           "lib/letflow/api/authorization.ex:1594",
@@ -1718,7 +1718,7 @@
         "functions": [],
         "route": "POST /api/v1/modules/assets/documents/:id/withdraw",
         "code_refs": [
-          "lib/letflow/modules/assets/router.ex:417",
+          "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/withdraw",
           "lib/letflow/modules/assets/documents/withdraw.ex:51"
         ],
         "result": "the pending posting request and the issued document are cancelled"

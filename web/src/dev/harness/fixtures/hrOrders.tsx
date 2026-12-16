@@ -52,7 +52,20 @@ const DRAFT_LONG_OVERTIME = {
   kind: 'overtime',
   body: { date: '2026-12-07', hours: '3.50', pay_multiplier: '1.5' },
 }
-const ORDERS = [ORDER, DRAFT]
+/** An invented leave order of the К series: its kind column reads the wording of the catalog
+ *  ("Leave" / "Отпуск" / "Демалыс"), never the key of the kind. */
+const LEAVE = {
+  record_id: 'o-6',
+  kind: 'leave',
+  series: 'k',
+  state: 'approved',
+  order_date: '2026-11-30',
+  basis: 'Plan of the leave',
+  body: {},
+  employees: ['c-3'],
+  number: 'HR-2026-04-К',
+}
+const ORDERS = [ORDER, DRAFT, LEAVE]
 
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
