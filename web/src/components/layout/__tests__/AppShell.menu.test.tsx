@@ -87,7 +87,8 @@ const stockLinks = () =>
     .filter((a) => a.getAttribute('href')?.startsWith('/admin/stock/'))
     .map((a) => `${a.getAttribute('href')} ${a.getAttribute('title')}`)
 
-describe('AppShell menu from the server', () => {
+// The first test pays the cold import of the whole AppShell, which passes the 5 s default on a loaded host.
+describe('AppShell menu from the server', { timeout: 30_000 }, () => {
   it('draws the stock items of the answer, and only those', async () => {
     getMenu.mockResolvedValue(ANSWER)
     await renderShell()
