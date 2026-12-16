@@ -5497,5 +5497,79 @@
     "scenario": null,
     "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json",
     "requirement": "no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5"
+  },
+  {
+    "id": "BP-PLATFORM-66",
+    "area": "platform",
+    "title": "Show the side menu from a menu register (design)",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
+    "actors": [
+      {
+        "role": "any signed-in user",
+        "permission": "MyAccessRead (the permission of the existing /me/access read); each item keeps its own permission"
+      }
+    ],
+    "preconditions": [
+      "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 5",
+      "the first slice is not queued; none of it is on main"
+    ],
+    "tasks": [
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the side menu of the web shell (exists, built from lists in code)"
+        ],
+        "functions": [
+          "today: visibleNavGroups filters the joined lists by permission in the browser",
+          "today: Letflow.Modules.Installs.list_installed gives the active modules"
+        ],
+        "route": [
+          "GET /api/v1/me/access",
+          "GET /api/v1/me/modules",
+          "GET /api/v1/definitions/startable"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:220",
+          "web/src/components/layout/navVisibility.ts:32",
+          "lib/letflow/modules/installs.ex:133"
+        ],
+        "result": "today: the person sees the items of the installed modules that their permissions allow"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the side menu of the web shell, reading the server's answer with today's lists as fallback (planned)"
+        ],
+        "functions": [
+          "planned: menu records in the module manifest, answered per person"
+        ],
+        "route": [
+          "planned GET /api/v1/me/menu"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/module.ex:137",
+          "lib/letflow/routers/me.ex:122"
+        ],
+        "result": "planned: the same menu, built from the records of the installed modules instead of lists in web code"
+      }
+    ],
+    "inputs": [
+      "the installed modules of the company",
+      "the permissions of the person",
+      "the interface language"
+    ],
+    "outputs": [
+      "the grouped, ordered, translated menu items of the person"
+    ],
+    "refusals": [
+      "an item whose permission the person does not hold is absent",
+      "the items of a module that is not installed or is uninstalled are absent",
+      "a request without a sign-in is refused"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "requirement": "no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform-side-menu.md section 4"
   }
 ]
