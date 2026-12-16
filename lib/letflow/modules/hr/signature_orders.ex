@@ -6,9 +6,9 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
   Called by `Letflow.Modules.Hr.Router` after `:HrOrdersSignRead` passed at the request edge. The
   caller reads three things and changes nothing:
 
-  * `list/1`: the orders of every kind that has a print form (`leave` has none until H5-4, so it
-    is not listed and not readable here) in the states `approved` and `printed`, oldest first (the one
-    waiting longest on top). Never a draft, an executed, a closed or a cancelled order.
+  * `list/1`: the orders of every kind that has a print form (`leave` has one since H5-4, so a
+    leave order waits for the signature too) in the states `approved` and `printed`, oldest first
+    (the one waiting longest on top). Never a draft, an executed, a closed or a cancelled order.
   * `get/2`: ONE such order with the fields its print carries (kind, number, date, title, basis,
     the body lines with the short names and amounts, the printed signer and the fields of the kind
     of the order) and nothing of the employee card (no birth date, no IIN, no document number, no
@@ -69,7 +69,9 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
 
   The fields are the ones the printed form carries: the common ones of every kind and the ones of
   the kind of the order (the hiring order prints the position, the unit, the start date, the
-  salary, the probation and the legal basis, so the director sees them too).
+  salary, the probation and the legal basis, so the director sees them too; the leave order
+  prints the type of the leave, the span, the counted days and the typed pay month, so the
+  director sees them too since H5-4 gives the leave kind its print form).
   """
   @spec get(String.t(), term(), String.t()) :: {:ok, map()} | {:error, term()}
   def get(prefix, id, lang \\ "ru") when is_binary(prefix) do
@@ -80,7 +82,7 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
        |> Map.take(
          ~w(org_name number order_date basis reason employees lines signer signer_position
             place employee position unit start_date salary salary_words probation legal_basis
-            acquaintance)
+            acquaintance leave_type date_from date_to days pay_month)
        )
        |> Map.merge(%{
          "id" => order["record_id"],

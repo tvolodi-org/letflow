@@ -28,5 +28,6 @@ export const hrModuleDefinition: ModuleDefinition = {
     { to: '/admin/hr/employees', label: 'Employees (HR)', permission: HR_ACCESS },
     { to: '/admin/hr/orders', label: 'Orders', permission: HR_ACCESS },
     { to: '/admin/hr/hirings', label: 'Hirings', permission: HR_ACCESS },
+    { to: '/admin/hr/registers/contracts', label: 'Registers (HR)', permission: HR_ACCESS },
   ],
 }

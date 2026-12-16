@@ -1,0 +1,25 @@
+{
+  "name": "stock_conclusion",
+  "display_name": "Stock import/export conclusion (header)",
+  "description": "T-4598 / BP-STOCK-01 slice S1 (design docs/bp/stock/conclusions.md section 4). One conclusion of the customs authority (ТН ВЭД): a register of what the company may import or export. It is a plain register record, NOT a versioned document of Letflow.Documents: nothing is posted to a ledger and there is no approve event (D-225). state is draft, registered or cancelled and lives on the record; number and conclusion_date are the authority's own, never generated here. number is required text of 1 to 64 characters. name is filled by the server as '<number> от <dd.MM.yyyy>' and is never typed. kind is import or export. tnved_code is the customs nomenclature code of the conclusion: digits only (spaces dropped on input), 4 to 10, one code per conclusion (open point O-1, recommended answer). valid_from and valid_to are the validity of the document, both required; valid_to is not before valid_from; the derived validity (not yet valid, valid, ending, expired) is computed on read and never stored. The length of number, the digits of tnved_code and the order of the validity are write-path rules of the register API (slice S2), as is the uniqueness of number and conclusion_date among the records that are not cancelled: the pack format carries no length and no range key on a field, and a table-level unique index cannot exclude the cancelled rows, so the type carries a plain index and no unique constraint. A conclusion is registered with at least one item: the rows of the type stock_conclusion_item carry the catalog items under it, each item once. issued_by and note stay editable after registration (they are not part of the document). The type is tenant-wide: a conclusion belongs to the company, not to an org unit, so it has no org_unit_id and no scope column (decision 0051 M4). Written only by module stock (managed type): the generic record write routes refuse it.",
+  "fields": [
+    {"name": "number", "type": "string", "required": true, "queried": true},
+    {"name": "conclusion_date", "type": "date", "required": true, "queried": true},
+    {"name": "name", "type": "string", "required": true},
+    {"name": "kind", "type": "enum", "required": true, "queried": true, "enum_values": ["import", "export"]},
+    {"name": "tnved_code", "type": "string", "required": true, "queried": true},
+    {"name": "valid_from", "type": "date", "required": true, "queried": true},
+    {"name": "valid_to", "type": "date", "required": true, "queried": true},
+    {"name": "state", "type": "enum", "required": true, "queried": true, "enum_values": ["draft", "registered", "cancelled"]},
+    {"name": "issued_by", "type": "string"},
+    {"name": "note", "type": "string"},
+    {"name": "cancelled_at", "type": "datetime"},
+    {"name": "cancel_reason", "type": "string"}
+  ],
+  "indexes": [
+    {"name": "idx_stock_conclusion_number", "fields": ["number"]},
+    {"name": "idx_stock_conclusion_tnved_code", "fields": ["tnved_code"]},
+    {"name": "idx_stock_conclusion_valid_to", "fields": ["valid_to"]},
+    {"name": "idx_stock_conclusion_state_kind", "fields": ["state", "kind"]}
+  ]
+}

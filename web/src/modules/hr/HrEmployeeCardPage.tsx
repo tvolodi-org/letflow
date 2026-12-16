@@ -27,9 +27,11 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
+import { parseFilename } from '@/lib/parseFilename'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
@@ -43,6 +45,8 @@ import {
   type HrEmployeeDocument,
 } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
+import { HrPrintMenu } from './HrPrintMenu'
+import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
 
 /** The raw value of a card field: what the change form fills its fields with. */
 function rawValue(card: HrCard, key: string): string | boolean {
@@ -212,6 +216,9 @@ function HrEmployeeCardInner({
   const [tab, setTab] = useState<string>(initialTab)
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<HrEmployeeValues>({})
+  /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
+   *  form is on the list of the cards, where it needs no card). */
+  const pdf = usePdfDownload(parseFilename)
 
   const card = useQuery({
     queryKey: keys.hr.employee(id),
@@ -415,10 +422,28 @@ function HrEmployeeCardInner({
           ) : undefined
         }
         actions={
-          current && !dismissed && !editing ? (
-            <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
-              {t('hr.employees.card.edit')}
-            </Button>
+          current ? (
+            <>
+              <HrPrintMenu
+                label={t('hr.print.cardForms')}
+                testId="hr-employee-card-print"
+                groups={CARD_PRINT_FORMS.map((form) => ({ id: form.id, title: t(form.messageId) }))}
+                busy={pdf.busyKey !== null}
+                onPick={(form, format, lang) => {
+                  void pdf.run(
+                    `${form}-${format}-${lang}`,
+                    () => hrApi.printCardForm(current.record_id, form, format, lang),
+                    `${form}.${format}`,
+                    printErrorId,
+                  )
+                }}
+              />
+              {!dismissed && !editing && (
+                <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
+                  {t('hr.employees.card.edit')}
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -440,6 +465,7 @@ function HrEmployeeCardInner({
         {current && (
           <>
             {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}

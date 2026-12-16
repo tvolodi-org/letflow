@@ -387,6 +387,48 @@ const en: Record<string, string> = {
   'hr.hiring.refusal.failed': 'The step could not be saved. Nothing was changed.',
   'hr.hiring.refusal.field_not_allowed': 'A field of this step is not a field of the form.',
   'hr.hiring.refusal.card_read_only': 'This card is read-only, so nothing was written to it.',
+
+  // -- the registers of the hiring (build row B10, BP-HR-34) --
+  'hr.registers.eyebrow': 'HR',
+  'hr.registers.title': 'Registers (HR)',
+  'hr.registers.lede':
+    'The contracts of this company and the assignments of its employees. A row is written when the document of the row is approved; nothing is written by hand.',
+  'hr.registers.listTitle': 'Registers',
+  'hr.registers.tab.contracts': 'Contracts',
+  'hr.registers.tab.assignments': 'Assignments',
+  'hr.registers.filter.from': 'From',
+  'hr.registers.filter.to': 'To',
+  'hr.registers.filter.clear': 'Clear the period',
+  'hr.registers.retry': 'Try again',
+  'hr.registers.loadError': 'The register could not be loaded.',
+  'hr.registers.empty.title': 'No row yet',
+  'hr.registers.empty.text':
+    'This register is empty: a row appears here when the document of the row is approved.',
+  'hr.registers.truncated': 'Only the first {count} rows are shown. There are more behind.',
+  'hr.registers.column.number': 'Number',
+  'hr.registers.column.date': 'Date',
+  'hr.registers.column.employee': 'Employee',
+  'hr.registers.column.kind': 'Kind',
+  'hr.registers.column.start': 'Start',
+  'hr.registers.column.end': 'End',
+  'hr.registers.column.state': 'State',
+  'hr.registers.column.unit': 'Unit',
+  'hr.registers.column.position': 'Position',
+  'hr.registers.column.from': 'From',
+  'hr.registers.column.to': 'To',
+  'hr.registers.kind.open_ended': 'Open-ended',
+  'hr.registers.kind.fixed_term': 'Fixed-term',
+  'hr.registers.state.valid': 'Valid',
+  'hr.registers.state.ended': 'Ended',
+
+  // -- the print of the card documents of the hiring (build row B10, BP-HR-35) --
+  'hr.print.cardForms': 'Print the document',
+  'hr.print.emptyCardForms': 'Print an empty form',
+  'hr.print.form.application': 'Hiring application',
+  'hr.print.form.contract': 'Labour contract',
+  'hr.print.form.statement': 'Tax-deduction statement',
+  'hr.print.form.persSheet': 'Personal sheet',
+
 }
 
 const ru: Record<string, string> = {
@@ -769,6 +811,47 @@ const ru: Record<string, string> = {
   'hr.hiring.refusal.failed': 'Не удалось сохранить шаг. Ничего не изменено.',
   'hr.hiring.refusal.field_not_allowed': 'Поле этого шага не является полем формы.',
   'hr.hiring.refusal.card_read_only': 'Эта карточка только для чтения, в неё ничего не записано.',
+
+  // -- реестры найма (build row B10, BP-HR-34) --
+  'hr.registers.eyebrow': 'HR',
+  'hr.registers.title': 'Реестры (HR)',
+  'hr.registers.lede':
+    'Договоры этой компании и назначения её сотрудников. Строка появляется, когда утверждён документ этой строки; вручную ничего не пишется.',
+  'hr.registers.listTitle': 'Реестры',
+  'hr.registers.tab.contracts': 'Договоры',
+  'hr.registers.tab.assignments': 'Назначения',
+  'hr.registers.filter.from': 'С даты',
+  'hr.registers.filter.to': 'По дату',
+  'hr.registers.filter.clear': 'Очистить период',
+  'hr.registers.retry': 'Попробовать снова',
+  'hr.registers.loadError': 'Не удалось загрузить реестр.',
+  'hr.registers.empty.title': 'Строк пока нет',
+  'hr.registers.empty.text': 'Реестр пуст: строка появится здесь, когда будет утверждён документ этой строки.',
+  'hr.registers.truncated': 'Показаны только первые {count} строк. Дальше есть ещё.',
+  'hr.registers.column.number': 'Номер',
+  'hr.registers.column.date': 'Дата',
+  'hr.registers.column.employee': 'Сотрудник',
+  'hr.registers.column.kind': 'Вид',
+  'hr.registers.column.start': 'Начало',
+  'hr.registers.column.end': 'Окончание',
+  'hr.registers.column.state': 'Состояние',
+  'hr.registers.column.unit': 'Подразделение',
+  'hr.registers.column.position': 'Должность',
+  'hr.registers.column.from': 'Начало',
+  'hr.registers.column.to': 'Окончание',
+  'hr.registers.kind.open_ended': 'Бессрочный',
+  'hr.registers.kind.fixed_term': 'Срочный',
+  'hr.registers.state.valid': 'Действует',
+  'hr.registers.state.ended': 'Завершён',
+
+  // -- печать документов карточки найма (build row B10, BP-HR-35) --
+  'hr.print.cardForms': 'Напечатать документ',
+  'hr.print.emptyCardForms': 'Напечатать пустой бланк',
+  'hr.print.form.application': 'Заявление о приёме',
+  'hr.print.form.contract': 'Трудовой договор',
+  'hr.print.form.statement': 'Заявление на налоговые вычеты',
+  'hr.print.form.persSheet': 'Личный лист',
+
 }
 
 const kk: Record<string, string> = {
@@ -1152,6 +1235,47 @@ const kk: Record<string, string> = {
   'hr.hiring.refusal.failed': 'Қадамды сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
   'hr.hiring.refusal.field_not_allowed': 'Бұл қадамның өрісі форманың өрісі емес.',
   'hr.hiring.refusal.card_read_only': 'Бұл карточка тек оқуға ғана, оған ештеңе жазылмады.',
+
+  // -- жалдау реестрлері (build row B10, BP-HR-34) --
+  'hr.registers.eyebrow': 'HR',
+  'hr.registers.title': 'Реестрлер (HR)',
+  'hr.registers.lede':
+    'Осы компанияның шарттары және қызметкерлердің тағайындалуы. Жол осы жолдың құжаты бекітілгенде пайда болады; қолмен ешнәрсе жазылмайды.',
+  'hr.registers.listTitle': 'Реестрлер',
+  'hr.registers.tab.contracts': 'Шарттар',
+  'hr.registers.tab.assignments': 'Тағайындалу',
+  'hr.registers.filter.from': 'Басталуы',
+  'hr.registers.filter.to': 'Аяқталуы',
+  'hr.registers.filter.clear': 'Кезеңді тазарту',
+  'hr.registers.retry': 'Қайта көріңіз',
+  'hr.registers.loadError': 'Реестрді жүктеу мүмкін болмады.',
+  'hr.registers.empty.title': 'Жол жоқ',
+  'hr.registers.empty.text': 'Реестр бос: жол осы жолдың құжаты бекітілгенде пайда болады.',
+  'hr.registers.truncated': 'Тек бірінші {count} жол көрсетілген. Артында да бар.',
+  'hr.registers.column.number': 'Нөмір',
+  'hr.registers.column.date': 'Күні',
+  'hr.registers.column.employee': 'Қызметкер',
+  'hr.registers.column.kind': 'Түрі',
+  'hr.registers.column.start': 'Басталуы',
+  'hr.registers.column.end': 'Аяқталуы',
+  'hr.registers.column.state': 'Күйі',
+  'hr.registers.column.unit': 'Бөлім',
+  'hr.registers.column.position': 'Лауазым',
+  'hr.registers.column.from': 'Басталуы',
+  'hr.registers.column.to': 'Аяқталуы',
+  'hr.registers.kind.open_ended': 'Мерзімсіз',
+  'hr.registers.kind.fixed_term': 'Мерзімді',
+  'hr.registers.state.valid': 'Күші бар',
+  'hr.registers.state.ended': 'Аяқталды',
+
+  // -- жалдау карточкасы құжаттарын басып шығару (build row B10, BP-HR-35) --
+  'hr.print.cardForms': 'Құжатты басып шығару',
+  'hr.print.emptyCardForms': 'Бос бланкіні басып шығару',
+  'hr.print.form.application': 'Жалдауға өтінім',
+  'hr.print.form.contract': 'Еңбек шарты',
+  'hr.print.form.statement': 'Салық шегерімдері туралы өтінім',
+  'hr.print.form.persSheet': 'Жеке парақ',
+
 }
 
 export const hrMessages = { en, ru, kk }
