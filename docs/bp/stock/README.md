@@ -7,4 +7,4 @@ design pages of new stock slices.
 
 | Page | What it designs |
 |---|---|
-| [conclusions.md](conclusions.md) | Register of import and export conclusions (ТН ВЭД), expiry warning, print, build slices |
+| [conclusions.md](conclusions.md) | Register of import and export conclusions (ТН ВЭД), expiry warning, build slices |
