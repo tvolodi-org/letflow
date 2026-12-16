@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 61 process(es): 36 implemented, 16 partial, 9 planned. Executed by: 58 direct, 0 definition, 3 n/a.
+The area `platform` has 62 process(es): 36 implemented, 16 partial, 10 planned. Executed by: 59 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -72,6 +72,7 @@ The area `platform` has 61 process(es): 36 implemented, 16 partial, 9 planned. E
 | BP-PLATFORM-64 | HR: dismiss an employee by agreement of the parties (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-66 | Show the side menu from a menu register (design) | DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a... | any signed-in user | planned | direct | no | no | see report |
+| BP-PLATFORM-67 | Let a module declare its own permissions, so that building it edits no core file (design) | DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change permissions and other things of the core; docs/bp/platform-m... | any signed-in user, tenant administrator | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2502,6 +2503,37 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-67 -- Let a module declare its own permissions, so that building it edits no core file (design)
+
+DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change permissions and other things of the core; docs/bp/platform-module-independence.md). Today a module manifest can already declare the module's permissions and the permission of each of its routes, but it cannot say that a permission is kept from the company administrator or that the administrator may give it to a role. HR needs both, so its permission is a core permission and every HR route adds a line to lib/letflow/api/authorization.ex. The design: two optional manifest keys, and the HR permission and route lines move into the HR manifest with no change of who may do what. Resolving a permission is a system function, not a routed process (D-223). Nothing is built and no build task is queued.
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- the permission that the route of the module needs
+- `tenant administrator` -- RoleGrantsManage (gives a grantable permission to a role)
+
+**Steps.**
+
+1. **any signed-in user**: screen `no screen of its own: the check runs on every request to a module's route`, call `every route under /api/v1/modules/<module>/`, function `today: a module's route gets its permission from the manifest route_policies`, `today: an HR route gets its permission from a clause of the core function endpoint_policy_key`, `planned: an HR route gets it from the HR manifest, like the routes of stock`
+   Result: the request is let through or refused by the permission of its route; planned: the same answer, with the HR lines declared in the HR module
+2. **tenant administrator**: screen `the role permissions card on the groups page (exists)`, call `PUT /api/v1/tenant/role-grants`, function `today: which permission may be given to which role is a constant of the core`, `planned: the module manifest says which of its permissions may be given to a role and which are kept from the administrator`
+   Result: a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change
+
+**Refusals.**
+
+- a caller whose roles do not hold the permission of the route is refused
+- planned: a manifest that marks as private or grantable a permission the module does not own is refused by the catalog
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform-module-independence.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2510,5 +2542,5 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 
 ## Gaps of the area
 
-- 20 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66
-- 25 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66
+- 21 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66, BP-PLATFORM-67
+- 26 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66, BP-PLATFORM-67
