@@ -107,7 +107,7 @@
     {
       "id": "U5",
       "actor": "storekeeper",
-      "says": "Find the conclusion in the register by its number.",
+      "says": "Find the conclusion in the register by its number and open its row.",
       "ui": [
         {
           "open": "menu:Заключения"
@@ -119,6 +119,11 @@
         },
         {
           "expect_row": "UAT-${run_id}"
+        },
+        {
+          "click": {
+            "id": "conclusion-row-UAT-${run_id}"
+          }
         }
       ],
       "wait_s": 60
@@ -126,10 +131,12 @@
     {
       "id": "U6",
       "actor": "storekeeper",
-      "says": "Cancel it with a reason.",
+      "says": "Cancel it with a reason. The button is addressed by the number of this run, so a panel that holds any other conclusion fails the step.",
       "ui": [
         {
-          "click": "Аннулировать"
+          "click": {
+            "id": "conclusion-cancel-UAT-${run_id}"
+          }
         },
         {
           "fill": {

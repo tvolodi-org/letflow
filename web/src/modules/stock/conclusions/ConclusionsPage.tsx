@@ -63,7 +63,15 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
   const [sort, setSort] = useState('valid_to')
   const [dir, setDir] = useState('asc')
   const [page, setPage] = useState(1)
+  // a tab belongs to one record: another record, a copy or a new draft opens on Details
   const [tab, setTab] = useState(initialTab)
+  const [tabFor, setTabFor] = useState(selectedId)
+  if (tabFor !== selectedId) {
+    setTabFor(selectedId)
+    setTab('details')
+  }
+  const [formTakesEscape, setFormTakesEscape] = useState(false)
+  const [dialogTakesEscape, setDialogTakesEscape] = useState(false)
   const applied = useDebounce(search.trim(), 300)
   const query: ConclusionQuery = { ...filters, search: applied, sort, dir }
 
@@ -135,7 +143,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
     detail = canPost ? (
       <>
         <DetailHeader title={t('new')} />
-        <ConclusionForm key={location.key} copy={(location.state as { copy?: ConclusionDraft } | null)?.copy} items={items} onOpen={openOrClose} />
+        <ConclusionForm key={location.key} copy={(location.state as { copy?: ConclusionDraft } | null)?.copy} items={items} onOpen={openOrClose} onEscapeTaken={setFormTakesEscape} />
       </>
     ) : null
   } else if (selectedId !== undefined && view.isError) {
@@ -167,6 +175,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
                 canPost={canPost}
                 canReverse={access.can(STOCK_REVERSE)}
                 initialDialog={initialDialog}
+                onEscapeTaken={setDialogTakesEscape}
                 onEdit={() => {
                   setTab('details')
                   setEditing(c.id)
@@ -185,7 +194,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
               id: 'details',
               label: t('tab.details'),
               panel: canPost && (c.state === 'draft' || (c.state === 'registered' && editing === c.id)) ? (
-                <ConclusionForm key={`${c.id}:${c.state}`} conclusion={c} items={items} onOpen={openOrClose} initialDialog={initialDialog} onDone={c.state === 'registered' ? () => setEditing(null) : undefined} />
+                <ConclusionForm key={`${c.id}:${c.state}`} conclusion={c} items={items} onOpen={openOrClose} initialDialog={initialDialog} onEscapeTaken={setFormTakesEscape} onDone={c.state === 'registered' ? () => setEditing(null) : undefined} />
               ) : (
                 <dl className="lf-dl">
                   {facts.filter(([, value]) => value).map(([label, value]) => (
@@ -282,6 +291,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
               isLoading={list.isPending}
               getRowId={(r) => r.id}
               onRowClick={(r) => open(r.id)}
+              rowProps={(r) => ({ 'data-testid': `conclusion-row-${r.number}` })}
               selectedId={selectedId ?? null}
               emptyMessage={t(filtered ? 'empty.filtered.title' : 'empty.title')}
               emptyText={t(filtered ? 'empty.filtered.text' : 'empty.text')}
@@ -304,6 +314,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
           empty={<EmptyState title={t('pick')} text={t('pickText')} />}
           detailOpen={detail !== null}
           onClose={() => navigate(LIST)}
+          escapeCloses={!formTakesEscape && !dialogTakesEscape}
         />
       </div>
     </>

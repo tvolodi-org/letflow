@@ -1,7 +1,7 @@
 /** ConclusionPanel — BP-STOCK-57 slice S5 (design `docs/bp/stock/conclusions.md` sections 4 and 5): the form of a new
  *  conclusion, of a draft and of the two texts a registered one keeps editable; the actions of a registered or cancelled
  *  conclusion; the History tab. The rules are the server's: a refusal is shown at the field it names. No print (D-285). */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
@@ -49,6 +49,17 @@ function valuesOf(c: ConclusionView): ConclusionDraft {
   return { number, conclusion_date, kind, tnved_code, valid_from, valid_to, issued_by: issued_by ?? '', note: note ?? '', items }
 }
 
+/** What a write sends of the form: two drafts with the same key hold nothing unsaved between them. */
+const draftKey = (d: ConclusionDraft) => JSON.stringify({ ...d, items: d.items.map((i) => i.id) })
+
+/** Tells the page that Escape is taken (a dialog is open, or the form holds unsaved input), so the record stays open. */
+function useEscapeTaken(taken: boolean, report?: (taken: boolean) => void) {
+  useEffect(() => {
+    report?.(taken)
+    return () => report?.(false)
+  }, [taken, report])
+}
+
 function useT() {
   const intl = useIntl()
   return (id: string) => intl.formatMessage({ id: `stock.concl.${id}` })
@@ -72,15 +83,17 @@ interface FormProps {
   onOpen: (id: string | null) => void
   onDone?: () => void
   initialDialog?: string
+  onEscapeTaken?: (taken: boolean) => void
 }
 
-export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initialDialog }: FormProps) {
+export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initialDialog, onEscapeTaken }: FormProps) {
   const t = useT()
   const toast = useToast()
   const refresh = useRefresh()
   const [values, setValues] = useState(() => (conclusion ? valuesOf(conclusion) : (copy ?? EMPTY)))
   const [refused, setRefused] = useState<Refusal | null>(null)
   const [deleting, setDeleting] = useState(initialDialog === 'delete')
+  useEscapeTaken(deleting || draftKey(values) !== draftKey(conclusion ? valuesOf(conclusion) : (copy ?? EMPTY)), onEscapeTaken)
   const registered = conclusion?.state === 'registered'
   const set = (patch: Partial<ConclusionDraft>) => setValues({ ...values, ...patch })
   const error = (field: string) => (refused?.field === field ? t(`err.${refused.message}`) : undefined)
@@ -106,6 +119,8 @@ export function ConclusionForm({ conclusion, copy, items, onOpen, onDone, initia
     },
     onError: (e, action) => {
       setDeleting(false)
+      // the PUT before a refused Register is committed: the Items tab and History have new data
+      if (action === 'register' && conclusion) void refresh(conclusion.id)
       setRefused(refusalOf(e, !registered && action !== 'delete'))
     },
   })
@@ -206,16 +221,18 @@ interface ActionsProps {
   onEdit: () => void
   onCopy: (values: ConclusionDraft) => void
   initialDialog?: string
+  onEscapeTaken?: (taken: boolean) => void
 }
 
 /** Header actions of a conclusion that is no longer a draft. */
-export function ConclusionActions({ conclusion, canPost, canReverse, onEdit, onCopy, initialDialog }: ActionsProps) {
+export function ConclusionActions({ conclusion, canPost, canReverse, onEdit, onCopy, initialDialog, onEscapeTaken }: ActionsProps) {
   const t = useT()
   const toast = useToast()
   const refresh = useRefresh()
   const [open, setOpen] = useState(initialDialog === 'cancel')
   const [reason, setReason] = useState('')
   const [refused, setRefused] = useState<Refusal | null>(null)
+  useEscapeTaken(open, onEscapeTaken)
   const cancel = useMutation({
     mutationFn: () => conclusionsApi.cancel(conclusion.id, reason),
     onMutate: () => setRefused(null),
@@ -232,7 +249,7 @@ export function ConclusionActions({ conclusion, canPost, canReverse, onEdit, onC
       {canPost && registered && <Button variant="secondary" size="sm" onClick={onEdit}>{t('action.editTexts')}</Button>}
       {/* an item made inactive since is left out: the server refuses it on a new draft */}
       {canPost && <Button variant="secondary" size="sm" onClick={() => onCopy({ ...valuesOf(conclusion), items: conclusion.items.filter((i) => i.active) })}>{t('action.copy')}</Button>}
-      {canReverse && registered && <Button variant="danger" size="sm" onClick={() => setOpen(true)}>{t('action.cancel')}</Button>}
+      {canReverse && registered && <Button variant="danger" size="sm" data-testid={`conclusion-cancel-${conclusion.number}`} onClick={() => setOpen(true)}>{t('action.cancel')}</Button>}
       <Dialog
         open={open}
         title={t('cancel.title')}

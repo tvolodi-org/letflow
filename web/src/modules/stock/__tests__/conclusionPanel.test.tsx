@@ -104,7 +104,62 @@ describe('new and draft', () => {
   })
 })
 
+describe('Escape and tabs', () => {
+  const esc = (from: Element) => fireEvent.keyDown(from, { key: 'Escape' })
+
+  it.each([
+    ['the delete dialog', 'draft', 'Delete draft', 'confirm-dialog'],
+    ['the cancel dialog', 'registered', 'Cancel conclusion', 'dialog'],
+  ])('Escape in %s keeps the record open', async (_where, state, button, dialog) => {
+    await openAs(state)
+    click(button)
+    esc(screen.getByTestId(dialog))
+    expect(screen.getByTestId('detail-header')).toBeInTheDocument()
+  })
+
+  it('Escape keeps a changed form and closes an unchanged one', async () => {
+    await openAs('draft')
+    const number = screen.getByLabelText('Number')
+    fireEvent.change(number, { target: { value: 'KZ-18' } })
+    esc(number)
+    expect(screen.getByLabelText('Number')).toHaveValue('KZ-18')
+    fireEvent.change(number, { target: { value: 'KZ-17' } })
+    esc(number)
+    await waitFor(() => expect(screen.queryByTestId('conclusion-form')).toBeNull())
+  })
+
+  it('Copy from the History tab opens the new draft on its form', async () => {
+    await openAs('cancelled')
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    click('Copy to a new draft')
+    await screen.findByTestId('conclusion-form')
+    clientMock.get.mockImplementation(async (path: string) => (path === URL ? { rows: [], total: 0 } : view('draft')))
+    click('Save draft')
+    expect(await screen.findByRole('tab', { name: 'Details', selected: true })).toBeInTheDocument()
+  })
+})
+
 describe('server refusals', () => {
+  it('a refused Register shows why and reads the record again, because the PUT before it was committed', async () => {
+    await openAs('draft')
+    clientMock.post.mockRejectedValueOnce(refusal(422, 'no_items', { field: 'items' }))
+    const reads = () => clientMock.get.mock.calls.filter(([path]) => path === `${URL}/c1`).length
+    const before = reads()
+    click('Register')
+    expect(await screen.findByText('Add at least one item to register the conclusion.')).toBeInTheDocument()
+    expect(clientMock.post).toHaveBeenCalledWith(`${URL}/c1/register`, {})
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+  })
+
+  it('a refused Delete closes the confirmation and is a message of the whole form', async () => {
+    await openAs('draft')
+    clientMock.delete.mockRejectedValueOnce(refusal(404))
+    click('Delete draft')
+    fireEvent.click(within(screen.getByTestId('confirm-dialog')).getByRole('button', { name: 'Delete draft' }))
+    expect(await screen.findByText('The conclusion is not available any more.')).toBeInTheDocument()
+    expect(screen.queryByTestId('confirm-dialog')).toBeNull()
+  })
+
   it.each([
     [422, 'field_invalid', 'number', 'Enter the number, up to 64 characters.', 'Number'],
     [422, 'field_invalid', 'valid_from', 'Enter the date.', 'Valid from'],
