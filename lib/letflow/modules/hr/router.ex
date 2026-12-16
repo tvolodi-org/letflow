@@ -65,6 +65,15 @@ defmodule Letflow.Modules.Hr.Router do
   The two card documents of the hiring have their own templates (`hr_app_hire`, `hr_tax_ded`) and
   their own two print routes above.
 
+  T-4592 adds the print of the REGISTER of one series, all `:HrAccess`:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /orders/print-register?series=` (query `series` `ls`/`k`/`p`, `state`, `year`, `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed register (the filtered list of the orders of the series, one line per order: the number, the date, the kind and the employees; the KZ default template `hr_order_register`); 422 `field_invalid` (the series, the state or the year is not one the module knows), `invalid_format`, `invalid_lang` |
+
+  The register holds no IIN and no document number (`docs/bp/hr/controls.md` section 5, "Printed
+  registers"); a draft has no number yet, so its line carries none.
+
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
   `field_not_allowed`, `dates_required`, `date_is_working_day`, `hours_invalid`, `consent_required`,
@@ -141,6 +150,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.RouterKit
+  alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Registers
@@ -333,6 +343,31 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, form, data} <- OrderPrint.empty_data(query["kind"]),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
       send_form(conn, bin, format, form <> "_empty")
+    else
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
+  # T-4592: the print of the REGISTER of one series -- the filtered list of the orders of the
+  # series (the tab of the screen), one line per order. The series is required (the register is
+  # one series); the state and the year are the filters of the screen. The KZ default template is
+  # `hr_order_register`, the wording is `priv/print_forms/messages.json`. The route is declared
+  # BEFORE `GET /orders/:id`, so the literal path is not read as an order id.
+  #
+  # The list of the server reads at most `Orders.list_cap/0` orders; the register says in its note
+  # when it holds only the first of them, so a cut register does not look like a complete one.
+  authz_get "/orders/print-register", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, series} <- print_series(query["series"]),
+         filters = register_filters(series, query),
+         {:ok, %{items: orders, truncated: truncated}} <- Orders.list(prefix(conn), filters),
+         {:ok, form, data} <-
+           OrderPrint.register_data(prefix(conn), orders, filters, lang, truncated),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, "register_" <> series)
     else
       {:error, reason} -> print_error(conn, reason)
     end
@@ -794,6 +829,29 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_lang(lang) when lang in ["ru", "kk"], do: {:ok, lang}
   defp print_lang(_), do: {:error, {:invalid, "invalid_lang"}}
 
+  # The series of the printed register: one of the series of the module. The register is one
+  # series, so the series is required; a bad one is refused like a bad filter of the list. The
+  # list of the series is the module's own (`OrderKinds.series/0`), so a series added there is
+  # printable without a change here.
+  defp print_series(series) when is_binary(series) do
+    if series in OrderKinds.series(),
+      do: {:ok, series},
+      else: {:error, {:field_invalid, "series"}}
+  end
+
+  defp print_series(_series), do: {:error, {:field_invalid, "series"}}
+
+  # The filters of the printed register: the series of the tab, and the state and the year of the
+  # screen when they are named.
+  defp register_filters(series, query) do
+    %{"series" => series}
+    |> put_filter("state", query["state"])
+    |> put_filter("year", query["year"])
+  end
+
+  defp put_filter(filters, _key, value) when value in [nil, ""], do: filters
+  defp put_filter(filters, key, value), do: Map.put(filters, key, value)
+
   # The month of the EMPTY print: the query carries the year and the month (the day columns of
   # the grid follow the month).
   defp print_year(value) when is_binary(value) do
@@ -844,6 +902,14 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_error(conn, {:invalid, reason}), do: Response.unprocessable(conn, reason)
 
   defp print_error(conn, :invalid_form), do: Response.unprocessable(conn, "invalid_form")
+
+  defp print_error(conn, {:field_invalid, _key}),
+    do: Response.unprocessable(conn, "field_invalid")
+
+  # A series the module does not know: the register of it cannot be built. The list of the screen
+  # refuses it first, so this clause is the backstop of the print (INV-8: a typed answer, never a
+  # crash).
+  defp print_error(conn, :unknown_series), do: Response.unprocessable(conn, "field_invalid")
 
   defp print_error(conn, :unsupported_glyph),
     do: Response.unprocessable(conn, "print_unsupported_character")

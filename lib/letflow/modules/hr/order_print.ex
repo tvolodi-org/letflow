@@ -28,6 +28,20 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   signer valid on the order date (`Letflow.Modules.Hr.Signers.signer_on/3`). No masking, encryption,
   reveal action or read log (D-277, postponed). Invented data only (D-261).
 
+  ## The printed register of a series (T-4592)
+
+  `hr_order_register` is the third KZ default layout of the module: the register of one series is a
+  printable list (the number, the date, the kind and the employees of every order of the series --
+  never an IIN and never a document number, `docs/bp/hr/controls.md` section 5). The rows are the
+  filtered list of the screen (the tab of the series, the state and the year), so the printed
+  register and the screen show the same orders. The header carries the letters of the series and the
+  year of the filter.
+
+  The register carries a NOTE under its rows: it says whether the printed rows are all the orders
+  the filter selected, or only the first `n` of them (the list of the server reads at most
+  `Letflow.Modules.Hr.Orders.list_cap/0` orders; the screen says the same when its list is cut).
+  A register that stops silently at the cap would look like a complete one.
+
   T-4459 (HR slice H5, build task H5-4; design `docs/bp/hr/h5-vacation.md` section 1 and 8) adds
   the layout of the LEAVE order (`priv/print_forms/hr_order_leave.json`, the К series, one
   employee) and its data: the place of the order, the employee with the position and the unit, the
@@ -37,6 +51,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   own copy carries it.
   """
 
+  alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Signers
@@ -66,6 +81,10 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   @unit "org_unit"
   @position "org_position"
   @company "org_legal_entity"
+  @register_form "hr_order_register"
+  # `FormPrint.clean/1` cuts every cell at 500 characters, so the employees of one order are split
+  # over as many rows as they need.
+  @cell_chars 500
 
   @doc """
   The form and the data of the EMPTY print of a kind: the layout with every value blank (the empty
@@ -124,6 +143,183 @@ defmodule Letflow.Modules.Hr.OrderPrint do
          ),
          leave_data
        )}
+    end
+  end
+
+  @doc """
+  The form and the data of the PRINTED REGISTER of one series: the filtered list of the orders of
+  the series (the tab of the screen), one line per order.
+
+  A line carries the printed number of the order ("03-К": the plain counter value of its register
+  row, padded, and the letters of the series), the date of the order, the kind, the short names of
+  the employees and the state -- never an IIN and never a document number
+  (`docs/bp/hr/controls.md` section 5, "Printed registers"; the columns of the register:
+  `docs/bp/hr/entities.md` section 1.5, "Numbering and registers"). A draft has no number yet, so
+  its line carries none.
+
+  The header carries the letters of the series and the year of the filter (blank when the filter
+  names no year). The note under the rows says whether the rows are all the orders the filter
+  selected or only the first `n` of them: `truncated` is the flag of the list of the server.
+
+  `{:ok, form, data}`; the form is the KZ default template `hr_order_register`, the
+  wording is `priv/print_forms/messages.json`. `{:error, :unknown_series}` for a series the module
+  does not know.
+  """
+  @spec register_data(String.t(), [map()], map(), String.t(), boolean()) ::
+          {:ok, String.t(), map()} | {:error, term()}
+  def register_data(prefix, orders, filters, lang, truncated \\ false)
+      when is_binary(prefix) and is_list(orders) and is_map(filters) and is_binary(lang) and
+             is_boolean(truncated) do
+    case OrderKinds.register_type(Map.get(filters, "series")) do
+      {:ok, type} ->
+        definition = series_definition(type, prefix)
+        numbers = NumberSequences.numbers_values(type, register_rows(orders), prefix)
+        names = short_names(prefix, orders)
+
+        lines =
+          orders
+          |> Enum.with_index(1)
+          |> Enum.flat_map(fn {order, no} ->
+            [first | rest] = employee_cells(order, names)
+
+            line = %{
+              "no" => Integer.to_string(no),
+              "number" => line_number(definition, numbers, Map.get(order, "register_row_id")),
+              "date" => date(Map.get(order, "order_date")),
+              "kind" => kind_text(Map.get(order, "kind"), lang),
+              "employees" => first,
+              "state" => state_text(Map.get(order, "state"), lang)
+            }
+
+            [line | Enum.map(rest, &continuation_line/1)]
+          end)
+
+        {:ok, @register_form,
+         %{
+           "series" => letters(definition),
+           "year" => text(Map.get(filters, "year")),
+           "lines" => lines,
+           "note" => register_note(truncated, lang)
+         }}
+
+      :error ->
+        {:error, :unknown_series}
+    end
+  end
+
+  # The number definition of the series (the padding and the letters of the series). A series
+  # without a definition has no numbers yet: the register prints no number and no letters.
+  defp series_definition(type, prefix) do
+    case NumberSequences.fetch_binding(type, prefix) do
+      {:ok, definition} -> definition
+      :none -> nil
+    end
+  end
+
+  # The register rows of the orders: the rows that hold the numbers of the series.
+  defp register_rows(orders) do
+    orders
+    |> Enum.map(&Map.get(&1, "register_row_id"))
+    |> Enum.filter(&is_binary/1)
+  end
+
+  # The short names of the employees of the register: one batched read of all the named cards.
+  defp short_names(prefix, orders) do
+    ids = Enum.flat_map(orders, &List.wrap(Map.get(&1, "employees")))
+    Orders.short_names_by_id(prefix, ids)
+  end
+
+  # The employees cells of one order, never empty: the short names joined, a new cell before the
+  # text would pass `@cell_chars`. No name is split and none is dropped.
+  defp employee_cells(order, names) do
+    order
+    |> Map.get("employees")
+    |> List.wrap()
+    |> Enum.map(&Map.get(names, &1, ""))
+    |> Enum.chunk_while(
+      nil,
+      fn
+        name, nil ->
+          {:cont, name}
+
+        name, cell ->
+          joined = cell <> ", " <> name
+
+          if String.length(joined) < @cell_chars,
+            do: {:cont, joined},
+            else: {:cont, cell <> ",", name}
+      end,
+      fn
+        nil -> {:cont, nil}
+        cell -> {:cont, cell, nil}
+      end
+    )
+    |> case do
+      [] -> [""]
+      cells -> cells
+    end
+  end
+
+  # A further row of the same order: only the employees cell carries text.
+  defp continuation_line(cell) do
+    %{"no" => "", "number" => "", "date" => "", "kind" => "", "employees" => cell, "state" => ""}
+  end
+
+  # The printed number of a line: the plain counter value of the register row, padded, and the
+  # letters of the series ("03-К"). A draft has no register row, so it has no number.
+  defp line_number(definition, numbers, row_id) when is_map(definition) and is_binary(row_id) do
+    case Map.get(numbers, row_id) do
+      n when is_integer(n) ->
+        padded = n |> Integer.to_string() |> String.pad_leading(definition.padding, "0")
+
+        if definition.suffix in [nil, ""], do: padded, else: padded <> "-" <> definition.suffix
+
+      _ ->
+        ""
+    end
+  end
+
+  defp line_number(_definition, _numbers, _row_id), do: ""
+
+  # The letters of the series, as the company writes them ("Л/С", "К", "П"): the suffix of the
+  # number definition of the series.
+  defp letters(definition) when is_map(definition) do
+    case Map.get(definition, :suffix) do
+      suffix when is_binary(suffix) -> suffix
+      _ -> ""
+    end
+  end
+
+  defp letters(_definition), do: ""
+
+  # The wording of the kind: the message catalog of the print forms holds it (the wording the
+  # screens use). A kind the catalog does not name prints its key.
+  defp kind_text(kind, lang), do: catalog_text("hr_order_register.kind.", kind, lang)
+
+  # The wording of the state: the same catalog, the same wording as the screen shows
+  # ("Черновик", "Утверждён", ...). A state the catalog does not name prints its key.
+  defp state_text(state, lang), do: catalog_text("hr_order_register.state.", state, lang)
+
+  # The note under the rows: the register says whether it holds all the orders the filter selected
+  # or only the first ones. The number of the cap is the one the list of the server reads (the
+  # screen shows the same number when its list is cut); the wording of the catalog carries the
+  # placeholder `{n}` for it.
+  defp register_note(truncated, lang) do
+    key = if truncated, do: "note.truncated", else: "note.all"
+
+    catalog_text("hr_order_register.", key, lang)
+    |> String.replace("{n}", Integer.to_string(Orders.list_cap()))
+  end
+
+  # One value of the print catalog: the wording of the screen for that value, in the language of
+  # the print. A value the catalog does not name prints its own key.
+  defp catalog_text(prefix, value, lang) do
+    catalog = FormPrint.catalog()
+    key = prefix <> to_string(value)
+
+    case catalog[key] do
+      %{"ru" => ru, "kk" => kk} -> if lang == "kk", do: kk, else: ru
+      _ -> to_string(value)
     end
   end
 

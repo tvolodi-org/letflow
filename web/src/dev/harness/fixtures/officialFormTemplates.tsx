@@ -153,6 +153,9 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // screen shows the code and the name of the form, so the shot carries the new names of the
   // catalog of the screen.
   mkScreen('official-forms-hr-hire', { props: { initialSelectedKey: 'hr_order_hire' } }),
+  // T-4592: the register of the HR order series (the printed list of the orders of one series),
+  // selected: the screen shows the code and the name of the form.
+  mkScreen('official-forms-hr-register', { props: { initialSelectedKey: 'hr_order_register' } }),
   // T-4437 (the rework): the tax-deduction statement of the list, selected: its name in the
   // catalog of the screen is the name of the employee's own statement.
   mkScreen('official-forms-hr-tax', { props: { initialSelectedKey: 'hr_tax_ded' } }),

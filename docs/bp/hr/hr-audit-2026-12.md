@@ -127,9 +127,9 @@ this table.
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
 | Series per order kind; П and К restart each year, Л/С never | number sequences with period `year` or `none` (`lib/letflow/number_sequences.ex:279-286`); admin screen `admin/number-sequences` (`web/src/router.tsx:183`) | - | - | T-4216 (done, BP-PLATFORM-33: the year follows the tenant time zone) |
-| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex:479`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex:12`) | - | - | T-4215 (done, BP-PLATFORM-32) |
+| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex:500`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex:12`) | - | - | T-4215 (done, BP-PLATFORM-32) |
 | Prefix AND suffix (for example "NN-K") | prefix and an optional suffix written after the number (`lib/letflow/number_sequences.ex:311`, column `suffix`, T-4374) | - | the suffix in the web create form | T-4374 (done, API level) |
-| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | `PUT /number-sequences/:key/counter` for `HrAccess` with an audit line (who, series, old, new, reason) (`lib/letflow/routers/number_sequences.ex:61`, `lib/letflow/number_sequences.ex:633`, T-4374) | no stored grant gives `HrAccess` to anyone yet (it comes with the HR module), so no caller can use the route today | the grant store; the edit screen with its browser scenario | T-4374 (done, API level); grant store and screen: queued as the remainder |
+| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | `PUT /number-sequences/:key/counter` for `HrAccess` with an audit line (who, series, old, new, reason) (`lib/letflow/routers/number_sequences.ex:61`, `lib/letflow/number_sequences.ex:654`, T-4374) | no stored grant gives `HrAccess` to anyone yet (it comes with the HR module), so no caller can use the route today | the grant store; the edit screen with its browser scenario | T-4374 (done, API level); grant store and screen: queued as the remainder |
 
 ### 1.10 The three design checks before H1 (`first-slice.md`, Step 0)
 
