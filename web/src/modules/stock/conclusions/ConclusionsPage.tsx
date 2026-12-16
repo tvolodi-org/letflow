@@ -1,12 +1,13 @@
-/** ConclusionsPage — BP-STOCK-57 slice S4 (design `docs/bp/stock/conclusions.md` section 5): the register of import and
- *  export conclusions, list side. One `ListDetail`; the address follows the selection. The panel is the read view
- *  (Details, Items); the forms, the actions and the History tab are slice S5. No print (owner D-285).
+/** ConclusionsPage — BP-STOCK-57 slices S4 and S5 (design `docs/bp/stock/conclusions.md` section 5): the register of import
+ *  and export conclusions. One `ListDetail`; the address follows the selection (`new` is the form of a new draft). The panel
+ *  is the form (new, draft) or the read view with Details, Items and History; see `ConclusionPanel`. No print (owner D-285).
  *  Loading and errors: DataTable skeleton and RegisterError for the list, QueryStateBoundary and RegisterError for the panel. */
 import { Fragment, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
+import { useAccess } from '@/auth/access'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { formatDateText } from '@/components/ui/dateTimeModel'
@@ -28,9 +29,11 @@ import { StockIntlProvider } from '../StockIntlProvider'
 import { RegisterError } from '../register/RegisterShell'
 import { anyPickerTruncated, usePickerOptions } from '../register/stockPickers'
 import { stockQueryKeys } from '../register/stockQueryKeys'
-import { conclusionsApi, PAGE_SIZE, type ConclusionHeader, type ConclusionQuery, type ConclusionRow } from './conclusions.api'
+import { STOCK_POST, STOCK_REVERSE } from '../stockPermissions'
+import { ConclusionActions, ConclusionForm, ConclusionHistory } from './ConclusionPanel'
+import { conclusionsApi, PAGE_SIZE, type ConclusionDraft, type ConclusionHeader, type ConclusionQuery, type ConclusionRow } from './conclusions.api'
 
-type HarnessProps = { initialSearch?: string; initialTab?: string; autoSelect?: boolean }
+type HarnessProps = { initialSearch?: string; initialTab?: string; autoSelect?: boolean; initialDialog?: string; initialEditing?: boolean }
 const LIST = '/admin/stock/conclusions'
 const NO_FILTERS = { kind: '', state: '', validity: '', item: '' }
 const TONES: Record<string, StatusTone> = {
@@ -43,12 +46,17 @@ const TONES: Record<string, StatusTone> = {
   expired: 'danger',
 }
 
-function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSelect = true }: HarnessProps) {
+function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSelect = true, initialDialog, initialEditing = false }: HarnessProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `stock.concl.${id}` }, values)
   const day = (iso: string) => formatDateText(iso, intl.locale)
   const navigate = useNavigate()
   const { id: selectedId } = useParams()
+  const location = useLocation()
+  const access = useAccess()
+  const canPost = access.can(STOCK_POST)
+  // the id whose note and issuing organization are being edited
+  const [editing, setEditing] = useState<string | null>(initialEditing ? (selectedId ?? null) : null)
   const tenantId = useAuth().session?.tenant_id ?? ''
   const [filters, setFilters] = useState(NO_FILTERS)
   const [search, setSearch] = useState(initialSearch)
@@ -76,7 +84,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
   const view = useQuery({
     queryKey: stockQueryKeys.conclusion(tenantId, selectedId ?? ''),
     queryFn: () => conclusionsApi.get(selectedId ?? ''),
-    enabled: selectedId !== undefined,
+    enabled: selectedId !== undefined && selectedId !== 'new',
     retry: false,
   })
   const items = usePickerOptions('catalog_item')
@@ -88,6 +96,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
     setSearch('')
   }
   const open = (id: string, replace = false) => navigate(`${LIST}/${encodeURIComponent(id)}`, { replace })
+  const openOrClose = (id: string | null) => (id === null ? navigate(LIST) : open(id))
 
   const pills = (c: ConclusionHeader) => (
     <span className="lf-btn-row">
@@ -122,7 +131,14 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
 
   const c = view.data
   let detail: React.ReactNode = null
-  if (selectedId !== undefined && view.isError) {
+  if (selectedId === 'new') {
+    detail = canPost ? (
+      <>
+        <DetailHeader title={t('new')} />
+        <ConclusionForm key={location.key} copy={(location.state as { copy?: ConclusionDraft } | null)?.copy} items={items} onOpen={openOrClose} />
+      </>
+    ) : null
+  } else if (selectedId !== undefined && view.isError) {
     detail = <RegisterError error={view.error} onRetry={() => void view.refetch()} />
   } else if (selectedId !== undefined && view.isPending) {
     detail = <QueryStateBoundary state="loading">{null}</QueryStateBoundary>
@@ -140,7 +156,26 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
     ]
     detail = (
       <>
-        <DetailHeader title={c.name} status={pills(c)} />
+        <DetailHeader
+          title={c.name}
+          status={pills(c)}
+          actions={
+            c.state === 'draft' ? undefined : (
+              <ConclusionActions
+                key={c.id}
+                conclusion={c}
+                canPost={canPost}
+                canReverse={access.can(STOCK_REVERSE)}
+                initialDialog={initialDialog}
+                onEdit={() => {
+                  setTab('details')
+                  setEditing(c.id)
+                }}
+                onCopy={(copy) => navigate(`${LIST}/new`, { state: { copy } })}
+              />
+            )
+          }
+        />
         <DetailTabs
           aria-label={t('tabs')}
           selected={tab}
@@ -149,7 +184,9 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
             {
               id: 'details',
               label: t('tab.details'),
-              panel: (
+              panel: canPost && (c.state === 'draft' || (c.state === 'registered' && editing === c.id)) ? (
+                <ConclusionForm key={`${c.id}:${c.state}`} conclusion={c} items={items} onOpen={openOrClose} initialDialog={initialDialog} onDone={c.state === 'registered' ? () => setEditing(null) : undefined} />
+              ) : (
                 <dl className="lf-dl">
                   {facts.filter(([, value]) => value).map(([label, value]) => (
                     <Fragment key={label}>
@@ -185,6 +222,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
                 />
               ),
             },
+            { id: 'history', label: t('tab.history'), panel: <ConclusionHistory conclusion={c} /> },
           ]}
         />
       </>
@@ -194,7 +232,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
   return (
     <>
       {anyPickerTruncated(items) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} />
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} actions={canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined} />
       <div className="lf-toolbar" data-testid="conclusions-filters">
         <Field label={t('search')} hint={t('searchHint')} width="m">
           <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
@@ -247,7 +285,7 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
               selectedId={selectedId ?? null}
               emptyMessage={t(filtered ? 'empty.filtered.title' : 'empty.title')}
               emptyText={t(filtered ? 'empty.filtered.text' : 'empty.text')}
-              emptyAction={filtered ? <Button variant="secondary" onClick={clear}>{t('clear')}</Button> : undefined}
+              emptyAction={filtered ? <Button variant="secondary" onClick={clear}>{t('clear')}</Button> : canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined}
               labels={{ loading: intl.formatMessage({ id: 'stock.common.loading' }), retry: intl.formatMessage({ id: 'stock.common.retry' }) }}
             />
           }

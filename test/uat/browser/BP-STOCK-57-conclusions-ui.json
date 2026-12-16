@@ -1,0 +1,182 @@
+{
+  "id": "BP-STOCK-57-conclusions-ui",
+  "bp_entry": "BP-STOCK-57",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/stock/conclusions/conclusionMessages.ts",
+  "description": "Conclusions slice S5 (BP-STOCK-57): the storekeeper enters an export conclusion the company has received, registers it, finds it in the register by its number and cancels it with a reason. The number carries the run id, and the conclusion is cancelled at the end, so a second run does not collide. The catalog item is an input of the run (the text of its option in the picker); the stock module of the company is at a version that ships the conclusion record types. Nothing is printed (owner D-285).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "storekeeper_username",
+    "storekeeper_password",
+    "item_option"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "storekeeper",
+      "says": "Open the register from the menu and start a new conclusion.",
+      "ui": [
+        {
+          "open": "menu:Заключения"
+        },
+        {
+          "click": "Новое заключение"
+        },
+        {
+          "expect_visible": "Код ТН ВЭД"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "storekeeper",
+      "says": "Enter the number, the dates, the kind, the customs code and one item.",
+      "ui": [
+        {
+          "fill": {
+            "Номер": "UAT-${run_id}",
+            "Дата заключения": "15-01-${previous_month_year}",
+            "Код ТН ВЭД": "8413709900",
+            "Действует с": "15-01-${previous_month_year}",
+            "Действует по": "31-12-2099"
+          }
+        },
+        {
+          "select": {
+            "Вид заключения": "Вывоз"
+          }
+        },
+        {
+          "select": {
+            "Добавить ТМЦ": "${item_option}"
+          }
+        },
+        {
+          "screenshot": "conclusion-filled"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "storekeeper",
+      "says": "Save the draft: the panel opens it with the actions of a draft.",
+      "ui": [
+        {
+          "click": "Сохранить черновик"
+        },
+        {
+          "expect_text": "Сохранено"
+        },
+        {
+          "expect_visible": "Зарегистрировать"
+        }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "storekeeper",
+      "says": "Register the conclusion.",
+      "ui": [
+        {
+          "click": "Зарегистрировать"
+        },
+        {
+          "expect_text": "Заключение зарегистрировано"
+        },
+        {
+          "screenshot": "conclusion-registered"
+        }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "storekeeper",
+      "says": "Find the conclusion in the register by its number.",
+      "ui": [
+        {
+          "open": "menu:Заключения"
+        },
+        {
+          "fill": {
+            "Поиск": "UAT-${run_id}"
+          }
+        },
+        {
+          "expect_row": "UAT-${run_id}"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "storekeeper",
+      "says": "Cancel it with a reason.",
+      "ui": [
+        {
+          "click": "Аннулировать"
+        },
+        {
+          "fill": {
+            "Причина аннулирования": "UAT: проверка аннулирования"
+          }
+        },
+        {
+          "click": {
+            "id": "dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Заключение аннулировано"
+        }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "storekeeper",
+      "says": "The cancelled conclusion stays in the register, behind the state filter.",
+      "ui": [
+        {
+          "select": {
+            "Состояние": "Аннулировано"
+          }
+        },
+        {
+          "expect_row": "UAT-${run_id}"
+        },
+        {
+          "screenshot": "conclusion-cancelled"
+        }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "A registered conclusion is never deleted: the run cancelled its own one in U6. This step only reads the register.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/conclusions?state=cancelled"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
