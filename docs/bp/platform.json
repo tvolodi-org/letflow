@@ -4530,7 +4530,7 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "order print (tenant copy of the KZ default template, planned H5-4)"
+          "order print (tenant copy of the KZ default template, built H5-4)"
         ],
         "functions": [
           "Letflow.Documents.OfficialFormTemplates.active_for_print"
