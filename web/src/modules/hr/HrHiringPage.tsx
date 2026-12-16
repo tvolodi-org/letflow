@@ -392,6 +392,12 @@ function ContractForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const positions = org.positions.filter(p => p.unitId === unitId)
+  /** A failed read of the units or of the positions leaves a picker nobody can answer: the form says so. */
+  const orgUnavailable = org.unitsUnavailable || org.positionsUnavailable
+  const retryOrg = (): void => {
+    void queryClient.invalidateQueries({ queryKey: keys.hr.orgUnits() })
+    void queryClient.invalidateQueries({ queryKey: keys.hr.orgPositions() })
+  }
 
   /** The start of the probation is the start of the contract, unless the officer writes another date. */
   const changeStartDate = (value: string): void => {
@@ -544,6 +550,28 @@ function ContractForm({
           />
         )}
       </FormRow>
+      {orgUnavailable && (
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="secondary" size="sm" onClick={retryOrg} data-testid="hr-hiring-contract-org-retry">
+              {t('hr.hirings.retry')}
+            </Button>
+          }
+        >
+          {[
+            org.unitsUnavailable ? t('hr.hiring.contract.unitsUnavailable') : null,
+            org.positionsUnavailable ? t('hr.hiring.contract.positionsUnavailable') : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </Banner>
+      )}
+      {(org.unitsTruncated || org.positionsTruncated) && (
+        <p className="lf-hint" data-testid="hr-hiring-contract-org-limited">
+          {t('hr.employees.options.truncated', { units: org.units.length, positions: org.positions.length })}
+        </p>
+      )}
       <FormRow>
         <Select
           name="hr-hiring-contract-unit"
@@ -649,6 +677,7 @@ function ContractForm({
           variant="primary"
           onClick={submit}
           loading={save.isPending}
+          disabled={orgUnavailable}
           data-testid="hr-hiring-contract-submit"
         >
           {t('hr.hiring.contract.submit')}

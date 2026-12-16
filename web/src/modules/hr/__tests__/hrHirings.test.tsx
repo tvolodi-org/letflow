@@ -639,6 +639,54 @@ describe('B9 the contract form names what stops the save', () => {
   })
 })
 
+describe('B9 the org pickers of the contract form', () => {
+  const orgServer = (answer: (type: string) => Promise<unknown>) => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    const base = clientMock.post.getMockImplementation() as (path: string, body?: unknown) => Promise<unknown>
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) =>
+      path === ENTITIES ? answer((body as { entity_type: string }).entity_type) : base(path, body),
+    )
+    renderPage('/admin/hr/hirings/h-2')
+  }
+
+  it('says that the units cannot be read (unitsUnavailable), blocks the save and retries', async () => {
+    let down = true
+    orgServer(async (type) => {
+      if (type === 'org_unit' && down) throw problem(403, 'forbidden')
+      return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+    })
+    expect(
+      await screen.findByText(/The units of this company cannot be read, so no contract can be saved here/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/The positions of this company cannot be read/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('hr-hiring-contract-submit')).toBeDisabled()
+
+    down = false
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-org-retry'))
+    await waitFor(() => expect(screen.queryByText(/The units of this company cannot be read/)).not.toBeInTheDocument())
+    expect(screen.getByTestId('hr-hiring-contract-submit')).toBeEnabled()
+  })
+
+  it('says that the positions cannot be read (positionsUnavailable)', async () => {
+    orgServer(async (type) => {
+      if (type === 'org_position') throw problem(500, 'boom')
+      return { items: [UNIT], next_cursor: null }
+    })
+    expect(
+      await screen.findByText(/The positions of this company cannot be read, so no contract can be saved here/),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('hr-hiring-contract-submit')).toBeDisabled()
+  })
+
+  it.each(['org_unit', 'org_position'])('names the limit when the read of %s stops at the bound', async (cut) => {
+    orgServer(async (type) => ({
+      items: type === 'org_unit' ? [UNIT] : [POSITION],
+      next_cursor: type === cut ? 'more' : null,
+    }))
+    expect(await screen.findByTestId('hr-hiring-contract-org-limited')).toHaveTextContent('Only the first')
+  })
+})
+
 describe('B9 the tax-deduction ticks of the hiring (step 4)', () => {
   it('saves the ticks on the card of the hiring and completes the step', async () => {
     const DEDUCTIONS_HIRING = {

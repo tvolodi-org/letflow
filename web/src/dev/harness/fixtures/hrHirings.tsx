@@ -125,6 +125,11 @@ const entitiesRoute: FixtureRoute = {
     return { status: 200, body: { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null } }
   },
 }
+/** The units and the positions that the server refuses: the contract form says so and offers a retry. */
+const failingEntitiesRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: () => ({ status: 403, body: { title: 'Fixture refusal', status: 403, detail: 'forbidden' } }),
+}
 /** The stored card of the candidate: step 4 opens with the statement the card carries. */
 const cardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/c-1' && method === 'GET',
@@ -257,6 +262,12 @@ export const hrHiringsScreens: HarnessScreen[] = [
           <HrHiringsPage hiringId="h-2" />
         </TypeInTestIds>,
       ),
+  },
+  {
+    // The units and the positions cannot be read: the banner with the retry, and the save is disabled.
+    name: 'hr-hiring-contract-org-error',
+    routes: [listRoute(HIRINGS), hiringRoute, failingEntitiesRoute, candidateRoute],
+    render: () => page(<HrHiringsPage hiringId="h-2" />),
   },
   {
     name: 'hr-hiring-closed',

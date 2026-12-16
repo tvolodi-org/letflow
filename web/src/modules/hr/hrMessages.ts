@@ -323,6 +323,8 @@ const en: Record<string, string> = {
   'hr.hiring.contract.probationWarning':
     'The probation is longer than three months. The law allows less; check it before you save.',
   'hr.hiring.contract.submit': 'Save the contract and complete the step',
+  'hr.hiring.contract.unitsUnavailable': 'The units of this company cannot be read, so no contract can be saved here.',
+  'hr.hiring.contract.positionsUnavailable': 'The positions of this company cannot be read, so no contract can be saved here.',
   'hr.hiring.contract.saved': 'The contract is saved and the step is done.',
   'hr.hiring.contract.endDateRequired': 'A fixed-term contract needs an end date.',
   'hr.hiring.contract.endDateNotAllowed': 'An open-ended contract carries no end date.',
@@ -701,6 +703,8 @@ const ru: Record<string, string> = {
   'hr.hiring.contract.probationWarning':
     'Испытательный срок длиннее трёх месяцев. Закон допускает меньше: проверьте это до сохранения.',
   'hr.hiring.contract.submit': 'Сохранить договор и выполнить шаг',
+  'hr.hiring.contract.unitsUnavailable': 'Подразделения этой компании прочитать нельзя, поэтому сохранить договор здесь нельзя.',
+  'hr.hiring.contract.positionsUnavailable': 'Должности этой компании прочитать нельзя, поэтому сохранить договор здесь нельзя.',
   'hr.hiring.contract.saved': 'Договор сохранён, шаг выполнен.',
   'hr.hiring.contract.endDateRequired': 'Срочному договору нужна дата окончания.',
   'hr.hiring.contract.endDateNotAllowed': 'Бессрочный договор не имеет даты окончания.',
@@ -1079,6 +1083,8 @@ const kk: Record<string, string> = {
   'hr.hiring.contract.probationWarning':
     'Сынақ мерзімі үш айдан ұзақ. Заң көрсетеді, оны тексеріңіз.',
   'hr.hiring.contract.submit': 'Шартқаны сақтап, қадамды орындау',
+  'hr.hiring.contract.unitsUnavailable': 'Осы компанияның бөлімдерін оқу мүмкін емес, сондықтан шартты осында сақтау мүмкін емес.',
+  'hr.hiring.contract.positionsUnavailable': 'Осы компанияның лауазымдарын оқу мүмкін емес, сондықтан шартты осында сақтау мүмкін емес.',
   'hr.hiring.contract.saved': 'Шартқа сақталды, қадам орындалды.',
   'hr.hiring.contract.endDateRequired': 'Мерзімді шартқаға аяқталатын күн керек.',
   'hr.hiring.contract.endDateNotAllowed': 'Мерзімсіз шартқада аяқталатын күн болмайды.',
