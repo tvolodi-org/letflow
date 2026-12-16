@@ -16,7 +16,7 @@ import { layoutRoutes } from './stockBalancesLayout'
 // Lazy: the real shell reads `window` at import (node-environment harness tests import the registry).
 const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
-function inShell(filler: boolean): ReactElement {
+export function inShell(filler: boolean): ReactElement {
   return (
     <AuthContext.Provider value={SHELL_AUTH}>
       <BrandingProvider>

@@ -115,6 +115,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  "GET /me",
                  "GET /me/access",
                  "GET /me/memberships",
+                 "GET /me/menu",
                  "GET /me/modules",
                  "GET /me/notifications",
                  "GET /me/preferences",
@@ -325,6 +326,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/memberships", :self_service},
                  {"GET", "/modules", :self_service},
                  {"GET", "/access", :self_service},
+                 # T-4630: the caller's own side menu
+                 {"GET", "/menu", :self_service},
                  # T-1389: the caller's own preferences (PUT is the first non-GET self_service route)
                  {"GET", "/preferences", :self_service},
                  {"PUT", "/preferences", :self_service},
