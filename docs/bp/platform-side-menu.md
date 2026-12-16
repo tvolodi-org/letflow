@@ -279,8 +279,8 @@ three lists in code; then sub-groups; then the company table and the admin page 
 **2. Should the Work group get one sub-group per module (Warehouse, Assets, Maintenance, HR and so on)?**
 - **Recommended: yes, as the step right after all modules are moved.** Today a company with all modules gets every module item
   in one flat list; the test administrator's menu has 57 links (`navRoleWalk.test.tsx:74`).
-- The other answer: keep the three flat groups. It costs nothing to build. The list gets longer with every module, and HR alone
-  has just added five items.
+- The other answer: keep the three flat groups. It costs nothing to build. The list gets longer with every module (HR alone brings five
+  items).
 
 **3. When does the company administrator get "hide and reorder"?**
 - **Recommended: later, after the move is finished and only when a pilot company asks.** Roles already hide what a person may

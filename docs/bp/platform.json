@@ -5502,7 +5502,7 @@
     "id": "BP-PLATFORM-66",
     "area": "platform",
     "title": "Show the side menu from a menu register (design)",
-    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform/side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
     "actors": [
       {
         "role": "any signed-in user",
@@ -5510,7 +5510,7 @@
       }
     ],
     "preconditions": [
-      "owner decisions 1 to 3 of docs/bp/platform/side-menu.md section 5",
+      "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 5",
       "the first slice is not queued; none of it is on main"
     ],
     "tasks": [
@@ -5570,6 +5570,6 @@
     "status": "planned",
     "executed_by": "direct",
     "scenario": null,
-    "requirement": "no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform/side-menu.md section 4"
+    "requirement": "no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform-side-menu.md section 4"
   }
 ]

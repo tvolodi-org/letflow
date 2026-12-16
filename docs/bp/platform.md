@@ -71,7 +71,7 @@ The area `platform` has 61 process(es): 33 implemented, 16 partial, 12 planned. 
 | BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-64 | HR: dismiss an employee by agreement of the parties (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
-| BP-PLATFORM-66 | Show the side menu from a menu register (design) | DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform/side-menu.md). | any signed-in user | planned | direct | no | no | see report |
+| BP-PLATFORM-66 | Show the side menu from a menu register (design) | DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform-side-menu.md). | any signed-in user | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2450,7 +2450,7 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
 
 ## BP-PLATFORM-66 -- Show the side menu from a menu register (design)
 
-DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform/side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.
+DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.
 
 **Actors and their permissions.**
 
@@ -2475,7 +2475,7 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform/side-
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform/side-menu.md section 4)
+- implementation: `planned` (requirement: no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform-side-menu.md section 4)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
