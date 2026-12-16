@@ -65,8 +65,8 @@ defmodule Letflow.Modules.AccessFileTest do
                 %{
                   grants_key: "role_grants",
                   permissions: [
-                    %{name: :HrAccess, kind: :restricted, concealed: false},
-                    %{name: :HrOrdersSignRead, kind: :restricted, concealed: true}
+                    %{name: "HrAccess", kind: :restricted, concealed: false},
+                    %{name: "HrOrdersSignRead", kind: :restricted, concealed: true}
                   ]
                 }}
     end
@@ -208,6 +208,15 @@ defmodule Letflow.Modules.AccessFileTest do
       assert validate("[]") == {:error, {:access_not_an_object, nil}}
 
       assert validate(file([], %{"format" => 2})) == {:error, {:access_unsupported_format, 2}}
+    end
+
+    test "reading a file's text creates no atom (G-12 unsafe_atom)" do
+      name = "NoAtom" <> Integer.to_string(System.unique_integer([:positive]))
+      text = file([%{"name" => name, "kind" => "ordinary"}])
+
+      assert {:ok, %{permissions: [%{name: ^name}]}} = AccessFile.parse(text)
+      assert validate(text) == :ok
+      assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
     end
 
     test "a correct file of the made-up module is accepted" do

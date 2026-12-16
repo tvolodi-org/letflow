@@ -15,8 +15,9 @@ defmodule Letflow.Modules.AccessFile do
   The kinds are a closed list. There is no key for a role: a module never decides who gets
   its permissions. Anything the parser does not know is refused.
 
-  Pure: `parse/1` takes the text. `Letflow.Modules.Catalog` reads the files when it is
-  compiled and a file that does not parse stops the build.
+  Pure: `parse/1` takes the text and returns the names as strings; it creates no atom, whatever
+  the text says. `Letflow.Modules.Catalog` reads the files when it is compiled, makes the atoms
+  of the checked-in names there, and a file that does not parse stops the build.
   """
 
   @kinds %{"ordinary" => :ordinary, "restricted" => :restricted}
@@ -26,7 +27,7 @@ defmodule Letflow.Modules.AccessFile do
   @key_format ~r/\A[a-z][a-z0-9_]{0,63}\z/
 
   @type kind :: :ordinary | :restricted
-  @type permission :: %{name: atom(), kind: kind(), concealed: boolean()}
+  @type permission :: %{name: String.t(), kind: kind(), concealed: boolean()}
   @type t :: %{grants_key: String.t() | nil, permissions: [permission()]}
 
   @doc "Parses the text of an `access.json`; `{:error, {rule, detail}}` names what is wrong."
@@ -84,7 +85,7 @@ defmodule Letflow.Modules.AccessFile do
          :ok <- name(name),
          {:ok, kind} <- kind(kind),
          :ok <- concealed(concealed) do
-      {:ok, %{name: String.to_atom(name), kind: kind, concealed: concealed}}
+      {:ok, %{name: name, kind: kind, concealed: concealed}}
     end
   end
 

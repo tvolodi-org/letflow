@@ -77,7 +77,13 @@ defmodule Letflow.Modules.Catalog do
   @access_by_id Map.new(@access_paths, fn path ->
                   case AccessFile.parse(File.read!(path)) do
                     {:ok, access} ->
-                      {path |> Path.dirname() |> Path.basename(), access}
+                      # The only place a declared name becomes an atom: compile time, over the
+                      # checked-in files, after `AccessFile.parse/1` checked the name's format.
+                      permissions =
+                        for p <- access.permissions, do: %{p | name: String.to_atom(p.name)}
+
+                      {path |> Path.dirname() |> Path.basename(),
+                       %{access | permissions: permissions}}
 
                     {:error, reason} ->
                       raise CompileError,
@@ -648,7 +654,8 @@ defmodule Letflow.Modules.Catalog do
   def validate_access(manifest, text, known_manifests) do
     with {:ok, access} <- AccessFile.parse(text) do
       names = Enum.map(access.permissions, & &1.name)
-      owned = manifest.permissions ++ names
+      # Compared as text: validating a file's text creates no atom.
+      owned = Enum.map(manifest.permissions, &Atom.to_string/1) ++ names
       others = Enum.reject(known_manifests, &(&1.id == manifest.id))
 
       with :ok <- check_no_core_collision(owned),
@@ -660,25 +667,33 @@ defmodule Letflow.Modules.Catalog do
   defp check_not_listed_twice(owned) do
     case owned -- Enum.uniq(owned) do
       [] -> :ok
-      [permission | _] -> {:error, {:access_duplicate_permission, permission}}
+      # A name twice inside the file is refused by the parser, so the manifest lists this one.
+      [name | _] -> {:error, {:access_duplicate_permission, String.to_existing_atom(name)}}
     end
   end
 
   defp check_not_owned_elsewhere(owned, others) do
-    Enum.find_value(owned, :ok, fn permission ->
-      case Enum.find(others, &(permission in permissions_of(&1))) do
+    declared =
+      for other <- others, permission <- permissions_of(other), do: {permission, other.id}
+
+    Enum.find_value(owned, :ok, fn name ->
+      case Enum.find(declared, fn {permission, _id} -> Atom.to_string(permission) == name end) do
         nil -> nil
-        other -> {:error, {:permission_declared_by_other_module, permission, other.id}}
+        {permission, id} -> {:error, {:permission_declared_by_other_module, permission, id}}
       end
     end)
   end
 
+  defp permission_names(manifest), do: Enum.map(permissions_of(manifest), &Atom.to_string/1)
+
   defp check_no_core_collision(owned) do
     core_permissions = Authorization.core_permissions()
 
-    case Enum.find(owned, &(&1 in core_permissions)) do
+    core_names = Enum.map(core_permissions, &Atom.to_string/1)
+
+    case Enum.find(owned, &(&1 in core_names)) do
       nil -> :ok
-      permission -> {:error, {:core_permission_collision, permission}}
+      name -> {:error, {:core_permission_collision, String.to_existing_atom(name)}}
     end
   end
 
@@ -941,7 +956,7 @@ defmodule Letflow.Modules.Catalog do
   # REQ-401: compared against core's permissions alone (Authorization.core_permissions/0), or
   # every module would trivially collide with itself. T-4645: the access.json names included.
   defp validate_no_core_permission_collision(manifest),
-    do: check_no_core_collision(permissions_of(manifest))
+    do: check_no_core_collision(permission_names(manifest))
 
   defp validate_depends_on_registered(manifest, known_manifests) do
     known_ids =
@@ -1091,7 +1106,7 @@ defmodule Letflow.Modules.Catalog do
   # Rule 9 (GH #2586 F4): raw per-manifest lists, never permissions/0 (Enum.uniq/1).
   defp validate_permissions_not_declared_elsewhere(manifest, known_manifests) do
     others = Enum.reject(known_manifests, &(&1.id == manifest.id))
-    check_not_owned_elsewhere(permissions_of(manifest), others)
+    check_not_owned_elsewhere(permission_names(manifest), others)
   end
 
   # Rule 11 (REQ-518 / GH #2535, design req518-compiler-scope-filter.md 3.2, SEC ruling R-3).
