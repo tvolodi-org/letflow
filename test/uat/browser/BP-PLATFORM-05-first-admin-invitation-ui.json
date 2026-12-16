@@ -10,10 +10,11 @@
     {
       "id": "U1",
       "actor": "admin",
-      "says": "Open the Tenants list: the tenant has a row.",
+      "says": "Open the Tenants list and search for the tenant (the list holds twenty tenants per page): it has a row.",
       "ui": [
         {"open": "menu:Tenants"},
         {"expect_visible": "Tenants"},
+        {"fill": {"Search": "${slug}"}},
         {"expect_row": "${slug}"}
       ],
       "poll": {"every_s": 5, "for_s": 60}
