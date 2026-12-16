@@ -177,6 +177,9 @@ effect at approval (writes `hr_time_record` rows) and the reversal of that effec
 | Overtime (T3) | К | employee, date, hours (two decimals), the basis "the employee's consent of date" (typed, required) | one `overtime` row | hours above 0 (`hours_invalid`); the consent text present (`consent_required`); over 2 hours a day or 12 hours a month: a WARNING on the form, not a refusal (S1 limits UNVERIFIED; UAT assumption, to be confirmed by the process owner) |
 | Business trip (T4) | П | employee, destination, purpose, from, to, the daily allowance rate (typed text: payroll is out) | one `business_trip` row per calendar day from "from" to "to" inclusive; the form shows the count of calendar days | to on or after from (`period_invalid`); destination present (`destination_required`) |
 
+Overtime warning: the order form warns over 2 hours on one day. The monthly half (12 hours a month) is not built yet: it needs the
+time rows of the month, which come with the effects of the order kinds (task T-4447).
+
 Common to the three (decision D5): the approval of an order that has a day in a CLOSED month is refused
 (`timesheet_month_closed`): the officer reopens the month with a reason first. The same holds for the approval of the
 cancelling order of such an order. A pending order with a day of an open month shows in the month's warnings (4.1).

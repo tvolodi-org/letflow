@@ -1,0 +1,197 @@
+{
+  "id": "BP-PLATFORM-61-hr-weekend-work-order-ui",
+  "bp_entry": "BP-PLATFORM-61",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H6, row H6-6 (design docs/bp/hr/h6-timesheet.md 4.2 and 6): the Chief HR Officer of the company makes an order for the work on a day off or a holiday - the day off with the hours of it, the consent of the employee and the order of the payment. The draft is saved, executed and approved (the order takes the number of its series К) and printed (PDF, Russian). An order that names a WORKING day is refused with a readable sentence, and an order without a day is refused too. The employee is an invented card of the company (D-261): its id is an input of the run. The dates (two days off and one working day) are inputs of the run too: the working calendar of the country decides which day is a day off, so this file names no date of its own, and the Russian screen writes a date as the day first (ДД-ММ-ГГГГ). The block of the days holds a row per date: the run fills the first day off, adds a row and fills the second one (the fields of a further row carry their own labels), so the saved order has two dates. The order of the run takes effect, so it is not deleted: the cleanup cancels it with a cancelling order (H2) and approves that order, so the cancellation takes effect. The first nightly verdict of this file goes to the PM.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id",
+    "day_off_date",
+    "second_day_off_date",
+    "working_date"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the entry of the menu: the register of the orders with its series tabs.",
+      "ui": [
+        { "open": "menu:Приказы" },
+        { "expect_visible": "Номер" },
+        { "expect_visible": "Новый приказ" },
+        { "expect_visible": "К" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Open the menu of the new order and choose the work on a day off: the form of that kind opens in the panel of the register.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "click": "Работа в выходной или праздничный день" },
+        { "expect_visible": "Дни работы" },
+        { "expect_visible": "Дата работы" },
+        { "expect_visible": "Количество часов" },
+        { "expect_visible": "Согласие работника получено" },
+        { "expect_visible": "Порядок оплаты" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Write the day off with the hours of it, the consent of the employee, the order of the payment, the basis and the employee.",
+      "ui": [
+        {
+          "fill": {
+            "Дата работы": "${day_off_date}",
+            "Количество часов": "8",
+            "Порядок оплаты": "UAT: оплата по часовому тарифу",
+            "Основание": "UAT: приказ по выходному дню ${run_id}",
+            "ID карточки сотрудника": "${employee_card_id}"
+          }
+        },
+        { "check": "Согласие работника получено" },
+        { "click": { "id": "hr-order-add-date" } },
+        {
+          "fill": {
+            "Следующая дата работы": "${second_day_off_date}",
+            "Часы в следующую дату": "4"
+          }
+        },
+        { "screenshot": "weekend-work-filled" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Save the draft: it is a draft until it is executed and approved.",
+      "ui": [
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Черновик сохранён." }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Execute and approve the order: it gets the number of its series.",
+      "ui": [
+        { "click": "Исполнить и утвердить" },
+        { "expect_text": "Приказ утверждён и получил номер." }
+      ]
+    },
+    {
+      "id": "U6a",
+      "actor": "hr_officer",
+      "says": "Print the approved order from its card: the file is downloaded and the order becomes printed.",
+      "ui": [
+        { "click": { "id": "hr-order-print" } },
+        { "click": { "id": "hr-order-print-pdf-ru" } },
+        { "expect_text": "Напечатан" },
+        { "screenshot": "weekend-work-printed" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "A working day is refused: this order is for a day off or a holiday.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "click": "Работа в выходной или праздничный день" },
+        {
+          "fill": {
+            "Дата работы": "${working_date}",
+            "Количество часов": "8",
+            "Основание": "UAT: приказ по рабочему дню",
+            "ID карточки сотрудника": "${employee_card_id}"
+          }
+        },
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Этот день — рабочий: приказ оформляется на выходной или праздник." },
+        { "screenshot": "weekend-work-refused" }
+      ]
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "An order without a day is refused too: the order names at least one day of the work.",
+      "ui": [
+        { "click": "Новый приказ" },
+        { "click": "Работа в выходной или праздничный день" },
+        {
+          "fill": {
+            "Основание": "UAT: приказ без дня",
+            "ID карточки сотрудника": "${employee_card_id}"
+          }
+        },
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Укажите хотя бы один день работы." }
+      ]
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "The register, on its К tab, holds an order of this kind.",
+      "ui": [
+        { "open": "menu:Приказы" },
+        { "expect_row": "Работа в выходной или праздничный день" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The order of the run is found by its kind and its basis, which carries the run id: an order of another run is never touched.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
+      "expect": { "status": 200 },
+      "save": { "run_order_id": "$.items[?kind=weekend_work&basis=UAT: приказ по выходному дню ${run_id}].record_id" }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "The cancelling order of the run: the draft that cancels the order of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${run_order_id}/cancel",
+        "body": { "reason": "UAT: отмена приказа прогона", "basis": "UAT: приказ об отмене" }
+      },
+      "expect": { "status": 201 },
+      "save": { "cancel_order_id": "$.record_id" }
+    },
+    {
+      "id": "c3",
+      "actor": "hr_officer",
+      "says": "The cancellation takes effect only when its order is approved: approve it, so the run leaves no live order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${cancel_order_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ]
+}
