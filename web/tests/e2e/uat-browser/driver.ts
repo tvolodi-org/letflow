@@ -206,7 +206,8 @@ async function whatWasSeen(page: Page): Promise<string> {
 async function refusalUnder(page: Page, label: string): Promise<string> {
   const f = field(page, label)
   const ids = ((await f.getAttribute('aria-describedby', { timeout: 1000 }).catch(() => null)) ?? '').split(/\s+/).filter(Boolean)
-  for (const id of ids) {
+  // The hint of a field (`<id>-hint`, components/ui/Field.tsx) is described by the control too, and it is not a refusal.
+  for (const id of ids.filter((x) => !x.endsWith('-hint'))) {
     const t = await page.locator(`[id="${id}"]`).innerText({ timeout: 500 }).catch(() => '')
     if (t.trim()) return t
   }
@@ -336,8 +337,9 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       let seen = ''
       try {
         await expect
-          .poll(async () => (seen = await refusalUnder(page, label)), { timeout: wait })
-          .toSatisfy((t: string) => isReadableRefusal(t))
+          // Playwright's expect has no `toSatisfy` (a Vitest matcher): the poll answers the verdict itself.
+          .poll(async () => isReadableRefusal((seen = await refusalUnder(page, label))), { timeout: wait })
+          .toBe(true)
       } catch {
         throw new StepFailure(verb, `a readable sentence under "${label}"`, seen || (await whatWasSeen(page)))
       }
