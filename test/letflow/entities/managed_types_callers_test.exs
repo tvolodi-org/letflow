@@ -91,6 +91,8 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @hr_hiring_process "lib/letflow/modules/hr/hiring_process.ex"
   # T-4457: the leave application writers write under the hr Owner.
   @hr_leave "lib/letflow/modules/hr/leave.ex"
+  # T-4458: the leave balance register writers write under the hr Owner.
+  @hr_leave_movements "lib/letflow/modules/hr/leave_movements.ex"
   # T-4412: the HR month sheet creates the month row under the hr Owner.
   @hr_timesheets "lib/letflow/modules/hr/timesheets.ex"
   # T-4425: the HR draft order writers write under the hr Owner.
@@ -165,6 +167,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                          @hr_hiring,
                          @hr_hiring_process,
                          @hr_leave,
+                         @hr_leave_movements,
                          @hr_orders,
                          @hr_signers,
                          @hr_timesheets,
@@ -791,6 +794,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                    @hr_hiring,
                    @hr_hiring_process,
                    @hr_leave,
+                   @hr_leave_movements,
                    @hr_orders,
                    @hr_signers,
                    @hr_timesheets,

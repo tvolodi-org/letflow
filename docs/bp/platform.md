@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 60 process(es): 33 implemented, 16 partial, 11 planned. Executed by: 57 direct, 0 definition, 3 n/a.
+The area `platform` has 61 process(es): 33 implemented, 16 partial, 12 planned. Executed by: 58 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -71,6 +71,7 @@ The area `platform` has 60 process(es): 33 implemented, 16 partial, 11 planned. 
 | BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-64 | HR: dismiss an employee by agreement of the parties (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-66 | Show the side menu from a menu register (design) | DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a... | any signed-in user | planned | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2132,7 +2133,7 @@ OWNER: tenants need their own business logic for the same step. PM decision 10 D
 
 ## BP-PLATFORM-55 -- HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)
 
-Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are H5-3 and are NOT built yet: today the balance is derived from the approved orders). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order is to write a 'returned' movement (H5-3, not built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).
+Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are built (H5-3, T-4458, see BP-HR-52): the balance is the accrual plus the stored movements). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement (H5-3, built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).
 
 **Actors and their permissions.**
 
@@ -2144,7 +2145,7 @@ Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-
    Result: a leave process is open, or a readable refusal
 2. **Chief HR Officer**: screen `leave application form (planned, H5-6)`, call `planned HR module route (H5-2)`, function `Letflow.Documents.create_draft`, `planned: the leave-day count of a span by the holidays setting (H5-1)`, `Letflow.CountryPack.WorkingCalendar.rows/2 and covers?/2 (the public holidays of the country)`
    Result: the application approved with its counted days, printed filled or empty, or marked not needed with a reason
-3. **Chief HR Officer**: screen `leave order form (planned, H5-6)`, call `planned HR module route (H5-2, H5-3)`, function `Letflow.Documents.issue (K-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: the 'taken' movement of the balance and the stored count (H5-3)`
+3. **Chief HR Officer**: screen `leave order form (planned, H5-6)`, call `planned HR module route (H5-2, H5-3)`, function `Letflow.Documents.issue (K-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `the 'taken' movement of the balance and the stored count (H5-3, built)`
    Result: the order approved and numbered; the balance reduced by the counted days (annual leave only)
 4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H5-4)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
@@ -2171,7 +2172,7 @@ Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-
 
 ## BP-PLATFORM-56 -- HR: correct an employee's vacation balance with a reason, including the opening balance (design H5)
 
-DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. Nothing is built.
+DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. The API of H5-3 is built, see BP-HR-52 (docs/bp/hr/h5-vacation.md): the register of the movements, the plain read of the stored balance and the correction route. NOT built: the computed monthly accrual (T-4593) and the screens (H5-6).
 
 **Actors and their permissions.**
 
@@ -2179,7 +2180,7 @@ DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Offi
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `employee card: balance movements list and correction form (planned, H5-6)`, call `planned HR module route (H5-3; path set by H1)`, function `planned: the balance register and the correction with refusal R7 (H5-3)`
+1. **Chief HR Officer**: screen `employee card: balance movements list and correction form (planned, H5-6)`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the balance register and the correction with refusal R7 (H5-3, built)`
    Result: a correction movement stored, the balance changed by its days, a change-log line
 
 **Refusals.**
@@ -2229,7 +2230,7 @@ DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md sect
 
 ## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
 
-BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen); the template and the print route of the sheet (H6-5) and the three orders (H6-3, H6-6) are not built.
+BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the KZ default template built on the owner's sample layout (D-276, D-268); the grid of the sheet is rendered by the platform, so a tenant's own copy of the template is not used for it yet (T-4415). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen) and the print of the sheet (the KZ default template, the two print routes and the grid block of the print module, H6-5, T-4415) is built; the three orders (H6-3, H6-6) are not built.
 
 **Actors and their permissions.**
 
@@ -2243,7 +2244,7 @@ BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md
    Result: a correction row and its change-log line
 3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (built, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/close`, `POST /api/v1/modules/hr/timesheets/:year/:month/reopen`, function `Letflow.Modules.Hr.Timesheets.close/4 (built, T-4413)`, `Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)`
    Result: the month closed and frozen, or reopened with a reason in its history
-4. **Chief HR Officer**: screen `the Print menu of the screen: the filled sheet and the empty form (built, H6-4); the KZ default template hr_timesheet and the print route are planned H6-5`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`, `Letflow.Documents.OfficialFormTemplates.copy_default`
+4. **Chief HR Officer**: screen `the Print menu of the screen: the filled sheet and the empty form (built, H6-4); Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet; the weekend and holiday shading and the page break every 15 rows of the design are left out)`, call `GET /api/v1/modules/hr/timesheets/:year/:month/print`, `GET /api/v1/modules/hr/timesheets/print-empty`, function `Letflow.Modules.Hr.TimesheetPrint.data/5`, `Letflow.Modules.Hr.TimesheetPrint.empty_data/5`, `Letflow.Documents.FormPrint.build/5`
    Result: the sheet printed for the signatures 'prepared by' and 'head'
 
 **Refusals.**
@@ -2254,6 +2255,7 @@ BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md
 - hours below 0 or above 24 a day: hours_invalid
 - close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended
 - a user without HrAccess (the tenant administrator included: he holds none until a role of his carries the grant, owner D-276 point 1) gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes
+- the print of the sheet: a month outside 1..12: invalid_month; an unknown format or language: invalid_format, invalid_lang
 
 **Tests.**
 
@@ -2447,6 +2449,43 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-66 -- Show the side menu from a menu register (design)
+
+DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyAccessRead (the permission of the existing /me/access read); each item keeps its own permission
+
+**Steps.**
+
+1. **any signed-in user**: screen `the side menu of the web shell (exists, built from lists in code)`, call `GET /api/v1/me/access`, `GET /api/v1/me/modules`, `GET /api/v1/definitions/startable`, function `today: visibleNavGroups filters the joined lists by permission in the browser`, `today: Letflow.Modules.Installs.list_installed gives the active modules`
+   Result: today: the person sees the items of the installed modules that their permissions allow
+2. **any signed-in user**: screen `the side menu of the web shell, reading the server's answer with today's lists as fallback (planned)`, call `planned GET /api/v1/me/menu`, function `planned: menu records in the module manifest, answered per person`
+   Result: planned: the same menu, built from the records of the installed modules instead of lists in web code
+3. **any signed-in user**: screen `the side menu of the web shell with module groups and sub-groups (planned, requirement R1)`, call `planned GET /api/v1/me/menu`, function `planned: group records in the module manifest, drawn as a tree of up to 3 levels`
+   Result: planned: the person opens a group such as HR and finds the screen under its sub-group
+4. **any signed-in user**: screen `the search field in the pinned header of the side menu, outside the scrolling tree (planned, requirement R2)`, call `no request`, function `planned: narrowing of the person's own menu tree in the browser by the label in the person's language`
+   Result: planned: typing leaves the matching items with their parents; clearing gives the full menu back
+5. **any signed-in user**: screen `the collapse button of the side menu (exists at the bottom, inside the scrolling menu; planned pinned in the upper part, requirement R3)`, call `GET /api/v1/me/preferences`, `PUT /api/v1/me/preferences`, function `today: the collapsed state is saved per user in the preference ui.layout`
+   Result: the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, today without a button of its own (planned: Close menu in the pinned header)
+
+**Refusals.**
+
+- an item whose permission the person does not hold is absent
+- the items of a module that is not installed or is uninstalled are absent
+- a request without a sign-in is refused
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry: design only, no build task queued; the five slices are described in docs/bp/platform-side-menu.md section 5)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2455,5 +2494,5 @@ DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). 
 
 ## Gaps of the area
 
-- 19 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
-- 27 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65
+- 20 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66
+- 28 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66
