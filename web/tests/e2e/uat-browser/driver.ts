@@ -112,10 +112,15 @@ function field(page: Page, label: string): Locator {
 async function buttonOf(page: Page, name: string, opts?: { badge?: boolean; wait?: number }): Promise<Locator> {
   // A TAB of a record (the tab strip of a detail panel, T-1954) is a button with the role `tab`: the
   // role of the element wins over the tag, so the lookup has to ask for it by name.
+  // The ITEM of a menu (the "New" menu of the page header, `components/ui/NewMenu.tsx`) is a link with
+  // the role `menuitem`, so it is not a `link` for the lookup either: the user clicks it by its visible
+  // text, and the run of a scenario that names a kind of the menu (BP-HR-71, BP-PLATFORM-61) has to
+  // reach it the same way.
   const exact = page
     .getByRole('button', { name: labelRe(name) })
     .or(page.getByRole('link', { name: labelRe(name) }))
     .or(page.getByRole('tab', { name: labelRe(name) }))
+    .or(page.getByRole('menuitem', { name: labelRe(name) }))
   if (!opts?.badge) return exact.first()
   const appeared = await exact
     .first()
@@ -262,7 +267,7 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       return
     case 'expect_text':
     case 'expect_visible':
-      await run(`text "${String(arg)}"`, () => expect(page.getByText(String(arg), { exact: false }).first()).toBeVisible({ timeout: wait }))
+      await run(`text "${String(arg)}"`, () => expect(page.getByText(String(arg), { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: wait }))
       return
     case 'expect_not_text':
       await run(`no text "${String(arg)}"`, async () => {
@@ -433,8 +438,9 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
     if (!verdict.ok) throw new StepFailure(`do ${call.api} ${call.path}`, verdict.expected, verdict.saw)
   }
   for (const [name, path] of Object.entries(step.save ?? {})) {
-    const v = readPath(json, path)
-    if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${path} in the answer`, 'no such field')
+    const at = subst(path, vars)
+    const v = readPath(json, at)
+    if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${at} in the answer`, 'no such field')
     vars[name] = v
   }
 }

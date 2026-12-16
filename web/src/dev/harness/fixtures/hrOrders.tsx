@@ -37,6 +37,21 @@ const DRAFT = {
 }
 /** The draft without a basis: the screen refuses the save under the field, without a request. */
 const DRAFT_NO_BASIS = { ...DRAFT, record_id: 'o-3', basis: '' }
+/** The draft of a business trip without its dates: the screen names each empty date under its field. */
+const DRAFT_NO_DATES = {
+  ...DRAFT,
+  record_id: 'o-4',
+  kind: 'business_trip',
+  series: 'p',
+  body: { destination: 'Astana' },
+}
+/** The draft of an overtime over 2 hours on one day: the form warns and still lets the officer save. */
+const DRAFT_LONG_OVERTIME = {
+  ...DRAFT,
+  record_id: 'o-5',
+  kind: 'overtime',
+  body: { date: '2026-12-07', hours: '3.50', pay_multiplier: '1.5' },
+}
 const ORDERS = [ORDER, DRAFT]
 
 const AUTH = {
@@ -57,7 +72,7 @@ const orderRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
   reply: (_state, path) => ({
     status: 200,
-    body: [...ORDERS, DRAFT_NO_BASIS].find((o) => path.endsWith(o.record_id)) ?? ORDER,
+    body: [...ORDERS, DRAFT_NO_BASIS, DRAFT_NO_DATES, DRAFT_LONG_OVERTIME].find((o) => path.endsWith(o.record_id)) ?? ORDER,
   }),
 }
 /** The list of the register that the server never answers: the screen shows the skeleton of the loading. */
@@ -127,11 +142,30 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
   return children
 }
 
+/** The three drafts of the working time (HR slice H6, row H6-6): the address names the kind of the draft,
+ *  so the form of that kind opens in the detail pane of the register. Invented data only (D-261). */
+const timeDraft = (kind: string): HarnessScreen => ({
+  name: `hr-order-${kind.replace('_', '-')}`,
+  initialPath: `/orders/new?kind=${kind}`,
+  routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+  render: () => page(<HrOrdersPage newOrder />),
+})
+
 export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-orders-new-menu',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
   },
   {
     name: 'hr-orders-empty',
@@ -194,6 +228,21 @@ export const hrOrdersScreens: HarnessScreen[] = [
       ),
   },
   {
+    name: 'hr-order-missing-dates',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-save']}>
+          <HrOrdersPage orderId="o-4" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-order-overtime-warning',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () => page(<HrOrdersPage orderId="o-5" />),
+  },
+  {
     name: 'hr-order-print-menu',
     routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () =>
@@ -233,4 +282,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
         </ClickTestIds>,
       ),
   },
+  timeDraft('weekend_work'),
+  timeDraft('overtime'),
+  timeDraft('business_trip'),
 ]
