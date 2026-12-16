@@ -4,13 +4,17 @@
  *  the server computed for the draft (counted days, the holidays not counted, the balance, warnings).
  *  The screen counts nothing itself: the number of days is the server's answer. */
 import type { ReactElement } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
+import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { formatDate } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { hrEmployeesApi } from './hrEmployees.api'
 import { LEAVE_TYPES, type LeavePreview } from './hrLeave.api'
 
 export interface LeaveValues {
@@ -80,6 +84,32 @@ export function LeaveFields({
         </Field>
       )}
     </>
+  )
+}
+
+/** The employee of a leave order, read from the card: the name and the personnel number, never the card id.
+ *  The employee comes from the application the order cites, so the order screen does not edit it. */
+export function LeaveOrderEmployee({ cardId }: { cardId: string }): ReactElement {
+  const keys = useTenantScopedQueryKeys()
+  const card = useQuery({
+    queryKey: keys.hr.employee(cardId),
+    queryFn: () => hrEmployeesApi.read(cardId),
+    retry: false,
+  })
+  const state = card.isLoading ? 'loading' : card.isError ? 'fetch-failure' : 'success'
+  const name = [card.data?.surname, card.data?.name, card.data?.patronymic].filter(Boolean).join(' ')
+  return (
+    <QueryStateBoundary state={state} columns={[{ widthPercent: 100 }]} onRetry={() => void card.refetch()}>
+      <p data-testid="hr-leave-order-employee">
+        {name}
+        {card.data?.personnel_number && (
+          <>
+            {name && ' · '}
+            <span className="mono">{card.data.personnel_number}</span>
+          </>
+        )}
+      </p>
+    </QueryStateBoundary>
   )
 }
 

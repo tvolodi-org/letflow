@@ -131,7 +131,11 @@ const orderScreen = (name: string, value: unknown): HarnessScreen => ({
   name,
   initialPath: '/admin/hr/orders/order-9',
   routePattern: '/admin/hr/orders/:id',
-  routes: [at('/orders', 'GET', { items: [value], truncated: false }), at('/orders/order-9', 'GET', value)],
+  routes: [
+    at('/orders', 'GET', { items: [value], truncated: false }),
+    at('/orders/order-9', 'GET', value),
+    at('/employees/card-1', 'GET', card('working')),
+  ],
   render: () => page(<HrOrdersPage orderId="order-9" />),
 })
 

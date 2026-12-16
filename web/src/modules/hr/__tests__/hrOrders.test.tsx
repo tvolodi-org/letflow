@@ -379,6 +379,28 @@ describe('the print of the orders', () => {
     await waitFor(() => expect(clientMock.postFile).toHaveBeenCalledWith(`${LIST}/o-1/print?format=pdf&lang=ru`, {}))
   })
 
+  it.each(['draft', 'approved'])('names the employee of a %s leave order by name and personnel number, not by card id', async (state) => {
+    const leave = { ...ORDER, kind: 'leave', state, employees: ['c-1'] }
+    fakeServer([leave], leave)
+    const serve = clientMock.get.getMockImplementation()
+    clientMock.get.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path === '/api/v1/modules/hr/employees/c-1'
+        ? { record_id: 'c-1', surname: 'Invented', name: 'Employee', personnel_number: '000001' }
+        : serve?.(path, ...rest),
+    )
+    renderPage('/admin/hr/orders/o-1')
+    const employee = await screen.findByTestId('hr-leave-order-employee')
+    expect(employee).toHaveTextContent('Invented Employee')
+    expect(employee).toHaveTextContent('000001')
+    expect(screen.queryByDisplayValue('c-1')).not.toBeInTheDocument()
+    expect(screen.queryByText('Employee card id')).not.toBeInTheDocument()
+    if (state !== 'draft') return
+    // the card id is still what the draft sends back
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalled())
+    expect(clientMock.patch.mock.calls[0][1]).toMatchObject({ employees: ['c-1'] })
+  })
+
   it.each([
     // A kind without a print form: the button is disabled with the reason, never an error (`leave`
     // has a form and is tested above). `other` is a kind the server does not know: the same answer.

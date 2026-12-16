@@ -32,7 +32,7 @@ import { dayIsoInZone } from '@/i18n/format'
 import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
 import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
-import { EMPTY_LEAVE, LeaveFields, LeavePreviewLines, leaveAttrs, readLeaveValues, type LeaveValues } from './HrLeaveForms'
+import { EMPTY_LEAVE, LeaveFields, LeaveOrderEmployee, LeavePreviewLines, leaveAttrs, readLeaveValues, type LeaveValues } from './HrLeaveForms'
 import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
@@ -491,7 +491,11 @@ export default function HrOrderPage({
 
             {!isCancellation && (
               <FormSection title={t('hr.orders.column.employees')}>
-                {lines.map((line, index) => (
+                {lines.map((line, index) =>
+                  isLeave && loaded ? (
+                    // before the loaded employees reach the lines the one line is empty: no card to read
+                    line.employee_id !== '' && <LeaveOrderEmployee key={line.employee_id} cardId={line.employee_id} />
+                  ) : (
                   <FormRow key={index}>
                     <Field label={t('hr.order.field.card')} width="m">
                       <input
@@ -530,7 +534,8 @@ export default function HrOrderPage({
                       </Button>
                     )}
                   </FormRow>
-                ))}
+                  ),
+                )}
                 {!oneEmployee && (
                   <div className="lf-btn-row">
                     <Button
