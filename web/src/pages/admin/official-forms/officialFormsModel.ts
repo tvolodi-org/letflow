@@ -13,7 +13,9 @@ export interface OfficialTemplateForm {
  *  them and the tenant can replace them with its own Word template. The month sheet (T-4415) is
  *  listed here too, but its grid is rendered by the platform (the print reads the KZ default
  *  layout, not a copy of the template), so the tenant's own copy of the sheet is not used by the
- *  print yet: the screen offers no template action for it and says why. */
+ *  print yet: the screen offers no template action for it and says why.
+ *  The register of the HR order series (T-4592, `hr_order_register`) is a shipped form too: the
+ *  print of the register takes the tenant's own active copy of it, so the screen lists it. */
 export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'da1', module: 'assets' },
   { id: 'da2', module: 'assets' },
@@ -37,6 +39,7 @@ export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
   { id: 'hr_order_hire', module: 'hr' },
   { id: 'hr_order_leave', module: 'hr' },
   { id: 'hr_order_overtime', module: 'hr' },
+  { id: 'hr_order_register', module: 'hr' },
   { id: 'hr_order_weekend_work', module: 'hr' },
   { id: 'hr_pers_sheet', module: 'hr' },
   { id: 'hr_tax_ded', module: 'hr' },

@@ -152,7 +152,7 @@
           "web/src/modules/hr/hrRoutes.tsx:64",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
-          "lib/letflow/modules/hr/router.ex:162",
+          "lib/letflow/modules/hr/router.ex:173",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "web/src/modules/hr/HrEmployeesPage.tsx:64",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
@@ -336,7 +336,7 @@
           "lib/letflow/modules/hr/orders.ex:100",
           "lib/letflow/modules/hr/orders.ex:138",
           "lib/letflow/modules/hr/orders.ex:163",
-          "lib/letflow/modules/hr/order_print.ex:95",
+          "lib/letflow/modules/hr/order_print.ex:114",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
           "web/src/modules/hr/hrRoutes.tsx::orders/:id -> HrOrderRoute",
@@ -430,7 +430,7 @@
     "id": "BP-HR-23",
     "area": "hr",
     "title": "Read the order register",
-    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, \"Printed registers\"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -449,26 +449,33 @@
         ],
         "functions": [
           "register list",
-          "history read"
+          "history read",
+          "the printed register of the series (T-4592, built: the KZ default template, one line per order -- the number, the date, the kind, the employees and the state; no IIN, no document number)"
         ],
         "route": [
           "GET /api/v1/modules/hr/orders",
           "GET /api/v1/modules/hr/orders/:id",
-          "GET /orders/:id/history (planned)"
+          "GET /orders/:id/history (planned)",
+          "GET /api/v1/modules/hr/orders/print-register"
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/signers",
-          "lib/letflow/modules/hr/orders.ex:352",
-          "lib/letflow/modules/hr/orders.ex:343",
+          "lib/letflow/modules/hr/orders.ex:366",
+          "lib/letflow/modules/hr/orders.ex:350",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
-          "web/src/modules/hr/HrOrdersPage.tsx:56",
+          "web/src/modules/hr/HrOrdersPage.tsx:57",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
-          "lib/letflow/modules/hr/orders.ex:354",
-          "lib/letflow/modules/hr/orders.ex:345"
+          "lib/letflow/modules/hr/orders.ex:368",
+          "lib/letflow/modules/hr/orders.ex:352",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-register",
+          "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
+          "web/src/modules/hr/HrOrdersPage.tsx:163",
+          "lib/letflow/modules/hr/order_print.ex:148",
+          "priv/print_forms/hr_order_register.json:9"
         ],
-        "result": "built: the list; no IIN",
+        "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number)",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -975,8 +982,8 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/order_print.ex:85",
-          "lib/letflow/modules/hr/order_print.ex:220",
+          "lib/letflow/modules/hr/order_print.ex:104",
+          "lib/letflow/modules/hr/order_print.ex:416",
           "lib/letflow/modules/hr/card_print.ex:94",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/history",
@@ -1183,15 +1190,15 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders",
-          "lib/letflow/modules/hr/orders.ex:386",
+          "lib/letflow/modules/hr/orders.ex:400",
           "lib/letflow/modules/hr/settings.ex:27",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:594",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:288",
           "web/src/modules/hr/hrEmployees.api.ts:219",
           "web/src/modules/hr/HrOrderPage.tsx:130",
-          "web/src/modules/hr/HrOrdersPage.tsx:65",
+          "web/src/modules/hr/HrOrdersPage.tsx:66",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
-          "lib/letflow/modules/hr/orders.ex:388"
+          "lib/letflow/modules/hr/orders.ex:402"
         ],
         "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line",
         "inputs": [],

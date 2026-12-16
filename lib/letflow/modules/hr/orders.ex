@@ -316,18 +316,25 @@ defmodule Letflow.Modules.Hr.Orders do
   @spec short_names(String.t(), term()) :: String.t()
   def short_names(prefix, ids) when is_list(ids) do
     ids
-    |> Enum.map(fn id ->
-      case ReadApi.lookup(prefix, id, [@card]) do
-        {:ok, c} -> short_name(c)
-        _ -> ""
-      end
-    end)
+    |> Enum.map(&short_name(prefix, &1))
     |> Enum.join(", ")
   end
 
   def short_names(_prefix, _ids), do: ""
 
-  defp short_name(c) do
+  @doc """
+  The short name ("Surname I.O.") of one employee card, or an empty text when the card is not
+  there.
+  """
+  @spec short_name(String.t(), term()) :: String.t()
+  def short_name(prefix, card_id) when is_binary(prefix) do
+    case ReadApi.lookup(prefix, card_id, [@card]) do
+      {:ok, card} -> card_short_name(card)
+      _ -> ""
+    end
+  end
+
+  defp card_short_name(c) do
     initials =
       [c["name"], c["patronymic"]]
       |> Enum.filter(&(is_binary(&1) and &1 != ""))
@@ -345,6 +352,13 @@ defmodule Letflow.Modules.Hr.Orders do
   @doc "The live order `id`, or `{:error, :not_found}` for any id that is not one of this tenant."
   @spec get(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
   def get(prefix, id), do: ReadApi.lookup(prefix, id, [@type_name])
+
+  @doc """
+  The number of orders the list of the register reads at most. The screen shows the same number
+  when its list is cut, and the printed register names it in its note.
+  """
+  @spec list_cap() :: pos_integer()
+  def list_cap, do: @list_cap
 
   @doc """
   The orders of the tenant, filtered by `series` (`ls|k|p`), `state` and `year` (of `order_date`),
@@ -669,4 +683,15 @@ defmodule Letflow.Modules.Hr.Orders do
   end
 
   defp owner, do: ManagedTypes.owner_for!(Hr)
+
+  @doc """
+  The short names of many employee cards in one read, by card id (the printed register of the
+  orders, `Letflow.Modules.Hr.OrderPrint`, T-4592). A card that is not there has no entry.
+  """
+  @spec short_names_by_id(String.t(), [term()]) :: %{optional(String.t()) => String.t()}
+  def short_names_by_id(prefix, ids) when is_binary(prefix) and is_list(ids) do
+    prefix
+    |> ReadApi.lookup_many(ids, @card)
+    |> Map.new(fn card -> {card["record_id"], card_short_name(card)} end)
+  end
 end
