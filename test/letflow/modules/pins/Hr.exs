@@ -1,4 +1,4 @@
 %{
   module: "Hr",
-  hash: "cfbf0a33544db6f9147474781359c00b3ab194b0e75a94033f1300b00623fe6e"
+  hash: "87da26557cdc9eba99bcfe6dd15e5b3384bfa2263078bdc4d972319ad7bf5712"
 }

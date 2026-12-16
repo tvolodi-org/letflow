@@ -37,12 +37,12 @@ defmodule Letflow.Documents.FormPrintWideTest do
 
   describe "E1 layouts" do
     # The Ministry forms carry the official kk wording of their annex. The HR forms are our own
-    # templates (T-4428, T-4437, T-4438, T-4459, T-4591, A-25: the officer approves our wording
-    # later), so their kk text is a machine draft and the kk output carries the draft notice of
-    # the catalog.
+    # templates (T-4428, T-4437, T-4438, T-4459, T-4591, T-4415, A-25: the officer approves our
+    # wording later), so their kk text is a machine draft and the kk output carries the draft
+    # notice of the catalog.
     @our_forms ~w(hr_app_hire hr_app_leave hr_contract hr_order_bonus hr_order_business_trip
                    hr_order_cancel hr_order_hire hr_order_leave hr_order_overtime
-                   hr_order_weekend_work hr_pers_sheet hr_tax_ded)
+                   hr_order_weekend_work hr_pers_sheet hr_tax_ded hr_timesheet)
 
     test "every shipped layout validates, every kk entry is official or our own draft" do
       cat = FormPrint.catalog()
@@ -64,6 +64,7 @@ defmodule Letflow.Documents.FormPrintWideTest do
                "hr_order_weekend_work",
                "hr_pers_sheet",
                "hr_tax_ded",
+               "hr_timesheet",
                "inv10",
                "inv18",
                "inv8",
