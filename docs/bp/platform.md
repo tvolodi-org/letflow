@@ -2133,7 +2133,7 @@ OWNER: tenants need their own business logic for the same step. PM decision 10 D
 
 ## BP-PLATFORM-55 -- HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)
 
-Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are H5-3 and are NOT built yet: today the balance is derived from the approved orders). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order is to write a 'returned' movement (H5-3, not built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).
+Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are built (H5-3, T-4458, see BP-HR-52): the balance is the accrual plus the stored movements). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement (H5-3, built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).
 
 **Actors and their permissions.**
 
@@ -2145,7 +2145,7 @@ Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-
    Result: a leave process is open, or a readable refusal
 2. **Chief HR Officer**: screen `leave application form (planned, H5-6)`, call `planned HR module route (H5-2)`, function `Letflow.Documents.create_draft`, `planned: the leave-day count of a span by the holidays setting (H5-1)`, `Letflow.CountryPack.WorkingCalendar.rows/2 and covers?/2 (the public holidays of the country)`
    Result: the application approved with its counted days, printed filled or empty, or marked not needed with a reason
-3. **Chief HR Officer**: screen `leave order form (planned, H5-6)`, call `planned HR module route (H5-2, H5-3)`, function `Letflow.Documents.issue (K-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: the 'taken' movement of the balance and the stored count (H5-3)`
+3. **Chief HR Officer**: screen `leave order form (planned, H5-6)`, call `planned HR module route (H5-2, H5-3)`, function `Letflow.Documents.issue (K-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `the 'taken' movement of the balance and the stored count (H5-3, built)`
    Result: the order approved and numbered; the balance reduced by the counted days (annual leave only)
 4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H5-4)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
@@ -2172,7 +2172,7 @@ Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-
 
 ## BP-PLATFORM-56 -- HR: correct an employee's vacation balance with a reason, including the opening balance (design H5)
 
-DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. Nothing is built.
+DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. The API of H5-3 is built, see BP-HR-52 (docs/bp/hr/h5-vacation.md): the register of the movements, the plain read of the stored balance and the correction route. NOT built: the computed monthly accrual (T-4593) and the screens (H5-6).
 
 **Actors and their permissions.**
 
@@ -2180,7 +2180,7 @@ DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Offi
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `employee card: balance movements list and correction form (planned, H5-6)`, call `planned HR module route (H5-3; path set by H1)`, function `planned: the balance register and the correction with refusal R7 (H5-3)`
+1. **Chief HR Officer**: screen `employee card: balance movements list and correction form (planned, H5-6)`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the balance register and the correction with refusal R7 (H5-3, built)`
    Result: a correction movement stored, the balance changed by its days, a change-log line
 
 **Refusals.**

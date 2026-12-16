@@ -12,8 +12,9 @@ defmodule Letflow.Modules.Hr.Leave do
   at approval only; a draft shows it as a warning with the year), `:application_not_done` (R6).
 
   Warnings, never refusals: `balance_exceeded` (D5, annual leave) and `colleague_on_leave` (A-18).
-  The balance here is the accrual from the assignment start minus the counted days of the approved,
-  not cancelled annual-leave orders; the movement register, returns and corrections are H5-3.
+  The balance here is the accrual from the assignment start plus the stored movements of the
+  register (T-4458: the taken, returned and correction rows); the accrual per working month and the
+  recalculation read are T-4593.
   The count of a draft is computed on read and never stored. The tenant is the `prefix` only (INV-1).
   """
 
@@ -26,6 +27,7 @@ defmodule Letflow.Modules.Hr.Leave do
   alias Letflow.Entities.Records
   alias Letflow.Identity
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
@@ -148,7 +150,8 @@ defmodule Letflow.Modules.Hr.Leave do
          :ok <- check_leave(prefix, emp, body, order["record_id"]),
          {:ok, count} <- count(prefix, body),
          {:ok, _} <-
-           Orders.set_state(prefix, order, %{"body" => Map.merge(body, stored(count))}, actor) do
+           Orders.set_state(prefix, order, %{"body" => Map.merge(body, stored(count))}, actor),
+         :ok <- LeaveMovements.record_taken(prefix, order, %{days: count.days, actor_id: actor}) do
       :ok
     end
   end
@@ -334,7 +337,10 @@ defmodule Letflow.Modules.Hr.Leave do
   defp balance_warning(_leave, _count, _balance), do: []
 
   # Earned: days per year / 12 for each full month from the assignment start to `as_of`, two
-  # decimals (D4). `nil` without an assignment (nothing to accrue from).
+  # decimals (D4). The stored part of the balance is the sum of the movements of the register
+  # (T-4458: the taken, returned and correction rows of `Letflow.Modules.Hr.LeaveMovements`); the
+  # earned days are the computed side (the recalculation read is T-4593). `nil` without an
+  # assignment (nothing to accrue from).
   defp balance(prefix, emp, as_of) do
     with %Date{} = start <- assignment_start(prefix, emp),
          {:ok, date} <- date(%{"d" => as_of}, "d") do
@@ -343,27 +349,11 @@ defmodule Letflow.Modules.Hr.Leave do
       months =
         if date.day < start.day and date != Date.end_of_month(date), do: full - 1, else: full
 
-      taken =
-        from(r in Latest,
-          where:
-            r.entity_type == "hr_order" and not r.deleted and
-              fragment("?->>'kind' = 'leave'", r.field_values) and
-              fragment("?->>'state' in ('approved', 'printed', 'closed')", r.field_values) and
-              fragment("?->'body'->>'leave_type' = 'annual_leave'", r.field_values) and
-              fragment("?->'employees' @> ?::jsonb", r.field_values, ^[emp]),
-          select:
-            fragment(
-              "coalesce(sum((?->'body'->>'counted_days')::int), 0)::int",
-              r.field_values
-            )
-        )
-        |> Repo.one(prefix: prefix)
-
       days_per_year(prefix)
       |> Decimal.mult(max(months, 0))
       |> Decimal.div(12)
       |> Decimal.round(2)
-      |> Decimal.sub(taken)
+      |> Decimal.add(LeaveMovements.stored_balance(prefix, emp))
     else
       _ -> nil
     end

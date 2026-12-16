@@ -409,6 +409,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4441 (H3 B10): the two reads of the registers of the hiring, both declared tenant-wide.
                  {"GET", "/registers/contracts", :tenant_wide},
                  {"GET", "/registers/assignments", :tenant_wide},
+                 # T-4458 (H5-3): the leave balance register of a card and its correction
+                 {"GET", "/employees/:id/leave-balance", :tenant_wide},
+                 {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

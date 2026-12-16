@@ -4457,7 +4457,7 @@
     "id": "BP-PLATFORM-55",
     "area": "platform",
     "title": "HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)",
-    "description": "Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are H5-3 and are NOT built yet: today the balance is derived from the approved orders). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order is to write a 'returned' movement (H5-3, not built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).",
+    "description": "Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are built (H5-3, T-4458, see BP-HR-52): the balance is the accrual plus the stored movements). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement (H5-3, built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4483,7 +4483,7 @@
           "planned HR module route (H5-2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163"
         ],
         "result": "a leave process is open, or a readable refusal"
       },
@@ -4515,7 +4515,7 @@
         "functions": [
           "Letflow.Documents.issue (K-series number at approval)",
           "Letflow.Approval.Stage one-action fact (two log facts)",
-          "planned: the 'taken' movement of the balance and the stored count (H5-3)"
+          "the 'taken' movement of the balance and the stored count (H5-3, built)"
         ],
         "route": [
           "planned HR module route (H5-2, H5-3)"
@@ -4570,7 +4570,7 @@
     "id": "BP-PLATFORM-56",
     "area": "platform",
     "title": "HR: correct an employee's vacation balance with a reason, including the opening balance (design H5)",
-    "description": "DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. Nothing is built.",
+    "description": "DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. The API of H5-3 is built, see BP-HR-52 (docs/bp/hr/h5-vacation.md): the register of the movements, the plain read of the stored balance and the correction route. NOT built: the computed monthly accrual (T-4593) and the screens (H5-6).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4588,14 +4588,16 @@
           "employee card: balance movements list and correction form (planned, H5-6)"
         ],
         "functions": [
-          "planned: the balance register and the correction with refusal R7 (H5-3)"
+          "the balance register and the correction with refusal R7 (H5-3, built)"
         ],
         "route": [
-          "planned HR module route (H5-3; path set by H1)"
+          "GET /api/v1/modules/hr/employees/:id/leave-balance",
+          "POST /api/v1/modules/hr/employees/:id/leave-balance/corrections"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/identity/tenant_settings.ex:39"
+          "lib/letflow/api/authorization.ex:163",
+          "lib/letflow/identity/tenant_settings.ex:40",
+          "lib/letflow/modules/hr/leave_movements.ex:74"
         ],
         "result": "a correction movement stored, the balance changed by its days, a change-log line"
       }
@@ -4647,7 +4649,7 @@
         "code_refs": [
           "lib/letflow/routers/tenant_settings.ex:11",
           "lib/letflow/routers/tenant_settings.ex:88",
-          "lib/letflow/identity/tenant_settings.ex:39",
+          "lib/letflow/identity/tenant_settings.ex:40",
           "lib/letflow/identity/tenant.ex:413",
           "lib/letflow/country_pack.ex:58"
         ],
@@ -5038,7 +5040,7 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:47",
           "lib/letflow/modules/hr/order_kinds.ex:31"
@@ -5059,7 +5061,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576",
           "lib/letflow/country_pack/working_calendar.ex:85"
         ],
@@ -5132,7 +5134,7 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:56",
           "lib/letflow/modules/hr/order_kinds.ex:32"
@@ -5153,7 +5155,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
@@ -5224,7 +5226,7 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:64",
           "lib/letflow/modules/hr/order_kinds.ex:33"
@@ -5245,7 +5247,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
@@ -5315,7 +5317,7 @@
           "planned HR module route (H4-1; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163"
         ],
         "result": "a dismissal process is open, or a readable refusal"
       },
@@ -5350,7 +5352,7 @@
           "planned HR module route (H4-2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
           "lib/letflow/number_sequences.ex:329"
@@ -5423,7 +5425,7 @@
           "planned HR module route (H4-1; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163"
         ],
         "result": "a dismissal process is open, or a readable refusal"
       },
@@ -5461,7 +5463,7 @@
           "planned HR module route (H4-2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
           "lib/letflow/number_sequences.ex:329"
