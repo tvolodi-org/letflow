@@ -93,6 +93,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/hr/hiring.ex" => 5,
     # T-4587: the cancel of a hiring deletes its draft application, contract and order
     "lib/letflow/modules/hr/hiring_process.ex" => 1,
+    # T-4451 (H4-1): the dismissal documents and the notice register row (create, update, delete).
+    "lib/letflow/modules/hr/dismissal_documents.ex" => 3,
     # T-4457 (H5-2): the leave application writers (create, update, delete of a draft)
     "lib/letflow/modules/hr/leave.ex" => 3,
     # T-4458 (H5-3): the leave balance register writer (one movement: taken, returned or a correction)

@@ -36,6 +36,8 @@ defmodule Letflow.Modules.Hr.InstallTest do
     "hr_contract",
     "hr_contract_register",
     "hr_assignment",
+    "hr_dismissal_document",
+    "hr_notice_register",
     "hr_leave_application",
     "hr_leave_movement"
   ]
@@ -86,7 +88,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
     assert restricted(ctx.schema) == []
   end
 
-  test "I-2: install activates the fourteen types, manages them and writes one restriction row each",
+  test "I-2: install activates the sixteen types, manages them and writes one restriction row each",
        ctx do
     assert install(ctx.tenant_id, "org").status == 201
     conn = install(ctx.tenant_id, "hr")
@@ -125,7 +127,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
     end
   end
 
-  test "I-4: install binds the three HR series and the contract series to their register types",
+  test "I-4: install binds the three HR series, the contract and the notice series to their register types",
        ctx do
     assert install(ctx.tenant_id, "org").status == 201
     assert install(ctx.tenant_id, "hr").status == 201
@@ -136,6 +138,7 @@ defmodule Letflow.Modules.Hr.InstallTest do
 
     assert rows == [
              {"hr.contract", "hr_contract_register", "HR", 2, "none", nil},
+             {"hr.notice", "hr_notice_register", "HR", 2, "year", nil},
              {"hr.order.k", "hr_order_reg_k", "HR", 2, "year", "К"},
              {"hr.order.ls", "hr_order_reg_ls", "HR", 2, "none", "Л/С"},
              {"hr.order.p", "hr_order_reg_p", "HR", 2, "year", "П"}
