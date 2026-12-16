@@ -110,6 +110,7 @@ function sheetOf(options: SheetOptions, asked?: { year: number; month: number })
     country: 'KZ',
     norm: { working_days: 20, hours: '160' },
     rows,
+    hour_kinds: ['holiday_work', 'overtime', 'shortened_day', 'worked_day'],
     legend: [
       { kind: 'worked_day', code: 'hours', legend: null },
       { kind: 'day_off', code: 'В', legend: 'Выходной день' },
@@ -140,6 +141,8 @@ const historyRoute: FixtureRoute = {
       items: [
         { event: 'close', actor_id: 'officer-1', actor_display_name: 'Invented Officer', at: '2026-12-02T10:00:00Z' },
         { event: 'reopen', actor_id: 'officer-1', actor_display_name: 'Invented Officer', at: '2026-12-03T10:00:00Z', reason: 'A wrong day' },
+        { event: 'correction', actor_id: 'officer-1', actor_display_name: 'Invented Officer', at: '2026-12-04T10:00:00Z', reason: 'Doctor\'s note', card_id: CARD_A, date: '2026-11-03', old: { kind: 'worked_day', hours: '6' }, new: { kind: 'sick_leave' } },
+        { event: 'correction_removed', actor_id: 'officer-1', actor_display_name: 'Invented Officer', at: '2026-12-05T10:00:00Z', card_id: CARD_A, date: '2026-11-04', old: { kind: 'sick_leave' } },
       ],
     },
   }),

@@ -4904,12 +4904,12 @@
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:85",
           "lib/letflow/country_pack/working_calendar.ex:107",
-          "web/src/modules/hr/TimesheetPage.tsx:164",
-          "web/src/modules/hr/TimesheetPage.tsx:334",
-          "web/src/modules/hr/TimesheetPage.tsx:385",
+          "web/src/modules/hr/TimesheetPage.tsx:170",
+          "web/src/modules/hr/TimesheetPage.tsx:378",
+          "web/src/modules/hr/TimesheetPage.tsx:421",
           "web/src/modules/hr/hrRoutes.tsx:143",
           "web/src/modules/hr/hrRoutes.tsx:146",
-          "web/src/api/timesheets.ts:79",
+          "web/src/api/timesheets.ts:81",
           "web/src/hooks/useTimesheet.ts:20",
           "lib/letflow/modules/hr/timesheets.ex:67"
         ],
@@ -4930,7 +4930,7 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:163",
-          "web/src/modules/hr/TimesheetPage.tsx:424",
+          "web/src/modules/hr/TimesheetPage.tsx:462",
           "web/src/hooks/useTimesheet.ts:41"
         ],
         "result": "a correction row and its change-log line"
@@ -4951,8 +4951,8 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:81",
-          "web/src/modules/hr/TimesheetPage.tsx:308",
-          "web/src/modules/hr/TimesheetPage.tsx:312"
+          "web/src/modules/hr/TimesheetPage.tsx:352",
+          "web/src/modules/hr/TimesheetPage.tsx:356"
         ],
         "result": "the month closed and frozen, or reopened with a reason in its history"
       },
@@ -4969,7 +4969,7 @@
           "planned GET /api/v1/modules/hr/timesheets/:year/:month/print"
         ],
         "code_refs": [
-          "web/src/modules/hr/TimesheetPage.tsx:293",
+          "web/src/modules/hr/TimesheetPage.tsx:337",
           "lib/letflow/documents/official_form_templates.ex:209",
           "lib/letflow/documents/official_form_templates.ex:77"
         ],

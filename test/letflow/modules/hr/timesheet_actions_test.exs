@@ -154,6 +154,12 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     c
   end
 
+  test "TA-11 the sheet names the kinds a correction may give hours to", %{a: a} do
+    kinds = sheet!(a)["hour_kinds"]
+    assert "worked_day" in kinds and "overtime" in kinds and "holiday_work" in kinds
+    refute "sick_leave" in kinds
+  end
+
   defp sheet!(t, month \\ 2) do
     {:ok, s} = Timesheets.sheet(t.schema_name, 2026, month, %{actor_id: Ecto.UUID.generate()})
     s

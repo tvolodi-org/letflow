@@ -30,13 +30,13 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { Tabs } from '@/components/ui/Tabs'
 import { useUiLocale, type UiLocale } from '@/i18n/uiLocaleStore'
-import { formatDateTime } from '@/i18n/format'
+import { formatDate, formatDateTime } from '@/i18n/format'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useTimesheetActions, useTimesheetHistory, useTimesheetSheet } from '@/hooks/useTimesheet'
 import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
 import { parseFilename } from '@/lib/parseFilename'
-import { timesheetsApi, type TimesheetCell, type TimesheetRow } from '@/api/timesheets'
+import { timesheetsApi, type TimesheetCell, type TimesheetHistoryLine, type TimesheetRow } from '@/api/timesheets'
 import { HrIntlProvider, MONTH_NAMES, TIME_KIND_LABELS, WEEKDAY_LETTERS } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
 import type { PrintFormat, PrintLang } from './hrPrint'
@@ -119,15 +119,21 @@ function TimesheetInner() {
 
   const data = sheet.data
   const closed = data?.state === 'closed'
+  const takesHours = (data?.hour_kinds ?? []).includes(kind)
+  const resetCorrect = correct.reset
+  const resetUncorrect = uncorrect.reset
 
   const openCell = useCallback((row: TimesheetRow, cell: TimesheetCell) => {
+    // A refusal belongs to the cell it was given for.
+    resetCorrect()
+    resetUncorrect()
     setOpen({ row, cell })
     setKind(cell.kind ?? '')
     setHours(cell.hours ?? '')
     setReason('')
     setKindError(null)
     setReasonError(null)
-  }, [])
+  }, [resetCorrect, resetUncorrect])
 
   const dayCount = new Date(year, month, 0).getDate()
   const monthOptions = useMemo(
@@ -178,6 +184,10 @@ function TimesheetInner() {
         render: (row: TimesheetRow) => {
           const cell = row.cells[day - 1]
           if (!cell) return null
+          // The n-th computed working day of the employee, for the browser scenario: which date that is
+          // depends on the month, and which row on the other employees of the company.
+          const isWorkday = (c: TimesheetCell) => c.kind === 'worked_day' && c.source === 'calendar'
+          const workday = isWorkday(cell) ? row.cells.slice(0, day).filter(isWorkday).length : null
           return (
             <Button
               variant="ghost"
@@ -190,7 +200,11 @@ function TimesheetInner() {
               {/* The glyph is decorative: the word names the conflict for a screen reader and for
                   a person who cannot see the glyph (design system rule 5). */}
               {cell.conflict && <span className="sr-only">{t('hr.timesheet.cell.conflict')}</span>}
-              {cellLabel(cell)}
+              {workday === null ? (
+                cellLabel(cell)
+              ) : (
+                <span data-testid={`hr-timesheet-workday-${row.card_id}-${workday}`}>{cellLabel(cell)}</span>
+              )}
             </Button>
           )
         },
@@ -241,12 +255,13 @@ function TimesheetInner() {
 
     setKindError(null)
     setReasonError(null)
+    uncorrect.reset()
     correct.mutate(
       {
         card_id: open.row.card_id,
         date: open.cell.date,
         kind,
-        hours: hours === '' ? null : hours,
+        hours: !takesHours || hours === '' ? null : hours,
         reason: reason.trim(),
       },
       { onSuccess: () => { setOpen(null); toast.success(t('hr.timesheet.cell.saved')) } },
@@ -255,6 +270,7 @@ function TimesheetInner() {
 
   function removeCorrection(): void {
     if (!open?.cell.correction_id) return
+    correct.reset()
     uncorrect.mutate(open.cell.correction_id, {
       onSuccess: () => { setOpen(null); toast.success(t('hr.timesheet.cell.uncorrected')) },
     })
@@ -280,6 +296,34 @@ function TimesheetInner() {
 
   const warnings = data?.warnings
   const conflicts = warnings?.conflicts.length ?? 0
+  /** What refuses the close of the month: shown over the sheet and again in the confirmation. */
+  const warningBanners = (
+    <>
+      {conflicts > 0 && <Banner tone="warning">{t('hr.timesheet.warnings.conflicts', { count: conflicts })}</Banner>}
+      {(warnings?.kinds_without_code.length ?? 0) > 0 && (
+        <Banner tone="warning">
+          {t('hr.timesheet.warnings.codes', { kinds: (warnings?.kinds_without_code ?? []).map(kindName).join(', ') })}
+        </Banner>
+      )}
+      {warnings?.calendar_missing && (
+        <Banner tone="warning">{t('hr.timesheet.warnings.calendar', { country: data?.country ?? '' })}</Banner>
+      )}
+    </>
+  )
+
+  /** The value of one side of a correction; no value means the cell as the system computes it. */
+  function historyValue(value: TimesheetHistoryLine['new']): string {
+    if (!value?.kind) return t('hr.timesheet.history.computed')
+    const hoursText = value.hours ? `, ${t('hr.timesheet.history.hours', { hours: value.hours })}` : ''
+    return `${kindName(value.kind)}${hoursText}`
+  }
+
+  function historyChange(line: TimesheetHistoryLine): string {
+    if (line.event !== 'correction' && line.event !== 'correction_removed') return ''
+    const name = data?.rows.find((r) => r.card_id === line.card_id)?.full_name ?? '—'
+    const day = line.date ? formatDate(line.date, undefined, locale) : '—'
+    return ` ${name}, ${day}: ${historyValue(line.old)} → ${historyValue(line.new)}.`
+  }
 
   return (
     <>
@@ -355,15 +399,7 @@ function TimesheetInner() {
         )}
 
         {closed && <Banner tone="info">{t('hr.timesheet.closed')}</Banner>}
-        {conflicts > 0 && <Banner tone="warning">{t('hr.timesheet.warnings.conflicts', { count: conflicts })}</Banner>}
-        {(warnings?.kinds_without_code.length ?? 0) > 0 && (
-          <Banner tone="warning">
-            {t('hr.timesheet.warnings.codes', { kinds: (warnings?.kinds_without_code ?? []).map(kindName).join(', ') })}
-          </Banner>
-        )}
-        {warnings?.calendar_missing && (
-          <Banner tone="warning">{t('hr.timesheet.warnings.calendar', { country: data?.country ?? '' })}</Banner>
-        )}
+        {warningBanners}
 
         {!sheet.isError && data && (
           <>
@@ -407,7 +443,9 @@ function TimesheetInner() {
                 )}
                 {history.data?.items.map((line, i) => (
                   <p key={`${line.at}-${i}`} className="lf-hint" data-testid="hr-timesheet-history-line">
-                    {t(HISTORY_EVENT[line.event] ?? 'hr.timesheet.history.close')} —{' '}
+                    {t(HISTORY_EVENT[line.event] ?? 'hr.timesheet.history.close')}
+                    {historyChange(line)}
+                    {' — '}
                     {t('hr.timesheet.history.line', {
                       at: formatDateTime(line.at, undefined, locale),
                       actor: line.actor_display_name ?? '—',
@@ -429,7 +467,13 @@ function TimesheetInner() {
         onConfirm={saveCorrection}
         onCancel={() => setOpen(null)}
         isLoading={correct.isPending}
-        error={correct.isError ? t(refusalId(correct.error)) : null}
+        error={
+          correct.isError
+            ? t(refusalId(correct.error))
+            : uncorrect.isError
+              ? t(refusalId(uncorrect.error))
+              : null
+        }
         testId="hr-timesheet-cell-dialog"
       >
         <div className="lf-form">
@@ -443,18 +487,22 @@ function TimesheetInner() {
             onChange={(v) => {
               setKind(v)
               setKindError(null)
+              // The hours of the old kind are not the hours of a kind that takes none.
+              if (!(data?.hour_kinds ?? []).includes(v)) setHours('')
             }}
             width="m"
           />
-          <Field label={t('hr.timesheet.cell.hours')} hint={t('hr.timesheet.cell.hint.hours')} width="s">
-            <input
-              id="hr-timesheet-hours"
-              name="hours"
-              value={hours}
-              inputMode="decimal"
-              onChange={(e) => setHours(e.target.value)}
-            />
-          </Field>
+          {takesHours && (
+            <Field label={t('hr.timesheet.cell.hours')} hint={t('hr.timesheet.cell.hint.hours')} width="s">
+              <input
+                id="hr-timesheet-hours"
+                name="hours"
+                value={hours}
+                inputMode="decimal"
+                onChange={(e) => setHours(e.target.value)}
+              />
+            </Field>
+          )}
           <Field
             label={t('hr.timesheet.reason')}
             hint={t('hr.timesheet.hint.reason')}
@@ -495,15 +543,16 @@ function TimesheetInner() {
             onSuccess: () => { setClosing(false); toast.success(t('hr.timesheet.close.done')) },
           })
         }
-        onCancel={() => setClosing(false)}
+        onCancel={() => {
+          close.reset()
+          setClosing(false)
+        }}
         isLoading={close.isPending}
         error={close.isError ? t(refusalId(close.error)) : null}
         testId="hr-timesheet-close-dialog"
       >
         <p>{t('hr.timesheet.close.confirm')}</p>
-        {conflicts > 0 && (
-          <Banner tone="warning">{t('hr.timesheet.warnings.conflicts', { count: conflicts })}</Banner>
-        )}
+        {warningBanners}
       </Dialog>
 
       <Dialog
@@ -525,7 +574,11 @@ function TimesheetInner() {
             },
           })
         }}
-        onCancel={() => setReopening(false)}
+        onCancel={() => {
+          reopen.reset()
+          setReopenError(null)
+          setReopening(false)
+        }}
         isLoading={reopen.isPending}
         error={reopen.isError ? t(refusalId(reopen.error)) : null}
         testId="hr-timesheet-reopen-dialog"

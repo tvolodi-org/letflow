@@ -7,7 +7,7 @@
  *
  *  Invented people only (D-261).
  */
-import { formatDateTime } from '@/i18n/format'
+import { formatDate, formatDateTime } from '@/i18n/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -73,6 +73,7 @@ function sheetFor(year: number, month: number) {
       },
     ],
     legend: [{ kind: 'worked_day', code: 'hours', legend: null }],
+    hour_kinds: ['worked_day', 'shortened_day', 'overtime', 'holiday_work'],
     warnings: {
       conflicts: [] as { card_id: string; date: string }[],
       kinds_without_code: [] as string[],
@@ -278,10 +279,88 @@ describe('H6-4 the month timesheet of the officer', () => {
       card_id: CARD,
       date: THIRD_DAY,
       kind: 'sick_leave',
-      hours: '8',
+      hours: null,
       reason: 'Doctors note',
     })
     expect(await screen.findByText('The correction is saved.')).toBeInTheDocument()
+  })
+
+  it('takes hours only for a kind that takes them', async () => {
+    fakeServer()
+    renderPage()
+    await openThirdCell()
+
+    fireEvent.change(screen.getByLabelText('Kind of time'), { target: { value: 'sick_leave' } })
+    expect(screen.queryByLabelText('Hours')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Kind of time'), { target: { value: 'worked_day' } })
+    fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '6' } })
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Left early' } })
+    fireEvent.click(screen.getByTestId('hr-timesheet-cell-dialog-confirm'))
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    expect(clientMock.post.mock.calls[0][1]).toMatchObject({ kind: 'worked_day', hours: '6' })
+  })
+
+  it('forgets the refusal of one cell when another cell is opened', async () => {
+    fakeServer({
+      onPost: () => {
+        throw problem(422, 'day_outside_employment')
+      },
+    })
+    renderPage()
+    await openThirdCell()
+
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'A reason' } })
+    fireEvent.click(screen.getByTestId('hr-timesheet-cell-dialog-confirm'))
+    expect(await screen.findByText('This day is outside the employment of the employee.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-cell-0-4'))
+    await waitFor(() =>
+      expect(screen.queryByText('This day is outside the employment of the employee.')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('lists every warning that refuses the close in the confirmation', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+      if (!m) return {}
+      const sheet = sheetFor(Number(m[1]), Number(m[2]))
+      sheet.warnings.kinds_without_code.push('sick_leave')
+      sheet.warnings.calendar_missing = true
+      return sheet
+    })
+    renderPage()
+    await screen.findByText('Invented Person One')
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-close'))
+    const dialog = await screen.findByTestId('hr-timesheet-close-dialog')
+    expect(dialog).toHaveTextContent('These kinds have no code in the codes table: Sick leave.')
+    expect(dialog).toHaveTextContent('The working calendar of KZ does not cover this year.')
+  })
+
+  it('shows who, which day and old and new value of a correction in the history', async () => {
+    clientMock.get.mockImplementation(async (path: string) => {
+      const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+      if (!m) return {}
+      if (path.endsWith('/history')) {
+        const sick = { kind: 'sick_leave' }
+        return {
+          items: [
+            { event: 'correction', actor_id: 'x', at: '2026-12-02T10:00:00Z', card_id: CARD, date: '2026-11-03', reason: 'r1', old: { kind: 'worked_day', hours: '6' }, new: sick },
+            { event: 'correction_removed', actor_id: 'x', at: '2026-12-03T10:00:00Z', card_id: CARD, date: '2026-11-04', old: sick },
+          ],
+        }
+      }
+      return sheetFor(Number(m[1]), Number(m[2]))
+    })
+    renderPage()
+    await screen.findByText('Invented Person One')
+
+    fireEvent.click(screen.getByText('History'))
+    const [corrected, removed] = await screen.findAllByTestId('hr-timesheet-history-line')
+    const day = (iso: string) => formatDate(iso, undefined, 'en')
+    expect(corrected).toHaveTextContent(`Invented Person One, ${day('2026-11-03')}: Worked day, 6 h → Sick leave`)
+    expect(removed).toHaveTextContent(`Invented Person One, ${day('2026-11-04')}: Sick leave → computed value`)
   })
 
   it('names the missing reason under the field and sends nothing', async () => {
@@ -295,6 +374,23 @@ describe('H6-4 the month timesheet of the officer', () => {
 
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'A reason' } })
     expect(screen.queryByText('Write a reason.')).not.toBeInTheDocument()
+  })
+
+  it('shows the refusal when "back to computed" fails', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const m = path.match(/\/timesheets\/(\d{4})\/(\d{1,2})/)
+      if (!m) return {}
+      const sheet = sheetFor(Number(m[1]), Number(m[2]))
+      sheet.rows[0].cells[2].correction_id = CORRECTION
+      return sheet
+    })
+    clientMock.delete.mockRejectedValue(problem(422, 'timesheet_month_closed'))
+    renderPage()
+    await openThirdCell()
+
+    fireEvent.click(screen.getByTestId('hr-timesheet-uncorrect'))
+    expect(await screen.findByText('The month is closed. Reopen it with a reason first.')).toBeInTheDocument()
   })
 
   it('removes the correction of the cell with the id the sheet carries', async () => {

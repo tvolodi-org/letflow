@@ -248,7 +248,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/procurement/requests': 'Сатып алу өтінімдері',
       '/admin/hr/employees': 'Қызметкерлер (HR)',
       '/admin/hr/orders': 'Бұйрықтар',
-      '/hr/timesheets': 'Табеу',
+      '/hr/timesheets': 'Табель',
       '/admin/hr/hirings': 'Жалдаулар',
     },
   },

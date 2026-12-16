@@ -44,6 +44,8 @@ export interface TimesheetSheet {
   norm: { working_days: number; hours: string }
   rows: TimesheetRow[]
   legend: { kind: string; code: string; legend: string | null }[]
+  /** The kinds of time a correction may carry hours for; the server refuses hours for any other. */
+  hour_kinds: string[]
   warnings: {
     conflicts: { card_id: string; date: string }[]
     kinds_without_code: string[]

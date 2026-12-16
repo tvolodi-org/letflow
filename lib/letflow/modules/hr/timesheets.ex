@@ -612,6 +612,9 @@ defmodule Letflow.Modules.Hr.Timesheets do
       "norm" => norm(ctx, year, month, days),
       "rows" => rows,
       "legend" => TimeCodes.legend_for(prefix, used) |> Enum.map(&stringify/1),
+      # The kinds a correction may give hours to (the rule of `kind_hours/4`), for the cell dialog.
+      "hour_kinds" =>
+        for({k, e} <- table, e.counts_as_worked or k in @extra_kinds, do: k) |> Enum.sort(),
       "warnings" => %{
         "conflicts" => conflicts,
         "kinds_without_code" => TimeCodes.missing(prefix, used),

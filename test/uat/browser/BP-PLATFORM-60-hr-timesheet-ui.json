@@ -105,11 +105,11 @@
     {
       "id": "U5",
       "actor": "tenant_admin",
-      "says": "Open the cell of the third day of the row: the text of a cell is the code of the day and repeats over the rows, so the cell is named by its test id.",
+      "says": "Open the first computed working day of the employee of this run: the text of a cell is the code of the day and repeats over the rows, and the row and the date depend on the company and the month, so the cell is named by the card of the run and its ordinal among the working days.",
       "ui": [
         {
           "click": {
-            "id": "hr-timesheet-cell-0-3"
+            "id": "hr-timesheet-workday-${card_id}-1"
           }
         },
         {
@@ -169,11 +169,11 @@
     {
       "id": "U8",
       "actor": "tenant_admin",
-      "says": "Try to correct another day of the closed month: the change is refused with a readable sentence.",
+      "says": "Try to correct another working day of the closed month (the first day that is still computed, after the correction of U6): the change is refused with a readable sentence.",
       "ui": [
         {
           "click": {
-            "id": "hr-timesheet-cell-0-4"
+            "id": "hr-timesheet-workday-${card_id}-1"
           }
         },
         {

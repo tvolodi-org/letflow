@@ -111,10 +111,12 @@ describe('the harness screens of the month timesheet', () => {
   it('the history screen shows the close and the reopen with its reason', async () => {
     renderHarness('hr-timesheet-history')
     const lines = await screen.findAllByTestId('hr-timesheet-history-line', undefined, WAIT)
-    expect(lines.length).toBe(2)
+    expect(lines.length).toBe(4)
     expect(lines[0].textContent).toContain('The month was closed.')
     expect(lines[1].textContent).toContain('The month was reopened.')
     expect(lines[1].textContent).toContain('A wrong day')
+    expect(lines[2].textContent).toContain('Worked day, 6 h → Sick leave')
+    expect(lines[3].textContent).toContain('Sick leave → computed value')
   }, TEST_TIMEOUT)
 
   it('the warnings screen shows the three warnings of the month', async () => {
