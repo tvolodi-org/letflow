@@ -17,7 +17,7 @@
  *  Nothing here is masked and nothing is revealed (D-277: postponed by the owner). The values are
  *  invented (D-261).
  */
-import type { ReactElement } from 'react'
+import { useRef, type ReactElement } from 'react'
 import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -164,10 +164,21 @@ function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
 
   const setDates = (next: WorkDate[]): void => onChange({ ...body, dates: next })
 
+  // A row keeps its key when a row above it is removed: the date field holds the typed text in its own
+  // state, so a key by position would hand the text of the removed row to the row that moves up.
+  const keys = useRef<number[]>([])
+  const nextKey = useRef(0)
+  while (keys.current.length < dates.length) keys.current.push(nextKey.current++)
+  keys.current.length = dates.length
+  const removeDate = (index: number): void => {
+    keys.current.splice(index, 1)
+    setDates(dates.filter((_, i) => i !== index))
+  }
+
   return (
     <FormSection title={t('hr.order.section.weekendWork')}>
       {dates.map((day, index) => (
-        <FormRow key={index}>
+        <FormRow key={keys.current[index]}>
           <DateField
             label={t(index === 0 ? 'hr.order.field.workDate' : 'hr.order.field.nextWorkDate')}
             value={day.date}
@@ -185,7 +196,7 @@ function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setDates(dates.filter((_, i) => i !== index))}
+            onClick={() => removeDate(index)}
             data-testid={`hr-order-remove-date-${index}`}
           >
             <span aria-hidden="true">{t('hr.order.removeDate')}</span>

@@ -123,7 +123,7 @@ export default function HrOrderPage({
   const timezone = settings.data?.timezone ?? null
   const isNew = !orderId
   /** The kind of a new draft: the one the "New document" menu of the employee card names in the address
-   *  (HR slice H7, build row H7-3); the register's own "New order" button starts a bonus order. */
+   *  (HR slice H7, build row H7-3) or the "New order" menu of the register; without one it is a bonus order. */
   const newKind = kind ?? 'bonus'
   const [orderDate, setOrderDate] = useState(() => todayIn(null))
   const dateTouched = useRef(false)

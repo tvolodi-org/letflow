@@ -128,6 +128,20 @@ describe('H6-6 the three order forms of the working time', () => {
     })
   })
 
+  it('drops the typed text of a removed date row: the row that moves up does not inherit it', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await startDraft('weekend_work')
+    const first = await screen.findByLabelText('Date of the work')
+    fireEvent.click(screen.getByTestId('hr-order-add-date'))
+    // a partial date is kept as text by the field while the value of the row stays empty
+    fireEvent.change(first, { target: { value: '2026-1' } })
+    expect(first).toHaveValue('2026-1')
+    fireEvent.click(screen.getByTestId('hr-order-remove-date-0'))
+    expect(screen.queryByLabelText('Next date of the work')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Date of the work')).toHaveValue('')
+  })
+
   it('writes an overtime order with its date and its hours', async () => {
     fakeServer()
     renderPage('/admin/hr/orders')
