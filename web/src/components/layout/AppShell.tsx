@@ -231,6 +231,19 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
       <SkipLink label="Skip to main content" />
       {/* Sidebar: night in both themes; a drawer under 900px (is-nav-open on .lf-app). */}
       <aside className="lf-sidenav lf-night" id="app-sidenav" aria-label={navMessages[uiLocale].sidebar} data-testid="sidenav">
+        <button
+          type="button"
+          className="lf-sidenav__toggle"
+          data-testid="sidenav-toggle"
+          aria-expanded={navState === 'expanded'}
+          aria-controls="app-sidenav"
+          aria-label={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
+          title={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
+          onClick={() => navSplit.current?.toggle(0)}
+        >
+          <ChevronsLeft className="lf-icon" aria-hidden="true" />
+          {navState === 'expanded' && <span>{lm.navCollapse}</span>}
+        </button>
         <div className="lf-sidenav__brand">
           <div className="lf-sidenav__tenant">
             {logoUrl != null && <img src={logoUrl} alt={appName} height={24} />}
@@ -268,19 +281,6 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
         </nav>
 
         <div className="lf-sidenav__foot">
-          <button
-            type="button"
-            className="lf-sidenav__toggle"
-            data-testid="sidenav-toggle"
-            aria-expanded={navState === 'expanded'}
-            aria-controls="app-sidenav"
-            aria-label={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
-            title={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
-            onClick={() => navSplit.current?.toggle(0)}
-          >
-            <ChevronsLeft className="lf-icon" aria-hidden="true" />
-            {navState === 'expanded' && <span>{lm.navCollapse}</span>}
-          </button>
           <div data-testid="user-display-name">{session?.display_name}</div>
           <div data-testid="user-roles">{access.roles.join(', ')}</div>
           <div className="lf-btn-row">

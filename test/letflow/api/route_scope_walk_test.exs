@@ -401,6 +401,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/hirings/:id", :tenant_wide},
                  {"POST", "/hirings/:id/steps/:step/complete", :tenant_wide},
                  {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
+                 {"POST", "/hirings/:id/cancel", :tenant_wide},
                  {"POST", "/employees/:id/probation-passed", :tenant_wide},
                  # T-4457 (H5-2): the leave application routes, declared tenant-wide
                  {"POST", "/leave-applications", :tenant_wide},
