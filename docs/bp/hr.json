@@ -149,15 +149,15 @@
           "POST /api/v1/modules/hr/employees"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:58",
+          "web/src/modules/hr/hrRoutes.tsx:64",
           "lib/letflow/modules/org/org.ex:343",
           "lib/letflow/modules/hr/cards.ex:128",
           "lib/letflow/modules/hr/router.ex:149",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "web/src/modules/hr/HrEmployeesPage.tsx:64",
           "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:61",
-          "web/src/modules/hr/hrRoutes.tsx:69",
+          "web/src/modules/hr/hrRoutes.tsx:67",
+          "web/src/modules/hr/hrRoutes.tsx:75",
           "web/src/modules/hr/hrRoutes.tsx::admin/hr"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status",
@@ -181,7 +181,7 @@
           "GET /api/v1/modules/hr/employees/:id/history"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:58",
+          "web/src/modules/hr/hrRoutes.tsx:64",
           "lib/letflow/entities/record_history.ex:118",
           "lib/letflow/modules/org/masters.ex:433",
           "lib/letflow/modules/hr/cards.ex:172",
@@ -191,7 +191,7 @@
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/print-empty",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:131",
           "web/src/modules/hr/HrEmployeeCardPage.tsx:124",
-          "web/src/modules/hr/index.ts:24",
+          "web/src/modules/hr/index.ts:26",
           "web/src/modules/hr/hrRoutes.tsx::employees -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::employees/new -> HrEmployeesRoute"
         ],
@@ -913,8 +913,8 @@
           "lib/letflow/api/authorization.ex:1698",
           "web/src/modules/hr/HrRegistersPage.tsx:51",
           "web/src/modules/hr/hr.api.ts:203",
-          "web/src/modules/hr/hrRoutes.tsx:138",
-          "web/src/modules/hr/hrRoutes.tsx:146"
+          "web/src/modules/hr/hrRoutes.tsx:144",
+          "web/src/modules/hr/hrRoutes.tsx:152"
         ],
         "result": "built: the rows of the register of the company, narrowed by a period; no IIN and no document number",
         "inputs": [],

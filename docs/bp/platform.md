@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 60 process(es): 33 implemented, 15 partial, 12 planned. Executed by: 57 direct, 0 definition, 3 n/a.
+The area `platform` has 60 process(es): 33 implemented, 16 partial, 11 planned. Executed by: 57 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -65,7 +65,7 @@ The area `platform` has 60 process(es): 33 implemented, 15 partial, 12 planned. 
 | BP-PLATFORM-55 | HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5) | Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-56 | HR: correct an employee's vacation balance with a reason, including the opening balance (design H5) | DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). | Chief HR Officer | planned | direct | no | no | see report |
 | BP-PLATFORM-57 | Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted) | DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2). | Tenant administrator | planned | direct | no | no | see report |
-| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
@@ -2229,7 +2229,7 @@ DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md sect
 
 ## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
 
-DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.
+BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen); the template and the print route of the sheet (H6-5) and the three orders (H6-3, H6-6) are not built.
 
 **Actors and their permissions.**
 
@@ -2237,13 +2237,13 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `hr/timesheets: month picker and grid (planned, H6-4)`, call `GET /api/v1/modules/hr/timesheets/:year/:month`, `GET /api/v1/modules/hr/timesheets/:year/:month/history`, function `planned: Letflow.Hr.Timesheets.sheet/3 (derivation, totals, norm)`, `Letflow.CountryPack.WorkingCalendar.working_day?`, `Letflow.CountryPack.WorkingCalendar.working_days_in_month`
+1. **Chief HR Officer**: screen `hr/timesheets: month picker and grid (built, H6-4)`, call `GET /api/v1/modules/hr/timesheets/:year/:month`, `GET /api/v1/modules/hr/timesheets/:year/:month/history`, function `Letflow.Modules.Hr.Timesheets.sheet/4 (built, T-4412 and T-4413)`, `Letflow.CountryPack.WorkingCalendar.working_day?`, `Letflow.CountryPack.WorkingCalendar.working_days_in_month`, `the web screen: web/src/modules/hr/TimesheetPage.tsx`
    Result: the grid with codes, norm, totals and warnings
-2. **Chief HR Officer**: screen `cell dialog: kind, hours, reason (planned, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/corrections`, `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id`, function `Letflow.Modules.Hr.Timesheets.correct/5, uncorrect/5 (built, T-4413)`
+2. **Chief HR Officer**: screen `cell dialog: kind, hours, reason (built, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/corrections`, `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id`, function `Letflow.Modules.Hr.Timesheets.correct/5, uncorrect/5 (built, T-4413)`, `the web dialog: web/src/modules/hr/TimesheetPage.tsx`
    Result: a correction row and its change-log line
-3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (planned, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/close`, `POST /api/v1/modules/hr/timesheets/:year/:month/reopen`, function `planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)`, `Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)`
+3. **Chief HR Officer**: screen `Close month and Reopen buttons with a reason (built, H6-4)`, call `POST /api/v1/modules/hr/timesheets/:year/:month/close`, `POST /api/v1/modules/hr/timesheets/:year/:month/reopen`, function `Letflow.Modules.Hr.Timesheets.close/4 (built, T-4413)`, `Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)`
    Result: the month closed and frozen, or reopened with a reason in its history
-4. **Chief HR Officer**: screen `Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`, `Letflow.Documents.OfficialFormTemplates.copy_default`
+4. **Chief HR Officer**: screen `the Print menu of the screen: the filled sheet and the empty form (built, H6-4); the KZ default template hr_timesheet and the print route are planned H6-5`, call `planned GET /api/v1/modules/hr/timesheets/:year/:month/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`, `Letflow.Documents.OfficialFormTemplates.copy_default`
    Result: the sheet printed for the signatures 'prepared by' and 'head'
 
 **Refusals.**
@@ -2255,14 +2255,20 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 - close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended
 - a user without HrAccess (the tenant administrator included: he holds none until a role of his carries the grant, owner D-276 point 1) gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes
 
+**Tests.**
+
+- `test/letflow/modules/hr/timesheet_actions_test.exs`
+- `test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json`
+- `web/src/modules/hr/__tests__/hrTimesheet.test.tsx`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
-- UAT: planned -- no runner scenario yet.
+- implementation: `partial` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- UAT: browser scenario (D-275, written by task T-4414 as test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json): the Chief HR Officer of the company opens the Timesheet entry of the menu, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history. The last step opens the print menu; the print route and template are the row H6-5 and the three order forms are the row H6-6. BLOCKED by the environment: the HR acceptance tenant sss-co and its tenant administrator account do not exist yet (design section 6), and no built-in role holds the HR permission (D-276), so the run grants it the normal way (owner D-276 point 1: the HR permission is a permission of a ROLE, there is no parallel list of HR officers any more) -- it grants HrAccess to the Tenant administrator role of the company, which the acting user holds, and puts the grants of that role back in its cleanup. The first nightly verdict of this file settles it.
 - security: no
 
 ## BP-PLATFORM-61 -- HR: order for work on a day off or a holiday, written to the timesheet (design H6)
