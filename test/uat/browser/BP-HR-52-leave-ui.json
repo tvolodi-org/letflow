@@ -1,0 +1,110 @@
+{
+  "id": "BP-HR-52-leave-ui",
+  "bp_entry": "BP-HR-52",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H5, row H5-6 (design docs/bp/hr/h5-vacation.md sections 1 and 3): the Chief HR Officer opens the leave tab of the card of a working employee, sees the balance register, is refused a correction without a reason (R7), records a correction of +1.5 days with a reason, and writes a leave application that the server counts before it is approved. The employee is an invented card of the company (D-261) with no approved leave in the span: its card id and the two days of the leave are inputs of the run (the Russian screen writes a date as the day first, ДД-ММ-ГГГГ), so this file names no date of its own. The cleanup takes the correction back with an opposite correction. An approved application takes no days from the balance (only an approved order does). The full walk through the order and the holidays setting is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). The first nightly verdict of this file goes to the PM.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id",
+    "leave_from",
+    "leave_to"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Read the balance register of the card before the run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the card of the employee and its leave tab: the balance with the button that starts a leave.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "click": "Отпуск" },
+        { "expect_visible": "Остаток отпуска" },
+        { "expect_visible": "Оформить отпуск" },
+        { "screenshot": "leave-balance" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "A correction without a reason is refused with a readable sentence.",
+      "ui": [
+        { "click": "Скорректировать остаток" },
+        { "fill": { "Добавить дней": "1,5" } },
+        { "click": "Записать корректировку" },
+        { "expect_text": "Укажите причину корректировки." },
+        { "screenshot": "leave-correction-refused" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "With a reason the correction is recorded and stands in the movements.",
+      "ui": [
+        { "fill": { "Причина корректировки": "UAT: корректировка ${run_id}" } },
+        { "click": "Записать корректировку" },
+        { "expect_text": "Корректировка записана." },
+        { "expect_row": "UAT: корректировка ${run_id}" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Write the leave application: the server counts the days of the draft and the screen shows them with the balance.",
+      "ui": [
+        { "click": "Оформить отпуск" },
+        { "expect_visible": "Заявление на отпуск" },
+        { "fill": { "Отпуск с": "${leave_from}", "Отпуск по": "${leave_to}" } },
+        { "click": "Сохранить и посчитать дни" },
+        { "expect_visible": "Засчитано дней" },
+        { "screenshot": "leave-application-counted" }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Delete the draft: the run leaves no application behind.",
+      "ui": [
+        { "click": "Удалить черновик" },
+        { "expect_visible": "Оформить отпуск" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The register only grows: the correction of the run is taken back with an opposite correction.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance/corrections",
+        "body": { "days": "-1.5", "reason": "UAT cleanup ${run_id}" }
+      },
+      "expect": { "status": 201 }
+    }
+  ]
+}
