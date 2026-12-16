@@ -23,6 +23,12 @@ defmodule Letflow.Modules.Hr.PrintValues do
       and the contract print the salary the same way);
     * `word_of/2` -- the wording of a catalog key in the language of the print;
     * `text/1` -- a text value, blank when it is not one.
+
+  T-4459 (HR slice H5, build task H5-4) adds the values of the two leave templates: the name of
+  a leave type in the wording of the template (`type_name/2`), the counted days in figures and in
+  Russian words (`days_text/1`, `days_words/1`) and the position and the unit of the employee of a
+  card (`position_of/2`, `unit_of/2`). The wording of a leave type is the template's text, so the
+  tenant's own copy carries it.
   """
 
   alias Letflow.Documents.FormPrint
@@ -159,4 +165,62 @@ defmodule Letflow.Modules.Hr.PrintValues do
   @spec text(term()) :: String.t()
   def text(value) when is_binary(value), do: value
   def text(_value), do: ""
+
+  @doc """
+  The name of a leave type in the wording of the template (`ru` or `kk`): the three types of the
+  leave slice (`annual_leave`, `unpaid_leave`, `study_leave`). An unknown type prints blank: the
+  platform states no name it does not hold.
+  """
+  @spec type_name(term(), String.t()) :: String.t()
+  def type_name("annual_leave", lang), do: word_of("hr_leave.type_annual", lang)
+  def type_name("unpaid_leave", lang), do: word_of("hr_leave.type_unpaid", lang)
+  def type_name("study_leave", lang), do: word_of("hr_leave.type_study", lang)
+  def type_name(_type, _lang), do: ""
+
+  @doc """
+  Whether a filled leave print leaves out the leave-pay clause (`hide_if` of the two layouts):
+  true for the two types that are not annual paid leave. No type (the empty print) keeps it.
+  """
+  @spec no_pay_clause?(term()) :: boolean()
+  def no_pay_clause?(type), do: type in ["unpaid_leave", "study_leave"]
+
+  @doc "The counted days of a leave as a plain text; blank when the platform holds no count."
+  @spec days_text(term()) :: String.t()
+  def days_text(days) when is_integer(days), do: Integer.to_string(days)
+  def days_text(_days), do: ""
+
+  @doc """
+  The counted days of a leave in Russian words ("одиннадцать"). The word of the unit ("дней") is
+  the text of the template, so the tenant's own copy carries it; the words of the number are the
+  same words an amount uses.
+  """
+  @spec days_words(term()) :: String.t()
+  def days_words(days) when is_integer(days) do
+    case Words.amount_in_words(days) do
+      {:ok, words} -> words
+      {:error, _} -> ""
+    end
+  end
+
+  def days_words(_days), do: ""
+
+  @doc "The position of the employee of a card; blank when the platform holds none."
+  @spec position_of(String.t(), map()) :: String.t()
+  def position_of(prefix, card) when is_binary(prefix) and is_map(card) do
+    with {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], ["org_employee"]) do
+      name_of(prefix, employee["position_id"], "org_position")
+    else
+      _ -> ""
+    end
+  end
+
+  @doc "The unit of the employee of a card; blank when the platform holds none."
+  @spec unit_of(String.t(), map()) :: String.t()
+  def unit_of(prefix, card) when is_binary(prefix) and is_map(card) do
+    with {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], ["org_employee"]) do
+      name_of(prefix, employee["org_unit_id"], "org_unit")
+    else
+      _ -> ""
+    end
+  end
 end

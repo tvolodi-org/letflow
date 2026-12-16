@@ -1,0 +1,110 @@
+{
+  "id": "BP-HR-34-registers-ui",
+  "bp_entry": "BP-HR-34",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H3, row B10 (BP-HR-34): the Chief HR Officer of the company reads the contract register and the assignment register, moves between the two registers and narrows the assignment register by a period. The assignment row is written by the approval of a hiring order (the run of BP-HR-31): the run takes the surname of that hired invented person (D-261) as an input, sees their row, sees it go when the period ends before the assignment began and sees it again when the period begins later than the assignment did (the assignment is open). Not asserted here: a row of the contract register, because the posting of a contract into that register is not built yet; of that register the run reads the answer and the columns only. The refusal step: the tenant administrator holds no HR grant and the route answers him 403.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "employee_surname"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Read the contract register through the API: the register of the company answers the officer.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/registers/contracts" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the entry of the menu: the contract register with its columns.",
+      "ui": [
+        { "open": "menu:Реестры (HR)" },
+        { "expect_visible": "Договоры" },
+        { "expect_visible": "Назначения" },
+        { "expect_visible": "Номер" },
+        { "expect_visible": "Сотрудник" },
+        { "expect_visible": "Состояние" },
+        { "screenshot": "registers-contracts" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Read the assignment register through the API: the second register of the company answers the officer.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/registers/assignments" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Move to the assignment register: its columns are the employee, the unit, the position and the two dates.",
+      "ui": [
+        { "click": "Назначения" },
+        { "expect_visible": "Подразделение" },
+        { "expect_visible": "Должность" },
+        { "expect_visible": "Начало" },
+        { "screenshot": "registers-assignments" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "The assignment of the hired person is a row; a period that ends before the assignment began holds no such row; without that end and with a later begin the open assignment is a row again.",
+      "ui": [
+        { "expect_row": "${employee_surname}" },
+        { "fill": { "По дату": "01-01-2000" } },
+        { "expect_not_text": "${employee_surname}" },
+        { "screenshot": "registers-period-before" },
+        { "fill": { "По дату": "31-12-2099" } },
+        { "fill": { "С даты": "30-12-2099" } },
+        { "expect_row": "${employee_surname}" },
+        { "screenshot": "registers-period-open" }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The refusal: the tenant administrator holds no HR grant, so the registers of the company are not his.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/registers/contracts" },
+      "expect": { "status": 403 }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The registers stay: a row of a register is not deleted by the run. The run only reads them.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/registers/assignments" },
+      "expect": { "status": 200 }
+    }
+  ]
+}

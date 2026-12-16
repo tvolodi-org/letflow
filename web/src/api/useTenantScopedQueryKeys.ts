@@ -151,6 +151,8 @@ export function useTenantScopedQueryKeys() {
       hiring: (id: string) => queryKeys.hr.hiring(tenantId, id),
       /** The org units and positions the application form of the hiring offers (row B8). */
       orgRefs: () => queryKeys.hr.orgRefs(tenantId),
+      /** HR slice H3 (row B10): the two registers of the hiring (the period filter is part of the key). */
+      registers: (tab: string, from: string, to: string) => queryKeys.hr.registers(tenantId, tab, from, to),
     },
     /** HR slice 5 (T-4402): the tenant's table of the kinds of time. */
     timeCodes: {

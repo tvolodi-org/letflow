@@ -37,6 +37,7 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
   alias Letflow.Definitions.InstanceDefinitionSnapshot
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.ProcessDefinition
+  alias Letflow.Entities.Definitions
   alias Letflow.Engine.Task
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.ModuleWritesFixture, as: Mw
@@ -45,11 +46,15 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
   alias Letflow.Repo
   alias Letflow.StockPackBumpFixture, as: Bump
   alias Letflow.StockPostingFixture, as: P
+  alias Letflow.TenantProvisioning
 
   @released "0.26.0"
-  @tested_target "0.29.0"
+  @tested_target "0.30.0"
   @test_only "0.26.1"
   @released_pack Path.expand("../../../fixtures/previous_packs/stock_0_26_0.json", __DIR__)
+
+  # T-4598 / BP-STOCK-01 slice S1: the two types the new pack adds; the released pack holds none.
+  @new_types ~w(stock_conclusion stock_conclusion_item)
 
   setup do
     released = @released_pack |> File.read!() |> Jason.decode!()
@@ -324,6 +329,24 @@ defmodule Letflow.Modules.Stock.PackBumpUpgradeTest do
     for {name, rows} <- by_name do
       active = Enum.filter(rows, &(String.upcase(&1["status"]) == "ACTIVE"))
       assert [%{"owner_module" => "stock"}] = active, "#{name}: not ok: #{inspect(rows)}"
+    end
+  end
+
+  @tag timeout: 120_000
+  test "H2 the upgrade brings the two conclusion types of the new pack", ctx do
+    # the released pack (0.26.0) holds no conclusion type: the tenant has none before the upgrade
+    refute Enum.any?(ctx.released["entity_definitions"], &(&1["name"] in @new_types))
+
+    deploy_target!(ctx)
+    {_plan, applied} = upgrade!(ctx)
+    assert applied["state"] == "done"
+
+    for name <- @new_types do
+      assert {:ok, active} = Definitions.get_active_definition_by_name(name, ctx.schema)
+      assert active.status == :active
+
+      assert {:ok, table} = TenantProvisioning.table_name_for_entity_type(name)
+      assert TenantProvisioning.entity_table_exists?(ctx.schema, table)
     end
   end
 

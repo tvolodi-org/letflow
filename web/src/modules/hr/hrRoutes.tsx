@@ -16,7 +16,9 @@
  *  are the panes of one screen, and the screen stays mounted when the address changes (the rule 2a of the
  *  design system: one record is read and written in the pane of the list). The two hiring routes render ONE
  *  element as well (`HrHiringsRoute`): the list of the hirings and the hiring that is open are the two panes
- *  of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring).
+ *  of one screen (the owner rule of 15 Dec 2026: no separate page for a hiring). The two register routes of
+ *  build row B10 render the same screen with another tab: a register is a TABLE of rows (it is not a record
+ *  that is written), so it opens no pane of its own -- the address says which register is open.
  *
  *  The employee routes, the hiring routes and the timesheet route carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
  *  rule of this change the HR access is a ROLE grant, and the access list of the SPA (`GET /me/access`) DOES
@@ -34,6 +36,7 @@ import HrEmployeesPage from './HrEmployeesPage'
 import HrHiringsPage from './HrHiringsPage'
 import HrOrdersPage from './HrOrdersPage'
 import TimesheetPage from './TimesheetPage'
+import HrRegistersPage from './HrRegistersPage'
 import { HR_ACCESS } from './hrPermissions'
 
 /** The order of the route: its id is the record id of the order. The register opens it in its detail pane. */
@@ -134,6 +137,22 @@ export const hrRouteObjects: RouteObject[] = [
         element: (
           <RequirePermission permission={HR_ACCESS}>
             <HrHiringsRoute />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'registers/contracts',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrRegistersPage tab="contracts" />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'registers/assignments',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrRegistersPage tab="assignments" />
           </RequirePermission>
         ),
       },

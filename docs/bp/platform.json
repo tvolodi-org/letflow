@@ -4530,7 +4530,7 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "order print (tenant copy of the KZ default template, planned H5-4)"
+          "order print (tenant copy of the KZ default template, built H5-4)"
         ],
         "functions": [
           "Letflow.Documents.OfficialFormTemplates.active_for_print"
@@ -4827,7 +4827,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2263"
+          "lib/letflow/api/authorization.ex:2269"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
@@ -4907,8 +4907,8 @@
           "web/src/modules/hr/TimesheetPage.tsx:170",
           "web/src/modules/hr/TimesheetPage.tsx:378",
           "web/src/modules/hr/TimesheetPage.tsx:421",
-          "web/src/modules/hr/hrRoutes.tsx:143",
-          "web/src/modules/hr/hrRoutes.tsx:146",
+          "web/src/modules/hr/hrRoutes.tsx:162",
+          "web/src/modules/hr/hrRoutes.tsx:165",
           "web/src/api/timesheets.ts:81",
           "web/src/hooks/useTimesheet.ts:20",
           "lib/letflow/modules/hr/timesheets.ex:67"

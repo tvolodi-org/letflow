@@ -27,12 +27,15 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
+import { parseFilename } from '@/lib/parseFilename'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
-import { HR_ORDER_TONES } from './hr.api'
+import { HR_ORDER_TONES, hrApi } from './hr.api'
 import {
   hrEmployeesApi,
   hrFieldRefusalId,
@@ -42,6 +45,8 @@ import {
   type HrEmployeeDocument,
 } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
+import { HrPrintMenu } from './HrPrintMenu'
+import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
 
 /** The raw value of a card field: what the change form fills its fields with. */
 function rawValue(card: HrCard, key: string): string | boolean {
@@ -76,6 +81,18 @@ function statusTone(status: string | null | undefined): StatusTone {
   return 'neutral'
 }
 
+/** The refusal of the probation mark: the server names the reason (the employee does not work, the card
+ *  carries no probation, the mark is already set). */
+function probationRefusalId(err: unknown): string {
+  // The hiring refusals of the hr router carry their code as the `detail` of the problem
+  // (`Letflow.Api.Response.unprocessable/2`), not as a `reason` extension member.
+  const reason = (err as { details?: { detail?: unknown } } | null | undefined)?.details?.detail
+  if (reason === 'not_working') return 'hr.employees.card.probation.notWorking'
+  if (reason === 'no_probation') return 'hr.employees.card.probation.noProbation'
+  if (reason === 'already_passed') return 'hr.employees.card.probation.alreadyPassed'
+  return 'hr.employees.card.probation.failed'
+}
+
 /** The cap of the server's list of the documents of an employee (`Letflow.Modules.Hr.Orders`, 500 rows);
  *  the notice says it when more rows exist than the server read. */
 const DOCUMENTS_LIST_CAP = 500
@@ -105,6 +122,79 @@ function fieldKind(field: string): HrFieldSpec['kind'] | undefined {
   return DEDUCTION_KINDS[field]
 }
 
+/** The probation of the card (HR slice H3, build row B9; BP-HR-33; design `docs/bp/hr/h3-hiring.md` 5): the
+ *  end date the hiring order copied and the "probation passed" mark. The mark is a data form on the card:
+ *  one action, no document (В10). The server writes the date and who, and it refuses the mark when the
+ *  employee is not working, when the card carries no probation or when the mark is already set. */
+function ProbationBlock({ card }: { card: HrCard }) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const locale = useUiLocale()
+  const queryClient = useQueryClient()
+  const keys = useTenantScopedQueryKeys()
+  const toast = useToast()
+  const [error, setError] = useState<string | null>(null)
+
+  const mark = useMutation({
+    mutationFn: () => hrApi.markProbationPassed(card.record_id),
+    onSuccess: () => {
+      toast.success(t('hr.employees.card.probation.marked'))
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employee(card.record_id) })
+      // The change log of the card names the mark (the officer, the day, the field).
+      void queryClient.invalidateQueries({ queryKey: keys.hr.employeeHistory(card.record_id) })
+    },
+    onError: (err: unknown) => setError(t(probationRefusalId(err))),
+  })
+
+  const endsOn = card.probation_end_date ?? ''
+  const passedOn = card.probation_passed_date ?? ''
+  const working = card.status === 'working'
+  /** The mark is offered only where the server accepts it: a working employee with a probation and no mark
+   *  yet. Everywhere else the block says why there is nothing to mark (owner checklist 23). */
+  const canMark = working && endsOn !== '' && passedOn === ''
+
+  return (
+    <section className="lf-card" aria-labelledby="hr-employee-probation-title">
+      <div className="lf-card__head">
+        <h3 className="lf-card__title" id="hr-employee-probation-title">
+          {t('hr.employees.card.probation.title')}
+        </h3>
+      </div>
+      <div className="lf-card__body lf-form">
+        {passedOn !== '' ? (
+          <p data-testid="hr-employee-probation-passed">
+            {t('hr.employees.card.probation.passed', { date: formatDate(passedOn, undefined, locale) })}
+          </p>
+        ) : endsOn !== '' ? (
+          <p data-testid="hr-employee-probation-ends">
+            {t('hr.employees.card.probation.endsOn', { date: formatDate(endsOn, undefined, locale) })}
+          </p>
+        ) : (
+          <p data-testid="hr-employee-probation-none">{t('hr.employees.card.probation.none')}</p>
+        )}
+        {!canMark && !passedOn && endsOn !== '' && !working && (
+          <p className="lf-hint" data-testid="hr-employee-probation-not-working">
+            {t('hr.employees.card.probation.notWorking')}
+          </p>
+        )}
+        {error && <Banner tone="danger">{error}</Banner>}
+        {canMark && (
+          <div className="lf-btn-row">
+            <Button
+              variant="primary"
+              onClick={() => mark.mutate()}
+              loading={mark.isPending}
+              data-testid="hr-employee-probation-mark"
+            >
+              {t('hr.employees.card.probation.mark')}
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
@@ -126,13 +216,18 @@ function HrEmployeeCardInner({
   const [tab, setTab] = useState<string>(initialTab)
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<HrEmployeeValues>({})
+  /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
+   *  form is on the list of the cards, where it needs no card). */
+  const pdf = usePdfDownload(parseFilename)
 
   const card = useQuery({
     queryKey: keys.hr.employee(id),
     queryFn: () => hrEmployeesApi.read(id),
     enabled: id !== '',
     retry: false,
+    refetchOnMount: 'always',
   })
+  const fresh = useFreshCardRead(card)
   const history = useQuery({
     queryKey: keys.hr.employeeHistory(id),
     queryFn: () => hrEmployeesApi.history(id),
@@ -203,7 +298,8 @@ function HrEmployeeCardInner({
 
   /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
    *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
-  const dirty = editing
+  const [statementDirty, setStatementDirty] = useState(false)
+  const editDirty = editing
     ? HR_CARD_FIELDS.some(field => {
         const typed = values[field.key]
         const stored = rawValue(current ?? ({} as HrCard), field.key)
@@ -212,6 +308,7 @@ function HrEmployeeCardInner({
         return typedText !== storedText
       })
     : false
+  const dirty = editDirty || statementDirty
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -325,10 +422,28 @@ function HrEmployeeCardInner({
           ) : undefined
         }
         actions={
-          current && !dismissed && !editing ? (
-            <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
-              {t('hr.employees.card.edit')}
-            </Button>
+          current ? (
+            <>
+              <HrPrintMenu
+                label={t('hr.print.cardForms')}
+                testId="hr-employee-card-print"
+                groups={CARD_PRINT_FORMS.map((form) => ({ id: form.id, title: t(form.messageId) }))}
+                busy={pdf.busyKey !== null}
+                onPick={(form, format, lang) => {
+                  void pdf.run(
+                    `${form}-${format}-${lang}`,
+                    () => hrApi.printCardForm(current.record_id, form, format, lang),
+                    `${form}.${format}`,
+                    printErrorId,
+                  )
+                }}
+              />
+              {!dismissed && !editing && (
+                <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
+                  {t('hr.employees.card.edit')}
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -350,6 +465,7 @@ function HrEmployeeCardInner({
         {current && (
           <>
             {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}
@@ -439,6 +555,39 @@ function HrEmployeeCardInner({
                   )}
                 </div>
               </section>
+            )}
+
+            {tab === 'card' && <ProbationBlock card={current} />}
+
+            {/* A dismissed card is read-only: the server refuses the statement (`card_read_only`). */}
+            {/* Hidden on the other tabs, not unmounted: a tab switch must not drop unsaved ticks. */}
+            {!dismissed && (
+              <div hidden={tab !== 'card'}>
+              <section className="lf-card" aria-labelledby="hr-employee-deductions-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-deductions-title">
+                    {t('hr.hiring.deductions.title')}
+                  </h3>
+                </div>
+                <div className="lf-card__body lf-form">
+                  {/* The statement of the tax deductions is a form of the card (the data lives there); the
+                      form of the step 4 of the hiring is the same one (the forms of the steps live in the
+                      panel of the hiring). */}
+                  {/* Only a card read by this mount fills the form; a failed read has the banner with the
+                      retry above the tabs. */}
+                  {fresh ? (
+                    <HrDeductionsForm
+                      cardId={current.record_id}
+                      card={current as unknown as Record<string, unknown>}
+                      onSaved={() => void card.refetch()}
+                      onDirtyChange={setStatementDirty}
+                    />
+                  ) : (
+                    <QueryStateBoundary state={card.isError ? 'success' : 'loading'}>{null}</QueryStateBoundary>
+                  )}
+                </div>
+              </section>
+              </div>
             )}
 
             {tab === 'documents' && (
