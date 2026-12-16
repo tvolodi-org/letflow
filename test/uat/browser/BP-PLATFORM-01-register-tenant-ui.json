@@ -69,10 +69,11 @@
     {
       "id": "U5",
       "actor": "admin",
-      "says": "Open the Tenants list: the new tenant has a row.",
+      "says": "Open the Tenants list and search for the new tenant (the list holds twenty tenants per page and the new one is the last): it has a row.",
       "ui": [
         {"open": "menu:Tenants"},
         {"expect_visible": "Tenants"},
+        {"fill": {"Search": "${slug}"}},
         {"expect_row": "${slug}"}
       ],
       "poll": {"every_s": 5, "for_s": 60}
