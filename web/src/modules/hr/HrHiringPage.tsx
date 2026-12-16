@@ -3,13 +3,12 @@
  *
  *  It is the PANEL of the hirings list, not a page of its own (the rule 2a of the design system: one record
  *  is read and written in the pane of the list; the owner rule of 15 Dec 2026: no separate page for a
- *  hiring). The forms of the steps live inside the panel too (the application form of step 1 here, the
- *  contract form, the tax-deduction ticks and the probation block with the next slice of the screens).
+ *  hiring). The forms of the steps live inside the panel too: the application form of step 1, the labour
+ *  contract of step 2 and the tax-deduction ticks of step 4 (the probation block is on the employee card).
  *
- *  The open step is done with one action: the application form of step 1 (the candidate is created and
- *  the step is completed with its card), or the button that completes the step (the server refuses when
- *  the evidence of the step is missing — the forms of the steps 2 to 5 come with the next slice of the
- *  hiring screens). A step may also be marked not needed with a typed reason (A-3); the hiring order
+ *  The open step is done with one action: the form of the step (1, 2 and 4), or, for a step without a form
+ *  here (3 and 5), the button that completes the step (the server refuses when the evidence of the step is
+ *  missing). A step may also be marked not needed with a typed reason (A-3); the hiring order
  *  refuses it, because a hiring without it is not a hiring.
  *
  *  The card of the candidate is never shown here: it belongs to the employee card screen, and this slice
