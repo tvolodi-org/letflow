@@ -408,10 +408,10 @@ defmodule Letflow.Identity.TenantTest do
       assert %{settings: [_]} = errors_on(changeset)
     end
 
-    test "REQ-595 A1 / REQ-703 TZ-1 / T-1640 W1: the closed vocabulary is exactly the seventeen keys" do
+    test "REQ-595 A1 / REQ-703 TZ-1 / T-1640 W1 / T-4605 S8: the closed vocabulary is exactly the nineteen keys" do
       assert Enum.sort(Letflow.Identity.TenantSettings.allowed_keys()) ==
                Enum.sort(
-                 ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat country leave.days_per_year leave.public_holidays)
+                 ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat country leave.days_per_year leave.public_holidays stock.conclusion_warning_days stock.conclusion_warning_user_ids)
                )
     end
 
