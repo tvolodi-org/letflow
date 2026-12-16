@@ -575,6 +575,8 @@ defmodule Letflow.Modules.Stock do
       {"GET", "/minimums", :StockRead},
       {"PUT", "/minimums", :StockPost},
       {"DELETE", "/minimums/:id", :StockPost},
+      {"GET", "/conclusions", :StockRead},
+      {"GET", "/conclusions/:id", :StockRead},
       {"POST", "/conclusions", :StockPost},
       {"PUT", "/conclusions/:id", :StockPost},
       {"POST", "/conclusions/:id/register", :StockPost},
