@@ -4,8 +4,11 @@ Written 16 Dec 2026 by the business analyst (task T-4628), for the owner's quest
 understand it should be a register (db table) where we put a record with parameters and the screen function shows the required
 items as the required structure. It should be routine."
 
+**Amended 16 Dec 2026 (task T-4629)** with the owner's three additions: a menu hierarchy, a quick search over the menu, and the
+collapse of the menu with its control in the upper part. They are section 4. The slice table is section 5.
+
 **Design only. No code is changed and no build task is queued.** Every statement about today was read in the code on the trunk,
-commit `d5361519b`. Each one names its file and line.
+commit `d5361519b`, and for the three additions on commit `4e2fa6a99`. Each one names its file and line.
 
 ## The short answer
 
@@ -14,7 +17,9 @@ commit `d5361519b`. Each one names its file and line.
   (one label is missing, see 1.6).
 - The standard way is: the menu items are records, each module brings its own records, one screen function draws them, and a
   company keeps only its own changes in a table.
-- The first step is small: one server endpoint and one module moved over. Nothing changes for the user on that day.
+- The work is five slices, each merged on its own (section 5). The first is small: one server endpoint and one module moved
+  over. Nothing changes for the user on that day. Then come the hierarchy, the search, the collapse control and the other modules.
+- Collapse to icons is already built and already remembered per user. What changes is the place of its button (section 4.3).
 
 ## 1. How the menu works today
 
@@ -144,6 +149,9 @@ UNVERIFIED**:
 | `icon` | a name from the icon set the web application already uses | `Boxes` |
 | `visible` | shown or hidden; the company administrator may set it to hidden | shown |
 
+A group or a sub-group is a record too, with the same `key`, `parent`, `order`, `label`, `module` and `icon`. It has no `route` and
+no `permission`: it is shown when something inside it is shown.
+
 The shell reads the records of the signed-in person, builds the tree and draws it. It has no knowledge of any module.
 
 ### 2.3 Where the records live
@@ -187,6 +195,37 @@ Two existing registers were compared, item by item. A: the **module registry**, 
   (`lib/letflow/definitions/entry.ex:10-14`, `startable.ex:43-58`). **Reused:** the same label shape and the same rule that an
   item the person may not use is absent from the answer.
 
+#### For the three additions of the owner
+
+The same kind of problem was compared in other places of the product: the tree screens of the **org** module and of the
+**locations** module (hierarchy), the list screens with tools on `ListDetail` in **stock** and **assets** (narrowing a list by
+typing and filters), and the remembered pane layout of those same screens (collapse).
+
+- The application shell `AppShell` draws the menu, the drawer and the collapse button (`web/src/components/layout/AppShell.tsx:230-304`).
+  **Reused:** the three additions are built into this shell. No second shell and no second menu.
+- A tree component exists, `TreeView`, used by the org and locations screens (`web/src/components/ui/TreeView.tsx:49`,
+  `web/src/modules/org/UnitsPage.tsx`, `web/src/modules/locations/LocationTreePage.tsx`). **Deviates because** it is a selection
+  tree: its rows are `div`s with `role="treeitem"` and an `onSelect` callback (`TreeView.tsx:141-160`). A menu item must stay a real
+  link, so that "open in a new tab" and the current-page mark keep working. The menu uses nested lists of links with an
+  open/close button on each group. From `TreeView` it takes the chevron icon and the indent by level.
+- Narrowing by typing exists on list screens, in the tools slot of `ListDetail` (`web/src/components/ui/listDetail/ListDetail.tsx:34`)
+  and in `FilterBar` (`web/src/components/ui/FilterBar.tsx:30`). **Reused:** the same input style and the same behaviour (narrows as
+  you type, a clear way back to the full list). **Deviates because** those components hold no matching logic for a tree, and
+  `FilterBar` holds no values at all (`FilterBar.tsx:3`). Keeping the parents of a match is a new pure function of about 70 lines.
+- There is no search over the menu today. `AppShell.tsx:243-268` draws the groups and links and nothing else. **New.**
+- A drawer for narrow screens exists: a menu button in the top bar (`web/src/components/ui/TopBar.tsx:28-40`), the drawer itself under
+  900 px (`web/src/styles/components.css:1043`), closing on Escape, on the dark background and on navigation
+  (`AppShell.tsx:185-194`, `:304`). **Reused:** unchanged. The search field and the tree sit inside it.
+- Collapse to a 64 px icon rail exists: the button (`AppShell.tsx:271-283`), the divider that also collapses (`AppShell.tsx:158-173`),
+  the width token (`web/src/styles/tokens.css:163`), the rail styles (`web/src/styles/components.css:845-857`) and its words in en, ru
+  and kk (`web/src/components/ui/layout/layoutMessages.ts:30`, `:46`, `:62`). **Reused:** all of it. Only the place of the button changes.
+- The per-user preference store exists. Table `user_preferences`, one row per user and key, in the company's own schema
+  (`priv/repo/migrations/20261105600001_create_user_preferences.exs:24-37`), context `Letflow.UserPreferences`, routes
+  `GET` and `PUT /api/v1/me/preferences` (`lib/letflow/routers/me.ex:130-136`). The collapse state is already in it: key `ui.layout`,
+  field `shell.sidenav.collapsed` (`web/src/api/preferences.ts:19-21`, `web/src/components/ui/layout/splitEngine.ts:105-108`), with a
+  copy in the browser for when the server does not answer (`web/src/hooks/useLayoutPrefs.tsx:2-3`). The stock and assets screens
+  remember their collapsed panes in the same document. **Reused:** no new key, no new table, no new route.
+
 ### 2.5 Core and company customization
 
 - **Core (as in the practice above):** the record with its fields, the manifest contribution, the per-person answer of the
@@ -204,6 +243,19 @@ Two existing registers were compared, item by item. A: the **module registry**, 
 - baseline: 8 (settings are settings) followed. Hide and reorder sit on one company administration page, with no workflow.
 - baseline: 10 (three languages) followed. A record is not valid without en, ru and kk.
 
+For the three additions:
+
+- baseline: 1 followed. The tree and the search work only over the items the person's permissions already allow.
+- baseline: 5 followed in its sense for a menu: the person can search it. Sort is the fixed `order` of the records.
+- baseline: 7 followed. The existing shell, drawer, rail and preference store are used (see 2.4). The one new piece is the matching function.
+- baseline: 10 followed. Group names in three languages, search in the language of the person, behaviour at 390 px in section 4.
+
+The keyboard and open/close behaviour in section 4 follows two sources. Both are named from professional knowledge and were
+**not opened for this page, so both are UNVERIFIED**:
+1. W3C WAI, ARIA Authoring Practices Guide, pattern "Disclosure", example "Disclosure Navigation Menu" (site navigation is links
+   inside sections that a button opens and closes). UNVERIFIED.
+2. W3C, Web Content Accessibility Guidelines 2.2, success criterion 2.1.1 "Keyboard" (every function works from the keyboard). UNVERIFIED.
+
 On the rule "a human = a process, no human = a function": drawing the menu is a system function. Hiding an item is one settings
 form with no routing and no waiting. Neither is a business process. No register or ledger posting is involved.
 
@@ -216,74 +268,245 @@ form with no routing and no waiting. Neither is a business process. No register 
 4. No item has an order number. The order is the order of lines in code.
 5. The module manifest on the server knows nothing about the menu, and no endpoint answers "the menu of this person".
 6. A company administrator cannot hide or reorder anything.
+7. There is no hierarchy and no way to find an item by typing. A person with all modules reads 57 links.
+8. The collapse button is at the bottom of the menu, below all the links. The owner wants it at the top.
 
-## 4. The smallest first slice
+## 4. The three additions of the owner (16 Dec 2026)
 
-**Idea:** a server endpoint `GET /api/v1/me/menu` built from the module manifests, and a web shell that reads it and falls back to
-today's list. Move **one module, stock (6 items)**, to prove the whole path. No database table yet.
+Core, as in the practice above: the tree, the search and the collapse as described here. Company customization: nothing new.
+Hiding and reordering stay as decided in section 6. No new security and no feature flag (D-277).
 
-What it does:
-- The manifest gets an optional part `menu`: the records of 2.2 (without `visible`, which belongs to the later company table).
-- The stock manifest declares its 6 items, with the labels copied from `navMessages.ts`.
-- The endpoint answers the items of the installed modules that declare a menu, filtered by the person's permissions.
-- The shell asks the endpoint once. For a module that the answer covers, it draws the answered items. For everything else, and
-  whenever the answer fails, it draws what it draws today.
+### 4.1 Requirement R1: menu hierarchy
+
+**As built.** One level only: three section headings with links under them (`AppShell.tsx:244-261`). An item has a `group`, one of
+three values, and no parent (`AppShell.tsx:51-55`). Every module item lands in Work (`navVisibility.ts:40`).
+
+**Required.**
+
+- R1.1 The three section headings stay as they are: Work, Company administration, Platform. They are headings. They do not fold and
+  they are not counted as a level.
+- R1.2 Under a heading the tree is at most 3 levels deep: module group, sub-group, item. Example: HR > Hiring > Hirings.
+- R1.3 The levels come from the records (`parent` and `order`). The shell knows no module by name. A manifest with a fourth level, an
+  unknown parent or a loop of parents is refused when the catalog is checked.
+- R1.4 Every module gets one group. A sub-group is added only where it helps, as a rule where the module has five items or more.
+- R1.5 A group or sub-group is a button that opens and closes it. It is not a link. Enter and Space work on it, and it tells a
+  screen reader whether it is open. The items are links, as today.
+- R1.6 When a page opens, the groups on the way to it are open and the others are closed. What a person opens or closes by hand lasts
+  until the page is reloaded. It is not saved.
+- R1.7 A group with no visible item is not drawn. A group with exactly one visible item for this person is drawn as that item, without
+  the group, so nobody clicks twice to reach one screen.
+- R1.8 An item without a parent is drawn flat, as today. That is every item of a module not yet moved, the platform's own items and
+  the process start items.
+- R1.9 In the collapsed icon rail there are no groups: the rail shows the person's items as icons, as today.
+
+Proposed tree for the first moved module, stock. The words are proposals for the change task:
+
+| Level 1 | Level 2 | Level 3 |
+|---|---|---|
+| Warehouse / Склад / Қойма | Operations / Операции / Операциялар | Stock documents, Counts, Quick count |
+| | Reports / Отчёты / Есептер | Balances, Movements, Low stock |
+
+The owner's example, HR, when slice 5 moves it (its five items are in `web/src/modules/hr/index.ts:29`):
+
+| Level 1 | Level 2 | Level 3 |
+|---|---|---|
+| HR | Hiring | Hirings |
+| | Staff records | Employees (HR), Orders, Registers (HR) |
+| | Time and payroll | Timesheet |
+
+There is no payroll screen today, only the timesheet. A payroll screen, when it is built, brings its own record into this sub-group.
+Until a second item is there, R1.7 draws Timesheet and Hirings directly under HR.
+
+**At 390 px.** The same tree inside the drawer. A group row is at least as tall as a link row (36 px, `components.css:265`). Long
+names wrap to a second line. Nothing scrolls sideways. Opening a group does not close the drawer; opening a page does, as today.
+
+### 4.2 Requirement R2: quick search with filter
+
+**As built.** Nothing. There is no input, no filter and no search function in the menu (`AppShell.tsx:233-303`).
+
+**Required.**
+
+- R2.1 One text field at the top of the menu, under the company name and above the links. Placeholder: "Search the menu" /
+  "Поиск по меню" / "Мәзірден іздеу" (proposed words). Search and filter are this one field: typing narrows the tree.
+- R2.2 It matches the label in the language the person uses now, the same text the link shows. It matches any part of the label and
+  ignores upper and lower case. In Russian, "е" also finds "ё". It does not search the other two languages.
+- R2.3 A matching item stays, with all its parents, and the parents are open. A match on a group's name keeps the whole group. A
+  section heading with no match is not drawn.
+- R2.4 When nothing matches, the menu shows one line: "Nothing found" / "Ничего не найдено" / "Ештеңе табылмады".
+- R2.5 It searches only the items this person already has. It runs in the browser and sends no request.
+- R2.6 Keyboard: Tab reaches the field. Arrow Down goes from the field to the first shown link, Arrow Up and Arrow Down move between
+  shown links. Enter in the field opens the first shown link. Escape clears a non-empty field and does nothing else; with an empty
+  field Escape does what it does today (it closes the drawer, `AppShell.tsx:189-193`). No global shortcut is added.
+- R2.7 A screen reader hears the number of results after the person stops typing.
+- R2.8 The text is cleared when a page is opened from the menu. It is not saved. After clearing, the tree is as it was before typing.
+- R2.9 In the icon rail there is no room for a field. The rail shows a search icon; pressing it expands the menu and puts the cursor
+  in the field.
+
+**At 390 px.** The field is the first thing in the drawer after the company name, full width of the drawer. It does not take the
+cursor by itself when the drawer opens, because the phone keyboard would cover the links.
+
+### 4.3 Requirement R3: collapse of the menu, control in the upper part
+
+**As built. Most of this exists already.**
+
+| Part | Today | Where |
+|---|---|---|
+| Collapse to an icon-only rail and back | Built, 64 px rail, links keep their names as tooltips | `AppShell.tsx:271-283`, `tokens.css:163`, `components.css:845-857` |
+| A second way to do it | The divider at the menu's edge, which also changes the width from 200 to 360 px | `AppShell.tsx:158-173` |
+| Remembered per user | Built. `user_preferences`, key `ui.layout`, field `shell.sidenav.collapsed`; "Reset layout" clears it | `splitEngine.ts:105-108`, `preferences.ts:19-21`, `AppShell.tsx:290-299` |
+| Words in en, ru, kk | Built | `layoutMessages.ts:30-31`, `:46-47`, `:62-63` |
+| **Where the button is** | **At the bottom, in the menu's footer, after all the links** | `AppShell.tsx:270-283` |
+| Under 900 px | No rail. The menu is a drawer and the button is hidden | `AppShell.tsx:174`, `components.css:857`, `:1042-1043` |
+
+**Required.**
+
+- R3.1 The collapse button moves to the upper part of the menu: in the row of the company name, at its right end, above the search
+  field. In the rail it is the first icon at the top. It is moved, not copied: there is no second button in the footer.
+- R3.2 It does what it does today, with the same words and the same icon. The divider keeps working.
+- R3.3 The state stays where it is kept today: per user, per company, in `ui.layout`. No new setting. A person who collapsed the menu
+  finds it collapsed after a reload and on another device. The slice proves both with a test.
+- R3.4 The button stays in place when a long menu is scrolled, so it can always be reached.
+- R3.5 Sign out, Reset layout, the theme switch and the person's name stay in the footer.
+
+**At 390 px** (and everywhere under 900 px, the breakpoint of the design system as built, `AppShell.tsx:37`). Per the design system
+the sidebar becomes a drawer on a phone (`docs/design-system/principles.md:73`). There is no rail and no collapse button. The menu
+button in the top bar opens and closes the drawer, as today. A collapsed state saved on a desktop does not affect the drawer: the
+drawer always shows full labels (`AppShell.tsx:174`).
+
+## 5. The slice table: five slices
+
+Each slice is one change task, can be merged alone, and they are merged in this order. File counts and line counts are estimates from
+reading the files, tests included, not measurements. A new route also moves a few existing route-count tests.
+
+| Slice | What the user gets | Files | Lines, about |
+|---|---|---|---|
+| 1. Endpoint and one module moved | nothing visible | 12 | 580 |
+| 2. Hierarchy | stock appears as Warehouse > Operations, Reports | 12 | 600 |
+| 3. Quick search and filter | the search field over the whole menu | 8 | 450 |
+| 4. Collapse control on top | the collapse button at the top of the menu | 4 | 160 |
+| 5. The other modules moved | HR, Assets, Maintenance and the rest appear as groups | 14 | 560 |
+
+In every slice, if the server's answer fails, the shell draws today's flat lists. The search and the collapse do not depend on the answer.
+
+### Slice 1: the endpoint and ONE module moved (no visible change)
+
+A server endpoint `GET /api/v1/me/menu` built from the module manifests, and a shell that reads it. Stock (6 items) is moved. The
+records have no `parent` yet, so they draw flat. No database table.
 
 | File | Change | Lines, about |
 |---|---|---|
 | `lib/letflow/modules/menu.ex` (new) | build the answer: installed modules, their records, permission filter, order | 100 |
 | `lib/letflow/modules/module.ex` | the optional manifest part `menu` | 20 |
 | `lib/letflow/modules/catalog.ex` | refuse a manifest whose record is incomplete (missing language, permission the module does not know) | 30 |
-| `lib/letflow/modules/stock/stock.ex` | the 6 records | 40 |
+| `lib/letflow/modules/stock/stock.ex` | the 6 records, labels copied from `navMessages.ts` | 40 |
 | `lib/letflow/routers/me.ex` | the route | 25 |
 | `lib/letflow/api/authorization.ex` | map the route to the existing permission `MyAccessRead` | 3 |
-| `test/letflow/routers/me_menu_routes_test.exs` (new) | server tests, below | 140 |
+| `test/letflow/routers/me_menu_routes_test.exs` (new) | server tests | 140 |
 | `web/src/api/me.ts` | the call | 10 |
 | `web/src/hooks/useMenu.ts` (new) | read the answer, per company | 30 |
 | `web/src/components/layout/AppShell.tsx` | use the answer, fall back to today's items | 30 |
-| `web/src/components/layout/__tests__/AppShell.menu.test.tsx` (new) | web tests, below | 120 |
+| `web/src/components/layout/__tests__/AppShell.menu.test.tsx` (new) | web tests | 120 |
 | `docs/bp/platform.json` and `platform.md` | the new route in the process map | 30 |
 
-**Size: about 12 files and 580 lines, about half of it tests.** An estimate from reading the files, not a measurement. A new route
-also moves a few existing route-count tests, a handful of lines each.
+- **Tests:** a company with stock installed gets the 6 items; without stock, or with stock uninstalled, none; a person without
+  `StockRead` does not get the items that need it; another company's modules never appear; with the answer the stock items come from
+  it in ru and kk; with a failed answer the menu is exactly today's; `navRoleWalk.test.tsx` stays green with the same counts.
+- **Stays unchanged:** what every user sees; addresses, pages, permissions, role grants; the other 9 modules, the platform's items,
+  the process items; the mobile application.
 
-**What stays unchanged:**
-- what every user sees, on the day it is merged;
-- all addresses, pages, permissions and role grants;
-- the platform's 35 items, the other 9 modules' items and the process items;
-- the three groups and the current order;
-- the mobile application.
+### Slice 2: the hierarchy
 
-**No feature flag and no new security** (D-277): the endpoint is a read of the caller's own menu under a permission every signed-in
-person already holds, and every page keeps its own checks.
+| File | Change | Lines, about |
+|---|---|---|
+| `lib/letflow/modules/menu.ex` | group records in the answer, groups with nothing visible left out | 60 |
+| `lib/letflow/modules/module.ex` | group records in the manifest part | 10 |
+| `lib/letflow/modules/catalog.ex` | refuse depth over 3, unknown parent, loop | 40 |
+| `lib/letflow/modules/stock/stock.ex` | Warehouse and its two sub-groups, `parent` on the 6 items | 30 |
+| `test/letflow/routers/me_menu_routes_test.exs` | server tests | 110 |
+| `web/src/hooks/useMenu.ts` | the shape of a group | 15 |
+| `web/src/components/layout/NavTree.tsx` (new) | draw the levels, open and close, open the way to the current page, one-item rule | 130 |
+| `web/src/components/layout/AppShell.tsx` | draw through `NavTree` | 30 |
+| `web/src/styles/base.css` | indent and group row, expanded, rail, drawer | 40 |
+| `web/src/components/layout/__tests__/NavTree.test.tsx` (new) | web tests | 110 |
+| `web/src/components/layout/__tests__/navRoleWalk.test.tsx` | open the groups before counting; the counts do not change | 15 |
+| `docs/bp/platform.json` and `platform.md` | the map | 10 |
 
-**How it is tested:**
-- server: a company with stock installed gets the 6 items; a company without stock gets none; an uninstalled stock gives none; a
-  person without `StockRead` does not get the items that need it; another company's modules never appear in the answer;
-- web: with the answer, the stock items come from it in ru and kk; with a failed answer, the menu is exactly today's;
-- regression: the existing test that opens every menu link for four roles stays green with the same counts
-  (`web/src/components/layout/__tests__/navRoleWalk.test.tsx:74`).
+- **Tests:** R1.2 to R1.9, one test each: three levels drawn; a fourth level refused on the server; the group of the current page is
+  open; a person who sees only Quick count gets it without a group; the rail shows icons without groups; a failed answer gives
+  today's flat menu. At 390 px: screenshots of the drawer with a group open, in en, ru and kk. Browser tests that click a stock link
+  in the menu open the group first; the change task finds them with a grep over `web/tests/e2e`.
+- **Stays unchanged:** the endpoint's address and permission; all page addresses and permissions; the 9 modules not yet moved, the
+  platform's items and the process items (all flat); the collapse; the drawer.
 
-**After the slice, in this order (named for scale, not queued):** move the other 9 modules and the platform items and delete the
-three lists in code; then sub-groups; then the company table and the admin page "Menu" (hide, reorder).
+### Slice 3: the quick search and filter
 
-## 5. Owner decisions
+| File | Change | Lines, about |
+|---|---|---|
+| `web/src/components/layout/navSearch.ts` (new) | pure function: tree and text in, narrowed tree out | 70 |
+| `web/src/components/layout/NavSearch.tsx` (new) | the field, the keys, the result count, the search icon in the rail | 110 |
+| `web/src/components/layout/AppShell.tsx` | place the field, pass the narrowed tree on | 30 |
+| `web/src/components/layout/navMessages.ts` | placeholder, "Nothing found", result count in en, ru, kk | 15 |
+| `web/src/styles/base.css` | the field on the dark menu, expanded, rail, drawer | 25 |
+| `web/src/components/layout/__tests__/navSearch.test.ts` (new) | matching: parents kept, group match, case, ё, no match | 80 |
+| `web/src/components/layout/__tests__/AppShell.search.test.tsx` (new) | keys, Escape in the drawer, clear after navigation, rail icon, ru and kk | 110 |
+| `docs/bp/platform.json` and `platform.md` | the map | 10 |
 
-**1. Where do the default menu records live?**
-- **Recommended: in the module manifests, and a database table only for what a company changed** (hidden, moved).
-- The other answer: every record is a row in a table in every company, written at install. It is the most literal "register
-  table". Its cost: every new, renamed or moved item becomes a data migration over all companies, and each module upgrade must
-  merge its rows with what the company edited. Rough guess: the first slice doubles in size, and every later menu change stays
-  more expensive.
+- **Tests:** R2.2 to R2.9. At 390 px: screenshots of the drawer with a query that matches and one that does not.
+- **Stays unchanged:** the server, completely; the tree when the field is empty; permissions; the collapse state.
 
-**2. Should the Work group get one sub-group per module (Warehouse, Assets, Maintenance, HR and so on)?**
-- **Recommended: yes, as the step right after all modules are moved.** Today a company with all modules gets every module item
-  in one flat list; the test administrator's menu has 57 links (`navRoleWalk.test.tsx:74`).
-- The other answer: keep the three flat groups. It costs nothing to build. The list gets longer with every module (HR alone brings five
-  items).
+### Slice 4: the collapse control in the upper part
 
-**3. When does the company administrator get "hide and reorder"?**
-- **Recommended: later, after the move is finished and only when a pilot company asks.** Roles already hide what a person may
-  not use.
-- The other answer: build it now with the move. It adds a table, two routes, a permission and an admin screen. Rough guess:
-  about as much work again as the first slice, twice over, before any company has asked for it.
+| File | Change | Lines, about |
+|---|---|---|
+| `web/src/components/layout/AppShell.tsx` | move the existing button from the footer to the brand row | 40 |
+| `web/src/styles/base.css` | the button in the brand row and in the rail, fixed while the links scroll | 30 |
+| `web/src/components/layout/__tests__/AppShell.sidenav.test.tsx` | the button is above the first link and only once; state restored from the server's value | 80 |
+| `docs/bp/platform.json` and `platform.md` | the map | 10 |
+
+- **Tests:** R3.1 to R3.5; the existing tests N1 to N5 stay green. Screenshots at 1440 expanded and collapsed, and at 390 the drawer
+  without the button.
+- **Stays unchanged:** how collapsing works, the rail's width, the divider, the preference key and the server, the drawer under 900 px,
+  the rest of the footer.
+
+### Slice 5: the rest of the modules moved
+
+The nine other modules declare their records and groups, the same way stock did. No new mechanism.
+
+| File | Change | Lines, about |
+|---|---|---|
+| `lib/letflow/modules/assets/assets.ex` | 6 items, group Assets with sub-groups | 55 |
+| `lib/letflow/modules/hr/hr.ex` | 5 items, group HR with Hiring, Staff records, Time and payroll | 55 |
+| `lib/letflow/modules/org/org.ex` | 5 items, group Organization | 45 |
+| `lib/letflow/modules/maintenance/maintenance.ex` | 4 items, group Maintenance | 35 |
+| `lib/letflow/modules/exam/exam.ex` | 4 items, group Exams; "Exam builder" gets its missing ru and kk words | 35 |
+| `lib/letflow/modules/catalog_items/catalog_items.ex` | 2 items, group Catalog | 25 |
+| `lib/letflow/modules/locations/locations.ex` | 2 items, group Locations | 25 |
+| `lib/letflow/modules/codes/codes.ex` | 1 item | 15 |
+| `lib/letflow/modules/procurement/procurement.ex` | 1 item | 15 |
+| `test/letflow/modules/menu_manifests_test.exs` (new) | every module's records have the address and permission of its item today, and three languages | 130 |
+| `web/src/components/layout/__tests__/navRoleWalk.test.tsx` | the walk opens the new groups; same counts for the four roles | 25 |
+| `web/src/components/layout/__tests__/AppShell.menu.test.tsx` | a company with all modules: the groups in order, in ru and kk | 80 |
+| `docs/bp/platform.json` and `platform.md` | the map | 20 |
+
+- **Tests:** as in the table. Browser tests that click a moved link open its group first.
+- **Stays unchanged:** every address, page, permission and role grant; which person sees which item; the platform's own 35 items and the
+  process items (still flat); the renderer, the search and the collapse from slices 2 to 4.
+
+**After the five slices (named for scale, not queued):** move the platform's own items to records and delete the three lists in code
+(`AppShell.tsx:57-116`, the modules' `navItems`, `navMessages.ts` by address); then, when a pilot company asks, the company table and
+the admin page "Menu" (hide, reorder).
+
+## 6. Owner decisions
+
+The three decisions of the first version of this page **stand, each with its recommendation**. They are not reopened. The owner's
+hierarchy of 16 Dec is the answer to decision 2. No new decision is asked.
+
+**1. Where do the default menu records live?** In the module manifests, and a database table only for what a company changed
+(hidden, moved). The other answer, a full copy of all records in every company, would make every menu change a data migration over
+all companies.
+
+**2. Should the Work group get one sub-group per module (Warehouse, Assets, Maintenance, HR and so on)?** Yes. **Answered by the owner's
+addition of 16 Dec:** a hierarchy, for example HR > Hiring, HR > Payroll. It is requirement R1 and slices 2 and 5.
+
+**3. When does the company administrator get "hide and reorder"?** Later, after the move is finished and only when a pilot company
+asks. It is in none of the five slices.
