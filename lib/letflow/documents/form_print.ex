@@ -71,7 +71,7 @@ defmodule Letflow.Documents.FormPrint do
   @block_keys %{
     "text" => ["type", "label"],
     "title" => ["type", "label"],
-    "field" => ["type", "label", "key"],
+    "field" => ["type", "label", "key", "hide_if"],
     "table" => ["type", "rows", "totals", "columns"],
     "signature" => ["type", "label", "key", "parts", "stamp"],
     "signature_table" => ["type", "label", "key", "parts", "stamp"],
@@ -190,7 +190,10 @@ defmodule Letflow.Documents.FormPrint do
 
   defp block(_, _, path), do: {:error, {:unknown_block_type, path}}
 
-  defp block_rules("field", b, _c, path), do: check(is_binary(b["key"]), :bad_key, path)
+  defp block_rules("field", b, _c, path) do
+    with :ok <- check(is_binary(b["key"]), :bad_key, path),
+         do: check(is_nil(b["hide_if"]) or is_binary(b["hide_if"]), :bad_hide_if, path)
+  end
 
   defp block_rules(type, b, c, path) when type in ["signature", "signature_table"] do
     with :ok <- check(is_binary(b["key"]), :bad_key, path),
@@ -370,20 +373,29 @@ defmodule Letflow.Documents.FormPrint do
   """
   @spec resolve(map(), map(), String.t(), map()) :: [tuple()]
   def resolve(layout, data, lang, catalog) when lang in @langs do
-    items = Enum.map(layout["blocks"], &item(&1, data, lang, catalog))
+    items = Enum.map(visible(layout, data), &item(&1, data, lang, catalog))
 
     if lang == "kk" and Enum.any?(layout["blocks"], &draft?(&1, catalog)),
       do: items ++ [{:notice, text(catalog, "draft_notice", lang)}],
       else: items
   end
 
+  # A field block with `hide_if` is left out, label and all, when the data holds `true` under
+  # that key (a clause that applies to some documents of the form only). Missing data keeps it,
+  # so the empty print shows the whole form.
+  defp visible(layout, data),
+    do: Enum.reject(layout["blocks"], &(is_binary(&1["hide_if"]) and data[&1["hide_if"]] == true))
+
   @doc "Clean field values, repeated rows, totals and draft notice shared with company templates."
   @spec template_data(map(), map(), String.t(), map()) :: map()
   def template_data(layout, data, lang, catalog) when lang in @langs do
     model = resolve(layout, data, lang, catalog)
+    shown = visible(layout, data)
+    # a hidden field still fills its placeholder of a company template, with a blank
+    hidden = Map.new(layout["blocks"] -- shown, &{&1["key"], ""})
 
     fields =
-      Enum.zip(layout["blocks"], model)
+      Enum.zip(shown, model)
       |> Enum.flat_map(fn
         {%{"type" => "field", "key" => k}, {:field, _, v}} ->
           [{k, v}]
@@ -399,6 +411,7 @@ defmodule Letflow.Documents.FormPrint do
           []
       end)
       |> Map.new()
+      |> Map.merge(hidden)
 
     %{
       fields: fields,

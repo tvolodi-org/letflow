@@ -16,12 +16,14 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   alias Letflow.Modules.Hr.OrderPrint
 
   # The print form of every kind of the order engine (T-4428, T-4437: the hiring kind names
-  # `hr_order_hire`; T-4591 adds the three time kinds).
+  # `hr_order_hire`; T-4459: the leave kind names `hr_order_leave`; T-4591 adds the three time
+  # kinds).
   @forms [
     "hr_order_bonus",
     "hr_order_business_trip",
     "hr_order_cancel",
     "hr_order_hire",
+    "hr_order_leave",
     "hr_order_overtime",
     "hr_order_weekend_work"
   ]
@@ -131,9 +133,9 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     assert OrderKinds.print_form("bonus") == {:ok, "hr_order_bonus"}
     assert OrderKinds.print_form("cancellation") == {:ok, "hr_order_cancel"}
     assert OrderKinds.print_form("hiring") == {:ok, "hr_order_hire"}
-    # The leave order has no print template until H5-4: a print is refused, not a crash.
-    assert OrderKinds.print_form("leave") == {:error, :unknown_order_kind}
-    assert OrderPrint.empty_data("leave") == {:error, :unknown_order_kind}
+    # T-4459 (H5-4): the leave order has its print template now.
+    assert OrderKinds.print_form("leave") == {:ok, "hr_order_leave"}
+    assert OrderPrint.empty_data("leave") == {:ok, "hr_order_leave", %{}}
     assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
   end
 

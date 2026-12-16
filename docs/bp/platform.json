@@ -4530,7 +4530,7 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "order print (tenant copy of the KZ default template, planned H5-4)"
+          "order print (tenant copy of the KZ default template, built H5-4)"
         ],
         "functions": [
           "Letflow.Documents.OfficialFormTemplates.active_for_print"
@@ -4827,7 +4827,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2267"
+          "lib/letflow/api/authorization.ex:2273"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
