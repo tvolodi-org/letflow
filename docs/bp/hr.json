@@ -914,8 +914,8 @@
         "code_refs": [
           "lib/letflow/modules/hr/registers.ex:57",
           "lib/letflow/modules/hr/registers.ex:88",
-          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders-for-signature/:id",
-          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders-for-signature/:id/print",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/contracts",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments",
           "lib/letflow/api/authorization.ex:1710",
           "web/src/modules/hr/HrRegistersPage.tsx:51",
           "web/src/modules/hr/hr.api.ts:203",
@@ -1213,7 +1213,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/leave_movements.ex:49",
           "lib/letflow/modules/hr/leave_movements.ex:74",
-          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history"
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/leave-balance"
         ],
         "result": "the stored balance and its movements; a correction movement stored"
       }
