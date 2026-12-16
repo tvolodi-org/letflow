@@ -50,6 +50,9 @@ defmodule Letflow.Api.PermissionMatrix do
   @title "# letflow effective permission matrix"
   @regenerate "# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write"
   @columns "# columns: role permission allowed owner via"
+  # T-4645: after the rows, one line per module permission: `# kind <permission>=<kind>` (no space
+  # after the name, so a search for the rows of a permission, ` <permission> `, finds rows only).
+  @kind_prefix "# kind "
   @admin_roles ["PLATFORM_ADMIN", "TENANT_ADMIN"]
 
   # Exam's six atoms: their presence proves the matrix was computed over the
@@ -80,9 +83,11 @@ defmodule Letflow.Api.PermissionMatrix do
           modules: %{module_id() => String.t()},
           roles: [role_name()],
           permissions: [perm_name()],
-          rows: %{{role_name(), perm_name()} => row()}
+          rows: %{{role_name(), perm_name()} => row()},
+          kinds: %{perm_name() => String.t()}
         }
   @type build_inputs :: %{
+          optional(:kinds) => %{atom() => String.t()},
           allows?: (atom(), atom() -> boolean()),
           core_allows?: (atom(), atom() -> boolean()),
           module_permissions: [{module_id(), [atom()]}],
@@ -184,7 +189,11 @@ defmodule Letflow.Api.PermissionMatrix do
          modules: inputs.modules,
          roles: roles |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
          permissions: permissions |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
-         rows: rows
+         rows: rows,
+         kinds:
+           inputs
+           |> Map.get(:kinds, %{})
+           |> Map.new(fn {permission, kind} -> {Atom.to_string(permission), kind} end)
        }}
     end
   end
@@ -222,8 +231,9 @@ defmodule Letflow.Api.PermissionMatrix do
     build(Authorization.roles(), Authorization.permissions(), %{
       allows?: &Authorization.role_allows?/2,
       core_allows?: &Authorization.role_allows_without_module_grants?/2,
-      module_permissions: Enum.map(manifests, &{&1.id, &1.permissions}),
-      modules: Map.new(manifests, &{&1.id, &1.version})
+      module_permissions: Enum.map(manifests, &{&1.id, Catalog.permissions_of(&1)}),
+      modules: Map.new(manifests, &{&1.id, &1.version}),
+      kinds: Catalog.permission_kinds()
     })
   end
 
@@ -322,7 +332,14 @@ defmodule Letflow.Api.PermissionMatrix do
         render_row(role, permission, Map.fetch!(matrix.rows, {role, permission}))
       end
 
-    Enum.join(header_lines(matrix) ++ data, "\n") <> "\n"
+    Enum.join(header_lines(matrix) ++ data ++ kind_lines(matrix), "\n") <> "\n"
+  end
+
+  defp kind_lines(matrix) do
+    matrix
+    |> Map.get(:kinds, %{})
+    |> Enum.sort()
+    |> Enum.map(fn {permission, kind} -> @kind_prefix <> permission <> "=" <> kind end)
   end
 
   @doc "The eight header lines of `render/1` (the task prints them as the module-list proof)."
@@ -374,10 +391,12 @@ defmodule Letflow.Api.PermissionMatrix do
       |> drop_final_empty()
       |> Enum.map(&String.trim_trailing(&1, "\r"))
 
-    {header, data} = Enum.split(lines, 8)
+    {header, rest} = Enum.split(lines, 8)
+    {data, kind_lines} = Enum.split_while(rest, &(not String.starts_with?(&1, @kind_prefix)))
 
     with {:ok, head} <- parse_header(header),
          {:ok, rows} <- parse_rows(data),
+         {:ok, kinds} <- parse_kinds(kind_lines, 9 + length(data)),
          :ok <- check_counts(head, rows) do
       {:ok,
        %{
@@ -385,9 +404,25 @@ defmodule Letflow.Api.PermissionMatrix do
          modules: head.modules,
          roles: rows |> Map.keys() |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort(),
          permissions: rows |> Map.keys() |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort(),
-         rows: rows
+         rows: rows,
+         kinds: kinds
        }}
     end
+  end
+
+  defp parse_kinds(lines, first_line_no) do
+    lines
+    |> Enum.with_index(first_line_no)
+    |> Enum.reduce_while({:ok, %{}}, fn {line, line_no}, {:ok, acc} ->
+      with @kind_prefix <> rest <- line,
+           [permission, kind] when permission != "" <- String.split(rest, "="),
+           true <- kind in ~w(ordinary restricted ordinary,concealed restricted,concealed),
+           false <- Map.has_key?(acc, permission) do
+        {:cont, {:ok, Map.put(acc, permission, kind)}}
+      else
+        _ -> {:halt, {:error, {:malformed_row, line_no}}}
+      end
+    end)
   end
 
   defp drop_final_empty(lines) do
@@ -574,7 +609,8 @@ defmodule Letflow.Api.PermissionMatrix do
   end
 
   defp row_lines(matrix) do
-    for {{role, permission}, row} <- matrix.rows, do: render_row(role, permission, row)
+    rows = for {{role, permission}, row} <- matrix.rows, do: render_row(role, permission, row)
+    rows ++ kind_lines(matrix)
   end
 
   @doc """

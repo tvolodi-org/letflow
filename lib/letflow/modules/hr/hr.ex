@@ -24,6 +24,10 @@ defmodule Letflow.Modules.Hr do
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
   (T-4373).
 
+  Since T-4645 (owner D-286) both permissions of the module, `:HrAccess` and `:HrOrdersSignRead`,
+  are declared in `priv/modules/hr/access.json` as `restricted`; neither is named in core code or
+  in the manifest's own `permissions` list. A new permission of the module is a line in that file.
+
   ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.8.0
 
   The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
@@ -159,7 +163,7 @@ defmodule Letflow.Modules.Hr do
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [:HrOrdersSignRead],
+    permissions: [],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,

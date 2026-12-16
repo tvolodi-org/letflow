@@ -116,7 +116,6 @@ defmodule Letflow.Api.AuthorizationTest do
       :PhotosDelete,
       :OutboundDestinationsManage,
       :ApprovalRoutesManage,
-      :HrAccess,
       :TimeCodesManage
     ]
 
@@ -2612,7 +2611,6 @@ defmodule Letflow.Api.AuthorizationTest do
                    :PhotosDelete,
                    :OutboundDestinationsManage,
                    :ApprovalRoutesManage,
-                   :HrAccess,
                    :TimeCodesManage
                  ]
 

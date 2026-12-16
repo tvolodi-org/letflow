@@ -21,7 +21,7 @@ defmodule Letflow.Api.TenantGrants do
   | module | key | shape |
   |---|---|---|
   | `assets` | `storekeeper_grants` | the list of the STOREKEEPER's asset permissions (T-1570, unchanged) |
-  | `hr` | `role_grants` | the map `role => [permission]` (T-4555); the HR permissions `:HrAccess` and `:HrOrdersSignRead` live here |
+  | a module with an `access.json` | the file's `grants_key` | the map `role => [permission]` of the module's `restricted` permissions (T-4555, T-4645); for `hr` the key is `role_grants` |
 
   The assets store keeps its shape and its key: the `assets` manifest declares that key in its
   settings schema, and a module's manifest is a contract with the tenants that installed it (a
@@ -39,23 +39,16 @@ defmodule Letflow.Api.TenantGrants do
 
   alias Letflow.Api.Authorization
   alias Letflow.Audit
+  alias Letflow.Modules.Catalog
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
 
   require Logger
 
   # {module_id, key, kind, permissions}: where a permission group is stored and in which shape.
+  # The assets store is the core's own; every other store is declared by its module in
+  # `priv/modules/<id>/access.json` (T-4645, D-286), always as a map `role => [permission]`.
   @assets_store {"assets", "storekeeper_grants", :list, [:AssetsRead, :AssetsPost]}
-  @hr_store {"hr", "role_grants", :map, [:HrAccess, :HrOrdersSignRead]}
-  @stores [@assets_store, @hr_store]
-
-  # The module that owns each grantable permission.
-  @permission_module %{
-    AssetsRead: "assets",
-    AssetsPost: "assets",
-    HrAccess: "hr",
-    HrOrdersSignRead: "hr"
-  }
 
   @doc "The grants a new tenant gets: read and post (not reverse, reconcile or card write)."
   @spec default_storekeeper() :: [String.t()]
@@ -63,12 +56,21 @@ defmodule Letflow.Api.TenantGrants do
 
   @doc "The stores of the overlay: `{module_id, key, kind, permissions}`."
   @spec stores() :: [tuple()]
-  def stores, do: @stores
+  def stores do
+    module_stores =
+      for {module_id, key, permissions} <- Catalog.grant_stores(),
+          do: {module_id, key, :map, permissions}
+
+    [@assets_store | module_stores]
+  end
 
   @doc "The module that owns a grantable permission, or `nil`."
   @spec permission_module(atom()) :: String.t() | nil
-  def permission_module(permission) when is_atom(permission),
-    do: Map.get(@permission_module, permission)
+  def permission_module(permission) when is_atom(permission) do
+    Enum.find_value(stores(), fn {module_id, _key, _kind, permissions} ->
+      if permission in permissions, do: module_id
+    end)
+  end
 
   @doc """
   The role atom of a name in the closed set of grantable roles, or `nil` (a platform role, an
@@ -97,7 +99,7 @@ defmodule Letflow.Api.TenantGrants do
   @doc "The overlay of the tenant schema `prefix`; `%{}` (baseline) on any doubt."
   @spec load(String.t()) :: Authorization.role_overlay()
   def load(prefix) when is_binary(prefix),
-    do: load_modules(prefix, Enum.map(@stores, &elem(&1, 0)))
+    do: load_modules(prefix, Enum.map(stores(), &elem(&1, 0)))
 
   def load(_other), do: %{}
 
@@ -175,7 +177,7 @@ defmodule Letflow.Api.TenantGrants do
   defp module_ids_for(roles) do
     wanted = roles |> Enum.flat_map(&Map.get(Authorization.grantable(), &1, [])) |> Enum.uniq()
 
-    @stores
+    stores()
     |> Enum.filter(fn {_m, _k, _kind, perms} -> Enum.any?(perms, &(&1 in wanted)) end)
     |> Enum.map(&elem(&1, 0))
     |> Enum.uniq()
@@ -199,7 +201,7 @@ defmodule Letflow.Api.TenantGrants do
     case Map.fetch(Authorization.grantable(), role) do
       {:ok, permissions} ->
         permissions
-        |> Enum.filter(&(Map.get(@permission_module, &1) in installed))
+        |> Enum.filter(&(permission_module(&1) in installed))
         |> Enum.map(&Atom.to_string/1)
 
       :error ->
@@ -248,7 +250,7 @@ defmodule Letflow.Api.TenantGrants do
   defp check_installed(prefix, atoms) do
     installed = installed(prefix)
 
-    if Enum.all?(atoms, &(Map.get(@permission_module, &1) in installed)),
+    if Enum.all?(atoms, &(permission_module(&1) in installed)),
       do: :ok,
       else: {:error, :not_installed}
   end
@@ -256,7 +258,7 @@ defmodule Letflow.Api.TenantGrants do
   # The stores this role may hold permissions of: the assets store only for the STOREKEEPER (the
   # only role the closed set gives the asset permissions to), the HR store for every grantable role.
   defp role_stores(role) do
-    Enum.filter(@stores, fn {_m, _k, _kind, perms} ->
+    Enum.filter(stores(), fn {_m, _k, _kind, perms} ->
       Enum.any?(perms, &(&1 in Map.get(Authorization.grantable(), role, [])))
     end)
   end
@@ -350,7 +352,7 @@ defmodule Letflow.Api.TenantGrants do
 
   # The overlay of every module that holds grantable permissions, merged.
   defp load_modules(prefix, module_ids, preloaded \\ %{}) when is_list(module_ids) do
-    Enum.reduce(@stores, %{}, fn {module_id, key, kind, perms}, acc ->
+    Enum.reduce(stores(), %{}, fn {module_id, key, kind, perms}, acc ->
       if module_id in module_ids do
         settings = settings_of(prefix, module_id, preloaded)
         merge_overlays(acc, store_overlay(settings, key, kind, perms))

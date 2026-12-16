@@ -52,6 +52,7 @@ defmodule Letflow.Modules.Catalog do
   alias Letflow.Api.Authorization
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.ScopeDeclaration
+  alias Letflow.Modules.AccessFile
   alias Letflow.Modules.LedgerRegistration
   alias Letflow.Modules.ManifestHash
   alias Letflow.Modules.Module
@@ -66,6 +67,31 @@ defmodule Letflow.Modules.Catalog do
   @resolver_test_seam Application.compile_env(:letflow, :document_resolver_test_seam, false)
 
   @name_format ~r/\A[a-z][a-z0-9_]{0,63}\z/
+
+  # T-4645 (D-286): the permissions a module declares in `priv/modules/<id>/access.json`, read
+  # when this file is compiled. A file that does not parse stops the build.
+  @access_glob Path.expand("../../../priv/modules/*/access.json", __DIR__)
+  @access_paths @access_glob |> Path.wildcard() |> Enum.sort()
+  for path <- @access_paths, do: @external_resource(path)
+
+  @access_by_id Map.new(@access_paths, fn path ->
+                  case AccessFile.parse(File.read!(path)) do
+                    {:ok, access} ->
+                      {path |> Path.dirname() |> Path.basename(), access}
+
+                    {:error, reason} ->
+                      raise CompileError,
+                        file: path,
+                        description: "invalid access.json: #{inspect(reason)}"
+                  end
+                end)
+
+  @declared_access for {_id, access} <- @access_by_id, p <- access.permissions, do: p
+  @restricted_names for %{kind: :restricted, name: name} <- @declared_access, do: name
+  @concealed_names for %{concealed: true, name: name} <- @declared_access, do: name
+
+  @doc false
+  def __mix_recompile__?, do: @access_glob |> Path.wildcard() |> Enum.sort() != @access_paths
 
   defmodule WriteHandler do
     @moduledoc """
@@ -529,17 +555,137 @@ defmodule Letflow.Modules.Catalog do
 
   def manifest_hash(_other), do: {:error, :not_found}
 
-  @doc "The union of every registered module's own declared `:permissions`."
+  @doc """
+  The union of every registered module's own permissions: the manifest's `:permissions` and the
+  permissions of the module's `access.json`.
+  """
   @spec permissions() :: [atom()]
   def permissions do
     entry_modules()
-    |> Enum.flat_map(fn entry_module -> entry_module.manifest().permissions end)
+    |> Enum.flat_map(fn entry_module -> permissions_of(entry_module.manifest()) end)
     |> Enum.uniq()
   end
 
   @doc """
+  The permissions one manifest owns: its own `:permissions` list followed by the names in
+  `priv/modules/<id>/access.json`, if the module has that file (T-4645, D-286).
+  """
+  @spec permissions_of(Module.manifest()) :: [atom()]
+  def permissions_of(manifest) do
+    case Map.fetch(@access_by_id, Map.get(manifest, :id)) do
+      {:ok, access} -> manifest.permissions ++ Enum.map(access.permissions, & &1.name)
+      :error -> manifest.permissions
+    end
+  end
+
+  @doc """
+  True for a permission an `access.json` declares with the kind `restricted`: held by no role at
+  the start, the administrators included. A compile-time constant, safe on the request path.
+  """
+  @spec restricted_permission?(term()) :: boolean()
+  def restricted_permission?(permission), do: permission in @restricted_names
+
+  @doc "True for a permission an `access.json` marks `concealed`: a refused caller is told not found."
+  @spec concealed_permission?(term()) :: boolean()
+  def concealed_permission?(permission), do: permission in @concealed_names
+
+  @doc "The restricted permissions of the registered modules, in config and file order."
+  @spec restricted_permissions() :: [atom()]
+  def restricted_permissions do
+    Enum.flat_map(grant_stores(), fn {_id, _key, permissions} -> permissions end)
+  end
+
+  @doc """
+  Where a company's grants of each registered module's restricted permissions are stored:
+  `{module_id, settings key, permissions}`, one entry per module that declares any.
+  """
+  @spec grant_stores() :: [{String.t(), String.t(), [atom()]}]
+  def grant_stores do
+    for entry_module <- entry_modules(),
+        id = entry_module.manifest().id,
+        access = Map.get(@access_by_id, id),
+        access != nil,
+        restricted = for(%{kind: :restricted, name: name} <- access.permissions, do: name),
+        restricted != [],
+        do: {id, access.grants_key, restricted}
+  end
+
+  @doc """
+  The kind of every permission of the registered modules as text, for the permission matrix:
+  `ordinary` or `restricted`, followed by `,concealed` where the file says so. A permission
+  declared in a manifest's own list is ordinary.
+  """
+  @spec permission_kinds() :: %{atom() => String.t()}
+  def permission_kinds do
+    for entry_module <- entry_modules(),
+        manifest = entry_module.manifest(),
+        {name, kind} <- kinds_of(manifest),
+        into: %{},
+        do: {name, kind}
+  end
+
+  defp kinds_of(manifest) do
+    declared =
+      case Map.fetch(@access_by_id, manifest.id) do
+        {:ok, access} -> access.permissions
+        :error -> []
+      end
+
+    Enum.map(manifest.permissions, &{&1, "ordinary"}) ++
+      Enum.map(declared, fn p ->
+        {p.name, Atom.to_string(p.kind) <> if(p.concealed, do: ",concealed", else: "")}
+      end)
+  end
+
+  @doc """
+  Validates the text of an `access.json` as the file of `manifest`'s module, against
+  `known_manifests` (T-4645). Refused: whatever `AccessFile.parse/1` refuses (a kind outside the
+  closed list, a key that names a role), a permission of the core, a permission another module
+  owns, and a permission the manifest itself already lists.
+  """
+  @spec validate_access(Module.manifest(), String.t(), [Module.manifest()]) ::
+          :ok | {:error, tuple()}
+  def validate_access(manifest, text, known_manifests) do
+    with {:ok, access} <- AccessFile.parse(text) do
+      names = Enum.map(access.permissions, & &1.name)
+      owned = manifest.permissions ++ names
+      others = Enum.reject(known_manifests, &(&1.id == manifest.id))
+
+      with :ok <- check_no_core_collision(owned),
+           :ok <- check_not_listed_twice(owned),
+           do: check_not_owned_elsewhere(owned, others)
+    end
+  end
+
+  defp check_not_listed_twice(owned) do
+    case owned -- Enum.uniq(owned) do
+      [] -> :ok
+      [permission | _] -> {:error, {:access_duplicate_permission, permission}}
+    end
+  end
+
+  defp check_not_owned_elsewhere(owned, others) do
+    Enum.find_value(owned, :ok, fn permission ->
+      case Enum.find(others, &(permission in permissions_of(&1))) do
+        nil -> nil
+        other -> {:error, {:permission_declared_by_other_module, permission, other.id}}
+      end
+    end)
+  end
+
+  defp check_no_core_collision(owned) do
+    core_permissions = Authorization.core_permissions()
+
+    case Enum.find(owned, &(&1 in core_permissions)) do
+      nil -> :ok
+      permission -> {:error, {:core_permission_collision, permission}}
+    end
+  end
+
+  @doc """
   The union, over every registered module, of that module's own
-  `role_grants[role]` — empty list if no module grants anything to `role`.
+  `role_grants[role]` — empty list if no module grants anything to `role`. A restricted
+  permission is never in it.
   """
   @spec role_grants(role :: atom()) :: [atom()]
   def role_grants(role) do
@@ -548,6 +694,7 @@ defmodule Letflow.Modules.Catalog do
       Map.get(entry_module.manifest().role_grants, role, [])
     end)
     |> Enum.uniq()
+    |> Enum.reject(&restricted_permission?/1)
   end
 
   @doc """
@@ -791,21 +938,10 @@ defmodule Letflow.Modules.Catalog do
     end
   end
 
-  defp validate_no_core_permission_collision(manifest) do
-    # REQ-401: Authorization.permissions/0 now includes every registered
-    # module's own permissions (this module's own permissions/0 union folded
-    # in); this check must compare against core's permissions alone
-    # (Authorization.core_permissions/0), or every module would trivially
-    # collide with itself.
-    core_permissions = Authorization.core_permissions()
-
-    manifest.permissions
-    |> Enum.find(fn permission -> permission in core_permissions end)
-    |> case do
-      nil -> :ok
-      bad_permission -> {:error, {:core_permission_collision, bad_permission}}
-    end
-  end
+  # REQ-401: compared against core's permissions alone (Authorization.core_permissions/0), or
+  # every module would trivially collide with itself. T-4645: the access.json names included.
+  defp validate_no_core_permission_collision(manifest),
+    do: check_no_core_collision(permissions_of(manifest))
 
   defp validate_depends_on_registered(manifest, known_manifests) do
     known_ids =
@@ -840,7 +976,7 @@ defmodule Letflow.Modules.Catalog do
   defp validate_route_policy_permissions_declared(manifest) do
     manifest.route_policies
     |> Enum.find(fn {_method, _path_pattern, permission} ->
-      permission not in manifest.permissions
+      permission not in permissions_of(manifest)
     end)
     |> case do
       nil ->
@@ -955,13 +1091,7 @@ defmodule Letflow.Modules.Catalog do
   # Rule 9 (GH #2586 F4): raw per-manifest lists, never permissions/0 (Enum.uniq/1).
   defp validate_permissions_not_declared_elsewhere(manifest, known_manifests) do
     others = Enum.reject(known_manifests, &(&1.id == manifest.id))
-
-    Enum.find_value(manifest.permissions, :ok, fn permission ->
-      case Enum.find(others, &(permission in &1.permissions)) do
-        nil -> nil
-        other -> {:error, {:permission_declared_by_other_module, permission, other.id}}
-      end
-    end)
+    check_not_owned_elsewhere(permissions_of(manifest), others)
   end
 
   # Rule 11 (REQ-518 / GH #2535, design req518-compiler-scope-filter.md 3.2, SEC ruling R-3).

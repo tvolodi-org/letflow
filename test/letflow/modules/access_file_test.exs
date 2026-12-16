@@ -1,0 +1,274 @@
+defmodule Letflow.Modules.AccessFileTest do
+  @moduledoc """
+  T-4645 (owner D-286, `docs/bp/platform-module-independence.md` slice 1): a module's permissions
+  are read from `priv/modules/<id>/access.json`, and what each kind means is decided by the core.
+
+  A-1 the HR permissions come from HR's file and from nowhere in core; A-2 the kind `restricted`;
+  A-3 `concealed`; A-4 where a company's grants are stored; A-5 a wrong file is refused (made-up
+  kind, a role, a core permission, another module's permission); A-6 the matrix prints the kind.
+
+  Pure: compiled code and in-memory text only. The same rules with a real request through the HR
+  router are `Letflow.Modules.Hr.AccessFileRoutesTest`.
+  """
+
+  use ExUnit.Case, async: true
+  @moduletag :unit
+
+  alias Letflow.Api.Authorization
+  alias Letflow.Api.PermissionMatrix
+  alias Letflow.Api.TenantGrants
+  alias Letflow.Modules.AccessFile
+  alias Letflow.Modules.Catalog
+
+  @hr [:HrAccess, :HrOrdersSignRead]
+  @grantable_roles [
+    :TENANT_ADMIN,
+    :TENANT_AUDITOR,
+    :STOREKEEPER,
+    :PROCESS_DESIGNER,
+    :PROCESS_OPERATOR,
+    :TASK_WORKER
+  ]
+
+  # A made-up module: the manifest a file is validated against.
+  @manifest %{id: "made_up", permissions: []}
+
+  defp file(permissions, extra \\ %{}) do
+    Jason.encode!(
+      Map.merge(
+        %{"format" => 1, "grants_key" => "role_grants", "permissions" => permissions},
+        extra
+      )
+    )
+  end
+
+  defp validate(text), do: Catalog.validate_access(@manifest, text, Catalog.all_manifests())
+
+  describe "A-1 declared by the module" do
+    test "the two HR permissions are HR's, from its access.json" do
+      {:ok, hr} = Catalog.fetch("hr")
+
+      assert hr.manifest().permissions == []
+      assert Catalog.permissions_of(hr.manifest()) == @hr
+
+      for permission <- @hr do
+        refute permission in Authorization.core_permissions()
+        assert permission in Authorization.permissions()
+        assert Authorization.permission_scope(permission) == :tenant
+        assert Authorization.required_permission(permission) == permission
+      end
+    end
+
+    test "the committed file parses to exactly this" do
+      assert AccessFile.parse(File.read!("priv/modules/hr/access.json")) ==
+               {:ok,
+                %{
+                  grants_key: "role_grants",
+                  permissions: [
+                    %{name: :HrAccess, kind: :restricted, concealed: false},
+                    %{name: :HrOrdersSignRead, kind: :restricted, concealed: true}
+                  ]
+                }}
+    end
+
+    test "every production manifest still validates, the file's names included" do
+      for manifest <- Catalog.all_manifests(), manifest.id == "hr" do
+        assert Catalog.validate(manifest) == :ok
+      end
+
+      assert Catalog.validate_access(
+               Enum.find(Catalog.all_manifests(), &(&1.id == "hr")),
+               File.read!("priv/modules/hr/access.json"),
+               Catalog.all_manifests()
+             ) == :ok
+    end
+  end
+
+  describe "A-2 the kind restricted" do
+    test "no role holds a restricted permission at the start, the administrators included" do
+      for permission <- @hr, role <- Authorization.roles() do
+        refute Authorization.role_allows?(role, permission), "#{role} #{permission}"
+      end
+    end
+
+    test "it can be given to every company role and to no other role" do
+      assert Enum.sort(Map.keys(Authorization.grantable())) == Enum.sort(@grantable_roles)
+
+      assert Authorization.grantable() == %{
+               TENANT_ADMIN: @hr,
+               TENANT_AUDITOR: @hr,
+               STOREKEEPER: [:AssetsRead, :AssetsPost] ++ @hr,
+               PROCESS_DESIGNER: @hr,
+               PROCESS_OPERATOR: @hr,
+               TASK_WORKER: @hr
+             }
+    end
+
+    test "with the grant the role holds it, and only that role" do
+      for role <- @grantable_roles, permission <- @hr do
+        overlay = %{role => [permission]}
+        assert Authorization.has_permission_in_scope?([role], permission, false, overlay)
+
+        for other <- @grantable_roles -- [role] do
+          refute Authorization.has_permission_in_scope?([other], permission, false, overlay)
+        end
+      end
+    end
+
+    test "an ordinary module permission is unaffected: the company administrator has it" do
+      refute Catalog.restricted_permission?(:StockRead)
+      assert Authorization.role_allows?(:TENANT_ADMIN, :StockRead)
+      assert Catalog.permission_kinds()[:StockRead] == "ordinary"
+    end
+  end
+
+  describe "A-3 and A-4" do
+    test "concealed is read from the file" do
+      assert Catalog.concealed_permission?(:HrOrdersSignRead)
+      refute Catalog.concealed_permission?(:HrAccess)
+      refute Catalog.concealed_permission?(:StockRead)
+      refute Catalog.concealed_permission?(:Unknown)
+    end
+
+    test "the grants store and the owner module of each permission are read from the file" do
+      assert TenantGrants.stores() == [
+               {"assets", "storekeeper_grants", :list, [:AssetsRead, :AssetsPost]},
+               {"hr", "role_grants", :map, @hr}
+             ]
+
+      assert TenantGrants.permission_module(:HrAccess) == "hr"
+      assert TenantGrants.permission_module(:HrOrdersSignRead) == "hr"
+      assert TenantGrants.permission_module(:AssetsRead) == "assets"
+      assert TenantGrants.permission_module(:AuditRead) == nil
+    end
+  end
+
+  describe "A-5 a wrong file is refused" do
+    test "a made-up kind" do
+      text = file([%{"name" => "MadeUpRead", "kind" => "everybody"}])
+      assert validate(text) == {:error, {:access_unknown_kind, "everybody"}}
+    end
+
+    test "a role, on a permission or on the file" do
+      text =
+        file([%{"name" => "MadeUpRead", "kind" => "ordinary", "roles" => ["STOREKEEPER"]}])
+
+      assert validate(text) == {:error, {:access_unknown_key, "roles"}}
+
+      text = file([], %{"role_grants" => %{"STOREKEEPER" => ["MadeUpRead"]}})
+      assert validate(text) == {:error, {:access_unknown_key, "role_grants"}}
+    end
+
+    test "a permission of the core" do
+      text = file([%{"name" => "AuditRead", "kind" => "restricted"}])
+      assert validate(text) == {:error, {:core_permission_collision, :AuditRead}}
+    end
+
+    test "another module's permission, from its manifest or from its file" do
+      text = file([%{"name" => "StockRead", "kind" => "restricted"}])
+
+      assert validate(text) ==
+               {:error, {:permission_declared_by_other_module, :StockRead, "stock"}}
+
+      text = file([%{"name" => "HrAccess", "kind" => "ordinary"}])
+      assert validate(text) == {:error, {:permission_declared_by_other_module, :HrAccess, "hr"}}
+    end
+
+    test "a name the manifest already lists" do
+      manifest = %{id: "made_up", permissions: [:MadeUpRead]}
+      text = file([%{"name" => "MadeUpRead", "kind" => "restricted"}])
+
+      assert Catalog.validate_access(manifest, text, []) ==
+               {:error, {:access_duplicate_permission, :MadeUpRead}}
+    end
+
+    test "a name twice, a malformed name, a malformed concealed, a missing grants key" do
+      entry = %{"name" => "MadeUpRead", "kind" => "ordinary"}
+
+      assert validate(file([entry, entry])) ==
+               {:error, {:access_duplicate_permission, "MadeUpRead"}}
+
+      assert validate(file([%{entry | "name" => "made up"}])) ==
+               {:error, {:access_invalid_permission_name, "made up"}}
+
+      assert validate(file([Map.put(entry, "concealed", "yes")])) ==
+               {:error, {:access_invalid_concealed, "yes"}}
+
+      text =
+        Jason.encode!(%{
+          "format" => 1,
+          "permissions" => [%{"name" => "MadeUpRead", "kind" => "restricted"}]
+        })
+
+      assert validate(text) == {:error, {:access_invalid_grants_key, nil}}
+    end
+
+    test "not JSON, not an object, another format" do
+      assert validate("nonsense") == {:error, {:access_not_an_object, nil}}
+      assert validate("[]") == {:error, {:access_not_an_object, nil}}
+
+      assert validate(file([], %{"format" => 2})) == {:error, {:access_unsupported_format, 2}}
+    end
+
+    test "a correct file of the made-up module is accepted" do
+      text =
+        file([
+          %{"name" => "MadeUpRead", "kind" => "ordinary"},
+          %{"name" => "MadeUpSecret", "kind" => "restricted", "concealed" => true}
+        ])
+
+      assert validate(text) == :ok
+    end
+  end
+
+  describe "A-6 the permission matrix prints the kind" do
+    setup do
+      {:ok, matrix} =
+        PermissionMatrix.build([:TENANT_ADMIN], @hr, %{
+          allows?: &Authorization.role_allows?/2,
+          core_allows?: &Authorization.role_allows_without_module_grants?/2,
+          module_permissions: [{"hr", @hr}],
+          modules: %{"hr" => "0.9.0"},
+          kinds: Map.take(Catalog.permission_kinds(), @hr)
+        })
+
+      {:ok, matrix: matrix, text: PermissionMatrix.render(matrix)}
+    end
+
+    test "one line per module permission, after the rows, and it parses back", ctx do
+      assert String.ends_with?(
+               ctx.text,
+               "# kind HrAccess=restricted\n# kind HrOrdersSignRead=restricted,concealed\n"
+             )
+
+      assert PermissionMatrix.parse(ctx.text) == {:ok, ctx.matrix}
+    end
+
+    test "a permission that changes kind makes the golden stale, naming the line", ctx do
+      changed = %{ctx.matrix | kinds: Map.put(ctx.matrix.kinds, "HrAccess", "ordinary")}
+
+      assert {:error, {:golden_stale, %{added: added, removed: removed}}} =
+               PermissionMatrix.freshness(ctx.matrix, changed)
+
+      assert added == ["# kind HrAccess=ordinary"]
+      assert removed == ["# kind HrAccess=restricted"]
+    end
+
+    test "a golden from before this slice (no kind lines) still parses", ctx do
+      old = String.replace(ctx.text, ~r/# kind [^\n]*\n/, "")
+      assert {:ok, %{kinds: kinds}} = PermissionMatrix.parse(old)
+      assert kinds == %{}
+    end
+
+    test "a malformed kind line is refused", ctx do
+      bad = String.replace(ctx.text, "# kind HrAccess=restricted", "# kind HrAccess=everybody")
+      assert {:error, {:malformed_row, _line}} = PermissionMatrix.parse(bad)
+    end
+
+    test "the committed golden carries the kind of both HR permissions" do
+      golden = File.read!("priv/permission_matrix/effective.golden")
+      assert golden =~ "\n# kind HrAccess=restricted\n"
+      assert golden =~ "\n# kind HrOrdersSignRead=restricted,concealed\n"
+    end
+  end
+end

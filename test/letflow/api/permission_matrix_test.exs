@@ -52,7 +52,14 @@ defmodule Letflow.Api.PermissionMatrixTest do
         {{role, perm}, row}
       end
 
-    %{format: 1, modules: modules, roles: Enum.sort(@roles), permissions: permissions, rows: rows}
+    %{
+      format: 1,
+      modules: modules,
+      roles: Enum.sort(@roles),
+      permissions: permissions,
+      rows: rows,
+      kinds: %{}
+    }
   end
 
   # The baseline every classification case starts from: core atom CoreA (PA/TA via core),
@@ -148,7 +155,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
            Letflow.Modules.Stock.manifest().permissions ++
            Letflow.Modules.Assets.manifest().permissions ++
            Letflow.Modules.Maintenance.manifest().permissions ++
-           Letflow.Modules.Hr.manifest().permissions)
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Hr.manifest()))
         |> Enum.map(&Atom.to_string/1)
         |> Enum.sort()
 
