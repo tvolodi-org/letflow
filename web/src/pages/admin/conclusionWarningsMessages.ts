@@ -13,8 +13,9 @@ export interface ConclusionWarningsCatalog {
   searchPlaceholder: string
   search: string
   recipientsEmpty: string
+  recipientsEmptySearch: string
   recipientsLimit: string
-  recipientsLoadError: string
+  recipientUnreadable: string
   save: string
   saved: string
   saveError: string
@@ -33,9 +34,10 @@ export const conclusionWarningsMessages: Record<UiLocale, ConclusionWarningsCata
     searchLabel: 'Find a user',
     searchPlaceholder: 'Name, e-mail or login',
     search: 'Find',
-    recipientsEmpty: 'No user matches the search.',
+    recipientsEmpty: 'No users to choose.',
+    recipientsEmptySearch: 'No user matches the search.',
     recipientsLimit: 'The first 100 users are listed. Use the search to narrow the list.',
-    recipientsLoadError: 'The list of users could not be read.',
+    recipientUnreadable: 'This chosen user could not be read.',
     save: 'Save',
     saved: 'Conclusion warnings saved.',
     saveError: 'Could not save the conclusion warnings.',
@@ -52,9 +54,10 @@ export const conclusionWarningsMessages: Record<UiLocale, ConclusionWarningsCata
     searchLabel: 'Найти сотрудника',
     searchPlaceholder: 'Имя, почта или логин',
     search: 'Найти',
-    recipientsEmpty: 'Сотрудник не найден.',
+    recipientsEmpty: 'Некого выбрать.',
+    recipientsEmptySearch: 'Сотрудник не найден.',
     recipientsLimit: 'Показаны первые 100 сотрудников. Уточните поиск, чтобы сузить список.',
-    recipientsLoadError: 'Не удалось прочитать список сотрудников.',
+    recipientUnreadable: 'Не удалось прочитать данные выбранного сотрудника.',
     save: 'Сохранить',
     saved: 'Предупреждения об окончании заключений сохранены.',
     saveError: 'Не удалось сохранить предупреждения об окончании заключений.',
@@ -71,9 +74,10 @@ export const conclusionWarningsMessages: Record<UiLocale, ConclusionWarningsCata
     searchLabel: 'Қызметкерді табу',
     searchPlaceholder: 'Аты, поштасы немесе логині',
     search: 'Табу',
-    recipientsEmpty: 'Қызметкер табылмады.',
+    recipientsEmpty: 'Таңдайтын қызметкер жоқ.',
+    recipientsEmptySearch: 'Қызметкер табылмады.',
     recipientsLimit: 'Бірінші 100 қызметкер көрсетілген. Тізімді нақтылау үшін іздеуді қолданыңыз.',
-    recipientsLoadError: 'Қызметкерлер тізімін оқу мүмкін болмады.',
+    recipientUnreadable: 'Таңдалған қызметкердің мәліметтерін оқу мүмкін болмады.',
     save: 'Сақтау',
     saved: 'Қорытындылардың аяқталуы туралы ескертулер сақталды.',
     saveError: 'Ескертулерді сақтау мүмкін болмады.',

@@ -6,9 +6,15 @@
  *
  *  Shown by AppearanceSettingsPage to holders of `TenantSettingsManage`. The user list comes from
  *  the platform's own `GET /api/v1/identity/users` (held by the tenant administrator), so the
- *  recipients are users of THIS company and never a free e-mail address. */
+ *  recipients are users of THIS company and never a free e-mail address.
+ *
+ *  A chosen user that is not on the loaded page (the search hid it, or the company has more than
+ *  one page of users) is named by its OWN RECORD — the name and the e-mail of the user, read
+ *  through `GET /api/v1/identity/users/:id`, the same `:UsersManage` route and the same tenant
+ *  schema as the list — and never by its id (owner checklist item 5: "never raw UUIDs"). */
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
+import { usersApi } from '@/api/identity'
 import { tenantSettingsApi } from '@/api/tenantSettings'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { useAdminUsers } from '@/hooks/useAdminUsers'
@@ -29,12 +35,14 @@ const DAYS_MIN = 1
 const DAYS_MAX = 365
 const RECIPIENTS_MAX = 20
 const USER_PAGE_SIZE = 100
+const USER_DETAIL_STALE_MS = 5 * 60_000
 
 export function ConclusionWarnings() {
   const m = conclusionWarningsMessages[useUiLocale()]
   const toast = useToast()
   const qc = useQueryClient()
   const keys = useTenantScopedQueryKeys().me
+  const adminKeys = useTenantScopedQueryKeys().admin
   const settings = useTenantSettings()
 
   const [days, setDays] = useState<string | null>(null)
@@ -70,6 +78,18 @@ export function ConclusionWarnings() {
   const loaded = users.data?.items ?? []
   const listed = new Set(loaded.map(u => u.id))
   const offPage = chosen.filter(id => !listed.has(id))
+
+  // The record of every chosen user that the loaded page does not show: the name and the e-mail
+  // of the user, read one by one. The read is the platform's own user route, so it answers for the
+  // tenant of the caller only, and a user of another tenant is simply not found.
+  const offPageRecords = useQueries({
+    queries: offPage.map(id => ({
+      queryKey: adminKeys.userDetail(id),
+      queryFn: () => usersApi.get(id),
+      retry: false,
+      staleTime: USER_DETAIL_STALE_MS,
+    })),
+  })
 
   function toggle(id: string, checked: boolean) {
     const next = checked ? [...chosen, id] : chosen.filter(x => x !== id)
@@ -110,16 +130,17 @@ export function ConclusionWarnings() {
                     <Skeleton width="60%" />
                   </div>
                 ) : users.isError ? (
-                  <p className="lf-hint">{m.recipientsLoadError}</p>
+                  <FetchError onRetry={() => void users.refetch()} />
                 ) : (
                   <>
                     <form
+                      className="lf-toolbar"
                       onSubmit={e => {
                         e.preventDefault()
                         setQuery(term.trim())
                       }}
                     >
-                      <Field label={m.searchLabel} width="l">
+                      <Field label={m.searchLabel} width="m">
                         <input
                           type="text"
                           value={term}
@@ -137,28 +158,53 @@ export function ConclusionWarnings() {
                       </Button>
                     </form>
                     {loaded.length === 0 && offPage.length === 0 ? (
-                      <p className="lf-hint">{m.recipientsEmpty}</p>
+                      <p className="lf-hint">
+                        {query.trim() ? m.recipientsEmptySearch : m.recipientsEmpty}
+                      </p>
                     ) : (
                       <>
-                        {loaded.map(u => (
-                          <Checkbox
-                            key={u.id}
-                            label={`${u.display_name || u.username} (${u.email})`}
-                            checked={chosen.includes(u.id)}
-                            disabled={!chosen.includes(u.id) && chosen.length >= RECIPIENTS_MAX}
-                            onChange={checked => toggle(u.id, checked)}
-                            data-testid={`conclusion-warning-user-${u.id}`}
-                          />
-                        ))}
-                        {offPage.map(id => (
-                          <Checkbox
-                            key={id}
-                            label={id}
-                            checked
-                            onChange={() => toggle(id, false)}
-                            data-testid={`conclusion-warning-user-${id}`}
-                          />
-                        ))}
+                        {/* One checkbox per row: the design system's grid class puts the rows in a
+                            column with a token gap between them (the list never reads as one line). */}
+                        <div className="lf-form" data-testid="conclusion-warning-user-list">
+                          {loaded.map(u => (
+                            <Checkbox
+                              key={u.id}
+                              label={userLabel(u)}
+                              checked={chosen.includes(u.id)}
+                              disabled={!chosen.includes(u.id) && chosen.length >= RECIPIENTS_MAX}
+                              onChange={checked => toggle(u.id, checked)}
+                              data-testid={`conclusion-warning-user-${u.id}`}
+                            />
+                          ))}
+                          {offPage.map((id, index) => {
+                            const record = offPageRecords[index]
+                            const detail = record?.data
+
+                            if (!detail) {
+                              return record?.isError ? (
+                                <Checkbox
+                                  key={id}
+                                  label={m.recipientUnreadable}
+                                  checked
+                                  onChange={() => toggle(id, false)}
+                                  data-testid={`conclusion-warning-user-${id}`}
+                                />
+                              ) : (
+                                <Skeleton key={id} width="60%" />
+                              )
+                            }
+
+                            return (
+                              <Checkbox
+                                key={id}
+                                label={userLabel(detail)}
+                                checked
+                                onChange={() => toggle(id, false)}
+                                data-testid={`conclusion-warning-user-${id}`}
+                              />
+                            )
+                          })}
+                        </div>
                         {loaded.length >= USER_PAGE_SIZE && <p className="lf-hint">{m.recipientsLimit}</p>}
                       </>
                     )}
@@ -190,6 +236,11 @@ export function ConclusionWarnings() {
       </FormSection>
     </div>
   )
+}
+
+/** How a user is named in the list: the name, else the login, and the e-mail in brackets. */
+function userLabel(user: { display_name: string; username: string; email: string }): string {
+  return `${user.display_name || user.username} (${user.email})`
 }
 
 function sameIds(a: string[], b: string[]): boolean {
