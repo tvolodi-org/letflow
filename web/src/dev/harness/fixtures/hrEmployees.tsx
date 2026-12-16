@@ -55,10 +55,28 @@ const LONG_CARD = {
 /** A dismissed card: read-only (design 4.2, В9). The screen says so and offers no change of the card. */
 const DISMISSED_CARD = { ...CARD, record_id: 'card-dismissed', personnel_number: '000004', status: 'dismissed' }
 
+/** A working card with a probation (HR slice H3, build row B9; BP-HR-33): the block of the probation on the
+ *  card offers the mark of the probation passed. Invented people only (D-261). */
+const PROBATION_CARD = {
+  ...CARD,
+  record_id: 'card-probation',
+  personnel_number: '000005',
+  probation_end_date: '2026-06-15',
+}
+
+/** The same card after the mark: the block says the probation passed and offers no button any more. */
+const PROBATION_PASSED_CARD = {
+  ...PROBATION_CARD,
+  record_id: 'card-probation-passed',
+  personnel_number: '000006',
+  probation_passed_date: '2026-06-15',
+  probation_passed_by: 'u-1',
+}
+
 /** Every card of the company, as the list of the cards shows it. The states that open a card in the pane of the
  *  list serve this list too: the pane of the list is on the screen beside the card, and a list that answers
  *  nothing would show a false "that employee card does not exist" on it. */
-const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD]
+const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD, PROBATION_CARD, PROBATION_PASSED_CARD]
 
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
@@ -76,6 +94,16 @@ const cardRoute: FixtureRoute = {
 const secondCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-2' && method === 'GET',
   reply: () => ({ status: 200, body: CARDS[1] }),
+}
+/** A card with a probation (B9): the block of the probation on the card. */
+const probationCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-probation' && method === 'GET',
+  reply: () => ({ status: 200, body: PROBATION_CARD }),
+}
+/** The same card after the mark of the probation (B9). */
+const probationPassedCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-probation-passed' && method === 'GET',
+  reply: () => ({ status: 200, body: PROBATION_PASSED_CARD }),
 }
 const longCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-long' && method === 'GET',
@@ -252,5 +280,22 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routePattern: '/admin/hr/employees/:id',
     routes: [employeesRoute(ALL_CARDS), dismissedCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-dismissed" />),
+  },
+  {
+    // A working employee with a probation: the block of the probation on the card offers the mark of the
+    // probation passed (B9, BP-HR-33).
+    name: 'hr-employee-card-probation',
+    initialPath: '/admin/hr/employees/card-probation',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), probationCardRoute, historyRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-probation" />),
+  },
+  {
+    // The same employee after the mark: the block says the probation passed and offers no button.
+    name: 'hr-employee-card-probation-passed',
+    initialPath: '/admin/hr/employees/card-probation-passed',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), probationPassedCardRoute, historyRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-probation-passed" />),
   },
 ]
