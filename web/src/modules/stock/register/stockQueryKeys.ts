@@ -14,5 +14,7 @@ export const stockQueryKeys = {
   quickCountTask: (tenantId: string, taskId: string) => ['stock', tenantId, 'quick-count-task', taskId] as const,
   minimums: (tenantId: string, below: boolean) => ['stock', tenantId, 'minimums', below] as const,
   minimumsAll: (tenantId: string) => ['stock', tenantId, 'minimums'] as const,
+  conclusions: (tenantId: string, params: string) => ['stock', tenantId, 'conclusions', params] as const,
+  conclusion: (tenantId: string, id: string) => ['stock', tenantId, 'conclusion', id] as const,
   workbookImports: (tenantId: string) => ['stock', tenantId, 'workbook-imports'] as const,
 }

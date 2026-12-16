@@ -1,0 +1,290 @@
+/** ConclusionsPage — BP-STOCK-57 slice S4 (design `docs/bp/stock/conclusions.md` section 5): the register of import and
+ *  export conclusions, list side. One `ListDetail`; the address follows the selection. The panel is the read view
+ *  (Details, Items); the forms, the actions and the History tab are slice S5. No print (owner D-285).
+ *  Loading and errors: DataTable skeleton and RegisterError for the list, QueryStateBoundary and RegisterError for the panel. */
+import { Fragment, useState } from 'react'
+import { useIntl } from 'react-intl'
+import { useNavigate, useParams } from 'react-router-dom'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useAuth } from '@/auth/AuthContext'
+import { Button } from '@/components/ui/Button'
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { formatDateText } from '@/components/ui/dateTimeModel'
+import { DetailHeader } from '@/components/ui/DetailHeader'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Field } from '@/components/ui/Field'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { PaginationControls } from '@/components/ui/PaginationControls'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Select } from '@/components/ui/Select'
+import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
+import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { DetailTabs, ListDetail } from '@/components/ui/listDetail'
+import { useDebounce } from '@/hooks/useDebounce'
+import { formatDate } from '@/i18n/format'
+import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
+import { SearchSelect } from '../documents/SearchSelect'
+import { StockIntlProvider } from '../StockIntlProvider'
+import { RegisterError } from '../register/RegisterShell'
+import { anyPickerTruncated, usePickerOptions } from '../register/stockPickers'
+import { stockQueryKeys } from '../register/stockQueryKeys'
+import { conclusionsApi, PAGE_SIZE, type ConclusionHeader, type ConclusionQuery, type ConclusionRow } from './conclusions.api'
+
+type HarnessProps = { initialSearch?: string; initialTab?: string; autoSelect?: boolean }
+const LIST = '/admin/stock/conclusions'
+const NO_FILTERS = { kind: '', state: '', validity: '', item: '' }
+const TONES: Record<string, StatusTone> = {
+  draft: 'neutral',
+  registered: 'info',
+  cancelled: 'danger',
+  not_yet_valid: 'neutral',
+  valid: 'success',
+  ending: 'warning',
+  expired: 'danger',
+}
+
+function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSelect = true }: HarnessProps) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `stock.concl.${id}` }, values)
+  const day = (iso: string) => formatDateText(iso, intl.locale)
+  const navigate = useNavigate()
+  const { id: selectedId } = useParams()
+  const tenantId = useAuth().session?.tenant_id ?? ''
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const [search, setSearch] = useState(initialSearch)
+  const [sort, setSort] = useState('valid_to')
+  const [dir, setDir] = useState('asc')
+  const [page, setPage] = useState(1)
+  const [tab, setTab] = useState(initialTab)
+  const applied = useDebounce(search.trim(), 300)
+  const query: ConclusionQuery = { ...filters, search: applied, sort, dir }
+
+  // a page number belongs to one set of filters: any other set starts at its first page
+  const queryKey = JSON.stringify(query)
+  const [pageFor, setPageFor] = useState(queryKey)
+  if (pageFor !== queryKey) {
+    setPageFor(queryKey)
+    setPage(1)
+  }
+
+  const list = useQuery({
+    queryKey: stockQueryKeys.conclusions(tenantId, `${queryKey}:${page}`),
+    queryFn: () => conclusionsApi.list(query, page),
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+  const view = useQuery({
+    queryKey: stockQueryKeys.conclusion(tenantId, selectedId ?? ''),
+    queryFn: () => conclusionsApi.get(selectedId ?? ''),
+    enabled: selectedId !== undefined,
+    retry: false,
+  })
+  const items = usePickerOptions('catalog_item')
+  const rows = list.data?.rows ?? []
+  const total = list.data?.total ?? 0
+  const filtered = applied !== '' || JSON.stringify(filters) !== JSON.stringify(NO_FILTERS)
+  const clear = () => {
+    setFilters(NO_FILTERS)
+    setSearch('')
+  }
+  const open = (id: string, replace = false) => navigate(`${LIST}/${encodeURIComponent(id)}`, { replace })
+
+  const pills = (c: ConclusionHeader) => (
+    <span className="lf-btn-row">
+      <StatusPill tone={TONES[c.state] ?? 'neutral'}>{t(`state.${c.state}`)}</StatusPill>
+      {c.validity && (
+        <StatusPill tone={TONES[c.validity] ?? 'neutral'} glyph={c.validity === 'valid' ? 'dot' : 'triangle'}>
+          {t(`validity.${c.validity}`)}
+        </StatusPill>
+      )}
+    </span>
+  )
+  const columns: DataTableColumn<ConclusionRow>[] = [
+    { key: 'name', label: t('col.name'), render: (r) => r.name },
+    { key: 'kind', label: t('col.kind'), render: (r) => t(`kind.${r.kind}`) },
+    { key: 'tnved', label: t('col.tnved'), mono: true, render: (r) => r.tnved_code },
+    { key: 'from', label: t('col.from'), mono: true, render: (r) => day(r.valid_from) },
+    { key: 'to', label: t('col.to'), mono: true, render: (r) => day(r.valid_to) },
+    { key: 'state', label: t('col.state'), render: pills },
+    { key: 'items', label: t('col.items'), mono: true, align: 'end', render: (r) => String(r.item_count) },
+  ]
+
+  const select = (key: keyof typeof NO_FILTERS, label: string, values: string[], words: string, all = t('all')) => (
+    <Select
+      name={`conclusions-filter-${key}`}
+      label={label}
+      width={key === 'state' ? 'm' : 's'}
+      value={filters[key]}
+      onChange={(value) => setFilters({ ...filters, [key]: value })}
+      options={[{ value: '', label: all }, ...values.map((value) => ({ value, label: value === 'all' ? t('all') : t(`${words}.${value}`) }))]}
+    />
+  )
+
+  const c = view.data
+  let detail: React.ReactNode = null
+  if (selectedId !== undefined && view.isError) {
+    detail = <RegisterError error={view.error} onRetry={() => void view.refetch()} />
+  } else if (selectedId !== undefined && view.isPending) {
+    detail = <QueryStateBoundary state="loading">{null}</QueryStateBoundary>
+  } else if (selectedId !== undefined && c) {
+    const facts: [string, React.ReactNode][] = [
+      ['col.number', c.number],
+      ['col.date', day(c.conclusion_date)],
+      ['col.kind', t(`kind.${c.kind}`)],
+      ['col.tnved', c.tnved_code],
+      ['col.from', day(c.valid_from)],
+      ['col.to', day(c.valid_to)],
+      ['field.issuedBy', c.issued_by],
+      ['field.note', c.note],
+      ['field.cancelReason', c.cancel_reason && [c.cancel_reason, c.cancelled_at && formatDate(c.cancelled_at, undefined, intl.locale)].filter(Boolean).join(' · ')],
+    ]
+    detail = (
+      <>
+        <DetailHeader title={c.name} status={pills(c)} />
+        <DetailTabs
+          aria-label={t('tabs')}
+          selected={tab}
+          onChange={setTab}
+          tabs={[
+            {
+              id: 'details',
+              label: t('tab.details'),
+              panel: (
+                <dl className="lf-dl">
+                  {facts.filter(([, value]) => value).map(([label, value]) => (
+                    <Fragment key={label}>
+                      <dt>{t(label)}</dt>
+                      <dd>{value}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              ),
+            },
+            {
+              id: 'items',
+              label: t('tab.items'),
+              count: c.items.length,
+              panel: (
+                <DataTable
+                  data={c.items}
+                  getRowId={(i) => i.id}
+                  emptyMessage={t('items.empty')}
+                  columns={[
+                    { key: 'code', label: t('item.code'), mono: true, render: (i) => i.code ?? '—' },
+                    {
+                      key: 'name',
+                      label: t('item.name'),
+                      render: (i) => (
+                        <>
+                          {i.name ?? '—'} {!i.active && <StatusPill tone="neutral">{t('item.inactive')}</StatusPill>}
+                        </>
+                      ),
+                    },
+                    { key: 'unit', label: t('item.unit'), render: (i) => i.unit ?? '—' },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
+      </>
+    )
+  }
+
+  return (
+    <>
+      {anyPickerTruncated(items) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} />
+      <div className="lf-toolbar" data-testid="conclusions-filters">
+        <Field label={t('search')} hint={t('searchHint')} width="m">
+          <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
+        </Field>
+        {select('kind', t('col.kind'), ['import', 'export'], 'kind')}
+        {select('state', t('col.state'), ['draft', 'registered', 'cancelled', 'all'], 'state', t('filter.state.default'))}
+        {select('validity', t('filter.validity'), ['valid', 'ending', 'expired', 'not_yet_valid'], 'validity')}
+        <SearchSelect
+          name="conclusions-filter-item"
+          label={t('filter.item')}
+          width="m"
+          value={filters.item}
+          onChange={(item) => setFilters({ ...filters, item })}
+          options={[{ value: '', label: t('all') }, ...items]}
+        />
+        <Select
+          name="conclusions-sort"
+          label={t('sort')}
+          width="m"
+          value={sort}
+          onChange={setSort}
+          options={['valid_to', 'number', 'conclusion_date', 'kind'].map((value) => ({ value, label: t(`sort.${value}`) }))}
+        />
+        <Select
+          name="conclusions-dir"
+          label={t('dir')}
+          width="m"
+          value={dir}
+          onChange={setDir}
+          options={['asc', 'desc'].map((value) => ({ value, label: t(`dir.${value}`) }))}
+        />
+      </div>
+      {list.data && <p className="caption" data-testid="conclusions-count">{t('count', { count: total })}</p>}
+      {list.isError && <RegisterError error={list.error} onRetry={() => void list.refetch()} />}
+      <div hidden={list.isError}>
+        <ListDetail
+          screen="stock.conclusions"
+          listLabel={t('listPane')}
+          listMin={320}
+          listDefault={60}
+          defaultSelectId={autoSelect ? (rows[0]?.id ?? null) : null}
+          onDefaultSelect={(id) => open(id, true)}
+          list={
+            <DataTable
+              columns={columns}
+              data={rows}
+              isLoading={list.isPending}
+              getRowId={(r) => r.id}
+              onRowClick={(r) => open(r.id)}
+              selectedId={selectedId ?? null}
+              emptyMessage={t(filtered ? 'empty.filtered.title' : 'empty.title')}
+              emptyText={t(filtered ? 'empty.filtered.text' : 'empty.text')}
+              emptyAction={filtered ? <Button variant="secondary" onClick={clear}>{t('clear')}</Button> : undefined}
+              labels={{ loading: intl.formatMessage({ id: 'stock.common.loading' }), retry: intl.formatMessage({ id: 'stock.common.retry' }) }}
+            />
+          }
+          listFooter={
+            total > PAGE_SIZE ? (
+              <PaginationControls
+                page={page}
+                pageSize={PAGE_SIZE}
+                totalItems={total}
+                onPageChange={setPage}
+                labels={{ showing: t('pager.showing'), of: t('pager.of'), previous: t('pager.previous'), next: t('pager.next'), page: '', itemsPerPage: '', pages: t('listPane') }}
+              />
+            ) : undefined
+          }
+          detail={detail ?? <></>}
+          empty={<EmptyState title={t('pick')} text={t('pickText')} />}
+          detailOpen={detail !== null}
+          onClose={() => navigate(LIST)}
+        />
+      </div>
+    </>
+  )
+}
+
+/** Screen harness: a searched list, the Items tab, or a list with no row chosen (the harness cannot follow a navigation). */
+export function ConclusionsPageHarness(props: HarnessProps) {
+  return (
+    <StockIntlProvider>
+      <ConclusionsInner {...props} />
+    </StockIntlProvider>
+  )
+}
+
+export default function ConclusionsPage() {
+  return (
+    <StockIntlProvider>
+      <ConclusionsInner />
+    </StockIntlProvider>
+  )
+}
