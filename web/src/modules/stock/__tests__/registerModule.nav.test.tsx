@@ -80,6 +80,8 @@ describe('N1 definition', () => {
       'admin/stock/movements',
       'admin/stock/counts',
       'admin/stock/counts/:id',
+      'admin/stock/conclusions',
+      'admin/stock/conclusions/:id',
       'admin/stock/help/:topic',
       'admin/stock/quick-count',
       'admin/stock/workbook-import',
@@ -91,6 +93,7 @@ describe('N1 definition', () => {
       ['Movements', '/admin/stock/movements', 'StockRead'],
       ['Counts', '/admin/stock/counts', 'StockRead'],
       ['Low stock', '/admin/stock/low-stock', 'StockRead'],
+      ['Conclusions', '/admin/stock/conclusions', 'StockRead'],
       ['Quick count', '/admin/stock/quick-count', 'StockQuickCount'],
     ])
   })
