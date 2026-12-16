@@ -1064,7 +1064,7 @@
       "a caller without HrAccess is refused; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked until built.",
+    "uat": "browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).",
     "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276",
     "status": "partial",
     "executed_by": "direct",
