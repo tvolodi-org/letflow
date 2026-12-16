@@ -45,12 +45,13 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     xml
   end
 
-  test "K-1: the registry holds bonus, cancellation, hiring (H3 B2), leave (H5-2) and the time kinds (T-4591)" do
+  test "K-1: the registry holds bonus, cancellation, hiring (H3 B2), dismissal (H4-1), leave (H5-2) and the time kinds (T-4591)" do
     assert OrderKinds.kinds() ==
              [
                "bonus",
                "business_trip",
                "cancellation",
+               "dismissal",
                "hiring",
                "leave",
                "overtime",

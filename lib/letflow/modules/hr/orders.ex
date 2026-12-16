@@ -60,9 +60,10 @@ defmodule Letflow.Modules.Hr.Orders do
          {:ok, series} <- series_of(Map.get(attrs, "kind")),
          fv =
            attrs |> Map.take(@create_keys) |> Map.merge(%{"series" => series, "state" => "draft"}),
-         :ok <- validate(prefix, fv),
-         {:ok, fv} <- expand(prefix, fv) do
-      write(:create, prefix, nil, fv, opts)
+         :ok <- validate(prefix, fv) do
+      with_employee_lock(prefix, fv, fn ->
+        with {:ok, fv} <- expand(prefix, fv, nil), do: write(:create, prefix, nil, fv, opts)
+      end)
     end
   end
 
@@ -74,9 +75,12 @@ defmodule Letflow.Modules.Hr.Orders do
          :ok <- check_keys(attrs, update_keys(order)),
          :ok <- check_draft(order),
          fv = order |> Map.drop(["record_id", "entity_type"]) |> unexpand() |> Map.merge(attrs),
-         :ok <- validate(prefix, fv),
-         {:ok, fv} <- expand(prefix, fv) do
-      write(:update, prefix, order["record_id"], fv, opts)
+         :ok <- validate(prefix, fv) do
+      id = order["record_id"]
+
+      with_employee_lock(prefix, fv, fn ->
+        with {:ok, fv} <- expand(prefix, fv, id), do: write(:update, prefix, id, fv, opts)
+      end)
     end
   end
 
@@ -477,15 +481,27 @@ defmodule Letflow.Modules.Hr.Orders do
   defp update_keys(%{"kind" => "cancellation"}), do: @update_keys -- ["employees"]
   defp update_keys(_), do: @update_keys
 
-  # The hiring kind copies position, unit, start date, salary and probation from its contract.
-  defp expand(prefix, %{"kind" => "hiring"} = fv), do: Hr.Hiring.expand(prefix, fv)
-  defp expand(prefix, %{"kind" => "leave"} = fv), do: Hr.Leave.expand(prefix, fv)
-  defp expand(_prefix, fv), do: {:ok, fv}
+  # One open dismissal per employee (R4): the check and the write run under the card's lock.
+  defp with_employee_lock(prefix, %{"kind" => "dismissal", "employees" => [emp]}, fun),
+    do: Hr.Cards.with_card_lock(prefix, emp, fun)
+
+  defp with_employee_lock(_prefix, _fv, fun), do: fun.()
+
+  # The hiring kind copies position, unit, start date, salary and probation from its contract; the
+  # dismissal kind checks its refusal rules and copies position, unit and contract; the leave kind
+  # checks its content and copies the stored count.
+  defp expand(prefix, %{"kind" => "hiring"} = fv, _id), do: Hr.Hiring.expand(prefix, fv)
+  defp expand(prefix, %{"kind" => "dismissal"} = fv, id), do: Hr.Dismissal.expand(prefix, fv, id)
+  defp expand(prefix, %{"kind" => "leave"} = fv, _id), do: Hr.Leave.expand(prefix, fv)
+  defp expand(_prefix, fv, _id), do: {:ok, fv}
 
   # The stored body of a hiring draft is already expanded; an edit starts from `contract_id` only
   # and is expanded again (a body the caller sends replaces it whole and is validated as sent).
   defp unexpand(%{"kind" => "hiring", "body" => %{"contract_id" => cid}} = fv),
     do: Map.put(fv, "body", %{"contract_id" => cid})
+
+  defp unexpand(%{"kind" => "dismissal", "body" => body} = fv),
+    do: Map.put(fv, "body", Hr.Dismissal.typed_body(body))
 
   defp unexpand(fv), do: fv
 
@@ -580,9 +596,18 @@ defmodule Letflow.Modules.Hr.Orders do
 
   defp card_ok?(prefix, kind, id) when is_binary(id) and byte_size(id) <= 36 do
     case ReadApi.lookup(prefix, id, [@card]) do
-      # leave: `Leave` refuses a status other than `working` with its own reason (R1)
-      {:ok, %{"status" => s}} -> kind == "leave" or s == "candidate" == (kind == "hiring")
-      _ -> false
+      # A dismissal refuses a card that is not working by its own rule R1 (`Hr.Dismissal`); a leave
+      # refuses a status other than `working` with its own reason (R1, `Hr.Leave`).
+      {:ok, %{"status" => s}} ->
+        case kind do
+          "dismissal" -> true
+          "leave" -> true
+          "hiring" -> s == "candidate"
+          _ -> s != "candidate"
+        end
+
+      _ ->
+        false
     end
   end
 
@@ -612,6 +637,9 @@ defmodule Letflow.Modules.Hr.Orders do
        do: :ok
 
   defp check_body("hiring", _body, _ids), do: {:error, {:field_invalid, "body"}}
+
+  # Kind `dismissal`: the whole body is checked by `Hr.Dismissal.expand/3`.
+  defp check_body("dismissal", body, _ids) when is_map(body), do: :ok
 
   # Kind `leave`: `Leave.expand/2` checks the content.
   defp check_body("leave", body, _ids) when is_map(body), do: :ok

@@ -1691,6 +1691,18 @@ defmodule Letflow.Api.Authorization do
 
   def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
 
+  # T-4451 (H4-1): the basis documents of a dismissal.
+  def endpoint_policy_key("POST", "/modules/hr/dismissal-documents"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/dismissal-documents/:id"), do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/dismissal-documents/:id/approve"),
+    do: :HrAccess
+
+  def endpoint_policy_key("DELETE", "/modules/hr/dismissal-documents/:id"), do: :HrAccess
+
+  def endpoint_policy_key("POST", "/modules/hr/dismissal-documents/:id/cancel"),
+    do: :HrAccess
+
   # T-4457 (HR H5-2): the leave application.
   def endpoint_policy_key("POST", "/modules/hr/leave-applications"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/leave-applications/:id"), do: :HrAccess

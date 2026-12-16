@@ -89,6 +89,9 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @hr_hiring "lib/letflow/modules/hr/hiring.ex"
   # T-4587: the cancel of a hiring deletes its draft documents under the hr Owner.
   @hr_hiring_process "lib/letflow/modules/hr/hiring_process.ex"
+  # T-4451: the basis documents of a dismissal and the notice register write under the hr Owner.
+  @hr_dismissal "lib/letflow/modules/hr/dismissal_documents.ex"
+
   # T-4457: the leave application writers write under the hr Owner.
   @hr_leave "lib/letflow/modules/hr/leave.ex"
   # T-4458: the leave balance register writers write under the hr Owner.
@@ -165,6 +168,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        @exam_writers ++
                        [
                          @hr_cards,
+                         @hr_dismissal,
                          @hr_hiring,
                          @hr_hiring_process,
                          @hr_leave,
@@ -793,6 +797,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  @exam_owner_callers ++
                  [
                    @hr_cards,
+                   @hr_dismissal,
                    @hr_hiring,
                    @hr_hiring_process,
                    @hr_leave,

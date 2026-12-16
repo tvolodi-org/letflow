@@ -100,6 +100,17 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /hirings/:id/cancel` (body `reason`, T-4587) | 200 the hiring, state `cancelled`, its draft documents deleted; 422 `field_invalid`, `hiring_not_open`, `hiring_order_approved` (`order_id`: cancel that order by a cancelling order) |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
+  T-4451 (H4-1) adds the basis documents of a dismissal (`Letflow.Modules.Hr.DismissalDocuments`),
+  all `:HrAccess`; the dismissal order itself is `POST /orders` with kind `dismissal`:
+
+  | Route | Ok |
+  |---|---|
+  | `POST /dismissal-documents` (body `kind` `application`/`notice`, `employee_id`, ...) | 201 the draft; 422 `not_working`, `no_probation`, `already_passed`, `dismissal_open`, `employees_invalid`, `field_invalid`, `field_not_allowed` |
+  | `GET /dismissal-documents/:id` | 200 the document; 404 for any id that is not one of this tenant |
+  | `POST /dismissal-documents/:id/approve` | 200 the document, a notice with its `number`; 422 `document_not_draft`, `order_date_outside_period` |
+  | `DELETE /dismissal-documents/:id` | 204 (a draft); 422 `document_not_draft` |
+  | `POST /dismissal-documents/:id/cancel` | 200 the cancelled document; 422 `document_not_approved`, `dismissal_open` |
+
   T-4457 (H5-2) adds the leave application (`Letflow.Modules.Hr.Leave`), all `:HrAccess`; the
   leave order goes through the order routes above (kind `leave`):
 
@@ -146,6 +157,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.CardPrint
+  alias Letflow.Modules.Hr.DismissalDocuments
   alias Letflow.Modules.Hr.HiringProcess
   alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.Hr.LeaveMovements
@@ -624,11 +636,26 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4451 (H4-1): the application and the notice of a dismissal.
+  authz_post "/dismissal-documents", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.create(prefix(conn), params(conn), conn.assigns.auth_context.user_id) do
+      {:ok, document} -> Response.created(conn, document)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   # T-4457 (H5-2): the leave application.
   authz_post "/leave-applications", :HrAccess, scope: :tenant_wide do
     case Leave.create(prefix(conn), params(conn), opts(conn)) do
       {:ok, application} -> Response.created(conn, application)
       {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_get "/dismissal-documents/:id", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.get(prefix(conn), id) do
+      {:ok, document} -> Response.ok(conn, document)
+      {:error, :not_found} -> Response.not_found(conn)
     end
   end
 
@@ -639,6 +666,13 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_post "/dismissal-documents/:id/approve", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.approve(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, document} -> Response.ok(conn, document)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_patch "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
     case Leave.update(prefix(conn), id, params(conn), opts(conn)) do
       {:ok, application} -> Response.ok(conn, application)
@@ -646,9 +680,23 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_delete "/dismissal-documents/:id", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.delete(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, _document} -> Response.no_content(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_delete "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
     case Leave.delete(prefix(conn), id, opts(conn)) do
       :ok -> Response.no_content(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_post "/dismissal-documents/:id/cancel", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.cancel(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, document} -> Response.ok(conn, document)
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -794,6 +842,12 @@ defmodule Letflow.Modules.Hr.Router do
   defp order_error(conn, :kind_not_postable),
     do: Response.unprocessable(conn, "kind_not_postable")
 
+  # T-4451 (H4-1): the refusals of a dismissal (rules R1 to R5) and of its basis documents.
+  defp order_error(conn, reason)
+       when reason in ~w(not_working no_probation already_passed probation_over date_before_assignment dismissal_open basis_missing document_not_draft document_not_approved)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
+
+  # T-4457 (H5-2): the refusals of a leave application and of its order.
   defp order_error(conn, reason)
        when reason in ~w(employee_not_working leave_dates_invalid leave_before_start leave_days_zero leave_overlap application_not_done application_not_draft)a,
        do: Response.unprocessable(conn, Atom.to_string(reason))
