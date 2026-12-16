@@ -321,7 +321,7 @@ const en: Record<string, string> = {
   'hr.hiring.contract.probationTo': 'Probation to',
   'hr.hiring.contract.probationReason': 'Why there is no probation',
   'hr.hiring.contract.probationWarning':
-    'The probation is longer than three months. The law allows less; check it before you save.',
+    'The probation is longer than three months. Check it before you save.',
   'hr.hiring.contract.submit': 'Save the contract and complete the step',
   'hr.hiring.contract.unitsUnavailable': 'The units of this company cannot be read, so no contract can be saved here.',
   'hr.hiring.contract.positionsUnavailable': 'The positions of this company cannot be read, so no contract can be saved here.',
@@ -701,7 +701,7 @@ const ru: Record<string, string> = {
   'hr.hiring.contract.probationTo': 'Испытательный срок по',
   'hr.hiring.contract.probationReason': 'Почему нет испытательного срока',
   'hr.hiring.contract.probationWarning':
-    'Испытательный срок длиннее трёх месяцев. Закон допускает меньше: проверьте это до сохранения.',
+    'Испытательный срок больше трёх месяцев. Проверьте его перед сохранением.',
   'hr.hiring.contract.submit': 'Сохранить договор и выполнить шаг',
   'hr.hiring.contract.unitsUnavailable': 'Подразделения этой компании прочитать нельзя, поэтому сохранить договор здесь нельзя.',
   'hr.hiring.contract.positionsUnavailable': 'Должности этой компании прочитать нельзя, поэтому сохранить договор здесь нельзя.',
@@ -1081,7 +1081,7 @@ const kk: Record<string, string> = {
   'hr.hiring.contract.probationTo': 'Сынақ мерзімі аяқталады',
   'hr.hiring.contract.probationReason': 'Сынақ мерзімі неге жоқ',
   'hr.hiring.contract.probationWarning':
-    'Сынақ мерзімі үш айдан ұзақ. Заң көрсетеді, оны тексеріңіз.',
+    'Сынақ мерзімі үш айдан ұзақ. Сақтамас бұрын оны тексеріңіз.',
   'hr.hiring.contract.submit': 'Шартқаны сақтап, қадамды орындау',
   'hr.hiring.contract.unitsUnavailable': 'Осы компанияның бөлімдерін оқу мүмкін емес, сондықтан шартты осында сақтау мүмкін емес.',
   'hr.hiring.contract.positionsUnavailable': 'Осы компанияның лауазымдарын оқу мүмкін емес, сондықтан шартты осында сақтау мүмкін емес.',

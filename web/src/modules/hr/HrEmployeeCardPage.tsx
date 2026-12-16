@@ -534,7 +534,9 @@ function HrEmployeeCardInner({
             {tab === 'card' && <ProbationBlock card={current} />}
 
             {/* A dismissed card is read-only: the server refuses the statement (`card_read_only`). */}
-            {tab === 'card' && !dismissed && (
+            {/* Hidden on the other tabs, not unmounted: a tab switch must not drop unsaved ticks. */}
+            {!dismissed && (
+              <div hidden={tab !== 'card'}>
               <section className="lf-card" aria-labelledby="hr-employee-deductions-title">
                 <div className="lf-card__head">
                   <h3 className="lf-card__title" id="hr-employee-deductions-title">
@@ -559,6 +561,7 @@ function HrEmployeeCardInner({
                   )}
                 </div>
               </section>
+              </div>
             )}
 
             {tab === 'documents' && (

@@ -5,13 +5,14 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B9 (BP-HR-33): the tax-deduction statement and the probation of the card of an employee. The statement is the nine ticks and the date of the statement; the ticks are stored on the card, so the form is on the card (the data lives there) and the same form is the step 4 of the hiring in the panel of the hiring. The probation is a data form of the card: the end date the hiring order copied and the mark that it passed. The employee of the run is an invented card of the company (D-261): its id comes as an input of the run, because a card needs a personnel number and an active org unit, which the run does not create. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ). The card of the run stays in the company: a card is not deleted, so the cleanup only reads it.",
+  "description": "HR slice H3, row B9 (BP-HR-33): the tax-deduction statement and the probation of the card of an employee. The statement is the nine ticks and the date of the statement; the ticks are stored on the card, so the form is on the card (the data lives there) and the same form is the step 4 of the hiring in the panel of the hiring. The probation is a data form of the card: the end date the hiring order copied and the mark that it passed. The employee of the run is an invented card of the company (D-261): its id comes as an input of the run, because a card needs a personnel number and an active org unit, which the run does not create. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ). The probation mark is set on a second invented card (input probation_card_id): a working employee whose card carries a probation end date and no mark yet; the mark is written once, so every run needs such a card. The cards of the run stay in the company: a card is not deleted, so the cleanup only reads it.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "employee_card_id"
+    "employee_card_id",
+    "probation_card_id"
   ],
   "defaults": {
     "tenant_slug": "sss-co",
@@ -88,9 +89,34 @@
       "actor": "hr_officer",
       "says": "The probation of the card: the mark is offered only while the employee works and the card carries a probation.",
       "ui": [
-        { "open": "/admin/hr/employees/${employee_card_id}" },
-        { "expect_visible": "Испытательный срок" }
+        { "open": "/admin/hr/employees/${probation_card_id}" },
+        { "expect_visible": "Испытательный срок" },
+        { "expect_visible": "Отметить, что испытательный срок пройден" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "Set the mark that the probation passed: the card says so and the mark is not offered any more.",
+      "ui": [
+        { "click": "Отметить, что испытательный срок пройден" },
+        { "expect_text": "Испытательный срок отмечен пройденным." },
+        { "expect_not_text": "Отметить, что испытательный срок пройден" },
+        { "screenshot": "the probation mark of the run" }
       ]
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "Read the change log of the card: the date the probation passed is named there.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${probation_card_id}/history" },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?field=probation_passed_date].field": "probation_passed_date"
+        }
+      }
     }
   ],
   "cleanup": [

@@ -1084,6 +1084,15 @@ describe('B9 the tax-deduction statement of the card', () => {
     await waitFor(() => expect(screen.queryByTestId('hr-hiring-deduction-2')).toBeNull())
   })
 
+  it('keeps an unsaved tick across a switch to another tab and back', async () => {
+    fakeServer()
+    renderPage('/admin/hr/employees/card-1')
+    fireEvent.click(await screen.findByTestId('hr-hiring-deduction-2'))
+    fireEvent.click(screen.getByRole('tab', { name: 'History' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Card' }))
+    expect(screen.getByTestId('hr-hiring-deduction-2')).toBeChecked()
+  })
+
   it('opens with the ticks and the date the card carries', async () => {
     fakeServer({
       card: {
