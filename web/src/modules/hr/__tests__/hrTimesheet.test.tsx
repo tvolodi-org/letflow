@@ -434,7 +434,7 @@ describe('H6-4 the month timesheet of the officer', () => {
     expect(await screen.findByText('The correction is removed. The cell is computed again.')).toBeInTheDocument()
   })
 
-  it('closes the month and the closed month says so', async () => {
+  it('closes the month: the dialog posts to /close', async () => {
     fakeServer()
     renderPage()
     await screen.findByText('Invented Person One')

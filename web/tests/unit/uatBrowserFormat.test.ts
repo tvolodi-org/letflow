@@ -464,6 +464,20 @@ describe('the verb expect_value_shape (T-4485): a value of the right shape, and 
     // The throw-away tenant is purged at the end.
     expect(raw.cleanup.map((s) => s.do?.path)).toContain('/api/v1/tenants/${slug}/purge')
   })
+
+  it('the browser scenario of the timesheet (T-4414) saves only paths and restores the role grants as a list', () => {
+    const raw = JSON.parse(readFileSync(join(DIR, 'BP-PLATFORM-60-hr-timesheet-ui.json'), 'utf8')) as Scenario
+    // The driver reads every save value as a path (readPath): an object there throws at the step.
+    for (const step of [...raw.steps, ...raw.cleanup]) {
+      for (const path of Object.values(step.save ?? {})) expect(typeof path).toBe('string')
+    }
+    // The PUT of the cleanup sends a JSON list, never a substituted string.
+    const restore = raw.cleanup.find((s) => s.do?.api === 'PUT' && s.do?.path === '/api/v1/tenant/role-grants')
+    expect(restore).toBeDefined()
+    const body = restore!.do!.body as { role: string; permissions: unknown }
+    expect(body.role).toBe('TENANT_ADMIN')
+    expect(Array.isArray(body.permissions)).toBe(true)
+  })
 })
 
 describe('the cases of the driver spec (T-4485): the spec file is never empty', () => {

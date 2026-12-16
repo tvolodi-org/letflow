@@ -143,7 +143,7 @@ last day, not dismissed before the first day). Rows are ordered by full name (de
 | remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/5` | the cell is computed again; the change-log line |
 | close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/4` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
 | reopen the month | same | "Reopen" button, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/reopen` | `Timesheets.reopen/5` | state `open`; a history line with the reason |
-| print | same | "Print" button (filled), "Print empty" (A-4) | `GET /api/v1/modules/hr/timesheets/:year/:month/print` | `OfficialFormTemplates.active_for_print/3` (`official_form_templates.ex:209`) with the sheet (frozen if closed) | the sheet for the paper signatures |
+| print | same | "Print" button (filled), "Print empty" (A-4) | `GET /api/v1/modules/hr/timesheets/:year/:month/print` (planned, H6-5: not served yet) | `OfficialFormTemplates.active_for_print/3` (`official_form_templates.ex:209`) with the sheet (frozen if closed) | the sheet for the paper signatures |
 | see the history | same | tab "History" of the month | `GET /api/v1/modules/hr/timesheets/:year/:month/history` | `Timesheets.history/3` | close and reopen events with actor, time, reason; corrections with old and new value |
 
 The functions of the table are the built ones (H6-1 and H6-2, T-4412 and T-4413, on the trunk of 15 Dec 2026): the module is
