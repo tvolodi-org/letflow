@@ -512,8 +512,15 @@ defmodule Letflow.Modules.Stock do
         label: %{"en" => "Low stock", "ru" => "Ниже минимума", "kk" => "Минимумнан төмен"}
       },
       %{
-        key: "stock.quick_count",
+        key: "stock.conclusions",
         order: 60,
+        route: "/admin/stock/conclusions",
+        permission: :StockRead,
+        label: %{"en" => "Conclusions", "ru" => "Заключения", "kk" => "Қорытындылар"}
+      },
+      %{
+        key: "stock.quick_count",
+        order: 70,
         route: "/admin/stock/quick-count",
         permission: :StockQuickCount,
         label: %{"en" => "Quick count", "ru" => "Быстрый пересчёт", "kk" => "Жылдам санақ"}

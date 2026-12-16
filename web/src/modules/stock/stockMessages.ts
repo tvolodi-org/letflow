@@ -9,6 +9,7 @@ import { countsEn, countsKk, countsRu } from './counts/countsMessages'
 import { qcEn, qcKk, qcRu } from './quickCount/quickCountMessages'
 import { wbEn, wbKk, wbRu } from './workbook/workbookMessages'
 import { lowEn, lowKk, lowRu } from './lowStock/lowStockMessages'
+import { conclEn, conclKk, conclRu } from './conclusions/conclusionMessages'
 
 export const STOCK_UI_LOCALES = ['en', 'ru', 'kk'] as const
 export type StockUiLocale = UiLocale
@@ -467,7 +468,7 @@ const kk: Record<string, string> = {
 }
 
 export const stockMessages: Record<StockUiLocale, Record<string, string>> = {
-  en: { ...en, ...countsEn, ...formEn, ...helpEn, ...qcEn, ...wbEn, ...lowEn },
-  ru: { ...ru, ...countsRu, ...formRu, ...helpRu, ...qcRu, ...wbRu, ...lowRu },
-  kk: { ...kk, ...countsKk, ...formKk, ...helpKk, ...qcKk, ...wbKk, ...lowKk },
+  en: { ...en, ...countsEn, ...formEn, ...helpEn, ...qcEn, ...wbEn, ...lowEn, ...conclEn },
+  ru: { ...ru, ...countsRu, ...formRu, ...helpRu, ...qcRu, ...wbRu, ...lowRu, ...conclRu },
+  kk: { ...kk, ...countsKk, ...formKk, ...helpKk, ...qcKk, ...wbKk, ...lowKk, ...conclKk },
 }

@@ -1,5 +1,5 @@
 /** Harness fixtures of the side menu as data (task T-4630). Invented data only.
- *  `side-menu-data`: stock installed, GET /me/menu answers the six stock records.
+ *  `side-menu-data`: stock installed, GET /me/menu answers the stock records.
  *  `side-menu-data-failed`: the same, but GET /me/menu fails, so the shell draws the module's own list. */
 import type { FixtureRoute, HarnessScreen } from '../types'
 import { makeRoutes } from './layoutBase'
@@ -16,6 +16,7 @@ const items = [
   item('movements', 'Movements', 'Движения', 'Қозғалыстар'),
   item('counts', 'Counts', 'Инвентаризации', 'Түгендеулер'),
   item('low-stock', 'Low stock', 'Ниже минимума', 'Минимумнан төмен'),
+  item('conclusions', 'Conclusions', 'Заключения', 'Қорытындылар'),
 ]
 
 function routes(menuStatus: number): FixtureRoute[] {

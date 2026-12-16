@@ -36,6 +36,7 @@ entry; they do not each need their own menu item.
 | `/admin/onboarding/:onboardingId/result` | Registration result after completion. |
 | `/admin/questions/:recordId/edit` | Edit action on a question. |
 | `/admin/questions/new` | New action on Questions. |
+| `/admin/stock/conclusions/:id` | Selected import or export conclusion. |
 | `/admin/stock/counts/:id` | Selected stock count. |
 | `/admin/stock/documents/:id` | Selected stock document. |
 | `/admin/stock/documents/new` | New action on Stock documents. |

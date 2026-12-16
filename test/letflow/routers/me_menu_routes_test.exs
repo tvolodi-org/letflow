@@ -30,6 +30,7 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
     {"/admin/stock/movements", "StockRead", "Движения", "Қозғалыстар"},
     {"/admin/stock/counts", "StockRead", "Инвентаризации", "Түгендеулер"},
     {"/admin/stock/low-stock", "StockRead", "Ниже минимума", "Минимумнан төмен"},
+    {"/admin/stock/conclusions", "StockRead", "Заключения", "Қорытындылар"},
     {"/admin/stock/quick-count", "StockQuickCount", "Быстрый пересчёт", "Жылдам санақ"}
   ]
 
@@ -63,7 +64,7 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
       {:ok, a: a, b: b}
     end
 
-    test "stock installed: the six items in order, with route, permission and three languages",
+    test "stock installed: the seven items in order, with route, permission and three languages",
          %{a: a} do
       install!(a, "stock")
       body = body!(menu(Fixture.auth_context(a, ["TENANT_ADMIN"])))
@@ -76,7 +77,7 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
              ) ==
                @expected
 
-      assert Enum.map(body["items"], & &1["order"]) == [10, 20, 30, 40, 50, 60]
+      assert Enum.map(body["items"], & &1["order"]) == [10, 20, 30, 40, 50, 60, 70]
       assert Enum.all?(body["items"], &(&1["module"] == "stock"))
 
       assert hd(body["items"]) == %{

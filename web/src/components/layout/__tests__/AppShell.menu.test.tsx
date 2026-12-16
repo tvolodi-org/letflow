@@ -155,6 +155,7 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
       '/admin/stock/movements Movements',
       '/admin/stock/counts Counts',
       '/admin/stock/low-stock Low stock',
+      '/admin/stock/conclusions Conclusions',
       '/admin/stock/quick-count Quick count',
     ])
   })
