@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 19 process(es): 2 implemented, 11 partial, 6 planned. Executed by: 18 direct, 1 definition.
+The area `hr` has 19 process(es): 2 implemented, 12 partial, 5 planned. Executed by: 18 direct, 1 definition.
 
 ## The processes of the area
 
@@ -24,7 +24,7 @@ The area `hr` has 19 process(es): 2 implemented, 11 partial, 6 planned. Executed
 | BP-HR-31 | Hire an employee in five steps | The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at... | Chief HR Officer (a user whose role carries the HR permission) | partial | definition:hr_hiring | no | no | see report |
 | BP-HR-32 | Conclude a labour contract with probation | The Chief HR Officer fills the contract form, approves it and prints it (H3). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
-| BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user whose role carries the HR permission), TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-HR-51 | Grant a leave: application and leave order | The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row i... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
@@ -410,7 +410,7 @@ The Chief HR Officer ticks the tax-deduction lines and sets the probation passed
 
 ## BP-HR-34 -- Read the contract and assignment registers
 
-The Chief HR Officer reads the contract and assignment registers filtered by date; the director read-only view comes with H7 (H3). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The posting of an approved contract into the contract register is not built yet, so the contract register stays empty until that posting is built. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -418,12 +418,12 @@ The Chief HR Officer reads the contract and assignment registers filtered by dat
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `Contract register /hr/registers/contracts`, `Assignment register /hr/registers/assignments`, call `planned`, function `filter by date`
-   Result: planned: the rows of the run
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `Contract register /admin/hr/registers/contracts`, `Assignment register /admin/hr/registers/assignments`, call `GET /api/v1/modules/hr/registers/contracts`, `GET /api/v1/modules/hr/registers/assignments`, function `filter by period (from, to)`, `the read of both registers`
+   Result: built: the rows of the register of the company, narrowed by a period; no IIN and no document number
 
 **Refusals.**
 
-- a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- a caller without HrAccess is refused at the request edge (403); a filter that is not a date is 422 field_invalid and writes nothing
 
 **Runner scenario.**
 
@@ -431,13 +431,13 @@ The Chief HR Officer reads the contract and assignment registers filtered by dat
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked yet.
 - security: no
 
 ## BP-HR-35 -- Print the hiring documents, filled or empty
 
-The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). BUILT (B7, T-4438): the two forms of the card that the order and the application do not carry -- the labour contract (hr_contract) and the personal sheet (hr_pers_sheet) -- print through the two card print routes, with their ru/kk wording and their KZ default layouts. PLANNED: the print buttons of the screens (B10). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialFormTemplatesManage, existing) (H3). An empty print carries no employee data and no number. BUILT (B6, T-4437): three of the five forms print -- the hiring order (the form hr_order_hire of the order kind hiring), the hiring application (hr_app_hire) and the tax-deduction statement (hr_tax_ded); the layouts are the KZ defaults, so the tenant administrator copies and edits them (priv/print_forms/, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/card_print.ex). BUILT (B7, T-4438): the two forms of the card that the order and the application do not carry -- the labour contract (hr_contract) and the personal sheet (hr_pers_sheet) -- print through the two card print routes, with their ru/kk wording and their KZ default layouts. BUILT (B10, T-4441): the print buttons of the screens -- the filled form of the four documents of the card hangs on the card (web/src/modules/hr/HrEmployeeCardPage.tsx) and the empty form of the four hangs on the list of the cards (web/src/modules/hr/HrEmployeesPage.tsx); the hiring order prints from its card and its empty form from the register of the orders (row W1). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -447,7 +447,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `print buttons of the five forms`, call `GET /api/v1/modules/hr/employees/:id/print`, `GET /api/v1/modules/hr/employees/print-empty`, `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
-   Result: built (B6, B7): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are planned (B10)
+   Result: built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built
 
 **Refusals.**
 
