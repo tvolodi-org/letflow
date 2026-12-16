@@ -5502,7 +5502,7 @@
     "id": "BP-PLATFORM-66",
     "area": "platform",
     "title": "Show the side menu from a menu register (design)",
-    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). Nothing is built and no build task is queued.",
     "actors": [
       {
         "role": "any signed-in user",
@@ -5510,8 +5510,8 @@
       }
     ],
     "preconditions": [
-      "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 5",
-      "the first slice is not queued; none of it is on main"
+      "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 6",
+      "none of the five slices of docs/bp/platform-side-menu.md section 5 is queued or on main"
     ],
     "tasks": [
       {
@@ -5551,6 +5551,59 @@
           "lib/letflow/routers/me.ex:122"
         ],
         "result": "planned: the same menu, built from the records of the installed modules instead of lists in web code"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the side menu of the web shell with module groups and sub-groups (planned, requirement R1)"
+        ],
+        "functions": [
+          "planned: group records in the module manifest, drawn as a tree of up to 3 levels"
+        ],
+        "route": [
+          "planned GET /api/v1/me/menu"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:244",
+          "web/src/components/ui/TreeView.tsx:49"
+        ],
+        "result": "planned: the person opens a group such as HR and finds the screen under its sub-group"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the search field in the pinned header of the side menu, outside the scrolling tree (planned, requirement R2)"
+        ],
+        "functions": [
+          "planned: narrowing of the person's own menu tree in the browser by the label in the person's language"
+        ],
+        "route": [
+          "no request"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:243",
+          "web/src/components/layout/navMessages.ts:262"
+        ],
+        "result": "planned: typing leaves the matching items with their parents; clearing gives the full menu back"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the collapse button of the side menu (exists at the bottom, inside the scrolling menu; planned pinned in the upper part, requirement R3)"
+        ],
+        "functions": [
+          "today: the collapsed state is saved per user in the preference ui.layout"
+        ],
+        "route": [
+          "GET /api/v1/me/preferences",
+          "PUT /api/v1/me/preferences"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:271",
+          "web/src/components/ui/layout/splitEngine.ts:107",
+          "lib/letflow/routers/me.ex:134"
+        ],
+        "result": "the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, today without a button of its own (planned: Close menu in the pinned header)"
       }
     ],
     "inputs": [
@@ -5570,6 +5623,6 @@
     "status": "planned",
     "executed_by": "direct",
     "scenario": null,
-    "requirement": "no REQ entry: design only, no build task queued; the first slice is described in docs/bp/platform-side-menu.md section 4"
+    "requirement": "no REQ entry: design only, no build task queued; the five slices are described in docs/bp/platform-side-menu.md section 5"
   }
 ]
