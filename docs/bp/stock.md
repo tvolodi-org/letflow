@@ -67,7 +67,7 @@ The area `stock` has 58 process(es): 52 implemented, 2 partial, 4 planned. Execu
 | BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (Т... | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it... | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
 | BP-STOCK-58 | Warn before an import or export conclusion ends | A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when... | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
@@ -2034,7 +2034,7 @@ A storekeeper or administrator opens a list of what to reorder: every item and p
 
 ## BP-STOCK-57 -- Keep the register of import and export conclusions
 
-A storekeeper or administrator records each conclusion the company has received for import or export: number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason; prints one or the register. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register and its print. TENANT CUSTOMIZATION (upgrade-safe): a company .docx copy of the two print forms (refused when a later release makes it outdated); own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: the write API is built (slice S2, T-4599: create, change, register, cancel, delete with audit); the read API, the screen and the print are not built. The item card has no customs code field.
+A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it (the application issues nothing itself, owner decision D-285): number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register. TENANT CUSTOMIZATION: none on this record; own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: the write API is built (slice S2, T-4599: create, change, register, cancel, delete with audit); the read API is built (slice S3, T-4600: list with filters and one record with items and history); the screen is not built. The item card has no customs code field.
 
 **Actors and their permissions.**
 
@@ -2045,12 +2045,10 @@ A storekeeper or administrator records each conclusion the company has received 
 
 1. **STOREKEEPER**: screen `planned: admin/stock/conclusions (ListDetail)`, call `POST /api/v1/modules/stock/conclusions`, `PUT /api/v1/modules/stock/conclusions/:id`, `POST /api/v1/modules/stock/conclusions/:id/register`, `DELETE /api/v1/modules/stock/conclusions/:id`, function `Letflow.Modules.Stock.Conclusions.create`, `Letflow.Modules.Stock.Conclusions.update`, `Letflow.Modules.Stock.Conclusions.register`, `Letflow.Modules.Stock.Conclusions.delete`
    Result: through the API (the screen is planned): a draft is saved, replaced, deleted and registered; the name is filled from number and date
-2. **STOREKEEPER**: screen `planned: admin/stock/conclusions (ListDetail)`, function `planned: list with filters item, kind, state, validity`
-   Result: planned: the conclusions of an item or a kind, nearest end date first
+2. **STOREKEEPER**: screen `planned: admin/stock/conclusions (ListDetail)`, call `GET /api/v1/modules/stock/conclusions`, `GET /api/v1/modules/stock/conclusions/:id`, function `Letflow.Modules.Stock.ConclusionReads.list`, `Letflow.Modules.Stock.ConclusionReads.get`
+   Result: through the API (the screen is planned): the conclusions of an item or a kind, nearest end date first; one conclusion with its items and history
 3. **STOREKEEPER**: screen `planned: the conclusion panel`, call `POST /api/v1/modules/stock/conclusions/:id/cancel`, function `Letflow.Modules.Stock.Conclusions.cancel`, `planned: copy to a new draft`
    Result: through the API (the screen is planned): the registered conclusion stays, marked cancelled with the reason
-4. **STOREKEEPER**: screen `planned: Print in the panel and on the register`, function `planned: print forms stock_conclusion and stock_conclusion_register`
-   Result: planned: a record card of one conclusion, or the register ordered by item, kind and end date
 
 **Refusals.**
 
@@ -2066,7 +2064,7 @@ A storekeeper or administrator records each conclusion the company has received 
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595))
+- implementation: `planned` (requirement: no REQ entry on main yet: build slices S1-S5 and S8-S10 of docs/bp/stock/conclusions.md (task T-4595; S6 and S7 withdrawn, D-285))
 - UAT: planned -- no runner scenario yet.
 - security: no
 
@@ -2097,7 +2095,7 @@ A scheduled job sends one e-mail per recipient for every registered conclusion w
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: build slices S1-S10 of docs/bp/stock/conclusions.md (task T-4595))
+- implementation: `planned` (requirement: no REQ entry on main yet: build slices S1-S5 and S8-S10 of docs/bp/stock/conclusions.md (task T-4595; S6 and S7 withdrawn, D-285))
 - UAT: planned -- no runner scenario yet.
 - security: no
 

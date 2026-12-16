@@ -114,6 +114,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `POST /stock-workbook/imports/:id/cancel` (REQ-886; cancels or starts the reversal of a workbook load, `Documents.workbook_cancel/7`; body `{reason: text}`) | `StockReverse` | 200 `{action: "cancelled", lines: N}` (before approval) or `{action: "reverse_pending", lines: N}` (after posting), 404 for unknown/non-workbook/cross-tenant id, 409 `reversal_pending`, 422 `import_already_cancelled`, `reason_required`, `reason_too_long` |
   | `GET /minimums` (T-4225, BP-STOCK-56, D-269; the minimum per item and place with `on_hand`, `shortfall`, `below`; `?below=true` keeps the pairs under their minimum; `Minimums.list/2`; tenant-wide only) | `StockRead` | 200 `rows, cutoff_seq, count`, 404 for a scoped reader, 422 `invalid_filter` |
   | `PUT /minimums` (T-4225; body `{sku, location, minimum}`, upsert of the pair, `Minimums.put/3`) and `DELETE /minimums/:id` | `StockPost` | 200 the row / 204, 404 for a scoped caller, an unknown id or an item or place of another company, 422 `field_invalid`, `minimum_invalid`, `master_inactive`, `too_many_minimums` |
+  | `GET /conclusions` and `GET /conclusions/:id` (T-4600, BP-STOCK-57; `ConclusionReads`; tenant-wide only; query `kind`, `state` (default hides cancelled, `all` shows them), `validity`, `item`, `search`, `sort`, `dir`, `page`, `limit`; validity is computed on the UTC date, `ending` = the end date within 30 days) | `StockRead` | 200 `rows, total, page, limit` / the conclusion with `validity`, `items`, `history`, `history_truncated`; 404 for a scoped reader, an unknown or other-company id; 422 `invalid_filter` |
   | `POST /conclusions`, `PUT /conclusions/:id`, `POST /conclusions/:id/register`, `DELETE /conclusions/:id` (T-4599, BP-STOCK-57; the import and export conclusion register, `Conclusions`; tenant-wide only; a draft is replaced and deleted, a registered conclusion changes only `issued_by` and `note`) | `StockPost` | 201 on create, 200 the conclusion, 204 on delete; 404 for a scoped caller, an unknown id and an unknown, inactive or other-company item; 409 `conclusion_duplicate`, `conclusion_registered`, `conclusion_cancelled`, `definition_not_active`; 422 `field_invalid`, `field_not_allowed`, `validity_order`, `item_duplicate`, `no_items` (each with `field`) |
   | `POST /conclusions/:id/cancel` (T-4599; body `{reason}`, at most 500 bytes) | `StockReverse` | 200 the conclusion (state `cancelled`); 409 `conclusion_not_registered`, `conclusion_cancelled`; 422 `reason_required`, `reason_too_long` |
   | `GET /stock-workbook` (REQ-865; the whole current stock in the Qoimeks import layout, `Letflow.Modules.Stock.StockWorkbook.build/1`; no query key accepted) | `StockRead` | 200 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` `stock-YYYY-MM-DD.xlsx`, 404 when the caller is a scoped reader (a full tenant-wide reader is required; a hidden unit's stock would otherwise appear as zero), 422 `invalid_filter` (any query key), `workbook_too_large` (more than 10 000 data rows) |
@@ -187,6 +188,7 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Ledger
   alias Letflow.Modules.RouterKit
   alias Letflow.Modules.Stock.Access
+  alias Letflow.Modules.Stock.ConclusionReads
   alias Letflow.Modules.Stock.Conclusions
   alias Letflow.Modules.Stock.Counts
   alias Letflow.Modules.Stock.CountPaperworkSource
@@ -470,6 +472,34 @@ defmodule Letflow.Modules.Stock.Router do
       case Minimums.delete(access.prefix, conn.params["id"]) do
         :ok -> Response.no_content(conn)
         {:error, :not_found} -> Response.not_found(conn)
+      end
+    end)
+  end
+
+  # T-4600 / BP-STOCK-57: the import and export conclusion register, read side. Tenant-wide holders only.
+  authz_get "/conclusions", :StockRead do
+    with_read(conn, fn conn, authorized ->
+      with :ok <- full_reader(authorized),
+           %{} = query <- list_params(conn),
+           {:ok, answer} <- ConclusionReads.list(authorized.prefix, query, Date.utc_today()) do
+        Response.ok(conn, answer)
+      else
+        {:error, :not_found} -> Response.not_found(conn)
+        {:error, :invalid_filter} -> refuse(conn, :invalid_filter)
+      end
+    end)
+  end
+
+  authz_get "/conclusions/:id", :StockRead do
+    with_read(conn, fn conn, authorized ->
+      with :ok <- full_reader(authorized),
+           {:ok, _} <- no_params(conn),
+           {:ok, view} <-
+             ConclusionReads.get(authorized.prefix, conn.params["id"], Date.utc_today()) do
+        Response.ok(conn, view)
+      else
+        {:error, :not_found} -> Response.not_found(conn)
+        {:error, :invalid_filter} -> refuse(conn, :invalid_filter)
       end
     end)
   end
