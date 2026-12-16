@@ -99,6 +99,7 @@ defmodule Letflow.Modules.Stock.ConclusionsTest do
     cases = [
       {%{"number" => ""}, "field_invalid", "number"},
       {%{"number" => String.duplicate("1", 65)}, "field_invalid", "number"},
+      {%{"number" => "A\u0000B"}, "field_invalid", "number"},
       {%{"conclusion_date" => "05.03.2026"}, "field_invalid", "conclusion_date"},
       {%{"kind" => "transit"}, "field_invalid", "kind"},
       {%{"tnved_code" => "123"}, "field_invalid", "tnved_code"},
@@ -176,6 +177,8 @@ defmodule Letflow.Modules.Stock.ConclusionsTest do
         prefix: ctx.schema
       )
 
+    kept = body(ctx, %{"items" => [item.record_id], "note" => "kept"})
+    assert send!(:put, "/#{id}", ctx.tok_a, kept, 200)["note"] == "kept"
     send!(:post, "/#{id}/register", ctx.tok_a, %{}, 404)
     assert [%{field_values: %{"state" => "draft"}}] = stored(ctx, "stock_conclusion")
   end
@@ -195,6 +198,11 @@ defmodule Letflow.Modules.Stock.ConclusionsTest do
     view = send!(:put, "/#{id}", ctx.tok_a, %{"note" => nil}, 200)
     refute Map.has_key?(view, "note")
     assert view["issued_by"] == "MTI"
+
+    lines = audit(ctx)
+    assert List.last(lines).after_state["text_changed"] == ["note"]
+    assert send!(:put, "/#{id}", ctx.tok_a, %{}, 200) == view
+    assert audit(ctx) == lines
 
     assert send!(:delete, "/#{id}", ctx.tok_a, nil, 409)["reason"] == "conclusion_registered"
   end

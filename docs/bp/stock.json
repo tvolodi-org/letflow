@@ -4468,7 +4468,7 @@
     ],
     "code_refs": [
      "lib/letflow/modules/stock/router.ex:502",
-     "lib/letflow/modules/stock/conclusions.ex:85"
+     "lib/letflow/modules/stock/conclusions.ex:97"
     ],
     "result": "through the API (the screen is planned): the registered conclusion stays, marked cancelled with the reason"
    },

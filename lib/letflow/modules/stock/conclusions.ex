@@ -55,12 +55,24 @@ defmodule Letflow.Modules.Stock.Conclusions do
   def update(prefix, id, body, actor) do
     tx(prefix, fn ->
       with {:ok, id, old, rows} <- fetch(prefix, id),
-           {:ok, fv, items} <- changed(prefix, id, old, rows, body),
-           {:ok, _} <- write_record(:update, prefix, @type_name, id, fv, actor),
-           :ok <- replace_items(prefix, id, rows, items, actor) do
-        audited(prefix, actor, "changed", id, {old, item_ids(rows)}, fv, items)
+           {:ok, fv, items} <- changed(prefix, id, old, rows, body) do
+        save_change(prefix, id, {old, rows}, fv, items, actor)
       end
     end)
+  end
+
+  # A change of nothing writes nothing: no record version and no audit line.
+  defp save_change(prefix, id, {old, rows}, fv, items, actor) do
+    before = {old, item_ids(rows)}
+
+    if before == {fv, items} do
+      {:ok, view(id, fv, items)}
+    else
+      with {:ok, _} <- write_record(:update, prefix, @type_name, id, fv, actor),
+           :ok <- replace_items(prefix, id, rows, items, actor) do
+        audited(prefix, actor, "changed", id, before, fv, items)
+      end
+    end
   end
 
   @doc "Registers a draft that holds at least one item, every item still active."
@@ -118,9 +130,10 @@ defmodule Letflow.Modules.Stock.Conclusions do
 
   # --- validation -------------------------------------------------------------------------------
 
-  defp changed(prefix, id, %{"state" => "draft"}, _rows, body) do
+  # An item already on the draft stays when it was made inactive since; registration checks it.
+  defp changed(prefix, id, %{"state" => "draft"}, rows, body) do
     with {:ok, fv, items} <- parse(body),
-         :ok <- check_items(prefix, items),
+         :ok <- check_items(prefix, items -- item_ids(rows)),
          :ok <- check_unique(prefix, fv, id) do
       {:ok, Map.put(fv, "state", "draft"), items}
     end
@@ -189,6 +202,7 @@ defmodule Letflow.Modules.Stock.Conclusions do
   defp number(v) when is_binary(v) and byte_size(v) <= 512 do
     with true <- String.valid?(v),
          trimmed = String.trim(v),
+         false <- String.contains?(trimmed, <<0>>),
          true <- trimmed != "" and String.length(trimmed) <= 64 do
       {:ok, trimmed}
     else
@@ -398,12 +412,25 @@ defmodule Letflow.Modules.Stock.Conclusions do
   defp audited(prefix, actor, action, id, before, fv, items) do
     before_state = if before, do: snapshot(elem(before, 0), elem(before, 1))
 
-    with :ok <- audit(prefix, actor, action, id, before_state, snapshot(fv, items)) do
-      {:ok, fv |> Map.merge(%{"id" => id, "items" => items})}
+    after_state = Map.merge(snapshot(fv, items), text_changes(before, fv))
+
+    with :ok <- audit(prefix, actor, action, id, before_state, after_state) do
+      {:ok, view(id, fv, items)}
     end
   end
 
-  # The note and the issuing authority are free text and stay out of the audit entry.
+  defp view(id, fv, items), do: Map.merge(fv, %{"id" => id, "items" => items})
+
+  defp text_changes(nil, _fv), do: %{}
+
+  defp text_changes({old, _items}, fv) do
+    case Enum.filter(@free_keys, &(Map.get(old, &1) != Map.get(fv, &1))) do
+      [] -> %{}
+      keys -> %{"text_changed" => keys}
+    end
+  end
+
+  # The note and the issuing authority are free text: the audit entry names them, not their text.
   defp snapshot(fv, items), do: fv |> Map.take(@audited) |> Map.put("items", items)
 
   defp audit(prefix, actor, action, id, before_state, after_state) do
