@@ -141,19 +141,29 @@ export interface HrOrderFormsProps {
   body: TimeOrderBody
   /** The whole body comes back: the screen keeps it and sends the keys of the kind. */
   onChange: (body: TimeOrderBody) => void
+  /** True after a save or an approval was tried: an empty required date is named under its field. */
+  showMissingDates?: boolean
 }
 
 /** The props of the form of one kind: the body and the way back. */
 interface FormProps {
   body: TimeOrderBody
   onChange: (body: TimeOrderBody) => void
+  showMissingDates?: boolean
+}
+
+/** Whether a required date of the kind is empty (the dates of a work on a day off are the server's rule). */
+export function hasMissingDate(kind: TimeOrderKind, body: TimeOrderBody): boolean {
+  if (kind === 'overtime') return body.date === ''
+  if (kind === 'business_trip') return body.from === '' || body.to === ''
+  return false
 }
 
 /** The three forms: the body of the order of the kind. */
-export function HrOrderForms({ kind, body, onChange }: HrOrderFormsProps): ReactElement {
-  if (kind === 'weekend_work') return <WeekendWorkForm body={body} onChange={onChange} />
-  if (kind === 'overtime') return <OvertimeForm body={body} onChange={onChange} />
-  return <BusinessTripForm body={body} onChange={onChange} />
+export function HrOrderForms({ kind, ...props }: HrOrderFormsProps): ReactElement {
+  if (kind === 'weekend_work') return <WeekendWorkForm {...props} />
+  if (kind === 'overtime') return <OvertimeForm {...props} />
+  return <BusinessTripForm {...props} />
 }
 
 /** Work on a day off or a holiday: the dates with the hours of each, the consent and the payment note. */
@@ -232,7 +242,7 @@ function WeekendWorkForm({ body, onChange }: FormProps): ReactElement {
 }
 
 /** Overtime: the date, the hours and the payment coefficient. The consent is the basis of the order. */
-function OvertimeForm({ body, onChange }: FormProps): ReactElement {
+function OvertimeForm({ body, onChange, showMissingDates }: FormProps): ReactElement {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   return (
@@ -240,6 +250,7 @@ function OvertimeForm({ body, onChange }: FormProps): ReactElement {
       <DateField
         label={t('hr.order.field.workDate')}
         value={body.date}
+        error={showMissingDates && body.date === '' ? t('hr.order.refusal.dateRequired') : undefined}
         onChange={(value: string) => onChange({ ...body, date: value })}
       />
       <Field label={t('hr.order.field.workHours')} width="s">
@@ -262,7 +273,7 @@ function OvertimeForm({ body, onChange }: FormProps): ReactElement {
 
 /** Business trip: the destination, the purpose, the dates with their count of days, the rate and the
  *  expense lines. */
-function BusinessTripForm({ body, onChange }: FormProps): ReactElement {
+function BusinessTripForm({ body, onChange, showMissingDates }: FormProps): ReactElement {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const days = tripDays(body.from, body.to)
@@ -285,11 +296,13 @@ function BusinessTripForm({ body, onChange }: FormProps): ReactElement {
       <DateField
         label={t('hr.order.field.tripFrom')}
         value={body.from}
+        error={showMissingDates && body.from === '' ? t('hr.order.refusal.dateRequired') : undefined}
         onChange={(value: string) => onChange({ ...body, from: value })}
       />
       <DateField
         label={t('hr.order.field.tripTo')}
         value={body.to}
+        error={showMissingDates && body.to === '' ? t('hr.order.refusal.dateRequired') : undefined}
         onChange={(value: string) => onChange({ ...body, to: value })}
       />
       {days != null && (

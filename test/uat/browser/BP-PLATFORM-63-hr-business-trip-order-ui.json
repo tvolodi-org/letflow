@@ -75,7 +75,7 @@
             "Дата окончания": "${trip_to_date}",
             "Суточная норма": "UAT: 12000",
             "Строки расходов": "UAT: проезд и проживание",
-            "Основание": "UAT: приказ о командировке",
+            "Основание": "UAT: приказ о командировке ${run_id}",
             "ID карточки сотрудника": "${employee_card_id}"
           }
         },
@@ -163,9 +163,10 @@
     {
       "id": "U10",
       "actor": "hr_officer",
-      "says": "The register holds the order of the run: it is the newest of the П series.",
+      "says": "The register holds the order of the run on the tab of its series, П: the register opens on К.",
       "ui": [
         { "open": "menu:Приказы" },
+        { "click": "П" },
         { "expect_row": "Командировка" }
       ],
       "wait_s": 60
@@ -175,10 +176,10 @@
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The id of the order of the run is the newest order of the kind.",
+      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The order of the run is found by its kind and its basis, which carries the run id: an order of another run is never touched.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=p" },
       "expect": { "status": 200 },
-      "save": { "run_order_id": "$.items[?kind=business_trip].record_id" }
+      "save": { "run_order_id": "$.items[?kind=business_trip&basis=UAT: приказ о командировке ${run_id}].record_id" }
     },
     {
       "id": "c2",

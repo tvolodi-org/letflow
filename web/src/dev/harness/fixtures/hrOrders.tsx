@@ -37,6 +37,14 @@ const DRAFT = {
 }
 /** The draft without a basis: the screen refuses the save under the field, without a request. */
 const DRAFT_NO_BASIS = { ...DRAFT, record_id: 'o-3', basis: '' }
+/** The draft of a business trip without its dates: the screen names each empty date under its field. */
+const DRAFT_NO_DATES = {
+  ...DRAFT,
+  record_id: 'o-4',
+  kind: 'business_trip',
+  series: 'p',
+  body: { destination: 'Astana' },
+}
 const ORDERS = [ORDER, DRAFT]
 
 const AUTH = {
@@ -57,7 +65,7 @@ const orderRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
   reply: (_state, path) => ({
     status: 200,
-    body: [...ORDERS, DRAFT_NO_BASIS].find((o) => path.endsWith(o.record_id)) ?? ORDER,
+    body: [...ORDERS, DRAFT_NO_BASIS, DRAFT_NO_DATES].find((o) => path.endsWith(o.record_id)) ?? ORDER,
   }),
 }
 /** The list of the register that the server never answers: the screen shows the skeleton of the loading. */
@@ -209,6 +217,16 @@ export const hrOrdersScreens: HarnessScreen[] = [
       page(
         <ClickTestIds ids={['hr-order-save']}>
           <HrOrdersPage orderId="o-3" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-order-missing-dates',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-save']}>
+          <HrOrdersPage orderId="o-4" />
         </ClickTestIds>,
       ),
   },

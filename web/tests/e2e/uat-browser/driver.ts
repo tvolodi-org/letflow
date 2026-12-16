@@ -437,8 +437,9 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
     if (!verdict.ok) throw new StepFailure(`do ${call.api} ${call.path}`, verdict.expected, verdict.saw)
   }
   for (const [name, path] of Object.entries(step.save ?? {})) {
-    const v = readPath(json, path)
-    if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${path} in the answer`, 'no such field')
+    const at = subst(path, vars)
+    const v = readPath(json, at)
+    if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${at} in the answer`, 'no such field')
     vars[name] = v
   }
 }

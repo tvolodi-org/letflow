@@ -72,7 +72,7 @@
             "Дата работы": "${day_off_date}",
             "Количество часов": "8",
             "Порядок оплаты": "UAT: оплата по часовому тарифу",
-            "Основание": "UAT: приказ по выходному дню",
+            "Основание": "UAT: приказ по выходному дню ${run_id}",
             "ID карточки сотрудника": "${employee_card_id}"
           }
         },
@@ -157,7 +157,7 @@
     {
       "id": "U9",
       "actor": "hr_officer",
-      "says": "The register holds the order of the run: it is the newest of the К series.",
+      "says": "The register, on its К tab, holds an order of this kind.",
       "ui": [
         { "open": "menu:Приказы" },
         { "expect_row": "Работа в выходной или праздничный день" }
@@ -169,10 +169,10 @@
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The id of the order of the run is the newest order of the kind.",
+      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The order of the run is found by its kind and its basis, which carries the run id: an order of another run is never touched.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
       "expect": { "status": 200 },
-      "save": { "run_order_id": "$.items[?kind=weekend_work].record_id" }
+      "save": { "run_order_id": "$.items[?kind=weekend_work&basis=UAT: приказ по выходному дню ${run_id}].record_id" }
     },
     {
       "id": "c2",

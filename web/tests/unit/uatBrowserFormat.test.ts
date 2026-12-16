@@ -313,6 +313,21 @@ describe('an API step that must HOLD something (T-4507)', () => {
     await playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never })
     expect(calls.filter((u) => u.includes('/me/modules'))).toEqual([])  // the marked step is not run: the leg stays green
   })
+  it('a save path names the list item of this run: the variables are put into it', async () => {
+    const fakePage = { locator: () => ({}), screenshot: async () => undefined, waitForTimeout: async () => undefined } as never
+    const vars: Record<string, string> = { run_id: 'mine' }
+    const reg = new ActorRegistry<Session>(
+      {},
+      async () => ({ session: { page: fakePage, context: {} as never, bearer: async () => 'Bearer admin' }, secrets: [] }),
+      vars,
+    )
+    const items = [{ id: 'o-old', basis: 'UAT: order other' }, { id: 'o-mine', basis: 'UAT: order mine' }]
+    const request = { fetch: async () => ({ status: () => 200, text: async () => JSON.stringify({ items }) }) }
+    const step = { id: 'c1', actor: 'admin', do: { api: 'GET', path: '/x' }, expect: { status: 200 }, save: { found: '$.items[?basis=UAT: order ${run_id}].id' } }
+    const sc: Scenario = { id: 'fake', mode: 'browser', language: 'en', viewport: '1440x900', steps: [], cleanup: [step] }
+    await playScenario(sc, reg, vars, { outDir: join(ROOT, 'web', 'test-results', 'uat-browser-offline'), base: 'https://qa.example', request: request as never })
+    expect(vars.found).toBe('o-mine')
+  })
   it('the validator accepts a json expectation and refuses a bad one', () => {
     const s = good()
     s.steps.push({ id: 'U5', actor: 'admin', do: { api: 'GET', path: '/api/v1/me/modules' }, expect: { status: 200, json: wants } })

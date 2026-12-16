@@ -31,7 +31,7 @@ import { useToast } from '@/hooks/useToast'
 import { dayIsoInZone } from '@/i18n/format'
 import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
-import { HrOrderForms, bodyOfKind, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
+import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
@@ -138,6 +138,8 @@ export default function HrOrderPage({
     { ...EMPTY_LINE, employee_id: isNew ? (prefillEmployee ?? '') : '' },
   ])
   const [basisError, setBasisError] = useState<string | null>(null)
+  /** True after a save or an approval was tried: the form names its empty required dates. */
+  const [showMissingDates, setShowMissingDates] = useState(false)
   /** The body of the three time kinds (HR slice H6, row H6-6): the fields of the kind of the order. */
   const [timeBody, setTimeBody] = useState<TimeOrderBody>(() => readTimeBody(undefined))
   const [cancelling, setCancelling] = useState(false)
@@ -211,15 +213,22 @@ export default function HrOrderPage({
     },
   })
 
+  /** What the screen refuses before a request, each under its field: a blank basis, an empty required date. */
+  const checkForm = (): boolean => {
+    const noBasis = basis.trim() === ''
+    setBasisError(
+      noBasis ? t(isOvertime ? 'hr.order.refusal.consent_required' : 'hr.order.refusal.basisRequired') : null,
+    )
+    const missingDate = isTimeOrderKind(orderKind) && hasMissingDate(orderKind, timeBody)
+    setShowMissingDates(missingDate)
+    return !noBasis && !missingDate
+  }
+
   /** The basis is required (design 4.4): the screen refuses it under the field, without a request.
    *  The basis of an overtime order is the consent of the employee (HR slice H6, row H6-6: the server
    *  refuses a blank basis of that kind with `consent_required`). */
   const saveOrder = (): void => {
-    if (basis.trim() === '') {
-      setBasisError(t(isOvertime ? 'hr.order.refusal.consent_required' : 'hr.order.refusal.basisRequired'))
-      return
-    }
-    setBasisError(null)
+    if (!checkForm()) return
     save.mutate()
   }
 
@@ -242,11 +251,7 @@ export default function HrOrderPage({
   /** "Execute and approve" approves the order as the server holds it. The edits of the officer that were
    *  not saved yet are saved first, so that the approval never drops them. */
   const approveOrder = async (): Promise<void> => {
-    if (basis.trim() === '') {
-      setBasisError(t(isOvertime ? 'hr.order.refusal.consent_required' : 'hr.order.refusal.basisRequired'))
-      return
-    }
-    setBasisError(null)
+    if (!checkForm()) return
     try {
       if (dirty) await save.mutateAsync()
       await approve.mutateAsync()
@@ -432,6 +437,7 @@ export default function HrOrderPage({
 
             {isTimeKind && (
               <HrOrderForms
+                showMissingDates={showMissingDates}
                 kind={orderKind}
                 body={timeBody}
                 onChange={(next) => {

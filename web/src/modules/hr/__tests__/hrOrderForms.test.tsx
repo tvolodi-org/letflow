@@ -173,6 +173,39 @@ describe('H6-6 the three order forms of the working time', () => {
     expect(clientMock.post).not.toHaveBeenCalled()
   })
 
+  it('names the empty date of an overtime order under its field, without a request', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await startDraft('overtime')
+    fireEvent.change(await screen.findByLabelText('The consent of the employee (the basis of the order)'), {
+      target: { value: 'UAT: consent of the employee' },
+    })
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    expect(await screen.findAllByText('Write the date.')).toHaveLength(1)
+    expect(clientMock.post).not.toHaveBeenCalled()
+  })
+
+  it('names the empty start and end of a trip under their fields, without a request', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await startDraft('business_trip')
+    fireEvent.change(await screen.findByLabelText('Basis'), { target: { value: 'UAT: the order of the head' } })
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    expect(await screen.findAllByText('Write the date.')).toHaveLength(2)
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-07' } })
+    expect(screen.getAllByText('Write the date.')).toHaveLength(1)
+    expect(clientMock.post).not.toHaveBeenCalled()
+  })
+
+  it('says one calendar day for a trip of one day', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await startDraft('business_trip')
+    fireEvent.change(await screen.findByLabelText('Start date'), { target: { value: '2026-12-07' } })
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-12-07' } })
+    expect(await screen.findByText('The trip lasts 1 calendar day.')).toBeInTheDocument()
+  })
+
   it('shows the count of the calendar days of a trip and writes the trip', async () => {
     fakeServer()
     renderPage('/admin/hr/orders')

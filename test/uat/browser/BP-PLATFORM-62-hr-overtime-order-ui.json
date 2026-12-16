@@ -70,7 +70,7 @@
             "Дата работы": "${overtime_date}",
             "Количество часов": "2.50",
             "Коэффициент оплаты": "1.5",
-            "Согласие работника (основание приказа)": "UAT: согласие работника от 01.12.2026",
+            "Согласие работника (основание приказа)": "UAT: согласие работника от 01.12.2026 ${run_id}",
             "ID карточки сотрудника": "${employee_card_id}"
           }
         },
@@ -148,7 +148,7 @@
     {
       "id": "U9",
       "actor": "hr_officer",
-      "says": "The register holds the order of the run: it is the newest of the К series.",
+      "says": "The register, on its К tab, holds an order of this kind.",
       "ui": [
         { "open": "menu:Приказы" },
         { "expect_row": "Сверхурочная работа" }
@@ -160,10 +160,10 @@
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The id of the order of the run is the newest order of the kind.",
+      "says": "The order of the run took effect, so it is not deleted: it is cancelled by a cancelling order (the H2 way). The order of the run is found by its kind and its basis, which carries the run id: an order of another run is never touched.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
       "expect": { "status": 200 },
-      "save": { "run_order_id": "$.items[?kind=overtime].record_id" }
+      "save": { "run_order_id": "$.items[?kind=overtime&basis=UAT: согласие работника от 01.12.2026 ${run_id}].record_id" }
     },
     {
       "id": "c2",
