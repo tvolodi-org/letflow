@@ -44,6 +44,7 @@ import {
   type HrCard,
   type HrEmployeeDocument,
 } from './hrEmployees.api'
+import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
 import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
@@ -195,13 +196,15 @@ function ProbationBlock({ card }: { card: HrCard }) {
   )
 }
 
+type HrCardTab = 'card' | 'history' | 'documents' | 'leave'
+
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
   onDirtyChange,
 }: {
   id: string
-  initialTab?: 'card' | 'history' | 'documents'
+  initialTab?: HrCardTab
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
@@ -214,6 +217,9 @@ function HrEmployeeCardInner({
   const navigate = useNavigate()
 
   const [tab, setTab] = useState<string>(initialTab)
+  /** The leave tab stays mounted once opened: a tab switch must not drop a typed application. */
+  const [leaveSeen, setLeaveSeen] = useState(initialTab === 'leave')
+  if (tab === 'leave' && !leaveSeen) setLeaveSeen(true)
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<HrEmployeeValues>({})
   /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
@@ -487,6 +493,7 @@ function HrEmployeeCardInner({
             <Tabs
               items={[
                 { id: 'card', label: t('hr.employees.card.tab') },
+                { id: 'leave', label: t('hr.leave.tab') },
                 { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
               ]}
@@ -587,6 +594,12 @@ function HrEmployeeCardInner({
                   )}
                 </div>
               </section>
+              </div>
+            )}
+
+            {leaveSeen && (
+              <div hidden={tab !== 'leave'}>
+                <HrLeaveTab key={current.record_id} cardId={current.record_id} working={current.status === 'working'} />
               </div>
             )}
 
@@ -764,7 +777,7 @@ export default function HrEmployeeCardPage({
   onDirtyChange,
 }: {
   id: string
-  initialTab?: 'card' | 'history' | 'documents'
+  initialTab?: HrCardTab
   onDirtyChange?: (dirty: boolean) => void
 } = { id: '' }) {
   return (

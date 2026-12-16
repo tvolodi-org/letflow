@@ -14,6 +14,7 @@
 import { client } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
 import type { HrCard } from './hrEmployees.api'
+import type { LeaveCount, LeaveWarning } from './hrLeave.api'
 import type { PrintFormat, PrintLang } from './hrPrint'
 
 const BASE = '/api/v1/modules/hr'
@@ -71,6 +72,10 @@ export interface HrOrder {
   number?: string
   cancels_order_id?: string
   cancelled_by_order_id?: string
+  /** A draft leave order only: the server's count, balance and warnings (slice H5). */
+  count?: LeaveCount | null
+  balance?: string | null
+  warnings?: LeaveWarning[]
 }
 
 /** The register of the orders: the newest first, `truncated` when more rows exist than the server read. */

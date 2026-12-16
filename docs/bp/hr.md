@@ -499,7 +499,7 @@ The Chief HR Officer records the leave application of a working employee and iss
 
 ## BP-HR-52 -- Keep the leave balance register and correct it
 
-The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT (T-4458): the register of the movements (taken, returned, correction), the plain read of the stored balance (the sum of the movements) and the correction route with R7. NOT BUILT: the computed accrual per working month and the balance recalculation read (T-4593) and the screens (H5-6). The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).
+The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT (T-4458): the register of the movements (taken, returned, correction), the plain read of the stored balance (the sum of the movements) and the correction route with R7. The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the computed accrual per working month and the balance recalculation read (T-4593), so the tab shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).
 
 **Actors and their permissions.**
 
@@ -507,7 +507,7 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the balance movements list and the correction form (planned, H5-6)`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the register of the movements (taken, returned, compensation, correction)`, `the plain read of the stored balance`, `the correction with refusal R7`
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the leave tab of the employee card: the balance movements list and the correction form`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the register of the movements (taken, returned, compensation, correction)`, `the plain read of the stored balance`, `the correction with refusal R7`
    Result: the stored balance and its movements; a correction movement stored
 
 **Refusals.**
@@ -522,7 +522,7 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
-- UAT: browser outline: the steps of test/uat/browser/BP-PLATFORM-57-leave-holidays-setting-ui.json (step 4, written by task H5-7). Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (written by task H5-6); the full walk is BP-PLATFORM-57 step 4 (task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card
