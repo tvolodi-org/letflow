@@ -23,6 +23,7 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { ListDetail } from '@/components/ui/listDetail'
+import { NewMenu } from '@/components/ui/NewMenu'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
@@ -39,6 +40,11 @@ import { PRINTABLE_KINDS, printErrorId } from './hrPrint'
 
 /** The series of the register (design 6): the tab of each series, Л/С, К and П. */
 const SERIES = ['ls', 'k', 'p']
+
+/** The kinds the officer starts as a draft from the register: the bonus and the three kinds of the
+ *  working time (HR slice H6, row H6-6). The order of the hiring comes from the hiring process and the
+ *  order of the leave from the card of the employee, so neither is in this list. */
+const DRAFT_KINDS = ['bonus', 'weekend_work', 'overtime', 'business_trip']
 
 /** The states of an order (design 5.1) and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -71,6 +77,9 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const [picked, setPicked] = useState<string | null>(orderId ?? null)
   /** True while the officer writes a new draft in the detail pane. */
   const [creating, setCreating] = useState(newOrder ?? false)
+  /** Counts the drafts the officer starts: it is part of the key of the draft form, so "New order" always
+   *  mounts an empty form and no value of the last draft or of the open order is carried over. */
+  const [draftSeq, setDraftSeq] = useState(0)
 
   // The route names the order that is open: a new route opens the draft, the route of an order opens it.
   useEffect(() => {
@@ -107,17 +116,22 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
     setCreating(false)
     navigate('/admin/hr/orders')
   }
-  /** The new draft opens in the detail pane of the register. */
-  const startNew = (): void => {
+  /** The new draft opens in the detail pane of the register; the route names the kind of it. */
+  const startNew = (kind: string): void => {
     setPicked(null)
     setCreating(true)
-    navigate('/admin/hr/orders/new')
+    setDraftSeq((n) => n + 1)
+    navigate(`/admin/hr/orders/new?kind=${encodeURIComponent(kind)}`)
   }
 
   const detail = creating ? (
-    <HrOrderPage kind={draftKind} prefillEmployee={draftEmployee} />
+    <HrOrderPage
+      key={`new:${draftSeq}:${draftKind ?? ''}:${draftEmployee ?? ''}`}
+      kind={draftKind}
+      prefillEmployee={draftEmployee}
+    />
   ) : picked != null ? (
-    <HrOrderPage orderId={picked} />
+    <HrOrderPage key={`order:${picked}`} orderId={picked} />
   ) : null
 
   return (
@@ -144,9 +158,15 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                 }}
               />
             )}
-            <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
-              {t('hr.orders.new')}
-            </Button>
+            <NewMenu
+              label={t('hr.orders.new')}
+              data-testid="hr-orders-new"
+              items={DRAFT_KINDS.map((kind) => ({
+                id: kind,
+                label: t(`hr.orders.kind.${kind}`),
+                onSelect: () => startNew(kind),
+              }))}
+            />
           </>
         }
       />
