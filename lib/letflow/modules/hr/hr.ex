@@ -91,6 +91,10 @@ defmodule Letflow.Modules.Hr do
   of `Letflow.Modules.Module`), so the version is a stamp here: the register starts empty and the
   officer records the opening balance with a correction.
 
+  The `widens_grants` declaration of 0.8.0 is removed in this version: it declared a narrowing
+  that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
+  a module whose version moves when no narrowing row matches it.
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -157,13 +161,6 @@ defmodule Letflow.Modules.Hr do
     pack: "modules/hr/pack.json",
     permissions: [:HrOrdersSignRead],
     role_grants: %{},
-    # T-4555 (owner D-276 point 1): the Chief HR Officer list and its permission `:HrOfficersManage`
-    # are gone, so the two roles that held it through the administrator catch-alls lose it. The
-    # narrowing is declared here (GH #2586 / REQ-498, decision 0055 D7).
-    widens_grants: [
-      {:PLATFORM_ADMIN, :HrOfficersManage},
-      {:TENANT_ADMIN, :HrOfficersManage}
-    ],
     required_roles: [],
     settings_schema: nil,
     route_policies: [
