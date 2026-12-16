@@ -13,7 +13,7 @@ list into `scripts/ci_changed_paths.sh`. It prints three lines: `backend=`, `fro
 | Gate | Regex | Runs when a change touches |
 |---|---|---|
 | backend | `BACKEND_PATHS_RE` | `lib/`, `priv/`, `test/`, `config/`, `mix.*`, `scripts/*.sh`, `scripts/uat/` (the UAT runner tooling; the backend gate runs its own suite through `test/scripts/uat_tooling_test.exs`), `deploy/`, `.github/workflows/`, `docs/requirements.yaml`, `docs/roles.md`, `docs/runbooks/` and the other docs the suite reads by name |
-| frontend | `FRONTEND_PATHS_RE` | `web/`, `priv/labels/`, `priv/permission_matrix/`, `ci.yml`, the script itself, and the two **kinds files** (below) |
+| frontend | `FRONTEND_PATHS_RE` | `web/`, `priv/labels/`, `priv/permission_matrix/`, `ci.yml`, the script itself, the two **kinds files** and the other web-test inputs outside `web/` (below) |
 | mobile | `MOBILE_PATHS_RE` | `apps/mobile/`, `ci.yml`, the script itself |
 
 **The kinds-files rule (T-1509).** `lib/letflow/modules/assets/documents/kinds.ex` and
@@ -22,6 +22,13 @@ list into `scripts/ci_changed_paths.sh`. It prints three lines: `backend=`, `fro
 gate and turn `main` red twice (#4024, T-1508). Both files are now in `FRONTEND_PATHS_RE`, so such
 a change runs the frontend gate. Add another mirrored backend file the same way: put it in the
 frontend regex, keep the rule one single-quoted line.
+
+**Other inputs of web unit tests (T-4641).** The same holds for a web unit test that compares a web
+registry or a list with files outside `web/`: `priv/print_forms/*.json` and
+`lib/letflow/documents/form_template.ex` (`officialFormsModel` M1, M3), `priv/modules/*/pack.json` and
+`docs/design/process-designer.md` (`processDesignerNote` D2). A change to one of them runs the
+frontend gate, so a new print form without its web registry entry, or a new pack attribute key
+without its row in the note, is red in its own PR and not on `main`.
 
 Rules to remember:
 
