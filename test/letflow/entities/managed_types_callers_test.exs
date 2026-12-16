@@ -104,6 +104,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @codes_import "lib/letflow/modules/codes/import.ex"
   @codes_writes "lib/letflow/modules/codes/writes.ex"
   # REQ-700: the count order writers write under the stock Owner.
+  @stock_conclusions "lib/letflow/modules/stock/conclusions.ex"
   @stock_counts "lib/letflow/modules/stock/counts.ex"
   # REQ-701: the count sheet writers (lines, entries, the order header) write under the stock Owner.
   @stock_count_sheet "lib/letflow/modules/stock/count_sheet.ex"
@@ -177,6 +178,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                          @maintenance_requests,
                          @mes_recipes,
                          @org_masters,
+                         @stock_conclusions,
                          @stock_count_differences,
                          @stock_count_sheet,
                          @stock_counts,
@@ -803,6 +805,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                    @maintenance_requests,
                    @mes_recipes,
                    @org_masters,
+                   @stock_conclusions,
                    @stock_count_differences,
                    @stock_count_sheet,
                    @stock_counts,
