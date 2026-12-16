@@ -87,7 +87,7 @@
       "actor": "hr_officer",
       "says": "The form shows the count of the calendar days of the trip: the run gave two dates three days apart and both ends count, so the count is four.",
       "ui": [
-        { "expect_value_shape": { "id": "hr-order-trip-days", "pattern": "^Календарных дней в командировке: 4\\.$" } }
+        { "expect_value_shape": { "id": "hr-order-trip-days", "pattern": "^Командировка длится 4 календарных дня\\.$" } }
       ]
     },
     {

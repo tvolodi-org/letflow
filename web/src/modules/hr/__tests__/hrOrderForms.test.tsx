@@ -163,6 +163,17 @@ describe('H6-6 the three order forms of the working time', () => {
     })
   })
 
+  it('warns over 2 hours of overtime on one day, and not at 2 hours', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await startDraft('overtime')
+    const hours = await screen.findByLabelText('Hours')
+    fireEvent.change(hours, { target: { value: '2' } })
+    expect(screen.queryByTestId('hr-order-overtime-warning')).not.toBeInTheDocument()
+    fireEvent.change(hours, { target: { value: '2.5' } })
+    expect(screen.getByTestId('hr-order-overtime-warning')).toHaveTextContent('More than 2 hours of overtime on one day')
+  })
+
   it('refuses an overtime order without the consent of the employee, without a request', async () => {
     fakeServer()
     renderPage('/admin/hr/orders')

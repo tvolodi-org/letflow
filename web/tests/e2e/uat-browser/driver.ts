@@ -266,7 +266,7 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       return
     case 'expect_text':
     case 'expect_visible':
-      await run(`text "${String(arg)}"`, () => expect(page.getByText(String(arg), { exact: false }).first()).toBeVisible({ timeout: wait }))
+      await run(`text "${String(arg)}"`, () => expect(page.getByText(String(arg), { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: wait }))
       return
     case 'expect_not_text':
       await run(`no text "${String(arg)}"`, async () => {

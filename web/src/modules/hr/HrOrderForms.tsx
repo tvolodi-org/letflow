@@ -260,6 +260,12 @@ function OvertimeForm({ body, onChange, showMissingDates }: FormProps): ReactEle
           onChange={e => onChange({ ...body, hours: e.target.value })}
         />
       </Field>
+      {/* A warning, not a refusal (design 4.2). The 12 hours a month half needs the time rows of the month. */}
+      {Number(body.hours.replace(',', '.')) > 2 ? (
+        <p className="lf-hint" role="status" data-testid="hr-order-overtime-warning">
+          {t('hr.order.overtimeDayWarning')}
+        </p>
+      ) : null}
       <Field label={t('hr.order.field.payMultiplier')} width="s">
         <input
           id="hr-order-pay-multiplier"
