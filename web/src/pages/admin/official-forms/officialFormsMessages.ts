@@ -101,6 +101,15 @@ const UI: Record<string, Triple> = {
   'officialForms.form.hr_app_leave.name': ['Application for leave', 'Заявление о предоставлении отпуска', 'Еңбек демалысын беру туралы өтініш'],
   'officialForms.form.hr_order_leave.code': ['HR-ORDER-LEAVE', 'HR-ORDER-LEAVE', 'HR-ORDER-LEAVE'],
   'officialForms.form.hr_order_leave.name': ['Order on leave', 'Приказ о предоставлении отпуска', 'Отпуска беру туралы бұйрық'],
+  // The four dismissal forms (T-4453); the kk wording of the forms is a machine draft.
+  'officialForms.form.hr_app_dismissal.code': ['HR-APP-DISMISSAL', 'HR-APP-DISMISSAL', 'HR-APP-DISMISSAL'],
+  'officialForms.form.hr_app_dismissal.name': ['Application for dismissal', 'Заявление о расторжении трудового договора', 'Еңбек шартын бұзу туралы өтініш'],
+  'officialForms.form.hr_notice_dismissal.code': ['HR-NOTICE-DISMISSAL', 'HR-NOTICE-DISMISSAL', 'HR-NOTICE-DISMISSAL'],
+  'officialForms.form.hr_notice_dismissal.name': ['Notice of a negative probation result', 'Уведомление об отрицательном результате испытательного срока', 'Сынақ мерзімінің теріс нәтижесі туралы хабарлама'],
+  'officialForms.form.hr_order_dismissal_agreement.code': ['HR-ORDER-DISMISSAL-AGREEMENT', 'HR-ORDER-DISMISSAL-AGREEMENT', 'HR-ORDER-DISMISSAL-AGREEMENT'],
+  'officialForms.form.hr_order_dismissal_agreement.name': ['Order on dismissal by agreement of the parties', 'Приказ о расторжении трудового договора по соглашению сторон', 'Тараптардың келісімі бойынша еңбек шартын бұзу туралы бұйрық'],
+  'officialForms.form.hr_order_dismissal_probation.code': ['HR-ORDER-DISMISSAL-PROBATION', 'HR-ORDER-DISMISSAL-PROBATION', 'HR-ORDER-DISMISSAL-PROBATION'],
+  'officialForms.form.hr_order_dismissal_probation.name': ['Order on dismissal for a negative probation result', 'Приказ о расторжении трудового договора по итогам испытательного срока', 'Сынақ мерзімінің қорытындысы бойынша еңбек шартын бұзу туралы бұйрық'],
   // The two hiring forms of T-4438: the labour contract and the personal sheet. Their kk wording
   // of the FORMS is a machine draft (`priv/print_forms/messages.json`), so the screen shows the
   // same short code in every language and the name of the printed title.

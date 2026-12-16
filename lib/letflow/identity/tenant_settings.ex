@@ -17,7 +17,7 @@ defmodule Letflow.Identity.TenantSettings do
 
   ## Allowed keys
 
-  Exactly seventeen string keys, no more, no fewer: `"app_name"`, `"logo_url"`,
+  Exactly nineteen string keys, no more, no fewer: `"app_name"`, `"logo_url"`,
   `"brand_colors"`, `"locales"`, `"default_locale"`, `"signatory_name"`,
   `"signatory_title"` (REQ-595), `"timezone"` (REQ-703),
   `"ui.document_layout_default"` (T-1390), `"notifications.email_copy"` (T-1571, boolean, absent = off),
@@ -29,7 +29,11 @@ defmodule Letflow.Identity.TenantSettings do
   accepts any number of employees), `"country"` (T-4218, BP-PLATFORM-35, a code with a data
   pack, absent = KZ) and `"leave.days_per_year"` (T-4218, BP-PLATFORM-37, never below the legal minimum
   of the country pack) and `"leave.public_holidays"` (T-4456, H5-1, D-276, `"excluded"` or `"counted"`,
-  absent = `"excluded"`). String-keyed (not atom)
+  absent = `"excluded"`) and `"stock.conclusion_warning_days"` and
+  `"stock.conclusion_warning_user_ids"` (T-4605, slice S8 of `docs/bp/stock/conclusions.md`
+  section 6: how many days before the end of a customs conclusion the warning goes out —
+  absent = 30 — and the users of the company that are warned — absent or empty = nobody).
+  String-keyed (not atom)
   to match how a value arrives after JSON-decoding at the (out-of-scope-here)
   HTTP boundary, and this codebase's existing convention for `:map`-typed
   fields reaching the DB as JSONB (e.g. `tasks.form_schema`).
@@ -37,7 +41,12 @@ defmodule Letflow.Identity.TenantSettings do
 
   use Ecto.Type
 
-  @allowed_keys ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat country leave.days_per_year leave.public_holidays)
+  @allowed_keys ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat country leave.days_per_year leave.public_holidays stock.conclusion_warning_days stock.conclusion_warning_user_ids)
+
+  # T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): the warning window of the
+  # stock conclusion register when the company set none, and the bound of the recipient list.
+  @default_conclusion_warning_days 30
+  @max_conclusion_warning_user_ids 20
 
   @doc false
   @impl Ecto.Type
@@ -53,6 +62,57 @@ defmodule Letflow.Identity.TenantSettings do
   """
   @spec allowed_keys() :: [String.t()]
   def allowed_keys, do: @allowed_keys
+
+  @doc """
+  The effective warning window of the stock conclusion register, in days.
+
+  T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): a company sets
+  `"stock.conclusion_warning_days"`; absent it reads as #{@default_conclusion_warning_days}.
+  This function is the ONE place that default lives, so the "ending" pill and filter of the
+  register, the mail of the expiry sweep and the settings card all read the same number.
+
+  A stored value outside the validated range (1 to 365) is not trusted here: the value is
+  validated at write time by `Letflow.Identity.Tenant.settings_changeset/2`, and a value that
+  arrived another way reads as the default.
+  """
+  @spec conclusion_warning_days(map() | nil) :: pos_integer()
+  def conclusion_warning_days(settings) when is_map(settings) do
+    case settings do
+      %{"stock.conclusion_warning_days" => days} when is_integer(days) and days in 1..365 ->
+        days
+
+      _ ->
+        @default_conclusion_warning_days
+    end
+  end
+
+  def conclusion_warning_days(_settings), do: @default_conclusion_warning_days
+
+  @doc """
+  The users of the company that are warned when a stock conclusion is about to end.
+
+  T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): absent or empty means
+  NOBODY is warned — the off state, without a feature flag.
+
+  The list holds ids of users of THIS company; they mean nothing in another company, so the
+  company configuration bundle leaves them out (see `Letflow.TenantConfigBundle`).
+  """
+  @spec conclusion_warning_user_ids(map() | nil) :: [String.t()]
+  def conclusion_warning_user_ids(settings) when is_map(settings) do
+    case settings do
+      %{"stock.conclusion_warning_user_ids" => ids} when is_list(ids) ->
+        ids |> Enum.filter(&is_binary/1) |> Enum.uniq()
+
+      _ ->
+        []
+    end
+  end
+
+  def conclusion_warning_user_ids(_settings), do: []
+
+  @doc "The bound of the recipient list of the stock conclusion warning (T-4605, slice S8)."
+  @spec max_conclusion_warning_user_ids() :: pos_integer()
+  def max_conclusion_warning_user_ids, do: @max_conclusion_warning_user_ids
 
   @doc """
   Casts an input map, rejecting the first unrecognized top-level key

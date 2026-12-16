@@ -22,6 +22,8 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     "hr_order_bonus",
     "hr_order_business_trip",
     "hr_order_cancel",
+    "hr_order_dismissal_agreement",
+    "hr_order_dismissal_probation",
     "hr_order_hire",
     "hr_order_leave",
     "hr_order_overtime",
