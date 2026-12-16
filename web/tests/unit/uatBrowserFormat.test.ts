@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ActorRegistry } from '../e2e/uat-browser/actors'
 import { playScenario, realOpener, countedLabelRe, driverCases, type Session } from '../e2e/uat-browser/driver'
-import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
+import { expectedStatus, failureLine, isReadableRefusal, jsonPath, jsonVerdict, previousMonthVars, readPath, redact, subst, validateScenario, type Scenario } from '../e2e/uat-browser/format'
 
 const ROOT = resolve(__dirname, '..', '..', '..')
 const DIR = join(ROOT, 'test', 'uat', 'browser')
@@ -112,6 +112,10 @@ describe('templating, failure line, secrets', () => {
     expect(isReadableRefusal('The action failed. Try again.')).toBe(false)
     expect(isReadableRefusal('Slug is reserved')).toBe(true)
     expect(isReadableRefusal('Bad')).toBe(false)
+  })
+  it('names the month before the day of the run, over the turn of the year too (T-4414)', () => {
+    expect(previousMonthVars(new Date(2026, 11, 16))).toEqual({ previous_month_year: '2026', previous_month: '11' })
+    expect(previousMonthVars(new Date(2027, 0, 1))).toEqual({ previous_month_year: '2026', previous_month: '12' })
   })
   it('reads a path of an answer', () => expect(readPath({ a: { b: 'v' } }, '$.a.b')).toBe('v'))
   it('a path of a save names a list item by its key, never by its position (T-4482)', () => {

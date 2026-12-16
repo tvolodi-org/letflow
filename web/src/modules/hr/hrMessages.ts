@@ -670,7 +670,7 @@ const ru: Record<string, string> = {
   'hr.timesheet.history.computed': 'расчётное значение',
   'hr.timesheet.history.hours': '{hours} ч',
   'hr.timesheet.refusal.timesheet_month_closed': 'Месяц закрыт. Сначала переоткройте его с причиной.',
-  'hr.timesheet.refusal.reason_required': 'Укажите причину.',
+  'hr.timesheet.refusal.reason_required': 'Укажите причину этого действия.',
   'hr.timesheet.refusal.reason_too_long': 'Причина длиннее 500 символов.',
   'hr.timesheet.refusal.day_outside_employment': 'Этот день вне периода работы сотрудника.',
   'hr.timesheet.refusal.hours_invalid':
@@ -1044,7 +1044,7 @@ const kk: Record<string, string> = {
   'hr.timesheet.history.computed': 'есептелген мән',
   'hr.timesheet.history.hours': '{hours} сағ',
   'hr.timesheet.refusal.timesheet_month_closed': 'Ай жабық. Алдымен себебімен қайта ашыңыз.',
-  'hr.timesheet.refusal.reason_required': 'Себеп жазыңыз.',
+  'hr.timesheet.refusal.reason_required': 'Бұл әрекеттің себебін жазыңыз.',
   'hr.timesheet.refusal.reason_too_long': 'Себеп 500 таңбадан ұзын.',
   'hr.timesheet.refusal.day_outside_employment': 'Бұл күн қызметкердің жұмыс кезеңінен тыс.',
   'hr.timesheet.refusal.hours_invalid':
@@ -1159,22 +1159,22 @@ export const WEEKDAY_LETTERS: Record<Lang, string[]> = {
  *  the sheet itself (the cell and the legend); the codes table is the tenant administrator's screen
  *  (`TimeCodesManage`), so the officer's screen carries the names of the kinds, not their codes. */
 export const TIME_KIND_LABELS: Record<string, { en: string; ru: string; kk: string }> = {
-  worked_day: { en: 'Worked day', ru: 'Отработанный день', kk: 'Жұмыс күні' },
-  shortened_day: { en: 'Shortened day', ru: 'Сокращённый день', kk: 'Қысқартылған күн' },
-  night_work: { en: 'Night work', ru: 'Ночная смена', kk: 'Түндегі ауырбақ' },
-  overtime: { en: 'Overtime', ru: 'Сверхурочные', kk: 'Қосымша жұмыс' },
-  holiday_work: { en: 'Work on a day off', ru: 'Работа в выходной', kk: 'Демалыс күнінде жұмыс' },
-  day_off: { en: 'Day off', ru: 'Выходной', kk: 'Демалыс' },
+  worked_day: { en: 'Worked day', ru: 'Отработанный день', kk: 'Жұмыс істелген күн' },
+  shortened_day: { en: 'Shortened day', ru: 'Сокращённый день', kk: 'Қысқартылған жұмыс күні' },
+  night_work: { en: 'Night work', ru: 'Ночная смена', kk: 'Түнгі жұмыс' },
+  overtime: { en: 'Overtime', ru: 'Сверхурочные', kk: 'Үстеме жұмыс' },
+  holiday_work: { en: 'Work on a day off', ru: 'Работа в выходной', kk: 'Демалыс күніндегі жұмыс' },
+  day_off: { en: 'Day off', ru: 'Выходной', kk: 'Демалыс күні' },
   public_holiday: { en: 'Public holiday', ru: 'Праздничный день', kk: 'Мереке күні' },
-  annual_leave: { en: 'Annual leave', ru: 'Ежегодный оплачиваемый отпуск', kk: 'Жылдық ақысыз шекілмейтін демалыс' },
+  annual_leave: { en: 'Annual leave', ru: 'Ежегодный оплачиваемый отпуск', kk: 'Жыл сайынғы ақылы еңбек демалысы' },
   additional_leave: { en: 'Additional leave', ru: 'Дополнительный отпуск', kk: 'Қосымша демалыс' },
-  unpaid_leave: { en: 'Unpaid leave', ru: 'Отпуск без сохранения заработной платы', kk: 'Жалақсыз демалыс' },
+  unpaid_leave: { en: 'Unpaid leave', ru: 'Отпуск без сохранения заработной платы', kk: 'Жалақысы сақталмайтын демалыс' },
   study_leave: { en: 'Study leave', ru: 'Учебный отпуск', kk: 'Оқу демалысы' },
-  maternity_childcare_leave: { en: 'Maternity leave', ru: 'Отпуск по уходу за ребёнком', kk: 'Бала туып жатқан кездегі демалыс' },
-  sick_leave: { en: 'Sick leave', ru: 'Больничный', kk: 'Аурухана орнындағы уақыт' },
-  business_trip: { en: 'Business trip', ru: 'Командировка', kk: 'Командировка' },
-  downtime: { en: 'Downtime', ru: 'Простой', kk: 'Тоқтау' },
-  absence: { en: 'Absence without a reason', ru: 'Отсутствие без уважительной причины', kk: 'Себепсіз шықпау' },
+  maternity_childcare_leave: { en: 'Maternity leave', ru: 'Отпуск по уходу за ребёнком', kk: 'Бала күтімі бойынша демалыс' },
+  sick_leave: { en: 'Sick leave', ru: 'Больничный', kk: 'Еңбекке уақытша жарамсыздық' },
+  business_trip: { en: 'Business trip', ru: 'Командировка', kk: 'Іссапар' },
+  downtime: { en: 'Downtime', ru: 'Простой', kk: 'Бос тұрып қалу' },
+  absence: { en: 'Absence without a reason', ru: 'Отсутствие без уважительной причины', kk: 'Дәлелді себепсіз келмеу' },
 }
 
 export const hrMessages = { en, ru, kk }

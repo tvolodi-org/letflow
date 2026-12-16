@@ -193,6 +193,11 @@
         },
         {
           "expect_text": "Месяц закрыт. Сначала переоткройте его с причиной."
+        },
+        {
+          "click": {
+            "id": "hr-timesheet-cell-dialog-cancel"
+          }
         }
       ]
     },
@@ -264,9 +269,37 @@
         { "expect_visible": "Пустой бланк" },
         { "expect_visible": "PDF на русском" }
       ]
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "Close the month of the run again, so that the cleanup reopens a closed month: the same reopen is what gives the month back when a run stops between the close of U7 and the reopen of U10.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/timesheets/${previous_month_year}/${previous_month}/close",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
     }
   ],
   "cleanup": [
+    {
+      "id": "c0",
+      "actor": "tenant_admin",
+      "says": "Reopen the month of the run, whatever step the run stopped at, so that the next run finds it open. It runs before the HR permission is taken back. A run that stopped while the month was open is answered month_not_closed: that line is logged after the first red of the run, which stays the verdict.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/timesheets/${previous_month_year}/${previous_month}/reopen",
+        "body": {
+          "reason": "UAT: переоткрытие после прогона"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
     {
       "id": "c1",
       "actor": "tenant_admin",

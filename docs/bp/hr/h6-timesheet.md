@@ -9,7 +9,7 @@ copied here), D-277 (masking, encryption and reveal are postponed: nothing in th
 [hr-audit-2026-12.md](hr-audit-2026-12.md) section 1.2 and section 2 row 11. Specification it builds on:
 [first-slice.md](first-slice.md) "H6 timesheet, specified", [processes.md](processes.md) 2.2 (steps T1 to T4),
 [entities.md](entities.md) 1.9 and 1.12, [controls.md](controls.md), [uat-outlines.md](uat-outlines.md) U-4. Read against the
-trunk at commit d9a3ff8bc. Process rows: BP-PLATFORM-60 to BP-PLATFORM-63 in `docs/bp/platform.json` (status `planned`).
+trunk at commit d9a3ff8bc. Process rows: BP-PLATFORM-60 to BP-PLATFORM-63 in `docs/bp/platform.json` (status `partial`).
 
 **The question "does the officer's own form match the sample?" (audit section 3 question 3) is CLOSED by D-276:** the owner
 answered "built from the sample; the form is a tenant template/setting; no more questions". The default form below is the
@@ -139,7 +139,7 @@ last day, not dismissed before the first day). Rows are ordered by full name (de
 | Step | Actor (permission) | Screen | Route | Function | Result |
 |---|---|---|---|---|---|
 | open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:163`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Modules.Hr.Timesheets.sheet/4` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
-| correct a cell | same | cell dialog: kind (a list of kinds shown by their codes), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/5` | an `hr_time_record` row with source `correction`; the change-log line |
+| correct a cell | same | cell dialog: kind (a list of kinds shown by their names), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/5` | an `hr_time_record` row with source `correction`; the change-log line |
 | remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/5` | the cell is computed again; the change-log line |
 | close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/4` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
 | reopen the month | same | "Reopen" button, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/reopen` | `Timesheets.reopen/5` | state `open`; a history line with the reason |

@@ -461,7 +461,7 @@ function TimesheetInner() {
 
       <Dialog
         open={open !== null}
-        title={t('hr.timesheet.cell.title', { date: open?.cell.date ?? '' })}
+        title={t('hr.timesheet.cell.title', { date: formatDate(open?.cell.date, undefined, locale) })}
         subtitle={open?.row.full_name}
         confirmText={t('hr.timesheet.cell.save')}
         onConfirm={saveCorrection}

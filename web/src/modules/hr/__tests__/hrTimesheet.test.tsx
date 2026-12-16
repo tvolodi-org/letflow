@@ -285,6 +285,21 @@ describe('H6-4 the month timesheet of the officer', () => {
     expect(await screen.findByText('The correction is saved.')).toBeInTheDocument()
   })
 
+  it('writes the day of the cell in the date format of the language, never as the raw value', async () => {
+    useUiLocaleStore.getState().setLocaleTransient('ru')
+    try {
+      fakeServer()
+      renderPage()
+      await screen.findByText('Invented Person One')
+      fireEvent.click(screen.getByTestId('hr-timesheet-cell-0-3'))
+
+      expect(await screen.findByText(`Ячейка за ${formatDate(THIRD_DAY, undefined, 'ru')}`)).toBeInTheDocument()
+      expect(screen.queryByText(`Ячейка за ${THIRD_DAY}`)).toBeNull()
+    } finally {
+      useUiLocaleStore.getState().setLocaleTransient(null)
+    }
+  })
+
   it('takes hours only for a kind that takes them', async () => {
     fakeServer()
     renderPage()
