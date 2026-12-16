@@ -389,6 +389,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/orders/:id/print", :tenant_wide},
                  {"GET", "/orders/print-empty", :tenant_wide},
                  {"POST", "/orders/:id/close", :tenant_wide},
+                 # T-4592: the printed register of one series, tenant-wide
+                 {"GET", "/orders/print-register", :tenant_wide},
                  # T-4443 (H7-2): the director's orders-for-signature read and print, tenant-wide
                  {"GET", "/orders-for-signature", :tenant_wide},
                  {"GET", "/orders-for-signature/:id", :tenant_wide},

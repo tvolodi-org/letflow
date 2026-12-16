@@ -91,6 +91,14 @@ export interface HrOrderFilters {
   year?: string
 }
 
+/** The filters of the printed register: the filters of the list and the language of the form. */
+export interface HrRegisterPrint {
+  series: string
+  state?: string
+  year?: string
+  lang?: string
+}
+
 /** One step of a hiring: its state (`open`, `done`, `not_needed`, `pending`) and the reason of a step
  *  that was marked not needed. */
 export interface HrHiringStep {
@@ -209,6 +217,18 @@ export const hrApi = {
   /** The empty form of a kind; it changes nothing. */
   printEmptyOrder: (kind: string, format: PrintFormat, lang: PrintLang) =>
     client.getBlob(`${BASE}/orders/print-empty`, { kind, format, lang }),
+  /**
+   * The printed register of one series: the filtered list of the orders of the series, one line per
+   * order (the number, the date, the kind and the employees; never an IIN). The server sends the
+   * file, so the call goes through `client.getBlob` (the bearer header is attached).
+   */
+  printRegister: (filters: HrRegisterPrint) =>
+    client.getBlob(`${BASE}/orders/print-register`, {
+      series: filters.series,
+      state: filters.state,
+      year: filters.year,
+      lang: filters.lang,
+    }),
   /** The hirings of the company, newest first. */
   hirings: () => client.get<HrHiringList>(`${BASE}/hirings`),
   /** One hiring with its five steps. */
