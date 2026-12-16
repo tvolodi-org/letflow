@@ -139,7 +139,8 @@ throwaway `uat-tmp-<id>`, generated), `hostname_suffix` (default `letflow.qa.biz
 - U4 (API, polled every 5 s for 150 s) `GET /api/v1/tenants/${slug}` saves `$.idp_realm_id`: the tenant record has its realm
   only after the process bound it, which is the last provisioning step. This is the scenario's proof of "provisioning done"
   (the Playwright spec reads the instance status; the driver has no instance id of a form started by a click).
-- U5 open `Tenants` (menu), the row `${slug}` is visible (polled every 5 s for 60 s).
+- U5 open `Tenants` (menu), fill `Search` with `${slug}` (the list holds twenty tenants per page, so the new one is not on
+  the first), the row `${slug}` is visible (polled every 5 s for 60 s).
 - U6 start the form again with the reserved slug `admin`; `expect_readable_refusal: Slug` (the text under the field).
 - cleanup: deactivate, then purge, both must answer 200 (a purge answer other than 200 FAILS).
 

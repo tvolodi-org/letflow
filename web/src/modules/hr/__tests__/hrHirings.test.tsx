@@ -19,6 +19,8 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
+import { queryKeys } from '@/api/queryKeys'
+
 const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
@@ -54,6 +56,21 @@ const CONTRACT_HIRING = {
     { step: 'personal_sheet', state: 'pending', reason: null },
   ],
   next_step: 'contract',
+  employee_id: 'c-1',
+}
+/** A hiring whose personal sheet (the last step) is open: the step has no form of its own yet, so the
+ *  panel offers the button that completes it (the evidence of the step is the officer's own word). */
+const SHEET_HIRING = {
+  ...OPEN_HIRING,
+  id: 'h-4',
+  steps: [
+    { step: 'application', state: 'done', reason: null },
+    { step: 'contract', state: 'done', reason: null },
+    { step: 'hiring_order', state: 'done', reason: null },
+    { step: 'deductions', state: 'done', reason: null },
+    { step: 'personal_sheet', state: 'open', reason: null },
+  ],
+  next_step: 'personal_sheet',
   employee_id: 'c-1',
 }
 /** A closed hiring: every step is done, so no step is open and the panel names no step. */
@@ -101,8 +118,11 @@ function fakeServer(items: unknown[] = [OPEN_HIRING], one: unknown = OPEN_HIRING
   })
 }
 
-function renderPage(at: string, permissions: string[] = ['HrAccess']) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderPage(
+  at: string,
+  permissions: string[] = ['HrAccess'],
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={qc}>
       <AccessStateProvider
@@ -124,6 +144,7 @@ function Routes() {
 beforeEach(() => {
   clientMock.get.mockReset()
   clientMock.post.mockReset()
+  clientMock.put.mockReset()
   clientMock.patch.mockReset()
   clientMock.delete.mockReset()
 })
@@ -281,12 +302,15 @@ describe('B8 the hiring process', () => {
   })
 
   it('refuses the completion of a step whose evidence is missing with a readable sentence', async () => {
-    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    // The step of the personal sheet has no form of its own (the contract, the ticks and the probation came
+    // with row B9), so the panel offers the button that completes it and the server refuses it: the
+    // evidence of the step is missing.
+    fakeServer([SHEET_HIRING], SHEET_HIRING)
     clientMock.post.mockImplementation(async (path: string) => {
-      if (path.endsWith('/steps/contract/complete')) throw problem(422, 'step_evidence_missing')
-      return CONTRACT_HIRING
+      if (path.endsWith('/steps/personal_sheet/complete')) throw problem(422, 'step_evidence_missing')
+      return SHEET_HIRING
     })
-    renderPage('/admin/hr/hirings/h-2')
+    renderPage('/admin/hr/hirings/h-4')
     fireEvent.click(await screen.findByTestId('hr-hiring-complete'))
     expect(
       await screen.findByText('The evidence of this step is missing: do the form of the step first.'),
@@ -424,5 +448,364 @@ describe('B8 the hirings are one screen', () => {
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
 
     await waitFor(() => expect(screen.queryByTestId('hr-hiring-step-application')).not.toBeInTheDocument())
+  })
+})
+
+describe('B9 the labour contract of the hiring (step 2)', () => {
+  it('saves the contract of the hiring and completes the step with it', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'fixed_term' } })
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-01-01' } })
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(
+        `${LIST}/h-2/steps/contract/complete`,
+        expect.objectContaining({
+          kind: 'fixed_term',
+          contract_date: '2026-12-15',
+          start_date: '2026-01-01',
+          end_date: '2027-01-01',
+          unit_id: 'u-1',
+          position_id: 'p-1',
+          salary: '150000',
+          probation_months: 3,
+        }),
+      ),
+    )
+  })
+
+  it('refuses a fixed-term contract without an end date, with the field named', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'fixed_term' } })
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
+    expect(await screen.findByText('A fixed-term contract needs an end date.')).toBeInTheDocument()
+    // Nothing is sent: the server is not asked for a contract that breaks a rule.
+    expect(clientMock.post).not.toHaveBeenCalledWith(
+      `${LIST}/h-2/steps/contract/complete`,
+      expect.anything(),
+    )
+  })
+
+  it('names the start date in the error of the start date, not the date of the contract', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
+    // The date of the contract is written, the start date is not: the error under the start date must
+    // name the start date (the rule 10 of the design system: every error names its field).
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
+
+    const startDate = await screen.findByLabelText('Start date')
+    const errorId = startDate.getAttribute('aria-describedby')
+    expect(errorId).toBeTruthy()
+    expect(document.getElementById(errorId!)).toHaveTextContent('Write the start date of the work.')
+    // The message of the date of the contract stands under no field here: the contract date is written.
+    expect(screen.queryByText('Write the date of the contract.')).not.toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(
+      `${LIST}/h-2/steps/contract/complete`,
+      expect.anything(),
+    )
+  })
+
+  it('refuses a probation that starts after it ends, with the field named', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-03-01' } })
+    fireEvent.change(screen.getByLabelText('Probation to'), { target: { value: '2026-02-01' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
+    expect(await screen.findByText('The probation starts after it ends.')).toBeInTheDocument()
+    expect(clientMock.post).not.toHaveBeenCalledWith(
+      `${LIST}/h-2/steps/contract/complete`,
+      expect.anything(),
+    )
+  })
+
+  it('warns about a probation longer than three months and does not refuse it', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-01' } })
+    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'p-1' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '6' } })
+    expect(
+      await screen.findByTestId('hr-hiring-contract-probation-warning'),
+    ).toHaveTextContent('The probation is longer than three months.')
+  })
+
+  it('proposes the end of the probation from the start of the contract', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Kind of the contract'), { target: { value: 'open_ended' } })
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-31' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
+    await waitFor(() => expect(screen.getByLabelText('Probation from')).toHaveValue('2026-01-31'))
+    // The same day of the month, three months later: the last day of the month after.
+    await waitFor(() => expect(screen.getByLabelText('Probation to')).toHaveValue('2026-04-30'))
+  })
+})
+
+describe('B9 the start of the probation', () => {
+  it('follows a corrected start date until the officer writes it', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    fireEvent.change(await screen.findByLabelText('Start date'), { target: { value: '2026-01-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-02-15' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-months'), { target: { value: '3' } })
+    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-02-15')
+    fireEvent.change(screen.getByLabelText('Probation from'), { target: { value: '2026-03-01' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-02-20' } })
+    expect(screen.getByLabelText('Probation from')).toHaveValue('2026-03-01')
+  })
+})
+
+describe('B9 the contract form names what stops the save', () => {
+  const fill = async (skip: 'kind' | 'unit' | 'position') => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    const kind = await screen.findByLabelText('Kind of the contract')
+    if (skip !== 'kind') fireEvent.change(kind, { target: { value: 'open_ended' } })
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-20' } })
+    const unit = document.querySelector('select[name="hr-hiring-contract-unit"]') as HTMLSelectElement
+    const position = document.querySelector('select[name="hr-hiring-contract-position"]') as HTMLSelectElement
+    if (skip !== 'unit') {
+      await waitFor(() => expect(unit.querySelector('option[value="u-1"]')).not.toBeNull())
+      fireEvent.change(unit, { target: { value: 'u-1' } })
+      if (skip !== 'position') fireEvent.change(position, { target: { value: 'p-1' } })
+    }
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-reason'), { target: { value: 'Not agreed' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
+  }
+
+  const select = (name: string) => document.querySelector(`select[name="hr-hiring-contract-${name}"]`)
+
+  it.each(['kind', 'unit', 'position'] as const)('shows the error of a missing %s and sends nothing', async (field) => {
+    await fill(field)
+    const control = select(field) as HTMLSelectElement
+    await waitFor(() => expect(control).toHaveAttribute('aria-invalid', 'true'))
+    expect(clientMock.post).not.toHaveBeenCalledWith(`${LIST}/h-2/steps/contract/complete`, expect.anything())
+  })
+
+  it('drops a typed end date when the kind changes to open-ended and saves', async () => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    renderPage('/admin/hr/hirings/h-2')
+    const kind = await screen.findByLabelText('Kind of the contract')
+    fireEvent.change(kind, { target: { value: 'fixed_term' } })
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-12-20' } })
+    fireEvent.change(kind, { target: { value: 'open_ended' } })
+    fireEvent.change(screen.getByLabelText('Date of the contract'), { target: { value: '2026-12-15' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-20' } })
+    const unit = select('unit') as HTMLSelectElement
+    await waitFor(() => expect(unit.querySelector('option[value="u-1"]')).not.toBeNull())
+    fireEvent.change(unit, { target: { value: 'u-1' } })
+    fireEvent.change(select('position') as HTMLSelectElement, { target: { value: 'p-1' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-salary'), { target: { value: '150000' } })
+    fireEvent.change(screen.getByTestId('hr-hiring-contract-probation-reason'), { target: { value: 'Not agreed' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-submit'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(
+        `${LIST}/h-2/steps/contract/complete`,
+        expect.objectContaining({ kind: 'open_ended', end_date: '' }),
+      ),
+    )
+  })
+})
+
+describe('B9 the org pickers of the contract form', () => {
+  const orgServer = (answer: (type: string) => Promise<unknown>) => {
+    fakeServer([CONTRACT_HIRING], CONTRACT_HIRING)
+    const base = clientMock.post.getMockImplementation() as (path: string, body?: unknown) => Promise<unknown>
+    clientMock.post.mockImplementation(async (path: string, body?: unknown) =>
+      path === ENTITIES ? answer((body as { entity_type: string }).entity_type) : base(path, body),
+    )
+    renderPage('/admin/hr/hirings/h-2')
+  }
+
+  it('says that the units cannot be read (unitsUnavailable), blocks the save and retries', async () => {
+    let down = true
+    orgServer(async (type) => {
+      if (type === 'org_unit' && down) throw problem(403, 'forbidden')
+      return { items: type === 'org_unit' ? [UNIT] : [POSITION], next_cursor: null }
+    })
+    expect(
+      await screen.findByText(/The units of this company cannot be read, so no contract can be saved here/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/The positions of this company cannot be read/)).not.toBeInTheDocument()
+    expect(screen.getByTestId('hr-hiring-contract-submit')).toBeDisabled()
+
+    down = false
+    fireEvent.click(screen.getByTestId('hr-hiring-contract-org-retry'))
+    await waitFor(() => expect(screen.queryByText(/The units of this company cannot be read/)).not.toBeInTheDocument())
+    expect(screen.getByTestId('hr-hiring-contract-submit')).toBeEnabled()
+  })
+
+  it('says that the positions cannot be read (positionsUnavailable)', async () => {
+    orgServer(async (type) => {
+      if (type === 'org_position') throw problem(500, 'boom')
+      return { items: [UNIT], next_cursor: null }
+    })
+    expect(
+      await screen.findByText(/The positions of this company cannot be read, so no contract can be saved here/),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('hr-hiring-contract-submit')).toBeDisabled()
+  })
+
+  it.each(['org_unit', 'org_position'])('names the limit when the read of %s stops at the bound', async (cut) => {
+    orgServer(async (type) => ({
+      items: type === 'org_unit' ? [UNIT] : [POSITION],
+      next_cursor: type === cut ? 'more' : null,
+    }))
+    expect(await screen.findByTestId('hr-hiring-contract-org-limited')).toHaveTextContent('Only the first')
+  })
+})
+
+describe('B9 the tax-deduction ticks of the hiring (step 4)', () => {
+  it('saves the ticks on the card of the hiring and completes the step', async () => {
+    const DEDUCTIONS_HIRING = {
+      ...OPEN_HIRING,
+      id: 'h-5',
+      steps: [
+        { step: 'application', state: 'done', reason: null },
+        { step: 'contract', state: 'done', reason: null },
+        { step: 'hiring_order', state: 'done', reason: null },
+        { step: 'deductions', state: 'open', reason: null },
+        { step: 'personal_sheet', state: 'pending', reason: null },
+      ],
+      next_step: 'deductions',
+      employee_id: 'c-1',
+    }
+    fakeServer([DEDUCTIONS_HIRING], DEDUCTIONS_HIRING)
+    renderPage('/admin/hr/hirings/h-5')
+    fireEvent.change(await screen.findByLabelText('Date of the statement'), { target: { value: '2026-12-15' } })
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-1'))
+    fireEvent.click(screen.getByTestId('hr-hiring-deduction-4'))
+    fireEvent.click(screen.getByTestId('hr-hiring-deductions-submit'))
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(
+        '/api/v1/modules/hr/employees/c-1/deductions',
+        expect.objectContaining({ tax_deduction_1: true, tax_deduction_4: true, tax_deduction_2: false }),
+      ),
+    )
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/h-5/steps/deductions/complete`, {}),
+    )
+  })
+
+  it('opens with the ticks the card already carries and sends them back', async () => {
+    const stored = {
+      ...OPEN_HIRING,
+      id: 'h-5',
+      next_step: 'deductions',
+      employee_id: 'c-1',
+    }
+    fakeServer([stored], stored)
+    const answer = clientMock.get.getMockImplementation() as (path: string) => Promise<unknown>
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${CANDIDATES}/c-1`
+        ? { record_id: 'c-1', tax_deduction_1: true, tax_deduction_3: true, tax_deduction_statement_date: '2026-12-01' }
+        : answer(path),
+    )
+    renderPage('/admin/hr/hirings/h-5')
+    expect(await screen.findByLabelText('Date of the statement')).toHaveValue('2026-12-01')
+    fireEvent.click(screen.getByTestId('hr-hiring-deductions-submit'))
+    await waitFor(() =>
+      expect(clientMock.put).toHaveBeenCalledWith(
+        '/api/v1/modules/hr/employees/c-1/deductions',
+        expect.objectContaining({
+          tax_deduction_1: true,
+          tax_deduction_2: false,
+          tax_deduction_3: true,
+          tax_deduction_statement_date: '2026-12-01',
+        }),
+      ),
+    )
+  })
+
+  it('shows the banner and no Save when the read of the card fails over a cached card', async () => {
+    const stored = { ...OPEN_HIRING, id: 'h-5', next_step: 'deductions', employee_id: 'c-1' }
+    fakeServer([stored], stored)
+    const answer = clientMock.get.getMockImplementation() as (path: string) => Promise<unknown>
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === `${CANDIDATES}/c-1`) throw problem(500, 'internal')
+      return answer(path)
+    })
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(queryKeys.hr.employee('tid-hr', 'c-1'), { record_id: 'c-1' })
+    renderPage('/admin/hr/hirings/h-5', ['HrAccess'], qc)
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(`${CANDIDATES}/c-1`))
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-hiring-deductions-submit')).toBeNull()
+    expect(clientMock.put).not.toHaveBeenCalled()
+  })
+
+  it('says what the nine lines of the statement are', async () => {
+    const DEDUCTIONS_HIRING = {
+      ...OPEN_HIRING,
+      id: 'h-5',
+      steps: [
+        { step: 'application', state: 'done', reason: null },
+        { step: 'contract', state: 'done', reason: null },
+        { step: 'hiring_order', state: 'done', reason: null },
+        { step: 'deductions', state: 'open', reason: null },
+        { step: 'personal_sheet', state: 'pending', reason: null },
+      ],
+      next_step: 'deductions',
+      employee_id: 'c-1',
+    }
+    fakeServer([DEDUCTIONS_HIRING], DEDUCTIONS_HIRING)
+    renderPage('/admin/hr/hirings/h-5')
+    // The nine boxes name the kinds of the annex of the order: the officer reads what they tick.
+    expect(await screen.findByTestId('hr-hiring-deductions-source')).toHaveTextContent(
+      'The nine kinds of tax deduction of annex 1 of the order of the Minister of Finance of 1 February 2018 No. 102.',
+    )
+  })
+
+  it('refuses the statement without a date, with the field named', async () => {
+    const DEDUCTIONS_HIRING = {
+      ...OPEN_HIRING,
+      id: 'h-5',
+      steps: [
+        { step: 'application', state: 'done', reason: null },
+        { step: 'contract', state: 'done', reason: null },
+        { step: 'hiring_order', state: 'done', reason: null },
+        { step: 'deductions', state: 'open', reason: null },
+        { step: 'personal_sheet', state: 'pending', reason: null },
+      ],
+      next_step: 'deductions',
+      employee_id: 'c-1',
+    }
+    fakeServer([DEDUCTIONS_HIRING], DEDUCTIONS_HIRING)
+    renderPage('/admin/hr/hirings/h-5')
+    fireEvent.click(await screen.findByTestId('hr-hiring-deductions-submit'))
+    expect(await screen.findByText('Write the date of the statement.')).toBeInTheDocument()
+    expect(clientMock.put).not.toHaveBeenCalled()
   })
 })

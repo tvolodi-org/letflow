@@ -137,7 +137,7 @@ A **task** is one step of the process done by one actor:
 | `forms` | list of text | the screens used: a route path (`admin/stock/documents/new`) or a page component name (`DocumentNewPage`) |
 | `functions` | list of text | the system functions used: a handler (`stock.post_document`), a pack node (`stock_receipt/post`), a rule (`Letflow.Modules.Stock.PostingRules.negative_allowed?`), a script; the exact `name` or an alias of the inventory item |
 | `route` | text, list of text or `null` | the API call(s), `VERB /full/path` (`POST /api/v1/modules/stock/documents/:id/issue`); parameter names do not matter |
-| `code_refs` | list of `path:line` | where the task is implemented; every one must resolve (the file exists, the line is inside it); required for `implemented` and `partial` |
+| `code_refs` | list of `path::NAME` or `path:line` | where the task is implemented; every one must resolve (`path::NAME`: exactly one inventory item of that file has NAME as its name or alias; `path:line`: the file exists, the line is inside it); required for `implemented` and `partial` |
 | `result` | text | what the actor gets |
 
 ## How coverage is counted
@@ -145,12 +145,20 @@ A **task** is one step of the process done by one actor:
 An inventory item is **covered** when at least one task of any process (any area's file) names it by
 one of:
 
-1. a `code_refs` entry `path:line` with the item's path and a line from `line` to `end` of the item;
+1. a `code_refs` entry `path::NAME` with the item's path and its `name` or one of its `aliases`, or an entry
+   `path:line` with the item's path and a line from `line` to `end` of the item;
 2. a `route` equal to the item's `name` (route items only; verb case and `:param` names are ignored);
 3. an entry of `forms` or `functions` equal to the item's `name` or one of its `aliases`;
 
 or when the area's orphan file lists it (an orphan row whose `file:line` falls inside the item).
 Coverage of an area = covered items / inventory items. The tool lists the uncovered items.
+
+New references use `path::NAME` wherever the line belongs to an inventory item (a route, a screen, a rule, ...):
+a name does not move when the file is edited, so two tasks that touch the same router do not conflict on the map.
+`path:line` stays for code that is no inventory item. `python3 scripts/bp/refs_to_names.py <area>` converts the
+existing line references of an area (`--check` writes nothing and exits 1 if one could be converted); orphan rows
+keep `file:line`. For a merge conflict in `docs/bp/<area>.md`: take the trunk file and regenerate it with
+`python3 scripts/bp/bp_doc.py <area>`, never merge it by hand.
 
 ## Orphans (`docs/bp/orphans-<area>.md`)
 
