@@ -25,12 +25,16 @@ defmodule Letflow.Modules.Hr.Hiring do
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.ContractRules
   alias Letflow.Modules.ReadApi
+  alias Letflow.Repo
 
   @card "hr_employee_card"
   @contract "hr_contract"
   @assignment "hr_assignment"
   @copied ~w(position_id unit_id start_date salary probation_from probation_to)
+  @contract_fields ~w(kind contract_date start_date end_date position_id unit_id work_place salary
+                     probation_months probation_from probation_to probation_reason)
 
   @doc """
   Fills the body of a hiring draft from its contract. `fv` is the order's field values; the body
@@ -46,6 +50,172 @@ defmodule Letflow.Modules.Hr.Hiring do
   end
 
   def expand(_prefix, _fv), do: {:error, {:field_invalid, "body"}}
+
+  @doc """
+  Writes the labour contract of a card (step 2 of the hiring; T-4440, design
+  `docs/bp/hr/h3-hiring.md` sections 3 to 5): the record `hr_contract` of the card. The rules of the save
+  are the pure module `Letflow.Modules.Hr.ContractRules` (build task B1): a fixed-term contract needs an
+  end date, an open-ended one must not carry it, the salary is a positive amount, the probation dates are
+  in order and a probation of "none" needs a typed reason. A field that is not filled is not written (the
+  contract of an open-ended contract carries no end date).
+
+  A second save of the same card REWRITES the contract of that card instead of writing a second one: the
+  officer who retries after a refused step does not leave two contracts behind. The record is written under
+  the hr Owner (the module owns the type).
+  """
+  @spec save_contract(String.t(), String.t(), map(), Ecto.UUID.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  def save_contract(prefix, card_id, attrs, actor) when is_binary(prefix) and is_map(attrs) do
+    with {:ok, card} <- ReadApi.lookup(prefix, card_id, [@card]),
+         {:ok, attrs} <- contract_attrs(attrs),
+         {:ok, _warnings} <- ContractRules.check(attrs, nil),
+         {:ok, values} <- contract_values(card, attrs),
+         {:ok, id} <- write_contract(prefix, card["record_id"], values, actor) do
+      {:ok, id}
+    end
+  end
+
+  # The attributes of the contract as the rules and the record read them: the salary as an AMOUNT (a
+  # canonical decimal string, so a client may send it as a number or as text) and every required field of
+  # the type present (a missing one is a refusal of that field, never a broken write, INV-8).
+  defp contract_attrs(attrs) do
+    with :ok <- storable_text(attrs),
+         {:ok, attrs} <- salary_amount(attrs),
+         :ok <- required_fields(attrs) do
+      {:ok, attrs}
+    end
+  end
+
+  # A NUL byte cannot be stored in a record (INV-8): it is refused as a broken field.
+  defp storable_text(attrs) do
+    bad =
+      Enum.find(@contract_fields, fn field ->
+        value = Map.get(attrs, field)
+        is_binary(value) and String.contains?(value, <<0>>)
+      end)
+
+    if bad, do: {:error, {:field_invalid, bad}}, else: :ok
+  end
+
+  # The salary: a number the client sent is read as an amount (the rules read a decimal string).
+  defp salary_amount(attrs) do
+    case Map.get(attrs, "salary") do
+      value when is_float(value) ->
+        {:ok, Map.put(attrs, "salary", Decimal.to_string(Decimal.from_float(value), :normal))}
+
+      value when is_integer(value) ->
+        {:ok, Map.put(attrs, "salary", Integer.to_string(value))}
+
+      _ ->
+        {:ok, attrs}
+    end
+  end
+
+  # The fields the type `hr_contract` requires (priv/modules/hr/pack.json).
+  defp required_fields(attrs) do
+    Enum.reduce(~w(contract_date kind start_date position_id unit_id salary), :ok, fn field,
+                                                                                      acc ->
+      case acc do
+        :ok ->
+          if present?(Map.get(attrs, field)), do: :ok, else: {:error, {:field_invalid, field}}
+
+        _ ->
+          acc
+      end
+    end)
+  end
+
+  defp present?(nil), do: false
+  defp present?(value) when is_binary(value), do: String.trim(value) != ""
+  defp present?(_value), do: true
+
+  # The values of the contract record: the fields the form filled, the card the contract belongs to and the
+  # state the hiring process reads (an approved contract is the evidence of the step 2).
+  defp contract_values(card, attrs) do
+    values =
+      Enum.reduce(
+        @contract_fields,
+        %{"employee_id" => card["record_id"], "state" => "approved"},
+        fn field, acc ->
+          case Map.get(attrs, field) do
+            nil -> acc
+            "" -> acc
+            value -> Map.put(acc, field, value)
+          end
+        end
+      )
+
+    {:ok, Map.update(values, "salary", nil, &amount_number/1)}
+  end
+
+  # The salary as the number the record stores (the field of the type is a loose decimal: the schema of a
+  # record wants a number).
+  defp amount_number(nil), do: nil
+
+  defp amount_number(value) when is_binary(value) do
+    case Float.parse(value) do
+      {amount, ""} -> if amount == Float.round(amount), do: trunc(amount), else: amount
+      _ -> value
+    end
+  end
+
+  defp amount_number(value), do: value
+
+  # The contract of a card (the newest one written): a second save rewrites it.
+  defp contract_of(prefix, card_id) when is_binary(card_id) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == @contract and not r.deleted and
+            fragment("?->>'employee_id' = ?", r.field_values, ^card_id),
+        order_by: [desc: r.inserted_at, desc: r.record_id],
+        limit: 1
+      )
+
+    Repo.one(q, prefix: prefix)
+  end
+
+  defp contract_of(_prefix, _card_id), do: nil
+
+  # A value the schema of the record refuses (a number where the type wants text) is a refusal of
+  # the body, not a fault of the server (INV-8). Nothing is written by a refused record write.
+  defp write_contract(prefix, card_id, values, actor) do
+    case store_contract(prefix, card_id, values, actor) do
+      {:error, {:record_payload_invalid, _violations}} -> {:error, {:field_invalid, "body"}}
+      {:error, {:record_size_exceeded, _what}} -> {:error, {:field_invalid, "body"}}
+      {:error, :record_not_encodable} -> {:error, {:field_invalid, "body"}}
+      other -> other
+    end
+  end
+
+  defp store_contract(prefix, card_id, values, actor) do
+    case contract_of(prefix, card_id) do
+      nil ->
+        entry = %{
+          entity_type: @contract,
+          field_values: values,
+          actor_id: actor,
+          idempotency_key: "hr-contract:" <> Ecto.UUID.generate()
+        }
+
+        # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+        with {:ok, %{record: record}} <- Records.create_record(entry, prefix, owner()),
+             do: {:ok, record.record_id}
+
+      row ->
+        attrs = %{
+          entity_type: @contract,
+          record_id: row.record_id,
+          field_values: values,
+          actor_id: actor,
+          idempotency_key: "hr-contract:" <> Ecto.UUID.generate()
+        }
+
+        # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+        with {:ok, %{record: record}} <- Records.update_record(attrs, prefix, owner()),
+             do: {:ok, record.record_id}
+    end
+  end
 
   @doc "The posting at approval: opens the assignment row and sets the card `working`."
   @spec post(map(), map()) :: :ok | {:error, term()}

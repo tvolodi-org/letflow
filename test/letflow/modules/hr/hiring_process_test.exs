@@ -224,6 +224,34 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     )["record_id"]
   end
 
+  # The contracts of a tenant (the records of the type `hr_contract`).
+  defp contracts(t) do
+    from(r in Letflow.Entities.Record.Latest,
+      where: r.entity_type == "hr_contract" and not r.deleted
+    )
+    |> Repo.all(prefix: t.schema_name)
+    |> Enum.map(& &1.field_values)
+  end
+
+  # The attributes of a contract, as the form of the panel sends them (T-4440, build row B9).
+  defp contract_attrs(over \\ %{}) do
+    Map.merge(
+      %{
+        "kind" => "open_ended",
+        "contract_date" => "2026-03-01",
+        "start_date" => "2026-03-15",
+        "unit_id" => Ecto.UUID.generate(),
+        "position_id" => Ecto.UUID.generate(),
+        "work_place" => "Almaty",
+        "salary" => "250000",
+        "probation_months" => 3,
+        "probation_from" => "2026-03-15",
+        "probation_to" => "2026-06-15"
+      },
+      over
+    )
+  end
+
   test "P-1: five steps in order; the order approval completes step 3; the hiring closes", ctx do
     %{a: a, o: o} = ctx
     cand = candidate!(a)
@@ -679,6 +707,88 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
       assert Elixir.Task.yield(waiting, 500) == nil
       Postgrex.query!(pg, "SELECT pg_advisory_unlock(hashtextextended($1, 0))", [key])
       assert {:ok, %Plug.Conn{}} = Elixir.Task.yield(waiting, 10_000)
+    end
+  end
+
+  # The contract of the step 2 (T-4440, build row B9; BP-HR-32): the body of the completion IS the
+  # contract, the server writes it and completes the step with it.
+  test "P-12: the contract step writes the contract of the card and completes the step", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    # A step completed without a contract still needs an approved contract of the card.
+    refused!(step(a, o, id, "contract"), "step_evidence_missing")
+    assert contracts(a) == []
+
+    # A broken rule writes nothing and the step stays open.
+    refused!(
+      step(a, o, id, "contract", contract_attrs(%{"kind" => "fixed_term"})),
+      "field_invalid"
+    )
+
+    assert contracts(a) == []
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "contract"
+
+    # The body of the completion is the contract: it is written and the step moves on.
+    view = ok!(step(a, o, id, "contract", contract_attrs()), 200)
+    assert view["next_step"] == "hiring_order"
+
+    assert [row] = contracts(a)
+    assert row["employee_id"] == cand
+    assert row["state"] == "approved"
+    assert row["salary"] == 250_000
+  end
+
+  # The other request of the same hiring finishes the step between the outer check and the card's lock: the
+  # handler runs in this process, right after the lock query, before the locked body.
+  test "P-14: a contract request that lost the step to another one writes nothing", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    handler = "t4440-p14-" <> id
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:letflow, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if query =~ "pg_advisory_lock(" do
+            :telemetry.detach(handler)
+
+            {:ok, _} =
+              Letflow.Modules.Hr.Hiring.save_contract(a.schema_name, cand, contract_attrs(), o)
+
+            ok!(step(a, o, id, "contract"), 200)
+          end
+        end,
+        nil
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    refused!(
+      step(a, o, id, "contract", contract_attrs(%{"salary" => "999999"})),
+      "step_not_current"
+    )
+
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "hiring_order"
+    assert [%{"salary" => 250_000}] = contracts(a)
+  end
+
+  test "P-13: a contract value the record schema refuses is a 422, not a 500", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    for over <- [%{"work_place" => 5}, %{"work_place" => "a" <> <<0>>}] do
+      refused!(step(a, o, id, "contract", contract_attrs(over)), "field_invalid")
+      assert contracts(a) == []
+      assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "contract"
     end
   end
 end

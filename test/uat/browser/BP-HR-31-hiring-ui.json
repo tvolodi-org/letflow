@@ -5,7 +5,7 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B8 (BP-HR-31): the Chief HR Officer of the company starts a hiring, fills the application of the candidate and completes the first step of the hiring, sees the readable refusal of a step whose evidence is missing, marks the open step not needed with a typed reason and finally cancels the hiring that will not happen (T-4587: the reason is required, the hiring becomes cancelled and stays in the register). The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit is an input of the run too: the run does not create the org structure, and the card of the candidate belongs to a unit. The forms of the steps 2 to 5 come with the next slice of the hiring screens (B9): until then the server refuses the completion of a step whose evidence is missing, and the run proves that refusal. The hiring of the run stays in the register: a hiring is not deleted, so the cleanup only reads the register.",
+  "description": "HR slice H3, row B8 (BP-HR-31): the Chief HR Officer of the company starts a hiring, fills the application of the candidate and completes the first step of the hiring, sees the readable refusal of a step whose evidence is missing, marks the open step not needed with a typed reason and finally cancels the hiring that will not happen (T-4587: the reason is required, the hiring becomes cancelled and stays in the register). The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit is an input of the run too: the run does not create the org structure, and the card of the candidate belongs to a unit. The form of the contract and the form of the tax-deduction ticks came with row B9 of the hiring screens: they are in the panel of the hiring, and the run marks the contract step not needed to walk on. The form of the hiring order comes with a later row, so the server still refuses the completion of that step, and the run proves that refusal. The hiring of the run stays in the register: a hiring is not deleted, so the cleanup only reads the register.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -88,22 +88,33 @@
     {
       "id": "U6",
       "actor": "hr_officer",
-      "says": "The next step is the contract: its form comes with the next slice of the screens, so the server refuses the completion with a readable sentence.",
+      "says": "The next step is the contract: its form is in the panel of the hiring (the forms of the steps came with row B9).",
       "ui": [
         { "expect_visible": "К выполнению" },
-        { "click": "Выполнить шаг" },
-        { "expect_text": "Нет подтверждения этого шага: сначала заполните его форму." }
+        { "expect_visible": "Вид договора" },
+        { "expect_visible": "Оклад (тенге)" }
       ]
     },
     {
       "id": "U7",
       "actor": "hr_officer",
-      "says": "Mark the open step not needed with a typed reason: the hiring moves on.",
+      "says": "Mark the open step not needed with a typed reason: the hiring moves on to the hiring order.",
       "ui": [
         { "click": "Отметить «не требуется»" },
         { "fill": { "Причина": "UAT: договор подписан вне компании." } },
         { "click": "Отметить шаг «не требуется»" },
         { "expect_text": "Шаг отмечен «не требуется»." }
+      ]
+    },
+    {
+      "id": "U7b",
+      "actor": "hr_officer",
+      "says": "The hiring order is the legal act of the hiring: it cannot be marked not needed, and the refusal says so.",
+      "ui": [
+        { "click": "Отметить «не требуется»" },
+        { "fill": { "Причина": "UAT: приказ не нужен." } },
+        { "click": "Отметить шаг «не требуется»" },
+        { "expect_readable_refusal": "Причина" }
       ]
     },
     {

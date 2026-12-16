@@ -300,6 +300,20 @@ defmodule Letflow.Modules.Stock do
   (`StockApprove` stays withheld from STOREKEEPER); a rule ON, an API token, an older issued count or another user's
   count is never approved this way; a refusal of the approval cancels the issued count.
 
+  ## Import and export conclusions (T-4598 / BP-STOCK-01 slice S1; version 0.30.0)
+
+  Two more module-managed record types, `stock_conclusion` (header) and `stock_conclusion_item` (one catalog item
+  under a conclusion), shipped by `priv/modules/stock/pack.json` (design `docs/bp/stock/conclusions.md` section 4).
+  A conclusion is a plain register record of what the company may import or export (ТН ВЭД): it is NOT a versioned
+  document of `Letflow.Documents` and posts nothing (D-225: a register, not a ledger), so its state (draft,
+  registered, cancelled) lives on the record itself and the number is the authority's own, never generated here.
+  Both types are declared `:tenant_wide` in `scope_declarations`: a conclusion belongs to the company, not to an org
+  unit, so neither type carries an `org_unit_id` and no scope column (decision 0051 M4). The uniqueness of number
+  and conclusion date holds among the records that are NOT cancelled, which a table-level unique index cannot
+  express, so the type carries a plain index and the rule belongs to the write path of slice S2. No route, permission
+  or migration; an existing installation takes the two types through the module-upgrade path (the ensure step of
+  `Letflow.Modules.EnsureSeeds`).
+
   ## Slots and their order (append-only, rule 12)
 
   `sku, location, org_unit, responsible, lot`, all uuid text. `sku` is slot 1 because the sign rule
@@ -453,7 +467,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.29.0",
+    version: "0.30.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -588,7 +602,9 @@ defmodule Letflow.Modules.Stock do
       "stock_quick_count",
       "stock_quick_count_line",
       "stock_inspection",
-      "stock_inspection_line"
+      "stock_inspection_line",
+      "stock_conclusion",
+      "stock_conclusion_item"
     ],
     scope_declarations: %{
       "stock_receipt" => {:column, "org_unit_id"},
@@ -616,7 +632,11 @@ defmodule Letflow.Modules.Stock do
       "stock_quick_count" => {:column, "org_unit_id"},
       "stock_quick_count_line" => {:column, "org_unit_id"},
       "stock_inspection" => {:column, "org_unit_id"},
-      "stock_inspection_line" => {:column, "org_unit_id"}
+      "stock_inspection_line" => {:column, "org_unit_id"},
+      # T-4598 / BP-STOCK-01 slice S1: a conclusion belongs to the company, not to an org unit
+      # (decision 0051 M4), so the two types carry no scope column.
+      "stock_conclusion" => :tenant_wide,
+      "stock_conclusion_item" => :tenant_wide
     },
     write_handlers: [
       %Letflow.Modules.WriteHandlerSpec{
