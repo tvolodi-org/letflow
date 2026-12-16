@@ -382,6 +382,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/timesheets/:year/:month/close", :tenant_wide},
                  {"POST", "/timesheets/:year/:month/reopen", :tenant_wide},
                  {"GET", "/timesheets/:year/:month/history", :tenant_wide},
+                 # T-4415: the print of the month sheet and its empty form (H6-5), declared tenant-wide
+                 {"GET", "/timesheets/print-empty", :tenant_wide},
+                 {"GET", "/timesheets/:year/:month/print", :tenant_wide},
                  # T-4428: the print of an order, the empty form of a kind and the close, tenant-wide
                  {"POST", "/orders/:id/print", :tenant_wide},
                  {"GET", "/orders/print-empty", :tenant_wide},
@@ -406,6 +409,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4441 (H3 B10): the two reads of the registers of the hiring, both declared tenant-wide.
                  {"GET", "/registers/contracts", :tenant_wide},
                  {"GET", "/registers/assignments", :tenant_wide},
+                 # T-4458 (H5-3): the leave balance register of a card and its correction
+                 {"GET", "/employees/:id/leave-balance", :tenant_wide},
+                 {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

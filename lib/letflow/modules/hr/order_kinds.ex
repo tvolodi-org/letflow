@@ -122,8 +122,11 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def reverse("bonus", _order, _ctx), do: :ok
 
   def reverse("hiring", order, ctx), do: Letflow.Modules.Hr.Hiring.reverse(order, ctx)
-  # A cancelled leave order stops counting in the balance (it is derived from the live orders).
-  def reverse("leave", _order, _ctx), do: :ok
+  # T-4458 (H5-3): a cancelled leave order writes the `returned` movement of the days its
+  # `taken` movement took; the register only grows (the taken row stays).
+  def reverse("leave", order, ctx),
+    do: Letflow.Modules.Hr.LeaveMovements.record_returned(ctx.prefix, order, ctx)
+
   def reverse(kind, _order, _ctx) when kind in @time_kinds, do: :ok
   def reverse(_kind, _order, _ctx), do: {:error, :order_not_cancellable}
 end

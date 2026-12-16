@@ -93,6 +93,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     "lib/letflow/modules/hr/hiring.ex" => 5,
     # T-4457 (H5-2): the leave application writers (create, update, delete of a draft)
     "lib/letflow/modules/hr/leave.ex" => 3,
+    # T-4458 (H5-3): the leave balance register writer (one movement: taken, returned or a correction)
+    "lib/letflow/modules/hr/leave_movements.ex" => 1,
     "lib/letflow/modules/locations/tree.ex" => 2,
     # REQ-660: the legal company and site writers of module org
     "lib/letflow/modules/hr/orders.ex" => 4,

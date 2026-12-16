@@ -1,0 +1,17 @@
+{
+  "name": "hr_leave_movement",
+  "display_name": "HR Leave Movement",
+  "description": "T-4458 / HR slice H5 (design h5-vacation.md section 3, build task H5-3). ONE movement of the leave balance of ONE employee: taken (the approved annual-leave order, the counted days with a minus sign), returned (its cancelling order, the same days with a plus sign), compensation (the dismissal order, H5-5) or correction (the officer's word, with a reason, either sign). The register is not a ledger (D-225): it only grows, a movement is never deleted. The type is restricted at install: it is read only through the HR routes. Invented data only in tests (D-261).",
+  "fields": [
+    {"name": "employee_card_id", "type": "string", "required": true, "queried": true},
+    {"name": "date", "type": "date", "required": true, "queried": true},
+    {"name": "kind", "type": "enum", "required": true, "enum_values": ["taken", "returned", "compensation", "correction"]},
+    {"name": "days", "type": "decimal", "decimal_precision": 5, "decimal_scale": 2, "decimal_strict": true, "required": true},
+    {"name": "source", "type": "enum", "required": true, "enum_values": ["order", "correction"]},
+    {"name": "source_id", "type": "string"},
+    {"name": "reason", "type": "string"}
+  ],
+  "foreign_keys": [
+    {"name": "fk_hr_leave_movement_employee_card_id", "field": "employee_card_id", "references_entity": "hr_employee_card"}
+  ]
+}
