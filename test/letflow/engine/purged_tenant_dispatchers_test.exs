@@ -39,12 +39,14 @@ defmodule Letflow.Engine.PurgedTenantDispatchersTest do
   alias Letflow.TenantProvisioning.Registration
 
   setup do
-    previous = Application.get_env(:letflow, :record_triggers_enabled)
+    # fetch_env, not get_env: the configured value is false, which `if` would read as unset
+    previous = Application.fetch_env(:letflow, :record_triggers_enabled)
 
     on_exit(fn ->
-      if previous,
-        do: Application.put_env(:letflow, :record_triggers_enabled, previous),
-        else: Application.delete_env(:letflow, :record_triggers_enabled)
+      case previous do
+        {:ok, value} -> Application.put_env(:letflow, :record_triggers_enabled, value)
+        :error -> Application.delete_env(:letflow, :record_triggers_enabled)
+      end
     end)
 
     :ok
