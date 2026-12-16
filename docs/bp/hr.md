@@ -322,7 +322,7 @@ An executor and an approver (HrAccess) approve an order by a stored hr route ins
 
 ## BP-HR-31 -- Hire an employee in five steps
 
-The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and "not needed" routes, and the completion of step 3 when the hiring order is approved. BUILT (T-4439, row B8): the hirings list, the hiring process view and the application form of the first step (web/src/modules/hr/HrHiringsPage.tsx, web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-31-hiring-ui.json. The screens carry the client-side guard of the HR access like the order routes (T-4555, owner D-276 point 1: the HR permission is granted to a ROLE and the access list of the SPA, GET /me/access, carries it), and the server refuses the calls of a caller without it (the list answers 403, a hiring answers as for an unknown id). BUILT (T-4440, row B9): the form of the contract (step 2) and the form of the tax-deduction ticks (step 4) in the panel of the hiring (web/src/modules/hr/HrHiringPage.tsx, web/src/modules/hr/HrDeductionsForm.tsx) with the browser scenarios test/uat/browser/BP-HR-32-contract-ui.json and test/uat/browser/BP-HR-33-card-hiring-ui.json. PLANNED: the form of the personal sheet (step 5), the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at approval, assignment posting), tax-deduction ticks (BP-HR-33), personal sheet; a step may be marked not needed with a reason; the next step is offered (H3). PARTLY BUILT (T-4436, H3 B3): the process hr_hiring of the HR pack (five user tasks in order), its start, list, read, step completion and "not needed" routes, and the completion of step 3 when the hiring order is approved. BUILT (T-4587): the cancel of a hiring that will not happen (a required reason, the state becomes `cancelled` with who, when and why, the DRAFT application, contract and hiring order of the candidate are deleted; refused with 422 `hiring_order_approved` once a hiring order is approved: the cancelling order of H2 is the way then). BUILT (T-4439, row B8): the hirings list, the hiring process view and the application form of the first step (web/src/modules/hr/HrHiringsPage.tsx, web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-31-hiring-ui.json. The screens carry the client-side guard of the HR access like the order routes (T-4555, owner D-276 point 1: the HR permission is granted to a ROLE and the access list of the SPA, GET /me/access, carries it), and the server refuses the calls of a caller without it (the list answers 403, a hiring answers as for an unknown id). BUILT (T-4440, row B9): the form of the contract (step 2) and the form of the tax-deduction ticks (step 4) in the panel of the hiring (web/src/modules/hr/HrHiringPage.tsx, web/src/modules/hr/HrDeductionsForm.tsx) with the browser scenarios test/uat/browser/BP-HR-32-contract-ui.json and test/uat/browser/BP-HR-33-card-hiring-ui.json. PLANNED: the form of the personal sheet (step 5), the registers' screens and print. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -330,12 +330,15 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)`, `hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)`, `application form: the candidate of the first step (built, T-4439)`, `contract form: the contract of the card (built, T-4440)`, `tax-deduction ticks form: the nine ticks and the date of the statement (built, T-4440)`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
-   Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; built (B9, T-4440): the forms of step 2 (the labour contract) and step 4 (the tax-deduction statement) in the panel of the hiring; steps 3 and 5 have no form of their own in the panel and are completed with the step button
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `Hirings list /admin/hr/hirings (start of hr_hiring) (built, T-4439)`, `hiring process view: the five steps, the open step, the reason of a step not needed (built, T-4439)`, `application form: the candidate of the first step (built, T-4439)`, `hiring process view: the cancel of a hiring with its required reason (built, T-4587)`, `contract form: the contract of the card (built, T-4440)`, `tax-deduction ticks form: the nine ticks and the date of the statement (built, T-4440)`, `hiring order (H2 order form)`, `hr_hiring/application`, `hr_hiring/contract`, `hr_hiring/hiring_order`, `hr_hiring/deductions`, `hr_hiring/personal_sheet`, `Hirings list /hr/hirings (start of hr_hiring)`, `hiring process view`, `application form`, call `GET /api/v1/modules/hr/hirings`, `POST /api/v1/modules/hr/hirings`, `GET /api/v1/modules/hr/hirings/:id`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/complete`, `POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed`, `POST /api/v1/modules/hr/hirings/:id/cancel`, function `start of hr_hiring, list and read (built)`, `step completion with the evidence of the step, "not needed" with a reason, next step offered (built)`, `step 3 completed by the approval of the hiring order (built)`, `cancel a hiring with a required reason while no hiring order is approved, its draft documents deleted (built, T-4587)`, `create candidate, same-name check (built, BP-HR-03)`, `Л/С number allocate at approval and assignment posting (built, H2 and H3 B2)`
+   Result: built (B3, API only): the hiring moves through five steps in order and closes when every step is done or not needed; built (B8, T-4439): the screens of the hirings list, the hiring process and the application of the first step; built (T-4587): the cancel of a hiring with its reason, on the screen and on the route; built (B9, T-4440): the forms of step 2 (the labour contract) and step 4 (the tax-deduction statement) in the panel of the hiring; steps 3 and 5 have no form of their own in the panel and are completed with the step button
 
 **Refusals.**
 
 - marking step 3 not needed is refused with a readable sentence
+- a cancel without a reason is refused with a readable sentence (422 field_invalid); nothing is changed
+- the cancel of a hiring whose order is approved is refused with 422 hiring_order_approved and the id of the order: the cancelling order of H2 is the way then
+- the cancel of a hiring that is not open (closed or already cancelled) is refused with 422 hiring_not_open
 - a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
 - the generic task routes (claim, assign, reassign, complete) answer 404 for a hiring step and POST /instances answers 404 for hr_hiring, for a tenant administrator too: only the HR routes start and move a hiring
 
@@ -346,7 +349,7 @@ The Chief HR Officer hires an employee in five steps: application (same-name che
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser scenario: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task T-4439, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.
+- UAT: browser scenario: test/uat/browser/BP-HR-31-hiring-ui.json (written by the web task T-4439, D-275; the cancel path of T-4587 is in it); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.
 - security: no
 
 ## BP-HR-32 -- Conclude a labour contract with probation
@@ -494,12 +497,12 @@ The Chief HR Officer records the leave application of a working employee and iss
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276)
-- UAT: browser outline: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 ## BP-HR-52 -- Keep the leave balance register and correct it
 
-The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT (T-4458): the register of the movements (taken, returned, correction), the plain read of the stored balance (the sum of the movements) and the correction route with R7. NOT BUILT: the computed accrual per working month and the balance recalculation read (T-4593) and the screens (H5-6). The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).
+The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT (T-4458): the register of the movements (taken, returned, correction), the plain read of the stored balance (the sum of the movements) and the correction route with R7. The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the computed accrual per working month and the balance recalculation read (T-4593), so the tab shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).
 
 **Actors and their permissions.**
 
@@ -507,7 +510,7 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the balance movements list and the correction form (planned, H5-6)`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the register of the movements (taken, returned, compensation, correction)`, `the plain read of the stored balance`, `the correction with refusal R7`
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the leave tab of the employee card: the balance movements list and the correction form`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the register of the movements (taken, returned, compensation, correction)`, `the plain read of the stored balance`, `the correction with refusal R7`
    Result: the stored balance and its movements; a correction movement stored
 
 **Refusals.**
@@ -522,7 +525,7 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
-- UAT: browser outline: the steps of test/uat/browser/BP-PLATFORM-57-leave-holidays-setting-ui.json (step 4, written by task H5-7). Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (written by task H5-6); the full walk is BP-PLATFORM-57 step 4 (task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card

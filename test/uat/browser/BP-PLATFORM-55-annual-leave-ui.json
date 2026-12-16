@@ -1,0 +1,245 @@
+{
+  "id": "BP-PLATFORM-55-annual-leave-ui",
+  "bp_entry": "BP-PLATFORM-55",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H5, row H5-7 (design docs/bp/hr/h5-vacation.md section 7, scenario 1): the Chief HR Officer writes and approves an annual paid leave with one public holiday inside, executes and approves the leave order, is refused a second leave over the same days (R4), sees a warning and no refusal for a leave longer than the balance (D5); the tenant administrator is refused; the cleanup cancels the order by another order and proves the days came back. Inputs of the run: employee_card_id is an invented WORKING employee hired through H3 (D-261) with no approved leave in either span; leave_from and leave_to are a span that the leg picks from the working calendar of the run year and that holds exactly ONE public holiday; counted_days is the calendar days of that span minus 1; holiday_shown is that holiday as the Russian screen writes a date; long_from and long_to are a later span longer than the employee's balance. Dates of the screen are typed day first (ДД-ММ-ГГГГ). This file names no date of its own. The amounts are proved through the register: the taken row of THIS order must hold -counted_days and the returned row of THIS cancelling order +counted_days. The two history facts of the order (executed, approved) are two record versions with no screen and no read route of their own, so no step reads them (they are held by the backend tests of the orders). The approved application and the cancelled order stay in the register by design. The first nightly verdict of this file goes to the PM.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "employee_card_id",
+    "leave_from",
+    "leave_to",
+    "counted_days",
+    "holiday_shown",
+    "long_from",
+    "long_to"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "Setup: read the company settings. The holidays rule of the run is the default (not counted), which the count of step U3 proves.",
+      "do": { "api": "GET", "path": "/api/v1/tenant/settings" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U1b",
+      "actor": "hr_officer",
+      "says": "Setup: read the balance register of the employee at the start of the run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
+      "expect": { "status": 200 },
+      "save": { "balance_start": "$.balance" }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Open the card and its leave tab, press the leave button and type the span; the type of the form is annual paid leave as it opens.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "click": "Отпуск" },
+        { "expect_visible": "Остаток отпуска" },
+        { "click": "Оформить отпуск" },
+        { "expect_visible": "Заявление на отпуск" },
+        { "expect_visible": "Ежегодный оплачиваемый отпуск" },
+        { "fill": { "Отпуск с": "${leave_from}", "Отпуск по": "${leave_to}" } },
+        { "click": "Сохранить и посчитать дни" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "The server counted the span without its public holiday, names that holiday and shows the balance.",
+      "ui": [
+        { "expect_text": "Засчитано дней: ${counted_days}" },
+        { "expect_text": "Праздничных дней не засчитано: 1 (${holiday_shown})" },
+        { "expect_visible": "Остаток на дату документа" },
+        { "screenshot": "application-counted" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Approve the application and create the leave order from it: the order opens with the days of the application already counted.",
+      "ui": [
+        { "click": "Утвердить заявление" },
+        { "expect_text": "Заявление утверждено. Засчитано дней: ${counted_days}." },
+        { "click": "Создать приказ на отпуск" },
+        { "expect_text": "Засчитано дней: ${counted_days}" },
+        { "screenshot": "order-prefilled" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Type the month of the leave pay and a basis that only this run writes, and save the draft.",
+      "ui": [
+        {
+          "fill": {
+            "Выплатить с зарплатой за месяц": "UAT: месяц отпуска",
+            "Основание": "UAT отпуск ${run_id}"
+          }
+        },
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Черновик сохранён." }
+      ]
+    },
+    {
+      "id": "U5b",
+      "actor": "hr_officer",
+      "says": "Keep the id of the order of this run: it is found by the basis of the run among the documents of the card.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/documents" },
+      "expect": { "status": 200 },
+      "save": { "order_id": "$.items[?basis=UAT отпуск ${run_id}].record_id" }
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Execute and approve the order in one action: it gets its number of the K series.",
+      "ui": [
+        { "click": "Исполнить и утвердить" },
+        { "expect_text": "Приказ утверждён и получил номер." },
+        { "expect_text": "Засчитано дней: ${counted_days}. Праздничных дней не засчитано: 1." },
+        { "screenshot": "order-approved" }
+      ]
+    },
+    {
+      "id": "U6b",
+      "actor": "hr_officer",
+      "says": "The balance went down by the counted days: the register holds the taken movement of this order, with exactly those days and a minus sign.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
+      "expect": { "status": 200 },
+      "save": { "taken_id": "$.movements[?kind=taken&source_id=${order_id}&days=-${counted_days}.00].id" }
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "A second application over the same days is refused with a readable sentence: the employee already has that leave (R4).",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "click": "Отпуск" },
+        { "click": "Оформить отпуск" },
+        { "fill": { "Отпуск с": "${leave_from}", "Отпуск по": "${leave_to}" } },
+        { "click": "Сохранить и посчитать дни" },
+        { "expect_text": "У сотрудника уже есть утверждённый отпуск в этот период." },
+        { "screenshot": "overlap-refused" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "An application longer than the balance is a warning and not a refusal: the draft is saved and can be approved. The run discards it.",
+      "ui": [
+        { "fill": { "Отпуск с": "${long_from}", "Отпуск по": "${long_to}" } },
+        { "click": "Сохранить и посчитать дни" },
+        { "expect_text": "Отпуск превышает остаток" },
+        { "expect_visible": "Утвердить заявление" },
+        { "screenshot": "balance-warning" },
+        { "click": "Удалить черновик" },
+        { "expect_visible": "Оформить отпуск" }
+      ]
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The tenant administrator does not hold the HR permission: the card is refused.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 403 }
+    },
+    {
+      "id": "U9b",
+      "actor": "tenant_admin",
+      "says": "A card that does not exist gets the same answer, so the answer does not say that the first one exists.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/00000000-0000-4000-8000-000000000000" },
+      "expect": { "status": 403 }
+    },
+    {
+      "id": "U9c",
+      "actor": "tenant_admin",
+      "says": "The leave order of this run is refused to the administrator.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders/${order_id}" },
+      "expect": { "status": 403 }
+    },
+    {
+      "id": "U9d",
+      "actor": "tenant_admin",
+      "says": "An order that does not exist gets the same answer.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders/00000000-0000-4000-8000-000000000000" },
+      "expect": { "status": 403 }
+    },
+    {
+      "id": "U9e",
+      "actor": "tenant_admin",
+      "says": "On the screen the administrator who opens the address of the card sees no leave balance and no leave button.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "expect_not_text": "Остаток отпуска" },
+        { "expect_not_text": "Оформить отпуск" },
+        { "screenshot": "admin-refused" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Make the cancelling order of the leave order of this run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${order_id}/cancel",
+        "body": { "reason": "UAT cleanup ${run_id}", "basis": "UAT cleanup ${run_id}" }
+      },
+      "expect": { "status": 201 },
+      "save": { "cancel_id": "$.record_id" }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "Execute and approve the cancelling order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${cancel_id}/approve" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c3",
+      "actor": "hr_officer",
+      "says": "The balance is back where it started: the register holds the returned movement of the cancelling order, with the same days and a plus sign.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
+      "expect": { "status": 200 },
+      "save": { "returned_id": "$.movements[?kind=returned&source_id=${cancel_id}&days=${counted_days}.00].id" }
+    },
+    {
+      "id": "c4",
+      "actor": "hr_officer",
+      "says": "The leave order is still in the documents of the card, marked cancelled by the cancelling order and with its register row (its number).",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/documents" },
+      "expect": { "status": 200 },
+      "save": { "cancelled_row": "$.items[?record_id=${order_id}&state=cancelled&cancelled_by_order_id=${cancel_id}].register_row_id" }
+    }
+  ]
+}

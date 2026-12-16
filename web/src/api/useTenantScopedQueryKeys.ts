@@ -136,6 +136,7 @@ export function useTenantScopedQueryKeys() {
       /** HR slice H7 (row H7-3): the documents of one employee (the orders that name the employee or carry
        *  it in a line). */
       employeeDocuments: (id: string) => queryKeys.hr.employeeDocuments(tenantId, id),
+      leaveBalance: (id: string) => queryKeys.hr.leaveBalance(tenantId, id),
       orgUnits: () => queryKeys.hr.orgUnits(tenantId),
       orgPositions: () => queryKeys.hr.orgPositions(tenantId),
       /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */

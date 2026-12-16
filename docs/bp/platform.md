@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 61 process(es): 33 implemented, 16 partial, 12 planned. Executed by: 58 direct, 0 definition, 3 n/a.
+The area `platform` has 61 process(es): 36 implemented, 16 partial, 9 planned. Executed by: 58 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -62,9 +62,9 @@ The area `platform` has 61 process(es): 33 implemented, 16 partial, 12 planned. 
 | BP-PLATFORM-51 | The tenant administrator sets the code and legend of each kind of time | BUILT (T-4400 the context, T-4401 the routes, T-4402 the screen, T-4403 the browser scenario and this row; D-268 item 4, D-276; design do... | tenant administrator | implemented | direct | no | no | see report |
 | BP-PLATFORM-52 | HR screens and prints show a kind of time through the tenant's code table | BUILT (T-4400 the context with its read functions, T-4403 this row; D-268 item 4; design docs/bp/hr/codes-table.md section 5). | Chief HR Officer (through the HR screens of H5 and H6) | implemented | direct | no | no | see report |
 | BP-PLATFORM-54 | A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1) | OWNER: tenants need their own business logic for the same step. | tenant administrator (binds, unbinds, reads the upgrade report), storekeeper (posts documents; the posting starts the bound copy) | planned | direct | no | no | see report |
-| BP-PLATFORM-55 | HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5) | Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). | Chief HR Officer | planned | direct | no | no | see report |
-| BP-PLATFORM-56 | HR: correct an employee's vacation balance with a reason, including the opening balance (design H5) | DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). | Chief HR Officer | planned | direct | no | no | see report |
-| BP-PLATFORM-57 | Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted) | DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2). | Tenant administrator | planned | direct | no | no | see report |
+| BP-PLATFORM-55 | HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5) | Design T-4381 (HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md), built by H5-1..H5-4 and H5-6 (see BP-HR-51, BP-HR-52); the brow... | Chief HR Officer | implemented | direct | no | no | see report |
+| BP-PLATFORM-56 | HR: correct an employee's vacation balance with a reason, including the opening balance (design H5) | Design T-4381 (H5; docs/bp/hr/h5-vacation.md section 3), built by H5-3 (T-4458) and the screens of H5-6 (T-4461), see BP-HR-52. | Chief HR Officer | implemented | direct | no | no | see report |
+| BP-PLATFORM-57 | Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted) | Design T-4381 (H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2), built by H5-1 (T-4456) and used by the leave screens of... | Tenant administrator | implemented | direct | no | no | see report |
 | BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
@@ -2133,7 +2133,7 @@ OWNER: tenants need their own business logic for the same step. PM decision 10 D
 
 ## BP-PLATFORM-55 -- HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)
 
-Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-HR-51 (docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave; the movements are built (H5-3, T-4458, see BP-HR-52): the balance is the accrual plus the stored movements). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement (H5-3, built). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).
+Design T-4381 (HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md), built by H5-1..H5-4 and H5-6 (see BP-HR-51, BP-HR-52); the browser scenario came with H5-7 (T-4462) and has not been played yet. HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave). A cancelling order writes a 'returned' movement. Not part of this row: the accrual read per working month (T-4593) and the compensation at dismissal (H5-5). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).
 
 **Actors and their permissions.**
 
@@ -2141,13 +2141,13 @@ Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `employee card: Leave button, type choice, the balance (planned, H5-6)`, call `planned HR module route (H5-2; path set by H1)`, function `planned: refusal rule R1 (H5-2)`, `planned: balance read (H5-3)`
+1. **Chief HR Officer**: screen `employee card, tab Leave: the button New leave, the type choice, the balance register`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, function `refusal rule R1`, `balance read`
    Result: a leave process is open, or a readable refusal
-2. **Chief HR Officer**: screen `leave application form (planned, H5-6)`, call `planned HR module route (H5-2)`, function `Letflow.Documents.create_draft`, `planned: the leave-day count of a span by the holidays setting (H5-1)`, `Letflow.CountryPack.WorkingCalendar.rows/2 and covers?/2 (the public holidays of the country)`
+2. **Chief HR Officer**: screen `leave application form on the employee card`, call `POST /api/v1/modules/hr/leave-applications`, `PATCH /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/leave-applications/:id/approve`, `DELETE /api/v1/modules/hr/leave-applications/:id`, function `Letflow.Modules.Hr.Leave.create and approve`, `the leave-day count of a span by the holidays setting`, `Letflow.CountryPack.WorkingCalendar.leave_days (the public holidays of the country)`
    Result: the application approved with its counted days, printed filled or empty, or marked not needed with a reason
-3. **Chief HR Officer**: screen `leave order form (planned, H5-6)`, call `planned HR module route (H5-2, H5-3)`, function `Letflow.Documents.issue (K-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `the 'taken' movement of the balance and the stored count (H5-3, built)`
+3. **Chief HR Officer**: screen `order screen, the fields of a leave order`, call `POST /api/v1/modules/hr/orders`, `POST /api/v1/modules/hr/orders/:id/approve`, `POST /api/v1/modules/hr/orders/:id/cancel`, function `Letflow.Modules.Hr.Leave.post (K-series number at approval, the stored count)`, `the 'taken' movement of the balance`
    Result: the order approved and numbered; the balance reduced by the counted days (annual leave only)
-4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H5-4)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
+4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H5-4)`, call `POST /api/v1/modules/hr/orders/:id/print`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
 
 **Refusals.**
@@ -2160,19 +2160,25 @@ Design T-4381 (HR build slice 10 = H5, D-276); the API of H5-2 is built, see BP-
 - R6 the order without its application done or marked not needed
 - a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
 
+**Tests.**
+
+- `test/letflow/modules/hr/leave_print_test.exs`
+- `test/letflow/modules/hr/leave_test.exs`
+- `web/src/modules/hr/__tests__/hrLeave.test.tsx`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: the build tasks H5-1..H5-7 are listed in docs/bp/hr/h5-vacation.md section 8)
+- implementation: `implemented` (requirement: no REQ entry: the build tasks H5-1..H5-7 are listed in docs/bp/hr/h5-vacation.md section 8)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
 ## BP-PLATFORM-56 -- HR: correct an employee's vacation balance with a reason, including the opening balance (design H5)
 
-DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. The API of H5-3 is built, see BP-HR-52 (docs/bp/hr/h5-vacation.md): the register of the movements, the plain read of the stored balance and the correction route. NOT built: the computed monthly accrual (T-4593) and the screens (H5-6).
+Design T-4381 (H5; docs/bp/hr/h5-vacation.md section 3), built by H5-3 (T-4458) and the screens of H5-6 (T-4461), see BP-HR-52. The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The leave tab of the card shows the stored movements (taken, returned, correction) and their sum; the earned days are added in the balance shown on the application and the order. NOT built: the accrual as one line per month on demand and the balance recalculation read (T-4593), and the compensation movement of a dismissal (H5-5).
 
 **Actors and their permissions.**
 
@@ -2180,7 +2186,7 @@ DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Offi
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `employee card: balance movements list and correction form (planned, H5-6)`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the balance register and the correction with refusal R7 (H5-3, built)`
+1. **Chief HR Officer**: screen `employee card, tab Leave: balance movements list and correction form`, call `GET /api/v1/modules/hr/employees/:id/leave-balance`, `POST /api/v1/modules/hr/employees/:id/leave-balance/corrections`, function `the balance register and the correction with refusal R7`
    Result: a correction movement stored, the balance changed by its days, a change-log line
 
 **Refusals.**
@@ -2188,19 +2194,24 @@ DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Offi
 - R7 no reason, zero days, or more than two decimals
 - a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
 
+**Tests.**
+
+- `test/letflow/modules/hr/leave_movements_test.exs`
+- `web/src/modules/hr/__tests__/hrLeave.test.tsx`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: build task H5-3 in docs/bp/hr/h5-vacation.md section 8)
+- implementation: `implemented` (requirement: no REQ entry: build task H5-3 in docs/bp/hr/h5-vacation.md section 8)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
 ## BP-PLATFORM-57 -- Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted)
 
-DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2). One tenant setting leave.public_holidays = excluded (default; an absent key reads excluded) or counted, one more allowed key of the tenant settings, written through the existing PATCH /tenant/settings under TenantSettingsManage and shown with its effective value by the GET, as leave.days_per_year is. With excluded, the leave days are the calendar days of the span minus the days that carry a public_holiday row of the country's working calendar (transferred days off are counted: BA decision, UNVERIFIED). An approved order keeps the count it was made with. Nothing is built.
+Design T-4381 (H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2), built by H5-1 (T-4456) and used by the leave screens of H5-6; the browser scenario came with H5-7 (T-4462) and has not been played yet. One tenant setting leave.public_holidays = excluded (default; an absent key reads excluded) or counted, one more allowed key of the tenant settings, written through the existing PATCH /tenant/settings under TenantSettingsManage and shown with its effective value by the GET, as leave.days_per_year is. With excluded, the leave days are the calendar days of the span minus the days that carry a public_holiday row of the country's working calendar (transferred days off are counted: BA decision, UNVERIFIED). An approved order keeps the count it was made with.
 
 **Actors and their permissions.**
 
@@ -2208,9 +2219,9 @@ DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md sect
 
 **Steps.**
 
-1. **Tenant administrator**: screen `the tenant settings write (no dedicated screen on main for leave.days_per_year either; a screen is decided by H5-6)`, call `PATCH /tenant/settings (existing; the key is planned)`, function `planned: validation of the two values and the effective value (H5-1)`, `Letflow.CountryPack.leave_minimum (the neighbouring leave setting)`
+1. **Tenant administrator**: screen `the tenant settings write (an API call: there is no dedicated screen for the leave settings)`, call `PATCH /tenant/settings`, function `validation of the two values and the effective value`, `Letflow.CountryPack.leave_minimum (the neighbouring leave setting)`
    Result: the setting stored; later applications and orders count by it
-2. **Chief HR Officer**: screen `leave application form (planned, H5-6)`, call `planned HR module route (H5-2)`, function `planned: the leave-day count of a span (H5-1)`, `Letflow.CountryPack.WorkingCalendar.rows/2`
+2. **Chief HR Officer**: screen `leave application form on the employee card`, call `POST /api/v1/modules/hr/leave-applications`, function `Letflow.CountryPack.WorkingCalendar.leave_days`
    Result: the counted days and the list of public holidays not counted are shown
 
 **Refusals.**
@@ -2218,13 +2229,18 @@ DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md sect
 - any other value is refused by the settings validation with a plain sentence; nothing changes
 - a caller without TenantSettingsManage gets the platform's forbidden answer; nothing changes
 
+**Tests.**
+
+- `test/letflow/modules/hr/leave_test.exs`
+- `web/src/modules/hr/__tests__/hrLeave.test.tsx`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: build task H5-1 in docs/bp/hr/h5-vacation.md section 8)
+- implementation: `implemented` (requirement: no REQ entry: build task H5-1 in docs/bp/hr/h5-vacation.md section 8)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
@@ -2495,4 +2511,4 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 ## Gaps of the area
 
 - 20 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66
-- 28 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66
+- 25 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66

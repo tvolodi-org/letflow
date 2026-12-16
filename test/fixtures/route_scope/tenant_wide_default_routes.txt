@@ -87,6 +87,8 @@ GET /modules/procurement/purchase-requests/:id/lines/:line_no ProcurementRequest
 GET /modules/runtime_demo/ping RuntimeDemoRead
 GET /modules/stock/approval-access StockApprove
 GET /modules/stock/balances StockRead
+GET /modules/stock/conclusions StockRead
+GET /modules/stock/conclusions/:id StockRead
 GET /modules/stock/counts StockRead
 GET /modules/stock/counts/:id StockRead
 GET /modules/stock/counts/:id/differences StockRead

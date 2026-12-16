@@ -171,6 +171,7 @@ import { timeCodesScreens } from './fixtures/timeCodes'
 import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
 import { hrTimesheetScreens } from './fixtures/hrTimesheet'
+import { hrLeaveScreens } from './fixtures/hrLeave'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -545,5 +546,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...tenantsFirstAdminScreens,
     ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
     ...hrTimesheetScreens,
+    ...hrLeaveScreens,
   ].map(s => [s.name, s]),
 )

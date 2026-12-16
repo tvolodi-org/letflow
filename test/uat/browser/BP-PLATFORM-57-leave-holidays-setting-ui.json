@@ -1,0 +1,206 @@
+{
+  "id": "BP-PLATFORM-57-leave-holidays-setting-ui",
+  "bp_entry": "BP-PLATFORM-57",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H5, row H5-7 (design docs/bp/hr/h5-vacation.md section 7, scenario 2; also the browser scenario of BP-PLATFORM-56, step 4): the tenant administrator sets the company setting to count public holidays inside a leave, the Chief HR Officer's application and order count every calendar day, the approved order keeps that count after the setting is changed back (D3), and a balance correction is refused without a reason (R7) and recorded with one. Inputs of the run: employee_card_id is an invented WORKING employee hired through H3 (D-261) with no approved leave in the span; leave_from and leave_to are a span that the leg picks from the working calendar of the run year and that holds exactly ONE public holiday (typed day first, ДД-ММ-ГГГГ); span_days is the calendar days of that span, both ends included. This file names no date of its own. The settings write merges keys and cannot remove one, so the cleanup writes excluded, which is what an absent key reads. The first nightly verdict of this file goes to the PM.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "employee_card_id",
+    "leave_from",
+    "leave_to",
+    "span_days"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "Setup: the administrator sets the company to count public holidays inside a leave. The cleanup sets it back.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": { "leave.public_holidays": "counted" }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "The same kind of span, with a public holiday inside, now counts every calendar day and shows no line about holidays not counted.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "click": "Отпуск" },
+        { "click": "Оформить отпуск" },
+        { "expect_visible": "Заявление на отпуск" },
+        { "fill": { "Отпуск с": "${leave_from}", "Отпуск по": "${leave_to}" } },
+        { "click": "Сохранить и посчитать дни" },
+        { "expect_text": "Засчитано дней: ${span_days}" },
+        { "expect_not_text": "Праздничных дней не засчитано" },
+        { "screenshot": "application-counted" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Approve the application, create the order and save its draft with a basis that only this run writes.",
+      "ui": [
+        { "click": "Утвердить заявление" },
+        { "expect_text": "Заявление утверждено. Засчитано дней: ${span_days}." },
+        { "click": "Создать приказ на отпуск" },
+        { "expect_text": "Засчитано дней: ${span_days}" },
+        {
+          "fill": {
+            "Выплатить с зарплатой за месяц": "UAT: месяц отпуска",
+            "Основание": "UAT отпуск ${run_id}"
+          }
+        },
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Черновик сохранён." }
+      ]
+    },
+    {
+      "id": "U3b",
+      "actor": "hr_officer",
+      "says": "Keep the id of the order of this run: it is found by the basis of the run among the documents of the card.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/documents" },
+      "expect": { "status": 200 },
+      "save": { "order_id": "$.items[?basis=UAT отпуск ${run_id}].record_id" }
+    },
+    {
+      "id": "U3c",
+      "actor": "hr_officer",
+      "says": "Execute and approve the order under the counted setting.",
+      "ui": [
+        { "click": "Исполнить и утвердить" },
+        { "expect_text": "Приказ утверждён и получил номер." },
+        { "expect_text": "Засчитано дней: ${span_days}. Праздничных дней не засчитано: 0." }
+      ]
+    },
+    {
+      "id": "U3d",
+      "actor": "tenant_admin",
+      "says": "The administrator sets the company back to not counting public holidays.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": { "leave.public_holidays": "excluded" }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U3e",
+      "actor": "hr_officer",
+      "says": "The approved order is not recounted: it still carries every calendar day of the span.",
+      "ui": [
+        { "open": "/admin/hr/orders/${order_id}" },
+        { "expect_text": "Засчитано дней: ${span_days}. Праздничных дней не засчитано: 0." },
+        { "screenshot": "order-keeps-count" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "A balance correction without a reason is refused with a readable sentence.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "click": "Отпуск" },
+        { "click": "Скорректировать остаток" },
+        { "fill": { "Добавить дней": "1,5" } },
+        { "click": "Записать корректировку" },
+        { "expect_text": "Укажите причину корректировки." },
+        { "screenshot": "correction-refused" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4b",
+      "actor": "hr_officer",
+      "says": "With a reason the correction is recorded and stands in the movements.",
+      "ui": [
+        { "fill": { "Причина корректировки": "UAT: корректировка ${run_id}" } },
+        { "click": "Записать корректировку" },
+        { "expect_text": "Корректировка записана." },
+        { "expect_row": "UAT: корректировка ${run_id}" },
+        { "screenshot": "correction-recorded" }
+      ]
+    },
+    {
+      "id": "U4c",
+      "actor": "hr_officer",
+      "says": "The balance rose by one and a half days: the register holds the correction of this run with exactly that value.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance" },
+      "expect": { "status": 200 },
+      "save": { "correction_id": "$.movements[?kind=correction&reason=UAT: корректировка ${run_id}&days=1.50].id" }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "Always: the holidays setting of the company goes back to the default value.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": { "leave.public_holidays": "excluded" }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "Make the cancelling order of the leave order of this run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${order_id}/cancel",
+        "body": { "reason": "UAT cleanup ${run_id}", "basis": "UAT cleanup ${run_id}" }
+      },
+      "expect": { "status": 201 },
+      "save": { "cancel_id": "$.record_id" }
+    },
+    {
+      "id": "c3",
+      "actor": "hr_officer",
+      "says": "Execute and approve the cancelling order: the days of the leave come back.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${cancel_id}/approve" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c4",
+      "actor": "hr_officer",
+      "says": "The register only grows: the correction of the run is taken back with an opposite correction. Without a recorded correction there is no correction_id and nothing is sent.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance/corrections",
+        "body": { "days": "-1.5", "reason": "UAT cleanup ${run_id} (${correction_id})" }
+      },
+      "expect": { "status": 201 }
+    }
+  ]
+}

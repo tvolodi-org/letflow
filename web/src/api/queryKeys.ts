@@ -273,6 +273,8 @@ export const queryKeys = {
      *  it in a line) and the kinds the company offers under "New document". */
     employeeDocuments: (tenantId: string, id: string) =>
       [...queryKeys.hr.all(tenantId), 'employees', 'documents', id] as const,
+    /** HR slice H5 (row H5-6): the leave balance register of one card. */
+    leaveBalance: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'leave-balance', id] as const,
     orgUnits: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-units'] as const,
     orgPositions: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-positions'] as const,
     /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
