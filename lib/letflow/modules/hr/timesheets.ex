@@ -82,6 +82,34 @@ defmodule Letflow.Modules.Hr.Timesheets do
 
   def sheet(_prefix, _year, _month, _opts), do: {:error, :invalid_month}
 
+  @doc """
+  The codes table the month `year`/`month` is read with: the live table for an open month, the
+  `codes_snapshot` stored at close for a closed one (same kind order), so a later change of the
+  codes does not change a closed month.
+  """
+  @spec codes_table(String.t(), integer(), integer()) :: [map()]
+  def codes_table(prefix, year, month) do
+    live = TimeCodes.table(prefix)
+
+    case find_month(prefix, year, month) do
+      %Latest{field_values: %{"state" => "closed", "codes_snapshot" => %{} = snap}} ->
+        order = Enum.map(live, & &1.kind)
+        kinds = Enum.filter(order, &Map.has_key?(snap, &1)) ++ Enum.sort(Map.keys(snap) -- order)
+
+        for kind <- kinds, row = snap[kind] do
+          %{
+            kind: kind,
+            code: row["code"],
+            counts_as_worked: row["counts_as_worked"] == true,
+            in_totals: row["in_totals"] == true
+          }
+        end
+
+      _ ->
+        live
+    end
+  end
+
   @doc "Rounds `hours` (Decimal) to the step of the tenant (`timesheet.hours_rounding`)."
   @spec round_hours(Decimal.t(), Decimal.t()) :: Decimal.t()
   def round_hours(%Decimal{} = hours, %Decimal{} = step) do

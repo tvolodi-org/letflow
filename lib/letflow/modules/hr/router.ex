@@ -133,6 +133,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.Hr.SignatureOrders
   alias Letflow.Modules.Hr.Timesheets
+  alias Letflow.Modules.Hr.TimesheetPrint
   alias Letflow.Modules.Hr.Signers
 
   @not_found [
@@ -398,6 +399,43 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_get "/timesheets/:year/:month/history", :HrAccess, scope: :tenant_wide do
     with_month(conn, fn y, m -> Timesheets.history(prefix(conn), y, m) end, 200)
+  end
+
+  # T-4415 (H6-5): the print of the month sheet and its EMPTY form (A-4). `format` is `pdf` (the
+  # default) or `docx`, `lang` is `ru` (the default) or `kk`. The sheet is printed as it stands:
+  # a closed month prints its frozen sheet. The EMPTY form holds the employees of the month and
+  # the empty cells (the sheet is filled by hand). The grid of the sheet is rendered by the
+  # platform, so the print reads the KZ default layout and not an own copy of the template.
+  authz_get "/timesheets/print-empty", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, year} <- print_year(query["year"]),
+         {:ok, month} <- print_month(query["month"]),
+         {:ok, form, data} <-
+           TimesheetPrint.empty_data(prefix(conn), year, month, lang, opts(conn)),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format) do
+      send_form(conn, bin, format, "hr_timesheet_empty")
+    else
+      {:error, reason} -> timesheet_print_error(conn, reason)
+    end
+  end
+
+  authz_get "/timesheets/:year/:month/print", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {y, ""} <- Integer.parse(String.slice(conn.params["year"] || "", 0, 6)),
+         {m, ""} <- Integer.parse(String.slice(conn.params["month"] || "", 0, 4)),
+         {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- TimesheetPrint.data(prefix(conn), y, m, lang, opts(conn)),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format) do
+      send_form(conn, bin, format, "hr_timesheet")
+    else
+      {:error, reason} -> timesheet_print_error(conn, reason)
+      _ -> Response.unprocessable(conn, "invalid_month")
+    end
   end
 
   # T-4428 (H2 B5): the print of the FILLED order. The form is built first, so a print that
@@ -703,6 +741,26 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_lang(lang) when lang in ["ru", "kk"], do: {:ok, lang}
   defp print_lang(_), do: {:error, {:invalid, "invalid_lang"}}
 
+  # The month of the EMPTY print: the query carries the year and the month (the day columns of
+  # the grid follow the month).
+  defp print_year(value) when is_binary(value) do
+    case Integer.parse(String.slice(value, 0, 6)) do
+      {year, ""} when year in 2000..2100 -> {:ok, year}
+      _ -> {:error, :invalid_month}
+    end
+  end
+
+  defp print_year(_value), do: {:error, :invalid_month}
+
+  defp print_month(value) when is_binary(value) do
+    case Integer.parse(String.slice(value, 0, 4)) do
+      {month, ""} when month in 1..12 -> {:ok, month}
+      _ -> {:error, :invalid_month}
+    end
+  end
+
+  defp print_month(_value), do: {:error, :invalid_month}
+
   defp print_type(:pdf), do: {"application/pdf", "pdf"}
 
   defp print_type(:docx),
@@ -748,6 +806,21 @@ defmodule Letflow.Modules.Hr.Router do
   # The refusals of the order itself (`:not_found`, `:order_not_approved`, `:unknown_order_kind`)
   # and anything else is a fault of the server.
   defp print_error(conn, reason), do: order_error(conn, reason)
+
+  # The refusals of the print of the month sheet (T-4415): the month, the format, the language and
+  # the render of the grid.
+  defp timesheet_print_error(conn, :invalid_month),
+    do: Response.unprocessable(conn, "invalid_month")
+
+  defp timesheet_print_error(conn, :unsupported_glyph),
+    do: Response.unprocessable(conn, "print_unsupported_character")
+
+  defp timesheet_print_error(conn, {:render_failed, rules}) do
+    Logger.error("hr timesheet print render failed: " <> Enum.map_join(rules, ",", &inspect/1))
+    Response.internal_error(conn)
+  end
+
+  defp timesheet_print_error(conn, reason), do: print_error(conn, reason)
 
   defp prefix(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
 end

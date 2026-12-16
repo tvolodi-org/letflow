@@ -52,6 +52,11 @@ defmodule Letflow.Documents.FormTemplate.Keys do
 
   defp block(%{"type" => "page_break"}, acc), do: acc
 
+  # The GRID block (T-4415): its columns are data, so it owns no placeholder name. A copy of a
+  # template with a grid therefore carries the fixed parts of the form only; the grid itself is
+  # rendered by the platform.
+  defp block(%{"type" => "grid"}, acc), do: acc
+
   defp block(%{"type" => "boxed_pairs", "cells" => cells}, acc) do
     Enum.reduce(cells, acc, fn cell, acc -> block(Map.put(cell, "type", "field"), acc) end)
   end
@@ -143,6 +148,8 @@ defmodule Letflow.Documents.FormTemplate.Keys do
   end
 
   defp sources(%{"type" => "page_break"}, _, _), do: %{}
+
+  defp sources(%{"type" => "grid"}, _, _), do: %{}
 
   defp sources(%{"type" => "boxed_pairs", "cells" => cells}, names, _) do
     Map.new(Enum.zip(names, cells), fn {name, c} -> {name, {:catalog, c["label"]}} end)

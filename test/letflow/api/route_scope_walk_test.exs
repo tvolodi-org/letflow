@@ -382,6 +382,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/timesheets/:year/:month/close", :tenant_wide},
                  {"POST", "/timesheets/:year/:month/reopen", :tenant_wide},
                  {"GET", "/timesheets/:year/:month/history", :tenant_wide},
+                 # T-4415: the print of the month sheet and its empty form (H6-5), declared tenant-wide
+                 {"GET", "/timesheets/print-empty", :tenant_wide},
+                 {"GET", "/timesheets/:year/:month/print", :tenant_wide},
                  # T-4428: the print of an order, the empty form of a kind and the close, tenant-wide
                  {"POST", "/orders/:id/print", :tenant_wide},
                  {"GET", "/orders/print-empty", :tenant_wide},

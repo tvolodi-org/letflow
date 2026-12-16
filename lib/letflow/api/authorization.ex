@@ -1670,6 +1670,10 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
   def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
 
+  # T-4415 (HR H6-5): the print of the month sheet and its empty form are the HR officer's.
+  def endpoint_policy_key("GET", "/modules/hr/timesheets/print-empty"), do: :HrAccess
+  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/print"), do: :HrAccess
+
   # T-4436 (H3 B3): the hiring process and the "probation passed" mark.
   def endpoint_policy_key("GET", "/modules/hr/hirings"), do: :HrAccess
   def endpoint_policy_key("POST", "/modules/hr/hirings"), do: :HrAccess
