@@ -99,6 +99,16 @@ export interface HrHiringStep {
   reason?: string | null
 }
 
+/** What a cancelled hiring carries (T-4587): who cancelled it, when and why. `by_name` is the
+ *  display name of the officer; `by` is the id the audit entry names (the screen shows the name and
+ *  never a raw id). A hiring that was closed in another way carries no cancellation at all. */
+export interface HrHiringCancellation {
+  by: string | null
+  by_name?: string | null
+  at: string | null
+  reason: string | null
+}
+
 /** One hiring process: the five steps in order, the state of the hiring and the step that is open. */
 export interface HrHiring {
   id: string
@@ -108,6 +118,7 @@ export interface HrHiring {
   employee_id?: string | null
   started_by?: string | null
   started_at: string
+  cancellation?: HrHiringCancellation | null
 }
 
 /** The hirings, newest first; `truncated` says when more exist than the server read. */
@@ -211,6 +222,10 @@ export const hrApi = {
   /** Marks the open step not needed with a typed reason. The hiring order refuses it (`:step_required`). */
   notNeededHiringStep: (id: string, step: string, reason: string) =>
     client.post<HrHiring>(`${BASE}/hirings/${id}/steps/${step}/not-needed`, { reason }),
+  /** Cancels a hiring that will not happen (T-4587). The reason is required. The server refuses when a
+   *  hiring order of the hiring is approved (`hiring_order_approved`: the cancelling order of H2 is the
+   *  way then) and when the hiring is not open (`hiring_not_open`). */
+  cancelHiring: (id: string, reason: string) => client.post<HrHiring>(`${BASE}/hirings/${id}/cancel`, { reason }),
   /** Creates the card of the candidate (the application step): the org employee and its card in one
    *  transaction. The answer carries the warning of the same names (A-31). */
   createCandidate: (attrs: Record<string, unknown>) => client.post<HrCandidate>(`${BASE}/employees`, attrs),
