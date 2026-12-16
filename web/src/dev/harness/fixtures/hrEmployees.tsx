@@ -7,7 +7,9 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { dismissToast, getToastSnapshot, useToast } from '@/hooks/useToast'
+import { HrDismissalTab } from '@/modules/hr/HrDismissal'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
+import HrOrderPage from '@/modules/hr/HrOrderPage'
 import { HrIntlProvider } from '@/modules/hr/hrMessages'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -201,7 +203,74 @@ const page = (element: ReactElement): ReactElement => (
   </AuthContext.Provider>
 )
 
+/** A draft dismissal order of the invented employee (HR slice H4, build row H4-4). */
+const dismissalOrderRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/orders/order-dismissal' && method === 'GET',
+  reply: () => ({
+    status: 200,
+    body: {
+      record_id: 'order-dismissal',
+      kind: 'dismissal',
+      series: 'ls',
+      state: 'draft',
+      order_date: '2026-12-15',
+      basis: 'Invented application of the employee',
+      employees: ['card-1'],
+      body: { type: 'agreement', last_working_day: '2026-12-31', application_id: 'doc-1', compensation_days: 5, compensation_amount: '100000' },
+    },
+  }),
+}
+
 export const hrEmployeeScreens: HarnessScreen[] = [
+  {
+    // The tab "Dismissal" as the officer opens it: the type choice and the empty application (H4-4).
+    name: 'hr-dismissal-application',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="dismissal" />),
+  },
+  {
+    // A saved draft of the notice of a negative probation result: approve or delete.
+    name: 'hr-dismissal-notice-draft',
+    routes: [],
+    render: () =>
+      page(
+        <HrIntlProvider>
+          <HrDismissalTab
+            cardId="card-1"
+            initialType="probation_failed"
+            initialDocument={{ record_id: 'doc-2', kind: 'notice', state: 'draft', document_date: '2026-12-15' }}
+          />
+        </HrIntlProvider>,
+      ),
+  },
+  {
+    // The approved notice with its number: the fields of the draft order stand under it.
+    name: 'hr-dismissal-notice-approved',
+    routes: [],
+    render: () =>
+      page(
+        <HrIntlProvider>
+          <HrDismissalTab
+            cardId="card-1"
+            initialType="probation_failed"
+            initialDocument={{ record_id: 'doc-2', kind: 'notice', state: 'approved', document_date: '2026-12-15', number: '7' }}
+          />
+        </HrIntlProvider>,
+      ),
+  },
+  {
+    // The draft dismissal order in the order screen.
+    name: 'hr-dismissal-order',
+    routes: [dismissalOrderRoute, cardRoute],
+    render: () =>
+      page(
+        <HrIntlProvider>
+          <HrOrderPage orderId="order-dismissal" />
+        </HrIntlProvider>,
+      ),
+  },
   {
     // The pane of a wide host opens the card of the first row of the list (the owner checklist: the first
     // item is selected on the first open), so the fixture serves the cards of the rows beside the list.

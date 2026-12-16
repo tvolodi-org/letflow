@@ -70,7 +70,7 @@ function HrEmployeesInner({
   employeeId?: string
   newEmployee?: boolean
   initialSearch?: HrEmployeeSearch
-  initialTab?: 'card' | 'history' | 'documents' | 'leave'
+  initialTab?: 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -380,7 +380,7 @@ export default function HrEmployeesPage({
   employeeId?: string
   newEmployee?: boolean
   initialSearch?: HrEmployeeSearch
-  initialTab?: 'card' | 'history' | 'documents' | 'leave'
+  initialTab?: 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
 } = {}) {
   return (
     <HrIntlProvider>

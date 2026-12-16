@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+/** HR slice H4, build row H4-4 (BP-HR-41): the Dismiss button and the tab of the employee card, the basis
+ *  documents, the draft order and the dismissal fields of the order screen. Invented people only (D-261). */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
+import HrEmployeeCardPage from '../HrEmployeeCardPage'
+import HrOrderPage from '../HrOrderPage'
+import { HrDismissalTab } from '../HrDismissal'
+import { HrIntlProvider } from '../hrMessages'
+
+expect.extend(jestDomMatchers)
+
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
+}))
+const clientMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn() }))
+vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
+
+const BASE = '/api/v1/modules/hr'
+const DOCS = `${BASE}/dismissal-documents`
+
+function wrap(node: React.ReactElement) {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] } } as never}>
+        <MemoryRouter>
+          <HrIntlProvider>{node}</HrIntlProvider>
+        </MemoryRouter>
+      </AccessStateProvider>
+    </QueryClientProvider>,
+  )
+}
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const refused = (detail: string) => Object.assign(new Error(detail), { status: 422, details: { detail } })
+
+beforeEach(() => {
+  useUiLocaleStore.setState({ locale: 'en' } as never)
+  Object.values(clientMock).forEach((m) => m.mockReset())
+})
+afterEach(cleanup)
+
+describe('the Dismiss button of the card', () => {
+  const card = (status: string) => {
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${BASE}/employees/card-1`
+        ? { record_id: 'card-1', surname: 'Invented', name: 'Employee', status }
+        : path === `${BASE}/employees/card-1/documents`
+          ? { items: [], truncated: false, unlinked_kinds: ['bonus'] }
+          : { items: [], next_cursor: null },
+    )
+    wrap(<HrEmployeeCardPage id="card-1" />)
+  }
+
+  it('opens the dismissal tab of a working employee with the type choice; there is no tab before', async () => {
+    card('working')
+    const button = await screen.findByTestId('hr-employee-card-dismiss')
+    expect(screen.queryByRole('tab', { name: 'Dismissal' })).toBeNull()
+    fireEvent.click(button)
+    expect(screen.getByRole('tab', { name: 'Dismissal' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Type of dismissal')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-dismissal-no-effect')).toHaveTextContent('the employee stays working')
+  })
+
+  it.each(['candidate', 'dismissed'])('is not offered on a %s card', async (status) => {
+    card(status)
+    await screen.findByTestId('hr-employee-card-status')
+    expect(screen.queryByTestId('hr-employee-card-dismiss')).toBeNull()
+  })
+
+  it('a dismissed card is read-only: no change and no new document', async () => {
+    card('dismissed')
+    expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-edit')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Documents' }))
+    expect(await screen.findByText('No document yet')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-documents-new')).toBeNull()
+  })
+
+  it('a working card keeps the New document menu', async () => {
+    card('working')
+    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }))
+    expect(await screen.findByTestId('hr-employee-documents-new')).toBeInTheDocument()
+  })
+})
+
+describe('the dismissal tab', () => {
+  it('saves and approves the application, then creates the draft order that rests on it', async () => {
+    clientMock.post.mockResolvedValueOnce({ record_id: 'doc-1', kind: 'application', state: 'draft' })
+    wrap(<HrDismissalTab cardId="card-1" />)
+    expect(screen.queryByTestId('hr-dismissal-create-order')).toBeNull()
+    type('Document date', '2026-03-02')
+    type('City', 'Inventedburg')
+    fireEvent.click(screen.getByTestId('hr-dismissal-save'))
+    const approve = await screen.findByTestId('hr-dismissal-approve')
+    expect(clientMock.post).toHaveBeenCalledWith(DOCS, {
+      kind: 'application', employee_id: 'card-1', document_date: '2026-03-02', place: 'Inventedburg',
+    })
+    clientMock.post.mockResolvedValueOnce({ record_id: 'doc-1', kind: 'application', state: 'approved' })
+    fireEvent.click(approve)
+    const create = await screen.findByTestId('hr-dismissal-create-order')
+    expect(clientMock.post).toHaveBeenLastCalledWith(`${DOCS}/doc-1/approve`, {})
+    expect(create).toBeDisabled()
+    type('Last working day', '2026-03-31')
+    type('Unused leave, days', '5')
+    type('Compensation, tenge', '1 000,50')
+    clientMock.post.mockResolvedValueOnce({ record_id: 'order-1' })
+    fireEvent.click(create)
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenLastCalledWith(`${BASE}/orders`, {
+        kind: 'dismissal',
+        order_date: expect.any(String),
+        basis: expect.stringContaining('Application of the employee of'),
+        employees: ['card-1'],
+        body: {
+          type: 'agreement', last_working_day: '2026-03-31', application_id: 'doc-1',
+          compensation_days: 5, compensation_amount: '1000.50',
+        },
+      }),
+    )
+  })
+
+  it('an application that is not needed gives the order with the typed reason', async () => {
+    wrap(<HrDismissalTab cardId="card-1" />)
+    fireEvent.click(screen.getByLabelText('No application is needed'))
+    expect(screen.queryByTestId('hr-dismissal-save')).toBeNull()
+    type('Last working day', '2026-03-31')
+    expect(screen.getByTestId('hr-dismissal-create-order')).toBeDisabled()
+    type('Why no application is needed', 'Invented agreement on paper')
+    clientMock.post.mockResolvedValueOnce({ record_id: 'order-1' })
+    fireEvent.click(screen.getByTestId('hr-dismissal-create-order'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${BASE}/orders`, expect.objectContaining({
+        basis: 'Invented agreement on paper',
+        body: { type: 'agreement', last_working_day: '2026-03-31', application_not_needed_reason: 'Invented agreement on paper' },
+      })),
+    )
+  })
+
+  it('a notice sends its grounds line by line and shows its number once approved', async () => {
+    wrap(<HrDismissalTab cardId="card-1" initialType="probation_failed" />)
+    expect(screen.queryByLabelText('No application is needed')).toBeNull()
+    type('Document date', '2026-03-02')
+    type('Grounds', 'First invented ground\n\n  Second invented ground ')
+    type('Personal e-mail of the employee', 'invented@example.test')
+    clientMock.post.mockResolvedValueOnce({ record_id: 'doc-2', kind: 'notice', state: 'draft' })
+    fireEvent.click(screen.getByTestId('hr-dismissal-save'))
+    const approve = await screen.findByTestId('hr-dismissal-approve')
+    expect(clientMock.post).toHaveBeenCalledWith(DOCS, {
+      kind: 'notice', employee_id: 'card-1', document_date: '2026-03-02',
+      grounds: ['First invented ground', 'Second invented ground'], personal_email: 'invented@example.test',
+    })
+    clientMock.post.mockResolvedValueOnce({ record_id: 'doc-2', kind: 'notice', state: 'approved', number: '7' })
+    fireEvent.click(approve)
+    expect(await screen.findByTestId('hr-dismissal-approved')).toHaveTextContent('Number 7')
+    expect(screen.getByLabelText('Basis')).toHaveValue('Notice No. 7 of 3/2/2026')
+  })
+
+  it('a draft can be deleted', async () => {
+    clientMock.delete.mockResolvedValue(undefined)
+    wrap(<HrDismissalTab cardId="card-1" initialDocument={{ record_id: 'doc-1', kind: 'application', state: 'draft', document_date: '2026-03-02' }} />)
+    fireEvent.click(screen.getByTestId('hr-dismissal-delete'))
+    expect(await screen.findByTestId('hr-dismissal-save')).toBeInTheDocument()
+    expect(clientMock.delete).toHaveBeenCalledWith(`${DOCS}/doc-1`)
+  })
+
+  it.each([
+    ['no_probation', 'This employee has no probation period. Choose another type of dismissal.'],
+    ['dismissal_open', 'This employee already has a dismissal order. Open it in the Documents tab.'],
+    ['something_new', 'That did not work. Check the fields and try again.'],
+  ])('a refusal %s of the server is a plain sentence', async (code, sentence) => {
+    clientMock.post.mockRejectedValue(refused(code))
+    wrap(<HrDismissalTab cardId="card-1" />)
+    fireEvent.click(screen.getByTestId('hr-dismissal-save'))
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
+  })
+})
+
+describe('the dismissal order on the order screen', () => {
+  const draft = {
+    record_id: 'order-1', kind: 'dismissal', series: 'ls', state: 'draft', order_date: '2026-03-31',
+    basis: 'Invented basis', employees: ['card-1'],
+    body: {
+      type: 'agreement', last_working_day: '2026-03-31', application_id: 'doc-1', compensation_days: 5,
+      position_id: 'pos-1', contract_number: '12',
+    },
+  }
+  beforeEach(() => {
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${BASE}/orders/order-1`
+        ? draft
+        : { record_id: 'card-1', surname: 'Invented', name: 'Employee', personnel_number: '000001' },
+    )
+  })
+
+  it('shows the dismissal fields, no bonus lines, and saves without the copied fields', async () => {
+    clientMock.patch.mockResolvedValue(draft)
+    wrap(<HrOrderPage orderId="order-1" />)
+    await waitFor(() => expect(screen.getByLabelText('Unused leave, days')).toHaveValue('5'))
+    expect(screen.queryByTestId('hr-order-add-line')).toBeNull()
+    type('Unused leave, days', '7')
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() =>
+      expect(clientMock.patch).toHaveBeenCalledWith(`${BASE}/orders/order-1`, expect.objectContaining({
+        employees: ['card-1'],
+        body: { type: 'agreement', last_working_day: '2026-03-31', application_id: 'doc-1', compensation_days: 7 },
+      })),
+    )
+  })
+
+  it('an approval the server does not allow yet says that the employee stays working', async () => {
+    clientMock.post.mockRejectedValue(refused('kind_not_postable'))
+    wrap(<HrOrderPage orderId="order-1" />)
+    await waitFor(() => expect(screen.getByLabelText('Unused leave, days')).toHaveValue('5'))
+    fireEvent.click(screen.getByTestId('hr-order-approve'))
+    expect(await screen.findByText('A dismissal order cannot be approved yet. It stays a draft and the employee stays working.')).toBeInTheDocument()
+  })
+})

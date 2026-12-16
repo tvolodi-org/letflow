@@ -470,7 +470,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 ## BP-HR-41 -- Dismiss an employee: application or notice, then the dismissal order
 
-The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and print and screens are later tasks (H4-3, H4-4). Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
+The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and print is a later task (H4-3); the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
 
 **Actors and their permissions.**
 
@@ -478,9 +478,9 @@ The Chief HR Officer records the basis document of a dismissal (the employee's a
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `application form (planned)`, `notice form (planned)`, call `POST /api/v1/modules/hr/dismissal-documents`, `GET /api/v1/modules/hr/dismissal-documents/:id`, `POST /api/v1/modules/hr/dismissal-documents/:id/approve`, `DELETE /api/v1/modules/hr/dismissal-documents/:id`, `POST /api/v1/modules/hr/dismissal-documents/:id/cancel`, function `create a draft, execute and approve`, `delete a draft, cancel an approved document (no open dismissal order)`, `notice number (series hr.notice, per year) and notice register row`
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `dismissal tab of the employee card: application form`, `dismissal tab of the employee card: notice form`, call `POST /api/v1/modules/hr/dismissal-documents`, `GET /api/v1/modules/hr/dismissal-documents/:id`, `POST /api/v1/modules/hr/dismissal-documents/:id/approve`, `DELETE /api/v1/modules/hr/dismissal-documents/:id`, `POST /api/v1/modules/hr/dismissal-documents/:id/cancel`, function `create a draft, execute and approve`, `delete a draft, cancel an approved document (no open dismissal order)`, `notice number (series hr.notice, per year) and notice register row`
    Result: an approved application, or an approved notice with its number
-2. **Chief HR Officer (a user whose role carries the HR permission)**: screen `order form (planned)`, call `POST /api/v1/modules/hr/orders`, function `refusal rules R1 to R6`, `copy position, unit and contract from the open assignment`
+2. **Chief HR Officer (a user whose role carries the HR permission)**: screen `dismissal tab of the employee card and the order screen: dismissal order form`, call `POST /api/v1/modules/hr/orders`, function `refusal rules R1 to R6`, `copy position, unit and contract from the open assignment`
    Result: a draft dismissal order; approval and its effects are planned (H4-2)
 
 **Refusals.**

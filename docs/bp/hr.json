@@ -1023,7 +1023,7 @@
     "id": "BP-HR-41",
     "area": "hr",
     "title": "Dismiss an employee: application or notice, then the dismissal order",
-    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and print and screens are later tasks (H4-3, H4-4). Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
+    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and print is a later task (H4-3); the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1038,8 +1038,8 @@
       {
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
-          "application form (planned)",
-          "notice form (planned)"
+          "dismissal tab of the employee card: application form",
+          "dismissal tab of the employee card: notice form"
         ],
         "functions": [
           "create a draft, execute and approve",
@@ -1069,7 +1069,7 @@
       {
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
-          "order form (planned)"
+          "dismissal tab of the employee card and the order screen: dismissal order form"
         ],
         "functions": [
           "refusal rules R1 to R6",

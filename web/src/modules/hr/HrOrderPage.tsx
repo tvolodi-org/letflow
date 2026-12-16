@@ -34,6 +34,8 @@ import { hrApi, type HrOrder } from './hr.api'
 import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
 import { EMPTY_LEAVE, LeaveFields, LeaveOrderEmployee, LeavePreviewLines, leaveAttrs, readLeaveValues, type LeaveValues } from './HrLeaveForms'
 import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
+import { DismissalOrderFields } from './HrDismissal'
+import { dismissalBody, dismissalRefusalId, readDismissalValues } from './hrDismissal.api'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
@@ -88,6 +90,8 @@ function refusalId(err: unknown): string {
     'destination_required',
   ]
   if (detail && known.includes(detail)) return `hr.order.refusal.${detail}`
+  const dismissalId = dismissalRefusalId(err)
+  if (dismissalId !== 'hr.dismissal.refusal.failed') return dismissalId
   const leaveId = leaveRefusalId(err)
   return leaveId === 'hr.leave.refusal.failed' ? 'hr.order.refusal.failed' : leaveId
 }
@@ -147,6 +151,8 @@ export default function HrOrderPage({
   const [timeBody, setTimeBody] = useState<TimeOrderBody>(() => readTimeBody(undefined))
   /** The fields of a leave order (HR slice H5, row H5-6); the application it cites stays as loaded. */
   const [leave, setLeave] = useState<LeaveValues>(EMPTY_LEAVE)
+  /** The typed fields of a dismissal order (HR slice H4, row H4-4); the type and the basis stay as loaded. */
+  const [dismissal, setDismissal] = useState(() => readDismissalValues(undefined))
   const [cancelling, setCancelling] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelBasis, setCancelBasis] = useState('')
@@ -174,12 +180,13 @@ export default function HrOrderPage({
         : isTimeOrderKind(loaded.kind)
           ? // The time kinds name their employees in the order itself, not in the lines of the body.
             (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
-          : loaded.kind === 'leave'
+          : loaded.kind === 'leave' || loaded.kind === 'dismissal'
             ? (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
             : [{ ...EMPTY_LINE }],
     )
     setTimeBody(readTimeBody(loaded.body))
     setLeave(readLeaveValues(loaded.body))
+    setDismissal(readDismissalValues(loaded.body))
     setDirty(false)
   }, [loaded])
 
@@ -191,10 +198,14 @@ export default function HrOrderPage({
   const isTimeKind = isTimeOrderKind(orderKind)
   /** A leave order (HR slice H5, row H5-6): one employee, the fields of the leave as its body. */
   const isLeave = orderKind === 'leave'
+  /** A dismissal order (HR slice H4, row H4-4): one employee, the last working day and the compensation. */
+  const isDismissal = orderKind === 'dismissal'
+  /** The kinds whose employee comes from the card that made the draft: shown, never edited. */
+  const fixedEmployee = isLeave || isDismissal
   /** The overtime order: the consent of the employee is its basis. */
   const isOvertime = orderKind === 'overtime'
   /** The overtime order names one employee; the work on a day off names many. */
-  const oneEmployee = isLeave || (isTimeKind && orderKind !== 'weekend_work')
+  const oneEmployee = fixedEmployee || (isTimeKind && orderKind !== 'weekend_work')
   const employees = lines.map((l) => l.employee_id).filter((id) => id !== '')
 
   const body = isCancellation
@@ -208,7 +219,9 @@ export default function HrOrderPage({
             ...(leave.leave_type === 'annual_leave' ? { pay_month: null } : {}),
             ...leaveAttrs(leave),
           }
-        : { reason, lines: lines.filter((l) => l.employee_id !== '') }
+        : isDismissal
+          ? dismissalBody(String(loaded?.body?.type ?? ''), loaded?.body ?? {}, dismissal)
+          : { reason, lines: lines.filter((l) => l.employee_id !== '') }
   const attrs = {
     order_date: orderDate,
     place,
@@ -439,7 +452,7 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            {!isTimeKind && !isLeave && (
+            {!isTimeKind && !fixedEmployee && (
               <Field label={t('hr.order.field.reason')} width="m">
                 <input
                   id="hr-order-reason"
@@ -489,10 +502,24 @@ export default function HrOrderPage({
               </FormSection>
             )}
 
+            {isDismissal && loaded && (
+              <FormSection title={t(`hr.dismissal.type.${String(loaded.body?.type ?? 'agreement')}`)}>
+                <DismissalOrderFields
+                  values={dismissal}
+                  disabled={!isDraft}
+                  withReason={!loaded.body?.application_id && !loaded.body?.notice_id}
+                  onChange={(next) => {
+                    setDismissal(next)
+                    setDirty(true)
+                  }}
+                />
+              </FormSection>
+            )}
+
             {!isCancellation && (
               <FormSection title={t('hr.orders.column.employees')}>
                 {lines.map((line, index) =>
-                  isLeave && loaded ? (
+                  fixedEmployee && loaded ? (
                     // before the loaded employees reach the lines the one line is empty: no card to read
                     line.employee_id !== '' && <LeaveOrderEmployee key={line.employee_id} cardId={line.employee_id} />
                   ) : (
@@ -507,7 +534,7 @@ export default function HrOrderPage({
                         }}
                       />
                     </Field>
-                    {!isTimeKind && !isLeave && (
+                    {!isTimeKind && !fixedEmployee && (
                       <Field label={t('hr.order.field.amount')} width="s">
                         <input
                           name={`hr-order-amount-${index}`}

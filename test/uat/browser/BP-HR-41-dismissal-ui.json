@@ -1,0 +1,92 @@
+{
+  "id": "BP-HR-41-dismissal-ui",
+  "bp_entry": "BP-HR-41",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H4, row H4-4 (design docs/bp/hr/h4-dismissal.md section 1): the Chief HR Officer presses Dismiss on the card of a working employee, sees the type choice, saves a draft of the application and deletes it, and sees the fields of the draft order when no application is needed. The run approves nothing and creates no order, so it leaves nothing behind and the card stays working. The employee is an invented card of the company (D-261) with no dismissal order; its id is an input of the run. The two full walks to an approved order are BP-PLATFORM-64 and BP-PLATFORM-65 (task H4-5, after the effects of H4-2). The first nightly verdict of this file goes to the PM.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "The card of the employee is readable before the run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Press Dismiss on the card: the dismissal tab opens with the type choice and says that the employee stays working.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "click": "Уволить" },
+        { "expect_visible": "Документы увольнения" },
+        { "expect_visible": "Вид увольнения" },
+        { "expect_visible": "сотрудник продолжает работать" },
+        { "screenshot": "dismissal-tab" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Save the application as a draft: the screen offers to execute and approve it or to delete it.",
+      "ui": [
+        { "click": "Сохранить заявление" },
+        { "expect_visible": "Черновик сохранён" },
+        { "expect_visible": "Исполнить и утвердить" },
+        { "screenshot": "dismissal-application-draft" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Delete the draft: the run leaves no document behind.",
+      "ui": [
+        { "click": "Удалить черновик" },
+        { "expect_visible": "Сохранить заявление" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "When no application is needed, the fields of the draft order stand at once and ask for the reason.",
+      "ui": [
+        { "click": "Заявление не требуется" },
+        { "expect_visible": "Приказ об увольнении" },
+        { "expect_visible": "Последний рабочий день" },
+        { "expect_visible": "Укажите, почему заявление не требуется" },
+        { "screenshot": "dismissal-order-fields" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Nothing to take back: the run deletes its own draft and creates no order. Read the card to show it is still there.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 }
+    }
+  ]
+}
