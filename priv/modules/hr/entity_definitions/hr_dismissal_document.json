@@ -1,0 +1,71 @@
+{
+  "name": "hr_dismissal_document",
+  "display_name": "HR Dismissal Document",
+  "description": "T-4451 / HR slice H4 (design h4-dismissal.md section 1, build task H4-1). The basis document of a dismissal: kind application (the employee's) or notice (the employer's, negative probation result). A notice is numbered at approval on the notice register row. Restricted at install; written only by the HR routes.",
+  "fields": [
+    {
+      "name": "kind",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "employee_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "document_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "state",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "place",
+      "type": "string"
+    },
+    {
+      "name": "free_text",
+      "type": "string"
+    },
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "legal_basis",
+      "type": "string"
+    },
+    {
+      "name": "grounds",
+      "type": "json"
+    },
+    {
+      "name": "postal_address",
+      "type": "string"
+    },
+    {
+      "name": "personal_email",
+      "type": "string"
+    },
+    {
+      "name": "position_id",
+      "type": "string"
+    },
+    {
+      "name": "unit_id",
+      "type": "string"
+    },
+    {
+      "name": "register_row_id",
+      "type": "string"
+    }
+  ]
+}
