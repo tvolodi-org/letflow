@@ -1,15 +1,25 @@
 /**
  * hr.api — calls of the Company signer routes (HR slice H1, build row W3; BP-HR-04), of the order routes of
- *  slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23) and of the hiring
- *  routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31). The Chief HR Officer list
- *  has no call any more (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of
- *  people). No call sends a tenant identifier: the server reads the tenant from the session, so the data of
- *  one company can never reach another (INV-10). */
+ *  slice H2 (build row W1; design `docs/bp/hr/h2-order-engine.md` 6; BP-HR-21 to BP-HR-23), of the hiring
+ *  routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31) and of the contract, the
+ *  ticks and the probation of the hiring (build row B9; BP-HR-32, BP-HR-33). The Chief HR Officer list has no
+ *  call any more (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of people).
+ *  The orders: the register (a read with filters), one order, the draft writes (create, edit, delete), the
+ *  approval and the cancelling draft, and the print of an order (filled, or the empty form of a kind). The
+ *  hirings: the list, one hiring, the start of a hiring, the completion of a step and the "not needed" of a
+ *  step with its reason. The contract of a hiring (the body is the contract), the tax-deduction ticks of a
+ *  card and the "probation passed" mark of a card.
+ *  No call sends a tenant identifier: the server reads the tenant from the session, so the data of one
+ *  company can never reach another (INV-10). */
 import { client } from '@/api/client'
 import type { StatusTone } from '@/components/ui/StatusPill'
+import type { HrCard } from './hrEmployees.api'
 import type { PrintFormat, PrintLang } from './hrPrint'
 
 const BASE = '/api/v1/modules/hr'
+
+/** The id of a record in the path of a route (the id is a free string of the caller). */
+const seg = (id: string) => encodeURIComponent(id)
 
 /** The tone of the pill of an order state (HR slice H2, design 5.1): the word carries the meaning, the
  *  colour only supports it. The screens of the orders and the Documents tab of the employee card share it,
@@ -181,4 +191,14 @@ export const hrApi = {
   /** Creates the card of the candidate (the application step): the org employee and its card in one
    *  transaction. The answer carries the warning of the same names (A-31). */
   createCandidate: (attrs: Record<string, unknown>) => client.post<HrCandidate>(`${BASE}/employees`, attrs),
+  /** The labour contract of the hiring (step 2): the body IS the contract. The server writes it (the rules
+   *  of `Letflow.Modules.Hr.ContractRules`) and completes the step with it. */
+  saveContract: (id: string, attrs: Record<string, unknown>) =>
+    client.post<HrHiring>(`${BASE}/hirings/${seg(id)}/steps/contract/complete`, attrs),
+  /** The tax-deduction ticks of the card (step 4): the nine ticks and the date of the statement. The body
+   *  IS the statement. */
+  setDeductions: (id: string, attrs: Record<string, unknown>) =>
+    client.put<HrCard>(`${BASE}/employees/${seg(id)}/deductions`, attrs),
+  /** The "probation passed" mark of the card: the date and who (the server writes both). */
+  markProbationPassed: (id: string) => client.post<HrCard>(`${BASE}/employees/${seg(id)}/probation-passed`, {}),
 }

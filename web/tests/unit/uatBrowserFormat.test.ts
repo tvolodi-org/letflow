@@ -57,6 +57,32 @@ describe('guard: the scenario files of test/uat/browser obey the format page', (
   })
 })
 
+describe('guard: a scenario finds a row of the Tenants list through the Search field (T-4616)', () => {
+  // The list holds twenty tenants per page, oldest first: on QA the throw-away tenant of a run is not on
+  // the first page, so an expect_row without the search is red as soon as the registry grows.
+  type Ui = { open?: string; fill?: Record<string, string>; expect_row?: string }
+  const unsearched = (ui: Ui[]): string[] => {
+    const out: string[] = []
+    let onTenants = false
+    let search: string | undefined
+    for (const el of ui) {
+      if (el.open !== undefined) {
+        onTenants = el.open === 'menu:Tenants'
+        search = undefined
+      }
+      if (el.fill?.Search !== undefined) search = el.fill.Search
+      if (onTenants && el.expect_row !== undefined && search !== el.expect_row) out.push(el.expect_row)
+    }
+    return out
+  }
+  const files = readdirSync(DIR).filter((f) => f.endsWith('.json'))
+  it.each(files)('%s', (f) => {
+    const raw = JSON.parse(readFileSync(join(DIR, f), 'utf8')) as { steps: { id: string; ui?: Ui[] }[] }
+    const bad = raw.steps.flatMap((st) => unsearched(st.ui ?? []).map((row) => `${st.id}: expect_row ${row}`))
+    expect(bad).toEqual([])
+  })
+})
+
 describe('validateScenario', () => {
   it('accepts the example of the format page', () => expect(validateScenario(good())).toEqual([]))
   it('refuses an unknown verb', () => expect(mutate((s) => (s.steps[0].ui = [{ hover: 'x' }])).join()).toMatch(/unknown verb "hover"/))
