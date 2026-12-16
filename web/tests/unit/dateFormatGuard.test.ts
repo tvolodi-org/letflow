@@ -42,11 +42,18 @@ export function violations(file: string, content: string): string[] {
   return out
 }
 
+/** The failure text: each offending file on a `failed-file:` line. This test globs src/, so without the line the
+ *  team's checks cannot see that the red belongs to the change that added the file (T-4641). */
+export function report(found: string[]): string {
+  const files = [...new Set(found.map((v) => v.slice(0, v.indexOf(':'))))]
+  return ['dates are shown through src/i18n/format.ts', ...found, ...files.map((f) => `failed-file: web/src/${f}`), ''].join('\n')
+}
+
 describe('T-1381 G1 -- no hand-built date strings in src/', () => {
   it('no banned date-format pattern outside the allowlist', async () => {
     const files = await fg('**/*.{ts,tsx}', { cwd: SRC_ROOT, ignore: ['**/__tests__/**', '**/*.test.*'] })
     const found = files.flatMap((f) => violations(relative(SRC_ROOT, join(SRC_ROOT, f)).split('\\').join('/'), readFileSync(join(SRC_ROOT, f), 'utf-8')))
-    expect(found).toEqual([])
+    expect(found, report(found)).toEqual([])
   })
 
   it('self-test: each banned pattern is flagged, an allowlisted one is not', () => {
@@ -57,6 +64,12 @@ describe('T-1381 G1 -- no hand-built date strings in src/', () => {
     for (const s of samples) expect(violations('pages/X.tsx', s).length, s).toBe(1)
     expect(violations('pages/X.tsx', '// x.toLocaleString()')).toEqual([])
     expect(violations('i18n/format.ts', 'new Intl.DateTimeFormat("en")')).toEqual([])
+  })
+
+  it('self-test: the failure names each offending file once, on a line of its own', () => {
+    const found = violations('modules/hr/NewPage.tsx', 'new Intl.DateTimeFormat("ru")\nx.toDateString()')
+    expect(found.length).toBe(2)
+    expect(report(found).split('\n').filter((l) => l.startsWith('failed-file:'))).toEqual(['failed-file: web/src/modules/hr/NewPage.tsx'])
   })
 
   it('every allowlist entry still exists and still needs it', async () => {
