@@ -11,7 +11,9 @@ defmodule Letflow.Modules.Hr.Timesheets do
 
   A cell, for one employee and day, the first that applies wins (design 3.2):
 
-    1. a `correction` row of the day (the officer's word; the first one in record order);
+    1. a `correction` row of the day (the officer's word; the first one in record order); the cell
+       carries its id (`"correction_id"`), so the screen of the officer can remove the correction
+       ("back to computed", design 4.1) — the id is never of another row than this cell's;
     2. the `order` rows of the day: two DIFFERENT absence kinds are a conflict (`"conflict" => true`,
        both kinds listed in `"kinds"`); `overtime` and `holiday_work` rows ADD to the day's kind and
        show as `"extra"`;
@@ -37,6 +39,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
   alias Letflow.Identity
+  alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Settings
   alias Letflow.Repo
@@ -214,11 +217,19 @@ defmodule Letflow.Modules.Hr.Timesheets do
     end
   end
 
-  @doc "The history of the month: close, reopen and correction lines, oldest first."
+  @doc """
+  The history of the month: close, reopen and correction lines, oldest first. Each line carries the
+  `actor_display_name` of its actor (display name, else username; nil for a system write or a user
+  that no longer exists), so the screen never shows a raw id.
+  """
   @spec history(String.t(), term(), term()) :: {:ok, map()} | {:error, term()}
   def history(prefix, year, month) when is_binary(prefix) do
     with {:ok, row} <- month_row(prefix, year, month) do
-      {:ok, %{"items" => row.field_values["history"] || []}}
+      lines = row.field_values["history"] || []
+      actors = Enum.map(lines, &%{actor_id: &1["actor_id"]})
+      names = Instances.actor_labels(actors, prefix: prefix)
+      named = &Map.put(&1, "actor_display_name", Map.get(names, &1["actor_id"]))
+      {:ok, %{"items" => Enum.map(lines, named)}}
     end
   end
 
@@ -601,6 +612,9 @@ defmodule Letflow.Modules.Hr.Timesheets do
       "norm" => norm(ctx, year, month, days),
       "rows" => rows,
       "legend" => TimeCodes.legend_for(prefix, used) |> Enum.map(&stringify/1),
+      # The kinds a correction may give hours to (the rule of `kind_hours/4`), for the cell dialog.
+      "hour_kinds" =>
+        for({k, e} <- table, e.counts_as_worked or k in @extra_kinds, do: k) |> Enum.sort(),
       "warnings" => %{
         "conflicts" => conflicts,
         "kinds_without_code" => TimeCodes.missing(prefix, used),
@@ -617,11 +631,11 @@ defmodule Letflow.Modules.Hr.Timesheets do
     absence_kinds = absences |> Enum.map(& &1.kind) |> Enum.uniq()
     extra = Enum.map(extras, &%{"kind" => &1.kind, "hours" => round_h(&1.hours, ctx.step)})
 
-    {kinds, hours, source, conflict} =
+    {kinds, hours, source, conflict, correction_id} =
       case {corr, absence_kinds} do
-        {[c | _], _} -> {[c.kind], hrs(c.hours, ctx), "correction", false}
-        {[], [one]} -> {[one], hrs(first_hours(absences, one), ctx), "order", false}
-        {[], [_, _ | _] = many} -> {many, nil, "order", true}
+        {[c | _], _} -> {[c.kind], hrs(c.hours, ctx), "correction", false, c.id}
+        {[], [one]} -> {[one], hrs(first_hours(absences, one), ctx), "order", false, nil}
+        {[], [_, _ | _] = many} -> {many, nil, "order", true, nil}
         {[], []} -> calendar_cell(date, ctx)
       end
 
@@ -636,6 +650,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
       "code" => code,
       "source" => source,
       "conflict" => conflict,
+      "correction_id" => correction_id,
       "extra" => extra
     }
   end
@@ -658,7 +673,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
         _ -> nil
       end
 
-    {[kind], hours, "calendar", false}
+    {[kind], hours, "calendar", false, nil}
   end
 
   defp hrs(nil, _ctx), do: nil
@@ -790,7 +805,7 @@ defmodule Letflow.Modules.Hr.Timesheets do
       fv = r.field_values
 
       {fv["employee_card_id"], fv["date"],
-       %{kind: fv["kind"], source: fv["source"], hours: to_decimal(fv["hours"])}}
+       %{kind: fv["kind"], source: fv["source"], hours: to_decimal(fv["hours"]), id: r.record_id}}
     end)
     |> Enum.group_by(&elem(&1, 0), &{elem(&1, 1), elem(&1, 2)})
     |> Map.new(fn {card, items} ->

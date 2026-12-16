@@ -279,6 +279,18 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
   return p
 }
 
+/**
+ * The month before the day of `now`, as the variables `previous_month_year` and `previous_month` of a run: a
+ * screen that opens "the month before today" is cleaned by an API step that names that month in its path, and
+ * a scenario never writes a calendar date itself (T-4414).
+ */
+export function previousMonthVars(now: Date): { previous_month_year: string; previous_month: string } {
+  const month = now.getMonth()
+  return month === 0
+    ? { previous_month_year: String(now.getFullYear() - 1), previous_month: '12' }
+    : { previous_month_year: String(now.getFullYear()), previous_month: String(month) }
+}
+
 /** `${name}` templating; a name with no value is an error, never an empty string. */
 export function subst(text: string, vars: Record<string, string>): string {
   return text.replace(/\$\{([A-Za-z0-9_.]+)\}/g, (_m, name: string) => {

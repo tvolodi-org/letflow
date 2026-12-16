@@ -1,11 +1,16 @@
 /** hrRoutes — route objects of the HR module (HR slice H1, build rows W1 and W2; HR slice H2, build row W1;
- *  HR slice H3, build row B8; BP-HR-03, BP-HR-21 to BP-HR-23, BP-HR-31); registry.ts wraps them in ModuleGuard. The Chief HR Officer screen of the
+ *  HR slice H3, build row B8; HR slice H6, build row H6-4; BP-HR-03, BP-HR-21 to BP-HR-23, BP-HR-31, BP-PLATFORM-60);
+ *  registry.ts wraps them in ModuleGuard. The Chief HR Officer screen of the
  *  tenant administrator is GONE (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list
  *  of people), so the module has no officers route and no officers nav item. The employee screens of the Chief HR
  *  Officer (build row W2) are the list of the cards and the two routes that open a card or a new employee in its
  *  detail pane (the rule 2a of the design system: one record is read and written in the pane of the list). The
  *  order register of slice H2 (build row W1) is the other route of the HR module that is in the menu; the order
  *  and the new order are actions of the register and live in docs/design-system/navigation-exceptions.md.
+ *
+ *  The month timesheet of the officer (`hr/timesheets`, slice H6, row H6-4) is a grid, not a list of records
+ *  with a card, so it has no detail pane. It carries `RequirePermission` like every other route of this
+ *  module: the HR access is a ROLE grant and the access list of the SPA carries it (the paragraph below).
  *
  *  The three employee routes render ONE element (`HrEmployeesRoute`): the list, the create form and the card
  *  are the panes of one screen, and the screen stays mounted when the address changes (the rule 2a of the
@@ -15,7 +20,7 @@
  *  build row B10 render the same screen with another tab: a register is a TABLE of rows (it is not a record
  *  that is written), so it opens no pane of its own -- the address says which register is open.
  *
- *  The employee routes and the hiring routes carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
+ *  The employee routes, the hiring routes and the timesheet route carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
  *  rule of this change the HR access is a ROLE grant, and the access list of the SPA (`GET /me/access`) DOES
  *  carry it: the request edge loads the tenant's grant overlay (`Letflow.Api.TenantGrants.load_for/2`) and
  *  `Letflow.Routers.Me` answers the effective permissions of the caller from it. So a caller whose role carries
@@ -30,6 +35,7 @@ import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
 import HrHiringsPage from './HrHiringsPage'
 import HrOrdersPage from './HrOrdersPage'
+import TimesheetPage from './TimesheetPage'
 import HrRegistersPage from './HrRegistersPage'
 import { HR_ACCESS } from './hrPermissions'
 
@@ -147,6 +153,19 @@ export const hrRouteObjects: RouteObject[] = [
         element: (
           <RequirePermission permission={HR_ACCESS}>
             <HrRegistersPage tab="assignments" />
+          </RequirePermission>
+        ),
+      },
+    ],
+  },
+  {
+    path: 'hr',
+    children: [
+      {
+        path: 'timesheets',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <TimesheetPage />
           </RequirePermission>
         ),
       },
