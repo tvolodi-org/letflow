@@ -14,6 +14,7 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { AppShell } from '../AppShell'
 import { appRoutes } from '@/router'
+import { REGISTERED_MODULES } from '@/modules/registry'
 import { ALL_MODULE_IDS, NAV_ROLE_PERMISSIONS, STARTABLE_SAMPLE, type NavRole } from '@/dev/harness/navRoleAccess'
 expect.extend(jestDomMatchers)
 
@@ -24,7 +25,9 @@ const auth = {
   switchTenant: async () => 'ok', switchingToTenantSlug: null,
 } as unknown as AuthContextValue
 
-/** T-4631: GET /me/menu as the server answers it for stock, so the walk goes through the groups of the menu. */
+/** T-4631, T-4634: GET /me/menu as the server answers it for every module, so the walk goes through the groups of the
+ *  menu: stock as its manifest declares it, each other module with several items under one group, codes and
+ *  procurement (one item each) flat. */
 const word = (text: string) => ({ en: text, ru: text, kk: text })
 const stockItem = (path: string, text: string, parent: 'operations' | 'reports', order: number, permission = 'StockRead') => ({
   key: `stock.${path}`, module: 'stock', parent: `stock.${parent}`, order, route: `/admin/stock/${path}`, permission, label: word(text),
@@ -47,9 +50,24 @@ const MENU = {
   ],
 }
 
+const MOVED = REGISTERED_MODULES.filter((m) => m.id !== 'stock')
+const GROUPED = MOVED.filter((m) => m.navItems.length > 1)
+const ALL_MENU = {
+  modules: [...MENU.modules, ...MOVED.map((m) => m.id)],
+  groups: [...MENU.groups, ...GROUPED.map((m) => ({ key: `${m.id}.group`, module: m.id, order: 10, label: word(`group ${m.id}`) }))],
+  items: [
+    ...MENU.items,
+    ...MOVED.flatMap((m) =>
+      m.navItems.map((n, i) => ({
+        key: `${m.id}.item_${i}`, module: m.id, ...(GROUPED.includes(m) ? { parent: `${m.id}.group` } : {}),
+        order: (i + 1) * 10, route: n.to, permission: n.permission, label: word(n.label),
+      }))),
+  ],
+}
+
 function reply(url: string): Response {
   const body = url.includes('/api/v1/me/menu')
-    ? MENU
+    ? ALL_MENU
     : url.includes('/api/v1/me/modules')
     ? { installed_modules: ALL_MODULE_IDS.map((m) => ({ module_id: m, version: '1' })) }
     : url.includes('/api/v1/definitions/startable')

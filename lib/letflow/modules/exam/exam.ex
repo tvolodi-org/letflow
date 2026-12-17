@@ -112,6 +112,50 @@ defmodule Letflow.Modules.Exam do
       {"GET", "/grading-queue", :ExamGradingRead},
       {"GET", "/grading-queue/:session_id/:question_id", :ExamGradingRead},
       {"POST", "/grading-queue/:session_id/:question_id/grade", :ExamGradingWrite}
+    ],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "exam.exams_group",
+        order: 10,
+        label: %{"en" => "Exams", "ru" => "Экзамены", "kk" => "Емтихандар"}
+      },
+      %{
+        key: "exam.exams",
+        parent: "exam.exams_group",
+        order: 10,
+        route: "/exam",
+        permission: :ExamSessionStart,
+        label: %{"en" => "Exams", "ru" => "Экзамены", "kk" => "Емтихандар"}
+      },
+      %{
+        key: "exam.questions",
+        parent: "exam.exams_group",
+        order: 20,
+        route: "/admin/questions",
+        permission: :EntitiesRecordsWrite,
+        label: %{"en" => "Question Bank", "ru" => "Банк вопросов", "kk" => "Сұрақтар банкі"}
+      },
+      %{
+        key: "exam.grading",
+        parent: "exam.exams_group",
+        order: 30,
+        route: "/exam/grading",
+        permission: :ExamGradingRead,
+        label: %{"en" => "Grading", "ru" => "Оценивание", "kk" => "Бағалау"}
+      },
+      %{
+        key: "exam.builder",
+        parent: "exam.exams_group",
+        order: 40,
+        route: "/admin/bilimbaga/exam-builder",
+        permission: :ExamAuthoringWrite,
+        label: %{
+          "en" => "Exam builder",
+          "ru" => "Конструктор экзаменов",
+          "kk" => "Емтихан құрастырушы"
+        }
+      }
     ]
   )
 

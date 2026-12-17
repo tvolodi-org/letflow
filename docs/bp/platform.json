@@ -5532,7 +5532,7 @@
     "id": "BP-PLATFORM-66",
     "area": "platform",
     "title": "Show the side menu from a menu register (design)",
-    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. BUILT (T-4632, slice 3 of 5): a search field in the pinned header of the menu narrows the person's tree in the browser (the icon rail shows a search icon), and only the list of links scrolls. BUILT (T-4633, slice 4 of 5): the collapse control is in the pinned header of the menu, at the right end of the company-name row (the first icon in the icon rail), and under 900 px Close menu sits in the same place; the pinning of the button at the top was the earlier small fix of section 4.4 (T-4635). PLANNED: slice 5 (the other modules).",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. BUILT (T-4632, slice 3 of 5): a search field in the pinned header of the menu narrows the person's tree in the browser (the icon rail shows a search icon), and only the list of links scrolls. BUILT (T-4633, slice 4 of 5): the collapse control is in the pinned header of the menu, at the right end of the company-name row (the first icon in the icon rail), and under 900 px Close menu sits in the same place; the pinning of the button at the top was the earlier small fix of section 4.4 (T-4635). BUILT (T-4634, slice 5 of 5): the other nine modules declare their menu records, each module with several items under its own group (HR with Hiring, Staff records and Time and payroll; assets with Operations and Reports); codes and procurement have one item each and stay flat. A record may name a permission of its own module, a core permission or a permission of a module tied to it by depends_on. NOT BUILT: the platform's own items as records, and the company's table with the admin page Menu.",
     "actors": [
       {
         "role": "any signed-in user",
@@ -5541,7 +5541,7 @@
     ],
     "preconditions": [
       "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 6",
-      "slices 1 (T-4630), 2 (T-4631), 3 (T-4632) and 4 (T-4633) of docs/bp/platform-side-menu.md section 5 are built (the small fix of section 4.4 is T-4635); slice 5 is not built"
+      "slices 1 (T-4630), 2 (T-4631), 3 (T-4632), 4 (T-4633) and 5 (T-4634) of docs/bp/platform-side-menu.md section 5 are built (the small fix of section 4.4 is T-4635)"
     ],
     "tasks": [
       {
@@ -5581,7 +5581,7 @@
           "lib/letflow/routers/me.ex:138",
           "web/src/hooks/useMenu.ts:26"
         ],
-        "result": "the stock items come from the module's records (slice 1), the other modules' items still from lists in web code"
+        "result": "the items of every module come from the module's records (slices 1 and 5); the lists in web code are the fallback while the answer is missing or failed"
       },
       {
         "actor": "any signed-in user",
@@ -5599,7 +5599,7 @@
           "web/src/components/layout/AppShell.tsx:325",
           "web/src/components/ui/TreeView.tsx:49"
         ],
-        "result": "the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2); the other modules' groups come with slice 5"
+        "result": "the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2), HR is Hiring, Staff records, Time and payroll (slice 5)"
       },
       {
         "actor": "any signed-in user",
@@ -5656,7 +5656,7 @@
     "status": "planned",
     "executed_by": "direct",
     "scenario": null,
-    "requirement": "no REQ entry: slice 1 is T-4630, slice 2 is T-4631; the five slices are described in docs/bp/platform-side-menu.md section 5"
+    "requirement": "no REQ entry: slice 1 is T-4630, slice 2 is T-4631, slice 5 is T-4634; the five slices are described in docs/bp/platform-side-menu.md section 5"
   },
   {
     "id": "BP-PLATFORM-67",

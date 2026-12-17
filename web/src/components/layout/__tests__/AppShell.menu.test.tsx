@@ -12,10 +12,11 @@ import type { AccessFixtureName } from '@/auth/access/fixtures'
 expect.extend(jestDomMatchers)
 
 const getMenu = vi.hoisted(() => vi.fn())
+const installed = vi.hoisted(() => ({ ids: ['stock', 'org'] }))
 vi.mock('@/api/me', () => ({
   meApi: {
     getMenu,
-    listInstalledModules: () => Promise.resolve({ installed_modules: [{ module_id: 'stock', version: '0.30.0' }, { module_id: 'org', version: '1.0.0' }] }),
+    listInstalledModules: () => Promise.resolve({ installed_modules: installed.ids.map((module_id) => ({ module_id, version: '1.0.0' })) }),
   },
 }))
 vi.mock('@/auth/AuthContext', () => ({
@@ -40,6 +41,7 @@ vi.mock('@/components/layout/NotificationBell', () => ({ NotificationBell: () =>
 afterEach(async () => {
   cleanup()
   getMenu.mockReset()
+  installed.ids = ['stock', 'org']
   const { useUiLocaleStore } = await import('@/i18n/uiLocaleStore')
   act(() => useUiLocaleStore.getState().setLocale('en'))
 })
@@ -142,6 +144,43 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     await renderShell('tenantAdmin', ['StockRead'])
     await screen.findByRole('link', { name: 'Documents from server' })
     expect(screen.queryByRole('link', { name: 'Count from server' })).not.toBeInTheDocument()
+  })
+
+  // T-4634 (slice 5): every module declares records. The groups stand in the order of the modules.
+  const GROUPED: [string, string, string][] = [
+    ['exam', 'Экзамены', 'Емтихандар'],
+    ['org', 'Организация', 'Ұйым'],
+    ['locations', 'Места хранения', 'Орындар'],
+    ['catalog_items', 'Каталог', 'Каталог'],
+    ['stock', 'Склад', 'Қойма'],
+    ['assets', 'Активы', 'Активтер'],
+    ['maintenance', 'Обслуживание', 'Қызмет көрсету'],
+    ['hr', 'Кадры', 'Кадрлар'],
+  ]
+  function allModules(): MenuResponse {
+    const word = (ru: string, kk: string) => ({ en: ru, ru, kk })
+    // The answer lists the modules in the company's order, not the menu's: reversed here on purpose.
+    const answered = [...GROUPED].reverse()
+    return {
+      modules: answered.map(([id]) => id),
+      groups: answered.map(([id, ru, kk]) => ({ key: `${id}.group`, module: id, order: 10, label: word(ru, kk) })),
+      items: answered.flatMap(([id]) =>
+        [1, 2].map((n) => ({ key: `${id}.item_${n}`, module: id, parent: `${id}.group`, order: n * 10, route: `/admin/${id}/screen-${n}`, permission: 'StockRead', label: word(`${id} ${n}`, `${id} ${n}`) }))),
+    }
+  }
+
+  it.each(['ru', 'kk'] as const)('a company with all modules: one group per module, in the registry order, in %s', async (locale) => {
+    const { useUiLocaleStore } = await import('@/i18n/uiLocaleStore')
+    act(() => useUiLocaleStore.getState().setLocale(locale))
+    installed.ids = GROUPED.map(([id]) => id)
+    getMenu.mockResolvedValue(allModules())
+    await renderShell()
+    const expected = GROUPED.map(([, ru, kk]) => (locale === 'ru' ? ru : kk))
+    const groupWords = () =>
+      Array.from(document.querySelectorAll('.lf-sidenav__branch')).map((b) => b.textContent)
+    await vi.waitFor(() => expect(groupWords()).toEqual(expected))
+    // Closed groups draw none of their links.
+    expect(document.querySelectorAll('a[href*="/screen-"]')).toHaveLength(0)
   })
 
   it('with a failed answer the menu is exactly today’s', async () => {
