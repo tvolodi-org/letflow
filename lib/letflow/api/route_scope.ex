@@ -31,7 +31,7 @@ defmodule Letflow.Api.RouteScope do
     3. otherwise the fail-closed default `:tenant_wide` (`:default`).
 
   A default-sourced route is legal only when it is on the committed snapshot
-  (`test/fixtures/route_scope/tenant_wide_default_routes.txt`); the walk fails for one that
+  (`test/fixtures/route_scope/tenant_wide_default_routes/`, per module); the walk fails for one that
   is not (`:unclassified`) and for a snapshot line that is no longer default-sourced
   (`:stale_snapshot`). Runtime treats a default-sourced route exactly as `:tenant_wide`.
   """

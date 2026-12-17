@@ -565,7 +565,7 @@ A diff that adds, removes or changes any line inside an `acceptance_criteria` bl
 A path in any other directory under `test/fixtures/` is FULL by the ambiguity rule.
 
 *Scope-test paths* that can fall under `test/`, `docs/` or `scripts/` (checked against
-`.claude/agents/security-reviewer.md`, 2026-10-19): `test/fixtures/route_scope/tenant_wide_default_routes.txt`,
+`.claude/agents/security-reviewer.md`, 2026-10-19): `test/fixtures/route_scope/tenant_wide_default_routes/`,
 `test/support/route_inventory.ex`, `priv/permission_matrix/`, `lib/mix/tasks/letflow.permission_matrix.ex`,
 `lib/letflow/api/permission_matrix.ex`, `.github/workflows/ci.yml`, `.github/workflows/cd.yml`,
 `scripts/cd_qa_decide.sh`, `scripts/ci_changed_paths.sh`, `mix.exs`, `config/*.exs`. The scope test

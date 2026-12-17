@@ -1,0 +1,3 @@
+GET /modules/hr/employees HrAccess
+GET /modules/hr/employees/:id HrAccess
+POST /modules/hr/employees HrAccess
