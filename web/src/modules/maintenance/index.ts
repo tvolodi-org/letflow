@@ -14,11 +14,13 @@
 import type { ModuleDefinition } from '@/modules/types'
 import { maintenanceRouteObjects } from './maintenanceRoutes'
 import { MAINTENANCE_READ, TASKS_READ } from './maintenancePermissions'
+import { maintenanceNavLabels } from './maintenanceNavLabels'
 
 export const maintenanceModuleDefinition: ModuleDefinition = {
   id: 'maintenance',
   depends_on: ['assets'],
   routeObjects: maintenanceRouteObjects,
+  navLabels: maintenanceNavLabels,
   navItems: [
     { to: '/admin/maintenance/requests', label: 'Maintenance requests', permission: MAINTENANCE_READ },
     { to: '/admin/maintenance/orders', label: 'Maintenance orders', permission: MAINTENANCE_READ },

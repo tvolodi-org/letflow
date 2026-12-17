@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -53,7 +53,7 @@ function refusalId(err: unknown): string {
 function HrHiringsInner({ hiringId }: { hiringId?: string }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const navigate = useNavigate()
   /** The hiring that is open in the detail pane: the one the route names, the one the reader clicks. */
   const [picked, setPicked] = useState<string | null>(hiringId ?? null)
@@ -72,7 +72,7 @@ function HrHiringsInner({ hiringId }: { hiringId?: string }) {
   }, [hiringId])
 
   const list = useQuery({
-    queryKey: keys.hr.hirings(),
+    queryKey: keys.hirings(),
     queryFn: () => hrApi.hirings(),
     placeholderData: keepPreviousData,
     retry: false,

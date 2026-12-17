@@ -17,7 +17,7 @@ import { clearAllToasts } from '@/hooks/useToast'
 import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { hrRouteObjects } from '../hrRoutes'
 import type { HrCard } from '../hrEmployees.api'
-import { queryKeys } from '@/api/queryKeys'
+import { hrQueryKeys } from '../hrQueryKeys'
 import { formatDate } from '@/i18n/format'
 
 expect.extend(jestDomMatchers)
@@ -1008,7 +1008,7 @@ describe('B9 the tax-deduction statement of the card', () => {
       card: { ...CARD, tax_deduction_1: true, tax_deduction_3: true, tax_deduction_statement_date: '2026-12-01' } as typeof CARD,
     })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    qc.setQueryData(queryKeys.hr.employee('tid-hr', 'card-1'), CARD)
+    qc.setQueryData(hrQueryKeys.employee('tid-hr', 'card-1'), CARD)
     renderPage('/admin/hr/employees/card-1', qc)
     fireEvent.click(await screen.findByTestId('hr-hiring-deduction-5'))
     expect(screen.getByTestId('hr-hiring-deduction-1')).toBeChecked()
@@ -1033,7 +1033,7 @@ describe('B9 the tax-deduction statement of the card', () => {
     renderPage('/admin/hr/employees/card-1', qc)
     expect(await screen.findByTestId('hr-hiring-deduction-2')).not.toBeChecked()
     stored = { ...CARD, tax_deduction_2: true } as typeof CARD
-    await qc.invalidateQueries({ queryKey: queryKeys.hr.employee('tid-hr', 'card-1') })
+    await qc.invalidateQueries({ queryKey: hrQueryKeys.employee('tid-hr', 'card-1') })
     await waitFor(() => expect(screen.getByTestId('hr-hiring-deduction-2')).toBeChecked())
     // Nothing was typed, so Escape closes the pane.
     fireEvent.keyDown(screen.getByTestId('hr-hiring-deduction-2'), { key: 'Escape' })

@@ -19,7 +19,7 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
-import { queryKeys } from '@/api/queryKeys'
+import { hrQueryKeys } from '../hrQueryKeys'
 
 const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
@@ -853,7 +853,7 @@ describe('B9 the tax-deduction ticks of the hiring (step 4)', () => {
       return answer(path)
     })
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    qc.setQueryData(queryKeys.hr.employee('tid-hr', 'c-1'), { record_id: 'c-1' })
+    qc.setQueryData(hrQueryKeys.employee('tid-hr', 'c-1'), { record_id: 'c-1' })
     renderPage('/admin/hr/hirings/h-5', ['HrAccess'], qc)
     await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(`${CANDIDATES}/c-1`))
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()

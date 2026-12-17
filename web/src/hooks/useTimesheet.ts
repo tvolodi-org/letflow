@@ -10,27 +10,30 @@
  *  Every write reads the month again: an open month is derived at every read, so the sheet the officer
  *  sees after a correction is the server's own answer, never a guess of the screen. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import {
   timesheetsApi,
   type TimesheetCorrection,
 } from '@/api/timesheets'
 
-/** The sheet of one month. */
-export function useTimesheetSheet(year: number, month: number) {
-  const keys = useTenantScopedQueryKeys()
+/** The two keys of a month that the hooks read and invalidate. */
+export interface TimesheetKeys {
+  timesheet: (year: number, month: number) => readonly unknown[]
+  timesheetHistory: (year: number, month: number) => readonly unknown[]
+}
+
+/** The sheet of one month. `keys` are the HR module's query keys (`useHrQueryKeys()`): the page passes them in. */
+export function useTimesheetSheet(keys: TimesheetKeys, year: number, month: number) {
   return useQuery({
-    queryKey: keys.hr.timesheet(year, month),
+    queryKey: keys.timesheet(year, month),
     queryFn: () => timesheetsApi.sheet(year, month),
     retry: false,
   })
 }
 
 /** The history of one month (the close, the reopen and the corrections). Read only when the tab is open. */
-export function useTimesheetHistory(year: number, month: number, enabled: boolean) {
-  const keys = useTenantScopedQueryKeys()
+export function useTimesheetHistory(keys: TimesheetKeys, year: number, month: number, enabled: boolean) {
   return useQuery({
-    queryKey: keys.hr.timesheetHistory(year, month),
+    queryKey: keys.timesheetHistory(year, month),
     queryFn: () => timesheetsApi.history(year, month),
     enabled,
     retry: false,
@@ -38,12 +41,11 @@ export function useTimesheetHistory(year: number, month: number, enabled: boolea
 }
 
 /** The writes of the screen: correct a cell, remove a correction, close the month, reopen it. */
-export function useTimesheetActions(year: number, month: number) {
-  const keys = useTenantScopedQueryKeys()
+export function useTimesheetActions(keys: TimesheetKeys, year: number, month: number) {
   const qc = useQueryClient()
   const again = () => {
-    void qc.invalidateQueries({ queryKey: keys.hr.timesheet(year, month) })
-    void qc.invalidateQueries({ queryKey: keys.hr.timesheetHistory(year, month) })
+    void qc.invalidateQueries({ queryKey: keys.timesheet(year, month) })
+    void qc.invalidateQueries({ queryKey: keys.timesheetHistory(year, month) })
   }
 
   const correct = useMutation({

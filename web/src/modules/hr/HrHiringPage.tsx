@@ -26,7 +26,7 @@ import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { useToast } from '@/hooks/useToast'
 import { fetchAllRecords } from '@/lib/entities/fetchAllRecords'
@@ -84,10 +84,10 @@ function DeductionsStep({
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const cardId = hiring.employee_id ?? ''
   const card = useQuery({
-    queryKey: keys.hr.employee(cardId),
+    queryKey: keys.employee(cardId),
     queryFn: () => hrEmployeesApi.read(cardId),
     enabled: cardId !== '',
     retry: false,
@@ -150,7 +150,7 @@ function ApplicationForm({
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const toast = useToast()
 
   const [surname, setSurname] = useState('')
@@ -165,7 +165,7 @@ function ApplicationForm({
 
   /** The org units and the positions of the company: the card of the candidate belongs to a unit. */
   const refs = useQuery({
-    queryKey: keys.hr.orgRefs(),
+    queryKey: keys.orgRefs(),
     queryFn: async () => {
       const [units, positions] = await Promise.all([
         fetchAllRecords('org_unit', [ACTIVE]),
@@ -211,7 +211,7 @@ function ApplicationForm({
       // says that another card of the company carries the same names.
       setSameName(result.warnings.includes('same_full_name'))
       toast.success(t('hr.hiring.application.created'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       onCreated()
     },
   })
@@ -372,9 +372,9 @@ function ContractForm({
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const toast = useToast()
-  const org = useHrOrgOptions()
+  const org = useHrOrgOptions(useHrQueryKeys())
 
   const [kind, setKind] = useState('')
   const [contractDate, setContractDate] = useState('')
@@ -399,8 +399,8 @@ function ContractForm({
   /** A failed read of the units or of the positions leaves a picker nobody can answer: the form says so. */
   const orgUnavailable = org.unitsUnavailable || org.positionsUnavailable
   const retryOrg = (): void => {
-    void queryClient.invalidateQueries({ queryKey: keys.hr.orgUnits() })
-    void queryClient.invalidateQueries({ queryKey: keys.hr.orgPositions() })
+    void queryClient.invalidateQueries({ queryKey: keys.orgUnits() })
+    void queryClient.invalidateQueries({ queryKey: keys.orgPositions() })
   }
 
   /** The start of the probation is the start of the contract, unless the officer writes another date. */
@@ -494,7 +494,7 @@ function ContractForm({
       }),
     onSuccess: () => {
       toast.success(t('hr.hiring.contract.saved'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       onSaved()
     },
     onError: (err: unknown) => setErrors({ form: t(refusalId(err)) }),
@@ -701,7 +701,7 @@ export default function HrHiringPage({
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const toast = useToast()
   const [reason, setReason] = useState('')
   const [showReason, setShowReason] = useState(false)
@@ -726,7 +726,7 @@ export default function HrHiringPage({
   }, [dirty, onDirtyChange])
 
   const hiring = useQuery({
-    queryKey: keys.hr.hiring(hiringId),
+    queryKey: keys.hiring(hiringId),
     queryFn: () => hrApi.hiring(hiringId),
     retry: false,
   })
@@ -738,7 +738,7 @@ export default function HrHiringPage({
     mutationFn: () => hrApi.completeHiringStep(hiringId, openStep as string, {}),
     onSuccess: () => {
       toast.success(t('hr.hiring.completed'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       void hiring.refetch()
     },
   })
@@ -750,7 +750,7 @@ export default function HrHiringPage({
       setShowReason(false)
       setReason('')
       setReasonError(null)
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       void hiring.refetch()
     },
     onError: (err: unknown) => setReasonError(t(refusalId(err))),
@@ -767,7 +767,7 @@ export default function HrHiringPage({
       setShowCancel(false)
       setCancelReason('')
       setCancelError(null)
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       void hiring.refetch()
     },
     onError: (err: unknown) => setCancelError(t(refusalId(err))),

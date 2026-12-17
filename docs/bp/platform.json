@@ -4920,13 +4920,13 @@
           "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:85",
           "lib/letflow/country_pack/working_calendar.ex:107",
-          "web/src/modules/hr/TimesheetPage.tsx:170",
-          "web/src/modules/hr/TimesheetPage.tsx:378",
-          "web/src/modules/hr/TimesheetPage.tsx:421",
+          "web/src/modules/hr/TimesheetPage.tsx:172",
+          "web/src/modules/hr/TimesheetPage.tsx:380",
+          "web/src/modules/hr/TimesheetPage.tsx:423",
           "web/src/modules/hr/hrRoutes.tsx:162",
           "web/src/modules/hr/hrRoutes.tsx:165",
           "web/src/api/timesheets.ts:81",
-          "web/src/hooks/useTimesheet.ts:20",
+          "web/src/hooks/useTimesheet.ts:25",
           "lib/letflow/modules/hr/timesheets.ex:67"
         ],
         "result": "the grid with codes, norm, totals and warnings"
@@ -4946,8 +4946,8 @@
         ],
         "code_refs": [
           "lib/letflow/api/authorization.ex:163",
-          "web/src/modules/hr/TimesheetPage.tsx:462",
-          "web/src/hooks/useTimesheet.ts:41"
+          "web/src/modules/hr/TimesheetPage.tsx:464",
+          "web/src/hooks/useTimesheet.ts:44"
         ],
         "result": "a correction row and its change-log line"
       },

@@ -89,7 +89,6 @@ describe('useTenantScopedQueryKeys — REQ-384 §7.2 core mechanism', () => {
       result.current.entities.definition('tag'),
       result.current.modules.list(),
       result.current.help.resolved('screen', null),
-      result.current.exam.list(),
       result.current.platformMigrations.status('roll-1'),
       result.current.moduleRollouts.list(),
       result.current.moduleRollouts.status('roll-1'),

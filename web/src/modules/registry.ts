@@ -6,7 +6,7 @@
  *  module code itself never imports the guard (0039 D3).
  */
 import { createElement } from 'react'
-import type { InstalledModule, ModuleDefinition, ModuleImportType, ModuleNavItem, ModuleReportGroup } from './types'
+import type { InstalledModule, ModuleDefinition, ModuleImportType, ModuleNavItem, ModulePrintForms, ModuleReportGroup, ModuleWords } from './types'
 import { examModuleDefinition } from './exam/index'
 import { orgModuleDefinition } from './org/index'
 import { locationsModuleDefinition } from './locations/index'
@@ -62,6 +62,30 @@ export const REGISTERED_MODULE_ROUTE_OBJECTS: RouteObject[] =
     }),
     children: mod.routeObjects,
   }))
+
+/** One catalogue per UI language from the words the modules declare under `field` (menu words, permission words).
+ *  Core screens read module words through this and never name a module. */
+export function mergeModuleWords(
+  definitions: readonly ModuleDefinition[],
+  field: 'navLabels' | 'permissionLabels' | 'permissionNotes',
+): ModuleWords {
+  const merged: ModuleWords = { en: {}, ru: {}, kk: {} }
+  for (const definition of definitions) {
+    const words = definition[field]
+    if (!words) continue
+    for (const locale of ['en', 'ru', 'kk'] as const) Object.assign(merged[locale], words[locale])
+  }
+  return merged
+}
+
+/** The modules that ship official print forms, in the order of their groups on the Official forms screen. */
+export function getModulesWithPrintForms(
+  definitions: readonly ModuleDefinition[] = REGISTERED_MODULES,
+): (ModuleDefinition & { printForms: ModulePrintForms })[] {
+  return definitions
+    .filter((d): d is ModuleDefinition & { printForms: ModulePrintForms } => d.printForms != null)
+    .sort((a, b) => a.printForms.order - b.printForms.order)
+}
 
 export function getInstalledModuleDefinitions(
   installedModules: InstalledModule[],

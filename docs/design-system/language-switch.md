@@ -30,7 +30,9 @@ There is no `uz`.
 2. Add the code to every module's and shared `*_UI_LOCALES` list and give each catalog the same id set
    (`entitiesMessages`, `loginMessages`, `importMessages`, `uiMessages`, `formMessages`, `themeToggleMessages`,
    `orgMessages`, `codesMessages`, `locationsMessages`, `catalogItemsMessages`, `examMessages`).
-3. Add a `navMessages` block (`web/src/components/layout/navMessages.ts`): groups and one word per route.
+3. Add a `navMessages` block (`web/src/components/layout/navMessages.ts`): groups and one word per core route. The words of
+   a module's menu items, permissions and official print forms are in the module's folder (`web/src/modules/<id>/`,
+   the fields `navLabels`, `permissionLabels`, `permissionNotes` and `printForms` of its `ModuleDefinition`): add the language there.
 4. Add it to `HARNESS_LANGS`; run the tests; list the new machine-draft words below for a native check.
 
 ## Left menu: machine draft for a native check

@@ -54,6 +54,7 @@ import { editTenantPageScreens } from './fixtures/editTenantPage'
 import { tenantsFirstAdminScreens } from './fixtures/tenantsFirstAdmin'
 import { layoutBaseScreens } from './fixtures/layoutBase'
 import { officialFormsScreens } from './fixtures/officialForms'
+import { hrScreens } from './fixtures/hr'
 import { stockSheetZ7Screens } from './fixtures/stockSheetZ7'
 import { printMenuT2020Screens } from './fixtures/printMenuT2020'
 import { docsShellT2020Screens } from './fixtures/docsShellT2020'
@@ -549,5 +550,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrTimesheetScreens,
     ...hrLeaveScreens,
     ...conclusionScreens,
+    ...hrScreens,
   ].map(s => [s.name, s]),
 )

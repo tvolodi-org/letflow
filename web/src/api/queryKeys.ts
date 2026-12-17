@@ -256,50 +256,6 @@ export const queryKeys = {
     shares: (tenantId: string, moduleId: string) => [...queryKeys.modules.all(tenantId), 'shares', moduleId] as const,
   },
 
-  /** HR slice H2 (row W1): the order register of the HR module. Tenant-scoped like every other group:
-   *  the tenant id leads the key and is only a cache part, never a request field. The Chief HR Officer
-   *  list of H1 is gone (T-4555): the HR access is a role permission now, and its key lives with the
-   *  other admin keys (admin.roleGrants). */
-  hr: {
-    all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
-    /** HR slice H1 (row W2): the employee cards of the tenant and the org options of the create form. */
-    employees: (tenantId: string, filter: string) => [...queryKeys.hr.all(tenantId), 'employees', filter] as const,
-    /** The prefix of every list of the employee cards: a change of a card invalidates the list whatever its
-     *  filter is (the key of a list carries the filter). */
-    employeesAll: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'employees'] as const,
-    employee: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'one', id] as const,
-    employeeHistory: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'history', id] as const,
-    /** HR slice H7 (row H7-3): the documents of one employee (the orders that name the employee or carry
-     *  it in a line) and the kinds the company offers under "New document". */
-    employeeDocuments: (tenantId: string, id: string) =>
-      [...queryKeys.hr.all(tenantId), 'employees', 'documents', id] as const,
-    /** HR slice H5 (row H5-6): the leave balance register of one card. */
-    leaveBalance: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'leave-balance', id] as const,
-    orgUnits: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-units'] as const,
-    orgPositions: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-positions'] as const,
-    /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
-    signers: (tenantId: string, legalEntityId: string) =>
-      [...queryKeys.hr.all(tenantId), 'signers', legalEntityId] as const,
-    /** HR slice H2 (row W1): the order register and one order of it. */
-    orders: (tenantId: string, filters?: Record<string, string>) =>
-      [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,
-    order: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'orders', id] as const,
-    /** HR slice H6 (row H6-4): the month sheet and its history. */
-    timesheet: (tenantId: string, year: number, month: number) =>
-      [...queryKeys.hr.all(tenantId), 'timesheet', year, month] as const,
-    timesheetHistory: (tenantId: string, year: number, month: number) =>
-      [...queryKeys.hr.all(tenantId), 'timesheet', year, month, 'history'] as const,
-    /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
-    hirings: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'hirings'] as const,
-    hiring: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'hirings', id] as const,
-    /** The org units and positions the application form of the hiring offers (row B8). */
-    orgRefs: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-refs'] as const,
-    /** HR slice H3 (row B10): the two registers of the hiring (the contracts and the assignments);
-     *  the period filter is part of the key. */
-    registers: (tenantId: string, tab: string, from: string, to: string) =>
-      [...queryKeys.hr.all(tenantId), 'registers', tab, from, to] as const,
-  },
-
   /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */
   timeCodes: {
     all: (tenantId: string) => ['tenant', tenantId, 'time-codes'] as const,
@@ -312,20 +268,6 @@ export const queryKeys = {
      *  `useHelpContent` resolves. */
     resolved: (tenantId: string, screenId: string, processDefinitionId: string | null) =>
       [...queryKeys.help.all(tenantId), 'resolved', screenId, processDefinitionId] as const,
-  },
-
-  exam: {
-    all: (tenantId: string) => ['tenant', tenantId, 'exam'] as const,
-    session: (tenantId: string, sessionId: string) => [...queryKeys.exam.all(tenantId), 'session', sessionId] as const,
-    /** ExamListPage's own list key (REQ-338) — deliberately not
-     *  `queryKeys.entities.records(...)`: that group is REQ-336's own
-     *  addition and REQ-338 does not depend on REQ-336 (see
-     *  web/src/api/exam.ts's own moduledoc). */
-    list: (tenantId: string, filters?: { page_size?: number }) =>
-      [...queryKeys.exam.all(tenantId), 'list', filters ?? {}] as const,
-    /** ExamMyResultsPage's key (GH 3321): the caller's own finished sessions, per page. */
-    mine: (tenantId: string, filters?: { cursor?: string | null; page_size?: number }) =>
-      [...queryKeys.exam.all(tenantId), 'mine', filters ?? {}] as const,
   },
 
   /** REQ-375 §3.1 — platform migration rollout console. */

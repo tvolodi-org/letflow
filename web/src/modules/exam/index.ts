@@ -25,11 +25,13 @@ import type { ModuleDefinition } from '@/modules/types'
 import { P } from '@/auth/access/types'
 import { examRouteObjects } from './examRoutes'
 import { EXAM_AUTHORING_WRITE } from './bilimbagaWrites'
+import { examNavLabels } from './examNavLabels'
 
 export const examModuleDefinition: ModuleDefinition = {
   id: 'exam',
   depends_on: [],
   routeObjects: examRouteObjects,
+  navLabels: examNavLabels,
   navItems: [
     { to: '/exam', label: 'Exams', permission: 'ExamSessionStart' },
     { to: '/admin/questions', label: 'Question Bank', permission: P.EntitiesRecordsWrite },

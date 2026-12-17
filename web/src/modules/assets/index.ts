@@ -12,6 +12,9 @@ import type { ModuleDefinition } from '@/modules/types'
 import { assetsRouteObjects } from './assetsRoutes'
 import { ASSETS_CARD_WRITE, ASSETS_POST, ASSETS_READ, MODULES_MANAGE } from './assetsPermissions'
 import { assetsMessages } from './assetsMessages'
+import { assetsNavLabels } from './assetsNavLabels'
+import { assetsPermissionLabels } from './assetsPermissionWords'
+import { assetsPrintForms } from './assetsPrintForms'
 
 function importLabels(entityType: string) {
   const id = `import.type.${entityType}`
@@ -30,6 +33,9 @@ export const assetsModuleDefinition: ModuleDefinition = {
     { entityType: 'assets_card', labels: importLabels('assets_card'), permission: ASSETS_CARD_WRITE },
     { entityType: 'assets_opening_line', labels: importLabels('assets_opening_line'), permission: ASSETS_POST },
   ],
+  permissionLabels: assetsPermissionLabels,
+  printForms: assetsPrintForms,
+  navLabels: assetsNavLabels,
   navItems: [
     { to: '/admin/assets/cards', label: 'Asset cards', permission: ASSETS_CARD_WRITE },
     { to: '/admin/assets/documents', label: 'Asset documents', permission: ASSETS_READ },

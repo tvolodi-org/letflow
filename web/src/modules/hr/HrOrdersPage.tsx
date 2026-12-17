@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -63,7 +63,7 @@ const LIST_CAP = 500
 function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boolean }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const navigate = useNavigate()
   /** The address of a new draft carries the kind and the employee of the card that opened it (HR slice H7,
    *  build row H7-3): "New document" of the employee card opens the draft form with that employee already
@@ -93,7 +93,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   }, [newOrder])
 
   const list = useQuery({
-    queryKey: keys.hr.orders({ series, state, year }),
+    queryKey: keys.orders({ series, state, year }),
     queryFn: () => hrApi.orders({ series, state: state || undefined, year: year || undefined }),
     // The rows of the last series stay on the screen while the next one is read: the filters of the
     // register do not disappear under the reader when the tab changes.

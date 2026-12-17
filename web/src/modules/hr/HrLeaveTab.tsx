@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -45,7 +45,7 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
 
   const [applicationDate, setApplicationDate] = useState(today)
   const [values, setValues] = useState<LeaveValues>(EMPTY_LEAVE)
@@ -113,7 +113,7 @@ function LeaveApplicationForm({ cardId, onClose }: { cardId: string; onClose: ()
           // An application that is not needed holds no dates: the order gets the typed ones.
           body: { application_id: application.record_id, ...(notNeeded ? leaveAttrs(values) : {}) },
         })
-        void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+        void queryClient.invalidateQueries({ queryKey: keys.all() })
         navigate(`/admin/hr/orders/${encodeURIComponent(order.record_id)}`)
       }
     },
@@ -250,14 +250,14 @@ function CorrectionForm({ cardId, onDone }: { cardId: string; onDone: () => void
   const t = (id: string) => intl.formatMessage({ id })
   const toast = useToast()
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const [days, setDays] = useState('')
   const [reason, setReason] = useState('')
   const save = useMutation({
     mutationFn: () => hrLeaveApi.correct(cardId, { days: days.trim().replace(',', '.'), reason }),
     onSuccess: () => {
       toast.success(t('hr.leave.correction.saved'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.leaveBalance(cardId) })
+      void queryClient.invalidateQueries({ queryKey: keys.leaveBalance(cardId) })
       onDone()
     },
   })
@@ -295,10 +295,10 @@ export function HrLeaveTab({
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const [form, setForm] = useState<'application' | 'correction' | null>(null)
   const balance = useQuery({
-    queryKey: keys.hr.leaveBalance(cardId),
+    queryKey: keys.leaveBalance(cardId),
     queryFn: () => hrLeaveApi.balance(cardId),
     retry: false,
   })

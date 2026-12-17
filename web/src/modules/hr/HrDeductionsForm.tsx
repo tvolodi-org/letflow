@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { useToast } from '@/hooks/useToast'
 import { hrApi } from './hr.api'
 
@@ -90,7 +90,7 @@ export default function HrDeductionsForm({
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const toast = useToast()
 
   /** The statement the form was filled with. A newer card (a refetch) re-fills a form the officer has not
@@ -134,7 +134,7 @@ export default function HrDeductionsForm({
       // The toast of the card says only that the ticks are saved; the toast of the hiring also says that
       // the step is done (the panel completes the step after the write).
       toast.success(t(hiringId ? 'hr.hiring.deductions.saved' : 'hr.hiring.deductions.savedCard'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       onSaved?.()
     },
     onError: (err: unknown) => setFormError(t(refusalId(err))),

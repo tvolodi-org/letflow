@@ -17,7 +17,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -133,7 +133,7 @@ function ProbationBlock({ card }: { card: HrCard }) {
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const locale = useUiLocale()
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const toast = useToast()
   const [error, setError] = useState<string | null>(null)
 
@@ -141,9 +141,9 @@ function ProbationBlock({ card }: { card: HrCard }) {
     mutationFn: () => hrApi.markProbationPassed(card.record_id),
     onSuccess: () => {
       toast.success(t('hr.employees.card.probation.marked'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employee(card.record_id) })
+      void queryClient.invalidateQueries({ queryKey: keys.employee(card.record_id) })
       // The change log of the card names the mark (the officer, the day, the field).
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employeeHistory(card.record_id) })
+      void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(card.record_id) })
     },
     onError: (err: unknown) => setError(t(probationRefusalId(err))),
   })
@@ -212,8 +212,8 @@ function HrEmployeeCardInner({
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
   const locale = useUiLocale()
-  const org = useHrOrgOptions()
-  const keys = useTenantScopedQueryKeys()
+  const org = useHrOrgOptions(useHrQueryKeys())
+  const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
@@ -230,7 +230,7 @@ function HrEmployeeCardInner({
   const pdf = usePdfDownload(parseFilename)
 
   const card = useQuery({
-    queryKey: keys.hr.employee(id),
+    queryKey: keys.employee(id),
     queryFn: () => hrEmployeesApi.read(id),
     enabled: id !== '',
     retry: false,
@@ -238,7 +238,7 @@ function HrEmployeeCardInner({
   })
   const fresh = useFreshCardRead(card)
   const history = useQuery({
-    queryKey: keys.hr.employeeHistory(id),
+    queryKey: keys.employeeHistory(id),
     queryFn: () => hrEmployeesApi.history(id),
     enabled: tab === 'history' && id !== '',
     retry: false,
@@ -247,7 +247,7 @@ function HrEmployeeCardInner({
    *  carry it in a line, and the kinds the company offers under "New document". The list is read when the
    *  tab is open, so the card itself does not wait for it. */
   const documents = useQuery({
-    queryKey: keys.hr.employeeDocuments(id),
+    queryKey: keys.employeeDocuments(id),
     queryFn: () => hrEmployeesApi.documents(id),
     enabled: tab === 'documents' && id !== '',
     retry: false,
@@ -263,11 +263,11 @@ function HrEmployeeCardInner({
         toast.warning(t('hr.employees.warning.sameFullName'))
       }
       setEditing(false)
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employee(id) })
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employeeHistory(id) })
+      void queryClient.invalidateQueries({ queryKey: keys.employee(id) })
+      void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(id) })
       // The list of the cards shows the change at once: the list carries the filter in its key, so every
       // filter of it is invalidated.
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employeesAll() })
+      void queryClient.invalidateQueries({ queryKey: keys.employeesAll() })
     },
   })
 

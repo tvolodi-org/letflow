@@ -65,7 +65,8 @@ codebase without a human reading the diff:
 - no mock HTTP adapters (`msw`, `axios-mock-adapter`) anywhere;
 - no raw `fetch()` or `axios()` outside `web/src/api/client.ts`;
 - no `window.confirm` / `alert` / `prompt`;
-- no inline query keys or inline stale times — they belong in `api/queryKeys.ts`;
+- no inline query keys or inline stale times — they belong in `api/queryKeys.ts`, or for a module's own screens in
+  the module's folder (for example `modules/hr/hrQueryKeys.ts`);
 - no tenant slug hardcoded in source;
 - no `.only` / `.skip` left behind;
 - no query without a `QueryStateBoundary`.

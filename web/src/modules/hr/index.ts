@@ -21,11 +21,18 @@
 import type { ModuleDefinition } from '@/modules/types'
 import { HR_ACCESS } from './hrPermissions'
 import { hrRouteObjects } from './hrRoutes'
+import { hrNavLabels } from './hrNavLabels'
+import { hrPermissionLabels, hrPermissionNotes } from './hrPermissionWords'
+import { hrPrintForms } from './hrPrintForms'
 
 export const hrModuleDefinition: ModuleDefinition = {
   id: 'hr',
   depends_on: [],
   routeObjects: hrRouteObjects,
+  permissionLabels: hrPermissionLabels,
+  permissionNotes: hrPermissionNotes,
+  printForms: hrPrintForms,
+  navLabels: hrNavLabels,
   navItems: [
     { to: '/admin/hr/employees', label: 'Employees (HR)', permission: HR_ACCESS },
     { to: '/admin/hr/orders', label: 'Orders', permission: HR_ACCESS },

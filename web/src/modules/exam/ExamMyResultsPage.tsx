@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { examApi } from './exam.api'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useExamQueryKeys } from './examQueryKeys'
 import { PageLayout } from '@/components/ui/PageLayout'
 import { Button } from '@/components/ui/Button'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -36,13 +36,13 @@ function saveBlob(blob: Blob, filename: string) {
 
 function ExamMyResultsPageInner() {
   const intl = useIntl()
-  const tenantKeys = useTenantScopedQueryKeys()
+  const tenantKeys = useExamQueryKeys()
   const [cursor, setCursor] = useState<string | undefined>(undefined)
   const [downloading, setDownloading] = useState<string | null>(null)
   const [failedDownloads, setFailedDownloads] = useState<ReadonlySet<string>>(new Set())
 
   const query = useQuery({
-    queryKey: tenantKeys.exam.mine({ cursor: cursor ?? null, page_size: PAGE_SIZE }),
+    queryKey: tenantKeys.mine({ cursor: cursor ?? null, page_size: PAGE_SIZE }),
     queryFn: () => examApi.listMySessions({ cursor, page_size: PAGE_SIZE }),
   })
 
