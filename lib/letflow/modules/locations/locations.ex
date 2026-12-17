@@ -94,7 +94,31 @@ defmodule Letflow.Modules.Locations do
       "location_node" => :tenant_wide,
       "location_org_unit_link" => {:column, "org_unit_id"}
     },
-    import_functions: [%{entity_type: "location_node", function: :import_row}]
+    import_functions: [%{entity_type: "location_node", function: :import_row}],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "locations.locations",
+        order: 10,
+        label: %{"en" => "Locations", "ru" => "Места хранения", "kk" => "Орындар"}
+      },
+      %{
+        key: "locations.tree",
+        parent: "locations.locations",
+        order: 10,
+        route: "/admin/locations",
+        permission: :LocationsWrite,
+        label: %{"en" => "Locations", "ru" => "Места хранения", "kk" => "Орындар"}
+      },
+      %{
+        key: "locations.links",
+        parent: "locations.locations",
+        order: 20,
+        route: "/admin/locations/links",
+        permission: :LocationsWrite,
+        label: %{"en" => "Location links", "ru" => "Связи мест", "kk" => "Орын байланыстары"}
+      }
+    ]
   )
 
   @impl true

@@ -149,6 +149,54 @@ defmodule Letflow.Modules.Org do
       %{entity_type: "org_unit", function: :import_row},
       %{entity_type: "org_position", function: :import_row},
       %{entity_type: "org_employee", function: :import_row}
+    ],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "org.organization",
+        order: 10,
+        label: %{"en" => "Organization", "ru" => "Организация", "kk" => "Ұйым"}
+      },
+      %{
+        key: "org.legal_entities",
+        parent: "org.organization",
+        order: 10,
+        route: "/admin/org/legal-entities",
+        permission: :OrgStructureWrite,
+        label: %{"en" => "Legal companies", "ru" => "Юридические лица", "kk" => "Заңды тұлғалар"}
+      },
+      %{
+        key: "org.sites",
+        parent: "org.organization",
+        order: 20,
+        route: "/admin/org/sites",
+        permission: :OrgStructureWrite,
+        label: %{"en" => "Sites", "ru" => "Площадки", "kk" => "Алаңдар"}
+      },
+      %{
+        key: "org.units",
+        parent: "org.organization",
+        order: 30,
+        route: "/admin/org/units",
+        permission: :OrgStructureWrite,
+        label: %{"en" => "Org units", "ru" => "Подразделения", "kk" => "Бөлімшелер"}
+      },
+      %{
+        key: "org.positions",
+        parent: "org.organization",
+        order: 40,
+        route: "/admin/org/positions",
+        permission: :OrgEmployeesWrite,
+        label: %{"en" => "Positions", "ru" => "Должности", "kk" => "Лауазымдар"}
+      },
+      %{
+        key: "org.employees",
+        parent: "org.organization",
+        order: 50,
+        route: "/admin/org/employees",
+        permission: :OrgEmployeesWrite,
+        label: %{"en" => "Employees", "ru" => "Сотрудники", "kk" => "Қызметкерлер"}
+      }
     ]
   )
 
