@@ -5702,7 +5702,7 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:2183",
           "lib/letflow/api/authorization.ex:2196",
-          "lib/letflow/modules/catalog.ex:741"
+          "lib/letflow/modules/catalog.ex:752"
         ],
         "result": "a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change"
       }
