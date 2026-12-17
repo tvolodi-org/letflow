@@ -111,7 +111,7 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
     end
 
     test "an installed module without menu records is not named", %{a: a} do
-      install!(a, "org")
+      install!(a, "mes_core")
 
       assert body!(menu(Fixture.auth_context(a, ["TENANT_ADMIN"]))) ==
                %{"modules" => [], "groups" => [], "items" => []}

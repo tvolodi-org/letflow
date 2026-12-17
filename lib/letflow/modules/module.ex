@@ -70,8 +70,9 @@ defmodule Letflow.Modules.Module do
   One `:menu` entry (T-4630, `docs/bp/platform-side-menu.md` section 2.2): a default item of the
   side menu that the module brings. `key` is `<module id>.<name>` and never reused, `order` its
   place among the module's items (in steps of 10), `label` the words under `"en"`, `"ru"` and
-  `"kk"`, `route` the address of the screen, `permission` an atom of the same manifest's
-  `:permissions` that a person needs to see the item. Presentation only.
+  `"kk"`, `route` the address of the screen, `permission` the atom a person needs to see the item:
+  one of the same manifest's `:permissions`, a core permission, or a permission of a module tied
+  to it by `depends_on` (T-4634). Presentation only.
 
   The same list holds the groups (T-4631, slice 2): a group has `key`, `order` and `label` and no
   `route` and no `permission`. An item or a group may name the `key` of a group of the same

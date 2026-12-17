@@ -917,7 +917,8 @@ defmodule Letflow.Modules.Catalog do
   `<manifest id>.<name>`), `{:invalid_menu_order, key}` (not a positive integer),
   `{:invalid_menu_route, key}` (not a string starting with `/`), `{:invalid_menu_label, key}` (not
   exactly `en`, `ru` and `kk`, each a non-blank string), `{:undeclared_menu_permission, permission}`
-  (not in `permissions_of/1` of the manifest), `{:duplicate_menu_key, key}` and
+  (not in `permissions_of/1` of the manifest, not a core permission and not a permission of a
+  module tied to it by `depends_on` in either direction), `{:duplicate_menu_key, key}` and
   `{:duplicate_menu_route, route}`. Slice 2 (T-4631) adds groups: an element without `route` and
   `permission` is a group and has exactly `key`, `order`, `label`; an item and a group may add
   `parent`. After the checks above: `{:unknown_menu_parent, key}` (the record's `parent` is not
@@ -953,25 +954,47 @@ defmodule Letflow.Modules.Catalog do
          :ok <- validate_min_data_version(manifest),
          :ok <- LedgerRegistration.validate(manifest, known_manifests, entry_module),
          :ok <- validate_reference_targets(manifest) do
-      validate_menu(manifest)
+      validate_menu(manifest, known_manifests)
     end
   end
 
-  defp validate_menu(manifest) do
+  defp validate_menu(manifest, known_manifests) do
     case Map.fetch(manifest, :menu) do
-      :error -> :ok
-      {:ok, records} when is_list(records) -> check_menu_records(manifest, records)
-      {:ok, value} -> {:error, {:invalid_menu, value}}
+      :error ->
+        :ok
+
+      {:ok, records} when is_list(records) ->
+        check_menu_records(manifest, known_manifests, records)
+
+      {:ok, value} ->
+        {:error, {:invalid_menu, value}}
     end
   end
 
-  defp check_menu_records(manifest, records) do
-    with nil <- Enum.find_value(records, &menu_record_error(manifest, records, &1)),
+  defp check_menu_records(manifest, known_manifests, records) do
+    allowed = menu_permissions(manifest, known_manifests)
+
+    with nil <- Enum.find_value(records, &menu_record_error(manifest, allowed, records, &1)),
          nil <- duplicate_menu_error(records, :key, :duplicate_menu_key),
          items = Enum.filter(records, &Map.has_key?(&1, :route)),
          nil <- duplicate_menu_error(items, :route, :duplicate_menu_route) do
       check_menu_tree(records)
     end
+  end
+
+  # The permissions a menu record of `manifest` may name: its own, a core one, and those of a
+  # module it is tied to by `depends_on` in either direction (T-4634: the Items page of
+  # catalog_items is read with stock's `StockRead`, and stock depends on catalog_items).
+  defp menu_permissions(manifest, known_manifests) do
+    tied =
+      for other <- known_manifests,
+          other.id in Map.get(manifest, :depends_on, []) or
+            manifest.id in Map.get(other, :depends_on, []),
+          permission <- permissions_of(other),
+          do: permission
+
+    permissions_of(Map.put_new(manifest, :permissions, [])) ++
+      Authorization.core_permissions() ++ tied
   end
 
   @menu_max_levels 3
@@ -1005,6 +1028,7 @@ defmodule Letflow.Modules.Catalog do
 
   defp menu_record_error(
          manifest,
+         allowed,
          _records,
          %{key: key, order: order, label: label, route: route, permission: permission} = record
        )
@@ -1019,7 +1043,7 @@ defmodule Letflow.Modules.Catalog do
       not menu_label?(label) ->
         {:error, {:invalid_menu_label, key}}
 
-      permission not in permissions_of(Map.put_new(manifest, :permissions, [])) ->
+      permission not in allowed ->
         {:error, {:undeclared_menu_permission, permission}}
 
       true ->
@@ -1027,7 +1051,12 @@ defmodule Letflow.Modules.Catalog do
     end
   end
 
-  defp menu_record_error(manifest, _records, %{key: key, order: order, label: label} = group)
+  defp menu_record_error(
+         manifest,
+         _allowed,
+         _records,
+         %{key: key, order: order, label: label} = group
+       )
        when map_size(group) == 3 or (map_size(group) == 4 and is_map_key(group, :parent)) do
     cond do
       error = menu_common_error(manifest, key, order) -> error
@@ -1036,7 +1065,8 @@ defmodule Letflow.Modules.Catalog do
     end
   end
 
-  defp menu_record_error(_manifest, records, _other), do: {:error, {:invalid_menu, records}}
+  defp menu_record_error(_manifest, _allowed, records, _other),
+    do: {:error, {:invalid_menu, records}}
 
   defp menu_common_error(manifest, key, order) do
     cond do
