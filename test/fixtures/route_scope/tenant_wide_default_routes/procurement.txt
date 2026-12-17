@@ -1,0 +1,16 @@
+GET /modules/procurement/purchase-requests ProcurementRequestRead
+GET /modules/procurement/purchase-requests/:id ProcurementRequestRead
+GET /modules/procurement/purchase-requests/:id/attachments ProcurementRequestRead
+GET /modules/procurement/purchase-requests/:id/attachments/:attachment_id/content ProcurementRequestRead
+GET /modules/procurement/purchase-requests/:id/lines/:line_no ProcurementRequestRead
+POST /modules/procurement/purchase-requests ProcurementRequestWrite
+POST /modules/procurement/purchase-requests/:id/attachments ProcurementRequestWrite
+POST /modules/procurement/purchase-requests/:id/attachments/:attachment_id/replace ProcurementRequestWrite
+POST /modules/procurement/purchase-requests/:id/decisions ProcurementRequestDecide
+POST /modules/procurement/purchase-requests/:id/edit ProcurementRequestWrite
+POST /modules/procurement/purchase-requests/:id/lines/:line_no/cancel ProcurementLineRecord
+POST /modules/procurement/purchase-requests/:id/lines/:line_no/officer ProcurementLineRecord
+POST /modules/procurement/purchase-requests/:id/lines/:line_no/reference ProcurementLineRecord
+POST /modules/procurement/purchase-requests/:id/lines/:line_no/supplier ProcurementLineRecord
+POST /modules/procurement/purchase-requests/:id/revise ProcurementRequestWrite
+POST /modules/procurement/purchase-requests/:id/submit ProcurementRequestWrite

@@ -27,7 +27,7 @@ defmodule Letflow.CiSelectTestsTest do
         {"module router", "lib/letflow/modules/stock/router.ex"},
         {"root router", "lib/letflow/router.ex"},
         {"route table", "lib/letflow/api/route_scope.ex"},
-        {"route fixture", "test/fixtures/route_scope/tenant_wide_default_routes.txt"},
+        {"route fixture", "test/fixtures/route_scope/tenant_wide_default_routes/core.txt"},
         {"plug", "lib/letflow/plugs/api_pipeline.ex"},
         {"authorization", "lib/letflow/api/authorization.ex"},
         {"permission", "lib/letflow/api/permission_matrix.ex"},

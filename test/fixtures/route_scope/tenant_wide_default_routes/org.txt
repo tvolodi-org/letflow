@@ -1,0 +1,17 @@
+PATCH /modules/org/employees/:id OrgEmployeesWrite
+PATCH /modules/org/legal-entities/:id OrgStructureWrite
+PATCH /modules/org/positions/:id OrgEmployeesWrite
+PATCH /modules/org/sites/:id OrgStructureWrite
+PATCH /modules/org/units/:id OrgStructureWrite
+POST /modules/org/employees OrgEmployeesWrite
+POST /modules/org/employees/:id/retire OrgEmployeesWrite
+POST /modules/org/employees/:id/transfer OrgEmployeesWrite
+POST /modules/org/legal-entities OrgStructureWrite
+POST /modules/org/legal-entities/:id/retire OrgStructureWrite
+POST /modules/org/positions OrgEmployeesWrite
+POST /modules/org/positions/:id/retire OrgEmployeesWrite
+POST /modules/org/sites OrgStructureWrite
+POST /modules/org/sites/:id/retire OrgStructureWrite
+POST /modules/org/units OrgStructureWrite
+POST /modules/org/units/:id/move OrgStructureWrite
+POST /modules/org/units/:id/retire OrgStructureWrite

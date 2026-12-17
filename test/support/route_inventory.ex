@@ -7,17 +7,31 @@ defmodule Letflow.Support.RouteInventory do
   `test/letflow/api/platform_scope_inventory_test.exs` (the `forward(...)` lines of
   `lib/letflow/plugs/api_pipeline.ex`, and the module routers of
   `Letflow.Modules.Catalog.entry_modules/0` mounted at `/modules/<manifest id>`).
+
+  The committed snapshot of the default-sourced routes is a directory with one file per owner:
+  `core.txt` for the core routers and `<manifest id>.txt` for the routes a module serves under
+  `/modules/<manifest id>`. A new route of a module edits that module's file only. There is no
+  total count: the walk compares the files with the real route table.
   """
 
   alias Letflow.Api.RouteScope
   alias Letflow.Modules.Catalog
 
   @pipeline_path "lib/letflow/plugs/api_pipeline.ex"
-  @snapshot_path "test/fixtures/route_scope/tenant_wide_default_routes.txt"
+  @snapshot_dir "test/fixtures/route_scope/tenant_wide_default_routes"
 
-  @doc "The committed default-route snapshot path."
-  @spec snapshot_path() :: Path.t()
-  def snapshot_path, do: @snapshot_path
+  @doc "The directory of the committed default-route snapshot files."
+  @spec snapshot_dir() :: Path.t()
+  def snapshot_dir, do: @snapshot_dir
+
+  @doc ~S(The owner of a snapshot line: `"core"`, or the manifest id of the module that serves it.)
+  @spec snapshot_owner(String.t()) :: String.t()
+  def snapshot_owner(line) do
+    case String.split(line, [" ", "/"]) do
+      [_method, "", "modules", id | _rest] when id != "" -> id
+      _core -> "core"
+    end
+  end
 
   @doc "Every route of every mounted router, with its FULL mounted path and its class."
   @spec routes() :: [RouteScope.route_row()]
@@ -55,10 +69,48 @@ defmodule Letflow.Support.RouteInventory do
     |> Enum.sort()
   end
 
-  @doc "The committed snapshot lines (blank lines ignored)."
+  @doc "The committed snapshot, owner (file name without `.txt`) to its lines, as committed."
+  @spec read_snapshot_files() :: %{String.t() => [String.t()]}
+  def read_snapshot_files do
+    for path <- Path.wildcard(Path.join(@snapshot_dir, "*.txt")), into: %{} do
+      {Path.basename(path, ".txt"), read_lines(path)}
+    end
+  end
+
+  @doc "The committed snapshot lines of all owners in one sorted list (blank lines ignored)."
   @spec read_snapshot() :: [String.t()]
   def read_snapshot do
-    @snapshot_path
+    read_snapshot_files()
+    |> Map.values()
+    |> Enum.concat()
+    |> Enum.sort()
+  end
+
+  @doc """
+  What is wrong with the per-owner snapshot files, given the default-sourced lines of the route
+  table: `[]` when every owner's file holds exactly its own lines, sorted. A line in another
+  owner's file is reported twice, as `:missing` from its file and `:unexpected` in the other.
+  """
+  @spec snapshot_file_errors(%{String.t() => [String.t()]}, [String.t()]) ::
+          [{:missing | :unexpected, String.t(), String.t()} | {:unsorted, String.t()}]
+  def snapshot_file_errors(files, default_lines) do
+    expected = Enum.group_by(default_lines, &snapshot_owner/1)
+    owners = Enum.uniq(Enum.sort(Map.keys(files) ++ Map.keys(expected)))
+
+    Enum.flat_map(owners, fn owner ->
+      committed = Map.get(files, owner, [])
+      wanted = Map.get(expected, owner, [])
+      file = owner <> ".txt"
+      sorted = Enum.sort(committed)
+
+      Enum.map(wanted -- committed, &{:missing, file, &1}) ++
+        Enum.map(committed -- wanted, &{:unexpected, file, &1}) ++
+        if(committed == sorted, do: [], else: [{:unsorted, file}])
+    end)
+  end
+
+  defp read_lines(path) do
+    path
     |> File.read!()
     |> String.split(["\r\n", "\n"], trim: true)
   end

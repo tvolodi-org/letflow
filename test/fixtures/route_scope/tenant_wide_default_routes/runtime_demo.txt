@@ -1,0 +1,1 @@
+GET /modules/runtime_demo/ping RuntimeDemoRead

@@ -6,8 +6,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
   the route walk over EVERY route of EVERY mounted core and module router.
 
     * the real route table audits to `[]` against the committed snapshot
-      `test/fixtures/route_scope/tenant_wide_default_routes.txt`, and the snapshot is exactly the
-      set of default-sourced routes (the committed snapshot is the "listed in the PR body"
+      `test/fixtures/route_scope/tenant_wide_default_routes/` (a core file and one file per
+      module), and each file is exactly the set of its owner's default-sourced routes (the committed snapshot is the "listed in the PR body"
       artefact of the design);
     * each rule is proven live on the REAL table by seeding one violation (an unlisted route, a
       stale line, a reclassified link route, a `:filter` route), so a walk that silently stopped
@@ -75,6 +75,50 @@ defmodule Letflow.Api.RouteScopeWalkTest do
         assert method in ~w(GET POST PUT PATCH DELETE), line
         assert key =~ ~r/\A[A-Z][A-Za-z0-9]*\z/, line
       end
+    end
+
+    test "each owner's file holds exactly its own default-sourced routes, sorted", %{
+      routes: routes
+    } do
+      files = RouteInventory.read_snapshot_files()
+      lines = RouteInventory.default_snapshot_lines(routes)
+
+      assert RouteInventory.snapshot_file_errors(files, lines) == []
+      assert Map.has_key?(files, "core")
+      assert Map.has_key?(files, "stock")
+    end
+
+    test "a route missing from its module's file fails, also when its line is in another file",
+         %{routes: routes} do
+      files = RouteInventory.read_snapshot_files()
+      lines = RouteInventory.default_snapshot_lines(routes)
+      line = Enum.find(lines, &(RouteInventory.snapshot_owner(&1) == "hr"))
+      refute is_nil(line)
+
+      without = Map.update!(files, "hr", &List.delete(&1, line))
+
+      assert RouteInventory.snapshot_file_errors(without, lines) == [
+               {:missing, "hr.txt", line}
+             ]
+
+      misplaced = Map.update!(without, "core", &Enum.sort([line | &1]))
+
+      assert Enum.sort(RouteInventory.snapshot_file_errors(misplaced, lines)) ==
+               Enum.sort([{:missing, "hr.txt", line}, {:unexpected, "core.txt", line}])
+
+      assert Enum.sort(RouteInventory.snapshot_file_errors(Map.delete(files, "hr"), lines)) ==
+               lines
+               |> Enum.filter(&(RouteInventory.snapshot_owner(&1) == "hr"))
+               |> Enum.map(&{:missing, "hr.txt", &1})
+               |> Enum.sort()
+    end
+
+    test "an unsorted file fails", %{routes: routes} do
+      files = RouteInventory.read_snapshot_files()
+      lines = RouteInventory.default_snapshot_lines(routes)
+      reversed = Map.update!(files, "stock", &Enum.reverse/1)
+
+      assert RouteInventory.snapshot_file_errors(reversed, lines) == [{:unsorted, "stock.txt"}]
     end
 
     test "every route is exactly one class; :filter and :self_service are exactly the committed REQ-518 2c-i-b routes",
