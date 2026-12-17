@@ -6,7 +6,7 @@
 import type { ReactElement } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
@@ -90,9 +90,9 @@ export function LeaveFields({
 /** The employee of a leave order, read from the card: the name and the personnel number, never the card id.
  *  The employee comes from the application the order cites, so the order screen does not edit it. */
 export function LeaveOrderEmployee({ cardId }: { cardId: string }): ReactElement {
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const card = useQuery({
-    queryKey: keys.hr.employee(cardId),
+    queryKey: keys.employee(cardId),
     queryFn: () => hrEmployeesApi.read(cardId),
     retry: false,
   })

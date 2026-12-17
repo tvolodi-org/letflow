@@ -21,7 +21,7 @@ import { DetailHeader } from '@/components/ui/DetailHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import HrEmployeeForm, { type HrEmployeeValues } from './HrEmployeeForm'
 import { hrCreateRefusal, hrEmployeesApi } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
@@ -52,8 +52,8 @@ function HrEmployeeCreateInner({
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
   const navigate = useNavigate()
-  const org = useHrOrgOptions()
-  const keys = useTenantScopedQueryKeys()
+  const org = useHrOrgOptions(useHrQueryKeys())
+  const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
 
   const [values, setValues] = useState<HrEmployeeValues>({ gender: '', status: 'candidate' })
@@ -70,7 +70,7 @@ function HrEmployeeCreateInner({
       }
       // The list of the cards shows the new employee at once: the queries of the list are invalidated, every
       // filter of them (the key of the list carries the filter).
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employeesAll() })
+      void queryClient.invalidateQueries({ queryKey: keys.employeesAll() })
       navigate(`/admin/hr/employees/${card.record_id}`)
     },
   })

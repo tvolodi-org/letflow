@@ -40,6 +40,7 @@ import { timesheetsApi, type TimesheetCell, type TimesheetHistoryLine, type Time
 import { HrIntlProvider, MONTH_NAMES, TIME_KIND_LABELS, WEEKDAY_LETTERS } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
 import type { PrintFormat, PrintLang } from './hrPrint'
+import { useHrQueryKeys } from './hrQueryKeys'
 
 /** The refusal codes of the month routes (`Letflow.Modules.Hr.Timesheets`); each names its own rule. */
 const REFUSALS = [
@@ -113,9 +114,10 @@ function TimesheetInner() {
   const [reasonError, setReasonError] = useState<string | null>(null)
   const [reopenError, setReopenError] = useState<string | null>(null)
 
-  const sheet = useTimesheetSheet(year, month)
-  const history = useTimesheetHistory(year, month, tab === 'history')
-  const { correct, uncorrect, close, reopen } = useTimesheetActions(year, month)
+  const hrKeys = useHrQueryKeys()
+  const sheet = useTimesheetSheet(hrKeys, year, month)
+  const history = useTimesheetHistory(hrKeys, year, month, tab === 'history')
+  const { correct, uncorrect, close, reopen } = useTimesheetActions(hrKeys, year, month)
 
   const data = sheet.data
   const closed = data?.state === 'closed'

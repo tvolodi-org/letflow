@@ -5,10 +5,12 @@
 import type { ModuleDefinition } from '@/modules/types'
 import { PROCUREMENT_REQUEST_READ } from './procurementPermissions'
 import { procurementRouteObjects } from './procurementRoutes'
+import { procurementNavLabels } from './procurementNavLabels'
 
 export const procurementModuleDefinition: ModuleDefinition = {
   id: 'procurement',
   depends_on: [],
   routeObjects: procurementRouteObjects,
+  navLabels: procurementNavLabels,
   navItems: [{ to: '/admin/procurement/requests', label: 'Purchase requests', permission: PROCUREMENT_REQUEST_READ }],
 }

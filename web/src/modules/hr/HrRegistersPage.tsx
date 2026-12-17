@@ -19,7 +19,7 @@ import { useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -51,7 +51,7 @@ const TONES: Record<string, StatusTone> = {
 function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const navigate = useNavigate()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -60,7 +60,7 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
   // rows of the register that was open stay on the screen while the next one is read (the filters
   // of the screen do not disappear under the reader when the tab changes).
   const contracts = useQuery({
-    queryKey: keys.hr.registers('contracts', from, to),
+    queryKey: keys.registers('contracts', from, to),
     queryFn: () => hrApi.contractRegister({ from: from || undefined, to: to || undefined }),
     enabled: tab === 'contracts',
     placeholderData: keepPreviousData,
@@ -68,7 +68,7 @@ function HrRegistersInner({ tab }: { tab: HrRegisterTab }) {
   })
 
   const assignments = useQuery({
-    queryKey: keys.hr.registers('assignments', from, to),
+    queryKey: keys.registers('assignments', from, to),
     queryFn: () => hrApi.assignmentRegister({ from: from || undefined, to: to || undefined }),
     enabled: tab === 'assignments',
     placeholderData: keepPreviousData,

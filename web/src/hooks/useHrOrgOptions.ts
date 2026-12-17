@@ -14,7 +14,6 @@
  *  is shown to the user, not hidden). The read stops at `MAX_PAGES` pages; when it stops there and the
  *  server still has a next page, the hook says so and the screen names the limit. */
 import { useQuery } from '@tanstack/react-query'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { entitiesApi } from '@/api/entities'
 import type { EntityRecord } from '@/types/api'
 
@@ -82,10 +81,13 @@ async function load(type: string): Promise<HrOrgRead> {
   return { records, truncated: true }
 }
 
-export function useHrOrgOptions() {
-  const keys = useTenantScopedQueryKeys()
+/** `keys` are the HR module's query keys (`useHrQueryKeys()`): the screen passes them in. */
+export function useHrOrgOptions(keys: {
+  orgUnits: () => readonly unknown[]
+  orgPositions: () => readonly unknown[]
+}) {
   const units = useQuery({
-    queryKey: keys.hr.orgUnits(),
+    queryKey: keys.orgUnits(),
     queryFn: async () => {
       const read = await load('org_unit')
       return { options: read.records.map(option), truncated: read.truncated }
@@ -93,7 +95,7 @@ export function useHrOrgOptions() {
     retry: false,
   })
   const positions = useQuery({
-    queryKey: keys.hr.orgPositions(),
+    queryKey: keys.orgPositions(),
     queryFn: async () => {
       const read = await load('org_position')
       return { options: read.records.map(option), truncated: read.truncated }

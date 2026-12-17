@@ -1,6 +1,9 @@
 /** officialFormsMessages — T-1983. Message catalog of the Official forms admin screen, en/ru/kk.
- *  The form codes and names follow priv/print_forms/messages.json (`<form>.form_code`, `<form>.title`).
+ *  The form codes and names live in the folder of the module that ships the form and follow
+ *  priv/print_forms/messages.json (`<form>.form_code`, `<form>.title`).
  *  The ru/kk wording of the screen text is a machine draft: a native speaker checks it (same note as navMessages.ts). */
+import { getModulesWithPrintForms } from '@/modules/registry'
+
 export const OFFICIAL_FORMS_UI_LOCALES = ['en', 'ru', 'kk'] as const
 export type OfficialFormsUiLocale = (typeof OFFICIAL_FORMS_UI_LOCALES)[number]
 
@@ -35,9 +38,6 @@ const UI: Record<string, Triple> = {
   'officialForms.col.form': ['Form', 'Форма', 'Нысан'],
   'officialForms.col.module': ['Module', 'Модуль', 'Модуль'],
   'officialForms.col.state': ['Template', 'Шаблон', 'Үлгі'],
-  'officialForms.module.assets': ['Assets', 'Активы', 'Активтер'],
-  'officialForms.module.stock': ['Stock', 'Запасы', 'Қорлар'],
-  'officialForms.module.hr': ['HR', 'Кадры', 'Кадрлар'],
   'officialForms.loading': ['Loading official forms', 'Загрузка официальных форм', 'Ресми нысандар жүктелуде'],
   'officialForms.retry': ['Try again', 'Повторить', 'Қайталау'],
   'officialForms.pick': ['Pick a form to see its templates.', 'Выберите форму, чтобы увидеть её шаблоны.', 'Үлгілерін көру үшін нысанды таңдаңыз.'],
@@ -45,92 +45,6 @@ const UI: Record<string, Triple> = {
   'officialForms.state.standard': ['Standard', 'Стандартная', 'Стандартты'],
   'officialForms.state.own': ['Own template {versions}', 'Свой шаблон {versions}', 'Өз үлгісі {versions}'],
   'officialForms.state.draft': ['Draft v{n}', 'Черновик v{n}', 'Жоба v{n}'],
-
-  'officialForms.form.da1.code': ['DA-1', 'ДА-1', 'ҰМА-1'],
-  'officialForms.form.da1.name': ['Acceptance and transfer of long-term assets', 'Акт приемки-передачи долгосрочных активов', 'Ұзақ мерзімді активтерді қабылдап алу-беру актісі'],
-  'officialForms.form.da2.code': ['DA-2', 'ДА-2', 'ҰМА-2'],
-  'officialForms.form.da2.name': ['Inventory card of a long-term asset', 'Инвентарная карточка учета долгосрочных активов', 'Ұзақ мерзімді активтерді есепке алудың түгендеу карточкасы'],
-  'officialForms.form.da3.code': ['DA-3', 'ДА-3', 'ҰМА-3'],
-  'officialForms.form.da3.name': ['Disposal (write-off) of long-term assets', 'Акт на выбытие (списание) долгосрочных активов', 'Ұзақ мерзімді активтерді істен шығару (есептен шығару) актісі'],
-  'officialForms.form.da4.code': ['DA-4', 'ДА-4', 'ҰМА-4'],
-  'officialForms.form.da4.name': ['Internal transfer of long-term assets', 'Накладная на внутреннее перемещение долгосрочных активов', 'Ұзақ мерзімді активтерді ішкі өткізуге берілетін жүкқұжат'],
-  'officialForms.form.inv8.code': ['Inv-8', 'Инв-8', 'Түг-8'],
-  'officialForms.form.inv8.name': ['Inventory list of long-term assets', 'Инвентаризационная опись долгосрочных активов', 'Ұзақ мерзімді активтерді түгендеу тізімдемесі'],
-  'officialForms.form.inv10.code': ['Inv-10', 'Инв-10', 'Түг-10'],
-  'officialForms.form.inv10.name': ['Inventory list of stock', 'Инвентаризационная опись запасов', 'Қорларды түгендеу тізімдемесі'],
-  'officialForms.form.inv18.code': ['Inv-18', 'Инв-18', 'Түг-18'],
-  'officialForms.form.inv18.name': ['Count results comparison sheet', 'Сличительная ведомость результатов инвентаризации запасов', 'Қорларды түгендеу нәтижелерінің салыстыру ведомосі'],
-  'officialForms.form.z1.code': ['Z-1', 'З-1', 'Қ-1'],
-  'officialForms.form.z1.name': ['Stock receipt order', 'Приходный ордер запасов', 'Қорлардың кіріс ордері'],
-  'officialForms.form.z2.code': ['Z-2', 'З-2', 'Қ-2'],
-  'officialForms.form.z2.name': ['Stock issue note', 'Накладная на отпуск запасов на сторону', 'Қорларды шетке беруге арналған жүкқұжат'],
-  'officialForms.form.z3.code': ['Z-3', 'З-3', 'Қ-3'],
-  'officialForms.form.z3.name': ['Stock record card', 'Карточка учета запасов', 'Қорларды есепке алу карточкасы'],
-  'officialForms.form.z5.code': ['Z-5', 'З-5', 'Қ-5'],
-  'officialForms.form.z5.name': ['Internal stock transfer note', 'Накладная на внутреннее перемещение запасов', 'Қорларды ішкі ауыстыруға арналған жүкқұжат'],
-  'officialForms.form.z6.code': ['Z-6', 'З-6', 'Қ-6'],
-  'officialForms.form.z6.name': ['Stock write-off act', 'Акт списания запасов', 'Қорларды есептен шығару актісі'],
-  'officialForms.form.z7.code': ['Z-7', 'З-7', 'Қ-7'],
-  'officialForms.form.z7.name': ['Stock balance sheet', 'Ведомость учета остатков запасов на складе', 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі'],
-
-  // The two HR order forms (T-4428). They carry no ministry form code (`priv/print_forms/messages.json`
-  // has no `<form>.form_code` for them), so the screen shows the platform's own short code, the same in
-  // every language. The names are the printed titles of the forms (the ru/kk wording of the same catalog).
-  'officialForms.form.hr_order_bonus.code': ['HR-BONUS', 'HR-BONUS', 'HR-BONUS'],
-  'officialForms.form.hr_order_bonus.name': ['Order on the bonus of employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
-  'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
-  'officialForms.form.hr_order_cancel.name': ['Order on the cancellation of an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
-  // The three hiring forms (T-4437): the hiring application, the hiring order and the tax-deduction
-  // statement. Their kk wording of the FORMS is a machine draft (`priv/print_forms/messages.json`),
-  // so the screen shows the same short code in every language and the name of the printed title.
-  'officialForms.form.hr_app_hire.code': ['HR-APP-HIRE', 'HR-APP-HIRE', 'HR-APP-HIRE'],
-  'officialForms.form.hr_app_hire.name': ['Application for employment', 'Заявление о приеме на работу', 'Жұмысқа қабылдау туралы өтініш'],
-  'officialForms.form.hr_order_hire.code': ['HR-ORDER-HIRE', 'HR-ORDER-HIRE', 'HR-ORDER-HIRE'],
-  'officialForms.form.hr_order_hire.name': ['Order on employment', 'Приказ о приеме на работу', 'Жұмысқа қабылдау туралы бұйрық'],
-  // The register of the HR order series (T-4592): the printed list of the orders of one series.
-  // It carries no ministry form code either, so the screen shows the platform's own short code,
-  // the same in every language; the name is the printed title of the form.
-  'officialForms.form.hr_order_register.code': ['HR-REGISTER', 'HR-REGISTER', 'HR-REGISTER'],
-  'officialForms.form.hr_order_register.name': ['Register of orders', 'Реестр приказов', 'Бұйрықтар тізімі'],
-  'officialForms.form.hr_tax_ded.code': ['HR-TAX-DED', 'HR-TAX-DED', 'HR-TAX-DED'],
-  'officialForms.form.hr_tax_ded.name': ['Application for tax deductions', 'Заявление о налоговых вычетах', 'Салық шегерімі туралы өтініш'],
-  // The two leave forms (T-4459): the leave application and the leave order. Their kk wording of
-  // the FORMS is a machine draft (`priv/print_forms/messages.json`), so the screen shows the same
-  // short code in every language and the name of the printed title.
-  'officialForms.form.hr_app_leave.code': ['HR-APP-LEAVE', 'HR-APP-LEAVE', 'HR-APP-LEAVE'],
-  'officialForms.form.hr_app_leave.name': ['Application for leave', 'Заявление о предоставлении отпуска', 'Еңбек демалысын беру туралы өтініш'],
-  'officialForms.form.hr_order_leave.code': ['HR-ORDER-LEAVE', 'HR-ORDER-LEAVE', 'HR-ORDER-LEAVE'],
-  'officialForms.form.hr_order_leave.name': ['Order on leave', 'Приказ о предоставлении отпуска', 'Отпуска беру туралы бұйрық'],
-  // The four dismissal forms (T-4453); the kk wording of the forms is a machine draft.
-  'officialForms.form.hr_app_dismissal.code': ['HR-APP-DISMISSAL', 'HR-APP-DISMISSAL', 'HR-APP-DISMISSAL'],
-  'officialForms.form.hr_app_dismissal.name': ['Application for dismissal', 'Заявление о расторжении трудового договора', 'Еңбек шартын бұзу туралы өтініш'],
-  'officialForms.form.hr_notice_dismissal.code': ['HR-NOTICE-DISMISSAL', 'HR-NOTICE-DISMISSAL', 'HR-NOTICE-DISMISSAL'],
-  'officialForms.form.hr_notice_dismissal.name': ['Notice of a negative probation result', 'Уведомление об отрицательном результате испытательного срока', 'Сынақ мерзімінің теріс нәтижесі туралы хабарлама'],
-  'officialForms.form.hr_order_dismissal_agreement.code': ['HR-ORDER-DISMISSAL-AGREEMENT', 'HR-ORDER-DISMISSAL-AGREEMENT', 'HR-ORDER-DISMISSAL-AGREEMENT'],
-  'officialForms.form.hr_order_dismissal_agreement.name': ['Order on dismissal by agreement of the parties', 'Приказ о расторжении трудового договора по соглашению сторон', 'Тараптардың келісімі бойынша еңбек шартын бұзу туралы бұйрық'],
-  'officialForms.form.hr_order_dismissal_probation.code': ['HR-ORDER-DISMISSAL-PROBATION', 'HR-ORDER-DISMISSAL-PROBATION', 'HR-ORDER-DISMISSAL-PROBATION'],
-  'officialForms.form.hr_order_dismissal_probation.name': ['Order on dismissal for a negative probation result', 'Приказ о расторжении трудового договора по итогам испытательного срока', 'Сынақ мерзімінің қорытындысы бойынша еңбек шартын бұзу туралы бұйрық'],
-  // The two hiring forms of T-4438: the labour contract and the personal sheet. Their kk wording
-  // of the FORMS is a machine draft (`priv/print_forms/messages.json`), so the screen shows the
-  // same short code in every language and the name of the printed title.
-  'officialForms.form.hr_contract.code': ['HR-CONTRACT', 'HR-CONTRACT', 'HR-CONTRACT'],
-  'officialForms.form.hr_contract.name': ['Labour contract', 'Трудовой договор', 'Еңбек шарттасы'],
-  'officialForms.form.hr_pers_sheet.code': ['HR-PERS-SHEET', 'HR-PERS-SHEET', 'HR-PERS-SHEET'],
-  'officialForms.form.hr_pers_sheet.name': ['Personal sheet', 'Личный лист работника', 'Жұмысшының жеке парағы'],
-
-  // The month sheet (T-4415): the third HR form, with no ministry form code either (the catalog holds
-  // `hr_timesheet.title`, no `<form>.form_code`), so the screen shows the platform's own short code.
-  'officialForms.form.hr_timesheet.code': ['HR-TIMESHEET', 'HR-TIMESHEET', 'HR-TIMESHEET'],
-  'officialForms.form.hr_timesheet.name': ['Timesheet of working hours', 'Табель учёта рабочего времени', 'Жұмыс уақытын есепке алу табелі'],
-  // The three time orders (T-4591): work on a day off, overtime and a business trip. They are our
-  // own templates too, so the screen shows the same short code in every language and the name of
-  // the printed title.
-  'officialForms.form.hr_order_weekend_work.code': ['HR-DAYOFF', 'HR-DAYOFF', 'HR-DAYOFF'],
-  'officialForms.form.hr_order_weekend_work.name': ['Order on work on a day off or holiday', 'Приказ о работе в выходной или праздничный день', 'Демалыс немесе мереке күні жұмысқа тарту туралы бұйрық'],
-  'officialForms.form.hr_order_overtime.code': ['HR-OVERTIME', 'HR-OVERTIME', 'HR-OVERTIME'],
-  'officialForms.form.hr_order_overtime.name': ['Order on overtime work', 'Приказ о сверхурочной работе', 'Үстеме жұмысқа тарту туралы бұйрық'],
-  'officialForms.form.hr_order_business_trip.code': ['HR-TRIP', 'HR-TRIP', 'HR-TRIP'],
-  'officialForms.form.hr_order_business_trip.name': ['Order on a business trip', 'Приказ о командировке', 'Іссапарға жіберу туралы бұйрық'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
@@ -344,12 +258,26 @@ const UI: Record<string, Triple> = {
   'officialForms.error.generic': ['The action failed. Try again.', 'Не удалось выполнить действие. Повторите попытку.', 'Әрекет орындалмады. Қайталап көріңіз.'],
 }
 
+/** The words of the shipped forms and of their module groups come from the modules that ship them
+ *  (`ModuleDefinition.printForms`), so a new module's form adds no line to this file. */
+function moduleWords(locale: OfficialFormsUiLocale): Record<string, string> {
+  const words: Record<string, string> = {}
+  for (const { id, printForms } of getModulesWithPrintForms()) {
+    words[`officialForms.module.${id}`] = printForms.label[locale]
+    for (const form of printForms.forms) {
+      words[`officialForms.form.${form.id}.code`] = form.code[locale]
+      words[`officialForms.form.${form.id}.name`] = form.name[locale]
+    }
+  }
+  return words
+}
+
 function build(index: 0 | 1 | 2): Record<string, string> {
   return Object.fromEntries(Object.entries(UI).map(([id, triple]) => [id, triple[index]]))
 }
 
 export const officialFormsMessages: Record<OfficialFormsUiLocale, Record<string, string>> = {
-  en: build(0),
-  ru: build(1),
-  kk: build(2),
+  en: { ...build(0), ...moduleWords('en') },
+  ru: { ...build(1), ...moduleWords('ru') },
+  kk: { ...build(2), ...moduleWords('kk') },
 }

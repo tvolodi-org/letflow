@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -74,9 +74,9 @@ function HrEmployeesInner({
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const navigate = useNavigate()
-  const org = useHrOrgOptions()
+  const org = useHrOrgOptions(useHrQueryKeys())
 
   const [by, setBy] = useState<HrEmployeeSearch['by']>(initialSearch?.by ?? 'code')
   const [value, setValue] = useState(initialSearch?.value ?? '')
@@ -103,7 +103,7 @@ function HrEmployeesInner({
 
   const filter = applied.value === '' ? {} : { [applied.by]: applied.value }
   const list = useInfiniteQuery({
-    queryKey: keys.hr.employees(`${applied.by}:${applied.value}`),
+    queryKey: keys.employees(`${applied.by}:${applied.value}`),
     queryFn: ({ pageParam }) => hrEmployeesApi.list(filter, { limit: PAGE_SIZE, cursor: pageParam }),
     initialPageParam: null as string | null,
     getNextPageParam: page => page.next_cursor ?? undefined,

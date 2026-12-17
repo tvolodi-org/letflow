@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
@@ -97,13 +97,13 @@ export default function HrOrderPage({
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const toast = useToast()
 
   const order = useQuery({
-    queryKey: keys.hr.order(orderId ?? 'new'),
+    queryKey: keys.order(orderId ?? 'new'),
     queryFn: () => hrApi.order(orderId as string),
     enabled: Boolean(orderId),
     retry: false,
@@ -224,7 +224,7 @@ export default function HrOrderPage({
     onSuccess: (saved: HrOrder) => {
       setDirty(false)
       toast.success(t('hr.order.saved'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       if (isNew) navigate(`/admin/hr/orders/${saved.record_id}`)
     },
   })
@@ -251,7 +251,7 @@ export default function HrOrderPage({
   const remove = useMutation({
     mutationFn: () => hrApi.deleteOrder(orderId as string),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       navigate('/admin/hr/orders')
     },
   })
@@ -260,7 +260,7 @@ export default function HrOrderPage({
     mutationFn: () => hrApi.approveOrder(orderId as string),
     onSuccess: () => {
       toast.success(t('hr.order.approved'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
     },
   })
 
@@ -280,7 +280,7 @@ export default function HrOrderPage({
     mutationFn: () => hrApi.cancelOrder(orderId as string, { reason: cancelReason, basis: cancelBasis }),
     onSuccess: (created: HrOrder) => {
       toast.success(t('hr.order.cancelCreated'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       navigate(`/admin/hr/orders/${created.record_id}`)
     },
   })
@@ -295,7 +295,7 @@ export default function HrOrderPage({
       async () => {
         const file = await hrApi.printOrder(of.record_id, format, lang)
         // the server has moved the order to `printed`
-        void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+        void queryClient.invalidateQueries({ queryKey: keys.all() })
         return file
       },
       `${of.record_id}.${format}`,

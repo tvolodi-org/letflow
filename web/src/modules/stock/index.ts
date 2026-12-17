@@ -8,6 +8,8 @@ import type { ModuleDefinition } from '@/modules/types'
 import { stockRouteObjects } from './stockRoutes'
 import { STOCK_POST, STOCK_QUICK_COUNT, STOCK_READ } from './stockPermissions'
 import { stockMessages } from './stockMessages'
+import { stockNavLabels } from './stockNavLabels'
+import { stockPrintForms } from './stockPrintForms'
 
 function importLabels(entityType: string) {
   const id = `import.type.${entityType}`
@@ -19,6 +21,8 @@ export const stockModuleDefinition: ModuleDefinition = {
   depends_on: [],
   routeObjects: stockRouteObjects,
   importTypes: [{ entityType: 'stock_opening_line', labels: importLabels('stock_opening_line'), permission: STOCK_POST }],
+  printForms: stockPrintForms,
+  navLabels: stockNavLabels,
   navItems: [
     { to: '/admin/stock/documents', label: 'Stock documents', permission: STOCK_READ },
     { to: '/admin/stock/balances', label: 'Balances', permission: STOCK_READ },

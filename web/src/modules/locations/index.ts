@@ -11,6 +11,7 @@ import type { ModuleDefinition } from '@/modules/types'
 import { locationsMessages } from './locationsMessages'
 import { locationsRouteObjects } from './locationsRoutes'
 import { LOCATIONS_WRITE } from './locationsPermissions'
+import { locationsNavLabels } from './locationsNavLabels'
 
 function importLabels(entityType: string) {
   const id = `import.type.${entityType}`
@@ -24,6 +25,7 @@ export const locationsModuleDefinition: ModuleDefinition = {
   importTypes: [
     { entityType: 'location_node', labels: importLabels('location_node'), permission: LOCATIONS_WRITE },
   ],
+  navLabels: locationsNavLabels,
   navItems: [
     { to: '/admin/locations', label: 'Locations', permission: LOCATIONS_WRITE },
     { to: '/admin/locations/links', label: 'Location links', permission: LOCATIONS_WRITE },

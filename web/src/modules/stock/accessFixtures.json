@@ -1,0 +1,11 @@
+{
+  "storekeeper": [
+    "StockCountOrder",
+    "StockCountRecord",
+    "StockPost",
+    "StockQuickCount",
+    "StockRead",
+    "StockReverse",
+    "StockWithdraw"
+  ]
+}

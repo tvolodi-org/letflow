@@ -1,0 +1,72 @@
+/** The query keys of the HR module's screens. They live in the module's folder: a new read of the module adds no line
+ *  to `@/api/queryKeys`. Tenant-scoped like every core group: the tenant id leads the key and is only a cache part,
+ *  never a request field. Screens take them bound to the active tenant from `useHrQueryKeys()`. */
+import { useQueryKeyTenantId } from '@/api/useTenantScopedQueryKeys'
+
+export const hrQueryKeys = {
+  all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
+  /** HR slice H1 (row W2): the employee cards of the tenant and the org options of the create form. */
+  employees: (tenantId: string, filter: string) => [...hrQueryKeys.all(tenantId), 'employees', filter] as const,
+  /** The prefix of every list of the employee cards: a change of a card invalidates the list whatever its
+   *  filter is (the key of a list carries the filter). */
+  employeesAll: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'employees'] as const,
+  employee: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'employees', 'one', id] as const,
+  employeeHistory: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'employees', 'history', id] as const,
+  /** HR slice H7 (row H7-3): the documents of one employee (the orders that name the employee or carry
+   *  it in a line) and the kinds the company offers under "New document". */
+  employeeDocuments: (tenantId: string, id: string) =>
+    [...hrQueryKeys.all(tenantId), 'employees', 'documents', id] as const,
+  /** HR slice H5 (row H5-6): the leave balance register of one card. */
+  leaveBalance: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'leave-balance', id] as const,
+  orgUnits: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'org-units'] as const,
+  orgPositions: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'org-positions'] as const,
+  /** HR slice H1 (row W3): the signer periods of one company (the panel of the legal-entity record). */
+  signers: (tenantId: string, legalEntityId: string) =>
+    [...hrQueryKeys.all(tenantId), 'signers', legalEntityId] as const,
+  /** HR slice H2 (row W1): the order register and one order of it. */
+  orders: (tenantId: string, filters?: Record<string, string>) =>
+    [...hrQueryKeys.all(tenantId), 'orders', filters ?? {}] as const,
+  order: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'orders', id] as const,
+  /** HR slice H6 (row H6-4): the month sheet and its history. */
+  timesheet: (tenantId: string, year: number, month: number) =>
+    [...hrQueryKeys.all(tenantId), 'timesheet', year, month] as const,
+  timesheetHistory: (tenantId: string, year: number, month: number) =>
+    [...hrQueryKeys.all(tenantId), 'timesheet', year, month, 'history'] as const,
+  /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
+  hirings: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'hirings'] as const,
+  hiring: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'hirings', id] as const,
+  /** The org units and positions the application form of the hiring offers (row B8). */
+  orgRefs: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'org-refs'] as const,
+  /** HR slice H3 (row B10): the two registers of the hiring (the contracts and the assignments);
+   *  the period filter is part of the key. */
+  registers: (tenantId: string, tab: string, from: string, to: string) =>
+    [...hrQueryKeys.all(tenantId), 'registers', tab, from, to] as const,
+}
+
+/** `hrQueryKeys` with the active tenant applied. */
+export function useHrQueryKeys() {
+  const tenantId = useQueryKeyTenantId()
+  return {
+    all: () => hrQueryKeys.all(tenantId),
+    employees: (filter: string) => hrQueryKeys.employees(tenantId, filter),
+    /** Every list of the employee cards, whatever its filter: a create or a change invalidates them all. */
+    employeesAll: () => hrQueryKeys.employeesAll(tenantId),
+    employee: (id: string) => hrQueryKeys.employee(tenantId, id),
+    employeeHistory: (id: string) => hrQueryKeys.employeeHistory(tenantId, id),
+    employeeDocuments: (id: string) => hrQueryKeys.employeeDocuments(tenantId, id),
+    leaveBalance: (id: string) => hrQueryKeys.leaveBalance(tenantId, id),
+    orgUnits: () => hrQueryKeys.orgUnits(tenantId),
+    orgPositions: () => hrQueryKeys.orgPositions(tenantId),
+    signers: (legalEntityId: string) => hrQueryKeys.signers(tenantId, legalEntityId),
+    orders: (filters?: Record<string, string>) => hrQueryKeys.orders(tenantId, filters),
+    order: (id: string) => hrQueryKeys.order(tenantId, id),
+    timesheet: (year: number, month: number) => hrQueryKeys.timesheet(tenantId, year, month),
+    timesheetHistory: (year: number, month: number) => hrQueryKeys.timesheetHistory(tenantId, year, month),
+    hirings: () => hrQueryKeys.hirings(tenantId),
+    hiring: (id: string) => hrQueryKeys.hiring(tenantId, id),
+    orgRefs: () => hrQueryKeys.orgRefs(tenantId),
+    registers: (tab: string, from: string, to: string) => hrQueryKeys.registers(tenantId, tab, from, to),
+  }
+}
+
+export type HrQueryKeys = ReturnType<typeof useHrQueryKeys>

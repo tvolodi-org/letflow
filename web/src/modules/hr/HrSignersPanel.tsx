@@ -21,7 +21,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -51,7 +51,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
 
   const [name, setName] = useState('')
@@ -61,7 +61,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
   // The periods of THIS company: the key carries the company, so another company of the tenant never
   // shows the periods of the company picked before.
   const periods = useQuery({
-    queryKey: keys.hr.signers(recordId),
+    queryKey: keys.signers(recordId),
     queryFn: () => hrApi.signers(recordId),
     retry: false,
   })
@@ -79,7 +79,7 @@ function HrSignersPanelInner({ recordId }: { recordId: string }) {
       setTitle('')
       setFrom('')
       toast.success(t('hr.signers.saved'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.signers(recordId) })
+      void queryClient.invalidateQueries({ queryKey: keys.signers(recordId) })
     },
   })
 

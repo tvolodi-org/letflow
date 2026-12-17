@@ -2,6 +2,7 @@
  *  the page has no IntlProvider. The kk texts are machine drafts until the owner's native check
  *  (docs/assets/i18n-gaps.md). */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
+import { REGISTERED_MODULES, mergeModuleWords } from '@/modules/registry'
 
 export interface RoleGrantMessages {
   title: string
@@ -60,45 +61,17 @@ export const roleGrantMessages: Record<UiLocale, RoleGrantMessages> = {
 }
 
 /**
- * The plain line under a permission box, per UI language. The HR access carries it (T-4555, owner D-276
- * point 1, and the owner's question of 15 Dec 2026): the grant is per ROLE, and the built-in roles have
- * many holders -- granting the HR access to the role of the task workers gives it to every task worker.
- * The card says so where the administrator ticks the box.
+ * The plain-word name of every permission of a module that the tenant may switch on, and the plain line under its box
+ * where the module has one, per UI language. They are declared in the module's folder
+ * (`ModuleDefinition.permissionLabels` / `permissionNotes`), so a new module's permission adds no line here. An atom
+ * with no word shows as itself.
  */
-export const roleGrantPermissionNotes: Record<UiLocale, Record<string, string>> = {
-  en: {
-    HrAccess: 'Every user who holds this role gets it — pick a role with few holders.',
-  },
-  ru: {
-    HrAccess: 'Это право получает каждый, кто имеет эту роль — выбирайте роль, где людей мало.',
-  },
-  kk: {
-    HrAccess: 'Бұл құқықты осы рөлді ұстаған әркім алады — адамдары аз рөлді таңдаңыз.',
-  },
-}
+export const roleGrantPermissionNotes: Record<UiLocale, Record<string, string>> = mergeModuleWords(
+  REGISTERED_MODULES,
+  'permissionNotes',
+)
 
-/**
- * The plain-word name of every permission the tenant may switch on, per UI language. The atoms are
- * the closed set of `Authorization.grantable/0` (lib/letflow/api/authorization.ex); an atom the
- * server adds later shows as itself until it gets its line here.
- */
-export const roleGrantPermissionLabels: Record<UiLocale, Record<string, string>> = {
-  en: {
-    AssetsRead: 'Read the asset register, movements and documents',
-    AssetsPost: 'Post asset documents',
-    HrAccess: 'Work with HR: employee cards, orders and time sheets',
-    HrOrdersSignRead: 'Read the HR orders waiting for signature',
-  },
-  ru: {
-    AssetsRead: 'Читать реестр активов, движения и документы',
-    AssetsPost: 'Проводить документы по активам',
-    HrAccess: 'Работать с HR: карточки сотрудников, приказы и табели',
-    HrOrdersSignRead: 'Читать приказы HR, ожидающие подписи',
-  },
-  kk: {
-    AssetsRead: 'Активтер тізбегін, қозғалыстар мен құжаттарды оқу',
-    AssetsPost: 'Активтер бойынша құжаттарды енгізу',
-    HrAccess: 'HR бойынша жұмыс: қызметкерлердің карточкалары, бұйрықтар мен табельдер',
-    HrOrdersSignRead: 'Қолтаңбасы күтіп жатқан HR бұйрықтарын оқу',
-  },
-}
+export const roleGrantPermissionLabels: Record<UiLocale, Record<string, string>> = mergeModuleWords(
+  REGISTERED_MODULES,
+  'permissionLabels',
+)

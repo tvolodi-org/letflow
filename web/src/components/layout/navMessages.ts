@@ -1,7 +1,10 @@
-/** navMessages — D-083. Labels of the left menu in en, ru, kk, keyed by the route (`to`), so module entries
- *  (which carry their own English label) are covered too. An entry with no key keeps its own label.
+/** navMessages — D-083. Labels of the left menu in en, ru, kk, keyed by the route (`to`). This file holds the words
+ *  of the core entries only: the words of a module's entries are declared in the module's folder
+ *  (`web/src/modules/<id>/`, `ModuleDefinition.navLabels`) and merged in below, so a new module adds no line here.
+ *  An entry with no key keeps its own label.
  *  The ru and kk words are a machine draft: docs/design-system/language-switch.md lists them for a native check. */
 import type { UiLocale } from '@/i18n/uiLocaleStore'
+import { REGISTERED_MODULES, mergeModuleWords } from '@/modules/registry'
 
 export type NavGroupId = 'work' | 'tenantAdmin' | 'platform'
 
@@ -19,7 +22,7 @@ export interface NavCatalog {
   search: { placeholder: string; nothingFound: string; found: string }
 }
 
-export const navMessages: Record<UiLocale, NavCatalog> = {
+const coreNavMessages: Record<UiLocale, NavCatalog> = {
   en: {
     groups: { work: 'Work', tenantAdmin: 'Company administration', platform: 'Platform' },
     signOut: 'Sign out',
@@ -63,42 +66,6 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/platform-migrations': 'Platform Migrations',
       '/solution-packs': 'Solution Packs',
       '/admin/event-retention': 'Event Retention',
-      '/admin/codes': 'Codes',
-      '/admin/stock/documents': 'Stock documents',
-      '/admin/org/legal-entities': 'Legal companies',
-      '/admin/org/sites': 'Sites',
-      '/admin/org/units': 'Org units',
-      '/admin/org/positions': 'Positions',
-      '/admin/org/employees': 'Employees',
-      '/admin/catalog/items': 'Items',
-      '/admin/catalog/lots': 'Lots',
-      '/exam': 'Exams',
-      '/admin/questions': 'Question Bank',
-      '/exam/grading': 'Grading',
-      '/admin/locations': 'Locations',
-      '/admin/locations/links': 'Location links',
-      '/admin/stock/balances': 'Balances',
-      '/admin/stock/movements': 'Movements',
-      '/admin/stock/counts': 'Counts',
-      '/admin/stock/low-stock': 'Low stock',
-      '/admin/stock/conclusions': 'Conclusions',
-      '/admin/stock/quick-count': 'Quick count',
-      '/admin/assets/cards': 'Asset cards',
-      '/admin/assets/documents': 'Asset documents',
-      '/admin/assets/balances': 'Asset balances',
-      '/admin/assets/movements': 'Asset movements',
-      '/admin/assets/counts': 'Asset counts',
-      '/admin/assets/settings': 'Asset settings',
-      '/admin/maintenance/requests': 'Maintenance requests',
-      '/admin/maintenance/orders': 'Maintenance orders',
-      '/admin/maintenance/calendar': 'Maintenance calendar',
-      '/maintenance/my-orders': 'My maintenance orders',
-      '/admin/procurement/requests': 'Purchase requests',
-      '/admin/hr/employees': 'Employees (HR)',
-      '/admin/hr/orders': 'Orders',
-      '/hr/timesheets': 'Timesheet',
-      '/admin/hr/hirings': 'Hirings',
-      '/admin/hr/registers/contracts': 'Registers (HR)',
     },
   },
   ru: {
@@ -144,42 +111,6 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/platform-migrations': 'Миграции платформы',
       '/solution-packs': 'Пакеты решений',
       '/admin/event-retention': 'Хранение событий',
-      '/admin/codes': 'Коды',
-      '/admin/stock/documents': 'Складские документы',
-      '/admin/org/legal-entities': 'Юридические лица',
-      '/admin/org/sites': 'Площадки',
-      '/admin/org/units': 'Подразделения',
-      '/admin/org/positions': 'Должности',
-      '/admin/org/employees': 'Сотрудники',
-      '/admin/catalog/items': 'Номенклатура',
-      '/admin/catalog/lots': 'Партии',
-      '/exam': 'Экзамены',
-      '/admin/questions': 'Банк вопросов',
-      '/exam/grading': 'Оценивание',
-      '/admin/locations': 'Места хранения',
-      '/admin/locations/links': 'Связи мест',
-      '/admin/stock/balances': 'Остатки',
-      '/admin/stock/movements': 'Движения',
-      '/admin/stock/counts': 'Инвентаризации',
-      '/admin/stock/low-stock': 'Ниже минимума',
-      '/admin/stock/conclusions': 'Заключения',
-      '/admin/stock/quick-count': 'Быстрый пересчёт',
-      '/admin/assets/cards': 'Карточки активов',
-      '/admin/assets/documents': 'Документы по активам',
-      '/admin/assets/balances': 'Остатки активов',
-      '/admin/assets/movements': 'Движения активов',
-      '/admin/assets/counts': 'Инвентаризация активов',
-      '/admin/assets/settings': 'Настройки активов',
-      '/admin/maintenance/requests': 'Заявки на обслуживание',
-      '/admin/maintenance/orders': 'Наряды на обслуживание',
-      '/admin/maintenance/calendar': 'Календарь обслуживания',
-      '/maintenance/my-orders': 'Мои наряды на обслуживание',
-      '/admin/procurement/requests': 'Заявки на закупку',
-      '/admin/hr/employees': 'Сотрудники (HR)',
-      '/admin/hr/orders': 'Приказы',
-      '/hr/timesheets': 'Табель',
-      '/admin/hr/hirings': 'Наймы',
-      '/admin/hr/registers/contracts': 'Реестры (HR)',
     },
   },
   kk: {
@@ -225,44 +156,20 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
       '/admin/platform-migrations': 'Платформа миграциялары',
       '/solution-packs': 'Шешім пакеттері',
       '/admin/event-retention': 'Оқиғаларды сақтау',
-      '/admin/codes': 'Кодтар',
-      '/admin/stock/documents': 'Қойма құжаттары',
-      '/admin/org/legal-entities': 'Заңды тұлғалар',
-      '/admin/org/sites': 'Алаңдар',
-      '/admin/org/units': 'Бөлімшелер',
-      '/admin/org/positions': 'Лауазымдар',
-      '/admin/org/employees': 'Қызметкерлер',
-      '/admin/catalog/items': 'Номенклатура',
-      '/admin/catalog/lots': 'Партиялар',
-      '/exam': 'Емтихандар',
-      '/admin/questions': 'Сұрақтар банкі',
-      '/exam/grading': 'Бағалау',
-      '/admin/locations': 'Орындар',
-      '/admin/locations/links': 'Орын байланыстары',
-      '/admin/stock/balances': 'Қалдықтар',
-      '/admin/stock/movements': 'Қозғалыстар',
-      '/admin/stock/counts': 'Түгендеулер',
-      '/admin/stock/low-stock': 'Минимумнан төмен',
-      '/admin/stock/conclusions': 'Қорытындылар',
-      '/admin/stock/quick-count': 'Жылдам санақ',
-      '/admin/assets/cards': 'Актив карточкалары',
-      '/admin/assets/documents': 'Активтер құжаттары',
-      '/admin/assets/balances': 'Активтер қалдығы',
-      '/admin/assets/movements': 'Активтер қозғалысы',
-      '/admin/assets/counts': 'Активтерді түгендеу',
-      '/admin/assets/settings': 'Активтер баптаулары',
-      '/admin/maintenance/requests': 'Қызмет көрсету өтініштері',
-      '/admin/maintenance/orders': 'Қызмет көрсету тапсырмалары',
-      '/admin/maintenance/calendar': 'Қызмет көрсету күнтізбесі',
-      '/maintenance/my-orders': 'Менің қызмет көрсету тапсырмаларым',
-      '/admin/procurement/requests': 'Сатып алу өтінімдері',
-      '/admin/hr/employees': 'Қызметкерлер (HR)',
-      '/admin/hr/orders': 'Бұйрықтар',
-      '/hr/timesheets': 'Табель',
-      '/admin/hr/hirings': 'Жалдаулар',
-      '/admin/hr/registers/contracts': 'Реестрлер (HR)',
     },
   },
+}
+
+const moduleNavLabels = mergeModuleWords(REGISTERED_MODULES, 'navLabels')
+const withModuleLabels = (locale: UiLocale): NavCatalog => ({
+  ...coreNavMessages[locale],
+  items: { ...coreNavMessages[locale].items, ...moduleNavLabels[locale] },
+})
+
+export const navMessages: Record<UiLocale, NavCatalog> = {
+  en: withModuleLabels('en'),
+  ru: withModuleLabels('ru'),
+  kk: withModuleLabels('kk'),
 }
 
 /** Label of a menu entry in `locale`; the entry's own (English) label when the route has no translation. */

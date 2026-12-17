@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { useAuth } from '@/auth/AuthContext'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { Banner } from '@/components/ui/Banner'
@@ -111,7 +111,7 @@ export function HrDismissalTab({
   const t = (id: string, values?: Record<string, string>) => intl.formatMessage({ id }, values)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
 
   const { session } = useAuth()
   const tenant = session?.tenant_id ?? null
@@ -216,7 +216,7 @@ export function HrDismissalTab({
           body: dismissalBody(type, doc ? { [`${kind}_id`]: doc.record_id } : {}, order),
         })
         openDismissal(tenant, cardId).set(null)
-        void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+        void queryClient.invalidateQueries({ queryKey: keys.all() })
         navigate(`/admin/hr/orders/${encodeURIComponent(created.record_id)}`)
       }
     },
