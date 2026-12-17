@@ -15,12 +15,47 @@ export interface DismissalDocument {
   document_date: string
   /** A notice gets its number at the approval. */
   number?: string
+  employee_id?: string
+  /** The typed fields, as the read of a saved document returns them. */
+  [field: string]: unknown
 }
 
 export const hrDismissalApi = {
+  read: (id: string) => client.get<DismissalDocument>(`${BASE}/${encodeURIComponent(id)}`),
   create: (attrs: Record<string, unknown>) => client.post<DismissalDocument>(BASE, attrs),
   approve: (id: string) => client.post<DismissalDocument>(`${BASE}/${encodeURIComponent(id)}/approve`, {}),
   remove: (id: string) => client.delete<void>(`${BASE}/${encodeURIComponent(id)}`),
+}
+
+/** The basis document an officer left open on a card, per tenant and card: the server has no list of
+ *  them, so the tab of the browser remembers the id and reads the document again when it opens. */
+export interface OpenDismissal {
+  type: DismissalType
+  id: string
+}
+
+export function openDismissal(tenant: string | null, cardId: string) {
+  const key = `letflow.hr.dismissal.${tenant ?? '-'}.${cardId}`
+  return {
+    get(): OpenDismissal | null {
+      try {
+        const value = JSON.parse(window.sessionStorage.getItem(key) ?? 'null') as Partial<OpenDismissal> | null
+        return typeof value?.id === 'string' && DISMISSAL_TYPES.includes(value.type as DismissalType)
+          ? (value as OpenDismissal)
+          : null
+      } catch {
+        return null
+      }
+    },
+    set(value: OpenDismissal | null): void {
+      try {
+        if (value) window.sessionStorage.setItem(key, JSON.stringify(value))
+        else window.sessionStorage.removeItem(key)
+      } catch {
+        // No storage: the document is still worked with in the open tab.
+      }
+    },
+  }
 }
 
 /** What the officer types on a dismissal order. */

@@ -31,15 +31,17 @@ export const EMPTY_PRINT_FORMS: ReadonlyArray<{ id: string; kind: string; type?:
       : [{ id: kind, kind }],
 )
 
-/** The card documents of the hiring that have a print form (BP-HR-35; the layouts of build rows
- *  B6 and B7): the hiring application, the labour contract, the tax-deduction statement and the
- *  personal sheet. The FILLED print is of the card of the employee, the EMPTY print carries no
+/** The card documents that have a print form in the two card menus (BP-HR-35, BP-HR-41): the hiring
+ *  application, the labour contract, the tax-deduction statement, the personal sheet, and the
+ *  application and the employer's notice of a dismissal. The FILLED print is of the card of the employee, the EMPTY print carries no
  *  employee data and no number (design 5.1). */
 export const CARD_PRINT_FORMS = [
   { id: 'hr_app_hire', messageId: 'hr.print.form.application' },
   { id: 'hr_contract', messageId: 'hr.print.form.contract' },
   { id: 'hr_tax_ded', messageId: 'hr.print.form.statement' },
   { id: 'hr_pers_sheet', messageId: 'hr.print.form.persSheet' },
+  { id: 'hr_app_dismissal', messageId: 'hr.print.form.dismissalApplication' },
+  { id: 'hr_notice_dismissal', messageId: 'hr.print.form.dismissalNotice' },
 ] as const
 
 export function hasPrintForm(kind: string): boolean {

@@ -5,7 +5,7 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H4, row H4-4 (design docs/bp/hr/h4-dismissal.md section 1): the Chief HR Officer presses Dismiss on the card of a working employee, sees the type choice, saves a draft of the application and deletes it, and sees the fields of the draft order when no application is needed. The run approves nothing and creates no order, so it leaves nothing behind and the card stays working. The employee is an invented card of the company (D-261) with no dismissal order; its id is an input of the run. The two full walks to an approved order are BP-PLATFORM-64 and BP-PLATFORM-65 (task H4-5, after the effects of H4-2). The first nightly verdict of this file goes to the PM.",
+  "description": "HR slice H4, row H4-4 (design docs/bp/hr/h4-dismissal.md section 1): the Chief HR Officer presses Dismiss on the card of a working employee, sees the type choice, saves a draft of the application and deletes it, and sees the fields of the draft order when no application is needed. The run approves nothing and creates no order, so the card stays working. A run that passes deletes its own draft (U4); a run that fails between U3 and U4 leaves that draft application on the card, because the cleanup cannot name it (there is no list of dismissal documents). The employee is an invented card of the company (D-261) with no dismissal order; its id is an input of the run. The two full walks to an approved order are BP-PLATFORM-64 and BP-PLATFORM-65 (task H4-5, after the effects of H4-2). The first nightly verdict of this file goes to the PM.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -84,7 +84,7 @@
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "Nothing to take back: the run deletes its own draft and creates no order. Read the card to show it is still there.",
+      "says": "A run that passed has nothing to take back: U4 deleted its draft and no order was created. Read the card to show it is still there.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
       "expect": { "status": 200 }
     }

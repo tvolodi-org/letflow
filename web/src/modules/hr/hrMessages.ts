@@ -673,6 +673,9 @@ const en: Record<string, string> = {
   'hr.print.form.contract': 'Labour contract',
   'hr.print.form.statement': 'Tax-deduction statement',
   'hr.print.form.persSheet': 'Personal sheet',
+  'hr.print.form.dismissalApplication': 'Dismissal application',
+  'hr.print.form.dismissalNotice': 'Notice of a negative probation result',
+  'hr.dismissal.loadFailed': 'The saved document of this employee could not be loaded.',
 
 }
 
@@ -1338,6 +1341,9 @@ const ru: Record<string, string> = {
   'hr.print.form.contract': 'Трудовой договор',
   'hr.print.form.statement': 'Заявление на налоговые вычеты',
   'hr.print.form.persSheet': 'Личный лист',
+  'hr.print.form.dismissalApplication': 'Заявление об увольнении',
+  'hr.print.form.dismissalNotice': 'Уведомление об отрицательном результате испытательного срока',
+  'hr.dismissal.loadFailed': 'Не удалось загрузить сохранённый документ этого сотрудника.',
 
 }
 
@@ -2002,6 +2008,9 @@ const kk: Record<string, string> = {
   'hr.print.form.contract': 'Еңбек шарты',
   'hr.print.form.statement': 'Салық шегерімдері туралы өтінім',
   'hr.print.form.persSheet': 'Жеке парақ',
+  'hr.print.form.dismissalApplication': 'Жұмыстан босату туралы өтініш',
+  'hr.print.form.dismissalNotice': 'Сынақ мерзімінің теріс нәтижесі туралы хабарлама',
+  'hr.dismissal.loadFailed': 'Бұл қызметкердің сақталған құжатын жүктеу мүмкін болмады.',
 
 }
 

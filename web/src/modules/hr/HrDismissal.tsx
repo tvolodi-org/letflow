@@ -6,18 +6,21 @@
  *  opens in the order screen. These are plain documents: nothing here changes the card (the effects of an
  *  approved order are build row H4-2), and the screen claims no such effect. Every rule (R1 to R6) is the
  *  server's; the screen shows its answer. */
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useAuth } from '@/auth/AuthContext'
+import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { Select } from '@/components/ui/Select'
-import { formatDate } from '@/i18n/format'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { dayIsoInZone, formatDate } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi } from './hr.api'
 import {
@@ -25,16 +28,24 @@ import {
   dismissalBody,
   dismissalRefusalId,
   hrDismissalApi,
+  openDismissal,
   readDismissalValues,
   type DismissalDocument,
   type DismissalOrderValues,
   type DismissalType,
 } from './hrDismissal.api'
 
-function today(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+/** The day of the tenant, not the day of the server: between 00:00 and the offset of the zone of the
+ *  tenant the UTC day is the day before, and the order of that day is refused by the server. The day of
+ *  the browser is the fallback: a zone the browser does not know is no reason to refuse the screen. */
+export function todayIn(timeZone?: string | null): string {
+  const browserDay = (): string => {
+    const now = new Date()
+    const pad = (n: number): string => String(n).padStart(2, '0')
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  }
+  if (!timeZone) return browserDay()
+  return dayIsoInZone(new Date(), timeZone) || browserDay()
 }
 
 /** The typed fields of a dismissal order; the tab and the order screen share them. */
@@ -102,12 +113,64 @@ export function HrDismissalTab({
   const queryClient = useQueryClient()
   const keys = useTenantScopedQueryKeys()
 
+  const { session } = useAuth()
+  const tenant = session?.tenant_id ?? null
   const [type, setType] = useState<DismissalType>(initialType)
   const [notNeeded, setNotNeeded] = useState(false)
-  const [documentDate, setDocumentDate] = useState(today)
+  const [documentDate, setDocumentDate] = useState(() => todayIn(null))
   const [fields, setFields] = useState<Record<string, string>>({})
   const [doc, setDoc] = useState<DismissalDocument | null>(initialDocument)
-  const [orderDate, setOrderDate] = useState(today)
+  const [orderDate, setOrderDate] = useState(() => todayIn(null))
+  // Both dates start as the day of the tenant, once its zone is known; a typed or a stored date stays.
+  const timezone = useTenantSettings().data?.timezone ?? null
+  const documentDateSet = useRef(false)
+  const orderDateSet = useRef(false)
+  useEffect(() => {
+    if (!timezone) return
+    if (!documentDateSet.current) setDocumentDate(todayIn(timezone))
+    if (!orderDateSet.current) setOrderDate(todayIn(timezone))
+  }, [timezone])
+
+  // A draft or an approved document this card was left with is read again, so it can still be approved,
+  // deleted or made the basis of the order. Until the read answers, no second document is offered.
+  const [restore, setRestore] = useState<'loading' | 'failed' | null>(() =>
+    initialDocument === null && openDismissal(tenant, cardId).get() ? 'loading' : null,
+  )
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const memory = openDismissal(tenant, cardId)
+    const left = memory.get()
+    if (initialDocument !== null || !left) return
+    let stale = false
+    setRestore('loading')
+    hrDismissalApi.read(left.id).then(
+      (found) => {
+        if (stale) return
+        if ((found.state === 'draft' || found.state === 'approved') && found.employee_id === cardId) {
+          const texts: Record<string, string> = {}
+          for (const key of [...DOC_FIELDS.application, ...DOC_FIELDS.notice]) {
+            const value = found[key]
+            if (typeof value === 'string') texts[key] = value
+            else if (Array.isArray(value)) texts[key] = value.join('\n')
+          }
+          documentDateSet.current = true
+          setType(left.type)
+          setFields(texts)
+          setDocumentDate(found.document_date)
+          setDoc(found)
+        } else memory.set(null)
+        setRestore(null)
+      },
+      (err: { status?: number } | null) => {
+        if (stale) return
+        if (err?.status === 404) memory.set(null)
+        setRestore(err?.status === 404 ? null : 'failed')
+      },
+    )
+    return () => {
+      stale = true
+    }
+  }, [tenant, cardId, initialDocument, attempt])
   /** The basis line of the order: the screen proposes it from the document until the officer types one. */
   const [typedBasis, setTypedBasis] = useState<string | null>(null)
   const [order, setOrder] = useState(() => readDismissalValues(undefined))
@@ -135,11 +198,14 @@ export function HrDismissalTab({
           if (key === 'grounds') typed.grounds = value.split('\n').map((l) => l.trim()).filter(Boolean)
           else if (value !== '') typed[key] = value
         }
-        setDoc(await hrDismissalApi.create({ kind, employee_id: cardId, document_date: documentDate, ...typed }))
+        const created = await hrDismissalApi.create({ kind, employee_id: cardId, document_date: documentDate, ...typed })
+        openDismissal(tenant, cardId).set({ type, id: created.record_id })
+        setDoc(created)
       } else if (what === 'approve' && doc) {
         setDoc(await hrDismissalApi.approve(doc.record_id))
       } else if (what === 'delete' && doc) {
         await hrDismissalApi.remove(doc.record_id)
+        openDismissal(tenant, cardId).set(null)
         setDoc(null)
       } else if (what === 'order') {
         const created = await hrApi.createOrder({
@@ -149,6 +215,7 @@ export function HrDismissalTab({
           employees: [cardId],
           body: dismissalBody(type, doc ? { [`${kind}_id`]: doc.record_id } : {}, order),
         })
+        openDismissal(tenant, cardId).set(null)
         void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
         navigate(`/admin/hr/orders/${encodeURIComponent(created.record_id)}`)
       }
@@ -165,6 +232,31 @@ export function HrDismissalTab({
   const busy = action.isPending
   const locked = doc !== null
   const set = (key: string) => (value: string) => setFields({ ...fields, [key]: value })
+
+  if (restore !== null)
+    return (
+      <section className="lf-card" aria-labelledby="hr-dismissal-title">
+        <div className="lf-card__head">
+          <h3 className="lf-card__title" id="hr-dismissal-title">
+            {t('hr.dismissal.title')}
+          </h3>
+        </div>
+        <div className="lf-card__body lf-form" aria-busy={restore === 'loading'}>
+          {restore === 'loading' ? (
+            <Skeleton />
+          ) : (
+            <>
+              <Banner tone="danger">{t('hr.dismissal.loadFailed')}</Banner>
+              <div className="lf-btn-row">
+                <Button variant="secondary" onClick={() => setAttempt(attempt + 1)}>
+                  {t('hr.employees.retry')}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    )
 
   return (
     <section className="lf-card" aria-labelledby="hr-dismissal-title">
@@ -199,7 +291,10 @@ export function HrDismissalTab({
               label={t('hr.dismissal.field.documentDate')}
               value={documentDate}
               disabled={locked}
-              onChange={setDocumentDate}
+              onChange={(value) => {
+                documentDateSet.current = true
+                setDocumentDate(value)
+              }}
             />
             {DOC_FIELDS[kind].map((key) => (
               <Field
@@ -258,7 +353,13 @@ export function HrDismissalTab({
         {(skip || approved) && (
           <>
             <h4 className="lf-card__title">{t('hr.dismissal.order.title')}</h4>
-            <DateField label={t('hr.order.field.date')} value={orderDate} disabled={busy} onChange={setOrderDate} />
+            <DateField label={t('hr.order.field.date')} value={orderDate}
+              disabled={busy}
+              onChange={(value) => {
+                orderDateSet.current = true
+                setOrderDate(value)
+              }}
+            />
             <DismissalOrderFields values={order} onChange={setOrder} disabled={busy} withReason={skip} />
             <Field label={t('hr.order.field.basis')} width="m">
               <input id="hr-dismissal-basis" value={basis} disabled={busy} onChange={(e) => setTypedBasis(e.target.value)} />

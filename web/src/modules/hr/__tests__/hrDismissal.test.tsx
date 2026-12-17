@@ -42,6 +42,7 @@ const refused = (detail: string) => Object.assign(new Error(detail), { status: 4
 beforeEach(() => {
   useUiLocaleStore.setState({ locale: 'en' } as never)
   Object.values(clientMock).forEach((m) => m.mockReset())
+  sessionStorage.clear()
 })
 afterEach(cleanup)
 
@@ -222,6 +223,133 @@ describe('the dismissal tab', () => {
     wrap(<HrDismissalTab cardId="card-1" />)
     fireEvent.click(screen.getByTestId('hr-dismissal-save'))
     expect(await screen.findByText(sentence)).toBeInTheDocument()
+  })
+})
+
+describe('a basis document of the card after the tab is opened again', () => {
+  const stored = (state: string) => ({
+    record_id: 'doc-1', kind: 'notice', employee_id: 'card-1', state, document_date: '2026-03-02',
+    place: 'Inventedburg', grounds: ['First invented ground', 'Second invented ground'],
+    ...(state === 'approved' ? { number: '7' } : {}),
+  })
+  /** Saves a notice (and approves it when asked), then leaves the tab. */
+  const leaveWith = async (state: 'draft' | 'approved') => {
+    const view = wrap(<HrDismissalTab cardId="card-1" initialType="probation_failed" />)
+    clientMock.post.mockResolvedValueOnce(stored('draft'))
+    fireEvent.click(screen.getByTestId('hr-dismissal-save'))
+    const approve = await screen.findByTestId('hr-dismissal-approve')
+    if (state === 'approved') {
+      clientMock.post.mockResolvedValueOnce(stored('approved'))
+      fireEvent.click(approve)
+      await screen.findByTestId('hr-dismissal-approved')
+    }
+    view.unmount()
+    clientMock.post.mockClear()
+  }
+  const reads = (answer: () => Promise<unknown>) =>
+    clientMock.get.mockImplementation(async (path: string) => (path === `${DOCS}/doc-1` ? answer() : {}))
+
+  it('a saved draft comes back with its type and its text, to approve or to delete', async () => {
+    await leaveWith('draft')
+    reads(async () => stored('draft'))
+    wrap(<HrDismissalTab cardId="card-1" />)
+    expect(await screen.findByTestId('hr-dismissal-approve')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-dismissal-delete')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-dismissal-save')).toBeNull()
+    expect(screen.getByLabelText('City')).toHaveValue('Inventedburg')
+    expect(screen.getByLabelText('Grounds')).toHaveValue('First invented ground\nSecond invented ground')
+  })
+
+  it('an approved notice comes back with its number, and the order rests on it', async () => {
+    await leaveWith('approved')
+    reads(async () => stored('approved'))
+    wrap(<HrDismissalTab cardId="card-1" />)
+    expect(await screen.findByTestId('hr-dismissal-approved')).toHaveTextContent('Number 7')
+    type('Last working day', '2026-03-31')
+    clientMock.post.mockResolvedValueOnce({ record_id: 'order-1' })
+    fireEvent.click(screen.getByTestId('hr-dismissal-create-order'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(`${BASE}/orders`, expect.objectContaining({
+        body: { type: 'probation_failed', last_working_day: '2026-03-31', notice_id: 'doc-1' },
+      })),
+    )
+    expect(clientMock.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('a document is remembered for its own card only', async () => {
+    await leaveWith('draft')
+    wrap(<HrDismissalTab cardId="card-2" />)
+    expect(screen.getByTestId('hr-dismissal-save')).toBeInTheDocument()
+    expect(clientMock.get).not.toHaveBeenCalledWith(`${DOCS}/doc-1`)
+  })
+
+  it('a deleted draft is forgotten', async () => {
+    await leaveWith('draft')
+    reads(async () => stored('draft'))
+    const view = wrap(<HrDismissalTab cardId="card-1" />)
+    clientMock.delete.mockResolvedValue(undefined)
+    fireEvent.click(await screen.findByTestId('hr-dismissal-delete'))
+    await screen.findByTestId('hr-dismissal-save')
+    view.unmount()
+    clientMock.get.mockClear()
+    wrap(<HrDismissalTab cardId="card-1" />)
+    expect(screen.getByTestId('hr-dismissal-save')).toBeInTheDocument()
+    expect(clientMock.get).not.toHaveBeenCalledWith(`${DOCS}/doc-1`)
+  })
+
+  it('a document is forgotten once its order is created', async () => {
+    await leaveWith('approved')
+    reads(async () => stored('approved'))
+    const view = wrap(<HrDismissalTab cardId="card-1" />)
+    await screen.findByTestId('hr-dismissal-approved')
+    type('Last working day', '2026-03-31')
+    clientMock.post.mockResolvedValueOnce({ record_id: 'order-1' })
+    fireEvent.click(screen.getByTestId('hr-dismissal-create-order'))
+    await waitFor(() => expect(sessionStorage.length).toBe(0))
+    view.unmount()
+  })
+
+  it.each(['cancelled', 'gone'])('a document that is %s by now is forgotten and the form is empty', async (how) => {
+    await leaveWith('draft')
+    reads(async () => {
+      if (how === 'gone') throw Object.assign(new Error('not found'), { status: 404 })
+      return stored('cancelled')
+    })
+    wrap(<HrDismissalTab cardId="card-1" />)
+    expect(await screen.findByTestId('hr-dismissal-save')).toBeInTheDocument()
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('a failed read says so and offers a retry, and no second document can be saved meanwhile', async () => {
+    await leaveWith('draft')
+    reads(async () => {
+      throw Object.assign(new Error('down'), { status: 503 })
+    })
+    wrap(<HrDismissalTab cardId="card-1" />)
+    expect(await screen.findByText('The saved document of this employee could not be loaded.')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-dismissal-save')).toBeNull()
+    reads(async () => stored('draft'))
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('hr-dismissal-approve')).toBeInTheDocument()
+  })
+})
+
+describe('the default dates of the dismissal tab', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('are the day of the tenant, not the day of the browser', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 10:30 UTC: already the next day at UTC+14, whatever zone the test host is in.
+    vi.setSystemTime(new Date(Date.UTC(2031, 2, 2, 10, 30)))
+    clientMock.get.mockResolvedValue({ timezone: 'Pacific/Kiritimati' })
+    clientMock.post.mockResolvedValue({ record_id: 'doc-9', kind: 'application', state: 'draft' })
+    wrap(<HrDismissalTab cardId="card-9" />)
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    fireEvent.click(screen.getByTestId('hr-dismissal-save'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(DOCS, expect.objectContaining({ document_date: '2031-03-03' })),
+    )
   })
 })
 

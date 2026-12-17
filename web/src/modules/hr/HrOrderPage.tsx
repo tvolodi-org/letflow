@@ -28,13 +28,12 @@ import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
-import { dayIsoInZone } from '@/i18n/format'
 import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
 import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
 import { EMPTY_LEAVE, LeaveFields, LeaveOrderEmployee, LeavePreviewLines, leaveAttrs, readLeaveValues, type LeaveValues } from './HrLeaveForms'
 import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
-import { DismissalOrderFields } from './HrDismissal'
+import { DismissalOrderFields, todayIn } from './HrDismissal'
 import { dismissalBody, dismissalRefusalId, readDismissalValues } from './hrDismissal.api'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
@@ -56,19 +55,6 @@ interface Line {
 }
 
 const EMPTY_LINE: Line = { employee_id: '', amount: '' }
-
-/** The day of the tenant, not the day of the server: between 00:00 and the offset of the zone of the
- *  tenant the UTC day is the day before, and the order of that day is refused by the server. The day of
- *  the browser is the fallback: a zone the browser does not know is no reason to refuse the screen. */
-function todayIn(timeZone?: string | null): string {
-  const browserDay = (): string => {
-    const now = new Date()
-    const pad = (n: number): string => String(n).padStart(2, '0')
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-  }
-  if (!timeZone) return browserDay()
-  return dayIsoInZone(new Date(), timeZone) || browserDay()
-}
 
 /** The refusal the server names in the problem detail; the code is its own word. */
 function refusalId(err: unknown): string {

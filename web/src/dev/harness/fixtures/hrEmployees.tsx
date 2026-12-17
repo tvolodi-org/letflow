@@ -8,6 +8,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { dismissToast, getToastSnapshot, useToast } from '@/hooks/useToast'
 import { HrDismissalTab } from '@/modules/hr/HrDismissal'
+import { openDismissal } from '@/modules/hr/hrDismissal.api'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
 import HrOrderPage from '@/modules/hr/HrOrderPage'
 import { HrIntlProvider } from '@/modules/hr/hrMessages'
@@ -259,6 +260,24 @@ export const hrEmployeeScreens: HarnessScreen[] = [
           />
         </HrIntlProvider>,
       ),
+  },
+  {
+    // The tab of a card that was left with a saved document, when the read of that document fails.
+    name: 'hr-dismissal-load-error',
+    routes: [
+      {
+        match: (path, method) => path === '/api/v1/modules/hr/dismissal-documents/doc-unreachable' && method === 'GET',
+        reply: () => ({ status: 503, body: {} }),
+      },
+    ],
+    render: () => {
+      openDismissal('harness-tenant', 'card-unreachable').set({ type: 'agreement', id: 'doc-unreachable' })
+      return page(
+        <HrIntlProvider>
+          <HrDismissalTab cardId="card-unreachable" />
+        </HrIntlProvider>,
+      )
+    },
   },
   {
     // The draft dismissal order in the order screen.
