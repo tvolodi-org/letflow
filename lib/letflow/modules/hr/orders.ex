@@ -109,7 +109,7 @@ defmodule Letflow.Modules.Hr.Orders do
     actor = Map.get(opts, :actor_id)
     if not is_binary(actor), do: raise(ArgumentError, "Hr.Orders: opts need :actor_id")
 
-    Repo.transaction(fn ->
+    locked_transaction(prefix, id, fn ->
       with {:ok, order} <- get(prefix, id),
            :ok <- lock(prefix, order["record_id"]),
            {:ok, order} <- get(prefix, id),
@@ -722,4 +722,16 @@ defmodule Letflow.Modules.Hr.Orders do
     |> ReadApi.lookup_many(ids, @card)
     |> Map.new(fn card -> {card["record_id"], card_short_name(card)} end)
   end
+
+  # A dismissal and the order that cancels it change the card and count the employee's open
+  # dismissals, so their approval runs under the card's lock like the draft writers (R4).
+  defp locked_transaction(prefix, id, fun) do
+    with {:ok, order} <- get(prefix, id),
+         do: with_approval_lock(prefix, order, fn -> Repo.transaction(fun) end)
+  end
+
+  defp with_approval_lock(prefix, %{"kind" => "cancellation", "employees" => [emp]}, fun),
+    do: Hr.Cards.with_card_lock(prefix, emp, fun)
+
+  defp with_approval_lock(prefix, order, fun), do: with_employee_lock(prefix, order, fun)
 end
