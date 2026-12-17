@@ -320,8 +320,48 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
                "frontend" => "Frontend gate (npm run check)",
                "mobile" => "Mobile gate (flutter analyze + test + build)",
                "full_run_marker" => "Selective CI markers (main)",
-               "uat_tooling" => "UAT tooling tests"
+               "uat_tooling" => "UAT tooling tests",
+               "warm-postgres-image" => "Warm postgres image cache"
              }
+    end
+  end
+
+  describe "T-4660: the backend jobs start postgres from the cached image" do
+    test "one cache writer; the backend jobs restore, verify, then start it themselves" do
+      jobs = ci()["jobs"]
+      refute Map.has_key?(jobs["warm-postgres-image"], "needs")
+
+      writers =
+        for {job, spec} <- jobs,
+            step <- spec["steps"] || [],
+            get_in(step, ["with", "key"]) == "${{ env.CI_POSTGRES_CACHE_KEY }}",
+            step["uses"] != "actions/cache/restore@v4",
+            do: {job, step["uses"]}
+
+      assert writers == [{"warm-postgres-image", "actions/cache@v4"}]
+
+      env = ci()["env"]
+      [_, digest] = String.split(env["CI_POSTGRES_IMAGE"], "@sha256:")
+      assert env["CI_POSTGRES_CACHE_KEY"] == "postgres-image-sha256-" <> digest
+
+      for job <- ["backend_static", "backend_shard"] do
+        spec = jobs[job]
+        refute Map.has_key?(spec, "services"), job
+        assert spec["needs"] == ["changes", "warm-postgres-image"], job
+
+        names = Enum.map(spec["steps"], & &1["name"])
+
+        order =
+          for name <- [
+                "Restore the cached postgres image",
+                "Load and verify the pinned postgres image",
+                "Start Postgres",
+                "Tune Postgres for CI (durability off, throwaway database)"
+              ],
+              do: Enum.find_index(names, &(&1 == name))
+
+        assert Enum.all?(order, &is_integer/1) and order == Enum.sort(order), job
+      end
     end
   end
 end
