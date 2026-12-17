@@ -245,6 +245,7 @@ export function useTenantScopedQueryKeys() {
     me: {
       memberships: queryKeys.me.memberships,
       modules: () => queryKeys.me.modules(tenantId),
+      menu: () => queryKeys.me.menu(tenantId),
       preferences: () => queryKeys.me.preferences(tenantId),
       tenantSettings: () => queryKeys.me.tenantSettings(tenantId),
       notifications: () => queryKeys.me.notifications(tenantId),

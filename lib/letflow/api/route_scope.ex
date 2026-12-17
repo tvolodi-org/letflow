@@ -293,6 +293,13 @@ defmodule Letflow.Api.RouteScope do
       class: :self_service,
       ruling: "SEC-REQ-449-access"
     },
+    # T-4630: the caller's own side menu (installed modules' records, filtered by own permissions).
+    %{
+      route: "GET /me/menu",
+      key: :MyAccessRead,
+      class: :self_service,
+      ruling: "SEC-T4630-menu-get"
+    },
     %{
       route: "GET /me/preferences",
       key: :MyAccessRead,
