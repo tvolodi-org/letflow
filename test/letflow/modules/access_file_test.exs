@@ -60,15 +60,18 @@ defmodule Letflow.Modules.AccessFileTest do
     end
 
     test "the committed file parses to exactly this" do
-      assert AccessFile.parse(File.read!("priv/modules/hr/access.json")) ==
-               {:ok,
-                %{
-                  grants_key: "role_grants",
-                  permissions: [
-                    %{name: "HrAccess", kind: :restricted, concealed: false},
-                    %{name: "HrOrdersSignRead", kind: :restricted, concealed: true}
-                  ]
-                }}
+      # The routes are pinned row by row in `Letflow.Modules.Hr.AccessTest`; the rest of the
+      # parsed map is pinned whole here, so no other key can appear unnoticed.
+      assert {:ok, parsed} = AccessFile.parse(File.read!("priv/modules/hr/access.json"))
+      assert length(parsed.routes) == 54
+
+      assert Map.delete(parsed, :routes) == %{
+               grants_key: "role_grants",
+               permissions: [
+                 %{name: "HrAccess", kind: :restricted, concealed: false},
+                 %{name: "HrOrdersSignRead", kind: :restricted, concealed: true}
+               ]
+             }
     end
 
     test "every production manifest still validates, the file's names included" do
@@ -229,6 +232,29 @@ defmodule Letflow.Modules.AccessFileTest do
       assert validate("[]") == {:error, {:access_not_an_object, nil}}
 
       assert validate(file([], %{"format" => 2})) == {:error, {:access_unsupported_format, 2}}
+    end
+
+    test "a wrong route line" do
+      declared = [%{"name" => "MadeUpRead", "kind" => "ordinary"}]
+      ok = %{"method" => "GET", "path" => "/things/:id", "permission" => "MadeUpRead"}
+      routes = &validate(file(declared, %{"routes" => &1}))
+
+      assert routes.([ok]) == :ok
+
+      assert routes.([%{ok | "method" => "TRACE"}]) ==
+               {:error, {:access_invalid_route_method, "TRACE"}}
+
+      assert routes.([%{ok | "path" => "things"}]) ==
+               {:error, {:access_invalid_route_path, "things"}}
+
+      # a path is relative to the module's mount: the full address would never match
+      assert routes.([%{ok | "path" => "/modules/made_up/things"}]) ==
+               {:error, {:access_invalid_route_path, "/modules/made_up/things"}}
+
+      assert routes.([%{ok | "permission" => "AuditRead"}]) ==
+               {:error, {:access_undeclared_route_permission, "AuditRead"}}
+
+      assert routes.([ok, ok]) == {:error, {:access_duplicate_route, {"GET", "/things/:id"}}}
     end
 
     test "reading a file's text creates no atom (G-12 unsafe_atom)" do

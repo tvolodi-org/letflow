@@ -28,6 +28,11 @@ defmodule Letflow.Modules.Hr do
   are declared in `priv/modules/hr/access.json` as `restricted`; neither is named in core code or
   in the manifest's own `permissions` list. A new permission of the module is a line in that file.
 
+  Since T-4646 the permission of every route of the module is a line in the `routes` of the same
+  file; the manifest's `route_policies` is empty and core code names no route of the module. A new
+  route is a line there, the route in the router and a row in
+  `test/letflow/modules/hr/access_test.exs`.
+
   ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.8.0
 
   The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
@@ -175,11 +180,7 @@ defmodule Letflow.Modules.Hr do
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
-    route_policies: [
-      {"GET", "/orders-for-signature", :HrOrdersSignRead},
-      {"GET", "/orders-for-signature/:id", :HrOrdersSignRead},
-      {"POST", "/orders-for-signature/:id/print", :HrOrdersSignRead}
-    ],
+    route_policies: [],
     manages_entity_types: [
       "hr_employee_card",
       "hr_company_signer",

@@ -1612,107 +1612,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/number-sequences"), do: :NumberSequencesManage
   def endpoint_policy_key("GET", "/number-sequences"), do: :NumberSequencesManage
   # T-4374 (HR build slice 3, P-3): the counter edit is the HR officer's, not the administrator's.
+  # A core route that asks for a permission of module hr; the module's own routes are declared in
+  # `priv/modules/hr/access.json` (T-4646) and resolved by the module route fallback below.
   def endpoint_policy_key("PUT", "/number-sequences/:key/counter"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/employees"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id"), do: :HrAccess
-  # T-4407 (HR B4): the change of a card and its change log are the HR officer's.
-  def endpoint_policy_key("PATCH", "/modules/hr/employees/:id"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id/history"), do: :HrAccess
-  # T-4434 (HR H3 B5): the tax-deduction ticks of the card are the HR officer's, like the card
-  # itself. The module manifest cannot carry this key: a `route_policies` entry may only name a
-  # permission of the module's own (catalog rule: `{:undeclared_route_permission, permission}`),
-  # and `:HrAccess` is a core permission.
-  def endpoint_policy_key("PUT", "/modules/hr/employees/:id/deductions"), do: :HrAccess
-  # T-4437 (HR H3 B6): the print of a card document (the hiring application and the tax-deduction
-  # statement) and the empty form of a card print. The LITERAL path of the empty form stands
-  # BEFORE the `:id` clause, so "print-empty" is not read as a card id.
-  def endpoint_policy_key("GET", "/modules/hr/employees/print-empty"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id/print"), do: :HrAccess
-  # T-4425 (HR B2): the draft order routes of module hr are the HR officer's.
-  def endpoint_policy_key("GET", "/modules/hr/orders"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders"), do: :HrAccess
-  # T-4428 (HR B5): the print of an order, the empty form of a kind and the mark after the paper
-  # signature are the HR officer's, like the order itself. The LITERAL path of the empty form
-  # stands BEFORE the `:id` clause, so "print-empty" is not read as an order id.
-  def endpoint_policy_key("GET", "/modules/hr/orders/print-empty"), do: :HrAccess
-  # T-4592: the printed register of one series is the HR officer's, like the register itself.
-  def endpoint_policy_key("GET", "/modules/hr/orders/print-register"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/print"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/close"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/orders/:id"), do: :HrAccess
-  def endpoint_policy_key("PATCH", "/modules/hr/orders/:id"), do: :HrAccess
-  def endpoint_policy_key("DELETE", "/modules/hr/orders/:id"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id/documents"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/approve"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/cancel"), do: :HrAccess
-  # T-4413 (HR H6-2): the month sheet routes are the HR officer's.
-  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/corrections"),
-    do: :HrAccess
-
-  def endpoint_policy_key("DELETE", "/modules/hr/timesheets/:year/:month/corrections/:id"),
-    do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/close"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
-
-  # T-4415 (HR H6-5): the print of the month sheet and its empty form are the HR officer's.
-  def endpoint_policy_key("GET", "/modules/hr/timesheets/print-empty"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/print"), do: :HrAccess
-
-  # T-4436 (H3 B3): the hiring process and the "probation passed" mark.
-  def endpoint_policy_key("GET", "/modules/hr/hirings"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/hirings"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/hirings/:id"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/complete"),
-    do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/not-needed"),
-    do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/cancel"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
-
-  # T-4451 (H4-1): the basis documents of a dismissal.
-  def endpoint_policy_key("POST", "/modules/hr/dismissal-documents"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/dismissal-documents/:id"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/dismissal-documents/:id/approve"),
-    do: :HrAccess
-
-  def endpoint_policy_key("DELETE", "/modules/hr/dismissal-documents/:id"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/dismissal-documents/:id/cancel"),
-    do: :HrAccess
-
-  # T-4457 (HR H5-2): the leave application.
-  def endpoint_policy_key("POST", "/modules/hr/leave-applications"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/leave-applications/:id"), do: :HrAccess
-  def endpoint_policy_key("PATCH", "/modules/hr/leave-applications/:id"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/leave-applications/:id/approve"), do: :HrAccess
-  def endpoint_policy_key("DELETE", "/modules/hr/leave-applications/:id"), do: :HrAccess
-
-  # T-4441 (HR H3 B10): the two registers of the hiring are the HR officer's, like the card. The
-  # module manifest cannot carry this key: a `route_policies` entry may only name a permission of
-  # the module's own, and `:HrAccess` is a core permission.
-  def endpoint_policy_key("GET", "/modules/hr/registers/contracts"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/registers/assignments"), do: :HrAccess
-
-  # T-4458 (HR H5-3): the leave balance register of a card and its correction are the HR
-  # officer's, like the card.
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id/leave-balance"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/employees/:id/leave-balance/corrections"),
-    do: :HrAccess
-
-  # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
-  def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage
@@ -1835,10 +1737,10 @@ defmodule Letflow.Api.Authorization do
 
   # REQ-401 §4 — the Catalog-module route fallback. Every module route is
   # mounted at `/modules/<id>/<rest>` (relative to `/api/v1`, same convention
-  # every clause above uses). Resolves to the permission atom the module's
-  # own manifest `route_policies` declares for `(method, "/" <> rest)`, or
-  # `:Unknown` if the module id is unregistered or no route_policies entry
-  # matches — see `module_route_permission/3` below. Inserted immediately
+  # every clause above uses). Resolves to the permission atom the module declares
+  # for `(method, "/" <> rest)` in its manifest's `route_policies` or in the
+  # `routes` of its `access.json` (T-4646, D-286), or `:Unknown` if the id is
+  # unregistered or no route matches (`module_route_permission/3`). Inserted immediately
   # before the final catch-all; every clause above keeps its exact position
   # and body, so no existing (method, path) pair's result changes.
   def endpoint_policy_key(method, "/modules/" <> rest) do
@@ -1857,7 +1759,8 @@ defmodule Letflow.Api.Authorization do
         :Unknown
 
       {:ok, entry_module} ->
-        entry_module.manifest().route_policies
+        entry_module.manifest()
+        |> Letflow.Modules.Catalog.route_policies_of()
         |> Enum.find(fn {route_method, path_pattern, _permission} ->
           route_method == method and path_pattern == sub_path
         end)

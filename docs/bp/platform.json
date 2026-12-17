@@ -4843,7 +4843,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2294"
+          "lib/letflow/api/authorization.ex:2257"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
@@ -5684,19 +5684,18 @@
         ],
         "functions": [
           "today: a module's route gets its permission from the manifest route_policies",
-          "today: an HR route gets its permission from a clause of the core function endpoint_policy_key",
-          "planned: a module's route, HR's included, gets it from the module's data file"
+          "today: an HR route gets its permission from the routes of the module's data file priv/modules/hr/access.json (slice 2, T-4646)",
+          "planned: the other modules' routes get it from their own data files"
         ],
         "route": [
           "every route under /api/v1/modules/<module>/"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:1866",
-          "lib/letflow/api/authorization.ex:1629",
-          "lib/letflow/modules/hr/hr.ex:174",
+          "lib/letflow/api/authorization.ex:1756",
+          "priv/modules/hr/access.json:15",
           "lib/letflow/modules/stock/stock.ex:514"
         ],
-        "result": "the request is let through or refused by the permission of its route; planned: the same answer, with the HR lines declared in the HR module's data file"
+        "result": "the request is let through or refused by the permission of its route; the HR lines are declared in the HR module's data file"
       },
       {
         "actor": "tenant administrator",
@@ -5711,9 +5710,9 @@
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2291",
-          "lib/letflow/api/authorization.ex:2370",
-          "lib/letflow/modules/catalog.ex:714"
+          "lib/letflow/api/authorization.ex:2183",
+          "lib/letflow/api/authorization.ex:2196",
+          "lib/letflow/modules/catalog.ex:752"
         ],
         "result": "a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change"
       }
