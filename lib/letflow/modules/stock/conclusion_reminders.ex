@@ -26,13 +26,30 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
   next candidate and the next tick. Two nodes sweeping one tenant at the same instant are not
   guarded (the same bound the asset expiry reminder has).
 
+  **Only an active user is warned.** The mail carries the name of the conclusion, its TN VED code
+  and the end date of the company's register, so a user the company deactivated (a leaver) has no
+  business receiving it: the sweep keeps the ids of the settings list whose user of THIS tenant is
+  `:active` and drops the rest. The status is read from the tenant the prefix names (INV-1), so
+  a user of another company is not even seen. An id that names no user of this company is left to
+  `Letflow.Notifications.deliver/7`, which logs it as `skipped/no_email` (the design's section 6: a
+  recipient without an e-mail is logged and not repeated); only a user that is known and inactive
+  is dropped without a log row.
+
+  **Paging.** The due conclusions are read in pages of `@batch` and the pages are walked to the
+  end, in the order of their end date and their id, so a company with more than `@batch`
+  conclusions ending inside the window is warned of ALL of them in one tick (the asset expiry
+  reminder stops at the first page). The walk is bounded by the Poller, which kills the sweep of
+  one tenant that runs longer than `Letflow.Scheduler.sweep_task_timeout_ms/0`; a killed sweep
+  keeps what it warned and the rest is warned by the next tick.
+
   Never raises (INV-8). The register is read by the tenant `:prefix` only (INV-1) and every value
   is bound (INV-7).
   """
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, where: 3]
 
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Identity.User
   alias Letflow.Modules.Stock.ConclusionReads
   alias Letflow.Modules.TenantModule
   alias Letflow.Notifications
@@ -81,10 +98,15 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
 
       {tenant_id, days, recipients} ->
         today = DateTime.to_date(now)
+        recipients = warned_recipients(prefix, recipients)
 
-        prefix
-        |> due_conclusions(today, Date.add(today, days))
-        |> Enum.each(&warn(prefix, tenant_id, &1, recipients))
+        if recipients == [] do
+          :ok
+        else
+          each_due_conclusion(prefix, today, Date.add(today, days), fn conclusion ->
+            warn(prefix, tenant_id, conclusion, recipients)
+          end)
+        end
     end
 
     :ok
@@ -112,9 +134,73 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
     )
   end
 
+  # The users the company named that are still ACTIVE. A user the company deactivated (a leaver)
+  # is not warned any more: the mail carries the name of the conclusion, its TN VED code and the
+  # end date of the company's register. The status is read from the tenant the prefix names
+  # (INV-1), so a user of another company is not even seen.
+  #
+  # An id that names NO user of this company is kept and left to `Letflow.Notifications.deliver/7`,
+  # which logs it as `skipped/no_email` (the design's section 6: a recipient without an e-mail is
+  # logged and not repeated). Only a user that is known and INACTIVE is dropped, and it leaves no
+  # row in the delivery log.
+  defp warned_recipients(prefix, recipients) do
+    statuses = recipient_statuses(prefix, recipients)
+
+    recipients
+    |> Enum.uniq()
+    |> Enum.filter(fn user_id ->
+      case Ecto.UUID.cast(user_id) do
+        {:ok, id} -> Map.get(statuses, id) != :inactive
+        _error -> true
+      end
+    end)
+  end
+
+  defp recipient_statuses(prefix, recipients) do
+    ids =
+      Enum.flat_map(recipients, fn user_id ->
+        case Ecto.UUID.cast(user_id) do
+          {:ok, id} -> [id]
+          _error -> []
+        end
+      end)
+
+    if ids == [] do
+      %{}
+    else
+      Repo.all(from(u in User, where: u.id in ^ids, select: {u.id, u.status}), prefix: prefix)
+      |> Map.new()
+    end
+  end
+
+  # The due conclusions of the company, in pages of @batch, walked to the end. The cursor of a
+  # page is the {end date, id} of its last row, in the order of the query.
+  defp each_due_conclusion(prefix, today, edge, fun) do
+    page_due_conclusions(prefix, today, edge, nil, fun)
+  end
+
+  defp page_due_conclusions(prefix, today, edge, cursor, fun) do
+    rows = due_page(prefix, today, edge, cursor)
+    Enum.each(rows, fun)
+
+    if length(rows) == @batch do
+      last = List.last(rows)
+
+      page_due_conclusions(
+        prefix,
+        today,
+        edge,
+        {last.field_values["valid_to"], last.record_id},
+        fun
+      )
+    end
+
+    :ok
+  end
+
   # The same borders as the "ending" filter of the register: the conclusion is registered, it has
   # started, and it ends within the window. ISO dates compare as text.
-  defp due_conclusions(prefix, today, edge) do
+  defp due_page(prefix, today, edge, cursor) do
     low = Date.to_iso8601(today)
     high = Date.to_iso8601(edge)
 
@@ -128,15 +214,32 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
       order_by: [asc: fragment("?->>'valid_to'", r.field_values), asc: r.record_id],
       limit: ^@batch
     )
+    |> after_cursor(cursor)
     |> Repo.all(prefix: prefix)
+  end
+
+  # The rows after the cursor in the order of the query: the end date first, the id breaks the tie.
+  defp after_cursor(query, nil), do: query
+
+  defp after_cursor(query, {valid_to, record_id}) do
+    where(
+      query,
+      [r],
+      fragment("?->>'valid_to'", r.field_values) > ^valid_to or
+        (fragment("?->>'valid_to'", r.field_values) == ^valid_to and r.record_id > ^record_id)
+    )
   end
 
   defp warn(prefix, tenant_id, %{record_id: id, field_values: fields}, recipients) do
     with {:ok, date} <- Date.from_iso8601(to_string(fields["valid_to"])) do
-      Enum.each(recipients, fn user_id ->
-        ref = trigger_ref(id, Date.to_iso8601(date), user_id)
+      date_text = Date.to_iso8601(date)
+      refs = Map.new(recipients, &{&1, trigger_ref(id, date_text, &1)})
+      done = reminded?(prefix, Map.values(refs))
 
-        unless reminded?(prefix, ref) do
+      Enum.each(recipients, fn user_id ->
+        ref = refs[user_id]
+
+        unless MapSet.member?(done, ref) do
           Notifications.deliver(
             @template,
             user_id,
@@ -152,11 +255,21 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
     :ok
   end
 
-  defp reminded?(prefix, ref) do
-    Repo.exists?(
-      from(d in Delivery, where: d.template_key == @template and d.trigger_ref == ^ref),
-      prefix: prefix
-    )
+  # The trigger references already written for one conclusion, in one query for the whole
+  # recipient list. Any status counts, so also a recipient without an e-mail.
+  defp reminded?(prefix, refs) do
+    if refs == [] do
+      MapSet.new()
+    else
+      Repo.all(
+        from(d in Delivery,
+          where: d.template_key == @template and d.trigger_ref in ^refs,
+          select: d.trigger_ref
+        ),
+        prefix: prefix
+      )
+      |> MapSet.new()
+    end
   end
 
   @doc false

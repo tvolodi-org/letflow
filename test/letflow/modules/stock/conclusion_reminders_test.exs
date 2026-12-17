@@ -44,7 +44,8 @@ defmodule Letflow.Modules.Stock.ConclusionRemindersTest do
 
   defp actor, do: Ecto.UUID.generate()
 
-  defp user!(schema), do: TokenMintFixture.role_holder!(schema, ["TASK_WORKER"])
+  defp user!(schema, attrs \\ []),
+    do: TokenMintFixture.role_holder!(schema, ["TASK_WORKER"], attrs)
 
   defp rows(schema) do
     Repo.all(
@@ -160,6 +161,30 @@ defmodule Letflow.Modules.Stock.ConclusionRemindersTest do
 
     # no such user of this company: the delivery log says the recipient has no address
     assert [%{status: "skipped", reason: "no_email"}] = rows(ctx.schema)
+  end
+
+  test "S9-REC-3: a user the company deactivated is not warned any more", ctx do
+    active = user!(ctx.schema)
+    leaver = user!(ctx.schema, status: :inactive)
+    settings!(ctx.a, 30, [active.id, leaver.id])
+    conclusion!(ctx.a, ctx.ma, "TH-22")
+
+    assert :ok = Reminders.send_reminders(ctx.schema, @now)
+
+    # the leaver keeps no mail and no row: the mail carries the name of the conclusion, its TN VED
+    # code and the end date of the company's register
+    assert [%{recipient_user_id: recipient, status: "sent"}] = rows(ctx.schema)
+    assert recipient == active.id
+    refute recipient == leaver.id
+  end
+
+  test "S9-REC-4: a company that named only deactivated users is warned nobody", ctx do
+    leaver = user!(ctx.schema, status: :inactive)
+    settings!(ctx.a, 30, [leaver.id])
+    conclusion!(ctx.a, ctx.ma, "TH-23")
+
+    assert :ok = Reminders.send_reminders(ctx.schema, @now)
+    assert rows(ctx.schema) == []
   end
 
   test "S9-DUP-1: a second sweep sends no second mail", ctx do
@@ -311,6 +336,43 @@ defmodule Letflow.Modules.Stock.ConclusionRemindersTest do
     end
   end
 
+  test "S9-PAGE-1: more conclusions than one page are all warned of, each one once", ctx do
+    user = user!(ctx.schema)
+    settings!(ctx.a, 30, [user.id])
+
+    one = conclusion!(ctx.a, ctx.ma, "TH-80")
+    written = fill_window!(ctx, one["id"], 200)
+
+    assert :ok = Reminders.send_reminders(ctx.schema, @now)
+
+    # 201 conclusions end inside the window: the second page is not lost and nothing is warned twice
+    expected =
+      Enum.map(written, fn {id, valid_to} -> Reminders.trigger_ref(id, valid_to, user.id) end) ++
+        [Reminders.trigger_ref(one["id"], day(10), user.id)]
+
+    refs = rows(ctx.schema) |> Enum.map(& &1.trigger_ref) |> Enum.sort()
+    assert length(refs) == 201
+    assert refs == Enum.sort(expected)
+  end
+
+  test "S9-MAIL-2: the kind word is written in the language of the company's mail", ctx do
+    tenant = Repo.get!(Tenant, ctx.a.tenant_id)
+    date = Date.add(@today, 30)
+    export = %{"name" => "TH-70 от 05.03.2026", "kind" => "export", "tnved_code" => "8471300000"}
+    import = Map.put(export, "kind", "import")
+
+    for {locale, export_word, import_word} <- [
+          {"en", "export", "import"},
+          {"ru", "вывоз", "ввоз"},
+          {"kk", "әкету", "әкелу"}
+        ] do
+      company = %{tenant | settings: Map.put(tenant.settings || %{}, "default_locale", locale)}
+
+      assert Reminders.values(export, date, company)["conclusion_kind"] == export_word
+      assert Reminders.values(import, date, company)["conclusion_kind"] == import_word
+    end
+  end
+
   test "S9-NEVER-1: a prefix that names no tenant warns nobody and never raises", _ctx do
     assert :ok = Reminders.send_reminders("no_such_schema", @now)
     assert :ok = Reminders.sweep("no_such_schema")
@@ -326,6 +388,47 @@ defmodule Letflow.Modules.Stock.ConclusionRemindersTest do
       "valid_from" => Date.to_iso8601(Date.add(today, -5)),
       "valid_to" => Date.to_iso8601(Date.add(today, 5))
     })
+  end
+
+  # `count` more registered conclusions ending inside the window, written straight into the
+  # projection table: `count` create+register round trips through the write API would take
+  # minutes, and the sweep reads the projection only (the write path is S2's own test). Returns
+  # the {record id, end date} of every row written.
+  defp fill_window!(ctx, source_id, count) do
+    source =
+      Repo.one!(
+        from(r in Latest,
+          where: r.entity_type == "stock_conclusion" and r.record_id == ^source_id
+        ),
+        prefix: ctx.schema
+      )
+
+    now = DateTime.utc_now()
+
+    written =
+      for i <- 1..count do
+        record_id = Ecto.UUID.generate()
+        valid_to = day(rem(i, 30) + 1)
+
+        %{
+          id: Ecto.UUID.generate(),
+          entity_type: "stock_conclusion",
+          record_id: record_id,
+          field_values:
+            source.field_values
+            |> Map.put("number", "TH-B#{i}")
+            |> Map.put("valid_to", valid_to),
+          deleted: false,
+          entity_def_version: source.entity_def_version,
+          last_event_global_seq: source.last_event_global_seq,
+          inserted_at: now,
+          updated_at: now
+        }
+      end
+
+    Repo.insert_all(Latest, written, prefix: ctx.schema)
+
+    Enum.map(written, fn row -> {row.record_id, row.field_values["valid_to"]} end)
   end
 
   # The stored end date of a registered conclusion, written directly: the platform offers no path
