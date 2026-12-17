@@ -1022,7 +1022,7 @@
     "id": "BP-HR-41",
     "area": "hr",
     "title": "Dismiss an employee: application or notice, then the dismissal order",
-    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and the screens are a later task (H4-4). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
+    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1037,8 +1037,8 @@
       {
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
-          "application form (planned)",
-          "notice form (planned)"
+          "dismissal tab of the employee card: application form",
+          "dismissal tab of the employee card: notice form"
         ],
         "functions": [
           "create a draft, execute and approve",
@@ -1068,7 +1068,7 @@
       {
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
-          "order form (planned)"
+          "dismissal tab of the employee card and the order screen: dismissal order form"
         ],
         "functions": [
           "refusal rules R1 to R6",
@@ -1185,7 +1185,7 @@
     "id": "BP-HR-52",
     "area": "hr",
     "title": "Keep the leave balance register and correct it",
-    "description": "The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT (T-4458): the register of the movements (taken, returned, correction), the plain read of the stored balance (the sum of the movements) and the correction route with R7. The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the computed accrual per working month and the balance recalculation read (T-4593), so the tab shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).",
+    "description": "The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT: the register of the movements (taken, returned, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the recalculated balance and of the monthly accrual lines on the card; the tab still shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",

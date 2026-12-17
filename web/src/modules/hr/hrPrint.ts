@@ -3,14 +3,18 @@
  *  cannot be printed and the words of a refused print.
  *
  *  The server's registry (`lib/letflow/modules/hr/order_kinds.ex`) is the authority: its
- *  `printable_kinds/0` is every kind that names a `form` there. `PRINTABLE_KINDS` mirrors that list —
- *  `bonus`, `cancellation`, `hiring`, `leave` (its template is H5-4's) and the three kinds of the working
- *  time (`weekend_work`, `overtime`, `business_trip`, T-4591). A kind that gets a template is added here. */
+ *  `printable_kinds/0` is every kind that names a `form` or the `forms` of its types. `PRINTABLE_KINDS`
+ *  mirrors that list — `bonus`, `cancellation`, `dismissal` (one template per type, H4-3), `hiring`,
+ *  `leave` (its template is H5-4's) and the three kinds of the working time (`weekend_work`, `overtime`,
+ *  `business_trip`, T-4591). A kind that gets a template is added here. */
+
+import { DISMISSAL_TYPES } from './hrDismissal.api'
 
 /** The kinds the server has a print form for. */
 export const PRINTABLE_KINDS = [
   'bonus',
   'cancellation',
+  'dismissal',
   'hiring',
   'leave',
   'weekend_work',
@@ -18,15 +22,26 @@ export const PRINTABLE_KINDS = [
   'business_trip',
 ] as const
 
-/** The card documents of the hiring that have a print form (BP-HR-35; the layouts of build rows
- *  B6 and B7): the hiring application, the labour contract, the tax-deduction statement and the
- *  personal sheet. The FILLED print is of the card of the employee, the EMPTY print carries no
+/** The empty forms of the orders, one entry per template: a dismissal order has one template per type,
+ *  and the server refuses its empty print without the `type`. */
+export const EMPTY_PRINT_FORMS: ReadonlyArray<{ id: string; kind: string; type?: string }> = PRINTABLE_KINDS.flatMap<{ id: string; kind: string; type?: string }>(
+  (kind) =>
+    kind === 'dismissal'
+      ? DISMISSAL_TYPES.map((type) => ({ id: `${kind}-${type}`, kind, type }))
+      : [{ id: kind, kind }],
+)
+
+/** The card documents that have a print form in the two card menus (BP-HR-35, BP-HR-41): the hiring
+ *  application, the labour contract, the tax-deduction statement, the personal sheet, and the
+ *  application and the employer's notice of a dismissal. The FILLED print is of the card of the employee, the EMPTY print carries no
  *  employee data and no number (design 5.1). */
 export const CARD_PRINT_FORMS = [
   { id: 'hr_app_hire', messageId: 'hr.print.form.application' },
   { id: 'hr_contract', messageId: 'hr.print.form.contract' },
   { id: 'hr_tax_ded', messageId: 'hr.print.form.statement' },
   { id: 'hr_pers_sheet', messageId: 'hr.print.form.persSheet' },
+  { id: 'hr_app_dismissal', messageId: 'hr.print.form.dismissalApplication' },
+  { id: 'hr_notice_dismissal', messageId: 'hr.print.form.dismissalNotice' },
 ] as const
 
 export function hasPrintForm(kind: string): boolean {

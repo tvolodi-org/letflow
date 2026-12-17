@@ -9,10 +9,7 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   officer's word, with a reason, either sign). The register is not a ledger (D-225): it only
   grows, a movement is never deleted and a returned leave keeps its `taken` row.
 
-  The STORED balance is the sum of the movements of the card. The earned days (the computed
-  accrual of the service) are not part of it: they are computed on the fly and the balance read
-  that adds them is the task T-4593. The leave application and order forms show the earned days
-  plus this sum (`Letflow.Modules.Hr.Leave`).
+  The one balance function is `balance_at/3`: these movements plus the days earned (on read, D4).
 
   The register starts empty with this version: a leave order approved before it (module version
   below 0.9.0) has no `taken` row and is not counted, because the module has no upgrade hook that
@@ -26,12 +23,15 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Letflow.CountryPack
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
+  alias Letflow.Identity
   alias Letflow.Modules.Hr
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
+  alias Letflow.TenantProvisioning
 
   @type_name "hr_leave_movement"
   @card "hr_employee_card"
@@ -42,28 +42,28 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   @days_max "999.99"
 
   @doc """
-  The stored balance of a card and its movements, newest date first. An id that is not a card of
-  this tenant (unknown, malformed, another tenant's) is `{:error, :not_found}` (INV-5, INV-10).
+  The stored balance of a card, its movements and the recalculation (see `recalculated/3`). An id
+  that is no card of this tenant is `:not_found`, before the params are read (INV-5, INV-10).
   """
-  @spec read(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
-  def read(prefix, card_id) when is_binary(prefix) do
-    with {:ok, card} <- card(prefix, card_id) do
-      rows = rows(prefix, card)
-
-      {:ok,
-       %{
-         "employee_card_id" => card,
-         "balance" => Decimal.to_string(sum(rows), :normal),
-         "movements" => Enum.map(rows, &view/1)
-       }}
-    end
+  @spec read(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def read(prefix, card_id, params \\ %{}) when is_binary(prefix) and is_map(params) do
+    with {:ok, card} <- card(prefix, card_id), do: recalculated(prefix, card, params)
   end
 
-  @doc "The stored balance of a card: the sum of its movements (zero when it has none)."
-  @spec stored_balance(String.t(), term()) :: Decimal.t()
-  def stored_balance(prefix, card_id) when is_binary(prefix) do
-    prefix |> rows(card_id) |> sum()
-  end
+  @type balance :: %{
+          required(:start) => Date.t() | nil,
+          required(:earned) => Decimal.t() | nil,
+          required(:stored) => Decimal.t(),
+          required(:balance) => Decimal.t(),
+          optional(atom()) => term()
+        }
+
+  @doc """
+  The one balance function: earned to `as_of` (D4) plus the sum of the stored movements.
+  """
+  @spec balance_at(String.t(), term(), Date.t()) :: balance()
+  def balance_at(prefix, card_id, %Date{} = as_of) when is_binary(prefix),
+    do: compute(prefix, card_id, as_of, prefix |> rows(card_id) |> sum())
 
   @doc """
   A correction of the balance (R7): one `correction` row with a reason and a signed number of
@@ -147,6 +147,138 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
       _ -> :ok
     end
   end
+
+  @doc "The first day of the first assignment of the card (the accrual starts there), or nil."
+  @spec assignment_start(String.t(), term()) :: Date.t() | nil
+  def assignment_start(prefix, emp) when is_binary(emp) do
+    from(r in Latest,
+      where:
+        r.entity_type == "hr_assignment" and not r.deleted and
+          fragment("lower(?->>'employee_id') = ?", r.field_values, ^emp),
+      select: min(fragment("?->>'from_date'", r.field_values))
+    )
+    |> Repo.one(prefix: prefix)
+    |> case do
+      nil -> nil
+      date -> Date.from_iso8601!(date)
+    end
+  end
+
+  def assignment_start(_prefix, _emp), do: nil
+
+  @doc "The settings of the tenant that owns `prefix` (empty when it cannot be read)."
+  @spec settings(String.t()) :: map()
+  def settings(prefix) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, %{settings: %{} = settings}} <- Identity.get_tenant(tenant_id) do
+      settings
+    else
+      _ -> %{}
+    end
+  end
+
+  # --- the accrual -----------------------------------------------------------------------------
+
+  # `balance` is the stored sum of the movements, `recalculated_balance` adds the earned days.
+  # `as_of` is an ISO date (default today); `accrual=months` adds the derived line per month.
+  defp recalculated(prefix, card, params) do
+    with {:ok, as_of} <- as_of(params),
+         {:ok, lines?} <- accrual_lines?(params) do
+      rows = rows(prefix, card)
+      computed = compute(prefix, card, as_of, sum(rows))
+
+      view = %{
+        "employee_card_id" => card,
+        "balance" => Decimal.to_string(computed.stored, :normal),
+        "movements" => Enum.map(rows, &view/1),
+        "as_of" => Date.to_iso8601(as_of),
+        "earned" => computed.earned && Decimal.to_string(computed.earned, :normal),
+        "recalculated_balance" => Decimal.to_string(computed.balance, :normal)
+      }
+
+      {:ok, if(lines?, do: Map.put(view, "accrual", accrual(computed)), else: view)}
+    end
+  end
+
+  defp compute(prefix, card_id, as_of, stored) do
+    case assignment_start(prefix, card_id) do
+      nil ->
+        %{start: nil, earned: nil, stored: stored, balance: stored}
+
+      start ->
+        per_year = days_per_year(prefix)
+        months = full_months(start, as_of)
+        earned = earned(per_year, months)
+
+        %{
+          start: start,
+          months: months,
+          per_year: per_year,
+          earned: earned,
+          stored: stored,
+          balance: Decimal.add(earned, stored)
+        }
+    end
+  end
+
+  # A month is full on the day of the month of the start, or on the last day of a shorter month.
+  defp full_months(start, date) do
+    full = (date.year - start.year) * 12 + date.month - start.month
+    short? = date.day < start.day and date != Date.end_of_month(date)
+    max(if(short?, do: full - 1, else: full), 0)
+  end
+
+  defp earned(per_year, months),
+    do: per_year |> Decimal.mult(months) |> Decimal.div(12) |> Decimal.round(2)
+
+  # One derived line per full month. A line is the difference of two rounded totals, so the
+  # lines add up to `earned` exactly.
+  defp accrual(%{start: nil}), do: []
+
+  defp accrual(%{start: start, months: months, per_year: per_year}) do
+    for n <- 1..months//1 do
+      days = Decimal.sub(earned(per_year, n), earned(per_year, n - 1))
+
+      %{
+        "date" => start |> Date.shift(month: n) |> Date.to_iso8601(),
+        "days" => Decimal.to_string(days, :normal)
+      }
+    end
+  end
+
+  defp days_per_year(prefix) do
+    settings = settings(prefix)
+
+    days =
+      case settings["leave.days_per_year"] do
+        d when is_integer(d) ->
+          d
+
+        _ ->
+          case CountryPack.leave_minimum(CountryPack.country_of(settings), "annual") do
+            %{days: d} -> d
+            _ -> 0
+          end
+      end
+
+    Decimal.new(days)
+  end
+
+  # The year bound keeps the number of accrual lines bounded.
+  defp as_of(%{"as_of" => v}) do
+    with true <- is_binary(v) and byte_size(v) == 10,
+         {:ok, %Date{year: year} = date} when year in 1900..2100 <- Date.from_iso8601(v) do
+      {:ok, date}
+    else
+      _ -> {:error, {:field_invalid, "as_of"}}
+    end
+  end
+
+  defp as_of(_params), do: {:ok, Date.utc_today()}
+
+  defp accrual_lines?(%{"accrual" => "months"}), do: {:ok, true}
+  defp accrual_lines?(%{"accrual" => _}), do: {:error, {:field_invalid, "accrual"}}
+  defp accrual_lines?(_params), do: {:ok, false}
 
   # --- the register ----------------------------------------------------------------------------
 

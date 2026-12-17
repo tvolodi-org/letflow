@@ -44,6 +44,7 @@ import {
   type HrCard,
   type HrEmployeeDocument,
 } from './hrEmployees.api'
+import { HrDismissalTab } from './HrDismissal'
 import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
@@ -196,7 +197,7 @@ function ProbationBlock({ card }: { card: HrCard }) {
   )
 }
 
-type HrCardTab = 'card' | 'history' | 'documents' | 'leave'
+type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
 
 function HrEmployeeCardInner({
   id,
@@ -220,6 +221,8 @@ function HrEmployeeCardInner({
   /** The leave tab stays mounted once opened: a tab switch must not drop a typed application. */
   const [leaveSeen, setLeaveSeen] = useState(initialTab === 'leave')
   if (tab === 'leave' && !leaveSeen) setLeaveSeen(true)
+  /** The dismissal tab exists once "Dismiss" was pressed, and stays mounted like the leave tab. */
+  const [dismissalSeen, setDismissalSeen] = useState(initialTab === 'dismissal')
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<HrEmployeeValues>({})
   /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
@@ -305,6 +308,7 @@ function HrEmployeeCardInner({
   /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
    *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
   const [statementDirty, setStatementDirty] = useState(false)
+  const [dismissalDirty, setDismissalDirty] = useState(false)
   const editDirty = editing
     ? HR_CARD_FIELDS.some(field => {
         const typed = values[field.key]
@@ -314,7 +318,7 @@ function HrEmployeeCardInner({
         return typedText !== storedText
       })
     : false
-  const dirty = editDirty || statementDirty
+  const dirty = editDirty || statementDirty || dismissalDirty
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -449,6 +453,19 @@ function HrEmployeeCardInner({
                   {t('hr.employees.card.edit')}
                 </Button>
               )}
+              {current.status === 'working' && !editing && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setDismissalSeen(true)
+                    setTab('dismissal')
+                  }}
+                  data-testid="hr-employee-card-dismiss"
+                >
+                  {t('hr.dismissal.start')}
+                </Button>
+              )}
             </>
           ) : undefined
         }
@@ -496,6 +513,9 @@ function HrEmployeeCardInner({
                 { id: 'leave', label: t('hr.leave.tab') },
                 { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
+                ...(dismissalSeen && current.status === 'working'
+                  ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }]
+                  : []),
               ]}
               selected={tab}
               onChange={setTab}
@@ -599,7 +619,13 @@ function HrEmployeeCardInner({
 
             {leaveSeen && (
               <div hidden={tab !== 'leave'}>
-                <HrLeaveTab key={current.record_id} cardId={current.record_id} working={current.status === 'working'} />
+                <HrLeaveTab key={current.record_id} cardId={current.record_id} working={current.status === 'working'} readOnly={current.status === 'dismissed'} />
+              </div>
+            )}
+
+            {dismissalSeen && current.status === 'working' && (
+              <div hidden={tab !== 'dismissal'}>
+                <HrDismissalTab key={current.record_id} cardId={current.record_id} onDirtyChange={setDismissalDirty} />
               </div>
             )}
 
@@ -611,8 +637,8 @@ function HrEmployeeCardInner({
                   </h3>
                   {/* The menu of the kinds the company offers ("New document"). A company that offers no
                       kind has no button: a button that opens nothing is a dead button (the owner
-                      checklist 13). */}
-                  {unlinkedKinds.length > 0 && (
+                      checklist 13). A dismissed card is read-only, so it offers none. */}
+                  {!dismissed && unlinkedKinds.length > 0 && (
                     <NewMenu
                       label={t('hr.employees.documents.new')}
                       data-testid="hr-employee-documents-new"

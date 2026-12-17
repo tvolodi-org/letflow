@@ -215,8 +215,8 @@ export const hrApi = {
   printOrder: (id: string, format: PrintFormat, lang: PrintLang) =>
     client.postFile(`${BASE}/orders/${encodeURIComponent(id)}/print?format=${format}&lang=${lang}`, {}),
   /** The empty form of a kind; it changes nothing. */
-  printEmptyOrder: (kind: string, format: PrintFormat, lang: PrintLang) =>
-    client.getBlob(`${BASE}/orders/print-empty`, { kind, format, lang }),
+  printEmptyOrder: (kind: string, format: PrintFormat, lang: PrintLang, type?: string) =>
+    client.getBlob(`${BASE}/orders/print-empty`, { kind, ...(type ? { type } : {}), format, lang }),
   /**
    * The printed register of one series: the filtered list of the orders of the series, one line per
    * order (the number, the date, the kind and the employees; never an IIN). The server sends the

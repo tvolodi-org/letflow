@@ -24,6 +24,10 @@ defmodule Letflow.Modules.Hr do
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
   (T-4373).
 
+  Since T-4645 (owner D-286) both permissions of the module, `:HrAccess` and `:HrOrdersSignRead`,
+  are declared in `priv/modules/hr/access.json` as `restricted`; neither is named in core code or
+  in the manifest's own `permissions` list. A new permission of the module is a line in that file.
+
   ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.8.0
 
   The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
@@ -88,8 +92,8 @@ defmodule Letflow.Modules.Hr do
 
   Adds the type `hr_leave_movement`, the register of the leave balance
   (`Letflow.Modules.Hr.LeaveMovements`): one row per movement (taken, returned, compensation,
-  correction), the correction route and the plain read of the stored balance. The computed
-  accrual is not part of this version (T-4593).
+  correction), the correction route and the plain read of the stored balance. T-4593 adds the
+  accrual computed on read to that read, with no version change (no type, route or stored row).
 
   The version is 0.9.0, not 0.8.0: T-4555 already took 0.8.0 on the trunk (the Chief HR Officer
   list is gone), and a version that is not above the one already deployed is a change no tenant
@@ -167,7 +171,7 @@ defmodule Letflow.Modules.Hr do
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [:HrOrdersSignRead],
+    permissions: [],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,

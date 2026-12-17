@@ -37,7 +37,7 @@ import { hrApi, type HrOrder } from './hr.api'
 import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
-import { PRINTABLE_KINDS, printErrorId } from './hrPrint'
+import { EMPTY_PRINT_FORMS, printErrorId } from './hrPrint'
 
 /** The series of the register (design 6): the tab of each series, Л/С, К and П. */
 const SERIES = ['ls', 'k', 'p']
@@ -183,13 +183,18 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
               <HrPrintMenu
                 label={t('hr.print.empty')}
                 testId="hr-orders-print-empty"
-                groups={PRINTABLE_KINDS.map((kind) => ({ id: kind, title: t(`hr.orders.kind.${kind}`) }))}
+                groups={EMPTY_PRINT_FORMS.map(({ id, kind, type }) => ({
+                  id,
+                  title: type ? `${t(`hr.orders.kind.${kind}`)}: ${t(`hr.dismissal.type.${type}`)}` : t(`hr.orders.kind.${kind}`),
+                }))}
                 busy={pdf.busyKey !== null}
-                onPick={(kind, format, lang) => {
+                onPick={(id, format, lang) => {
+                  const form = EMPTY_PRINT_FORMS.find((f) => f.id === id)
+                  if (!form) return
                   void pdf.run(
-                    `${kind}-${format}-${lang}`,
-                    () => hrApi.printEmptyOrder(kind, format, lang),
-                    `${kind}_empty.${format}`,
+                    `${id}-${format}-${lang}`,
+                    () => hrApi.printEmptyOrder(form.kind, format, lang, form.type),
+                    `${[form.kind, form.type].filter(Boolean).join('_')}_empty.${format}`,
                     printErrorId,
                   )
                 }}

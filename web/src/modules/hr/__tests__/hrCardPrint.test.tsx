@@ -136,6 +136,34 @@ describe('B10 the print of the documents of the card', () => {
     })
   })
 
+  it.each(['hr_app_dismissal', 'hr_notice_dismissal'])('prints the dismissal form %s filled from the card', async (form) => {
+    fakeServer()
+    clientMock.getBlob.mockResolvedValue(PDF)
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-print'))
+    fireEvent.click(screen.getByTestId(`hr-employee-card-print-${form}-pdf-kk`))
+
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/print`, { form, format: 'pdf', lang: 'kk' }),
+    )
+  })
+
+  it.each(['hr_app_dismissal', 'hr_notice_dismissal'])('prints the dismissal form %s empty from the list', async (form) => {
+    fakeServer()
+    clientMock.getBlob.mockResolvedValue(PDF)
+    renderPage('/admin/hr/employees')
+    await screen.findByText('Invented Employee Testovich')
+
+    fireEvent.click(screen.getByTestId('hr-employees-print-empty'))
+    fireEvent.click(screen.getByTestId(`hr-employees-print-empty-${form}-docx-ru`))
+
+    await waitFor(() =>
+      expect(clientMock.getBlob).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/print-empty`, { form, format: 'docx', lang: 'ru' }),
+    )
+  })
+
   const REFUSED = { details: { detail: 'form_template_outdated' } }
   const REFUSED_TEXT = /The print template is out of date|Шаблон печатной формы устарел/
 

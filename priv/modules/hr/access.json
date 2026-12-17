@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "grants_key": "role_grants",
+  "permissions": [
+    {
+      "name": "HrAccess",
+      "kind": "restricted"
+    },
+    {
+      "name": "HrOrdersSignRead",
+      "kind": "restricted",
+      "concealed": true
+    }
+  ]
+}

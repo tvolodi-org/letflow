@@ -51,7 +51,8 @@ defmodule Letflow.PlatformFunctions.ShippedModuleAuthority do
   defp own?(module_id, permission) do
     case Catalog.fetch(module_id) do
       {:ok, module} ->
-        permission in module.manifest().permissions and
+        permission in Catalog.permissions_of(module.manifest()) and
+          not Catalog.restricted_permission?(permission) and
           permission not in Authorization.core_permissions()
 
       {:error, :not_found} ->
