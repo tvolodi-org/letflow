@@ -136,7 +136,7 @@ defmodule Letflow.Api.RouteScopeModuleRowsTest do
       assert Enum.sort(Catalog.resolver_route_lines()) == Enum.sort(expected)
     end
 
-    test "the files add no permission and no route policy to their modules" do
+    test "exam's file adds nothing to its manifest, and each file validates against its module" do
       # T-4685: stock's file is the module's own list now; only exam's adds nothing.
       for id <- ["stock", "exam"] do
         {:ok, entry} = Catalog.fetch(id)

@@ -5683,9 +5683,9 @@
           "no screen of its own: the check runs on every request to a module's route"
         ],
         "functions": [
-          "today: a module's route gets its permission from the manifest route_policies",
+          "today: a module's route gets its permission from its own data file priv/modules/<id>/access.json (assets, catalog_items, codes, hr, locations, maintenance, org, stock), or from the manifest route_policies (exam, procurement, mes_core)",
           "today: an HR route gets its permission from the routes of the module's data file priv/modules/hr/access.json (slice 2, T-4646)",
-          "planned: the other modules' routes get it from their own data files"
+          "planned: exam, procurement and mes_core move their permissions and routes into their own data files"
         ],
         "route": [
           "every route under /api/v1/modules/<module>/"
