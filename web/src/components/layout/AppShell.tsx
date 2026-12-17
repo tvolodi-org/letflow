@@ -1,7 +1,7 @@
 import { ToastContainer } from '@/components/ui/Toast'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, NavLink, useLocation } from 'react-router-dom'
-import { ChevronsLeft, LogOut, ListChecks, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { ChevronsLeft, LogOut, ListChecks, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { P, useAccess, type Permission } from '@/auth/access'
@@ -11,6 +11,7 @@ import { TestEnvironmentBanner } from './TestEnvironmentBanner'
 import { SkipLink } from './SkipLink'
 import { TenantHeader } from './TenantHeader'
 import { TopBar } from '@/components/ui/TopBar'
+import { useUiMessages } from '@/components/ui/uiMessages'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { UI_LOCALES, UI_LOCALE_LABELS, useUiLocale, useUiLocaleStore } from '@/i18n/uiLocaleStore'
@@ -149,6 +150,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   // Side nav: collapsed flag and width are remembered (ui.layout, shell.sidenav); the drawer under 900 px is unchanged.
   const store = useLayoutPrefs()
   const lm = layoutMessages[uiLocale]
+  const ui = useUiMessages()
   const appRef = useRef<HTMLDivElement>(null)
   const layerRef = useRef<HTMLDivElement>(null)
   const [navCollapsed, setNavCollapsed] = useState(() => !!store.getShell().collapsed)
@@ -197,6 +199,11 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [navOpen])
+  // T-4633: the drawer's own close button goes away with the drawer, so the focus returns to the button that opens it.
+  const closeDrawer = () => {
+    setNavOpen(false)
+    appRef.current?.querySelector<HTMLElement>('.lf-topbar__menu')?.focus()
+  }
   const { data: installedModules = [] } = useInstalledModules()
 
   const dlqThreshold = Number(import.meta.env.VITE_DLQ_ALERT_THRESHOLD ?? '10')
@@ -269,26 +276,35 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
       <SkipLink label="Skip to main content" />
       {/* Sidebar: night in both themes; a drawer under 900px (is-nav-open on .lf-app). */}
       <aside className="lf-sidenav lf-night" id="app-sidenav" aria-label={navMessages[uiLocale].sidebar} data-testid="sidenav">
-        <button
-          type="button"
-          className="lf-sidenav__toggle"
-          data-testid="sidenav-toggle"
-          aria-expanded={navState === 'expanded'}
-          aria-controls="app-sidenav"
-          aria-label={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
-          title={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
-          onClick={() => navSplit.current?.toggle(0)}
-        >
-          <ChevronsLeft className="lf-icon" aria-hidden="true" />
-          {navState === 'expanded' && <span>{lm.navCollapse}</span>}
-        </button>
-        <div className="lf-sidenav__brand">
-          <div className="lf-sidenav__tenant">
-            {logoUrl != null && <img src={logoUrl} alt={appName} height={24} />}
-            {appName}
+        {/* T-4633: the pinned header. The company name with the collapse button at its right end (in the rail the button
+            is the first icon); in the drawer the same place holds "Close menu", because a drawer collapses by closing. */}
+        <div className="lf-sidenav__head" data-testid="sidenav-head">
+          <div className="lf-sidenav__brand">
+            <div className="lf-sidenav__tenant">
+              {logoUrl != null && <img src={logoUrl} alt={appName} height={24} />}
+              {appName}
+            </div>
+            <TenantHeader />
+            <TenantSwitcher />
           </div>
-          <TenantHeader />
-          <TenantSwitcher />
+          {narrow ? (
+            <button type="button" className="lf-sidenav__close" data-testid="sidenav-close" aria-label={ui.closeMenu} title={ui.closeMenu} onClick={closeDrawer}>
+              <X className="lf-icon" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="lf-sidenav__toggle"
+              data-testid="sidenav-toggle"
+              aria-expanded={navState === 'expanded'}
+              aria-controls="app-sidenav"
+              aria-label={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
+              title={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
+              onClick={() => navSplit.current?.toggle(0)}
+            >
+              <ChevronsLeft className="lf-icon" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <NavSearch

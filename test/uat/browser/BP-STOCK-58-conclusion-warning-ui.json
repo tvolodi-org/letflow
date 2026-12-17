@@ -1,0 +1,179 @@
+{
+  "id": "BP-STOCK-58-conclusion-warning-ui",
+  "bp_entry": "BP-STOCK-58",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/stock/conclusions/conclusionMessages.ts",
+  "description": "Conclusions slice S10 (BP-STOCK-58): what the warning before the end looks like on the screen. A conclusion whose validity ended in the past reads as expired (the pill of the row and the filter of the register), the same thing the warning of the mail tells the user about, without any mail. The dates of the validity are the first of January of the previous year: they are always in the past and always a valid DD-MM-YYYY value, so the scenario runs in every month of the year. The mail itself is a job of the scheduler: it has no route and no screen, so it is walked by the API scenario test/uat/processes/BP-STOCK-58-conclusion-warning.json and proved by the server test. The number carries the run id and the conclusion is cancelled at the end, so a second run does not collide. The catalog item is an input of the run (the text of its option in the picker); the stock module of the company is at a version that ships the conclusion record types. Nothing is printed (owner D-285).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "storekeeper_username",
+    "storekeeper_password",
+    "item_option"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "storekeeper",
+      "says": "Open the register from the menu and start a new conclusion.",
+      "ui": [
+        {
+          "open": "menu:Заключения"
+        },
+        {
+          "click": "Новое заключение"
+        },
+        {
+          "expect_visible": "Код ТН ВЭД"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "storekeeper",
+      "says": "Enter the number, the dates of a validity that ended in the past, the kind, the customs code and one item.",
+      "ui": [
+        {
+          "fill": {
+            "Номер": "UAT-${run_id}",
+            "Дата заключения": "01-01-${previous_month_year}",
+            "Код ТН ВЭД": "8413709900",
+            "Действует с": "01-01-${previous_month_year}",
+            "Действует по": "01-01-${previous_month_year}"
+          }
+        },
+        {
+          "select": {
+            "Вид заключения": "Вывоз"
+          }
+        },
+        {
+          "select": {
+            "Добавить ТМЦ": "${item_option}"
+          }
+        },
+        {
+          "screenshot": "conclusion-expired-filled"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "storekeeper",
+      "says": "Save the draft and register it: a registered conclusion keeps its validity.",
+      "ui": [
+        {
+          "click": "Сохранить черновик"
+        },
+        {
+          "expect_text": "Сохранено"
+        },
+        {
+          "click": "Зарегистрировать"
+        },
+        {
+          "expect_text": "Заключение зарегистрировано"
+        }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "storekeeper",
+      "says": "The validity of the conclusion ended in the past: the row says that the term is over.",
+      "ui": [
+        {
+          "open": "menu:Заключения"
+        },
+        {
+          "fill": {
+            "Поиск": "UAT-${run_id}"
+          }
+        },
+        {
+          "expect_row": "UAT-${run_id}"
+        },
+        {
+          "expect_text": "Срок истёк"
+        },
+        {
+          "screenshot": "conclusion-expired"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "storekeeper",
+      "says": "The filter of the validity finds it by that validity: the same thing the warning tells about. Open its row, so the panel holds this conclusion and not another one.",
+      "ui": [
+        {
+          "select": {
+            "Срок действия": "Срок истёк"
+          }
+        },
+        {
+          "expect_row": "UAT-${run_id}"
+        },
+        {
+          "click": {
+            "id": "conclusion-row-UAT-${run_id}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "storekeeper",
+      "says": "Cancel it with a reason, so the register of the tenant keeps no conclusion of this run. The button is addressed by the number of this run, so a panel that holds any other conclusion fails the step.",
+      "ui": [
+        {
+          "click": {
+            "id": "conclusion-cancel-UAT-${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "Причина аннулирования": "UAT: проверка предупреждения об окончании"
+          }
+        },
+        {
+          "click": {
+            "id": "dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Заключение аннулировано"
+        }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "A registered conclusion is never deleted: the run cancelled its own one in U6. This step only reads the register.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/conclusions?state=cancelled"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

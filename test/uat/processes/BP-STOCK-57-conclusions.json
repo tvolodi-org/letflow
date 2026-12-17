@@ -1,0 +1,152 @@
+{
+  "id": "BP-STOCK-57",
+  "bp_entry": "BP-STOCK-57",
+  "title": "The register of import and export conclusions",
+  "description": "A storekeeper enters an export conclusion the company received from another organization, registers it and reads it: its validity (a conclusion that ends today reads as 'ending', the window the warning of BP-STOCK-58 uses), its items and its history (what was issued by others, who did it and when). The register is found by the number, by the kind and by the validity. The refusals, each writing nothing: the end date before the start date (422 validity_order), the same number and date twice (409 conclusion_duplicate), a delete of a registered conclusion (409 conclusion_registered) and an item that is not of this company (404, the uniform answer). The cleanup cancels the conclusion of this run with a reason: a registered conclusion is never deleted. Nothing is printed (owner D-285). The mail of the warning is not here: the sweep runs on the scheduler, there is no route (BP-STOCK-58 walks the settings and the window).",
+  "tenant": "${tenant}",
+  "inputs": ["item"],
+  "defaults": {"tnved": "8413709900"},
+  "dry_run": {
+    "tenant": "sss-rehearsal2",
+    "actors": {"admin": "sss-rehearsal2-admin", "storekeeper": "sss-rehearsal2-storekeeper"},
+    "inputs": {
+      "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98"
+    }
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "storekeeper",
+      "says": "Enter the conclusion: the number of the document, its date, the kind, the customs code, the validity and the item under it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions",
+        "body": {
+          "number": "UAT-${run_id}",
+          "conclusion_date": "${now_utc[0:10]}",
+          "kind": "export",
+          "tnved_code": "${tnved}",
+          "valid_from": "${now_utc[0:10]}",
+          "valid_to": "${now_utc[0:10]}",
+          "issued_by": "Customs of the partner",
+          "items": ["${item}"]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"conclusion_id": "$.id"}
+    },
+    {
+      "id": "s2",
+      "actor": "storekeeper",
+      "says": "Register the draft: a registered conclusion is never edited afterwards.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/register"},
+      "expect": {"status": 200, "json": {"state": "registered"}}
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "says": "Read the conclusion: the validity, the issuer, the items and the history of what was issued by others. T-3107: the key items is present (the list is THERE; the step does not count it).",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}"},
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "registered",
+          "validity": "ending",
+          "issued_by": {"equals": "Customs of the partner"},
+          "$.items": {"present": true},
+          "$.history[0].action": {"contains": "registered"}
+        }
+      },
+      "save": {"validity": "$.validity"}
+    },
+    {
+      "id": "s4",
+      "positional_ok": "the list is filtered by this step's own search to the rows of this run; the first row is the one asked for",
+      "actor": "storekeeper",
+      "says": "Find it in the register by its number.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions?search=UAT-${run_id}&kind=export"},
+      "expect": {"status": 200, "json": {"$.rows[0].id": {"equals": "${conclusion_id}"}}}
+    },
+    {
+      "id": "s5",
+      "actor": "storekeeper",
+      "says": "The end date before the start date is refused and nothing is written.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions",
+        "body": {
+          "number": "UAT-${run_id}-X",
+          "conclusion_date": "${now_utc[0:10]}",
+          "kind": "import",
+          "tnved_code": "${tnved}",
+          "valid_from": "${now_utc[0:10]}",
+          "valid_to": "2020-01-01",
+          "items": ["${item}"]
+        }
+      },
+      "expect": {"status": 422, "json": {"$.extensions.reason": "validity_order"}}
+    },
+    {
+      "id": "s6",
+      "actor": "storekeeper",
+      "says": "The same number and date twice is refused: the number is unique among the conclusions that are not cancelled.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions",
+        "body": {
+          "number": "UAT-${run_id}",
+          "conclusion_date": "${now_utc[0:10]}",
+          "kind": "export",
+          "tnved_code": "${tnved}",
+          "valid_from": "${now_utc[0:10]}",
+          "valid_to": "${now_utc[0:10]}",
+          "items": ["${item}"]
+        }
+      },
+      "expect": {"status": 409, "json": {"$.extensions.reason": "conclusion_duplicate"}}
+    },
+    {
+      "id": "s7",
+      "actor": "storekeeper",
+      "says": "A registered conclusion is not deleted: it is cancelled with a reason.",
+      "do": {"api": "DELETE", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}"},
+      "expect": {"status": 409, "json": {"$.extensions.reason": "conclusion_registered"}}
+    },
+    {
+      "id": "s8",
+      "actor": "storekeeper",
+      "says": "An item that is not of this company is refused with the uniform 404 of an unknown item.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions",
+        "body": {
+          "number": "UAT-${run_id}-Y",
+          "conclusion_date": "${now_utc[0:10]}",
+          "kind": "import",
+          "tnved_code": "${tnved}",
+          "valid_from": "${now_utc[0:10]}",
+          "valid_to": "${now_utc[0:10]}",
+          "items": ["${uuid1}"]
+        }
+      },
+      "expect": {"status": 404}
+    }
+  ],
+  "outputs": {
+    "conclusion_id": "${conclusion_id}",
+    "validity": "${validity}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "requires": ["conclusion_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/cancel",
+        "body": {"reason": "UAT ${run_id} cleanup of BP-STOCK-57"}
+      },
+      "expect": {"status": 200, "json": {"state": "cancelled"}}
+    }
+  ]
+}
