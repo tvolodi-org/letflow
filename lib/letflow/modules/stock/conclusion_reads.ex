@@ -57,7 +57,25 @@ defmodule Letflow.Modules.Stock.ConclusionReads do
   """
   @spec warning_days(String.t()) :: pos_integer()
   def warning_days(prefix) when is_binary(prefix) do
-    TenantSettings.conclusion_warning_days(settings_of(prefix))
+    {days, _recipients} = warning_settings(prefix)
+    days
+  end
+
+  @doc """
+  The warning settings of the company: the window in days and the users it named.
+
+  T-4606 (slice S9 of `docs/bp/stock/conclusions.md` section 6): the expiry sweep of the
+  register warns the users of `stock.conclusion_warning_user_ids` about a conclusion that ends
+  within `stock.conclusion_warning_days` days. Both values come from the settings row of the
+  tenant the prefix names -- the same row the register reads its own days from -- so the mail and
+  the "ending" pill of the register cannot disagree.
+  """
+  @spec warning_settings(String.t()) :: {pos_integer(), [String.t()]}
+  def warning_settings(prefix) when is_binary(prefix) do
+    settings = settings_of(prefix)
+
+    {TenantSettings.conclusion_warning_days(settings),
+     TenantSettings.conclusion_warning_user_ids(settings)}
   end
 
   defp settings_of(prefix) do

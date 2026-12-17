@@ -173,6 +173,17 @@ defmodule Letflow.Modules.Catalog do
   @spec asset_expiry_sweep(prefix :: String.t()) :: :ok
   def asset_expiry_sweep(prefix), do: Letflow.Modules.Assets.Reminders.sweep(prefix)
 
+  @doc """
+  One tenant's stock conclusion expiry warning pass (T-4606, BP-STOCK-58, slice S9 of
+  `docs/bp/stock/conclusions.md` section 6); never raises.
+
+  There is no flag (owner, D-277): the off state is the company that named no recipient, and the
+  sweep stops inside the tenant's own schema before it reads the register.
+  """
+  @spec stock_conclusion_expiry_sweep(prefix :: String.t()) :: :ok
+  def stock_conclusion_expiry_sweep(prefix),
+    do: Letflow.Modules.Stock.ConclusionReminders.sweep(prefix)
+
   # REQ-859 (decision 0091 section 7): the three reads of the old Qoimeks address,
   # `Letflow.Routers.SharedStockAccess`. This file is the one core file the boundary check lets name a
   # module file; the answers are built by `Letflow.Modules.Stock.OldAppReads`.

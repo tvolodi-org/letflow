@@ -342,7 +342,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # T-4250: posting_guard.ex (the composed posting guard, freeze first then the lot rule; reads the lot status through Repo) makes 67.
     # T-4599: conclusions.ex (the conclusion register writes; Repo for its advisory lock and own-type reads) makes 68.
     # T-4600: conclusion_reads.ex (the conclusion register reads; Repo for own-type and catalog record reads) makes 69.
-    assert length(files) == 69
+    # T-4606: conclusion_reminders.ex (the conclusion expiry sweep; Repo for its own-type and delivery-log reads) makes 70.
+    assert length(files) == 70
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
@@ -358,9 +359,12 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # freeze_guard.ex is pure over it (no Repo), both are counted here (36).
     # T-4250: posting_guard.ex reads the module setting and the lot quality rows (own tables, no ledger table).
     # GH 3735 R7: document_numbers.ex reads the core document and type rows (own tables) for the movement number.
+    # T-4606: conclusion_reminders.ex (the expiry sweep of the conclusion register; Repo for its own-type
+    # reads, for the tenant's module install and for the delivery-log guard against a second mail) is allowed
+    # too -- the shape the asset expiry reminder has (lib/letflow/modules/assets/reminders.ex).
     own_tables = fn path ->
       path =~
-        ~r{stock/(minimums\.ex|conclusions\.ex|conclusion_reads\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
+        ~r{stock/(minimums\.ex|conclusions\.ex|conclusion_reads\.ex|conclusion_reminders\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
     end
 
     # T-4631: the menu group label "Reports" in stock.ex contains "Repo" as a substring. Only that
