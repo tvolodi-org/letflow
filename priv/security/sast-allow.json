@@ -303,6 +303,13 @@
       "expires": "2027-06-30"
     },
     {
+      "id": "unsafe_atom:lib/letflow/modules/catalog.ex:c2219b3d",
+      "package": "lib/letflow/modules/catalog.ex",
+      "reason": "String.to_atom/1 runs only while catalog.ex is compiled, over the permission names of the checked-in priv/modules/*/access.json files after AccessFile.parse/1 checked their format; no runtime call and no request data.",
+      "owner": "team",
+      "expires": "2027-06-30"
+    },
+    {
       "id": "unsafe_atom:lib/letflow/modules/stock/documents/kinds.ex:89b6eab5",
       "package": "lib/letflow/modules/stock/documents/kinds.ex",
       "reason": "String.to_atom/1 over the closed header-key table of this module (the module's own constant), never from input.",
