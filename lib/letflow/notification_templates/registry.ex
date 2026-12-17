@@ -101,7 +101,7 @@ defmodule Letflow.NotificationTemplates.Registry do
     # the company gets before a customs conclusion (ТН ВЭД) ends. The placeholders are display
     # values of the conclusion itself; the recipients are users of the company, so no address is
     # ever a value (INV-4). The key ships its own ru and kk texts: the kind of the conclusion is
-    # written in the language of the recipient.
+    # written in the language of the company's mail (the locale the tenant renders in).
     "stock_conclusion_expiry" => %{
       placeholders: ~w(conclusion_name conclusion_kind tnved_code expiry_date tenant_name),
       subject: "Conclusion {conclusion_name} ends on {expiry_date}",

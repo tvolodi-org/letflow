@@ -19,6 +19,7 @@ defmodule Letflow.Modules.Stock.ConclusionRemindersTest do
   alias Letflow.Entities.Record.Latest
   alias Letflow.Identity
   alias Letflow.Identity.Tenant
+  alias Letflow.Modules.Catalog
   alias Letflow.Modules.Stock.ConclusionReads
   alias Letflow.Modules.Stock.ConclusionReminders, as: Reminders
   alias Letflow.Modules.Stock.Conclusions
@@ -238,11 +239,30 @@ defmodule Letflow.Modules.Stock.ConclusionRemindersTest do
     assert rows(ctx.schema) == []
   end
 
-  test "S9-NOINST-1: a tenant without the stock module is skipped", ctx do
+  test "S9-NOINST-1: a tenant without the stock module is skipped", _ctx do
     plain = TenantFixture.provisioned_tenant!(slug_prefix: "t4606-plain")
 
     assert :ok = Reminders.sweep(plain.schema_name)
     assert rows(plain.schema_name) == []
+  end
+
+  test "S9-SWEEP-1: the entry point of the Poller warns a tenant with stock installed", ctx do
+    user = user!(ctx.schema)
+    settings!(ctx.a, 30, [user.id])
+    due_now!(ctx.a, ctx.ma, "TH-70")
+
+    # the real clock of the sweep, not the fake clock of the other tests
+    assert :ok = Reminders.sweep(ctx.schema)
+    assert length(rows(ctx.schema)) == 1
+  end
+
+  test "S9-SWEEP-2: the catalog reaches the sweep -- the path the Poller takes", ctx do
+    user = user!(ctx.schema)
+    settings!(ctx.a, 30, [user.id])
+    due_now!(ctx.a, ctx.ma, "TH-71")
+
+    assert :ok = Catalog.stock_conclusion_expiry_sweep(ctx.schema)
+    assert length(rows(ctx.schema)) == 1
   end
 
   test "S9-ISO-1: a sweep of one tenant touches only that tenant", ctx do
@@ -291,9 +311,21 @@ defmodule Letflow.Modules.Stock.ConclusionRemindersTest do
     end
   end
 
-  test "S9-NEVER-1: a prefix that names no tenant warns nobody and never raises", ctx do
+  test "S9-NEVER-1: a prefix that names no tenant warns nobody and never raises", _ctx do
     assert :ok = Reminders.send_reminders("no_such_schema", @now)
     assert :ok = Reminders.sweep("no_such_schema")
+  end
+
+  # A conclusion of the real-clock tests: its dates are relative to the machine's today, so the
+  # test does not depend on the day it runs.
+  defp due_now!(tenant, masters, number) do
+    today = Date.utc_today()
+
+    conclusion!(tenant, masters, number, %{
+      "conclusion_date" => Date.to_iso8601(today),
+      "valid_from" => Date.to_iso8601(Date.add(today, -5)),
+      "valid_to" => Date.to_iso8601(Date.add(today, 5))
+    })
   end
 
   # The stored end date of a registered conclusion, written directly: the platform offers no path

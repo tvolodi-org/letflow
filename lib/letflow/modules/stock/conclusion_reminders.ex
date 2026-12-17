@@ -43,7 +43,7 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
   @type_name "stock_conclusion"
   @batch 200
 
-  # The words of the kind of a conclusion, in the language of the recipient. The web screen uses
+  # The words of the kind of a conclusion, in the language of the company's mail. The web screen uses
   # the same words (`web/src/modules/stock/conclusions/conclusionMessages.ts`).
   @kind_words %{
     "en" => %{"import" => "import", "export" => "export"},
@@ -177,8 +177,11 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
 
   @doc """
   The values of the warning mail of one conclusion: the name and the kind of the conclusion, its
-  TN VED code, the day it ends and the name of the company. The kind is written in the language
-  of the recipient.
+  TN VED code, the day it ends and the name of the company.
+
+  The kind is written in the language of the company's mail: the locale of the tenant's
+  `default_locale`, the very locale `Letflow.Notifications` renders the template in, so the word
+  and the sentence around it are of one language.
   """
   @spec values(map(), Date.t(), struct() | nil) :: map()
   def values(fields, %Date{} = end_date, tenant) do
