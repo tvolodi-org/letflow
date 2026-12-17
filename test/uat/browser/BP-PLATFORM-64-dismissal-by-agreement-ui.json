@@ -1,0 +1,425 @@
+{
+  "id": "BP-PLATFORM-64-dismissal-by-agreement-ui",
+  "bp_entry": "BP-PLATFORM-64",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H4, row H4-5 (design docs/bp/hr/h4-dismissal.md section 4): the full walk of a dismissal by agreement of the parties. The Chief HR Officer presses Dismiss on the card of a working employee, writes and approves the application, makes the order, executes and approves it, sees the card dismissed and read-only, prints the order and, after it is closed, cancels it by another order so the card is working again. Inputs: employee_card_id is an invented employee (D-261) hired through the H3 flow (an approved hiring order, so it has an open assignment with a contract, a position and a unit) with no dismissal order that is not cancelled; last_working_day is typed as DD-MM-YYYY and is not before the start of the work; the tenant_admin actor is a tenant administrator to whom the HR permission is NOT granted. Three facts are read through the API because the screens have no element for them: the dismissal date (the card screen does not show it), the refusal of a user without the HR permission (the same status for the real card and order as for ids that do not exist) and the close after the paper signature (the order screen has no Close button). Not asserted here: that the number is the register's last plus one (the format has no arithmetic) and the two history facts executed/approved (no screen or HR route shows them); the backend tests of the module hold both. A run that fails between U5 and U6 leaves a draft dismissal order on the employee, which the cleanup cannot cancel: delete it in the Orders screen before the next run.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "employee_card_id",
+    "last_working_day"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Before the run the invented employee is working.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "working"
+        }
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Press Dismiss on the card and choose the type \"by agreement of the parties\".",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id}"
+        },
+        {
+          "click": "Уволить"
+        },
+        {
+          "expect_visible": "Документы увольнения"
+        },
+        {
+          "select": {
+            "Вид увольнения": "По соглашению сторон"
+          }
+        },
+        {
+          "expect_visible": "Заявление работника"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Fill the employee's application and save it.",
+      "ui": [
+        {
+          "fill": {
+            "Город": "Астана",
+            "Текст": "UAT: прошу расторгнуть трудовой договор по соглашению сторон."
+          }
+        },
+        {
+          "click": "Сохранить заявление"
+        },
+        {
+          "expect_visible": "Черновик сохранён"
+        },
+        {
+          "screenshot": "application-draft"
+        }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Execute and approve the application: the fields of the order appear.",
+      "ui": [
+        {
+          "click": "Исполнить и утвердить"
+        },
+        {
+          "expect_text": "Документ утверждён."
+        },
+        {
+          "expect_visible": "Приказ об увольнении"
+        }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Type the last working day, 5 days of unused leave and an invented amount, and create the draft order.",
+      "ui": [
+        {
+          "fill": {
+            "Последний рабочий день": "${last_working_day}",
+            "Неиспользованный отпуск, дней": "5",
+            "Компенсация, тенге": "123456"
+          }
+        },
+        {
+          "screenshot": "order-typed"
+        },
+        {
+          "click": "Создать черновик приказа"
+        },
+        {
+          "expect_visible": "Черновик"
+        },
+        {
+          "expect_visible": "Исполнить и утвердить"
+        }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "The draft order of the employee is in the register; its id is kept for the rest of the run and for the cleanup.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders?state=draft"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "order_id": "$.items[?kind=dismissal&employees=${employee_card_id}].record_id"
+      }
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "The draft took the contract number, the position and the unit from the open assignment of the employee: each must be in the answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders/${order_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.body.type": "agreement",
+          "$.body.compensation_days": 5
+        }
+      },
+      "save": {
+        "contract_number": "$.body.contract_number",
+        "position_id": "$.body.position_id",
+        "unit_id": "$.body.unit_id",
+        "application_id": "$.body.application_id"
+      }
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "Execute and approve the order: it gets its number.",
+      "ui": [
+        {
+          "click": "Исполнить и утвердить"
+        },
+        {
+          "expect_text": "Приказ утверждён и получил номер."
+        },
+        {
+          "expect_visible": "Утверждён"
+        },
+        {
+          "screenshot": "order-approved"
+        }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "The approved order holds its row of the order register.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders/${order_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "approved"
+        }
+      },
+      "save": {
+        "register_row": "$.register_row_id"
+      }
+    },
+    {
+      "id": "U10",
+      "actor": "hr_officer",
+      "says": "The employee is dismissed and the card carries the date of the dismissal.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "dismissed"
+        }
+      },
+      "save": {
+        "dismissal_date": "$.dismissal_date"
+      }
+    },
+    {
+      "id": "U11",
+      "actor": "hr_officer",
+      "says": "The card says it is closed: no Dismiss button and no edit button.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id}"
+        },
+        {
+          "expect_visible": "Карточка закрыта: карточка уволенного только для чтения."
+        },
+        {
+          "expect_visible": "Уволен"
+        },
+        {
+          "expect_not_text": "Уволить"
+        },
+        {
+          "expect_not_text": "Изменить карточку"
+        },
+        {
+          "screenshot": "card-read-only"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "hr_officer",
+      "says": "Print the filled order: the order becomes printed.",
+      "ui": [
+        {
+          "open": "/admin/hr/orders/${order_id}"
+        },
+        {
+          "click": "Печать"
+        },
+        {
+          "click": "PDF на русском"
+        },
+        {
+          "expect_visible": "Напечатан"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U13",
+      "actor": "hr_officer",
+      "says": "Mark the printed order closed after the paper signature (the order screen has no button for it).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${order_id}/close"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "closed"
+        }
+      }
+    },
+    {
+      "id": "U14",
+      "actor": "hr_officer",
+      "says": "The order screen shows the order closed.",
+      "ui": [
+        {
+          "open": "/admin/hr/orders/${order_id}"
+        },
+        {
+          "expect_visible": "Закрыт"
+        },
+        {
+          "screenshot": "order-closed"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U15",
+      "actor": "tenant_admin",
+      "says": "Refusal R7: the tenant administrator without the HR permission asks for the card of the run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}"
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "U16",
+      "actor": "tenant_admin",
+      "says": "The same user asks for a card that does not exist: the same answer, so the first one told nothing.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/00000000-0000-0000-0000-000000000000"
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "U17",
+      "actor": "tenant_admin",
+      "says": "The same user asks for the order of the run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders/${order_id}"
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "U18",
+      "actor": "tenant_admin",
+      "says": "And for an order that does not exist: the same answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders/00000000-0000-0000-0000-000000000000"
+      },
+      "expect": {
+        "status": 403
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Write the cancelling order of the dismissal order of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${order_id}/cancel",
+        "body": {
+          "reason": "UAT: возврат карточки после прогона",
+          "basis": "UAT: прогон сценария"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "cancel_id": "$.record_id"
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "Approve it: the assignment is reopened and the employee is working again. The dismissal order keeps its number, as designed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${cancel_id}/approve"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c3",
+      "actor": "hr_officer",
+      "says": "Cancel the basis document of the run, which no standing order rests on any more.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/dismissal-documents/${application_id}/cancel"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c4",
+      "actor": "hr_officer",
+      "says": "The invented employee stays (there is no erase function) and is working, so the next run can use it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "working"
+        }
+      }
+    }
+  ]
+}
