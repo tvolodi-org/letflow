@@ -1,0 +1,374 @@
+{
+  "id": "BP-PLATFORM-65-dismissal-probation-ui",
+  "bp_entry": "BP-PLATFORM-65",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H4, row H4-5 (design docs/bp/hr/h4-dismissal.md section 4): the full walk of a dismissal for a negative probation result. The Chief HR Officer first tries the type on an employee without a probation and reads the refusal (R2), then on an employee whose probation is running writes the notice with three invented grounds, executes and approves it (the notice gets its number), makes the order on that notice with typed days and no amount, executes and approves it and sees the card dismissed and read-only. Inputs: probation_card_id is an invented employee (D-261) hired through the H3 flow with a probation that is still running and not marked passed; no_probation_card_id is an invented working employee hired with probation none; neither has a dismissal order that is not cancelled; last_working_day is typed as DD-MM-YYYY, not before the start of the work and not after the end of the probation. On a dismissed card the Dismiss button is hidden, so the second try (R1) is its absence on the screen plus the refusal of the server read through the API. The two history facts executed/approved have no screen or HR route; the backend tests of the module hold them. A run that fails between U6 and U7 leaves a draft dismissal order on the employee, which the cleanup cannot cancel: delete it in the Orders screen before the next run.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "probation_card_id",
+    "no_probation_card_id",
+    "last_working_day"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Before the run the employee with the running probation is working and has the end date of the probation.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${probation_card_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "working"
+        }
+      },
+      "save": {
+        "probation_end": "$.probation_end_date"
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Before the run the second employee is working.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${no_probation_card_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "working"
+        }
+      }
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "On the employee without a probation choose the type \"negative probation result\": the notice is refused with a readable sentence.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${no_probation_card_id}"
+        },
+        {
+          "click": "Уволить"
+        },
+        {
+          "select": {
+            "Вид увольнения": "Отрицательный результат испытательного срока"
+          }
+        },
+        {
+          "fill": {
+            "Основания": "UAT: вымышленное основание"
+          }
+        },
+        {
+          "click": "Сохранить уведомление"
+        },
+        {
+          "expect_text": "У этого сотрудника нет испытательного срока. Выберите другой вид увольнения."
+        },
+        {
+          "screenshot": "no-probation-refusal"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "On the employee with the running probation write the notice with three invented grounds and save it.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${probation_card_id}"
+        },
+        {
+          "click": "Уволить"
+        },
+        {
+          "select": {
+            "Вид увольнения": "Отрицательный результат испытательного срока"
+          }
+        },
+        {
+          "fill": {
+            "Основания": "UAT: задачи испытательного срока не выполнены\nUAT: отчёты не сданы в срок\nUAT: обучение не пройдено"
+          }
+        },
+        {
+          "click": "Сохранить уведомление"
+        },
+        {
+          "expect_visible": "Черновик сохранён"
+        },
+        {
+          "screenshot": "notice-draft"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Execute and approve the notice: it gets its own number and the fields of the order appear.",
+      "ui": [
+        {
+          "click": "Исполнить и утвердить"
+        },
+        {
+          "expect_text": "Уведомление утверждено. Номер"
+        },
+        {
+          "expect_visible": "Приказ об увольнении"
+        },
+        {
+          "screenshot": "notice-numbered"
+        }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "The basis is proposed from the notice. Type the last working day and the days, leave the amount empty, and create the draft order.",
+      "ui": [
+        {
+          "fill": {
+            "Последний рабочий день": "${last_working_day}",
+            "Неиспользованный отпуск, дней": "3"
+          }
+        },
+        {
+          "click": "Создать черновик приказа"
+        },
+        {
+          "expect_visible": "Черновик"
+        },
+        {
+          "expect_visible": "Исполнить и утвердить"
+        }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "The draft order of the employee is in the register; its id is kept for the rest of the run and for the cleanup.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders?state=draft"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "order_id": "$.items[?kind=dismissal&employees=${probation_card_id}].record_id"
+      }
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "The draft rests on the notice of the run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders/${order_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.body.type": "probation_failed",
+          "$.body.compensation_days": 3
+        }
+      },
+      "save": {
+        "notice_id": "$.body.notice_id"
+      }
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "The notice is approved and carries its number; its date is kept for the last request of the run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/dismissal-documents/${notice_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.state": "approved"
+        }
+      },
+      "save": {
+        "notice_number": "$.number",
+        "notice_date": "$.document_date"
+      }
+    },
+    {
+      "id": "U10",
+      "actor": "hr_officer",
+      "says": "Execute and approve the order: it gets its number.",
+      "ui": [
+        {
+          "click": "Исполнить и утвердить"
+        },
+        {
+          "expect_text": "Приказ утверждён и получил номер."
+        },
+        {
+          "expect_visible": "Утверждён"
+        },
+        {
+          "screenshot": "order-approved"
+        }
+      ],
+      "wait_s": 30
+    },
+    {
+      "id": "U11",
+      "actor": "hr_officer",
+      "says": "The employee is dismissed and the card carries the date of the dismissal.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${probation_card_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "dismissed"
+        }
+      },
+      "save": {
+        "dismissal_date": "$.dismissal_date"
+      }
+    },
+    {
+      "id": "U12",
+      "actor": "hr_officer",
+      "says": "The card is read-only, and there is no Dismiss button to press a second time.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${probation_card_id}"
+        },
+        {
+          "expect_visible": "Карточка закрыта: карточка уволенного только для чтения."
+        },
+        {
+          "expect_visible": "Уволен"
+        },
+        {
+          "expect_not_text": "Уволить"
+        },
+        {
+          "expect_not_text": "Изменить карточку"
+        },
+        {
+          "screenshot": "card-read-only"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U13",
+      "actor": "hr_officer",
+      "says": "Refusal R1: a second dismissal of the same employee is refused by the server too.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/dismissal-documents",
+        "body": {
+          "kind": "notice",
+          "employee_id": "${probation_card_id}",
+          "document_date": "${notice_date}",
+          "grounds": [
+            "UAT: повторная попытка"
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "json": {
+          "$.detail": "not_working"
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Write the cancelling order of the dismissal order of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${order_id}/cancel",
+        "body": {
+          "reason": "UAT: возврат карточки после прогона",
+          "basis": "UAT: прогон сценария"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "cancel_id": "$.record_id"
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "Approve it: the assignment is reopened and the employee is working again. The dismissal order keeps its number, as designed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${cancel_id}/approve"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c3",
+      "actor": "hr_officer",
+      "says": "Cancel the basis document of the run, which no standing order rests on any more.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/dismissal-documents/${notice_id}/cancel"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c4",
+      "actor": "hr_officer",
+      "says": "The invented employee stays (there is no erase function) and is working, so the next run can use it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${probation_card_id}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.status": "working"
+        }
+      }
+    }
+  ]
+}

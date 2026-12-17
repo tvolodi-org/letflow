@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 62 process(es): 36 implemented, 16 partial, 10 planned. Executed by: 59 direct, 0 definition, 3 n/a.
+The area `platform` has 62 process(es): 38 implemented, 16 partial, 8 planned. Executed by: 59 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -69,8 +69,8 @@ The area `platform` has 62 process(es): 36 implemented, 16 partial, 10 planned. 
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
-| BP-PLATFORM-64 | HR: dismiss an employee by agreement of the parties (design H4) | DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
-| BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | planned | direct | no | no | see report |
+| BP-PLATFORM-64 | HR: dismiss an employee by agreement of the parties (design H4) | Designed in T-4380 (HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | implemented | direct | no | no | see report |
+| BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | Designed in T-4380 (HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | implemented | direct | no | no | see report |
 | BP-PLATFORM-66 | Show the side menu from a menu register (design) | DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a... | any signed-in user | planned | direct | no | no | see report |
 | BP-PLATFORM-67 | Let a module declare its own permissions, so that building it edits no core file (design) | DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change permissions and other things of the core; docs/bp/platform-m... | any signed-in user, tenant administrator | planned | direct | no | no | see report |
 
@@ -2395,7 +2395,7 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 ## BP-PLATFORM-64 -- HR: dismiss an employee by agreement of the parties (design H4)
 
-DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 and the KZ default print templates of H4-3 are built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the screens (H4-4) and the browser scenarios (H4-5).
+Designed in T-4380 (HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Built: the documents, the order kind and its refusal rules (H4-1, see BP-HR-41), the effects at approval and their reversal by the cancelling order (H4-2), the KZ default print templates (H4-3), the screens (H4-4) and the browser scenario (H4-5: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json; it was not played on QA by the task that wrote it). The order screen has no Close button (the close is the route POST /api/v1/modules/hr/orders/:id/close) and the card screen does not show the dismissal date (the card read carries it).
 
 **Actors and their permissions.**
 
@@ -2403,11 +2403,11 @@ DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice (planned, H4-4)`, call `HR module routes (built in H4-1, see BP-HR-41)`, function `refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)`
+1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice`, call `HR module routes (built in H4-1, see BP-HR-41)`, function `refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)`
    Result: a dismissal process is open, or a readable refusal
-2. **Chief HR Officer**: screen `the employee's application form (planned, H4-4)`, call `HR module route (built in H4-1, see BP-HR-41)`, function `Letflow.Documents.create_draft`
+2. **Chief HR Officer**: screen `the employee's application form, on the Dismissal tab of the card`, call `HR module route (built in H4-1, see BP-HR-41)`, function `Letflow.Documents.create_draft`
    Result: the employee's application approved, printed filled or empty
-3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
+3. **Chief HR Officer**: screen `dismissal order form`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `Letflow.Modules.Hr.DismissalEffects.post and reverse (effects at approval and their reversal)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the order approved and numbered; assignment closed; status dismissed; card read-only
 4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
@@ -2420,19 +2420,23 @@ DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is
 - R6 negative or fractional days, negative amount
 - a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
+- implementation: `implemented` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
 ## BP-PLATFORM-65 -- HR: dismiss an employee for a negative probation result, with the employer's notice (design H4)
 
-DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). The API of H4-1 and the KZ default print templates of H4-3 are built, see BP-HR-41 (docs/bp/hr/h4-dismissal.md). Not built yet: the effects at approval and their reversal (H4-2), the screens (H4-4) and the browser scenarios (H4-5).
+Designed in T-4380 (HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Built: the documents, the order kind and its refusal rules (H4-1, see BP-HR-41), the effects at approval and their reversal by the cancelling order (H4-2), the KZ default print templates (H4-3), the screens (H4-4) and the browser scenario (H4-5: test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json; it was not played on QA by the task that wrote it). The order screen has no Close button (the close is the route POST /api/v1/modules/hr/orders/:id/close) and the card screen does not show the dismissal date (the card read carries it).
 
 **Actors and their permissions.**
 
@@ -2440,11 +2444,11 @@ DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice (planned, H4-4)`, call `HR module routes (built in H4-1, see BP-HR-41)`, function `refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)`
+1. **Chief HR Officer**: screen `employee card: Dismiss button and type choice`, call `HR module routes (built in H4-1, see BP-HR-41)`, function `refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)`
    Result: a dismissal process is open, or a readable refusal
-2. **Chief HR Officer**: screen `the employer's notice form (planned, H4-4)`, call `HR module route (built in H4-1, see BP-HR-41)`, function `Letflow.Documents.create_draft`, `the notice series number at approval (D3; built in H4-1)`, `Letflow.NumberSequences.allocate (the number at approval)`
+2. **Chief HR Officer**: screen `the employer's notice form, on the Dismissal tab of the card`, call `HR module route (built in H4-1, see BP-HR-41)`, function `Letflow.Documents.create_draft`, `the notice series number at approval (D3; built in H4-1)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the employer's notice approved, printed filled or empty
-3. **Chief HR Officer**: screen `dismissal order form (planned, H4-4)`, call `planned HR module route (H4-2)`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `planned: effects at approval and their reversal (H4-2)`, `Letflow.NumberSequences.allocate (the number at approval)`
+3. **Chief HR Officer**: screen `dismissal order form`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (personnel-series number at approval)`, `Letflow.Approval.Stage one-action fact (two log facts)`, `Letflow.Modules.Hr.DismissalEffects.post and reverse (effects at approval and their reversal)`, `Letflow.NumberSequences.allocate (the number at approval)`
    Result: the order approved and numbered; assignment closed; status dismissed; card read-only
 4. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template, built H4-3)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature, then closed
@@ -2456,19 +2460,23 @@ DESIGN (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is
 - R1, R3, R4, R6 as in BP-PLATFORM-64
 - a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
+- implementation: `implemented` (requirement: no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
 ## BP-PLATFORM-66 -- Show the side menu from a menu register (design)
 
-DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. PLANNED: slices 3 to 5 (search, collapse control on top, the other modules).
+DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. BUILT (T-4632, slice 3 of 5): a search field in the pinned header of the menu narrows the person's tree in the browser (the icon rail shows a search icon), and only the list of links scrolls. PLANNED: slices 4 and 5 (the rest of the collapse control on top, the other modules).
 
 **Actors and their permissions.**
 
@@ -2482,8 +2490,8 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
    Result: the stock items come from the module's records (slice 1), the other modules' items still from lists in web code
 3. **any signed-in user**: screen `the side menu of the web shell with module groups and sub-groups (requirement R1)`, call `GET /api/v1/me/menu`, function `group records in the module manifest, drawn as a tree of up to 3 levels`
    Result: the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2); the other modules' groups come with slice 5
-4. **any signed-in user**: screen `the search field in the pinned header of the side menu, outside the scrolling tree (planned, requirement R2)`, call `no request`, function `planned: narrowing of the person's own menu tree in the browser by the label in the person's language`
-   Result: planned: typing leaves the matching items with their parents; clearing gives the full menu back
+4. **any signed-in user**: screen `the search field in the pinned header of the side menu, outside the scrolling tree (requirement R2)`, call `no request`, function `narrowNavTree narrows the person's own menu tree in the browser by the label in the person's language`
+   Result: typing leaves the matching items with their parents; clearing gives the full menu back
 5. **any signed-in user**: screen `the collapse button of the side menu (exists at the bottom, inside the scrolling menu; planned pinned in the upper part, requirement R3)`, call `GET /api/v1/me/preferences`, `PUT /api/v1/me/preferences`, function `today: the collapsed state is saved per user in the preference ui.layout`
    Result: the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, today without a button of its own (planned: Close menu in the pinned header)
 
@@ -2543,4 +2551,4 @@ DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change per
 ## Gaps of the area
 
 - 21 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66, BP-PLATFORM-67
-- 26 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66, BP-PLATFORM-67
+- 24 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-66, BP-PLATFORM-67
