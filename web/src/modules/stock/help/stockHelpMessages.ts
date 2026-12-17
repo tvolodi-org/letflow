@@ -73,11 +73,11 @@ const en: Topics = {
     purpose: 'The register of import and export conclusions the company received from other organizations. It holds what was issued: number, date, kind, customs code, validity and the items under it. Nothing is printed here and nothing is issued.',
     tasks: [
       'Press "New conclusion", fill the number, the dates, the kind, the customs code and the items, and save the draft.',
-      'Press "Register" on a draft to put it into the register. A registered conclusion is not edited: cancel it with a reason and enter a new one.',
+      'Press "Register" on a draft to put it into the register. Only the issuer and the note stay editable: cancel it with a reason and enter a new one.',
       'Use the filters to find the conclusions of an item, a kind or a validity. "Ending" shows the ones that end within the warning days of the company.',
     ],
     refusals: [
-      { title: 'The conclusion is registered already', body: 'A registered conclusion is not edited. Cancel it with a reason and enter a new one; "Copy to a new draft" makes a new draft of it.' },
+      { title: 'The conclusion is registered already', body: 'A registered conclusion keeps only its issuer ("Issued by") and its note editable. Cancel it with a reason and enter a new one; "Copy to a new draft" makes a new draft of it.' },
       { title: 'The end date is before the start date', body: 'The validity runs from the start date to the end date. Correct the dates of the draft.' },
       { title: 'The item is unknown or inactive', body: 'Only an active item of the catalog can be put on a conclusion. Pick another item or make the item active again.' },
     ],
@@ -146,11 +146,11 @@ const ru: Topics = {
     purpose: 'Реестр заключений на ввоз и вывоз, полученных компанией от других организаций. Здесь хранится выданное: номер, дата, вид, код ТН ВЭД, срок действия и ТМЦ под ним. Здесь ничего не печатается и ничего не выдаётся.',
     tasks: [
       'Нажмите «Новое заключение», заполните номер, даты, вид, код ТН ВЭД и ТМЦ и сохраните черновик.',
-      'Нажмите «Зарегистрировать» на черновике, чтобы он попал в реестр. Зарегистрированное заключение не редактируют: его аннулируют с причиной и вводят заново.',
+      'Нажмите «Зарегистрировать» на черновике, чтобы он попал в реестр. Правится только «Кем выдано» и «Примечание»: заключение аннулируют и вводят заново.',
       'С помощью фильтров найдите заключения по ТМЦ, виду или сроку действия. «Заканчивается» показывает те, что кончаются за число дней из настроек компании.',
     ],
     refusals: [
-      { title: 'Заключение уже зарегистрировано', body: 'Зарегистрированное заключение не редактируют. Аннулируйте его с причиной и введите новое; «Копировать в новый черновик» создаст из него новый черновик.' },
+      { title: 'Заключение уже зарегистрировано', body: 'У зарегистрированного заключения редактируются только «Кем выдано» и «Примечание». Аннулируйте его с причиной и введите новое; «Копировать в новый черновик» создаст из него новый черновик.' },
       { title: 'Дата окончания раньше даты начала', body: 'Срок действия идёт от даты начала до даты окончания. Исправьте даты в черновике.' },
       { title: 'ТМЦ не найден или неактивен', body: 'На заключение можно поставить только активный ТМЦ из каталога. Выберите другой ТМЦ или снова сделайте его активным.' },
     ],
@@ -217,14 +217,14 @@ const kk: Topics = {
   },
   conclusions: {
     title: 'Анықтама: қорытындылар',
-    purpose: 'Басқа ұйымдар компания берген әкелу және әкету қорытындыларының тізімі. Мұнда берілгені сақталады: нөмір, күні, түрі, СЭҚ ТН коды, қолданылу мерзімі және оның ТМҚ-сы. Мұнда ештеңе басылып шығарылмайды және ештеңе берілмейді.',
+    purpose: 'Басқа ұйымдардан компания алған әкелу және әкету қорытындыларының тізімі. Мұнда берілгені сақталады: нөмір, күні, түрі, СЭҚ ТН коды, қолданылу мерзімі және оның ТМҚ-сы. Мұнда ештеңе басылып шығарылмайды және ештеңе берілмейді.',
     tasks: [
       '«Жаңа қорытынды» батырмасын басып, нөмір, күндерді, түрді, СЭҚ ТН кодын және ТМҚ-ны толтырып, жобаны сақтаңыз.',
-      'Жобада «Тіркеу» батырмасын басыңыз: тіркелген қорытынды өңделмейді, оны себебімен күші жойып, қайта енгізеді.',
+      'Жобада «Тіркеу» батырмасын басыңыз: тіркелген қорытындыда өңгертілетін тек «Кім берген» және «Ескертпе», оны себебімен күші жойып, қайта енгізеді.',
       'Сүзгілермен ТМҚ, түр немесе қолданылу мерзімі бойынша қорытындыларды табыңыз: «Мерзімі аяқталуда» — компания параметріндегі күн саны ішінде аяқталатындары.',
     ],
     refusals: [
-      { title: 'Қорытынды тіркелген', body: 'Тіркелген қорытынды өңделмейді. Себебімен күші жойып, жаңасын енгізіңіз; «Жаңа жобаға көшіру» одан жаңа жоба жасайды.' },
+      { title: 'Қорытынды тіркелген', body: 'Тіркелген қорытындыда өңгертілетін тек «Кім берген» және «Ескертпе». Себебімен күші жойып, жаңасын енгізіңіз; «Жаңа жобаға көшіру» одан жаңа жоба жасайды.' },
       { title: 'Аяқталу күні басталу күнінен ерте', body: 'Қолданылу мерзімі басталу күнінен аяқталу күніне дейін болуы керек. Жобадағы күндерді түзетіңіз.' },
       { title: 'ТМҚ табылмады немесе белсенді емес', body: 'Қорытындыға каталогтағы тек белсенді ТМҚ қоюға болады. Басқа ТМҚ таңдаңыз немесе оны қайта белсенді етіңіз.' },
     ],

@@ -45,15 +45,16 @@
     {
       "id": "s3",
       "actor": "storekeeper",
-      "says": "Read the conclusion: the validity, the items and the history of what was issued by others. T-3107: the key items is present (the list is THERE; the step does not count it).",
+      "says": "Read the conclusion: the validity, the issuer, the items and the history of what was issued by others. T-3107: the key items is present (the list is THERE; the step does not count it).",
       "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}"},
       "expect": {
         "status": 200,
         "json": {
           "state": "registered",
           "validity": "ending",
+          "issued_by": {"equals": "Customs of the partner"},
           "$.items": {"present": true},
-          "$.history.items[0].action": {"contains": "registered"}
+          "$.history[0].action": {"contains": "registered"}
         }
       },
       "save": {"validity": "$.validity"}
