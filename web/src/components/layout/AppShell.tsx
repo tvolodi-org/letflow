@@ -24,7 +24,9 @@ import { useBranding } from '@/theming/BrandingContext'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { getImportTypesFor } from '@/modules/registry'
 import { moduleMenuGroups, moduleMenuItems, useMenu } from '@/hooks/useMenu'
-import { NavTree } from './NavTree'
+import { buildNavTree, NavTree } from './NavTree'
+import { NavSearch, moveBetweenLinks } from './NavSearch'
+import { countNavItems, narrowNavTree } from './navSearch'
 import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
 import { useSplit } from '@/components/ui/layout/Splitter'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
@@ -232,10 +234,22 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
     importTypeCount,
   })
 
+  // T-4632: the menu's search text. Not saved, and cleared when a page is opened from the menu; the rail has no field.
+  const [menuSearch, setMenuSearch] = useState('')
+  const navRef = useRef<HTMLElement>(null)
+  const activeSearch = navState === 'collapsed' ? '' : menuSearch
+  const labelOf = (n: NavItem) => n.localizedLabel ?? navLabel(uiLocale, n.to, n.label)
+  const searchedGroups = visibleGroups.map((g) => ({
+    ...g,
+    matches: countNavItems(narrowNavTree(buildNavTree(g.items, menuGroups), activeSearch, labelOf)),
+  }))
+  const matchCount = searchedGroups.reduce((n, g) => n + g.matches, 0)
+  const searching = activeSearch.trim() !== ''
+
   const renderNavItem = (n: NavItem) => {
-    const label = n.localizedLabel ?? navLabel(uiLocale, n.to, n.label)
+    const label = labelOf(n)
     return (
-      <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={label} onClick={() => setNavOpen(false)}>
+      <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={label} onClick={() => { setNavOpen(false); setMenuSearch('') }}>
         <NavIcon to={n.to} label={label} />
         <span>{label}</span>
         {n.to === '/dlq' && dlqSeverity !== 'none' && (
@@ -277,19 +291,37 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
           <TenantSwitcher />
         </div>
 
-        <nav aria-label={navMessages[uiLocale].mainNav}>
-          {visibleGroups.map((g) => (
-            <div key={g.id} className="lf-sidenav__group" role="group" aria-label={navMessages[uiLocale].groups[g.id]} data-testid={`nav-group-${g.id}`}>
+        <NavSearch
+          value={menuSearch}
+          onChange={setMenuSearch}
+          count={matchCount}
+          collapsed={navState === 'collapsed'}
+          onExpand={() => navSplit.current?.toggle(0)}
+          navRef={navRef}
+          messages={navMessages[uiLocale].search}
+        />
+
+        <nav ref={navRef} aria-label={navMessages[uiLocale].mainNav} onKeyDown={moveBetweenLinks}>
+          {/* A section without a match is hidden, not unmounted: what was open before typing is open after it. */}
+          {searchedGroups.map((g) => (
+            <div key={g.id} className="lf-sidenav__group" hidden={searching && g.matches === 0} role="group" aria-label={navMessages[uiLocale].groups[g.id]} data-testid={`nav-group-${g.id}`}>
               <div className="lf-sidenav__label">{navMessages[uiLocale].groups[g.id]}</div>
               <NavTree
                 items={g.items}
                 groups={menuGroups}
                 pathname={pathname}
                 flat={navState === 'collapsed'}
+                search={activeSearch}
+                labelOf={labelOf}
                 renderItem={renderNavItem}
               />
             </div>
           ))}
+          {searching && matchCount === 0 && (
+            <p className="lf-sidenav__empty" data-testid="nav-search-empty">
+              {navMessages[uiLocale].search.nothingFound}
+            </p>
+          )}
           {startable?.truncated === true && access.can(P.InstancesStart) && (
             <p className="lf-sidenav__label" data-testid="nav-startable-truncated">
               {navMessages[uiLocale].startTruncated}
