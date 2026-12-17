@@ -463,12 +463,31 @@ describe('the print of the orders', () => {
     ['an unknown kind', { ...ORDER, kind: 'other' }, 'No print form for this kind.'],
     ['a draft', DRAFT, 'The order can be printed after it is approved.'],
     ['a closed order', { ...ORDER, state: 'closed' }, 'A closed or cancelled order is not printed.'],
+    ['a draft dismissal order', { ...DRAFT, kind: 'dismissal', series: 'ls' }, 'The order can be printed after it is approved.'],
   ])('disables the print of %s and says why', async (_name, order, reason) => {
     fakeServer([order], order)
     renderPage('/admin/hr/orders/o-1')
     expect(await screen.findByTestId('hr-order-print-reason')).toHaveTextContent(reason)
     expect(screen.getByTestId('hr-order-print')).toBeDisabled()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it.each(['agreement', 'probation_failed'])('prints the empty dismissal form of the type %s', async (type) => {
+    fakeServer()
+    clientMock.getBlob.mockResolvedValue({ ...PDF, contentDisposition: null })
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    // the server has one template per type: an entry without a type would only be refused
+    expect(screen.queryByTestId('hr-orders-print-empty-dismissal-pdf-ru')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId(`hr-orders-print-empty-dismissal-${type}-pdf-ru`))
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(PDF.blob, `dismissal_${type}_empty.pdf`))
+    expect(clientMock.getBlob).toHaveBeenCalledWith(`${LIST}/print-empty`, {
+      kind: 'dismissal',
+      type,
+      format: 'pdf',
+      lang: 'ru',
+    })
   })
 
   it('prints the empty form of a kind from the register', async () => {

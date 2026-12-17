@@ -282,7 +282,16 @@ function CorrectionForm({ cardId, onDone }: { cardId: string; onDone: () => void
   )
 }
 
-export function HrLeaveTab({ cardId, working }: { cardId: string; working: boolean }) {
+export function HrLeaveTab({
+  cardId,
+  working,
+  readOnly = false,
+}: {
+  cardId: string
+  working: boolean
+  /** A dismissed card (H4 design D5): the balance is shown and nothing is written from it. */
+  readOnly?: boolean
+}) {
   const intl = useIntl()
   const locale = useUiLocale()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -339,7 +348,7 @@ export function HrLeaveTab({ cardId, working }: { cardId: string; working: boole
                     { key: 'reason', label: t('hr.leave.movements.reason'), render: (row: LeaveMovement) => row.reason ?? '—' },
                   ]}
                 />
-                {form === 'correction' ? (
+                {readOnly ? null : form === 'correction' ? (
                   <CorrectionForm cardId={cardId} onDone={() => setForm(null)} />
                 ) : (
                   form === null && (

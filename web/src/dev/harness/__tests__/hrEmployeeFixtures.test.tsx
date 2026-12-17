@@ -100,6 +100,16 @@ describe('the harness screens of the employees', () => {
     }
   })
 
+  it.each([
+    ['hr-dismissal-application', 'hr-dismissal-save'],
+    ['hr-dismissal-notice-draft', 'hr-dismissal-approve'],
+    ['hr-dismissal-notice-approved', 'hr-dismissal-create-order'],
+    ['hr-dismissal-order', 'hr-order-approve'],
+  ])('%s renders its state (H4-4)', async (name, testId) => {
+    renderHarness(name)
+    expect(await screen.findByTestId(testId)).toBeTruthy()
+  })
+
   it('the dismissed card says that it is read-only and offers no change of the card', async () => {
     renderHarness('hr-employee-card-dismissed')
     expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeTruthy()
