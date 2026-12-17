@@ -12,6 +12,10 @@ defmodule Letflow.Modules.Menu do
   visible to this caller: the web shell takes such a module's items from `items` and keeps its
   own list only for the modules that are not named.
 
+  A record without `route` and `permission` is a group (T-4631, slice 2). An item or a group names
+  its group in `parent`. `groups` holds only the groups that have at least one item visible to
+  this caller, directly or in a sub-group.
+
   Filtering is presentation only. The pages and their routes check the permission again.
   """
 
@@ -34,23 +38,63 @@ defmodule Letflow.Modules.Menu do
     declared =
       for id <- installed_ids, records = Map.get(by_id, id, []), records != [], do: {id, records}
 
-    items =
-      for {id, records} <- declared,
-          record <- Enum.sort_by(records, & &1.order),
-          MapSet.member?(held, Atom.to_string(record.permission)),
-          do: item_json(id, record)
+    answered =
+      for {id, records} <- declared do
+        {groups, items} = Enum.split_with(records, &group?/1)
 
-    %{"modules" => Enum.map(declared, &elem(&1, 0)), "items" => items}
+        visible =
+          items
+          |> Enum.filter(&MapSet.member?(held, Atom.to_string(&1.permission)))
+          |> Enum.sort_by(& &1.order)
+
+        parents = Map.new(groups, &{&1.key, Map.get(&1, :parent)})
+
+        used =
+          visible
+          |> Enum.flat_map(&ancestors(Map.get(&1, :parent), parents, []))
+          |> MapSet.new()
+
+        kept =
+          groups
+          |> Enum.filter(&MapSet.member?(used, &1.key))
+          |> Enum.sort_by(& &1.order)
+
+        {Enum.map(kept, &record_json(id, &1)), Enum.map(visible, &item_json(id, &1))}
+      end
+
+    %{
+      "modules" => Enum.map(declared, &elem(&1, 0)),
+      "groups" => Enum.flat_map(answered, &elem(&1, 0)),
+      "items" => Enum.flat_map(answered, &elem(&1, 1))
+    }
   end
 
-  defp item_json(module_id, record) do
-    %{
+  defp group?(record), do: not Map.has_key?(record, :route)
+
+  # The group keys above a record; stops on a loop (the catalog refuses one).
+  defp ancestors(nil, _parents, seen), do: seen
+
+  defp ancestors(key, parents, seen) do
+    if key in seen, do: seen, else: ancestors(Map.get(parents, key), parents, [key | seen])
+  end
+
+  defp record_json(module_id, record) do
+    json = %{
       "key" => record.key,
       "module" => module_id,
       "order" => record.order,
-      "route" => record.route,
-      "permission" => Atom.to_string(record.permission),
       "label" => record.label
     }
+
+    case Map.get(record, :parent) do
+      nil -> json
+      parent -> Map.put(json, "parent", parent)
+    end
+  end
+
+  defp item_json(module_id, record) do
+    module_id
+    |> record_json(record)
+    |> Map.merge(%{"route" => record.route, "permission" => Atom.to_string(record.permission)})
   end
 end

@@ -1,0 +1,123 @@
+/** The levels of one section of the side menu (T-4631, slice 2 of docs/bp/platform-side-menu.md, requirement R1).
+ *  The levels come from the menu records (`parent`, `order`); no module is known here. An item without a known
+ *  parent is drawn flat, in its place; a group is drawn where its first visible item stands. */
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import type { NavItem } from './navVisibility'
+
+/** A group record of the menu, with its words in the language of the person. */
+export interface NavGroupRecord {
+  key: string
+  parent?: string
+  order: number
+  label: string
+}
+
+type TreeNode =
+  | { kind: 'item'; order: number; item: NavItem }
+  | { kind: 'group'; order: number; group: NavGroupRecord; children: TreeNode[] }
+
+/** `items` are the items this person sees, in today's order. */
+export function buildNavTree(items: NavItem[], groups: NavGroupRecord[]): TreeNode[] {
+  const byKey = new Map(groups.map((g) => [g.key, g]))
+  const nodes = new Map<string, TreeNode & { kind: 'group' }>()
+  const roots: TreeNode[] = []
+
+  const groupNode = (group: NavGroupRecord, below: Set<string>): TreeNode & { kind: 'group' } => {
+    const known = nodes.get(group.key)
+    if (known) return known
+    const node: TreeNode & { kind: 'group' } = { kind: 'group', order: group.order, group, children: [] }
+    nodes.set(group.key, node)
+    const parent = group.parent == null || below.has(group.parent) ? undefined : byKey.get(group.parent)
+    if (parent) groupNode(parent, new Set([...below, group.key])).children.push(node)
+    else roots.push(node)
+    return node
+  }
+
+  for (const item of items) {
+    const node: TreeNode = { kind: 'item', order: item.order ?? 0, item }
+    const parent = item.parent == null ? undefined : byKey.get(item.parent)
+    if (parent) groupNode(parent, new Set()).children.push(node)
+    else roots.push(node)
+  }
+  return roots.map(settle)
+}
+
+function itemsUnder(node: TreeNode): NavItem[] {
+  return node.kind === 'item' ? [node.item] : node.children.flatMap(itemsUnder)
+}
+
+/** Neighbours in the order of their records; a group with exactly one visible item becomes that item (R1.7). */
+function settle(node: TreeNode): TreeNode {
+  if (node.kind === 'item') return node
+  const items = itemsUnder(node)
+  if (items.length === 1) return { kind: 'item', order: node.order, item: items[0] }
+  return { ...node, children: node.children.map(settle).sort((a, b) => a.order - b.order) }
+}
+
+const isCurrent = (to: string, pathname: string) => pathname === to || pathname.startsWith(`${to}/`)
+
+/** The keys of the groups on the way to the page shown. */
+function groupsOnTheWay(nodes: TreeNode[], pathname: string): string[] {
+  return nodes.flatMap((node) =>
+    node.kind === 'group' && itemsUnder(node).some((i) => isCurrent(i.to, pathname))
+      ? [node.group.key, ...groupsOnTheWay(node.children, pathname)]
+      : [],
+  )
+}
+
+export function NavTree({
+  items,
+  groups,
+  pathname,
+  flat,
+  renderItem,
+}: {
+  items: NavItem[]
+  groups: NavGroupRecord[]
+  pathname: string
+  /** The icon rail: no groups, the items as they are (R1.9). */
+  flat: boolean
+  renderItem: (item: NavItem) => ReactNode
+}) {
+  const idBase = useId()
+  // What the person opened or closed by hand. Kept while the shell is mounted, never saved (R1.6).
+  const [byHand, setByHand] = useState<Record<string, boolean>>({})
+  const [seenPath, setSeenPath] = useState(pathname)
+  const tree = buildNavTree(items, groups)
+  const onTheWay = groupsOnTheWay(tree, pathname)
+  if (seenPath !== pathname) {
+    // A page opens: the groups on the way to it open, also those closed by hand before.
+    setSeenPath(pathname)
+    setByHand(Object.fromEntries(Object.entries(byHand).filter(([key, open]) => open || !onTheWay.includes(key))))
+  }
+
+  if (flat) return <>{items.map(renderItem)}</>
+
+  const draw = (node: TreeNode): ReactNode => {
+    if (node.kind === 'item') return renderItem(node.item)
+    const { key, label } = node.group
+    const open = byHand[key] ?? onTheWay.includes(key)
+    const id = `${idBase}-${key}`
+    return (
+      <div key={key} className="lf-sidenav__node">
+        <button
+          type="button"
+          className="lf-sidenav__branch"
+          aria-expanded={open}
+          aria-controls={id}
+          data-testid={`nav-branch-${key}`}
+          onClick={() => setByHand({ ...byHand, [key]: !open })}
+        >
+          <ChevronDown className="lf-icon" aria-hidden="true" />
+          <span>{label}</span>
+        </button>
+        <div id={id} className="lf-sidenav__children" hidden={!open}>
+          {open && node.children.map(draw)}
+        </div>
+      </div>
+    )
+  }
+
+  return <>{tree.map(draw)}</>
+}

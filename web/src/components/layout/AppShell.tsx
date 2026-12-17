@@ -23,7 +23,8 @@ import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { useBranding } from '@/theming/BrandingContext'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
 import { getImportTypesFor } from '@/modules/registry'
-import { moduleMenuItems, useMenu } from '@/hooks/useMenu'
+import { moduleMenuGroups, moduleMenuItems, useMenu } from '@/hooks/useMenu'
+import { NavTree } from './NavTree'
 import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
 import { useSplit } from '@/components/ui/layout/Splitter'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
@@ -219,6 +220,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   // T-4630: modules that declare menu records get their items from the server; loading or failed: today's lists.
   const { data: menu, isError: menuFailed } = useMenu()
   const moduleNavItems = moduleMenuItems(installedModules, menuFailed ? undefined : menu, uiLocale)
+  const menuGroups = moduleMenuGroups(menuFailed ? undefined : menu, uiLocale)
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
   // Nothing gated renders until /me/access is ready: can() is false while loading or failed.
   const visibleGroups = visibleNavGroups({
@@ -229,6 +231,24 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
     isPlatformTenant: access.isPlatformTenant,
     importTypeCount,
   })
+
+  const renderNavItem = (n: NavItem) => {
+    const label = n.localizedLabel ?? navLabel(uiLocale, n.to, n.label)
+    return (
+      <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={label} onClick={() => setNavOpen(false)}>
+        <NavIcon to={n.to} label={label} />
+        <span>{label}</span>
+        {n.to === '/dlq' && dlqSeverity !== 'none' && (
+          <span
+            className={dlqSeverity === 'critical' ? 'lf-pill lf-pill--danger' : 'lf-pill lf-pill--warning'}
+            aria-label={`DLQ pending count ${pendingDlqCount}`}
+          >
+            {pendingDlqCount}
+          </span>
+        )}
+      </NavLink>
+    )
+  }
 
   return (
     <div ref={appRef} className={navOpen ? 'lf-app is-nav-open' : 'lf-app'} data-nav={navState}>
@@ -261,23 +281,13 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
           {visibleGroups.map((g) => (
             <div key={g.id} className="lf-sidenav__group" role="group" aria-label={navMessages[uiLocale].groups[g.id]} data-testid={`nav-group-${g.id}`}>
               <div className="lf-sidenav__label">{navMessages[uiLocale].groups[g.id]}</div>
-              {g.items.map((n) => {
-                const label = n.localizedLabel ?? navLabel(uiLocale, n.to, n.label)
-                return (
-                <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={label} onClick={() => setNavOpen(false)}>
-                  <NavIcon to={n.to} label={label} />
-                  <span>{label}</span>
-                  {n.to === '/dlq' && dlqSeverity !== 'none' && (
-                    <span
-                      className={dlqSeverity === 'critical' ? 'lf-pill lf-pill--danger' : 'lf-pill lf-pill--warning'}
-                      aria-label={`DLQ pending count ${pendingDlqCount}`}
-                    >
-                      {pendingDlqCount}
-                    </span>
-                  )}
-                </NavLink>
-                )
-              })}
+              <NavTree
+                items={g.items}
+                groups={menuGroups}
+                pathname={pathname}
+                flat={navState === 'collapsed'}
+                renderItem={renderNavItem}
+              />
             </div>
           ))}
           {startable?.truncated === true && access.can(P.InstancesStart) && (
