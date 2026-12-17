@@ -871,7 +871,7 @@ defmodule Letflow.Modules.Catalog do
   `<manifest id>.<name>`), `{:invalid_menu_order, key}` (not a positive integer),
   `{:invalid_menu_route, key}` (not a string starting with `/`), `{:invalid_menu_label, key}` (not
   exactly `en`, `ru` and `kk`, each a non-blank string), `{:undeclared_menu_permission, permission}`
-  (not in the manifest's own `:permissions`), `{:duplicate_menu_key, key}` and
+  (not in `permissions_of/1` of the manifest), `{:duplicate_menu_key, key}` and
   `{:duplicate_menu_route, route}`. The manifest hash does not cover the key: a menu record grants
   nothing.
   """
@@ -942,7 +942,7 @@ defmodule Letflow.Modules.Catalog do
       not menu_label?(label) ->
         {:error, {:invalid_menu_label, key}}
 
-      permission not in Map.get(manifest, :permissions, []) ->
+      permission not in permissions_of(Map.put_new(manifest, :permissions, [])) ->
         {:error, {:undeclared_menu_permission, permission}}
 
       true ->

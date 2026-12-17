@@ -82,6 +82,27 @@ defmodule Letflow.Modules.AccessFileTest do
                Catalog.all_manifests()
              ) == :ok
     end
+
+    test "a menu record may name a permission of the module's file, and no other module's" do
+      hr = Enum.find(Catalog.all_manifests(), &(&1.id == "hr"))
+
+      with_menu = fn permission ->
+        Map.put(hr, :menu, [
+          %{
+            key: "hr.orders",
+            order: 10,
+            label: %{"en" => "Orders", "ru" => "Приказы", "kk" => "Бұйрықтар"},
+            route: "/hr/orders",
+            permission: permission
+          }
+        ])
+      end
+
+      for permission <- @hr, do: assert(Catalog.validate(with_menu.(permission)) == :ok)
+
+      assert Catalog.validate(with_menu.(:AssetsRead)) ==
+               {:error, {:undeclared_menu_permission, :AssetsRead}}
+    end
   end
 
   describe "A-2 the kind restricted" do
