@@ -111,7 +111,7 @@
       }
     ],
     "preconditions": [
-      "the golden permission matrix of the product (priv/permission_matrix/effective.golden)"
+      "the golden permission matrix of the product (priv/permission_matrix/core.golden)"
     ],
     "tasks": [
       {
@@ -128,11 +128,11 @@
           "lib/letflow/routers/tenant_modules.ex:83",
           "lib/letflow/routers/tenant_modules.ex:87",
           "lib/letflow/routers/tenant_modules.ex:91",
-          "priv/permission_matrix/effective.golden:622",
-          "priv/permission_matrix/effective.golden:842",
+          "priv/permission_matrix/core.golden:414",
+          "priv/permission_matrix/core.golden:560",
           "test/uat/processes/SEC-MES-03-module-management-per-role.json:1"
         ],
-        "result": "the storekeeper (no ModulesManage, golden line 622) gets 403 Forbidden 'insufficient permissions' on each of the seven requests, with one identical body; nothing changes. The administrator's passing side (golden line 842) is not scripted: see the note on status"
+        "result": "the storekeeper (no ModulesManage, core.golden line 414) gets 403 Forbidden 'insufficient permissions' on each of the seven requests, with one identical body; nothing changes. The administrator's passing side (core.golden line 560) is not scripted: see the note on status"
       }
     ],
     "inputs": [],

@@ -14,7 +14,7 @@ defmodule Letflow.SecurityProbe.G01 do
       test-only / QA-only modules (`excluded_routes/0`, pinned by a test);
     * **roles** -- `Letflow.Api.Authorization.roles/0`;
     * **expected decision** -- the committed permission golden
-      `priv/permission_matrix/effective.golden` (role x permission), read
+      the golden files under `priv/permission_matrix/` (role x permission), read
       through `Letflow.Api.Authorization.required_permission/1` (policy key
       -> permission), the platform rule (a platform-scope permission, and any
       grant of `PLATFORM_ADMIN`, needs the configured platform tenant) and the
@@ -78,7 +78,9 @@ defmodule Letflow.SecurityProbe.G01 do
   alias Letflow.Repo
   alias Letflow.Support.RouteInventory
 
-  @golden_path "priv/permission_matrix/effective.golden"
+  # The golden is one file for the core and one per module (T-4670); the oracle reads them as
+  # text, not through `Letflow.Api.PermissionMatrix`, so it stays independent of that code.
+  @golden_glob "priv/permission_matrix/**/*.golden"
   @ratchet_path "test/fixtures/security_probes/g01/ratchet.txt"
   @missing_id "00000000-0000-4000-8000-0000000000a1"
   @placeholder "<ID>"
@@ -131,12 +133,10 @@ defmodule Letflow.SecurityProbe.G01 do
 
   @doc "The module ids the golden was generated for (its `# modules:` header)."
   def golden_modules do
-    [header] = golden_lines() |> Enum.filter(&String.starts_with?(&1, "# modules: "))
-
-    header
-    |> String.replace_prefix("# modules: ", "")
-    |> String.split(",", trim: true)
-    |> Enum.map(fn pair -> pair |> String.split("@") |> hd() end)
+    for "# modules: " <> value <- golden_lines(),
+        value != "-",
+        pair <- String.split(value, ",", trim: true),
+        do: pair |> String.split("@") |> hd()
   end
 
   @doc "The golden as a map `{role_string, permission_string} => boolean`."
@@ -149,7 +149,12 @@ defmodule Letflow.SecurityProbe.G01 do
     end)
   end
 
-  defp golden_lines, do: @golden_path |> File.read!() |> String.split(["\r\n", "\n"], trim: true)
+  defp golden_lines do
+    @golden_glob
+    |> Path.wildcard()
+    |> Enum.sort()
+    |> Enum.flat_map(&(&1 |> File.read!() |> String.split(["\r\n", "\n"], trim: true)))
+  end
 
   @doc """
   The oracle: `:allow` or `:deny` for a caller holding `role` (a string) in a

@@ -1238,7 +1238,7 @@ defmodule Letflow.Modules.Stock.QuickCountTest do
     assert count(ctx, qc_body(ctx.ma), ctx.tok_a).status == 201
     assert count(ctx, qc_body(ctx.ma), ctx.tok_k).status == 201
 
-    golden = File.read!("priv/permission_matrix/effective.golden")
+    golden = Letflow.GoldenRows.text()
 
     allowed =
       for line <- String.split(golden, "\n"),

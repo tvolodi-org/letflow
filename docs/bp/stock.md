@@ -792,7 +792,7 @@ A token of tenant A used against tenant B's document, count or workbook-load id 
 
 ## BP-STOCK-21 -- Permission matrix per role of the stock area (security)
 
-Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not reconcile, apply a workbook or approve; the administrator may all; the auditor holds no stock permission at all (effective.golden: every Stock cell false); a role without the permission gets 403 (or 404 where the module guard applies).
+Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not reconcile, apply a workbook or approve; the administrator may all; the auditor holds no stock permission at all (priv/permission_matrix/modules/stock.golden: every Stock cell false); a role without the permission gets 403 (or 404 where the module guard applies).
 
 **Actors and their permissions.**
 

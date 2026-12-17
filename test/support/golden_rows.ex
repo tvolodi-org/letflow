@@ -1,17 +1,30 @@
 defmodule Letflow.GoldenRows do
   @moduledoc """
-  Test helper: exact role rows of one permission in
-  `priv/permission_matrix/effective.golden`, independent of how many roles exist.
+  Test helper: the committed effective-permission golden, and the exact role rows of one
+  permission in it, independent of how many roles exist. The golden is one file for the core
+  and one per module under `priv/permission_matrix/`; `text/0` joins them into the one text.
   """
 
   import ExUnit.Assertions
 
-  @golden "priv/permission_matrix/effective.golden"
+  alias Letflow.Api.PermissionMatrix
+
+  @golden_dir "priv/permission_matrix"
+
+  @doc "The whole committed golden as one format-1 text (core and every module file, joined)."
+  def text do
+    files =
+      for path <- Path.wildcard(Path.join(@golden_dir, "**/*.golden")),
+          into: %{},
+          do: {Path.relative_to(path, @golden_dir), File.read!(path)}
+
+    {:ok, matrix} = PermissionMatrix.join_files(files)
+    PermissionMatrix.render(matrix)
+  end
 
   @doc "Every data row of the golden as `[role, permission, allowed, owner, via]`."
   def rows do
-    @golden
-    |> File.read!()
+    text()
     |> String.split(~r/\r?\n/)
     |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "#")))
     |> Enum.map(&String.split(&1, " ", trim: true))
@@ -33,12 +46,7 @@ defmodule Letflow.GoldenRows do
   exactly `expected_true` and that every other row is `false`.
   """
   def assert_true_only_for(permission, expected_true) do
-    rows =
-      @golden
-      |> File.read!()
-      |> String.split(~r/\r?\n/)
-      |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "#")))
-      |> Enum.map(&String.split(&1, " ", trim: true))
+    rows = rows()
 
     all_roles = rows |> Enum.map(&hd/1) |> Enum.uniq() |> Enum.sort()
 

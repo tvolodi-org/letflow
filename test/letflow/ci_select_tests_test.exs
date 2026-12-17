@@ -202,7 +202,7 @@ defmodule Letflow.CiSelectTestsTest do
           ["lib/letflow/modules/stock/stock.ex", "docs/roles.md"],
           ["config/config.exs"],
           ["lib/letflow/identity.ex"],
-          ["priv/permission_matrix/effective.golden"],
+          ["priv/permission_matrix/core.golden"],
           for(i <- 1..45, do: "docs/note#{i}.md")
         ] do
       {kv, plan} = select(files, ["--event", event])
@@ -579,7 +579,7 @@ defmodule Letflow.CiSelectTestsTest do
   @tag timeout: 120_000
   test "S3d: role and permission seeding selects bounded coverage" do
     for p <- [
-          "priv/permission_matrix/effective.golden",
+          "priv/permission_matrix/core.golden",
           "test/support/tenant_fixture.ex",
           "lib/letflow/identity.ex",
           "lib/letflow/identity/role_registry.ex",

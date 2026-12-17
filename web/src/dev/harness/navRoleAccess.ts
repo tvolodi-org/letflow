@@ -1,6 +1,6 @@
 /** Access sets of the four role screens of the sidebar walk (T-1522). The role-named fixtures in auth/access/fixtures.ts
  *  predate the modules, so the module atoms a tenant administrator holds are added here; the test
- *  navVisibility.test.ts (N9) pins every set here to priv/permission_matrix/effective.golden. */
+ *  navVisibility.test.ts (N9) pins every set here to the golden files under priv/permission_matrix/. */
 import { ACCESS_FIXTURES } from '@/auth/access/fixtures'
 
 export const MODULE_ATOMS_TENANT_ADMIN = [

@@ -54,7 +54,11 @@ defmodule Mix.Tasks.Letflow.PermissionMatrix do
 
   ## `--write`
 
-  Steps 1-4, then writes `priv/permission_matrix/effective.golden` (LF only).
+  Steps 1-4, then writes the golden files under `priv/permission_matrix/` (LF only):
+  `core.golden` for the core permissions and `modules/<id>.golden` for each module
+  (T-4670), so a version bump of one module rewrites only its own file. A `.golden`
+  file that no longer belongs to the matrix is deleted. `--check` reads all of them
+  as one matrix.
   Classification is not evaluated; run `--check`.
 
   Git is called with `System.cmd/3` and an argument list (no shell); the task
@@ -66,7 +70,10 @@ defmodule Mix.Tasks.Letflow.PermissionMatrix do
   alias Letflow.Api.PermissionMatrix
   alias Letflow.Modules.Catalog
 
-  @golden_path "priv/permission_matrix/effective.golden"
+  @golden_dir "priv/permission_matrix"
+  @core_path "priv/permission_matrix/core.golden"
+  # The single-file golden of commits before T-4670: read only as a git BASELINE.
+  @legacy_golden_path "priv/permission_matrix/effective.golden"
   @task_path "lib/mix/tasks/letflow.permission_matrix.ex"
   @fixture_glob "test/support/modules/**/*.{ex,exs}"
   @config_glob "config/*.exs"
@@ -186,9 +193,20 @@ defmodule Mix.Tasks.Letflow.PermissionMatrix do
   end
 
   defp write!(computed, []) do
-    File.mkdir_p!(Path.dirname(@golden_path))
-    File.write!(@golden_path, PermissionMatrix.render(computed))
-    Mix.shell().info("wrote #{@golden_path}")
+    files = PermissionMatrix.golden_files(computed)
+
+    for name <- Map.keys(golden_texts()) -- Map.keys(files) do
+      File.rm!(Path.join(@golden_dir, name))
+      Mix.shell().info("removed #{Path.join(@golden_dir, name)}")
+    end
+
+    for {name, text} <- Enum.sort(files) do
+      path = Path.join(@golden_dir, name)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, text)
+    end
+
+    Mix.shell().info("wrote #{map_size(files)} golden files under #{@golden_dir}/")
     Mix.shell().info("classification not evaluated by --write; run --check")
     :ok
   end
@@ -238,16 +256,22 @@ defmodule Mix.Tasks.Letflow.PermissionMatrix do
   end
 
   defp load_golden do
-    case File.read(@golden_path) do
-      {:ok, text} ->
-        case PermissionMatrix.parse(text) do
-          {:ok, golden} -> golden
-          {:error, error} -> {:error, {:golden_unparsable, @golden_path, error}}
-        end
+    files = golden_texts()
 
-      {:error, reason} ->
-        {:error, {:golden_missing, @golden_path, reason}}
+    if map_size(files) == 0 do
+      {:error, {:golden_missing, @core_path, :enoent}}
+    else
+      case PermissionMatrix.join_files(files) do
+        {:ok, golden} -> golden
+        {:error, error} -> {:error, {:golden_unparsable, @golden_dir, error}}
+      end
     end
+  end
+
+  defp golden_texts do
+    for path <- Path.wildcard(Path.join(@golden_dir, "**/*.golden")),
+        into: %{},
+        do: {Path.relative_to(path, @golden_dir), File.read!(path)}
   end
 
   defp module_dirs(:absent), do: MapSet.new()
@@ -328,21 +352,57 @@ defmodule Mix.Tasks.Letflow.PermissionMatrix do
     end
   end
 
-  # Step 8: B = the golden committed at the ref; bootstrap only per D18.
-  defp baseline_at(resolved, cwd) do
-    if git_object?(resolved.ref_sha, @golden_path, cwd) do
-      with {:ok, text} <- git_show(resolved.ref_sha, @golden_path, cwd),
-           {:ok, baseline} <- PermissionMatrix.parse(text) do
-        {:ok, baseline}
-      else
-        {:error, error} -> {:error, {:baseline_unparsable, resolved.ref, error}}
-      end
-    else
-      task_present? = git_object?(resolved.ref_sha, @task_path, cwd)
+  @doc """
+  Step 8: B = the golden committed at `resolved.ref_sha` in the repository at `cwd`:
+  the split files when `core.golden` exists there, the single file of a commit before
+  T-4670 otherwise. Bootstrap (`:absent`) only per D18.
+  """
+  @spec baseline_at(%{ref: String.t(), ref_sha: String.t()}, cwd :: Path.t()) ::
+          {:ok, PermissionMatrix.t() | :absent} | {:error, term()}
+  def baseline_at(resolved, cwd) do
+    sha = resolved.ref_sha
 
-      if PermissionMatrix.bootstrap_allowed?(false, task_present?),
-        do: {:ok, :absent},
-        else: {:error, {:baseline_missing, resolved.ref}}
+    result =
+      cond do
+        git_object?(sha, @core_path, cwd) ->
+          with {:ok, files} <- git_golden_files(sha, cwd), do: PermissionMatrix.join_files(files)
+
+        git_object?(sha, @legacy_golden_path, cwd) ->
+          with {:ok, text} <- git_show(sha, @legacy_golden_path, cwd),
+               do: PermissionMatrix.parse(text)
+
+        true ->
+          :no_golden
+      end
+
+    case result do
+      {:ok, baseline} ->
+        {:ok, baseline}
+
+      {:error, error} ->
+        {:error, {:baseline_unparsable, resolved.ref, error}}
+
+      :no_golden ->
+        task_present? = git_object?(sha, @task_path, cwd)
+
+        if PermissionMatrix.bootstrap_allowed?(false, task_present?),
+          do: {:ok, :absent},
+          else: {:error, {:baseline_missing, resolved.ref}}
+    end
+  end
+
+  defp git_golden_files(sha, cwd) do
+    with {:ok, listing} <-
+           git(["ls-tree", "-r", "--name-only", "--full-tree", sha, "--", @golden_dir], cwd) do
+      listing
+      |> String.split("\n", trim: true)
+      |> Enum.filter(&String.ends_with?(&1, ".golden"))
+      |> Enum.reduce_while({:ok, %{}}, fn path, {:ok, acc} ->
+        case git_show(sha, path, cwd) do
+          {:ok, text} -> {:cont, {:ok, Map.put(acc, Path.relative_to(path, @golden_dir), text)}}
+          error -> {:halt, error}
+        end
+      end)
     end
   end
 
@@ -408,7 +468,7 @@ defmodule Mix.Tasks.Letflow.PermissionMatrix do
 
   defp describe_failure({:baseline_missing, ref}),
     do:
-      "no #{@golden_path} at baseline #{ref}, but the task exists there: bootstrap is not " <>
+      "no #{@core_path} (nor #{@legacy_golden_path}) at baseline #{ref}, but the task exists there: bootstrap is not " <>
         "allowed (a moved or renamed golden would skip classification)"
 
   defp describe_failure({:invalid_manifest, id, error}),

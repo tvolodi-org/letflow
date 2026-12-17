@@ -128,8 +128,7 @@ defmodule Letflow.Modules.Codes.RouterTest do
 
     test "H3 only TENANT_ADMIN and PLATFORM_ADMIN hold CodesWrite" do
       holders =
-        "priv/permission_matrix/effective.golden"
-        |> File.read!()
+        Letflow.GoldenRows.text()
         |> String.split("\n")
         |> Enum.map(&String.split(&1, " "))
         |> Enum.filter(&match?([_role, "CodesWrite", "true" | _], &1))

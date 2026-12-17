@@ -1,0 +1,48 @@
+# letflow effective permission matrix
+# format: 1
+# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
+# modules: procurement@0.1.0
+# roles: 9
+# permissions: 4
+# rows: 36
+# columns: role permission allowed owner via
+AGENT_RUNNER ProcurementLineRecord false module:procurement -
+AGENT_RUNNER ProcurementRequestDecide false module:procurement -
+AGENT_RUNNER ProcurementRequestRead false module:procurement -
+AGENT_RUNNER ProcurementRequestWrite false module:procurement -
+CANDIDATE ProcurementLineRecord false module:procurement -
+CANDIDATE ProcurementRequestDecide false module:procurement -
+CANDIDATE ProcurementRequestRead false module:procurement -
+CANDIDATE ProcurementRequestWrite false module:procurement -
+PLATFORM_ADMIN ProcurementLineRecord true module:procurement core
+PLATFORM_ADMIN ProcurementRequestDecide true module:procurement core
+PLATFORM_ADMIN ProcurementRequestRead true module:procurement core
+PLATFORM_ADMIN ProcurementRequestWrite true module:procurement core
+PROCESS_DESIGNER ProcurementLineRecord false module:procurement -
+PROCESS_DESIGNER ProcurementRequestDecide false module:procurement -
+PROCESS_DESIGNER ProcurementRequestRead false module:procurement -
+PROCESS_DESIGNER ProcurementRequestWrite false module:procurement -
+PROCESS_OPERATOR ProcurementLineRecord false module:procurement -
+PROCESS_OPERATOR ProcurementRequestDecide false module:procurement -
+PROCESS_OPERATOR ProcurementRequestRead false module:procurement -
+PROCESS_OPERATOR ProcurementRequestWrite false module:procurement -
+STOREKEEPER ProcurementLineRecord false module:procurement -
+STOREKEEPER ProcurementRequestDecide false module:procurement -
+STOREKEEPER ProcurementRequestRead false module:procurement -
+STOREKEEPER ProcurementRequestWrite false module:procurement -
+TASK_WORKER ProcurementLineRecord false module:procurement -
+TASK_WORKER ProcurementRequestDecide false module:procurement -
+TASK_WORKER ProcurementRequestRead false module:procurement -
+TASK_WORKER ProcurementRequestWrite false module:procurement -
+TENANT_ADMIN ProcurementLineRecord true module:procurement core
+TENANT_ADMIN ProcurementRequestDecide true module:procurement core
+TENANT_ADMIN ProcurementRequestRead true module:procurement core
+TENANT_ADMIN ProcurementRequestWrite true module:procurement core
+TENANT_AUDITOR ProcurementLineRecord false module:procurement -
+TENANT_AUDITOR ProcurementRequestDecide false module:procurement -
+TENANT_AUDITOR ProcurementRequestRead false module:procurement -
+TENANT_AUDITOR ProcurementRequestWrite false module:procurement -
+# kind ProcurementLineRecord=ordinary
+# kind ProcurementRequestDecide=ordinary
+# kind ProcurementRequestRead=ordinary
+# kind ProcurementRequestWrite=ordinary

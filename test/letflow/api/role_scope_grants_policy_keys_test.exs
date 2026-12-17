@@ -8,7 +8,7 @@ defmodule Letflow.Api.RoleScopeGrantsPolicyKeysTest do
   `required_permission/1` must be explicit for the three keys: without the clause the identity
   fallback returns the key itself and `permission_scope/1` would classify the unknown atom as
   platform (the trap that made the `:Scope*` keys explicit). No new permission atom exists, so the
-  effective-permission golden (`priv/permission_matrix/effective.golden`) is unchanged
+  effective-permission golden (the files under `priv/permission_matrix/`) is unchanged
   (`test/letflow/api/permission_matrix_test.exs` is the byte-level check).
 
   Pure: `async: true`.
