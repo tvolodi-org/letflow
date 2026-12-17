@@ -6,8 +6,9 @@ defmodule Letflow.Modules.AccessFile do
   The file says the NAMES of the module's permissions, the KIND of each and, in the optional
   `routes` list (T-4646), the permission each of the module's routes needs. A route is
   `{"method", "path", "permission"}`: the path is relative to the module's mount
-  `/modules/<id>`, so a file can only name its own routes, and the permission must be one the
-  same file declares. A route no file and no manifest declares is refused at request time.
+  `/modules/<id>`, so a file can only name its own routes. The permission must be one the same
+  file declares, except on a `"scope": "resolver"` row (below), which may name a permission the
+  module's manifest declares. A route no file and no manifest declares is refused at request time.
 
   What a kind means is decided in the core, the same for all modules:
 
