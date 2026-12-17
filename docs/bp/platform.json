@@ -5524,7 +5524,7 @@
     "id": "BP-PLATFORM-66",
     "area": "platform",
     "title": "Show the side menu from a menu register (design)",
-    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its six items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). PLANNED: slices 2 to 5 (hierarchy, search, collapse control on top, the other modules).",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. PLANNED: slices 3 to 5 (search, collapse control on top, the other modules).",
     "actors": [
       {
         "role": "any signed-in user",
@@ -5551,8 +5551,8 @@
           "GET /api/v1/definitions/startable"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:223",
-          "web/src/components/layout/navVisibility.ts:34",
+          "web/src/components/layout/AppShell.tsx:222",
+          "web/src/components/layout/navVisibility.ts:37",
           "lib/letflow/modules/installs.ex:133"
         ],
         "result": "today: the person sees the items of the installed modules that their permissions allow"
@@ -5569,9 +5569,9 @@
           "GET /api/v1/me/menu"
         ],
         "code_refs": [
-          "lib/letflow/modules/menu.ex:30",
+          "lib/letflow/modules/menu.ex:34",
           "lib/letflow/routers/me.ex:138",
-          "web/src/hooks/useMenu.ts:25"
+          "web/src/hooks/useMenu.ts:26"
         ],
         "result": "the stock items come from the module's records (slice 1), the other modules' items still from lists in web code"
       },
@@ -5588,7 +5588,7 @@
         ],
         "code_refs": [
           "web/src/components/layout/NavTree.tsx:69",
-          "web/src/components/layout/AppShell.tsx:247",
+          "web/src/components/layout/AppShell.tsx:284",
           "web/src/components/ui/TreeView.tsx:49"
         ],
         "result": "the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2); the other modules' groups come with slice 5"

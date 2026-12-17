@@ -140,7 +140,7 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     expect(await findBranch(name)).toBeInTheDocument()
   })
 
-  it('R1.3: a fourth module needs no code here, its groups are drawn from its records', async () => {
+  it('R1: a fourth module needs no code here, its groups are drawn from its records', async () => {
     const { buildNavTree } = await import('../NavTree')
     const leaf = (to: string, order: number) => ({ to, label: to, group: 'work' as const, permission: 'InstancesRead' as never, parent: 'x.top', order })
     const tree = buildNavTree([leaf('/b', 20), leaf('/a', 10)], [{ key: 'x.top', order: 10, label: 'Anything' }])
