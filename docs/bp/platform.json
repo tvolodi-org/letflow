@@ -4305,7 +4305,7 @@
         "code_refs": [
           "web/src/pages/tasks/TaskDetail.tsx:260",
           "web/src/pages/tasks/TaskDetail.tsx:327",
-          "web/src/components/layout/AppShell.tsx:92",
+          "web/src/components/layout/AppShell.tsx:93",
           "web/src/pages/admin/tenants/TenantsPage.tsx:198",
           "web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts:1"
         ],
@@ -4734,7 +4734,7 @@
         ],
         "code_refs": [
           "web/src/router.tsx:186",
-          "web/src/components/layout/AppShell.tsx:90",
+          "web/src/components/layout/AppShell.tsx:91",
           "lib/letflow/plugs/api_pipeline.ex:229",
           "lib/letflow/routers/time_codes.ex:26",
           "lib/letflow/time_codes.ex:54",
@@ -5541,7 +5541,7 @@
     ],
     "preconditions": [
       "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 6",
-      "slices 1 (T-4630), 2 (T-4631) and 3 (T-4632) of docs/bp/platform-side-menu.md section 5 are built; slices 4 and 5 are not built"
+      "slices 1 (T-4630), 2 (T-4631), 3 (T-4632) and 4 (T-4635, T-4633) of docs/bp/platform-side-menu.md section 5 are built; slice 5 is not built"
     ],
     "tasks": [
       {
@@ -5559,7 +5559,7 @@
           "GET /api/v1/definitions/startable"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:228",
+          "web/src/components/layout/AppShell.tsx:235",
           "web/src/components/layout/navVisibility.ts:37",
           "lib/letflow/modules/installs.ex:133"
         ],
@@ -5596,7 +5596,7 @@
         ],
         "code_refs": [
           "web/src/components/layout/NavTree.tsx:72",
-          "web/src/components/layout/AppShell.tsx:309",
+          "web/src/components/layout/AppShell.tsx:325",
           "web/src/components/ui/TreeView.tsx:49"
         ],
         "result": "the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2); the other modules' groups come with slice 5"
@@ -5613,7 +5613,7 @@
           "no request"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:294",
+          "web/src/components/layout/AppShell.tsx:310",
           "web/src/components/layout/NavSearch.tsx:29",
           "web/src/components/layout/navSearch.ts:11"
         ],
@@ -5622,21 +5622,21 @@
       {
         "actor": "any signed-in user",
         "forms": [
-          "the collapse button of the side menu (exists at the bottom, inside the scrolling menu; planned pinned in the upper part, requirement R3)"
+          "the collapse button of the side menu, pinned at the right end of the company-name row (in the icon rail the first icon; under 900 px Close menu in the same place, requirement R3)"
         ],
         "functions": [
-          "today: the collapsed state is saved per user in the preference ui.layout"
+          "the collapsed state is saved per user in the preference ui.layout; Close menu only closes the drawer"
         ],
         "route": [
           "GET /api/v1/me/preferences",
           "PUT /api/v1/me/preferences"
         ],
         "code_refs": [
-          "web/src/components/layout/AppShell.tsx:275",
+          "web/src/components/layout/AppShell.tsx:298",
           "web/src/components/ui/layout/splitEngine.ts:107",
           "lib/letflow/routers/me.ex:146"
         ],
-        "result": "the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, today without a button of its own (planned: Close menu in the pinned header)"
+        "result": "the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, closed by Close menu in the pinned header"
       }
     ],
     "inputs": [

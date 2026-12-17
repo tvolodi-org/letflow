@@ -40,8 +40,17 @@ samp {
   margin-inline: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
 }
-.lf-sidenav > .lf-sidenav__toggle { position: sticky; top: 0; z-index: var(--z-sticky); flex-shrink: 0; background: var(--night); }
-.lf-sidenav > .lf-sidenav__toggle:hover { background: var(--night-hover); }
+/* T-4633: the pinned header row: company name, and at its right end the collapse button (under 900 px "Close menu"). In the
+   rail the button is the first icon. Sticky for the window too short for header, list minimum and footer. */
+.lf-sidenav > .lf-sidenav__head { position: sticky; top: 0; z-index: var(--z-sticky); flex-shrink: 0; display: flex; align-items: flex-start; gap: var(--space-2); align-self: stretch; background: var(--night); }
+.lf-sidenav__head > .lf-sidenav__brand { flex: 1; min-width: 0; padding-right: 0; overflow-wrap: anywhere; }
+.lf-sidenav__head > .lf-sidenav__toggle, .lf-sidenav__close { flex-shrink: 0; width: 36px; min-height: 36px; justify-content: center; padding: 0; }
+.lf-sidenav__close { display: flex; align-items: center; border: 0; border-radius: var(--radius-md); background: none; color: var(--on-night-muted); cursor: pointer; }
+.lf-sidenav__close:hover { color: var(--on-night); background: var(--night-hover); }
+.lf-sidenav__close:focus-visible, .lf-sidenav__head > .lf-sidenav__toggle:focus-visible { outline-color: var(--focus); }
+.lf-app[data-nav="collapsed"] .lf-sidenav > .lf-sidenav__head { flex-direction: column; align-items: stretch; gap: 0; }
+.lf-app[data-nav="collapsed"] .lf-sidenav__head > .lf-sidenav__brand { flex: none; padding: 0; }
+.lf-app[data-nav="collapsed"] .lf-sidenav__head > .lf-sidenav__toggle { order: -1; width: 100%; }
 
 /* T-4631: the groups of the side menu (NavTree). A group row is as tall as a link row, its chevron takes the place of a
    link's icon, long names wrap, and each level is indented under its group. The icon rail draws no groups. */
@@ -58,7 +67,7 @@ samp {
 
 /* T-4632: the search field over the side menu. Company name, collapse button and field are the pinned header and the
    footer is pinned at the bottom: none of them shrinks, so the <nav> between them is the part that scrolls. */
-.lf-sidenav > .lf-sidenav__brand, .lf-sidenav > .lf-sidenav__search, .lf-sidenav > .lf-sidenav__foot { flex-shrink: 0; }
+.lf-sidenav > .lf-sidenav__search, .lf-sidenav > .lf-sidenav__foot { flex-shrink: 0; }
 .lf-sidenav__search { position: relative; /* contains the absolute status text */ align-self: stretch; }
 .lf-sidenav__search-field { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--night-hover); border-radius: var(--radius-md); background: var(--night-hover); color: var(--on-night-muted); cursor: text; }
 .lf-sidenav__search-field:focus-within { border-color: var(--focus); }

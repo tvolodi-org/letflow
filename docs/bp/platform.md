@@ -2492,8 +2492,8 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
    Result: the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2); the other modules' groups come with slice 5
 4. **any signed-in user**: screen `the search field in the pinned header of the side menu, outside the scrolling tree (requirement R2)`, call `no request`, function `narrowNavTree narrows the person's own menu tree in the browser by the label in the person's language`
    Result: typing leaves the matching items with their parents; clearing gives the full menu back
-5. **any signed-in user**: screen `the collapse button of the side menu (exists at the bottom, inside the scrolling menu; planned pinned in the upper part, requirement R3)`, call `GET /api/v1/me/preferences`, `PUT /api/v1/me/preferences`, function `today: the collapsed state is saved per user in the preference ui.layout`
-   Result: the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, today without a button of its own (planned: Close menu in the pinned header)
+5. **any signed-in user**: screen `the collapse button of the side menu, pinned at the right end of the company-name row (in the icon rail the first icon; under 900 px Close menu in the same place, requirement R3)`, call `GET /api/v1/me/preferences`, `PUT /api/v1/me/preferences`, function `the collapsed state is saved per user in the preference ui.layout; Close menu only closes the drawer`
+   Result: the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, closed by Close menu in the pinned header
 
 **Refusals.**
 
