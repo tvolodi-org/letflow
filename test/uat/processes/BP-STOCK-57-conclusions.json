@@ -45,7 +45,7 @@
     {
       "id": "s3",
       "actor": "storekeeper",
-      "says": "Read the conclusion: the validity, the items and the history of what was issued by others.",
+      "says": "Read the conclusion: the validity, the items and the history of what was issued by others. T-3107: the key items is present (the list is THERE; the step does not count it).",
       "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}"},
       "expect": {
         "status": 200,

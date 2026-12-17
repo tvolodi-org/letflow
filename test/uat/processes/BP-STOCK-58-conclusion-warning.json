@@ -17,7 +17,7 @@
     {
       "id": "w1",
       "actor": "admin",
-      "says": "Read the settings of the company: the days of the warning and the recipients of the mail.",
+      "says": "Read the settings of the company: the days of the warning and the recipients of the mail. T-3107: the key settings is present (the object is THERE; the days are read on the screen).",
       "do": {"api": "GET", "path": "/api/v1/tenant/settings"},
       "expect": {"status": 200, "json": {"$.settings": {"present": true}}},
       "save": {"days_before": {"pick": "$.settings.stock.conclusion_warning_days", "optional": true}}

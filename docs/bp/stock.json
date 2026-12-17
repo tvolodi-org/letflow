@@ -4458,7 +4458,8 @@
     "code_refs": [
      "lib/letflow/modules/stock/router.ex:480",
      "lib/letflow/modules/stock/router.ex:493",
-     "lib/letflow/modules/stock/conclusion_reads.ex:67"
+     "lib/letflow/modules/stock/conclusion_reads.ex:112",
+     "lib/letflow/modules/stock/conclusion_reads.ex:152"
     ],
     "result": "the conclusions of an item or a kind, nearest end date first; one conclusion with its items and history"
    },
