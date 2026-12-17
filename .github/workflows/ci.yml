@@ -759,7 +759,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cid=$(docker run -d --pull never \
+          cid=$(docker run -d --pull never --name letflow-ci-postgres \
             -e POSTGRES_USER=letflow \
             -e POSTGRES_PASSWORD=letflow \
             -e POSTGRES_DB=letflow_dev \
@@ -1140,7 +1140,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cid=$(docker run -d --pull never \
+          cid=$(docker run -d --pull never --name letflow-ci-postgres \
             -e POSTGRES_USER=letflow \
             -e POSTGRES_PASSWORD=letflow \
             -e POSTGRES_DB=letflow_dev \
