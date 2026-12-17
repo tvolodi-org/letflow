@@ -4,6 +4,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { NavItem } from './navVisibility'
+import { narrowNavTree } from './navSearch'
 
 /** A group record of the menu, with its words in the language of the person. */
 export interface NavGroupRecord {
@@ -13,9 +14,11 @@ export interface NavGroupRecord {
   label: string
 }
 
-type TreeNode =
+export type NavTreeNode =
   | { kind: 'item'; order: number; item: NavItem }
-  | { kind: 'group'; order: number; group: NavGroupRecord; children: TreeNode[] }
+  | { kind: 'group'; order: number; group: NavGroupRecord; children: NavTreeNode[] }
+
+type TreeNode = NavTreeNode
 
 /** `items` are the items this person sees, in today's order. */
 export function buildNavTree(items: NavItem[], groups: NavGroupRecord[]): TreeNode[] {
@@ -71,6 +74,8 @@ export function NavTree({
   groups,
   pathname,
   flat,
+  search = '',
+  labelOf = (item) => item.localizedLabel ?? item.label,
   renderItem,
 }: {
   items: NavItem[]
@@ -78,12 +83,21 @@ export function NavTree({
   pathname: string
   /** The icon rail: no groups, the items as they are (R1.9). */
   flat: boolean
+  /** The text of the menu's search field (T-4632, R2): while it is not blank, only the matches and their parents are
+   *  drawn, open. What the person opened or closed before typing is untouched. */
+  search?: string
+  /** The text a link shows, which is what the search matches. */
+  labelOf?: (item: NavItem) => string
   renderItem: (item: NavItem) => ReactNode
 }) {
   const idBase = useId()
   // What the person opened or closed by hand. Kept while the shell is mounted, never saved (R1.6).
   const [byHand, setByHand] = useState<Record<string, boolean>>({})
   const [seenPath, setSeenPath] = useState(pathname)
+  // Groups closed by hand among the results of the text now in the field.
+  const [inResults, setInResults] = useState<{ text: string; closed: string[] }>({ text: '', closed: [] })
+  const searching = !flat && search.trim() !== ''
+  const closedInResults = inResults.text === search ? inResults.closed : []
   const tree = buildNavTree(items, groups)
   const onTheWay = groupsOnTheWay(tree, pathname)
   if (seenPath !== pathname) {
@@ -97,7 +111,11 @@ export function NavTree({
   const draw = (node: TreeNode): ReactNode => {
     if (node.kind === 'item') return renderItem(node.item)
     const { key, label } = node.group
-    const open = byHand[key] ?? onTheWay.includes(key)
+    const open = searching ? !closedInResults.includes(key) : (byHand[key] ?? onTheWay.includes(key))
+    const toggle = () =>
+      searching
+        ? setInResults({ text: search, closed: open ? [...closedInResults, key] : closedInResults.filter((k) => k !== key) })
+        : setByHand({ ...byHand, [key]: !open })
     const id = `${idBase}-${key}`
     return (
       <div key={key} className="lf-sidenav__node">
@@ -107,7 +125,7 @@ export function NavTree({
           aria-expanded={open}
           aria-controls={id}
           data-testid={`nav-branch-${key}`}
-          onClick={() => setByHand({ ...byHand, [key]: !open })}
+          onClick={toggle}
         >
           <ChevronDown className="lf-icon" aria-hidden="true" />
           <span>{label}</span>
@@ -119,5 +137,5 @@ export function NavTree({
     )
   }
 
-  return <>{tree.map(draw)}</>
+  return <>{(searching ? narrowNavTree(tree, search, labelOf) : tree).map(draw)}</>
 }

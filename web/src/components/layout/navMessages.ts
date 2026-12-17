@@ -15,6 +15,8 @@ export interface NavCatalog {
   sidebar: string
   /** T-3298: shown when the server cut the list of processes that can be started from the menu. */
   startTruncated: string
+  /** T-4632: the search field over the menu. `found` is read to a screen reader; `{n}` is the number of links shown. */
+  search: { placeholder: string; nothingFound: string; found: string }
 }
 
 export const navMessages: Record<UiLocale, NavCatalog> = {
@@ -24,6 +26,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
     mainNav: 'Main',
     sidebar: 'Sidebar',
     startTruncated: 'Not all processes you can start are listed here.',
+    search: { placeholder: 'Search the menu', nothingFound: 'Nothing found', found: 'Found: {n}' },
     items: {
       '/instances': 'Instances',
       '/tasks': 'My Tasks',
@@ -104,6 +107,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
     mainNav: 'Основная навигация',
     sidebar: 'Боковая панель',
     startTruncated: 'Показаны не все процессы, которые вы можете запустить.',
+    search: { placeholder: 'Поиск по меню', nothingFound: 'Ничего не найдено', found: 'Найдено: {n}' },
     items: {
       '/instances': 'Экземпляры',
       '/tasks': 'Мои задачи',
@@ -184,6 +188,7 @@ export const navMessages: Record<UiLocale, NavCatalog> = {
     mainNav: 'Негізгі навигация',
     sidebar: 'Бүйір панелі',
     startTruncated: 'Іске қоса алатын процестердің барлығы көрсетілмеген.',
+    search: { placeholder: 'Мәзірден іздеу', nothingFound: 'Ештеңе табылмады', found: 'Табылды: {n}' },
     items: {
       '/instances': 'Орындалып жатқан процестер',
       '/tasks': 'Менің тапсырмаларым',
