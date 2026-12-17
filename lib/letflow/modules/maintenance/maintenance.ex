@@ -215,6 +215,62 @@ defmodule Letflow.Modules.Maintenance do
           "order_id" => %{required: true}
         }
       }
+    ],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "maintenance.maintenance",
+        order: 10,
+        label: %{"en" => "Maintenance", "ru" => "Обслуживание", "kk" => "Қызмет көрсету"}
+      },
+      %{
+        key: "maintenance.requests",
+        parent: "maintenance.maintenance",
+        order: 10,
+        route: "/admin/maintenance/requests",
+        permission: :MaintenanceRead,
+        label: %{
+          "en" => "Maintenance requests",
+          "ru" => "Заявки на обслуживание",
+          "kk" => "Қызмет көрсету өтініштері"
+        }
+      },
+      %{
+        key: "maintenance.orders",
+        parent: "maintenance.maintenance",
+        order: 20,
+        route: "/admin/maintenance/orders",
+        permission: :MaintenanceRead,
+        label: %{
+          "en" => "Maintenance orders",
+          "ru" => "Наряды на обслуживание",
+          "kk" => "Қызмет көрсету тапсырмалары"
+        }
+      },
+      %{
+        key: "maintenance.calendar",
+        parent: "maintenance.maintenance",
+        order: 30,
+        route: "/admin/maintenance/calendar",
+        permission: :MaintenanceRead,
+        label: %{
+          "en" => "Maintenance calendar",
+          "ru" => "Календарь обслуживания",
+          "kk" => "Қызмет көрсету күнтізбесі"
+        }
+      },
+      %{
+        key: "maintenance.my_orders",
+        parent: "maintenance.maintenance",
+        order: 40,
+        route: "/maintenance/my-orders",
+        permission: :TasksRead,
+        label: %{
+          "en" => "My maintenance orders",
+          "ru" => "Мои наряды на обслуживание",
+          "kk" => "Менің қызмет көрсету тапсырмаларым"
+        }
+      }
     ]
   )
 

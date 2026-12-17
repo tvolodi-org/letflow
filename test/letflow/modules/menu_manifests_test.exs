@@ -1,0 +1,193 @@
+defmodule Letflow.Modules.MenuManifestsTest do
+  @moduledoc """
+  T-4634 (slice 5 of `docs/bp/platform-side-menu.md`): the menu records of the nine modules moved
+  after stock. Each record has the address and the permission its item had in the web module's
+  own list, words in three languages, and the group the design names.
+  """
+
+  use ExUnit.Case, async: true
+
+  alias Letflow.Modules.Catalog
+  alias Letflow.Modules.Menu
+
+  # Address and permission of every item as the web modules listed them before the move, in order.
+  @today %{
+    "assets" => [
+      {"/admin/assets/cards", :AssetsCardWrite},
+      {"/admin/assets/documents", :AssetsRead},
+      {"/admin/assets/balances", :AssetsRead},
+      {"/admin/assets/movements", :AssetsRead},
+      {"/admin/assets/counts", :AssetsRead},
+      {"/admin/assets/settings", :ModulesManage}
+    ],
+    "hr" => [
+      {"/admin/hr/employees", :HrAccess},
+      {"/admin/hr/orders", :HrAccess},
+      {"/hr/timesheets", :HrAccess},
+      {"/admin/hr/hirings", :HrAccess},
+      {"/admin/hr/registers/contracts", :HrAccess}
+    ],
+    "org" => [
+      {"/admin/org/legal-entities", :OrgStructureWrite},
+      {"/admin/org/sites", :OrgStructureWrite},
+      {"/admin/org/units", :OrgStructureWrite},
+      {"/admin/org/positions", :OrgEmployeesWrite},
+      {"/admin/org/employees", :OrgEmployeesWrite}
+    ],
+    "maintenance" => [
+      {"/admin/maintenance/requests", :MaintenanceRead},
+      {"/admin/maintenance/orders", :MaintenanceRead},
+      {"/admin/maintenance/calendar", :MaintenanceRead},
+      {"/maintenance/my-orders", :TasksRead}
+    ],
+    "exam" => [
+      {"/exam", :ExamSessionStart},
+      {"/admin/questions", :EntitiesRecordsWrite},
+      {"/exam/grading", :ExamGradingRead},
+      {"/admin/bilimbaga/exam-builder", :ExamAuthoringWrite}
+    ],
+    "catalog_items" => [
+      {"/admin/catalog/items", :StockRead},
+      {"/admin/catalog/lots", :CatalogLotsWrite}
+    ],
+    "locations" => [
+      {"/admin/locations", :LocationsWrite},
+      {"/admin/locations/links", :LocationsWrite}
+    ],
+    "codes" => [{"/admin/codes", :CodesWrite}],
+    "procurement" => [{"/admin/procurement/requests", :ProcurementRequestRead}]
+  }
+
+  defp manifest(id), do: Enum.find(Catalog.all_manifests(), &(&1.id == id))
+  defp records(id), do: Map.get(manifest(id), :menu, [])
+  defp items(id), do: records(id) |> Enum.filter(&Map.has_key?(&1, :route))
+  defp groups(id), do: records(id) |> Enum.reject(&Map.has_key?(&1, :route))
+
+  for {id, expected} <- @today do
+    test "#{id}: the records have the address and permission of today's items" do
+      items = unquote(id) |> items() |> Enum.sort_by(& &1.order)
+      assert Enum.map(items, &{&1.route, &1.permission}) == unquote(Macro.escape(expected))
+    end
+
+    test "#{id}: the manifest passes the catalog check" do
+      assert Catalog.validate(manifest(unquote(id))) == :ok
+    end
+
+    test "#{id}: every record has words in en, ru and kk" do
+      for record <- records(unquote(id)) do
+        assert Enum.sort(Map.keys(record.label)) == ["en", "kk", "ru"], record.key
+        assert Enum.all?(Map.values(record.label), &(String.trim(&1) != "")), record.key
+      end
+    end
+  end
+
+  test "one group per module with several items; the one-item modules stay flat" do
+    roots =
+      for id <- Map.keys(@today), into: %{} do
+        {id, for(g <- groups(id), not Map.has_key?(g, :parent), do: g.label["en"])}
+      end
+
+    assert roots == %{
+             "assets" => ["Assets"],
+             "hr" => ["HR"],
+             "org" => ["Organization"],
+             "maintenance" => ["Maintenance"],
+             "exam" => ["Exams"],
+             "catalog_items" => ["Catalog"],
+             "locations" => ["Locations"],
+             "codes" => [],
+             "procurement" => []
+           }
+  end
+
+  test "HR has the owner's three sub-groups" do
+    subs = for g <- groups("hr"), Map.has_key?(g, :parent), do: {g.order, g.label["en"]}
+    assert Enum.sort(subs) == [{10, "Hiring"}, {20, "Staff records"}, {30, "Time and payroll"}]
+
+    parents = Map.new(items("hr"), &{&1.route, &1.parent})
+
+    assert parents == %{
+             "/admin/hr/hirings" => "hr.hiring",
+             "/admin/hr/employees" => "hr.staff_records",
+             "/admin/hr/orders" => "hr.staff_records",
+             "/admin/hr/registers/contracts" => "hr.staff_records",
+             "/hr/timesheets" => "hr.time_and_payroll"
+           }
+  end
+
+  test "assets has Operations and Reports; the settings sit directly under Assets" do
+    parents = Map.new(items("assets"), &{&1.route, &1.parent})
+
+    assert parents == %{
+             "/admin/assets/cards" => "assets.operations",
+             "/admin/assets/documents" => "assets.operations",
+             "/admin/assets/counts" => "assets.operations",
+             "/admin/assets/balances" => "assets.analytics",
+             "/admin/assets/movements" => "assets.analytics",
+             "/admin/assets/settings" => "assets.assets"
+           }
+  end
+
+  test "Exam builder has its ru and kk words" do
+    builder = Enum.find(items("exam"), &(&1.route == "/admin/bilimbaga/exam-builder"))
+
+    assert builder.label == %{
+             "en" => "Exam builder",
+             "ru" => "Конструктор экзаменов",
+             "kk" => "Емтихан құрастырушы"
+           }
+  end
+
+  describe "rule 20: the permission of a record" do
+    defp with_permission(id, permission) do
+      Map.put(manifest(id), :menu, [
+        %{
+          key: "#{id}.probe",
+          order: 10,
+          label: %{"en" => "Probe", "ru" => "Проба", "kk" => "Сынама"},
+          route: "/probe",
+          permission: permission
+        }
+      ])
+    end
+
+    test "a core permission is accepted" do
+      assert Catalog.validate(with_permission("org", :TasksRead)) == :ok
+    end
+
+    test "a permission of a module that depends on this one is accepted" do
+      assert Catalog.validate(with_permission("catalog_items", :StockRead)) == :ok
+    end
+
+    test "a permission of a module this one depends on is accepted" do
+      assert Catalog.validate(with_permission("locations", :OrgStructureWrite)) == :ok
+    end
+
+    test "a permission of an unrelated module is refused" do
+      assert Catalog.validate(with_permission("exam", :StockRead)) ==
+               {:error, {:undeclared_menu_permission, :StockRead}}
+    end
+
+    test "a permission nobody declares is refused" do
+      assert Catalog.validate(with_permission("org", :NoSuchPermission)) ==
+               {:error, {:undeclared_menu_permission, :NoSuchPermission}}
+    end
+  end
+
+  describe "the answer" do
+    test "a person with HrAccess gets the HR groups and the five items" do
+      answer = Menu.for_caller(["org", "hr"], ["HrAccess"])
+
+      assert answer["modules"] == ["org", "hr"]
+
+      assert Enum.sort(Enum.map(answer["groups"], & &1["key"])) ==
+               ["hr.hiring", "hr.hr", "hr.staff_records", "hr.time_and_payroll"]
+
+      assert length(answer["items"]) == 5
+    end
+
+    test "a person without the permission gets the module's name and nothing of it" do
+      assert Menu.for_caller(["hr"], []) == %{"modules" => ["hr"], "groups" => [], "items" => []}
+    end
+  end
+end

@@ -217,7 +217,77 @@ defmodule Letflow.Modules.Hr do
       "hr_leave_application" => :tenant_wide,
       "hr_leave_movement" => :tenant_wide
     },
-    import_functions: []
+    import_functions: [],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "hr.hr",
+        order: 10,
+        label: %{"en" => "HR", "ru" => "Кадры", "kk" => "Кадрлар"}
+      },
+      %{
+        key: "hr.hiring",
+        parent: "hr.hr",
+        order: 10,
+        label: %{"en" => "Hiring", "ru" => "Наём", "kk" => "Жалдау"}
+      },
+      %{
+        key: "hr.staff_records",
+        parent: "hr.hr",
+        order: 20,
+        label: %{"en" => "Staff records", "ru" => "Кадровый учёт", "kk" => "Кадрлық есеп"}
+      },
+      %{
+        key: "hr.time_and_payroll",
+        parent: "hr.hr",
+        order: 30,
+        label: %{
+          "en" => "Time and payroll",
+          "ru" => "Время и зарплата",
+          "kk" => "Уақыт және жалақы"
+        }
+      },
+      %{
+        key: "hr.employees",
+        parent: "hr.staff_records",
+        order: 10,
+        route: "/admin/hr/employees",
+        permission: :HrAccess,
+        label: %{"en" => "Employees (HR)", "ru" => "Сотрудники (HR)", "kk" => "Қызметкерлер (HR)"}
+      },
+      %{
+        key: "hr.orders",
+        parent: "hr.staff_records",
+        order: 20,
+        route: "/admin/hr/orders",
+        permission: :HrAccess,
+        label: %{"en" => "Orders", "ru" => "Приказы", "kk" => "Бұйрықтар"}
+      },
+      %{
+        key: "hr.timesheets",
+        parent: "hr.time_and_payroll",
+        order: 30,
+        route: "/hr/timesheets",
+        permission: :HrAccess,
+        label: %{"en" => "Timesheet", "ru" => "Табель", "kk" => "Табель"}
+      },
+      %{
+        key: "hr.hirings",
+        parent: "hr.hiring",
+        order: 40,
+        route: "/admin/hr/hirings",
+        permission: :HrAccess,
+        label: %{"en" => "Hirings", "ru" => "Наймы", "kk" => "Жалдаулар"}
+      },
+      %{
+        key: "hr.registers",
+        parent: "hr.staff_records",
+        order: 50,
+        route: "/admin/hr/registers/contracts",
+        permission: :HrAccess,
+        label: %{"en" => "Registers (HR)", "ru" => "Реестры (HR)", "kk" => "Реестрлер (HR)"}
+      }
+    ]
   )
 
   @impl true

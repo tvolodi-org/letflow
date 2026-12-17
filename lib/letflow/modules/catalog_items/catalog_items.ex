@@ -112,6 +112,30 @@ defmodule Letflow.Modules.CatalogItems do
       %{entity_type: "catalog_item", function: :import_row},
       %{entity_type: "catalog_counterparty", function: :import_row},
       %{entity_type: "catalog_lot", function: :import_row}
+    ],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "catalog_items.catalog",
+        order: 10,
+        label: %{"en" => "Catalog", "ru" => "Каталог", "kk" => "Каталог"}
+      },
+      %{
+        key: "catalog_items.items",
+        parent: "catalog_items.catalog",
+        order: 10,
+        route: "/admin/catalog/items",
+        permission: :StockRead,
+        label: %{"en" => "Items", "ru" => "Номенклатура", "kk" => "Номенклатура"}
+      },
+      %{
+        key: "catalog_items.lots",
+        parent: "catalog_items.catalog",
+        order: 20,
+        route: "/admin/catalog/lots",
+        permission: :CatalogLotsWrite,
+        label: %{"en" => "Lots", "ru" => "Партии", "kk" => "Партиялар"}
+      }
     ]
   )
 

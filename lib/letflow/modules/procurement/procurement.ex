@@ -82,6 +82,20 @@ defmodule Letflow.Modules.Procurement do
        :ProcurementRequestRead},
       {"POST", "/purchase-requests/:id/attachments/:attachment_id/replace",
        :ProcurementRequestWrite}
+    ],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "procurement.requests",
+        order: 10,
+        route: "/admin/procurement/requests",
+        permission: :ProcurementRequestRead,
+        label: %{
+          "en" => "Purchase requests",
+          "ru" => "Заявки на закупку",
+          "kk" => "Сатып алу өтінімдері"
+        }
+      }
     ]
   )
 
