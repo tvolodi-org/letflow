@@ -851,7 +851,25 @@ defmodule Letflow.Modules.Stock do
     # T-4630: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
     menu: [
       %{
+        key: "stock.warehouse",
+        order: 10,
+        label: %{"en" => "Warehouse", "ru" => "Склад", "kk" => "Қойма"}
+      },
+      %{
+        key: "stock.operations",
+        parent: "stock.warehouse",
+        order: 10,
+        label: %{"en" => "Operations", "ru" => "Операции", "kk" => "Операциялар"}
+      },
+      %{
+        key: "stock.reports",
+        parent: "stock.warehouse",
+        order: 20,
+        label: %{"en" => "Reports", "ru" => "Отчёты", "kk" => "Есептер"}
+      },
+      %{
         key: "stock.documents",
+        parent: "stock.operations",
         order: 10,
         route: "/admin/stock/documents",
         permission: :StockRead,
@@ -863,6 +881,7 @@ defmodule Letflow.Modules.Stock do
       },
       %{
         key: "stock.balances",
+        parent: "stock.reports",
         order: 20,
         route: "/admin/stock/balances",
         permission: :StockRead,
@@ -870,6 +889,7 @@ defmodule Letflow.Modules.Stock do
       },
       %{
         key: "stock.movements",
+        parent: "stock.reports",
         order: 30,
         route: "/admin/stock/movements",
         permission: :StockRead,
@@ -877,6 +897,7 @@ defmodule Letflow.Modules.Stock do
       },
       %{
         key: "stock.counts",
+        parent: "stock.operations",
         order: 40,
         route: "/admin/stock/counts",
         permission: :StockRead,
@@ -884,6 +905,7 @@ defmodule Letflow.Modules.Stock do
       },
       %{
         key: "stock.low_stock",
+        parent: "stock.reports",
         order: 50,
         route: "/admin/stock/low-stock",
         permission: :StockRead,
@@ -891,6 +913,7 @@ defmodule Letflow.Modules.Stock do
       },
       %{
         key: "stock.conclusions",
+        parent: "stock.operations",
         order: 60,
         route: "/admin/stock/conclusions",
         permission: :StockRead,
@@ -898,6 +921,7 @@ defmodule Letflow.Modules.Stock do
       },
       %{
         key: "stock.quick_count",
+        parent: "stock.operations",
         order: 70,
         route: "/admin/stock/quick-count",
         permission: :StockQuickCount,

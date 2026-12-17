@@ -16,7 +16,7 @@ import { layoutRoutes } from './stockBalancesLayout'
 // Lazy: the real shell reads `window` at import (node-environment harness tests import the registry).
 const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
-export function inShell(filler: boolean): ReactElement {
+export function inShell(filler: boolean, extra?: ReactElement): ReactElement {
   return (
     <AuthContext.Provider value={SHELL_AUTH}>
       <BrandingProvider>
@@ -31,6 +31,7 @@ export function inShell(filler: boolean): ReactElement {
                       <>
                         {filler && <div style={{ height: 1300 }} aria-hidden="true" />}
                         <BalancesPage />
+                        {extra}
                       </>
                     }
                   />
