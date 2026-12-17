@@ -2479,9 +2479,9 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 1. **any signed-in user**: screen `the side menu of the web shell (exists, built from lists in code)`, call `GET /api/v1/me/access`, `GET /api/v1/me/modules`, `GET /api/v1/definitions/startable`, function `today: visibleNavGroups filters the joined lists by permission in the browser`, `today: Letflow.Modules.Installs.list_installed gives the active modules`
    Result: today: the person sees the items of the installed modules that their permissions allow
 2. **any signed-in user**: screen `the side menu of the web shell, reading the server's answer with today's lists as fallback`, call `GET /api/v1/me/menu`, function `Letflow.Modules.Menu.for_caller`
-   Result: the same menu; the stock items come from the module's records (slice 1), the other modules' items still from lists in web code
-3. **any signed-in user**: screen `the side menu of the web shell with module groups and sub-groups (planned, requirement R1)`, call `planned GET /api/v1/me/menu`, function `planned: group records in the module manifest, drawn as a tree of up to 3 levels`
-   Result: planned: the person opens a group such as HR and finds the screen under its sub-group
+   Result: the stock items come from the module's records (slice 1), the other modules' items still from lists in web code
+3. **any signed-in user**: screen `the side menu of the web shell with module groups and sub-groups (requirement R1)`, call `GET /api/v1/me/menu`, function `group records in the module manifest, drawn as a tree of up to 3 levels`
+   Result: the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2); the other modules' groups come with slice 5
 4. **any signed-in user**: screen `the search field in the pinned header of the side menu, outside the scrolling tree (planned, requirement R2)`, call `no request`, function `planned: narrowing of the person's own menu tree in the browser by the label in the person's language`
    Result: planned: typing leaves the matching items with their parents; clearing gives the full menu back
 5. **any signed-in user**: screen `the collapse button of the side menu (exists at the bottom, inside the scrolling menu; planned pinned in the upper part, requirement R3)`, call `GET /api/v1/me/preferences`, `PUT /api/v1/me/preferences`, function `today: the collapsed state is saved per user in the preference ui.layout`
@@ -2499,7 +2499,7 @@ DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry: slice 1 is T-4630; the five slices are described in docs/bp/platform-side-menu.md section 5)
+- implementation: `planned` (requirement: no REQ entry: slice 1 is T-4630, slice 2 is T-4631; the five slices are described in docs/bp/platform-side-menu.md section 5)
 - UAT: planned -- no runner scenario yet.
 - security: no
 

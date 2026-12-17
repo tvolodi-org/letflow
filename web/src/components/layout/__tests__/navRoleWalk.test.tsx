@@ -7,7 +7,7 @@
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -24,8 +24,33 @@ const auth = {
   switchTenant: async () => 'ok', switchingToTenantSlug: null,
 } as unknown as AuthContextValue
 
+/** T-4631: GET /me/menu as the server answers it for stock, so the walk goes through the groups of the menu. */
+const word = (text: string) => ({ en: text, ru: text, kk: text })
+const stockItem = (path: string, text: string, parent: 'operations' | 'reports', order: number, permission = 'StockRead') => ({
+  key: `stock.${path}`, module: 'stock', parent: `stock.${parent}`, order, route: `/admin/stock/${path}`, permission, label: word(text),
+})
+const MENU = {
+  modules: ['stock'],
+  groups: [
+    { key: 'stock.warehouse', module: 'stock', order: 10, label: word('Warehouse') },
+    { key: 'stock.operations', module: 'stock', parent: 'stock.warehouse', order: 10, label: word('Operations') },
+    { key: 'stock.reports', module: 'stock', parent: 'stock.warehouse', order: 20, label: word('Reports') },
+  ],
+  items: [
+    stockItem('documents', 'Stock documents', 'operations', 10),
+    stockItem('balances', 'Balances', 'reports', 20),
+    stockItem('movements', 'Movements', 'reports', 30),
+    stockItem('counts', 'Counts', 'operations', 40),
+    stockItem('low-stock', 'Low stock', 'reports', 50),
+    stockItem('conclusions', 'Conclusions', 'operations', 60),
+    stockItem('quick-count', 'Quick count', 'operations', 70, 'StockQuickCount'),
+  ],
+}
+
 function reply(url: string): Response {
-  const body = url.includes('/api/v1/me/modules')
+  const body = url.includes('/api/v1/me/menu')
+    ? MENU
+    : url.includes('/api/v1/me/modules')
     ? { installed_modules: ALL_MODULE_IDS.map((m) => ({ module_id: m, version: '1' })) }
     : url.includes('/api/v1/definitions/startable')
       ? STARTABLE_SAMPLE
@@ -61,8 +86,13 @@ function mount(role: NavRole, at: string) {
   )
 }
 
-/** The sidebar links of the Main nav. */
+/** The sidebar links of the Main nav, with every group opened first (a closed group draws no links). */
 function navLinks(): { href: string; label: string }[] {
+  for (;;) {
+    const closed = screen.getByRole('navigation', { name: 'Main' }).querySelector('.lf-sidenav__branch[aria-expanded="false"]')
+    if (closed == null) break
+    fireEvent.click(closed)
+  }
   return Array.from(screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a')).map((a) => ({ href: a.getAttribute('href') ?? '', label: a.textContent ?? '' }))
 }
 

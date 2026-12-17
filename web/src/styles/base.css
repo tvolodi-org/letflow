@@ -43,6 +43,19 @@ samp {
 .lf-sidenav > .lf-sidenav__toggle { position: sticky; top: 0; z-index: var(--z-sticky); flex-shrink: 0; background: var(--night); }
 .lf-sidenav > .lf-sidenav__toggle:hover { background: var(--night-hover); }
 
+/* T-4631: the groups of the side menu (NavTree). A group row is as tall as a link row, its chevron takes the place of a
+   link's icon, long names wrap, and each level is indented under its group. The icon rail draws no groups. */
+.lf-sidenav__node { display: grid; gap: 2px; min-width: 0; }
+.lf-sidenav__branch { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 36px; padding: 6px var(--space-3); border: 0; border-radius: var(--radius-md); background: none; color: var(--on-night-muted); font: 500 14px/18px var(--font-sans); text-align: left; cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast); }
+.lf-sidenav__branch:hover, .lf-sidenav__branch[aria-expanded="true"] { color: var(--on-night); }
+.lf-sidenav__branch:hover { background: var(--night-hover); }
+.lf-sidenav__branch:focus-visible { outline-color: var(--focus); }
+.lf-sidenav__branch > span { min-width: 0; overflow-wrap: anywhere; }
+.lf-sidenav__branch .lf-icon { flex-shrink: 0; transition: transform var(--dur-fast) var(--ease-out); }
+.lf-sidenav__branch[aria-expanded="false"] .lf-icon { transform: rotate(-90deg); }
+.lf-sidenav__children { display: grid; gap: 2px; min-width: 0; padding-left: var(--space-3); }
+.lf-sidenav__children[hidden] { display: none; }
+
 /* The scrim is a centring grid whose implicit track would size to the dialog's own width
    (520px) and so never shrink on a phone; a bounded track caps the dialog at the viewport. */
 .lf-scrim {

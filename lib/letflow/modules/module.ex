@@ -72,14 +72,26 @@ defmodule Letflow.Modules.Module do
   place among the module's items (in steps of 10), `label` the words under `"en"`, `"ru"` and
   `"kk"`, `route` the address of the screen, `permission` an atom of the same manifest's
   `:permissions` that a person needs to see the item. Presentation only.
+
+  The same list holds the groups (T-4631, slice 2): a group has `key`, `order` and `label` and no
+  `route` and no `permission`. An item or a group may name the `key` of a group of the same
+  manifest in `parent`; without it the record sits directly under the section heading.
   """
-  @type menu_record :: %{
-          key: String.t(),
-          order: pos_integer(),
-          label: %{String.t() => String.t()},
-          route: String.t(),
-          permission: atom()
-        }
+  @type menu_record ::
+          %{
+            required(:key) => String.t(),
+            required(:order) => pos_integer(),
+            required(:label) => %{String.t() => String.t()},
+            required(:route) => String.t(),
+            required(:permission) => atom(),
+            optional(:parent) => String.t()
+          }
+          | %{
+              required(:key) => String.t(),
+              required(:order) => pos_integer(),
+              required(:label) => %{String.t() => String.t()},
+              optional(:parent) => String.t()
+            }
 
   @typedoc """
   The manifest map shape every entry module's `manifest/0` must return

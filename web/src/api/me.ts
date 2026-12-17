@@ -14,7 +14,9 @@ export interface InstalledModulesResponse {
 export interface MenuResponse {
   /** Installed modules that declare menu records, also when none of their items is visible. */
   modules: string[]
-  items: { key: string; module: string; order: number; route: string; permission: string; label: Record<'en' | 'ru' | 'kk', string> }[]
+  /** The groups that hold at least one of the items (T-4631). Absent from an older server: the items draw flat. */
+  groups?: { key: string; module: string; parent?: string; order: number; label: Record<'en' | 'ru' | 'kk', string> }[]
+  items: { key: string; module: string; parent?: string; order: number; route: string; permission: string; label: Record<'en' | 'ru' | 'kk', string> }[]
 }
 
 export const meApi = {

@@ -8,7 +8,16 @@
 import { test, expect, type Page } from '@playwright/test'
 import { ENV, ROLE_ENV, signIn } from './support/gateB'
 
+/** T-4631: a closed group of the menu draws no links. Open every group; what is opened by hand stays open. */
+async function openMenuGroups(page: Page): Promise<void> {
+  const closed = page.locator('nav[aria-label="Main"] .lf-sidenav__branch[aria-expanded="false"]')
+  while ((await closed.count()) > 0) await closed.first().click()
+}
+
 async function walk(page: Page): Promise<string[]> {
+  await expect(page.locator('nav[aria-label="Main"] a').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await openMenuGroups(page)
   const hrefs = await page.locator('nav[aria-label="Main"] a').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''))
   expect(hrefs.length).toBeGreaterThan(0)
   const forbidden: string[] = []
