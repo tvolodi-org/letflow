@@ -351,4 +351,7 @@ defmodule Letflow.Modules.Org do
 
   @doc "Retires an employee, never deletes it (GH #3617 / REQ-661); see `Letflow.Modules.Org.People`."
   defdelegate retire_employee(prefix, id, opts), to: Letflow.Modules.Org.People
+
+  @doc "See `Letflow.Modules.Org.People.reactivate_employee/3`."
+  defdelegate reactivate_employee(prefix, id, opts), to: Letflow.Modules.Org.People
 end

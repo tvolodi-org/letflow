@@ -918,8 +918,12 @@ defmodule Letflow.Modules.Catalog do
   `{:invalid_menu_route, key}` (not a string starting with `/`), `{:invalid_menu_label, key}` (not
   exactly `en`, `ru` and `kk`, each a non-blank string), `{:undeclared_menu_permission, permission}`
   (not in `permissions_of/1` of the manifest), `{:duplicate_menu_key, key}` and
-  `{:duplicate_menu_route, route}`. The manifest hash does not cover the key: a menu record grants
-  nothing.
+  `{:duplicate_menu_route, route}`. Slice 2 (T-4631) adds groups: an element without `route` and
+  `permission` is a group and has exactly `key`, `order`, `label`; an item and a group may add
+  `parent`. After the checks above: `{:unknown_menu_parent, key}` (the record's `parent` is not
+  the key of a group of this manifest), `{:menu_parent_loop, key}` (the parents of the record come
+  back to a group already passed) and `{:menu_too_deep, key}` (more than 3 levels: group,
+  sub-group, item). The manifest hash does not cover the key: a menu record grants nothing.
   """
   @spec validate(Module.manifest(), [Module.manifest()]) :: :ok | {:error, {atom(), term()}}
   def validate(manifest, known_manifests) do
@@ -964,8 +968,38 @@ defmodule Letflow.Modules.Catalog do
   defp check_menu_records(manifest, records) do
     with nil <- Enum.find_value(records, &menu_record_error(manifest, records, &1)),
          nil <- duplicate_menu_error(records, :key, :duplicate_menu_key),
-         nil <- duplicate_menu_error(records, :route, :duplicate_menu_route) do
-      :ok
+         items = Enum.filter(records, &Map.has_key?(&1, :route)),
+         nil <- duplicate_menu_error(items, :route, :duplicate_menu_route) do
+      check_menu_tree(records)
+    end
+  end
+
+  @menu_max_levels 3
+
+  defp check_menu_tree(records) do
+    parents =
+      for record <- records,
+          not Map.has_key?(record, :route),
+          into: %{},
+          do: {record.key, Map.get(record, :parent)}
+
+    Enum.find_value(records, :ok, fn record ->
+      case menu_level(Map.get(record, :parent), parents, []) do
+        {:ok, level} when level <= @menu_max_levels -> nil
+        {:ok, _level} -> {:error, {:menu_too_deep, record.key}}
+        {:error, error} -> {:error, {error, record.key}}
+      end
+    end)
+  end
+
+  # The level of a record whose parent is `key`: 1 without a parent, one more per group above it.
+  defp menu_level(nil, _parents, seen), do: {:ok, length(seen) + 1}
+
+  defp menu_level(key, parents, seen) do
+    cond do
+      key in seen -> {:error, :menu_parent_loop}
+      not Map.has_key?(parents, key) -> {:error, :unknown_menu_parent}
+      true -> menu_level(Map.fetch!(parents, key), parents, [key | seen])
     end
   end
 
@@ -974,13 +1008,10 @@ defmodule Letflow.Modules.Catalog do
          _records,
          %{key: key, order: order, label: label, route: route, permission: permission} = record
        )
-       when map_size(record) == 5 do
+       when map_size(record) == 5 or (map_size(record) == 6 and is_map_key(record, :parent)) do
     cond do
-      not menu_key?(manifest, key) ->
-        {:error, {:invalid_menu_key, key}}
-
-      not (is_integer(order) and order > 0) ->
-        {:error, {:invalid_menu_order, key}}
+      error = menu_common_error(manifest, key, order) ->
+        error
 
       not (is_binary(route) and String.starts_with?(route, "/")) ->
         {:error, {:invalid_menu_route, key}}
@@ -996,7 +1027,24 @@ defmodule Letflow.Modules.Catalog do
     end
   end
 
+  defp menu_record_error(manifest, _records, %{key: key, order: order, label: label} = group)
+       when map_size(group) == 3 or (map_size(group) == 4 and is_map_key(group, :parent)) do
+    cond do
+      error = menu_common_error(manifest, key, order) -> error
+      not menu_label?(label) -> {:error, {:invalid_menu_label, key}}
+      true -> nil
+    end
+  end
+
   defp menu_record_error(_manifest, records, _other), do: {:error, {:invalid_menu, records}}
+
+  defp menu_common_error(manifest, key, order) do
+    cond do
+      not menu_key?(manifest, key) -> {:error, {:invalid_menu_key, key}}
+      not (is_integer(order) and order > 0) -> {:error, {:invalid_menu_order, key}}
+      true -> nil
+    end
+  end
 
   defp menu_key?(manifest, key) when is_binary(key) do
     case String.split(key, ".", parts: 2) do

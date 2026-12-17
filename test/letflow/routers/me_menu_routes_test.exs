@@ -82,6 +82,7 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
 
       assert hd(body["items"]) == %{
                "key" => "stock.documents",
+               "parent" => "stock.operations",
                "module" => "stock",
                "order" => 10,
                "route" => "/admin/stock/documents",
@@ -96,7 +97,7 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
 
     test "without stock: no items and no module named", %{a: a} do
       assert body!(menu(Fixture.auth_context(a, ["TENANT_ADMIN"]))) ==
-               %{"modules" => [], "items" => []}
+               %{"modules" => [], "groups" => [], "items" => []}
     end
 
     test "stock uninstalled: no items", %{a: a} do
@@ -106,33 +107,33 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
       |> Repo.update!(prefix: a.schema_name)
 
       assert body!(menu(Fixture.auth_context(a, ["TENANT_ADMIN"]))) ==
-               %{"modules" => [], "items" => []}
+               %{"modules" => [], "groups" => [], "items" => []}
     end
 
     test "an installed module without menu records is not named", %{a: a} do
       install!(a, "org")
 
       assert body!(menu(Fixture.auth_context(a, ["TENANT_ADMIN"]))) ==
-               %{"modules" => [], "items" => []}
+               %{"modules" => [], "groups" => [], "items" => []}
     end
 
     test "a person without StockRead gets the module's name and none of its items", %{a: a} do
       install!(a, "stock")
 
       assert body!(menu(Fixture.auth_context(a, ["TENANT_AUDITOR"]))) ==
-               %{"modules" => ["stock"], "items" => []}
+               %{"modules" => ["stock"], "groups" => [], "items" => []}
     end
 
     test "another company's modules never appear, whatever the request carries", %{a: a, b: b} do
       install!(b, "stock")
       ctx = Fixture.auth_context(a, ["TENANT_ADMIN"])
 
-      assert body!(menu(ctx)) == %{"modules" => [], "items" => []}
+      assert body!(menu(ctx)) == %{"modules" => [], "groups" => [], "items" => []}
 
       spoofed =
         menu(ctx, "/menu?tenant_id=#{b.tenant_id}", [{"x-tenant-id", b.tenant_id}])
 
-      assert body!(spoofed) == %{"modules" => [], "items" => []}
+      assert body!(spoofed) == %{"modules" => [], "groups" => [], "items" => []}
     end
 
     test "a request without a bearer token answers 401" do
@@ -174,6 +175,167 @@ defmodule Letflow.Routers.MeMenuRoutesTest do
 
       assert answer["modules"] == ["two", "one"]
       assert Enum.map(answer["items"], & &1["key"]) == ["two.only", "one.early", "one.late"]
+    end
+  end
+
+  describe "the hierarchy (T-4631, slice 2)" do
+    setup do
+      Fixture.unpin!()
+      %{a: a} = Fixture.two_tenants!()
+      {:ok, a: a}
+    end
+
+    test "stock answers Warehouse with Operations and Reports, in three languages", %{a: a} do
+      install!(a, "stock")
+      body = body!(menu(Fixture.auth_context(a, ["TENANT_ADMIN"])))
+
+      assert Enum.sort_by(body["groups"], & &1["key"]) == [
+               %{
+                 "key" => "stock.operations",
+                 "parent" => "stock.warehouse",
+                 "module" => "stock",
+                 "order" => 10,
+                 "label" => %{"en" => "Operations", "ru" => "Операции", "kk" => "Операциялар"}
+               },
+               %{
+                 "key" => "stock.reports",
+                 "parent" => "stock.warehouse",
+                 "module" => "stock",
+                 "order" => 20,
+                 "label" => %{"en" => "Reports", "ru" => "Отчёты", "kk" => "Есептер"}
+               },
+               %{
+                 "key" => "stock.warehouse",
+                 "module" => "stock",
+                 "order" => 10,
+                 "label" => %{"en" => "Warehouse", "ru" => "Склад", "kk" => "Қойма"}
+               }
+             ]
+
+      assert Map.new(body["items"], &{&1["key"], &1["parent"]}) == %{
+               "stock.documents" => "stock.operations",
+               "stock.counts" => "stock.operations",
+               "stock.conclusions" => "stock.operations",
+               "stock.quick_count" => "stock.operations",
+               "stock.balances" => "stock.reports",
+               "stock.movements" => "stock.reports",
+               "stock.low_stock" => "stock.reports"
+             }
+    end
+  end
+
+  describe "Menu.for_caller/3, groups" do
+    test "a group with nothing visible for the caller is left out, with its empty parents" do
+      group = fn name, parent ->
+        base = %{
+          key: "one.#{name}",
+          order: 10,
+          label: %{"en" => name, "ru" => name, "kk" => name}
+        }
+
+        if parent, do: Map.put(base, :parent, "one.#{parent}"), else: base
+      end
+
+      item = fn name, parent, permission ->
+        group.(name, parent) |> Map.merge(%{route: "/#{name}", permission: permission})
+      end
+
+      manifests = [
+        %{
+          id: "one",
+          menu: [
+            group.("top", nil),
+            group.("seen", "top"),
+            group.("hidden", "top"),
+            group.("other", nil),
+            item.("a", "seen", :P),
+            item.("b", "hidden", :Q),
+            item.("c", "other", :Q)
+          ]
+        }
+      ]
+
+      answer = Menu.for_caller(["one"], ["P"], manifests)
+      assert Enum.sort(Enum.map(answer["groups"], & &1["key"])) == ["one.seen", "one.top"]
+      assert Enum.map(answer["items"], & &1["key"]) == ["one.a"]
+      assert Menu.for_caller(["one"], [], manifests)["groups"] == []
+    end
+
+    test "a caller who may only quick-count gets its two groups and not Reports" do
+      answer = Menu.for_caller(["stock"], ["StockQuickCount"])
+
+      assert Enum.sort(Enum.map(answer["groups"], & &1["key"])) ==
+               ["stock.operations", "stock.warehouse"]
+    end
+  end
+
+  describe "Catalog.validate/2, rule 20, the tree" do
+    @label %{"en" => "G", "ru" => "Г", "kk" => "Т"}
+
+    defp group_record(name, parent) do
+      base = %{key: "stock.#{name}", order: 10, label: @label}
+      if parent, do: Map.put(base, :parent, "stock.#{parent}"), else: base
+    end
+
+    defp item_record(parent) do
+      %{
+        key: "stock.leaf",
+        parent: "stock.#{parent}",
+        order: 10,
+        route: "/admin/stock/leaf",
+        permission: :StockRead,
+        label: @label
+      }
+    end
+
+    defp validate_tree(menu) do
+      manifest = Stock.manifest() |> Map.put(:menu, menu)
+      known = Catalog.all_manifests() |> Enum.reject(&(&1.id == "stock"))
+      Catalog.validate(manifest, known)
+    end
+
+    test "three levels are accepted" do
+      assert validate_tree([
+               group_record("top", nil),
+               group_record("sub", "top"),
+               item_record("sub")
+             ]) == :ok
+    end
+
+    test "a fourth level is refused" do
+      assert validate_tree([
+               group_record("top", nil),
+               group_record("sub", "top"),
+               group_record("subsub", "sub"),
+               item_record("subsub")
+             ]) == {:error, {:menu_too_deep, "stock.leaf"}}
+    end
+
+    test "an unknown parent is refused, and a parent that is an item" do
+      assert validate_tree([item_record("nowhere")]) ==
+               {:error, {:unknown_menu_parent, "stock.leaf"}}
+
+      assert validate_tree([
+               group_record("top", nil),
+               item_record("top"),
+               group_record("under_item", "leaf")
+             ]) == {:error, {:unknown_menu_parent, "stock.under_item"}}
+    end
+
+    test "a loop of parents is refused, also a group that is its own parent" do
+      assert validate_tree([group_record("a", "b"), group_record("b", "a")]) ==
+               {:error, {:menu_parent_loop, "stock.a"}}
+
+      assert validate_tree([group_record("a", "a")]) ==
+               {:error, {:menu_parent_loop, "stock.a"}}
+    end
+
+    test "a group with an unknown field or without a language is refused" do
+      unknown = [Map.put(group_record("a", nil), :colour, "red")]
+      assert validate_tree(unknown) == {:error, {:invalid_menu, unknown}}
+
+      assert validate_tree([%{group_record("a", nil) | label: %{"en" => "G"}}]) ==
+               {:error, {:invalid_menu_label, "stock.a"}}
     end
   end
 

@@ -214,7 +214,7 @@ function Content({ kind }: { kind: Kind }) {
 }
 
 /** T-1873: opens the phone drawer (the hamburger) once the shell is mounted, so the sidenav footer is shot at 390 px. */
-function OpenDrawer(): null {
+export function OpenDrawer(): null {
   useEffect(() => {
     if (window.innerWidth >= 900) return undefined
     // The headless shot is taken right after load: no transition, so the drawer is settled and fully opaque.

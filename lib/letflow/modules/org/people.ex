@@ -300,4 +300,23 @@ defmodule Letflow.Modules.Org.People do
 
   defp put_or_drop(map, key, nil), do: Map.delete(map, key)
   defp put_or_drop(map, key, value), do: Map.put(map, key, value)
+
+  @doc """
+  Makes a retired employee active again (T-4452: the cancelling order of an HR dismissal). Already
+  active: `{:ok, map}` with no write.
+  """
+  @spec reactivate_employee(String.t(), term(), map()) :: {:ok, map()} | {:error, term()}
+  def reactivate_employee(prefix, id, opts) when is_binary(prefix) and is_map(opts) do
+    {actor, idem} = Masters.opts!(opts, "reactivate_employee/3")
+
+    Masters.run(prefix, %{}, actor, idem, "org_employee.reactivated", @employee, fn _replay? ->
+      with {:ok, rec} <- Masters.fetch(prefix, id, @employee, :employee_not_found) do
+        state = Masters.state(rec)
+
+        if rec["active"] == true,
+          do: {:noop, rec},
+          else: {:write, :update, rec["record_id"], state, Map.put(state, "active", true)}
+      end
+    end)
+  end
 end

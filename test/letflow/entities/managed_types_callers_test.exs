@@ -91,6 +91,8 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @hr_hiring_process "lib/letflow/modules/hr/hiring_process.ex"
   # T-4451: the basis documents of a dismissal and the notice register write under the hr Owner.
   @hr_dismissal "lib/letflow/modules/hr/dismissal_documents.ex"
+  # T-4452: the effects of an approved dismissal order (assignment rows, card status).
+  @hr_dismissal_effects "lib/letflow/modules/hr/dismissal_effects.ex"
 
   # T-4457: the leave application writers write under the hr Owner.
   @hr_leave "lib/letflow/modules/hr/leave.ex"
@@ -169,6 +171,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        [
                          @hr_cards,
                          @hr_dismissal,
+                         @hr_dismissal_effects,
                          @hr_hiring,
                          @hr_hiring_process,
                          @hr_leave,
@@ -798,6 +801,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  [
                    @hr_cards,
                    @hr_dismissal,
+                   @hr_dismissal_effects,
                    @hr_hiring,
                    @hr_hiring_process,
                    @hr_leave,

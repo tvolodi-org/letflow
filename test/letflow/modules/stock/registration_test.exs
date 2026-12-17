@@ -367,7 +367,10 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
         ~r{stock/(minimums\.ex|conclusions\.ex|conclusion_reads\.ex|conclusion_reminders\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
     end
 
-    for {path, source} <- sources,
+    # T-4631: the menu group label "Reports" in stock.ex contains "Repo" as a substring. Only that
+    # exact label literal is taken out before the scan; every other "Repo" is still refused.
+    for {path, raw} <- sources,
+        source = String.replace(raw, ~s("en" => "Reports"), ""),
         word <-
           [
             "Repo",

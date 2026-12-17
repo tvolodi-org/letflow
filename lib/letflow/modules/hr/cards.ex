@@ -147,7 +147,7 @@ defmodule Letflow.Modules.Hr.Cards do
   def read(prefix, id) when is_binary(prefix) do
     with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
          {:ok, emp} <- ReadApi.lookup(prefix, card["org_employee_id"], [@employee]) do
-      {:ok, view(card, emp)}
+      {:ok, with_dismissal_date(prefix, view(card, emp))}
     else
       _ -> {:error, :not_found}
     end
@@ -884,4 +884,14 @@ defmodule Letflow.Modules.Hr.Cards do
     |> Map.put("position_id", emp["position_id"])
     |> Map.put("user_id", emp["user_id"])
   end
+
+  # T-4452: the read of one dismissed card carries the last working day of its dismissal order.
+  defp with_dismissal_date(prefix, %{"status" => "dismissed", "record_id" => id} = view) do
+    case Hr.DismissalEffects.date(prefix, id) do
+      nil -> view
+      date -> Map.put(view, "dismissal_date", date)
+    end
+  end
+
+  defp with_dismissal_date(_prefix, view), do: view
 end
