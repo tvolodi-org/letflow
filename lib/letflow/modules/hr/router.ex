@@ -44,7 +44,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   T-4426 (H2 B3): `POST /orders/:id/approve` (Execute and approve, mode one person) answers 200 with
   the order and its formatted `number`; 422 `order_not_draft`, `order_date_outside_period`,
-  `kind_not_postable`.
+  `kind_not_postable`, and for a `dismissal` order the refusals of its rules R1 to R6 (T-4452).
 
   T-4427 (H2 B4): `POST /orders/:id/cancel` (body `reason`, `basis`, optional `order_date`) creates
   the cancelling draft, 201; 422 `order_not_cancellable`. Approving that draft through

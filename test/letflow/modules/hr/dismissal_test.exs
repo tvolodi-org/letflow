@@ -2,8 +2,9 @@ defmodule Letflow.Modules.Hr.DismissalTest do
   @moduledoc """
   T-4451 (HR slice H4, build task H4-1; design `docs/bp/hr/h4-dismissal.md`): the dismissal
   documents and the `dismissal` order. D-1..D-6 are the refusal rules R1 to R6 (nothing written);
-  D-7 the copied fields and the refused approval (H4-2 posts it); D-8 the notice series; D-9 the
-  other tenant and a user without the HR permission.
+  D-7 the copied fields; D-8 the notice series; D-9 the other tenant and a user without the HR
+  permission; D-12..D-18 (T-4452, build task H4-2) the effects at approval, their reversal by the
+  cancelling order and the one-dismissal rule at approval.
 
   `async: false` (tenant provisioning). Invented people only (D-261).
   """
@@ -415,7 +416,7 @@ defmodule Letflow.Modules.Hr.DismissalTest do
     ok!(order(ctx, emp, body), 201)
   end
 
-  test "D-7: the order copies position, unit and contract; its approval waits for H4-2", ctx do
+  test "D-7: the order copies position, unit and contract of the hiring", ctx do
     hired = hired!(ctx)
     application = approved!(ctx, hired.emp, "application")
     refute Map.has_key?(application, "number")
@@ -428,14 +429,151 @@ defmodule Letflow.Modules.Hr.DismissalTest do
     assert body["contract_id"] == hired.contract
     assert body["contract_date"] == day(-31)
     assert is_binary(body["contract_number"])
+  end
 
-    before = length(rows(ctx.a, "hr_order_reg_ls"))
-    path = "/orders/#{order["record_id"]}/approve"
-    refused!(hr_call(ctx.a, :post, path, ctx.o), "kind_not_postable")
-    assert length(rows(ctx.a, "hr_order_reg_ls")) == before
+  describe "the effects at approval and their reversal (H4-2)" do
+    defp dismissed!(ctx) do
+      hired = hired!(ctx)
+      body = Map.merge(skipped(), %{"compensation_days" => 5, "compensation_amount" => "1500.50"})
+      %{"record_id" => id} = ok!(order(ctx, hired.emp, body), 201)
+      order = ok!(approve(ctx, id), 200)
+      Map.merge(hired, %{order: order, id: id})
+    end
 
-    assert ok!(hr_call(ctx.a, :get, "/orders/#{order["record_id"]}", ctx.o), 200)["state"] ==
-             "draft"
+    defp approve(ctx, id), do: hr_call(ctx.a, :post, "/orders/#{id}/approve", ctx.o)
+
+    defp card(ctx, emp), do: ok!(hr_call(ctx.a, :get, "/employees/#{emp}", ctx.o), 200)
+
+    defp assignments(ctx, emp) do
+      for r <- rows(ctx.a, "hr_assignment"),
+          r.field_values["employee_id"] == emp,
+          do: r.field_values
+    end
+
+    defp org_active?(ctx, emp) do
+      {:ok, card} = Letflow.Modules.ReadApi.lookup(ctx.a.schema_name, emp, ["hr_employee_card"])
+      Org.active_employee?(ctx.a.schema_name, card["org_employee_id"])
+    end
+
+    defp cancelling!(ctx, id) do
+      attrs = %{"reason" => "Invented reason", "basis" => "Invented basis"}
+      ok!(hr_call(ctx.a, :post, "/orders/#{id}/cancel", ctx.o, attrs), 201)["record_id"]
+    end
+
+    test "D-12: approval closes the assignment, dismisses the card, retires the org employee",
+         ctx do
+      %{emp: emp, order: order, id: id} = dismissed!(ctx)
+
+      assert order["state"] == "approved"
+      assert is_binary(order["number"])
+      assert order["body"]["compensation_days"] == 5
+      assert order["body"]["compensation_amount"] == "1500.50"
+
+      assert [%{"to_date" => to, "closing_order_id" => ^id}] = assignments(ctx, emp)
+      assert to == day(10)
+
+      assert %{"status" => "dismissed", "dismissal_date" => date} = card(ctx, emp)
+      assert date == day(10)
+      refute org_active?(ctx, emp)
+    end
+
+    test "D-13: a dismissed card is read-only and can not be dismissed again", ctx do
+      %{emp: emp} = dismissed!(ctx)
+
+      path = "/employees/#{emp}"
+      refused!(hr_call(ctx.a, :patch, path, ctx.o, %{"surname" => "Other"}), "card_read_only")
+      refused!(order(ctx, emp, skipped()), "not_working")
+      refused!(document(ctx, doc(emp, "application")), "not_working")
+    end
+
+    test "D-14: the cancelling order reopens the assignment and returns the employee to working",
+         ctx do
+      %{emp: emp, id: id} = dismissed!(ctx)
+
+      ok!(approve(ctx, cancelling!(ctx, id)), 200)
+
+      assert ok!(hr_call(ctx.a, :get, "/orders/#{id}", ctx.o), 200)["state"] == "cancelled"
+      assert [row] = assignments(ctx, emp)
+      refute Map.has_key?(row, "to_date")
+      refute Map.has_key?(row, "closing_order_id")
+
+      view = card(ctx, emp)
+      assert view["status"] == "working"
+      refute Map.has_key?(view, "dismissal_date")
+      assert org_active?(ctx, emp)
+
+      history = ok!(hr_call(ctx.a, :get, "/employees/#{emp}/history", ctx.o), 200)["items"]
+      changes = for %{"field" => "status"} = r <- history, do: {r["old_value"], r["new_value"]}
+      assert Enum.take(changes, -2) == [{"working", "dismissed"}, {"dismissed", "working"}]
+
+      # editable again, and one new dismissal may be opened
+      ok!(hr_call(ctx.a, :patch, "/employees/#{emp}", ctx.o, %{"citizenship" => "Invented"}), 200)
+      ok!(order(ctx, emp, skipped()), 201)
+    end
+
+    test "D-15: a working card without an assignment is dismissed and restored", ctx do
+      emp = card!(ctx.a.schema_name, "working")
+      %{"record_id" => id} = ok!(order(ctx, emp, skipped()), 201)
+      ok!(approve(ctx, id), 200)
+      assert card(ctx, emp)["status"] == "dismissed"
+      refute org_active?(ctx, emp)
+
+      ok!(approve(ctx, cancelling!(ctx, id)), 200)
+      assert card(ctx, emp)["status"] == "working"
+      assert org_active?(ctx, emp)
+    end
+
+    test "D-16: the rules are checked again at approval; a refusal writes nothing", ctx do
+      %{emp: emp} = hired!(ctx)
+      notice = approved!(ctx, emp, "notice")["record_id"]
+      body = %{"type" => "probation_failed", "notice_id" => notice}
+      %{"record_id" => id} = ok!(order(ctx, emp, body), 201)
+      ok!(hr_call(ctx.a, :post, "/employees/#{emp}/probation-passed", ctx.o), 200)
+
+      refused!(approve(ctx, id), "already_passed")
+
+      assert ok!(hr_call(ctx.a, :get, "/orders/#{id}", ctx.o), 200)["state"] == "draft"
+      assert [row] = assignments(ctx, emp)
+      refute row["to_date"]
+      assert card(ctx, emp)["status"] == "working"
+      assert org_active?(ctx, emp)
+      assert length(rows(ctx.a, "hr_order_reg_ls")) == 1
+    end
+
+    test "D-17 (R4): a second open dismissal order is refused at approval", ctx do
+      %{emp: emp} = hired!(ctx)
+      %{"record_id" => id} = ok!(order(ctx, emp, skipped()), 201)
+      [%{field_values: fv}] = dismissal_orders(ctx)
+      put!(ctx.a.schema_name, "hr_order", fv)
+
+      refused!(approve(ctx, id), "dismissal_open")
+      assert card(ctx, emp)["status"] == "working"
+      assert org_active?(ctx, emp)
+    end
+
+    test "D-18 (INV-10): another tenant and a user without the HR permission can not apply or undo",
+         ctx do
+      %{emp: emp} = hired!(ctx)
+      %{"record_id" => draft} = ok!(order(ctx, emp, skipped()), 201)
+      approve_path = "/orders/#{draft}/approve"
+
+      assert hr_call(ctx.b, :post, approve_path, ctx.ob).status == 404
+      assert hr_call(ctx.a, :post, approve_path, ctx.other).status == 403
+      assert card(ctx, emp)["status"] == "working"
+      assert org_active?(ctx, emp)
+
+      ok!(approve(ctx, draft), 200)
+      attrs = %{"reason" => "Invented reason", "basis" => "Invented basis"}
+      cancel_path = "/orders/#{draft}/cancel"
+      assert hr_call(ctx.b, :post, cancel_path, ctx.ob, attrs).status == 404
+      assert hr_call(ctx.a, :post, cancel_path, ctx.other, attrs).status == 403
+
+      undo = "/orders/#{cancelling!(ctx, draft)}/approve"
+      assert hr_call(ctx.b, :post, undo, ctx.ob).status == 404
+      assert hr_call(ctx.a, :post, undo, ctx.other).status == 403
+      assert card(ctx, emp)["status"] == "dismissed"
+      refute org_active?(ctx, emp)
+    end
   end
 
   test "D-8: a notice gets its own yearly number at approval, never on the draft", ctx do
