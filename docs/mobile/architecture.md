@@ -212,7 +212,7 @@ GET /api/v1/me/modules
 → {"installed_modules": [{"module_id": "<id>", "version": "<vsn>"}, …]}
 ```
 
-Confirmed in `lib/letflow/routers/me.ex:78` (`git grep -n "authz_get.*modules" -- lib/letflow/routers/me.ex`).
+Confirmed in `lib/letflow/routers/me.ex::handle_list_modules` (`git grep -n "authz_get.*modules" -- lib/letflow/routers/me.ex`).
 
 A module's screens are **not reachable at all** for a tenant whose installed list
 does not include that module — the entry point is simply not added to the route
@@ -234,7 +234,7 @@ Every authenticated call scoped to a specific module uses the path:
 /api/v1/modules/<id>/…
 ```
 
-Confirmed in `lib/letflow/plugs/api_pipeline.ex:166` (`git grep -n "forward.*modules" -- lib/letflow/plugs/api_pipeline.ex`).
+Confirmed in `lib/letflow/plugs/api_pipeline.ex::Letflow.Routers.Modules` (`git grep -n "forward.*modules" -- lib/letflow/plugs/api_pipeline.ex`).
 
 A request to this path for a module the tenant has **not** installed returns
 `404`, not `403` (D5: "a module's absence is not information to leak"). The API

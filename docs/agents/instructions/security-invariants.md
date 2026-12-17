@@ -187,8 +187,7 @@ cross-tenant 404 mechanism," `status: done`) derives the Ecto `:prefix` server-s
 from `conn.assigns[:auth_context][:tenant_id]`, never from caller-supplied input, so a
 cross-tenant lookup finds nothing in the caller's own schema by construction — the
 same 404 a never-existed resource would produce. Concrete call sites:
-`lib/letflow/instances.ex:338` `ensure_instance_exists/2`, `lib/letflow/tasks.ex:249`
-`get_task/2`, `lib/letflow/routers/entities.ex`'s `## INV-5 — not-found and
+`lib/letflow/instances.ex::ensure_instance_exists`, `lib/letflow/tasks.ex::get_task`, `lib/letflow/routers/entities.ex`'s `## INV-5 — not-found and
 cross-tenant are the same bytes` section, `lib/letflow/routers/exam_sessions.ex`'s
 `:session_not_found`/`:not_owner` collapse, and the same `## Cross-tenant-404 (AC3,
 INV-5)` convention repeated in `dlq.ex`, `webhooks.ex`, `solution_packs.ex`,
