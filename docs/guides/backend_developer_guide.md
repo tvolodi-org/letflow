@@ -213,7 +213,8 @@ Design: `lib/letflow/design/iss0993-platform-scope-separation.md`.
 **Effective-permission golden (GH #2586 / REQ-498).** Any change to
 `Authorization.core_permissions/0`, `@roles` or a `core_role_allows?/2` clause
 changes the effective permission matrix: regenerate
-`priv/permission_matrix/effective.golden` in the same PR
+the golden files under `priv/permission_matrix/` (`core.golden` and
+`modules/<id>.golden`) in the same PR
 (`MIX_ENV=dev mix letflow.permission_matrix --write`, then `--check`). CI's
 `backend_static` step fails on a stale golden, and the check reports the change
 as a `CORE MATRIX CHANGE`, which SECURITY-REVIEWER must review. Module grants

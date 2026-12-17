@@ -1,0 +1,118 @@
+# letflow effective permission matrix
+# format: 1
+# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
+# modules: stock@0.30.0
+# roles: 9
+# permissions: 11
+# rows: 99
+# columns: role permission allowed owner via
+AGENT_RUNNER StockApprove false module:stock -
+AGENT_RUNNER StockCountOrder false module:stock -
+AGENT_RUNNER StockCountRecord false module:stock -
+AGENT_RUNNER StockInspect false module:stock -
+AGENT_RUNNER StockPost false module:stock -
+AGENT_RUNNER StockQuickCount false module:stock -
+AGENT_RUNNER StockRead false module:stock -
+AGENT_RUNNER StockReconcile false module:stock -
+AGENT_RUNNER StockReverse false module:stock -
+AGENT_RUNNER StockWithdraw false module:stock -
+AGENT_RUNNER StockWorkbookApply false module:stock -
+CANDIDATE StockApprove false module:stock -
+CANDIDATE StockCountOrder false module:stock -
+CANDIDATE StockCountRecord false module:stock -
+CANDIDATE StockInspect false module:stock -
+CANDIDATE StockPost false module:stock -
+CANDIDATE StockQuickCount false module:stock -
+CANDIDATE StockRead false module:stock -
+CANDIDATE StockReconcile false module:stock -
+CANDIDATE StockReverse false module:stock -
+CANDIDATE StockWithdraw false module:stock -
+CANDIDATE StockWorkbookApply false module:stock -
+PLATFORM_ADMIN StockApprove true module:stock core
+PLATFORM_ADMIN StockCountOrder true module:stock core
+PLATFORM_ADMIN StockCountRecord true module:stock core
+PLATFORM_ADMIN StockInspect true module:stock core
+PLATFORM_ADMIN StockPost true module:stock core
+PLATFORM_ADMIN StockQuickCount true module:stock core
+PLATFORM_ADMIN StockRead true module:stock core
+PLATFORM_ADMIN StockReconcile true module:stock core
+PLATFORM_ADMIN StockReverse true module:stock core
+PLATFORM_ADMIN StockWithdraw true module:stock core
+PLATFORM_ADMIN StockWorkbookApply true module:stock core
+PROCESS_DESIGNER StockApprove false module:stock -
+PROCESS_DESIGNER StockCountOrder false module:stock -
+PROCESS_DESIGNER StockCountRecord false module:stock -
+PROCESS_DESIGNER StockInspect false module:stock -
+PROCESS_DESIGNER StockPost false module:stock -
+PROCESS_DESIGNER StockQuickCount false module:stock -
+PROCESS_DESIGNER StockRead false module:stock -
+PROCESS_DESIGNER StockReconcile false module:stock -
+PROCESS_DESIGNER StockReverse false module:stock -
+PROCESS_DESIGNER StockWithdraw false module:stock -
+PROCESS_DESIGNER StockWorkbookApply false module:stock -
+PROCESS_OPERATOR StockApprove false module:stock -
+PROCESS_OPERATOR StockCountOrder false module:stock -
+PROCESS_OPERATOR StockCountRecord false module:stock -
+PROCESS_OPERATOR StockInspect false module:stock -
+PROCESS_OPERATOR StockPost false module:stock -
+PROCESS_OPERATOR StockQuickCount false module:stock -
+PROCESS_OPERATOR StockRead false module:stock -
+PROCESS_OPERATOR StockReconcile false module:stock -
+PROCESS_OPERATOR StockReverse false module:stock -
+PROCESS_OPERATOR StockWithdraw false module:stock -
+PROCESS_OPERATOR StockWorkbookApply false module:stock -
+STOREKEEPER StockApprove false module:stock -
+STOREKEEPER StockCountOrder true module:stock grant
+STOREKEEPER StockCountRecord true module:stock grant
+STOREKEEPER StockInspect false module:stock -
+STOREKEEPER StockPost true module:stock grant
+STOREKEEPER StockQuickCount true module:stock grant
+STOREKEEPER StockRead true module:stock grant
+STOREKEEPER StockReconcile false module:stock -
+STOREKEEPER StockReverse true module:stock grant
+STOREKEEPER StockWithdraw true module:stock grant
+STOREKEEPER StockWorkbookApply false module:stock -
+TASK_WORKER StockApprove false module:stock -
+TASK_WORKER StockCountOrder false module:stock -
+TASK_WORKER StockCountRecord false module:stock -
+TASK_WORKER StockInspect false module:stock -
+TASK_WORKER StockPost false module:stock -
+TASK_WORKER StockQuickCount false module:stock -
+TASK_WORKER StockRead false module:stock -
+TASK_WORKER StockReconcile false module:stock -
+TASK_WORKER StockReverse false module:stock -
+TASK_WORKER StockWithdraw false module:stock -
+TASK_WORKER StockWorkbookApply false module:stock -
+TENANT_ADMIN StockApprove true module:stock core
+TENANT_ADMIN StockCountOrder true module:stock core
+TENANT_ADMIN StockCountRecord true module:stock core
+TENANT_ADMIN StockInspect true module:stock core
+TENANT_ADMIN StockPost true module:stock core
+TENANT_ADMIN StockQuickCount true module:stock core
+TENANT_ADMIN StockRead true module:stock core
+TENANT_ADMIN StockReconcile true module:stock core
+TENANT_ADMIN StockReverse true module:stock core
+TENANT_ADMIN StockWithdraw true module:stock core
+TENANT_ADMIN StockWorkbookApply true module:stock core
+TENANT_AUDITOR StockApprove false module:stock -
+TENANT_AUDITOR StockCountOrder false module:stock -
+TENANT_AUDITOR StockCountRecord false module:stock -
+TENANT_AUDITOR StockInspect false module:stock -
+TENANT_AUDITOR StockPost false module:stock -
+TENANT_AUDITOR StockQuickCount false module:stock -
+TENANT_AUDITOR StockRead false module:stock -
+TENANT_AUDITOR StockReconcile false module:stock -
+TENANT_AUDITOR StockReverse false module:stock -
+TENANT_AUDITOR StockWithdraw false module:stock -
+TENANT_AUDITOR StockWorkbookApply false module:stock -
+# kind StockApprove=ordinary
+# kind StockCountOrder=ordinary
+# kind StockCountRecord=ordinary
+# kind StockInspect=ordinary
+# kind StockPost=ordinary
+# kind StockQuickCount=ordinary
+# kind StockRead=ordinary
+# kind StockReconcile=ordinary
+# kind StockReverse=ordinary
+# kind StockWithdraw=ordinary
+# kind StockWorkbookApply=ordinary

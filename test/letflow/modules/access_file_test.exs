@@ -322,7 +322,7 @@ defmodule Letflow.Modules.AccessFileTest do
     end
 
     test "the committed golden carries the kind of both HR permissions" do
-      golden = File.read!("priv/permission_matrix/effective.golden")
+      golden = Letflow.GoldenRows.text()
       assert golden =~ "\n# kind HrAccess=restricted\n"
       assert golden =~ "\n# kind HrOrdersSignRead=restricted,concealed\n"
     end

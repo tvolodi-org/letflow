@@ -428,7 +428,7 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
              MaintenanceMeterReadingEnter: 1
            }
 
-    golden = File.read!("priv/permission_matrix/effective.golden") |> String.split("\n")
+    golden = Letflow.GoldenRows.text() |> String.split("\n")
 
     for atom <- atoms do
       rows = Enum.filter(golden, &String.contains?(&1, " #{atom} "))

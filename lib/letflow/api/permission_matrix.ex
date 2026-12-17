@@ -379,6 +379,134 @@ defmodule Letflow.Api.PermissionMatrix do
   defp render_via(:grant), do: "grant"
   defp render_via(:none), do: "-"
 
+  # ---------------------------------------------------------------------------
+  # Golden files: one for the core, one per module (T-4670)
+  # ---------------------------------------------------------------------------
+
+  @core_file "core.golden"
+
+  @doc """
+  The committed layout of `matrix`: a map of path (relative to
+  `priv/permission_matrix/`) to file text. `core.golden` holds the rows of the
+  core-owned permissions and `modules/<id>.golden` the rows, the version and
+  the kinds of module `<id>`, so a change to one module rewrites only its own
+  file. Every file is golden format 1.
+  """
+  @spec golden_files(t()) :: %{Path.t() => String.t()}
+  def golden_files(matrix) do
+    owners = owners_of(matrix)
+
+    owned = [
+      {@core_file, :core, %{}}
+      | for(
+          {id, version} <- matrix.modules,
+          do: {"modules/#{id}.golden", {:module, id}, %{id => version}}
+        )
+    ]
+
+    Map.new(owned, fn {path, owner, modules} ->
+      permissions = Enum.filter(matrix.permissions, &(owners[&1] == owner))
+
+      part = %{
+        format: @format,
+        modules: modules,
+        roles: if(permissions == [], do: [], else: matrix.roles),
+        permissions: permissions,
+        rows: Map.filter(matrix.rows, fn {{_role, _perm}, row} -> row.owner == owner end),
+        kinds: matrix |> Map.get(:kinds, %{}) |> Map.take(permissions)
+      }
+
+      {path, render(part)}
+    end)
+  end
+
+  @doc """
+  The inverse of `golden_files/1`: parses every file and joins them into one
+  matrix, the value `freshness/2` and `classify/3` work on. Strict: `core.golden`
+  must be present, no other file name than the two shapes is accepted, a file
+  may hold only rows and kinds of its own owner (and a module file only its own
+  module's version), and the files with rows must name the same roles.
+  """
+  @spec join_files(%{Path.t() => String.t()}) ::
+          {:ok, t()} | {:error, {:golden_file, Path.t(), term()}}
+  def join_files(files) do
+    with {:ok, core_text} <- fetch_core(files),
+         {:ok, core} <- parse_file(@core_file, core_text) do
+      files
+      |> Map.delete(@core_file)
+      |> Enum.sort()
+      |> Enum.reduce_while({:ok, core}, fn {path, text}, {:ok, acc} ->
+        with {:ok, part} <- parse_file(path, text),
+             :ok <- same_roles(path, acc, part) do
+          {:cont, {:ok, merge_part(acc, part)}}
+        else
+          error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp fetch_core(files) do
+    case Map.fetch(files, @core_file) do
+      {:ok, text} -> {:ok, text}
+      :error -> {:error, {:golden_file, @core_file, :missing}}
+    end
+  end
+
+  defp parse_file(path, text) do
+    with {:ok, owner} <- file_owner(path),
+         {:ok, part} <- parse(text),
+         true <- owned_by?(part, owner) do
+      {:ok, part}
+    else
+      false -> {:error, {:golden_file, path, :wrong_owner}}
+      {:error, reason} -> {:error, {:golden_file, path, reason}}
+    end
+  end
+
+  defp file_owner(@core_file), do: {:ok, :core}
+
+  defp file_owner(path) do
+    case Path.split(path) do
+      ["modules", file] ->
+        if String.ends_with?(file, ".golden"),
+          do: {:ok, {:module, String.replace_suffix(file, ".golden", "")}},
+          else: {:error, :unexpected_file}
+
+      _other ->
+        {:error, :unexpected_file}
+    end
+  end
+
+  defp owned_by?(part, owner) do
+    modules_ok? =
+      case owner do
+        :core -> part.modules == %{}
+        {:module, id} -> Map.keys(part.modules) == [id]
+      end
+
+    modules_ok? and
+      Enum.all?(part.rows, fn {_key, row} -> row.owner == owner end) and
+      Map.keys(part.kinds) -- part.permissions == []
+  end
+
+  defp same_roles(path, acc, part) do
+    if part.roles == [] or acc.roles == [] or part.roles == acc.roles,
+      do: :ok,
+      else: {:error, {:golden_file, path, :roles_mismatch}}
+  end
+
+  defp merge_part(acc, part) do
+    %{
+      acc
+      | modules: Map.merge(acc.modules, part.modules),
+        roles: if(acc.roles == [], do: part.roles, else: acc.roles),
+        permissions: Enum.sort(acc.permissions ++ part.permissions),
+        rows: Map.merge(acc.rows, part.rows),
+        kinds: Map.merge(acc.kinds, part.kinds)
+    }
+  end
+
   @doc """
   Parses golden format 1 strictly. Roles and permissions stay strings (no
   atom is created from file input). A trailing `\\r` on a line is stripped.
@@ -1334,8 +1462,10 @@ defmodule Letflow.Api.PermissionMatrix do
 
     # The task's final message ends with the regenerate command (design section 5 step 10).
     Enum.join(
-      ["golden stale: priv/permission_matrix/effective.golden differs from the computed matrix:"] ++
-        lines,
+      [
+        "golden stale: the files under priv/permission_matrix/ (core.golden, modules/<id>.golden) " <>
+          "differ from the computed matrix:"
+      ] ++ lines,
       "\n"
     )
   end

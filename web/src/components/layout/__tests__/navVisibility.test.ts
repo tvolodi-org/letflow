@@ -2,10 +2,10 @@
 /**
  * T-1522 / D-114(1): the role-based sidebar. The visible entries are computed by `visibleNavGroups` from the
  * entries' own `permission` and the user's permission set. The sets come from the server's effective permission
- * matrix (priv/permission_matrix/effective.golden, module-aware), not from a hand-kept list. A role is picked by
+ * matrix (priv/permission_matrix/: core.golden and modules/<id>.golden), not from a hand-kept list. A role is picked by
  * its access fixture key; no role name is written here (no-role-literals guard).
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ACCESS_FIXTURES, type AccessFixtureName } from '@/auth/access/fixtures'
@@ -14,7 +14,16 @@ import { visibleNavGroups } from '../navVisibility'
 import { NAV_ROLE_PERMISSIONS } from '@/dev/harness/navRoleAccess'
 import { REGISTERED_MODULES, getImportTypesFor, getInstalledModuleNavItems } from '@/modules/registry'
 
-const GOLDEN = readFileSync(join(__dirname, '..', '..', '..', '..', '..', 'priv', 'permission_matrix', 'effective.golden'), 'utf8')
+const GOLDEN_DIR = join(__dirname, '..', '..', '..', '..', '..', 'priv', 'permission_matrix')
+const GOLDEN = [
+  join(GOLDEN_DIR, 'core.golden'),
+  ...readdirSync(join(GOLDEN_DIR, 'modules'))
+    .filter((name) => name.endsWith('.golden'))
+    .sort()
+    .map((name) => join(GOLDEN_DIR, 'modules', name)),
+]
+  .map((path) => readFileSync(path, 'utf8'))
+  .join('\n')
 
 /** role -> permissions allowed, and every permission atom of the matrix. */
 function parseGolden(text: string) {

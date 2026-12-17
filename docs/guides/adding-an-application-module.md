@@ -430,8 +430,14 @@ this out by name.
 
 ## 6a. The effective-permission golden file (GH #2586 / REQ-498)
 
-`priv/permission_matrix/effective.golden` is the committed effective
-permission matrix: one line per role x permission atom
+The files under `priv/permission_matrix/` are the committed effective
+permission matrix: `core.golden` for the core permissions and one
+`modules/<id>.golden` for each module's permissions, its version and the kinds
+of its permissions, so a change to one module rewrites only that module's file.
+`--write` writes all of them and `--check` reads all of them as one matrix. A
+module's permissions are listed there, not by hand in `docs/roles.md`. New rows
+of a module's process map go to the module's own map `docs/bp/<module>.json`,
+not to `docs/bp/platform.json`. The matrix has one line per role x permission atom
 (`Authorization.roles/0` x `Authorization.permissions/0`) with `allowed`,
 the atom's `owner` (`core` or `module:<id>`) and `via` (`core` when the row
 is true without any manifest `role_grants`, `grant` when only a manifest's

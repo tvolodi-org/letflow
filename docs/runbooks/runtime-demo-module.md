@@ -12,7 +12,7 @@ T-1641, UAT decision B5#10 (`docs/uat/ba-decisions/T-1631.md`, item 10). The mod
   `deploy/redeploy-qa.sh` is the only place that passes it. The argument defaults to `false` in
   `deploy/Dockerfile`, so a production build, `redeploy-test.sh` and a plain `docker build` have no demo module:
   it is in no catalogue, has no route mount and cannot be installed. `config/config.exs` puts it in
-  `:demo_modules` (never in `:modules`), so `priv/permission_matrix/effective.golden` does not know it.
+  `:demo_modules` (never in `:modules`), so the golden files under `priv/permission_matrix/` do not know it.
 - Never add it to a production build. Production is not approved for this project.
 
 ## The three releases

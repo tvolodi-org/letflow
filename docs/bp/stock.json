@@ -1937,7 +1937,7 @@
     "id": "BP-STOCK-21",
     "area": "stock",
     "title": "Permission matrix per role of the stock area (security)",
-    "description": "Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not reconcile, apply a workbook or approve; the administrator may all; the auditor holds no stock permission at all (effective.golden: every Stock cell false); a role without the permission gets 403 (or 404 where the module guard applies).",
+    "description": "Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not reconcile, apply a workbook or approve; the administrator may all; the auditor holds no stock permission at all (priv/permission_matrix/modules/stock.golden: every Stock cell false); a role without the permission gets 403 (or 404 where the module guard applies).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1978,7 +1978,7 @@
           "lib/letflow/modules/stock/router.ex:489",
           "lib/letflow/modules/stock/router.ex:482",
           "docs/roles.md:191",
-          "priv/permission_matrix/effective.golden:1"
+          "priv/permission_matrix/modules/stock.golden:1"
         ],
         "result": "403: StockReconcile, StockWorkbookApply and StockApprove are withheld from the storekeeper (approval-access answers that the caller does not hold it)"
       },
@@ -1997,7 +1997,7 @@
           "lib/letflow/modules/stock/router.ex:578",
           "lib/letflow/modules/stock/router.ex:677",
           "lib/letflow/modules/stock/router.ex:793",
-          "priv/permission_matrix/effective.golden:1"
+          "priv/permission_matrix/modules/stock.golden:1"
         ],
         "result": "refused for reads and writes alike: the auditor holds no stock permission"
       }
@@ -3478,7 +3478,7 @@
           "lib/letflow/modules/stock/router.ex:491",
           "lib/letflow/modules/stock/router.ex:489",
           "lib/letflow/modules/stock/router.ex:1716",
-          "priv/permission_matrix/effective.golden:650",
+          "priv/permission_matrix/core.golden:560",
           "test/letflow/modules/stock/stock_workbook_apply_test.exs:1"
         ],
         "result": "export and list 200, check 422 xlsx_unreadable on an empty body, apply 403"
