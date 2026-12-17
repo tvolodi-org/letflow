@@ -6,8 +6,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   A kind says which series its approved orders are numbered in (`:ls` = Л/С, `:k` = К, `:p` = П) and
   how many employees an order of the kind may name. Later slices add their kind here (hiring and
   dismissal H3/H4, leave H5/H6, business trip H6); H2 ships `cancellation` and `bonus`; H3 B2 (T-4435) adds `hiring` (Л/С, one candidate card);
-  H4-1 (T-4451) adds `dismissal` (Л/С, one working card, `Letflow.Modules.Hr.Dismissal`; no posting
-  until H4-2, so its approval is refused) and H4-3 (T-4453) gives it one print template per
+  H4-1 (T-4451) adds `dismissal` (Л/С, one working card, `Letflow.Modules.Hr.Dismissal`), H4-2
+  (T-4452) its posting and reversal (`Letflow.Modules.Hr.DismissalEffects`) and H4-3 (T-4453) gives it one print template per
   dismissal type (`hr_order_dismissal_agreement`, `hr_order_dismissal_probation`); H5-2 (T-4457)
   adds `leave` (К, one working card) and H5-4 (T-4459) gives it its print template
   `hr_order_leave`.
@@ -121,6 +121,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   def post("leave", order, ctx), do: Letflow.Modules.Hr.Leave.post(order, ctx)
 
+  def post("dismissal", order, ctx), do: Letflow.Modules.Hr.DismissalEffects.post(order, ctx)
+
   def post("cancellation", order, ctx),
     do: Letflow.Modules.Hr.Orders.apply_cancellation(order, ctx)
 
@@ -141,6 +143,9 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   # `taken` movement took; the register only grows (the taken row stays).
   def reverse("leave", order, ctx),
     do: Letflow.Modules.Hr.LeaveMovements.record_returned(ctx.prefix, order, ctx)
+
+  def reverse("dismissal", order, ctx),
+    do: Letflow.Modules.Hr.DismissalEffects.reverse(order, ctx)
 
   def reverse(kind, _order, _ctx) when kind in @time_kinds, do: :ok
   def reverse(_kind, _order, _ctx), do: {:error, :order_not_cancellable}

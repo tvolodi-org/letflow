@@ -385,13 +385,15 @@ describe('the dismissal order on the order screen', () => {
     )
   })
 
-  it('the approval is held until the effects exist, and says before any click that the employee stays working', async () => {
+  it('a draft dismissal order can be executed and approved, with no hold note', async () => {
+    clientMock.patch.mockResolvedValue(draft)
+    clientMock.post.mockResolvedValue({ ...draft, state: 'approved', number: '21' })
     wrap(<HrOrderPage orderId="order-1" />)
     await waitFor(() => expect(screen.getByLabelText('Unused leave, days')).toHaveValue('5'))
     const approve = screen.getByTestId('hr-order-approve')
-    expect(approve).toBeDisabled()
-    expect(approve).toHaveAccessibleDescription('A dismissal order cannot be approved yet. It stays a draft and the employee stays working.')
+    expect(approve).toBeEnabled()
+    expect(approve).not.toHaveAccessibleDescription()
     fireEvent.click(approve)
-    expect(clientMock.post).not.toHaveBeenCalled()
+    await waitFor(() => expect(clientMock.post.mock.calls.map((call) => call[0])).toContain(`${BASE}/orders/order-1/approve`))
   })
 })
