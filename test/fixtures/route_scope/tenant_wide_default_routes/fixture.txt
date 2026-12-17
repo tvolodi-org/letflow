@@ -1,0 +1,1 @@
+GET /modules/fixture/items/:id FixtureRead
