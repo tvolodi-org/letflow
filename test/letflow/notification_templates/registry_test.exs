@@ -9,9 +9,9 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
 
   @deny ~w(password token secret key api credential session sec)
 
-  test "RG1 the nine keys have the exact allow-lists" do
+  test "RG1 the ten keys have the exact allow-lists" do
     assert Registry.keys() ==
-             ~w(asset_expiry_reminder exam_assigned exam_reminder exam_result password_reset_hint problem_report_handled problem_report_status task_assigned tenant_registered)
+             ~w(asset_expiry_reminder exam_assigned exam_reminder exam_result password_reset_hint problem_report_handled problem_report_status stock_conclusion_expiry task_assigned tenant_registered)
 
     for key <- ~w(exam_assigned exam_reminder),
         do:
@@ -38,6 +38,11 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
     # T-3027 (BP-PLATFORM-12 G2): the receipt of the platform owner that the report was
     # handled. The placeholders are display values only: the number and the status.
     assert Registry.placeholders("problem_report_handled") == ~w(report_number report_status)
+
+    # T-4606 (BP-STOCK-58, slice S9 of `docs/bp/stock/conclusions.md` section 6): the warning
+    # before a customs conclusion ends. The placeholders are display values of the conclusion.
+    assert Registry.placeholders("stock_conclusion_expiry") ==
+             ~w(conclusion_name conclusion_kind tnved_code expiry_date tenant_name)
 
     assert Registry.fetch("other") == :error
     assert Registry.placeholders("other") == []
@@ -90,6 +95,37 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
     for locale <- ~w(en ru kk) do
       assert Registry.default("tenant_registered", :subject, locale) ==
                Registry.default("tenant_registered", :subject)
+    end
+  end
+
+  test "RG3 the stock conclusion warning ships its own ru and kk texts" do
+    # T-4606 (BP-STOCK-58, slice S9 of `docs/bp/stock/conclusions.md` section 6): the key ships the
+    # three languages of the platform; the LOCALE OF THE COMPANY'S MAIL (the tenant's
+    # `default_locale`, the locale `Letflow.Notifications` renders in) picks the text.
+    for locale <- ~w(ru kk) do
+      refute Registry.default("stock_conclusion_expiry", :subject, locale) ==
+               Registry.default("stock_conclusion_expiry", :subject)
+
+      refute Registry.default("stock_conclusion_expiry", :body, locale) ==
+               Registry.default("stock_conclusion_expiry", :body)
+    end
+
+    # a locale the key does not translate falls back to the default
+    assert Registry.default("stock_conclusion_expiry", :subject, "de") ==
+             Registry.default("stock_conclusion_expiry", :subject)
+
+    for locale <- ~w(en ru kk) do
+      assert {:ok, _} =
+               NotificationTemplates.validate_subject(
+                 "stock_conclusion_expiry",
+                 Registry.default("stock_conclusion_expiry", :subject, locale)
+               )
+
+      assert {:ok, _} =
+               NotificationTemplates.validate_body(
+                 "stock_conclusion_expiry",
+                 Registry.default("stock_conclusion_expiry", :body, locale)
+               )
     end
   end
 end
