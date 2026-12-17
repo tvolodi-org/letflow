@@ -99,8 +99,9 @@ defmodule Letflow.NotificationTemplates.RegistryTest do
   end
 
   test "RG3 the stock conclusion warning ships its own ru and kk texts" do
-    # T-4606 (BP-STOCK-58, slice S9 of `docs/bp/stock/conclusions.md` section 6): the company is
-    # warned in the language of its recipient.
+    # T-4606 (BP-STOCK-58, slice S9 of `docs/bp/stock/conclusions.md` section 6): the key ships the
+    # three languages of the platform; the LOCALE OF THE COMPANY'S MAIL (the tenant's
+    # `default_locale`, the locale `Letflow.Notifications` renders in) picks the text.
     for locale <- ~w(ru kk) do
       refute Registry.default("stock_conclusion_expiry", :subject, locale) ==
                Registry.default("stock_conclusion_expiry", :subject)

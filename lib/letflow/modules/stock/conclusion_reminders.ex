@@ -23,7 +23,8 @@ defmodule Letflow.Modules.Stock.ConclusionReminders do
   whose end date changed warns again. A delivery-log row with that `template_key` and
   `trigger_ref` (any status, so also a recipient without an e-mail) stops a second mail. The
   sweep calls the synchronous `Letflow.Notifications.deliver/7`, so the log row exists before the
-  next candidate and the next tick.
+  next candidate and the next tick. Two nodes sweeping one tenant at the same instant are not
+  guarded (the same bound the asset expiry reminder has).
 
   Never raises (INV-8). The register is read by the tenant `:prefix` only (INV-1) and every value
   is bound (INV-7).
