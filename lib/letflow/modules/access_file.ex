@@ -6,8 +6,9 @@ defmodule Letflow.Modules.AccessFile do
   The file says the NAMES of the module's permissions, the KIND of each and, in the optional
   `routes` list (T-4646), the permission each of the module's routes needs. A route is
   `{"method", "path", "permission"}`: the path is relative to the module's mount
-  `/modules/<id>`, so a file can only name its own routes, and the permission must be one the
-  same file declares. A route no file and no manifest declares is refused at request time.
+  `/modules/<id>`, so a file can only name its own routes. The permission must be one the same
+  file declares, except on a `"scope": "resolver"` row (below), which may name a permission the
+  module's manifest declares. A route no file and no manifest declares is refused at request time.
 
   What a kind means is decided in the core, the same for all modules:
 
@@ -16,6 +17,16 @@ defmodule Letflow.Modules.AccessFile do
       administrator may give it to a role of the company (`Authorization.grantable/0`). The
       grants are stored in the module's own `tenant_modules.settings` under `grants_key`.
     * `"concealed": true` -- optional, on either kind: a refused caller is told "not found".
+
+  Two optional keys say what scope the core's route walk (`Letflow.Api.RouteScope`) expects of
+  the module's routes (T-4680). Each has one allowed value:
+
+    * `"scope": "resolver"` on a route -- the module's router mounts the route with a scope
+      resolver (the resolver itself stays in the module). Such an entry may name a permission the
+      file does not declare: then it is a row about a route the module's manifest already declares,
+      with the same permission (`Catalog.validate_access/3` checks it), and it adds no policy.
+    * `"scope": "tenant_wide"` on the file -- every route under the module's mount must be
+      `:tenant_wide`.
 
   The kinds are a closed list. There is no key for a role: a module never decides who gets
   its permissions. Anything the parser does not know is refused.
@@ -26,9 +37,9 @@ defmodule Letflow.Modules.AccessFile do
   """
 
   @kinds %{"ordinary" => :ordinary, "restricted" => :restricted}
-  @top_keys ["format", "grants_key", "permissions", "routes"]
+  @top_keys ["format", "grants_key", "permissions", "routes", "scope"]
   @entry_keys ["name", "kind", "concealed"]
-  @route_keys ["method", "path", "permission"]
+  @route_keys ["method", "path", "permission", "scope"]
   @methods ["GET", "POST", "PUT", "PATCH", "DELETE"]
   @path_format ~r/\A(\/:?[a-z][a-z0-9_-]*)+\z/
   @name_format ~r/\A[A-Z][A-Za-z0-9]{0,63}\z/
@@ -36,8 +47,18 @@ defmodule Letflow.Modules.AccessFile do
 
   @type kind :: :ordinary | :restricted
   @type permission :: %{name: String.t(), kind: kind(), concealed: boolean()}
-  @type route :: %{method: String.t(), path: String.t(), permission: String.t()}
-  @type t :: %{grants_key: String.t() | nil, permissions: [permission()], routes: [route()]}
+  @type route :: %{
+          required(:method) => String.t(),
+          required(:path) => String.t(),
+          required(:permission) => String.t(),
+          optional(:scope) => :resolver
+        }
+  @type t :: %{
+          grants_key: String.t() | nil,
+          permissions: [permission()],
+          routes: [route()],
+          tenant_wide: boolean()
+        }
 
   @doc "Parses the text of an `access.json`; `{:error, {rule, detail}}` names what is wrong."
   @spec parse(String.t()) :: {:ok, t()} | {:error, {atom(), term()}}
@@ -45,12 +66,23 @@ defmodule Letflow.Modules.AccessFile do
     with {:ok, %{} = doc} <- decode(text),
          :ok <- known_keys(doc, @top_keys),
          :ok <- format(doc),
+         {:ok, tenant_wide} <- tenant_wide(Map.fetch(doc, "scope")),
          {:ok, permissions} <- permissions(Map.get(doc, "permissions")),
          {:ok, grants_key} <- grants_key(Map.get(doc, "grants_key"), permissions),
          {:ok, routes} <- routes(Map.get(doc, "routes", []), permissions) do
-      {:ok, %{grants_key: grants_key, permissions: permissions, routes: routes}}
+      {:ok,
+       %{
+         grants_key: grants_key,
+         permissions: permissions,
+         routes: routes,
+         tenant_wide: tenant_wide
+       }}
     end
   end
+
+  defp tenant_wide(:error), do: {:ok, false}
+  defp tenant_wide({:ok, "tenant_wide"}), do: {:ok, true}
+  defp tenant_wide({:ok, other}), do: {:error, {:access_invalid_scope, other}}
 
   defp routes(entries, permissions) when is_list(entries) do
     names = Enum.map(permissions, & &1.name)
@@ -74,7 +106,9 @@ defmodule Letflow.Modules.AccessFile do
   defp routes(other, _permissions), do: {:error, {:access_invalid_routes, other}}
 
   defp route(%{"method" => method, "path" => path, "permission" => permission} = entry, names) do
-    with :ok <- known_keys(entry, @route_keys) do
+    with :ok <- known_keys(entry, @route_keys),
+         {:ok, scope} <- route_scope(Map.fetch(entry, "scope")),
+         :ok <- route_permission_name(scope, permission) do
       cond do
         method not in @methods ->
           {:error, {:access_invalid_route_method, method}}
@@ -83,16 +117,24 @@ defmodule Letflow.Modules.AccessFile do
             String.starts_with?(path, "/modules/") ->
           {:error, {:access_invalid_route_path, path}}
 
-        permission not in names ->
+        scope == %{} and permission not in names ->
           {:error, {:access_undeclared_route_permission, permission}}
 
         true ->
-          {:ok, %{method: method, path: path, permission: permission}}
+          {:ok, Map.merge(scope, %{method: method, path: path, permission: permission})}
       end
     end
   end
 
   defp route(entry, _names), do: {:error, {:access_invalid_route, entry}}
+
+  defp route_scope(:error), do: {:ok, %{}}
+  defp route_scope({:ok, "resolver"}), do: {:ok, %{scope: :resolver}}
+  defp route_scope({:ok, other}), do: {:error, {:access_invalid_route_scope, other}}
+
+  # Without a scope the permission must be one of the file's, whose names are already checked.
+  defp route_permission_name(scope, _permission) when scope == %{}, do: :ok
+  defp route_permission_name(_scope, permission), do: name(permission)
 
   defp decode(text) do
     case Jason.decode(text) do

@@ -82,15 +82,27 @@ defmodule Letflow.Modules.Catalog do
                       permissions =
                         for p <- access.permissions, do: %{p | name: String.to_atom(p.name)}
 
-                      # A route names a permission of the same file (the parser checked it).
+                      # A route that names a permission of the same file is a route policy. A
+                      # resolver row that names a permission of the manifest is not (T-4680).
                       atoms = Map.new(permissions, &{Atom.to_string(&1.name), &1.name})
 
                       routes =
                         for r <- access.routes,
-                            do: {r.method, r.path, Map.fetch!(atoms, r.permission)}
+                            {:ok, atom} <- [Map.fetch(atoms, r.permission)],
+                            do: {r.method, r.path, atom}
 
-                      {path |> Path.dirname() |> Path.basename(),
-                       %{access | permissions: permissions, routes: routes}}
+                      id = path |> Path.dirname() |> Path.basename()
+
+                      resolver_lines =
+                        for %{scope: :resolver} = r <- access.routes,
+                            do: "#{r.method} /modules/#{id}#{r.path} #{r.permission}"
+
+                      {id,
+                       Map.put(
+                         %{access | permissions: permissions, routes: routes},
+                         :resolver_lines,
+                         resolver_lines
+                       )}
 
                     {:error, reason} ->
                       raise CompileError,
@@ -100,6 +112,10 @@ defmodule Letflow.Modules.Catalog do
                 end)
 
   @declared_access for {_id, access} <- @access_by_id, p <- access.permissions, do: p
+  @resolver_route_lines for {_id, access} <- @access_by_id,
+                            line <- access.resolver_lines,
+                            do: line
+  @tenant_wide_module_ids for {id, %{tenant_wide: true}} <- @access_by_id, do: id
   @restricted_names for %{kind: :restricted, name: name} <- @declared_access, do: name
   @concealed_names for %{concealed: true, name: name} <- @declared_access, do: name
 
@@ -618,6 +634,21 @@ defmodule Letflow.Modules.Catalog do
   end
 
   @doc """
+  The routes the modules' `access.json` files mark `"scope": "resolver"` (T-4680), as
+  `METHOD FULL_PATH KEY` lines: the module part of the expectation of
+  `Letflow.Api.RouteScope.audit_routes/3`.
+  """
+  @spec resolver_route_lines() :: [String.t()]
+  def resolver_route_lines, do: @resolver_route_lines
+
+  @doc """
+  The ids of the modules whose `access.json` says `"scope": "tenant_wide"` (T-4680): the route walk
+  fails any route under `/modules/<id>` that has another scope class.
+  """
+  @spec tenant_wide_module_ids() :: [String.t()]
+  def tenant_wide_module_ids, do: @tenant_wide_module_ids
+
+  @doc """
   True for a permission an `access.json` declares with the kind `restricted`: held by no role at
   the start, the administrators included. A compile-time constant, safe on the request path.
   """
@@ -694,8 +725,27 @@ defmodule Letflow.Modules.Catalog do
 
       with :ok <- check_no_core_collision(owned),
            :ok <- check_not_listed_twice(owned),
-           :ok <- check_no_route_listed_twice(manifest, access.routes),
+           {rows, routes} =
+             Enum.split_with(access.routes, fn route ->
+               Map.has_key?(route, :scope) and
+                 not Enum.any?(access.permissions, &(&1.name == route.permission))
+             end),
+           :ok <- check_resolver_rows(manifest, rows),
+           :ok <- check_no_route_listed_twice(manifest, routes),
            do: check_not_owned_elsewhere(owned, others)
+    end
+  end
+
+  # A resolver row that names no permission of its file is about a route of the manifest: the
+  # same method, path and permission, or it is refused. Compared as text (no atom is created).
+  defp check_resolver_rows(manifest, rows) do
+    listed =
+      for {method, path, permission} <- Map.get(manifest, :route_policies, []),
+          do: {method, path, Atom.to_string(permission)}
+
+    case Enum.find(rows, &({&1.method, &1.path, &1.permission} not in listed)) do
+      nil -> :ok
+      row -> {:error, {:access_resolver_route_not_declared, {row.method, row.path}}}
     end
   end
 

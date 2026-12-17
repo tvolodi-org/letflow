@@ -67,6 +67,7 @@ defmodule Letflow.Modules.AccessFileTest do
 
       assert Map.delete(parsed, :routes) == %{
                grants_key: "role_grants",
+               tenant_wide: false,
                permissions: [
                  %{name: "HrAccess", kind: :restricted, concealed: false},
                  %{name: "HrOrdersSignRead", kind: :restricted, concealed: true}
