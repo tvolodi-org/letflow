@@ -157,12 +157,24 @@ describe('the dismissal tab', () => {
     )
   })
 
+  it('a typed basis does not replace the reason: the order button is held and still says why', () => {
+    wrap(<HrDismissalTab cardId="card-1" />)
+    fireEvent.click(screen.getByLabelText('No application is needed'))
+    type('Last working day', '2026-03-31')
+    fireEvent.change(document.getElementById('hr-dismissal-basis')!, { target: { value: 'Invented basis' } })
+    const create = screen.getByTestId('hr-dismissal-create-order')
+    expect(create).toBeDisabled()
+    expect(create).toHaveAccessibleDescription(screen.getByTestId('hr-dismissal-order-hint').textContent!)
+  })
+
   it('an application that is not needed gives the order with the typed reason', async () => {
     wrap(<HrDismissalTab cardId="card-1" />)
     fireEvent.click(screen.getByLabelText('No application is needed'))
     expect(screen.queryByTestId('hr-dismissal-save')).toBeNull()
     type('Last working day', '2026-03-31')
-    expect(screen.getByTestId('hr-dismissal-create-order')).toBeDisabled()
+    const create = screen.getByTestId('hr-dismissal-create-order')
+    expect(create).toBeDisabled()
+    expect(create).toHaveAccessibleDescription(screen.getByTestId('hr-dismissal-order-hint').textContent!)
     type('Why no application is needed', 'Invented agreement on paper')
     clientMock.post.mockResolvedValueOnce({ record_id: 'order-1' })
     fireEvent.click(screen.getByTestId('hr-dismissal-create-order'))

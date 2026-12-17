@@ -263,7 +263,7 @@ export function HrDismissalTab({
             <Field label={t('hr.order.field.basis')} width="m">
               <input id="hr-dismissal-basis" value={basis} disabled={busy} onChange={(e) => setTypedBasis(e.target.value)} />
             </Field>
-            {(order.last_working_day === '' || basis.trim() === '') && (
+            {(order.last_working_day === '' || basis.trim() === '' || (skip && reason === '')) && (
               <p className="lf-hint" id="hr-dismissal-order-hint" data-testid="hr-dismissal-order-hint">
                 {t(skip && reason === '' ? 'hr.dismissal.order.needReason' : 'hr.dismissal.order.needFields')}
               </p>
@@ -273,6 +273,11 @@ export function HrDismissalTab({
                 variant="primary"
                 loading={busy}
                 disabled={order.last_working_day === '' || basis.trim() === '' || (skip && reason === '')}
+                aria-describedby={
+                  order.last_working_day === '' || basis.trim() === '' || (skip && reason === '')
+                    ? 'hr-dismissal-order-hint'
+                    : undefined
+                }
                 onClick={() => action.mutate('order')}
                 data-testid="hr-dismissal-create-order"
               >
