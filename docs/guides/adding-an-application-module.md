@@ -398,7 +398,7 @@ script-bound (R5); this section is the contract a handler is written against.
 ## 6. Registration: `config/config.exs`, `config/test.exs`, and `catalog_test.exs`
 
 `Letflow.Modules.Catalog` reads its module list once, at compile time, via
-`Application.compile_env(:letflow, :modules, [])` (`lib/letflow/modules/catalog.ex:57`).
+`Application.compile_env(:letflow, :modules, [])` (`lib/letflow/modules/catalog.ex:64`).
 Registering a new module means editing **both** config files, plus the test
 that pins their contents:
 
