@@ -82,8 +82,15 @@ defmodule Letflow.Modules.Catalog do
                       permissions =
                         for p <- access.permissions, do: %{p | name: String.to_atom(p.name)}
 
+                      # A route names a permission of the same file (the parser checked it).
+                      atoms = Map.new(permissions, &{Atom.to_string(&1.name), &1.name})
+
+                      routes =
+                        for r <- access.routes,
+                            do: {r.method, r.path, Map.fetch!(atoms, r.permission)}
+
                       {path |> Path.dirname() |> Path.basename(),
-                       %{access | permissions: permissions}}
+                       %{access | permissions: permissions, routes: routes}}
 
                     {:error, reason} ->
                       raise CompileError,
@@ -596,6 +603,21 @@ defmodule Letflow.Modules.Catalog do
   end
 
   @doc """
+  The route policies of one manifest's module: the manifest's own `:route_policies` followed by
+  the `routes` of `priv/modules/<id>/access.json`, if the module has that file (T-4646, D-286).
+  Paths are relative to the module's mount, `/modules/<id>`.
+  """
+  @spec route_policies_of(Module.manifest()) :: [Module.route_policy()]
+  def route_policies_of(manifest) do
+    own = Map.get(manifest, :route_policies, [])
+
+    case Map.fetch(@access_by_id, Map.get(manifest, :id)) do
+      {:ok, access} -> own ++ access.routes
+      :error -> own
+    end
+  end
+
+  @doc """
   True for a permission an `access.json` declares with the kind `restricted`: held by no role at
   the start, the administrators included. A compile-time constant, safe on the request path.
   """
@@ -658,7 +680,8 @@ defmodule Letflow.Modules.Catalog do
   Validates the text of an `access.json` as the file of `manifest`'s module, against
   `known_manifests` (T-4645). Refused: whatever `AccessFile.parse/1` refuses (a kind outside the
   closed list, a key that names a role), a permission of the core, a permission another module
-  owns, and a permission the manifest itself already lists.
+  owns, a permission the manifest itself already lists, and a route the manifest's own
+  `route_policies` already declares (T-4646).
   """
   @spec validate_access(Module.manifest(), String.t(), [Module.manifest()]) ::
           :ok | {:error, tuple()}
@@ -671,7 +694,19 @@ defmodule Letflow.Modules.Catalog do
 
       with :ok <- check_no_core_collision(owned),
            :ok <- check_not_listed_twice(owned),
+           :ok <- check_no_route_listed_twice(manifest, access.routes),
            do: check_not_owned_elsewhere(owned, others)
+    end
+  end
+
+  defp check_no_route_listed_twice(manifest, routes) do
+    listed =
+      for {method, path, _permission} <- Map.get(manifest, :route_policies, []),
+          do: {method, path}
+
+    case Enum.find(routes, &({&1.method, &1.path} in listed)) do
+      nil -> :ok
+      route -> {:error, {:access_duplicate_route, {route.method, route.path}}}
     end
   end
 

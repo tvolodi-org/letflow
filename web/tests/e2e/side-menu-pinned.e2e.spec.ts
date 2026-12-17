@@ -49,7 +49,7 @@ test('1440x600: the collapse button stays in the same place when the menu is scr
   await shot(page, 'sidenav-rail-light-1440-last-link')
 })
 
-test('390x600: with the drawer open and scrolled to its last link the existing close control stays available', async ({ page }) => {
+test('390x600: with the drawer open and scrolled to its last link the scrim still closes the drawer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 })
   await page.goto('/__harness/nav-drawer-open')
   const app = page.locator('.lf-app')
@@ -62,10 +62,8 @@ test('390x600: with the drawer open and scrolled to its last link the existing c
   const brand = page.locator('#app-sidenav .lf-sidenav__brand')
   const before = await brand.boundingBox()
   await scrollToLastLink(page, last)
-  await shot(page, 'sidenav-drawer-light-390-last-link')
   // Only the list scrolled: the header of the drawer did not move.
   expect(await brand.boundingBox()).toEqual(before)
-  // Under 900 px the collapse button is not shown; the drawer's close control is the scrim beside it.
   const scrim = page.getByTestId('nav-scrim')
   await expect(scrim).toBeVisible()
   await scrim.click({ position: { x: 370, y: 300 } })
@@ -113,5 +111,58 @@ for (const width of [1440, 390]) {
     await field.fill('no such screen')
     await expect(links).toHaveCount(0)
     await expect(page.getByTestId('nav-search-empty')).toBeVisible()
+  })
+}
+
+/** T-4633 (slice 4), the acceptance of the design's §5: the same long menu, scrolled to its last link, in three states.
+ *  Without any other scrolling the control is in the header above the list, the search is under it, and pressing the
+ *  control from that scrolled state collapses the menu (in the drawer: closes it). */
+const STATES = [
+  { name: '1440-full', width: 1440, control: 'sidenav-toggle', search: 'nav-search-input' },
+  { name: '1440-rail', width: 1440, control: 'sidenav-toggle', search: 'nav-search-open' },
+  { name: '390-drawer', width: 390, control: 'sidenav-close', search: 'nav-search-input' },
+]
+for (const c of STATES) {
+  test(`${c.name}: the control in the header is reachable with the long menu scrolled to its last link`, async ({ page }) => {
+    await page.setViewportSize({ width: c.width, height: 600 })
+    await page.goto('/__harness/side-menu-search-long')
+    const app = page.locator('.lf-app')
+    if (c.width < 900) await page.getByTestId('topbar-menu').click()
+    await openEveryGroup(page)
+    const rail = c.name === '1440-rail'
+    if (rail) {
+      await page.getByTestId('sidenav-toggle').click()
+      await expect(app).toHaveAttribute('data-nav', 'collapsed')
+    }
+    const links = page.locator('#app-sidenav nav a.lf-sidenav__item')
+    await expect.poll(() => links.count()).toBeGreaterThan(15)
+    const last = links.last()
+    await scrollToLastLink(page, last)
+    await shot(page, `side-menu-collapse-light-${c.name}-last-link`)
+
+    const control = page.getByTestId(c.control)
+    const search = page.getByTestId(c.search)
+    await expect(control).toBeInViewport({ ratio: 1 })
+    await expect(search).toBeInViewport({ ratio: 1 })
+    expect(await page.locator('#app-sidenav').evaluate((el) => el.scrollTop)).toBe(0)
+    expect(await page.locator('#app-sidenav nav').evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    const at = (await control.boundingBox())!
+    const head = (await page.getByTestId('sidenav-head').boundingBox())!
+    const nav = (await page.locator('#app-sidenav nav').boundingBox())!
+    expect(at.y + at.height).toBeLessThanOrEqual((await search.boundingBox())!.y)
+    expect(head.y + head.height).toBeLessThanOrEqual(nav.y)
+    if (rail) {
+      expect(at.y).toBe(head.y)
+    } else {
+      // the right end of the company-name row
+      const brand = (await page.locator('#app-sidenav .lf-sidenav__brand').boundingBox())!
+      expect(at.x).toBeGreaterThanOrEqual(brand.x + brand.width)
+      expect(Math.abs(at.x + at.width - (head.x + head.width))).toBeLessThanOrEqual(1)
+    }
+
+    await control.click()
+    if (c.width < 900) await expect(app).not.toHaveClass(/is-nav-open/)
+    else await expect(app).toHaveAttribute('data-nav', rail ? 'expanded' : 'collapsed')
+    if (c.name === '1440-full') await expect(page.getByTestId('nav-search-open')).toBeVisible()
   })
 }

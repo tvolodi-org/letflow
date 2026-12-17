@@ -3,8 +3,13 @@ defmodule Letflow.Modules.AccessFile do
   The data file a module declares its permissions in: `priv/modules/<id>/access.json`
   (T-4645, owner D-286, design `docs/bp/platform-module-independence.md` section 3).
 
-  The file says the NAMES of the module's permissions and the KIND of each. What a kind means
-  is decided in the core, the same for all modules:
+  The file says the NAMES of the module's permissions, the KIND of each and, in the optional
+  `routes` list (T-4646), the permission each of the module's routes needs. A route is
+  `{"method", "path", "permission"}`: the path is relative to the module's mount
+  `/modules/<id>`, so a file can only name its own routes, and the permission must be one the
+  same file declares. A route no file and no manifest declares is refused at request time.
+
+  What a kind means is decided in the core, the same for all modules:
 
     * `ordinary` -- as a permission in a manifest: the company administrator has it.
     * `restricted` -- nobody has it at the start, the administrators too; the company
@@ -21,14 +26,18 @@ defmodule Letflow.Modules.AccessFile do
   """
 
   @kinds %{"ordinary" => :ordinary, "restricted" => :restricted}
-  @top_keys ["format", "grants_key", "permissions"]
+  @top_keys ["format", "grants_key", "permissions", "routes"]
   @entry_keys ["name", "kind", "concealed"]
+  @route_keys ["method", "path", "permission"]
+  @methods ["GET", "POST", "PUT", "PATCH", "DELETE"]
+  @path_format ~r/\A(\/:?[a-z][a-z0-9_-]*)+\z/
   @name_format ~r/\A[A-Z][A-Za-z0-9]{0,63}\z/
   @key_format ~r/\A[a-z][a-z0-9_]{0,63}\z/
 
   @type kind :: :ordinary | :restricted
   @type permission :: %{name: String.t(), kind: kind(), concealed: boolean()}
-  @type t :: %{grants_key: String.t() | nil, permissions: [permission()]}
+  @type route :: %{method: String.t(), path: String.t(), permission: String.t()}
+  @type t :: %{grants_key: String.t() | nil, permissions: [permission()], routes: [route()]}
 
   @doc "Parses the text of an `access.json`; `{:error, {rule, detail}}` names what is wrong."
   @spec parse(String.t()) :: {:ok, t()} | {:error, {atom(), term()}}
@@ -37,10 +46,53 @@ defmodule Letflow.Modules.AccessFile do
          :ok <- known_keys(doc, @top_keys),
          :ok <- format(doc),
          {:ok, permissions} <- permissions(Map.get(doc, "permissions")),
-         {:ok, grants_key} <- grants_key(Map.get(doc, "grants_key"), permissions) do
-      {:ok, %{grants_key: grants_key, permissions: permissions}}
+         {:ok, grants_key} <- grants_key(Map.get(doc, "grants_key"), permissions),
+         {:ok, routes} <- routes(Map.get(doc, "routes", []), permissions) do
+      {:ok, %{grants_key: grants_key, permissions: permissions, routes: routes}}
     end
   end
+
+  defp routes(entries, permissions) when is_list(entries) do
+    names = Enum.map(permissions, & &1.name)
+
+    entries
+    |> Enum.reduce_while({:ok, []}, fn entry, {:ok, acc} ->
+      with {:ok, route} <- route(entry, names),
+           false <- Enum.any?(acc, &(&1.method == route.method and &1.path == route.path)) do
+        {:cont, {:ok, [route | acc]}}
+      else
+        true -> {:halt, {:error, {:access_duplicate_route, {entry["method"], entry["path"]}}}}
+        error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      error -> error
+    end
+  end
+
+  defp routes(other, _permissions), do: {:error, {:access_invalid_routes, other}}
+
+  defp route(%{"method" => method, "path" => path, "permission" => permission} = entry, names) do
+    with :ok <- known_keys(entry, @route_keys) do
+      cond do
+        method not in @methods ->
+          {:error, {:access_invalid_route_method, method}}
+
+        not (is_binary(path) and byte_size(path) <= 256 and Regex.match?(@path_format, path)) or
+            String.starts_with?(path, "/modules/") ->
+          {:error, {:access_invalid_route_path, path}}
+
+        permission not in names ->
+          {:error, {:access_undeclared_route_permission, permission}}
+
+        true ->
+          {:ok, %{method: method, path: path, permission: permission}}
+      end
+    end
+  end
+
+  defp route(entry, _names), do: {:error, {:access_invalid_route, entry}}
 
   defp decode(text) do
     case Jason.decode(text) do
