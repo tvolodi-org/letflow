@@ -301,16 +301,16 @@ defmodule Letflow.Modules.Module do
     declared =
       with true <- File.regular?(access_path),
            {:ok, access} <- Letflow.Modules.AccessFile.parse(File.read!(access_path)) do
-        for p <- access.permissions, do: String.to_atom(p.name)
+        for p <- access.permissions, do: p.name
       else
         _no_file_or_invalid -> []
       end
 
-    permissions = Keyword.get(kw, :permissions, []) ++ declared
+    permissions = Enum.map(Keyword.get(kw, :permissions, []), &Atom.to_string/1) ++ declared
     role_grants = Keyword.get(kw, :role_grants, %{})
 
     for {_role, perms} <- role_grants, perm <- perms do
-      unless perm in permissions do
+      unless Atom.to_string(perm) in permissions do
         raise CompileError,
           file: caller.file,
           line: caller.line,
