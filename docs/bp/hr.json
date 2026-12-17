@@ -84,7 +84,7 @@
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2280",
+          "lib/letflow/api/authorization.ex:2196",
           "lib/letflow/api/tenant_grants.ex:158",
           "web/src/pages/admin/RolePermissionsCard.tsx:21",
           "lib/letflow/routers/tenant_role_grants.ex::PUT /api/v1/tenant/role-grants",
@@ -788,7 +788,7 @@
         "code_refs": [
           "lib/letflow/modules/hr/contract_rules.ex::Letflow.Modules.Hr.ContractRules.check",
           "web/src/modules/hr/HrHiringPage.tsx:359",
-          "lib/letflow/modules/hr/hr.ex:195",
+          "lib/letflow/modules/hr/hr.ex:194",
           "priv/modules/hr/entity_definitions/hr_contract.json:1",
           "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
         ],

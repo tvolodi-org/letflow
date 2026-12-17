@@ -598,9 +598,11 @@ defmodule Letflow.Modules.Catalog do
   """
   @spec route_policies_of(Module.manifest()) :: [Module.route_policy()]
   def route_policies_of(manifest) do
+    own = Map.get(manifest, :route_policies, [])
+
     case Map.fetch(@access_by_id, Map.get(manifest, :id)) do
-      {:ok, access} -> manifest.route_policies ++ access.routes
-      :error -> manifest.route_policies
+      {:ok, access} -> own ++ access.routes
+      :error -> own
     end
   end
 

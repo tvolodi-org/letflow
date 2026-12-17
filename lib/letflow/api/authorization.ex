@@ -1737,10 +1737,10 @@ defmodule Letflow.Api.Authorization do
 
   # REQ-401 §4 — the Catalog-module route fallback. Every module route is
   # mounted at `/modules/<id>/<rest>` (relative to `/api/v1`, same convention
-  # every clause above uses). Resolves to the permission atom the module's
-  # declares for `(method, "/" <> rest)`, in its manifest's `route_policies`
-  # or in the `routes` of its `access.json` (T-4646, D-286), or `:Unknown` if
-  # the module id is unregistered or no declared route matches — see `module_route_permission/3` below. Inserted immediately
+  # every clause above uses). Resolves to the permission atom the module declares
+  # for `(method, "/" <> rest)` in its manifest's `route_policies` or in the
+  # `routes` of its `access.json` (T-4646, D-286), or `:Unknown` if the id is
+  # unregistered or no route matches (`module_route_permission/3`). Inserted immediately
   # before the final catch-all; every clause above keeps its exact position
   # and body, so no existing (method, path) pair's result changes.
   def endpoint_policy_key(method, "/modules/" <> rest) do
