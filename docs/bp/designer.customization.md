@@ -22,7 +22,7 @@ script needs `ScriptsPublish`; retention needs `:DocumentsRetentionManage` (rout
 | process | customization point (name) | where it lives | who may change | what it cannot change |
 |---|---|---|---|---|
 | 01 draft and check a definition | the definition itself: nodes, edges, variables, attributes per node | `lib/letflow/routers/definitions.ex:261` (create), `:257` (import) | process designer, administrator | graph rules are core: at most 500 nodes (`lib/letflow/definitions/graph.ex:352`), 2000 edges (`:353`), variable key at most 255 bytes (`lib/letflow/definitions.ex:1734`); node kinds are a closed list |
-| 01 | extension points: NOT a tenant point. A definition may be checked against named extension points (`site` = definition name and `node_id`), but they come from the module manifest `:extension_points` (`lib/letflow/definitions.ex:3833`, `lib/letflow/modules/catalog.ex:660`), checked by `graph.ex:604` (`extension_site_unknown_node`, `:617`) | module author | not a tenant | a tenant cannot declare one |
+| 01 | extension points: NOT a tenant point. A definition may be checked against named extension points (`site` = definition name and `node_id`), but they come from the module manifest `:extension_points` (`lib/letflow/definitions.ex:3833`, `lib/letflow/modules/catalog.ex:918`), checked by `check_extension_sites` in `lib/letflow/definitions/graph.ex` (`extension_site_unknown_node`) | module author | not a tenant | a tenant cannot declare one |
 | 01 | timers on a human task: reminder and escalation (a co-required duration and role pair) | checks `graph.ex:1559` (`check_human_task_escalation`), `:1461` (`check_timer_duration`), reminder pair `:1624` (`check_human_task_reminder`), `:1640` (`reminder_pair_violations`); attributes `reminder_timer_duration`, `reminder_role`, `reminder_repeat_interval`, `reminder_repeat_count` (`:511-513`) | designer, in the definition | there is no tenant-wide default: each node carries its own pair |
 | 02 activate, retire | the choice of the active version, with a rationale | `definitions.ex:271` (router) | designer, administrator | one active version per process; activation rules core |
 | 03 export, import, roll back | export file, import as a new draft | `definitions.ex:257`, `:327` | administrator | file format core |
@@ -30,7 +30,7 @@ script needs `ScriptsPublish`; retention needs `:DocumentsRetentionManage` (rout
 | 05 solution pack | tenant overrides of a pack (create, new version, retire, activate) and export or install of a pack | `lib/letflow/routers/solution_packs.ex:228`, `:232`, `:236`, `:241` (permission `SolutionOverridesManage`); export `:196`, install `:200` | holder of `SolutionOverridesManage` (overrides); `DefinitionsRead` (export), `DefinitionsCreate` (install) | the pack's own content is not edited in place: a tenant changes behaviour only through an override object, not the pack module's code |
 | 06-09 record types, records, import, saved views | the tenant's own record types, fields, active definition; saved views; field restrictions on import | `lib/letflow/routers/entities.ex:323`, `:360`, `:387`; `entity_views.ex:41` | designer, administrator | module-managed types are refused `entity_type_managed` (`entities.ex:567-568`, `:813-814`); field type list is core |
 | 10-12 hooks, triggers, rule scripts | published scripts bound to a record type (derive values) or to a record event (run after) | `lib/letflow/routers/entity_type_hooks.ex:38`; `record_trigger_bindings.ex:42`; `script_rules.ex:62`, `:90` | designer writes, administrator publishes | the sandbox and its limits are core (INV-3, `lib/letflow/scripts/runtime.ex:1`) |
-| 13 script policy | kill switch; separation of duties `strict` or `solo_audited`; the list of record types scripts may read (at most 200) | `lib/letflow/routers/script_policy.ex:50` (kill switch), `:63` (SoD), `:90` (readable masters); type and flag in `lib/letflow/scripts/policy.ex:83`, `:119` | administrator | `solo_audited` needs a platform flag as well (`policy.ex:18`, error `:solo_audited_forbidden` `:79`): a tenant cannot grant itself the weaker mode |
+| 13 script policy | kill switch; separation of duties `strict` or `solo_audited`; the list of record types scripts may read (at most 200) | `lib/letflow/routers/script_policy.ex:50` (kill switch), `:63` (SoD), `:90` (readable masters); type and flag in `lib/letflow/scripts/policy.ex:83`, `:119` | administrator | `solo_audited` needs a platform flag as well (`lib/letflow/scripts/policy.ex:79`, error `:solo_audited_forbidden`): a tenant cannot grant itself the weaker mode |
 | 14-16 start, attachments, task inbox | the process addressed to whom (role, group, person) is set in the definition | `lib/letflow/routers/instances.ex:449` (start), `tasks.ex:164`, `:168` | designer (in the definition) | claim and completion rules are core |
 | 15 attachments | none | `lib/letflow/repository/attachments.ex:130` (`@max_upload_bytes` 26 214 400 = 25 MiB), `:142` (`@allowed_content_types`) | nobody (code) | size and type list |
 | 17-18 failed jobs, webhooks | the subscription: URL, events | `lib/letflow/routers/webhooks.ex:131`; failed jobs: list, show, retry, discard at `lib/letflow/routers/dlq.ex:105`, `:109`, `:113`, `:117` (`DlqReadRetryDiscard`) | operator | 4 attempts, wait 1 s, 2 s, 4 s: `lib/letflow/webhooks.ex:122` (`@max_attempts 4`), `:580` (`backoff_delay_ms`); private addresses refused (`webhooks/url_validator.ex:49`, INV-9) |
@@ -84,7 +84,7 @@ alone. FLAG FOR THE OWNER.
 rule: keep in core. No option asked; listed so that nobody searches for a setting that is not there.
 
 **G7. Script sandbox limits and the `solo_audited` flag.** Limits are core (`runtime.ex:1`); `solo_audited` is a
-platform flag (`policy.ex:18`). By D-251 these stay out of the tenant: they protect other tenants (INV-3, S6). FLAG
+platform flag (`lib/letflow/scripts/policy.ex:18`). By D-251 these stay out of the tenant: they protect other tenants (INV-3, S6). FLAG
 FOR THE OWNER only if a pilot tenant asks for a higher limit: that would be a platform-level exception, not a
 tenant setting.
 
@@ -101,7 +101,7 @@ since a tenant integration is the preferred way. FLAG FOR THE OWNER: it opens ou
 ## 3. What cannot live in a tenant (stated with reasons, for the owner)
 
 1. Sandbox and outbound-address rules (G7, INV-3, INV-9): a tenant relaxing them harms other tenants.
-2. Self-approval refusal and the weaker SoD mode (G3, `policy.ex:18`): the control exists to stop one person
+2. Self-approval refusal and the weaker SoD mode (G3, `lib/letflow/scripts/policy.ex:18`): the control exists to stop one person
    acting alone (S5).
 3. Widening of the attachment types (G2): same reason as 1.
 4. A business calendar engine (G5): needs core code.
