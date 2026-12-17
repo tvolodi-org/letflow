@@ -2514,8 +2514,8 @@ DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change per
 
 **Steps.**
 
-1. **any signed-in user**: screen `no screen of its own: the check runs on every request to a module's route`, call `every route under /api/v1/modules/<module>/`, function `today: a module's route gets its permission from the manifest route_policies`, `today: an HR route gets its permission from a clause of the core function endpoint_policy_key`, `planned: a module's route, HR's included, gets it from the module's data file`
-   Result: the request is let through or refused by the permission of its route; planned: the same answer, with the HR lines declared in the HR module's data file
+1. **any signed-in user**: screen `no screen of its own: the check runs on every request to a module's route`, call `every route under /api/v1/modules/<module>/`, function `today: a module's route gets its permission from the manifest route_policies`, `today: an HR route gets its permission from the routes of the module's data file priv/modules/hr/access.json (slice 2, T-4646)`, `planned: the other modules' routes get it from their own data files`
+   Result: the request is let through or refused by the permission of its route; the HR lines are declared in the HR module's data file
 2. **tenant administrator**: screen `the role permissions card on the groups page (exists)`, call `PUT /api/v1/tenant/role-grants`, function `today: which permission may be given to which role is a constant of the core`, `planned: the module's data file gives each permission a kind (ordinary or restricted) and the core's rule for that kind decides who may hold it`
    Result: a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change
 

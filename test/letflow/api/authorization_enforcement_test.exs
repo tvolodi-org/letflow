@@ -315,10 +315,13 @@ defmodule Letflow.Api.AuthorizationEnforcementTest do
           function_exported?(entry_module, :router, 0) do
         manifest = entry_module.manifest()
 
-        assert manifest.route_policies != [],
+        # T-4646: the manifest's own entries and the routes of the module's access.json.
+        route_policies = Letflow.Modules.Catalog.route_policies_of(manifest)
+
+        assert route_policies != [],
                "expected #{inspect(manifest.id)}'s manifest to declare at least one route_policies entry"
 
-        for {method, path_pattern, _permission} <- manifest.route_policies do
+        for {method, path_pattern, _permission} <- route_policies do
           full_path = "/modules/#{manifest.id}#{path_pattern}"
           real_key = Authorization.endpoint_policy_key(method, full_path)
 

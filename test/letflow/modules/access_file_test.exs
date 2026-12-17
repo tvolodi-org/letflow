@@ -60,15 +60,15 @@ defmodule Letflow.Modules.AccessFileTest do
     end
 
     test "the committed file parses to exactly this" do
-      assert AccessFile.parse(File.read!("priv/modules/hr/access.json")) ==
-               {:ok,
-                %{
-                  grants_key: "role_grants",
-                  permissions: [
-                    %{name: "HrAccess", kind: :restricted, concealed: false},
-                    %{name: "HrOrdersSignRead", kind: :restricted, concealed: true}
-                  ]
-                }}
+      # The routes of the file are pinned row by row in `Letflow.Modules.Hr.AccessTest`.
+      assert {:ok,
+              %{
+                grants_key: "role_grants",
+                permissions: [
+                  %{name: "HrAccess", kind: :restricted, concealed: false},
+                  %{name: "HrOrdersSignRead", kind: :restricted, concealed: true}
+                ]
+              }} = AccessFile.parse(File.read!("priv/modules/hr/access.json"))
     end
 
     test "every production manifest still validates, the file's names included" do

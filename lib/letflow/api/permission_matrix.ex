@@ -257,7 +257,7 @@ defmodule Letflow.Api.PermissionMatrix do
     route_refs =
       manifests
       |> Enum.flat_map(fn manifest ->
-        for {_method, _path, permission} <- manifest.route_policies,
+        for {_method, _path, permission} <- Catalog.route_policies_of(manifest),
             do: {Atom.to_string(permission), manifest.id}
       end)
       |> Kernel.++(ledger_refs(manifests))
