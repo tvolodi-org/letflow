@@ -77,6 +77,9 @@
 #      `mix letflow.check.static`: that alias is pinned to MIX_ENV=test (mix.exs `cli/0`),
 #      where config/test.exs registers the test fixture modules, and the task refuses
 #      MIX_ENV=test by design. Locally: `MIX_ENV=dev mix letflow.permission_matrix --check`.
+#    - T-4665: a third green shape, merge_group only: job `merge-group-reuse` answered
+#      reuse=true (same git tree as the PR head, whose own run of this workflow was fully
+#      green), with STATIC=SHARDS=skipped. Without that answer the rules above are unchanged.
 #    - THE ONE KNOB: `matrix.shard` in `backend_shard`. M comes from
 #      `strategy.job-total`; edit only that list to change the shard count.
 #    - Concurrency: with M=8 (current; was 6, 4, 3) a PR run keeps 11 long jobs busy (frontend, mobile, static,
@@ -279,6 +282,35 @@ jobs:
           docker image inspect -f '{{.Id}}' letflow-ci/postgres:pinned > "$dir/image-id"
           docker save -o "$dir/image.tar" letflow-ci/postgres:pinned
           echo "saved image id $(cat "$dir/image-id")"
+
+  # T-4665: at a merge_group event, decides whether the same bytes already passed CI in the
+  # pull request's own run (rules: scripts/ci_merge_group_reuse.py). Skipped on every other
+  # event, so its outputs are empty there. Any error, a failed job or an empty output means
+  # no reuse: the legs below skip only on the literal 'true'. NOT a required status check.
+  merge-group-reuse:
+    name: Merge-group reuse decision
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: ${{ github.event_name == 'merge_group' }}
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      reuse: ${{ steps.decide.outputs.reuse }}
+      frontend: ${{ steps.decide.outputs.frontend }}
+      mobile: ${{ steps.decide.outputs.mobile }}
+      uat: ${{ steps.decide.outputs.uat }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Decide whether the pull request's green run can be reused
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: python3 -I -B scripts/ci_merge_group_reuse.py --workflow ci.yml
 
   # Not a required status check. Computes whether backend-relevant /
   # frontend-relevant paths changed so the backend legs (skipped at job level) and
@@ -636,8 +668,8 @@ jobs:
     name: Backend static checks + isolated tails
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 30) }}
-    needs: [changes, warm-postgres-image]
-    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' }}
+    needs: [changes, warm-postgres-image, merge-group-reuse]
+    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.reuse != 'true' }}
 
     # ISS-0779: `--health-cmd "pg_isready -U letflow"` (no `-d`) was NOT a check that
     # the target database exists -- it was not even a check that the specific
@@ -1065,8 +1097,8 @@ jobs:
     name: Backend shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 45) }}
-    needs: [changes, warm-postgres-image]
-    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' }}
+    needs: [changes, warm-postgres-image, merge-group-reuse]
+    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.reuse != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -1497,8 +1529,8 @@ jobs:
     name: UAT tooling tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' }}
+    needs: [changes, merge-group-reuse]
+    if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' && needs.merge-group-reuse.outputs.uat != 'true' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -1509,7 +1541,7 @@ jobs:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 15) }}
-    needs: [changes, backend_static, backend_shard, uat_tooling]
+    needs: [changes, backend_static, backend_shard, uat_tooling, merge-group-reuse]
     if: ${{ always() }}
     steps:
       - name: Aggregate backend legs (fail closed)
@@ -1520,6 +1552,8 @@ jobs:
           SHARDS: ${{ needs.backend_shard.result }}
           UAT_FILTER: ${{ needs.changes.outputs.uat_tooling }}
           UAT: ${{ needs.uat_tooling.result }}
+          REUSE: ${{ github.event_name == 'merge_group' && needs.merge-group-reuse.result == 'success' && needs.merge-group-reuse.outputs.reuse == 'true' }}
+          REUSE_UAT: ${{ needs.merge-group-reuse.outputs.uat }}
           MODE: ${{ needs.changes.outputs.mode }}
           REASON: ${{ needs.changes.outputs.reason }}
         run: |
@@ -1534,7 +1568,11 @@ jobs:
             fi
           }
           require 'changes (Detect changed paths)' "$CHANGES" success
-          if [ "$FILTER" = "false" ]; then
+          if [ "${REUSE:-false}" = "true" ]; then
+            echo "merge_group reuse: the same tree passed in the pull request's run: legs must all be skipped"
+            require 'backend_static' "$STATIC" skipped
+            require 'backend_shard' "$SHARDS" skipped
+          elif [ "$FILTER" = "false" ]; then
             echo "path filter says no backend-relevant change: legs must all be skipped"
             require 'backend_static' "$STATIC" skipped
             require 'backend_shard' "$SHARDS" skipped
@@ -1544,7 +1582,7 @@ jobs:
             require 'backend_shard' "$SHARDS" success
           fi
           # T-3710: success when the filter said true, skipped when false; empty/other is red.
-          if [ "$UAT_FILTER" = "false" ]; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
+          if [ "$UAT_FILTER" = "false" ] || { [ "${REUSE:-false}" = "true" ] && [ "${REUSE_UAT:-}" = "true" ]; }; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
           exit "$fail"
 
   # T-1297: the red-main marker of the selective-CI scheme, written only by runs on main
@@ -1636,14 +1674,14 @@ jobs:
     name: Frontend gate (npm run check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 30) }}
-    needs: changes
+    needs: [changes, merge-group-reuse]
     # NOT `always()` (unlike the aggregator `backend`, which needs it; see its note).
     # GH #2412: skipped at JOB level when the path filter says `false` (docs-only PR), so no
     # runner is started. GitHub reports a job skipped by its own `if:` as a passing check
     # under the same name, so the required context is satisfied. `!cancelled()` keeps the
     # fail-open rule: a failed `changes` job leaves the output empty (!= 'false'), so the
     # job runs; a cancelled run still stops. A failed or cancelled gate stays red.
-    if: ${{ !cancelled() && needs.changes.outputs.frontend != 'false' && needs.changes.outputs.main_red != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.frontend != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.frontend != 'true' }}
     defaults:
       run:
         working-directory: web
@@ -1702,13 +1740,13 @@ jobs:
     name: Mobile gate (flutter analyze + test + build)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 45) }}
-    needs: changes
+    needs: [changes, merge-group-reuse]
     # NOT `always()` -- same reasoning as `frontend` (see this design's §3 and
     # the ISS-0591/ISS-0592 design doc's job-block note): `!cancelled()` keeps this job
     # running when `changes` merely *fails* (fail open), while still letting a genuinely
     # cancelled/superseded run (this workflow's own `cancel-in-progress`) actually stop.
     # GH #2412: also skipped at job level when the mobile filter is `false` (see `frontend`).
-    if: ${{ !cancelled() && needs.changes.outputs.mobile != 'false' && needs.changes.outputs.main_red != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.mobile != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.mobile != 'true' }}
     defaults:
       run:
         working-directory: apps/mobile
