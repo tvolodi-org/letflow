@@ -321,7 +321,8 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
                "mobile" => "Mobile gate (flutter analyze + test + build)",
                "full_run_marker" => "Selective CI markers (main)",
                "uat_tooling" => "UAT tooling tests",
-               "warm-postgres-image" => "Warm postgres image cache"
+               "warm-postgres-image" => "Warm postgres image cache",
+               "merge-group-reuse" => "Merge-group reuse decision"
              }
     end
   end
@@ -347,7 +348,7 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
       for job <- ["backend_static", "backend_shard"] do
         spec = jobs[job]
         refute Map.has_key?(spec, "services"), job
-        assert spec["needs"] == ["changes", "warm-postgres-image"], job
+        assert spec["needs"] == ["changes", "warm-postgres-image", "merge-group-reuse"], job
 
         names = Enum.map(spec["steps"], & &1["name"])
 
