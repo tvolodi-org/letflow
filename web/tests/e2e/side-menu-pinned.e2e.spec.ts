@@ -71,3 +71,47 @@ test('390x600: with the drawer open and scrolled to its last link the existing c
   await scrim.click({ position: { x: 370, y: 300 } })
   await expect(app).not.toHaveClass(/is-nav-open/)
 })
+
+/** T-4632 (slice 3): the same check with the search field in the pinned header and every group of the menu open. A shot of
+ *  the top of the list alone is not the check: each shot below is taken with the list scrolled to its last link. */
+async function openEveryGroup(page: Page) {
+  const nav = page.locator('#app-sidenav nav')
+  const closed = nav.locator('button.lf-sidenav__branch[aria-expanded="false"]')
+  await expect(nav.locator('button.lf-sidenav__branch').first()).toBeVisible()
+  while ((await closed.count()) > 0) await closed.first().click()
+  await nav.evaluate((el) => (el.scrollTop = 0))
+}
+
+for (const width of [1440, 390]) {
+  test(`${width}x600: the search field stays in the same place when the long menu is scrolled to its last link`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 })
+    await page.goto('/__harness/side-menu-search-long')
+    if (width < 900) await page.getByTestId('topbar-menu').click()
+    await openEveryGroup(page)
+    const links = page.locator('#app-sidenav nav a.lf-sidenav__item')
+    await expect.poll(() => links.count()).toBeGreaterThan(15)
+    const last = links.last()
+    await expect(last).not.toBeInViewport()
+
+    const field = page.getByTestId('nav-search-input')
+    await expect(field).toBeInViewport({ ratio: 1 })
+    const before = await field.boundingBox()
+    await scrollToLastLink(page, last)
+    await shot(page, `side-menu-search-light-${width}-last-link`)
+    await expect(last).toBeInViewport({ ratio: 0.9 })
+    await expect(field).toBeInViewport({ ratio: 1 })
+    expect(await field.boundingBox()).toEqual(before)
+    if (width >= 900) await expect(page.getByTestId('sidenav-toggle')).toBeInViewport({ ratio: 1 })
+    // The list is the only thing that scrolled.
+    expect(await page.locator('#app-sidenav').evaluate((el) => el.scrollTop)).toBe(0)
+    expect(await page.locator('#app-sidenav nav').evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+
+    // And the field works from there: it narrows the list to the match, under its open parents.
+    await field.fill('low sto')
+    await expect(links).toHaveCount(1)
+    await expect(links.first()).toHaveAttribute('href', '/admin/stock/low-stock')
+    await field.fill('no such screen')
+    await expect(links).toHaveCount(0)
+    await expect(page.getByTestId('nav-search-empty')).toBeVisible()
+  })
+}

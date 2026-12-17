@@ -15,8 +15,8 @@ defmodule Letflow.Modules.Hr.Dismissal do
   hiring). The R4 check counts live, not cancelled dismissal ORDERS; the caller holds the card
   lock so two drafts cannot both pass.
 
-  Approving a `dismissal` order is refused (`kind_not_postable`, no number used) until H4-2 adds
-  the effects at approval, so no employee is dismissed on paper only.
+  The effects of the approval and their reversal by the cancelling order are
+  `Letflow.Modules.Hr.DismissalEffects`.
   """
 
   import Ecto.Query, only: [from: 2]
