@@ -26,6 +26,7 @@ import { formatDate } from '@/i18n/format'
 import { MAX_ROWS } from '@/lib/entities/fetchAllRecords'
 import { SearchSelect } from '../documents/SearchSelect'
 import { StockIntlProvider } from '../StockIntlProvider'
+import { StockHelpLink } from '../help/StockHelpLink'
 import { RegisterError } from '../register/RegisterShell'
 import { anyPickerTruncated, usePickerOptions } from '../register/stockPickers'
 import { stockQueryKeys } from '../register/stockQueryKeys'
@@ -241,7 +242,17 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
   return (
     <>
       {anyPickerTruncated(items) && <TruncatedNotice messageId="stock.pickers.truncated" count={MAX_ROWS} />}
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} lede={t('lede')} actions={canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined} />
+      <PageHeader
+        eyebrow={t('eyebrow')}
+        title={t('title')}
+        lede={t('lede')}
+        actions={
+          <>
+            <StockHelpLink topic="conclusions" />
+            {canPost ? <Button variant="primary" onClick={() => open('new')}>{t('new')}</Button> : undefined}
+          </>
+        }
+      />
       <div className="lf-toolbar" data-testid="conclusions-filters">
         <Field label={t('search')} hint={t('searchHint')} width="m">
           <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />

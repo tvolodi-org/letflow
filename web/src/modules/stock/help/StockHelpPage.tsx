@@ -15,6 +15,7 @@ const SCREEN_PATH: Record<StockHelpTopic, string> = {
   documents: '/admin/stock/documents',
   balances: '/admin/stock/balances',
   movements: '/admin/stock/movements',
+  conclusions: '/admin/stock/conclusions',
 }
 
 function Topic({ topic, withBack }: { topic: StockHelpTopic; withBack: boolean }) {
