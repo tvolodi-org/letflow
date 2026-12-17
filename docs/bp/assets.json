@@ -294,7 +294,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json:54",
-          "lib/letflow/modules/assets/assets.ex:422",
+          "lib/letflow/modules/assets/assets.ex:360",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -414,7 +414,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_change/post",
-          "lib/letflow/modules/assets/assets.ex:422",
+          "lib/letflow/modules/assets/assets.ex:360",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -535,7 +535,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_handover/post",
-          "lib/letflow/modules/assets/assets.ex:422",
+          "lib/letflow/modules/assets/assets.ex:360",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -654,7 +654,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_writeoff/post",
-          "lib/letflow/modules/assets/assets.ex:422",
+          "lib/letflow/modules/assets/assets.ex:360",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -770,7 +770,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_kind_change/post",
-          "lib/letflow/modules/assets/assets.ex:453",
+          "lib/letflow/modules/assets/assets.ex:391",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "one transaction: new cards with entry kind_change_in and the stock leg (see BP-STOCK-18)"
@@ -895,7 +895,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_opening/approve",
-          "lib/letflow/modules/assets/assets.ex:422",
+          "lib/letflow/modules/assets/assets.ex:360",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "a second person completes approve; each card enters the register once, at its posting time"
@@ -956,7 +956,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_reversal/reverse",
-          "lib/letflow/modules/assets/assets.ex:437"
+          "lib/letflow/modules/assets/assets.ex:375"
         ],
         "result": "the document reads reversed; the placement is removed from the register"
       }
@@ -1463,7 +1463,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json:54",
-          "lib/letflow/modules/assets/assets.ex:422",
+          "lib/letflow/modules/assets/assets.ex:360",
           "lib/letflow/engine/write_targets.ex:14",
           "test/letflow/engine/write_targets_test.exs:1"
         ],
@@ -1623,7 +1623,7 @@
           "PUT /api/v1/tenant/modules/assets/settings"
         ],
         "code_refs": [
-          "lib/letflow/modules/assets/assets.ex:327",
+          "lib/letflow/modules/assets/assets.ex:325",
           "lib/letflow/routers/tenant_modules.ex::PUT /api/v1/tenant/modules/:module_id/settings",
           "lib/letflow/routers/tenant_modules.ex:418",
           "lib/letflow/modules/installs.ex:845",

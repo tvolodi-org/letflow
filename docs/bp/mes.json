@@ -251,7 +251,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/modules/stock/stock.ex:722",
+          "lib/letflow/modules/stock/stock.ex:639",
           "lib/letflow/modules/stock/handlers.ex:171"
         ],
         "result": "one ledger entry with cause batch_consume (negative leg at from) or batch_produce (positive leg at to) carrying the batch reference, and one stock_posting_mark; a bad reference, a wrong side or an insufficient balance is refused and nothing is written"
@@ -479,7 +479,7 @@
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex:67",
           "lib/letflow/routers/tenant_modules.ex:398",
-          "lib/letflow/modules/stock/stock.ex:492"
+          "lib/letflow/modules/stock/stock.ex:480"
         ],
         "result": "with the key absent or false the lot rule is skipped for every posting; with true it is applied. Today the schema refuses any key but count_freeze_limit_minutes (additionalProperties false at stock.ex:496), so the switch is the first thing the build adds. A role without ModulesManage gets 403; a non-boolean value is refused by the schema (422)."
       },
@@ -493,10 +493,10 @@
         ],
         "route": "POST /api/v1/modules/stock/documents (start the issue, hand-over or transfer document; posting is not done yet)",
         "code_refs": [
-          "lib/letflow/modules/stock/stock.ex:790",
-          "lib/letflow/modules/stock/stock.ex:792",
-          "lib/letflow/modules/stock/stock.ex:793",
-          "lib/letflow/modules/stock/stock.ex:797"
+          "lib/letflow/modules/stock/stock.ex:707",
+          "lib/letflow/modules/stock/stock.ex:709",
+          "lib/letflow/modules/stock/stock.ex:710",
+          "lib/letflow/modules/stock/stock.ex:714"
         ],
         "result": "the document is saved and the posting task is addressed to the administrator role; nothing is checked against the lot yet (the guard runs at completion, inside the posting transaction)"
       },
@@ -517,7 +517,7 @@
           "lib/letflow/routers/tasks.ex:164",
           "lib/letflow/ledger/handler_post.ex:291",
           "lib/letflow/modules/stock/freeze_guard.ex:61",
-          "lib/letflow/modules/stock/stock.ex:811",
+          "lib/letflow/modules/stock/stock.ex:728",
           "lib/letflow/ledger/codes.ex:24",
           "lib/letflow/engine.ex:11212",
           "lib/letflow/engine.ex:11335",

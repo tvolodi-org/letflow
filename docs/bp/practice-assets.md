@@ -47,7 +47,7 @@ is stated above and no clause number is invented.
 ## CORE and TENANT CUSTOMIZATION per process
 
 The module settings of a tenant are the only customization point found in the module
-today. Their closed list is the schema at `lib/letflow/modules/assets/assets.ex:320-335`:
+today. Their closed list is the schema at `lib/letflow/modules/assets/assets.ex:320-325`:
 `currency` (323), `expiry_reminder_lead_days` (324), `count_enabled` (325),
 `count_signer_role` (326), `count_freeze_limit_minutes` (327), `storekeeper_grants` (328).
 `additionalProperties` is false, so nothing else can be set there.

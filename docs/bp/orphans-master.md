@@ -25,7 +25,7 @@ stock/document_print_source.ex:91, assets/cards.ex:301); they run inside the pro
 (BP-STOCK / BP-ASSETS tasks), not as master-data tasks.
 
 **(a) Used, and in the map (leaves the list).**
-- `Codes.lookup/2` (`lib/letflow/modules/codes/codes.ex:185`): called by the codes router at `router.ex:167` (label print),
+- `Codes.lookup/2` (`lib/letflow/modules/codes/codes.ex:177`): called by the codes router at `router.ex:167` (label print),
   so it is a function of BP-MASTER-10 "Print code labels".
 - `Codes.assignment_history/2` (`codes.ex:267`): called by `writes.ex:511` (release/assign check of open assignments) and
   `import_assignment.ex:146` (import), so it is a system function of BP-MASTER-09 and BP-MASTER-07.
@@ -33,7 +33,7 @@ stock/document_print_source.ex:91, assets/cards.ex:301); they run inside the pro
 - Import functions behind the generic import route: BP-MASTER-06 and BP-MASTER-07.
 
 **(c) Real orphans (no production caller; kept, with proposal).**
-- `Letflow.Modules.Org.member?/3` (`lib/letflow/modules/org/org.ex:228`). What: true when a user is an active member of an
+- `Letflow.Modules.Org.member?/3` (`lib/letflow/modules/org/org.ex:210`). What: true when a user is an active member of an
   org unit. Callers: tests only (`test/letflow/modules/org/read_api_test.exs:229..263`); `grep -rn "Org.member?" lib` finds
   only a docstring (`catalog_items.ex:167`). History: added 2026-10-19, `d7f7eefb4` (GH #2662, REQ-506, "org read API
   (lookup, active?, member?)"); reworked 2026-11-02 in `eaa1f1e49` (GH #3584, REQ-643). Why it exists: part of the 0050 read

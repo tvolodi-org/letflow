@@ -47,7 +47,7 @@ These are used by MES later; today a tenant can use them on its own data:
 |---|---|---|---|---|
 | 5 | Own entity types (tenant-defined record types and fields) | `lib/letflow/routers/entities.ex:323` (`authz_post "/definitions", :EntitiesDefinitionsWrite, scope: :tenant_wide`) | TENANT_ADMIN (`authorization.ex:574` list of tenant-admin atoms) | change a type a module manages (`manages_entity_types`); a field of a catalog type is not added by a tenant |
 | 6 | Own process definitions (approval or exception flows with human tasks) | `lib/letflow/routers/definitions.ex:261` (`authz_post "/", :DefinitionsCreate`) | tenant roles with `DefinitionsCreate` (not re-read for its role list here: UNVERIFIED which roles) | change a posting path of the stock ledger |
-| 7 | Stock module setting `count_freeze_limit_minutes` (1..5760, default 120) | `lib/letflow/modules/stock/stock.ex:492-495`, doc `:248` | the module-settings route above (point 2), for module `stock` | affect MES: it is a stock setting |
+| 7 | Stock module setting `count_freeze_limit_minutes` (1..5760, default 120) | `lib/letflow/modules/stock/stock.ex:480-483`, doc `:248` | the module-settings route above (point 2), for module `stock` | affect MES: it is a stock setting |
 | 8 | Stock document numbering (prefix, year, pad) | `stock.ex:14,39` (assumptions "owner may change at GATE B") | **nobody in a tenant**: fixed in the module registration | choose the series: hard-coded, see gap G7 |
 
 ## 3. Gaps: hard-coded in core, but the books treat it as configurable
