@@ -88,8 +88,8 @@ defmodule Letflow.Modules.Hr do
 
   Adds the type `hr_leave_movement`, the register of the leave balance
   (`Letflow.Modules.Hr.LeaveMovements`): one row per movement (taken, returned, compensation,
-  correction), the correction route and the plain read of the stored balance. The computed
-  accrual is not part of this version (T-4593).
+  correction), the correction route and the plain read of the stored balance. T-4593 adds the
+  accrual computed on read to that read, with no version change (no type, route or stored row).
 
   The version is 0.9.0, not 0.8.0: T-4555 already took 0.8.0 on the trunk (the Chief HR Officer
   list is gone), and a version that is not above the one already deployed is a change no tenant
