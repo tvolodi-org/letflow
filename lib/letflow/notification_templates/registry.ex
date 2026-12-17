@@ -96,6 +96,32 @@ defmodule Letflow.NotificationTemplates.Registry do
           body: "{report_number} өтінішінің мәртебесі: {report_status}."
         }
       }
+    },
+    # T-4606 (BP-STOCK-58, slice S9 of `docs/bp/stock/conclusions.md` section 6): the warning
+    # the company gets before a customs conclusion (ТН ВЭД) ends. The placeholders are display
+    # values of the conclusion itself; the recipients are users of the company, so no address is
+    # ever a value (INV-4). The key ships its own ru and kk texts: the kind of the conclusion is
+    # written in the language of the recipient.
+    "stock_conclusion_expiry" => %{
+      placeholders: ~w(conclusion_name conclusion_kind tnved_code expiry_date tenant_name),
+      subject: "Conclusion {conclusion_name} ends on {expiry_date}",
+      body:
+        "The customs conclusion {conclusion_name} ({conclusion_kind}, TN VED code {tnved_code}) " <>
+          "is valid until {expiry_date}. {tenant_name}",
+      translations: %{
+        "ru" => %{
+          subject: "Заключение {conclusion_name} заканчивается {expiry_date}",
+          body:
+            "Заключение {conclusion_name} ({conclusion_kind}, код ТН ВЭД {tnved_code}) " <>
+              "действует до {expiry_date}. {tenant_name}"
+        },
+        "kk" => %{
+          subject: "{conclusion_name} қорытындысы {expiry_date} күні аяқталады",
+          body:
+            "{conclusion_name} қорытындысы ({conclusion_kind}, СЭҚ ТН коды {tnved_code}) " <>
+              "{expiry_date} күніне дейін қолданылады. {tenant_name}"
+        }
+      }
     }
   }
 
