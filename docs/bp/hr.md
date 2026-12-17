@@ -470,7 +470,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 ## BP-HR-41 -- Dismiss an employee: application or notice, then the dismissal order
 
-The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and print and screens are later tasks (H4-3, H4-4). Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
+The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; approving the order is refused until H4-2 adds its effects, and the screens are a later task (H4-4). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
 
 **Actors and their permissions.**
 

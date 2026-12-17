@@ -22,7 +22,8 @@ import { dlqApi } from '@/api/dlq'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { useBranding } from '@/theming/BrandingContext'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
-import { getImportTypesFor, getInstalledModuleNavItems } from '@/modules/registry'
+import { getImportTypesFor } from '@/modules/registry'
+import { moduleMenuItems, useMenu } from '@/hooks/useMenu'
 import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
 import { useSplit } from '@/components/ui/layout/Splitter'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
@@ -215,7 +216,9 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const registerTenantIsServerDriven = hasRegisterTenantEntry(startable?.items)
   const navItems = NAV_ITEMS.filter((n) => !(registerTenantIsServerDriven && n.to === REGISTER_TENANT_NAV_ITEM))
 
-  const moduleNavItems = getInstalledModuleNavItems(installedModules)
+  // T-4630: modules that declare menu records get their items from the server; loading or failed: today's lists.
+  const { data: menu, isError: menuFailed } = useMenu()
+  const moduleNavItems = moduleMenuItems(installedModules, menuFailed ? undefined : menu, uiLocale)
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
   // Nothing gated renders until /me/access is ready: can() is false while loading or failed.
   const visibleGroups = visibleNavGroups({
@@ -258,10 +261,12 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
           {visibleGroups.map((g) => (
             <div key={g.id} className="lf-sidenav__group" role="group" aria-label={navMessages[uiLocale].groups[g.id]} data-testid={`nav-group-${g.id}`}>
               <div className="lf-sidenav__label">{navMessages[uiLocale].groups[g.id]}</div>
-              {g.items.map((n) => (
-                <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={navLabel(uiLocale, n.to, n.label)} onClick={() => setNavOpen(false)}>
-                  <NavIcon to={n.to} label={navLabel(uiLocale, n.to, n.label)} />
-                  <span>{navLabel(uiLocale, n.to, n.label)}</span>
+              {g.items.map((n) => {
+                const label = n.localizedLabel ?? navLabel(uiLocale, n.to, n.label)
+                return (
+                <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={label} onClick={() => setNavOpen(false)}>
+                  <NavIcon to={n.to} label={label} />
+                  <span>{label}</span>
                   {n.to === '/dlq' && dlqSeverity !== 'none' && (
                     <span
                       className={dlqSeverity === 'critical' ? 'lf-pill lf-pill--danger' : 'lf-pill lf-pill--warning'}
@@ -271,7 +276,8 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
                     </span>
                   )}
                 </NavLink>
-              ))}
+                )
+              })}
             </div>
           ))}
           {startable?.truncated === true && access.can(P.InstancesStart) && (

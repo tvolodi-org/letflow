@@ -17,8 +17,11 @@ defmodule Letflow.Modules.Stock.ConclusionReads do
 
   alias Letflow.Audit
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Identity
+  alias Letflow.Identity.TenantSettings
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
+  alias Letflow.TenantProvisioning
 
   @type_name "stock_conclusion"
   @item_type "stock_conclusion_item"
@@ -38,9 +41,33 @@ defmodule Letflow.Modules.Stock.ConclusionReads do
   @history_limit 200
   @header ~w(number conclusion_date name kind tnved_code valid_from valid_to issued_by note state cancelled_at cancel_reason)
 
-  @doc "The number of days before the end date from which a conclusion reads as `ending`."
+  @doc """
+  The number of days before the end date from which a conclusion reads as `ending`.
+
+  T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): the window is the company's own
+  setting `"stock.conclusion_warning_days"`; absent it is 30 days. The setting belongs to the
+  tenant the prefix names, so the "ending" pill and the validity filter of the register agree with
+  the mail of the expiry sweep (S9), which reads the same setting.
+
+  The prefix is inverted to the tenant id on the server (`Letflow.TenantProvisioning
+  .tenant_id_for_schema_name/1`), never read from the request, and the settings row of THAT tenant
+  is the only row read (INV-1, INV-10). The number comes from
+  `Letflow.Identity.TenantSettings.conclusion_warning_days/1`, the one place that holds the
+  default, so a value that never passed the write-time validation reads as the default too.
+  """
   @spec warning_days(String.t()) :: pos_integer()
-  def warning_days(_prefix), do: 30
+  def warning_days(prefix) when is_binary(prefix) do
+    TenantSettings.conclusion_warning_days(settings_of(prefix))
+  end
+
+  defp settings_of(prefix) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, tenant} <- Identity.get_tenant(tenant_id) do
+      tenant.settings
+    else
+      _other -> nil
+    end
+  end
 
   @doc "The validity of a conclusion on `today` with `days` of warning; `nil` unless it is registered."
   @spec validity(map(), Date.t(), pos_integer()) :: String.t() | nil

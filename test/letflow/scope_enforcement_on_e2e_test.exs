@@ -166,8 +166,10 @@ defmodule Letflow.ScopeEnforcementOnE2eTest do
         )
 
       # T-2195 (PR 4737) added GET /me, explicitly declared and ruled like /me/access.
-      assert length(self_service) == 15
+      # T-4630 added GET /me/menu, declared and ruled (SEC-T4630-menu-get) like /me/access.
+      assert length(self_service) == 16
       assert Enum.any?(self_service, &(&1.method == "GET" and &1.path == "/me"))
+      assert Enum.any?(self_service, &(&1.method == "GET" and &1.path == "/me/menu"))
       assert Enum.all?(self_service, &(&1.class == :self_service and &1.source == :declared))
       assert Enum.all?(RouteScope.self_service_routes(), &is_binary(&1.ruling))
     end

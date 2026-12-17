@@ -6,11 +6,16 @@
 #
 # 1. Postgres image match (acceptance criterion 3).
 #    docker-compose.yml:3            image: postgres:16
-#    this file, `services.postgres.image` below:   postgres:16
-#    Kept byte-for-byte identical on purpose: the backend gate's `mix test`
-#    step runs real Ecto migrations, and a version drift between dev/CI
-#    Postgres is exactly the kind of thing this CI is meant to catch, not
-#    introduce.
+#    this file, both `services.postgres.image` below:
+#      public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+#    The same official image on purpose (same index digest as Docker Hub's
+#    `postgres:16`): the backend gate's `mix test` step runs real Ecto
+#    migrations, and a version drift between dev/CI Postgres is exactly the
+#    kind of thing this CI is meant to catch, not introduce. It is pulled from
+#    the AWS public ECR mirror of Docker's `library` namespace because the
+#    anonymous Docker Hub pull limit is shared by the runners' IPs (T-4656).
+#    When docker-compose.yml's tag moves, the digest here has to move with it
+#    (also in the two `ancestor=` filters below).
 #
 # 2. Why `mix letflow.check` and nothing else.
 #    `mix letflow.check` is the existing alias (mix.exs) that already runs
@@ -630,7 +635,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_USER: letflow
           POSTGRES_PASSWORD: letflow
@@ -773,7 +778,7 @@ jobs:
           psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
             -c "ALTER SYSTEM SET max_locks_per_transaction = 512" \
             -c "ALTER SYSTEM SET dynamic_shared_memory_type = 'mmap'"
-          cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
+          cid=$(docker ps --filter "ancestor=public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811" -q | head -n 1)
           [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
           docker restart "$cid" > /dev/null
           value=""
@@ -952,7 +957,7 @@ jobs:
     # Same service as backend_static (see the ISS-0779 note there), one per leg.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_USER: letflow
           POSTGRES_PASSWORD: letflow
@@ -1092,8 +1097,11 @@ jobs:
           psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
             -c "ALTER SYSTEM SET max_locks_per_transaction = 512" \
             -c "ALTER SYSTEM SET dynamic_shared_memory_type = 'mmap'"
-          cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
+          cid=$(docker ps --filter "ancestor=public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811" -q | head -n 1)
           [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
+          # The restore tests run `docker run postgres:16`: give them the image already pulled
+          # above under that local name, so they do not pull it from Docker Hub (T-4656).
+          docker tag "$(docker inspect -f '{{.Image}}' "$cid")" postgres:16
           docker restart "$cid" > /dev/null
           value=""
           for attempt in $(seq 1 30); do

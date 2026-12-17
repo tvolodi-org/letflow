@@ -82,7 +82,9 @@ defmodule Letflow.Modules.Hr.SignatureOrders do
        |> Map.take(
          ~w(org_name number order_date basis reason employees lines signer signer_position
             place employee position unit start_date salary salary_words probation legal_basis
-            acquaintance leave_type date_from date_to days pay_month)
+            acquaintance leave_type date_from date_to days pay_month termination_date
+            contract_number contract_date compensation_days compensation_amount
+            compensation_amount_words)
        )
        |> Map.merge(%{
          "id" => order["record_id"],

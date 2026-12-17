@@ -2365,6 +2365,7 @@ defmodule Letflow.Api.AuthorizationTest do
         {"POST", "/platform-problem-reports/:id/state", :ProblemReportsManage},
         {"GET", "/platform-problem-reports/:id/images/:image_id", :ProblemReportsManage},
         {"GET", "/me/problem-reports", :MyAccessRead},
+        {"GET", "/me/menu", :MyAccessRead},
         {"POST", "/platform-module-rollouts", :ModuleRolloutsManage},
         {"GET", "/platform-module-rollouts", :ModuleRolloutsManage},
         {"GET", "/platform-module-rollouts/:id", :ModuleRolloutsManage},

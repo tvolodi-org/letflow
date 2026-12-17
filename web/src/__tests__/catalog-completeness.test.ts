@@ -139,6 +139,7 @@ import { tokensMessages } from '@/pages/admin/tokensMessages'
 import { signInMessages } from '@/pages/admin/signInMessages'
 import { roleGrantMessages, roleGrantPermissionLabels } from '@/pages/admin/roleGrantMessages'
 import { companySettingsMessages } from '@/pages/admin/companySettingsMessages'
+import { conclusionWarningsMessages } from '@/pages/admin/conclusionWarningsMessages'
 import { instancesMessages } from '@/pages/instances/instancesMessages'
 import { instanceDetailMessages } from '@/pages/instances/instanceDetailMessages'
 import { definitionsMessages } from '@/pages/definitions/definitionsMessages'
@@ -641,6 +642,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['tokens', tokensMessages],
     ['roleGrant', roleGrantMessages],
     ['companySettings', companySettingsMessages],
+    ['conclusionWarnings', conclusionWarningsMessages],
     ['instances', instancesMessages],
     ['instanceDetail', instanceDetailMessages],
     ['definitions', definitionsMessages],
@@ -734,6 +736,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['roleGrant', roleGrantMessages],
       ['roleGrantPermissionLabels', roleGrantPermissionLabels],
       ['companySettings', companySettingsMessages],
+      ['conclusionWarnings', conclusionWarningsMessages],
       ['instances', instancesMessages],
       ['instanceDetail', instanceDetailMessages],
       ['definitions', definitionsMessages],
