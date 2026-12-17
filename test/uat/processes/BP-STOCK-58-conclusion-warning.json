@@ -1,0 +1,117 @@
+{
+  "id": "BP-STOCK-58",
+  "bp_entry": "BP-STOCK-58",
+  "title": "Warn before an import or export conclusion ends",
+  "description": "The warning before the end of a conclusion is a job of the scheduler, not a route: what a walkthrough can walk is the setting that drives it and the window it opens. A tenant administrator reads the company settings (the days of the warning and the recipients of the mail), sets the days (30, the value the default of the product already means) and is refused a days outside 1 to 365 (422, nothing written). A storekeeper registers a conclusion that ends today: it reads as 'ending' (the window the job sweeps) and the register finds it by that validity. The recipients of the mail and the mail itself are proved by the server tests (test/letflow/modules/stock/conclusion_reminders_test.exs and the tenant settings test); the walkthrough does not set the recipients, so it leaves no mail list of its own behind. The cleanup cancels the conclusion of this run and restores the days of the company.",
+  "tenant": "${tenant}",
+  "inputs": ["item"],
+  "defaults": {"tnved": "8413709900"},
+  "dry_run": {
+    "tenant": "sss-rehearsal2",
+    "actors": {"admin": "sss-rehearsal2-admin", "storekeeper": "sss-rehearsal2-storekeeper"},
+    "inputs": {
+      "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98"
+    }
+  },
+  "steps": [
+    {
+      "id": "w1",
+      "actor": "admin",
+      "says": "Read the settings of the company: the days of the warning and the recipients of the mail.",
+      "do": {"api": "GET", "path": "/api/v1/tenant/settings"},
+      "expect": {"status": 200, "json": {"$.settings": {"present": true}}},
+      "save": {"days_before": {"pick": "$.settings.stock.conclusion_warning_days", "optional": true}}
+    },
+    {
+      "id": "w2",
+      "actor": "admin",
+      "says": "Set the days of the warning: 30, the value the product means when the setting is absent.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {"stock.conclusion_warning_days": 30}
+      },
+      "expect": {"status": 200, "json": {"$.settings.stock.conclusion_warning_days": {"equals": 30}}}
+    },
+    {
+      "id": "w3",
+      "actor": "admin",
+      "says": "The days outside 1 to 365 are refused and nothing is written.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {"stock.conclusion_warning_days": 0}
+      },
+      "expect": {"status": 422}
+    },
+    {
+      "id": "w4",
+      "actor": "storekeeper",
+      "says": "Register a conclusion that ends today.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions",
+        "body": {
+          "number": "UAT-${run_id}",
+          "conclusion_date": "${now_utc[0:10]}",
+          "kind": "import",
+          "tnved_code": "${tnved}",
+          "valid_from": "${now_utc[0:10]}",
+          "valid_to": "${now_utc[0:10]}",
+          "items": ["${item}"]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"conclusion_id": "$.id"}
+    },
+    {
+      "id": "w5",
+      "actor": "storekeeper",
+      "says": "Register the draft.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/register"},
+      "expect": {"status": 200, "json": {"state": "registered"}}
+    },
+    {
+      "id": "w6",
+      "actor": "storekeeper",
+      "says": "The conclusion ends today: it reads as 'ending', the window the job of the warning sweeps.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}"},
+      "expect": {"status": 200, "json": {"validity": "ending"}}
+    },
+    {
+      "id": "w7",
+      "positional_ok": "the list is filtered by this step's own search to the rows of this run; the first row is the one asked for",
+      "actor": "storekeeper",
+      "says": "The register finds it by that validity.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions?validity=ending&search=UAT-${run_id}"},
+      "expect": {"status": 200, "json": {"$.rows[0].id": {"equals": "${conclusion_id}"}}}
+    }
+  ],
+  "outputs": {
+    "conclusion_id": "${conclusion_id}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "requires": ["conclusion_id"],
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/cancel",
+        "body": {"reason": "UAT ${run_id} cleanup of BP-STOCK-58"}
+      },
+      "expect": {"status": 200, "json": {"state": "cancelled"}}
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "requires": ["days_before"],
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/tenant/settings",
+        "body": {"stock.conclusion_warning_days": "${days_before}"}
+      },
+      "expect": {"status": 200}
+    }
+  ]
+}
