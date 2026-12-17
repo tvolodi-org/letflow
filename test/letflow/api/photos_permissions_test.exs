@@ -26,7 +26,10 @@ defmodule Letflow.Api.PhotosPermissionsTest do
                permission in Tuple.to_list(route)
              end)
 
-      refute Enum.any?(Assets.manifest().route_policies, fn {_m, _p, key} -> key == permission end)
+      refute Enum.any?(Letflow.Modules.Catalog.route_policies_of(Assets.manifest()), fn {_m, _p,
+                                                                                         key} ->
+               key == permission
+             end)
     end
   end
 

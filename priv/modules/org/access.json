@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "permissions": [
+    {"name": "OrgStructureWrite", "kind": "ordinary"},
+    {"name": "OrgEmployeesWrite", "kind": "ordinary"}
+  ],
+  "routes": [
+    {"method": "POST", "path": "/legal-entities", "permission": "OrgStructureWrite"},
+    {"method": "PATCH", "path": "/legal-entities/:id", "permission": "OrgStructureWrite"},
+    {"method": "POST", "path": "/legal-entities/:id/retire", "permission": "OrgStructureWrite"},
+    {"method": "POST", "path": "/sites", "permission": "OrgStructureWrite"},
+    {"method": "PATCH", "path": "/sites/:id", "permission": "OrgStructureWrite"},
+    {"method": "POST", "path": "/sites/:id/retire", "permission": "OrgStructureWrite"},
+    {"method": "POST", "path": "/units", "permission": "OrgStructureWrite"},
+    {"method": "PATCH", "path": "/units/:id", "permission": "OrgStructureWrite"},
+    {"method": "POST", "path": "/units/:id/move", "permission": "OrgStructureWrite"},
+    {"method": "POST", "path": "/units/:id/retire", "permission": "OrgStructureWrite"},
+    {"method": "POST", "path": "/positions", "permission": "OrgEmployeesWrite"},
+    {"method": "PATCH", "path": "/positions/:id", "permission": "OrgEmployeesWrite"},
+    {"method": "POST", "path": "/positions/:id/retire", "permission": "OrgEmployeesWrite"},
+    {"method": "POST", "path": "/employees", "permission": "OrgEmployeesWrite"},
+    {"method": "PATCH", "path": "/employees/:id", "permission": "OrgEmployeesWrite"},
+    {"method": "POST", "path": "/employees/:id/transfer", "permission": "OrgEmployeesWrite"},
+    {"method": "POST", "path": "/employees/:id/retire", "permission": "OrgEmployeesWrite"}
+  ]
+}

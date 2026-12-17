@@ -104,7 +104,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "prepare_writeoff"
            ]
 
-    assert m.permissions == [
+    assert Letflow.Modules.Catalog.permissions_of(m) == [
              :StockPost,
              :StockReverse,
              :StockRead,
@@ -161,7 +161,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_conclusion_item" => :tenant_wide
            }
 
-    assert m.route_policies == [
+    assert Letflow.Modules.Catalog.route_policies_of(m) == [
              {"GET", "/balances", :StockRead},
              {"GET", "/posting-rules", :StockRead},
              {"GET", "/movements", :StockRead},

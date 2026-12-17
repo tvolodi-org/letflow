@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "permissions": [
+    {"name": "CodesWrite", "kind": "ordinary"},
+    {"name": "CodesRead", "kind": "ordinary"}
+  ],
+  "routes": [
+    {"method": "POST", "path": "/receive", "permission": "CodesWrite"},
+    {"method": "POST", "path": "/:id/assign", "permission": "CodesWrite"},
+    {"method": "POST", "path": "/:id/release", "permission": "CodesWrite"},
+    {"method": "POST", "path": "/:id/retire", "permission": "CodesWrite"},
+    {"method": "POST", "path": "/:id/value", "permission": "CodesWrite"},
+    {"method": "POST", "path": "/resolve", "permission": "CodesRead"},
+    {"method": "POST", "path": "/labels", "permission": "CodesRead"}
+  ]
+}

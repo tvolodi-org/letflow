@@ -232,7 +232,9 @@ defmodule Letflow.Modules.Stock.CountPaperworkRouterTest do
     end
 
     test "R4 the route is a StockRead route of the module" do
-      assert {"GET", "/counts/:id/paperwork/:kind", :StockRead} in Letflow.Modules.Stock.manifest().route_policies
+      assert {"GET", "/counts/:id/paperwork/:kind", :StockRead} in Letflow.Modules.Catalog.route_policies_of(
+               Letflow.Modules.Stock.manifest()
+             )
     end
   end
 

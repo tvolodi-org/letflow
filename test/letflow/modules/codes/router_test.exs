@@ -322,7 +322,7 @@ defmodule Letflow.Modules.Codes.RouterTest do
 
       assert count(ctx.b.schema) == 0
 
-      paths = Enum.map(Codes.manifest().route_policies, &elem(&1, 1))
+      paths = Enum.map(Letflow.Modules.Catalog.route_policies_of(Codes.manifest()), &elem(&1, 1))
       refute Enum.any?(paths, &String.contains?(&1, "tenant"))
       src = File.read!(Path.join(File.cwd!(), "lib/letflow/modules/codes/router.ex"))
       refute src =~ ~s(params["tenant)

@@ -293,7 +293,20 @@ defmodule Letflow.Modules.Module do
     # because defmanifest requires literal values at the call site.
     {kw, _bindings} = Code.eval_quoted(fields, [], caller)
 
-    permissions = Keyword.get(kw, :permissions, [])
+    # T-4685 (D-286): a module whose permissions live in `priv/modules/<id>/access.json` has them
+    # checked against that file as well as against its own `permissions` list.
+    access_path =
+      Path.expand("../../../priv/modules/#{Keyword.get(kw, :id)}/access.json", __DIR__)
+
+    declared =
+      with true <- File.regular?(access_path),
+           {:ok, access} <- Letflow.Modules.AccessFile.parse(File.read!(access_path)) do
+        for p <- access.permissions, do: String.to_atom(p.name)
+      else
+        _no_file_or_invalid -> []
+      end
+
+    permissions = Keyword.get(kw, :permissions, []) ++ declared
     role_grants = Keyword.get(kw, :role_grants, %{})
 
     for {_role, perms} <- role_grants, perm <- perms do
@@ -309,6 +322,7 @@ defmodule Letflow.Modules.Module do
     manifest_map = Map.new(kw)
 
     quote do
+      @external_resource unquote(access_path)
       def manifest(), do: unquote(Macro.escape(manifest_map))
     end
   end

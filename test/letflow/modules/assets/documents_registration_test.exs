@@ -69,7 +69,9 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
     m = Assets.manifest()
 
     docs =
-      Enum.filter(m.route_policies, fn {_, path, _} -> String.starts_with?(path, "/documents") end)
+      Enum.filter(Letflow.Modules.Catalog.route_policies_of(m), fn {_, path, _} ->
+        String.starts_with?(path, "/documents")
+      end)
 
     assert length(docs) == 10
 
@@ -80,7 +82,7 @@ defmodule Letflow.Modules.Assets.DocumentsRegistrationTest do
              :AssetsWithdraw
            ]
 
-    assert m.permissions ==
+    assert Letflow.Modules.Catalog.permissions_of(m) ==
              [
                :AssetsCardWrite,
                :AssetsPost,

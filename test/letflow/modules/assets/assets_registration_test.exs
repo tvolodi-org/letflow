@@ -22,7 +22,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
     assert m.depends_on == ["catalog_items", "codes", "locations", "org", "stock"]
     assert m.pack == "modules/assets/pack.json"
 
-    assert m.permissions == [
+    assert Letflow.Modules.Catalog.permissions_of(m) == [
              :AssetsCardWrite,
              :AssetsPost,
              :AssetsReverse,
@@ -36,7 +36,7 @@ defmodule Letflow.Modules.Assets.RegistrationTest do
 
     assert m.role_grants == %{}
 
-    assert m.route_policies == [
+    assert Letflow.Modules.Catalog.route_policies_of(m) == [
              {"POST", "/cards", :AssetsCardWrite},
              {"PATCH", "/cards/:id", :AssetsCardWrite},
              {"POST", "/cards/:id/retire", :AssetsCardWrite},

@@ -111,12 +111,16 @@ defmodule Letflow.Modules.Locations.RouterTest do
 
   test "M1 manifest: one permission, six policies, the router, no role grants" do
     m = Locations.manifest()
-    assert m.permissions == [:LocationsWrite]
+    assert Letflow.Modules.Catalog.permissions_of(m) == [:LocationsWrite]
     assert m.role_grants == %{}
     assert Locations.router() == Letflow.Modules.Locations.Router
-    assert length(m.route_policies) == 6
-    assert length(Enum.uniq(m.route_policies)) == 6
-    assert Enum.all?(m.route_policies, fn {_, _, atom} -> atom == :LocationsWrite end)
+    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 6
+    assert length(Enum.uniq(Letflow.Modules.Catalog.route_policies_of(m))) == 6
+
+    assert Enum.all?(Letflow.Modules.Catalog.route_policies_of(m), fn {_, _, atom} ->
+             atom == :LocationsWrite
+           end)
+
     assert Version.compare(m.version, "0.3.0") == :gt
     assert Catalog.validate(m) == :ok
   end
