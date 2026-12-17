@@ -43,7 +43,7 @@ defmodule Letflow.Api.AuthorizationTenantAuditorTest do
     :MyPreferencesSet
   ]
 
-  # The 52 core permissions the auditor does NOT hold (69 core permissions minus the 17 above).
+  # The 56 core permissions the auditor does NOT hold (73 core permissions minus the 17 above).
   @auditor_refused_core [
     :DefinitionsWrite,
     :InstancesStart,
@@ -105,7 +105,6 @@ defmodule Letflow.Api.AuthorizationTenantAuditorTest do
     :PhotosDelete,
     :OutboundDestinationsManage,
     :ApprovalRoutesManage,
-    :HrAccess,
     :TimeCodesManage
   ]
 
@@ -151,12 +150,12 @@ defmodule Letflow.Api.AuthorizationTenantAuditorTest do
       assert length(granted) == 17
     end
 
-    test "the refused core set is the literal 57, EntitiesRecordsExport among them (PromotionsRead is granted), and it partitions core_permissions/0 together with the granted set" do
+    test "the refused core set is the literal 56, EntitiesRecordsExport among them (PromotionsRead is granted), and it partitions core_permissions/0 together with the granted set" do
       core = Authorization.core_permissions()
       granted_core = Enum.filter(core, &Authorization.role_allows?(:TENANT_AUDITOR, &1))
       refused_core = core -- granted_core
 
-      assert length(@auditor_refused_core) == 57
+      assert length(@auditor_refused_core) == 56
       assert Enum.sort(refused_core) == Enum.sort(@auditor_refused_core)
       assert Enum.sort(granted_core ++ @auditor_refused_core) == Enum.sort(core)
 

@@ -21,8 +21,10 @@ defmodule Letflow.Api.HrAccessTest do
 
   @perm :HrAccess
 
-  test "H1 core permission, tenant scope, resolves to itself" do
-    assert @perm in Authorization.core_permissions()
+  test "H1 a restricted permission of module hr (T-4645), tenant scope, resolves to itself" do
+    refute @perm in Authorization.core_permissions()
+    assert @perm in Letflow.Modules.Catalog.permissions()
+    assert Letflow.Modules.Catalog.restricted_permission?(@perm)
     assert Authorization.permission_scope(@perm) == :tenant
     assert Authorization.required_permission(@perm) == @perm
   end

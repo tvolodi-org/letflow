@@ -45,7 +45,8 @@ defmodule Letflow.SecurityProbe.G01 do
     * `:M1` -- a caller the oracle denies gets the canonical authorization
       denial (status, content type and body bytes, `trace_id` removed): the
       403 "insufficient permissions", or for a concealed policy key
-      (`Letflow.Plugs.Authorize`'s `@concealed_keys`, GH 2548, REQ-561) the
+      (`Letflow.Plugs.Authorize`'s `@concealed_keys`, GH 2548, REQ-561, or a
+      permission a module's `access.json` marks `concealed`, T-4645) the
       plain 404 of a missing resource;
     * `:M2` -- a denied request writes nothing (any schema of A, B, P or
       `public`), except the caller's own `api_tokens` row (`last_used_at`);
@@ -186,18 +187,32 @@ defmodule Letflow.SecurityProbe.G01 do
   end
 
   @authorize_path "lib/letflow/plugs/authorize.ex"
+  @access_glob "priv/modules/*/access.json"
 
   @doc """
   The policy keys `Letflow.Plugs.Authorize` denies with the plain 404 instead
-  of the 403 (its `@concealed_keys`), read from the plug's source so a key
-  added there is picked up without a change here.
+  of the 403: the core keys of its `@concealed_keys`, read from the plug's
+  source, and the permissions marked `"concealed": true` in the checked-in
+  `priv/modules/<id>/access.json` files (T-4645), read from the files and not
+  through `Letflow.Modules.Catalog`, so the oracle stays independent of the
+  code under test. A key added in either place is picked up without a change
+  here.
   """
   def concealed_keys do
     [_all, list] = Regex.run(~r/@concealed_keys\s+\[([^\]]*)\]/, File.read!(@authorize_path))
 
-    list
-    |> String.split(",", trim: true)
-    |> Enum.map(&(&1 |> String.trim() |> String.trim_leading(":") |> String.to_existing_atom()))
+    core =
+      list
+      |> String.split(",", trim: true)
+      |> Enum.map(&(&1 |> String.trim() |> String.trim_leading(":") |> String.to_existing_atom()))
+
+    declared =
+      for path <- @access_glob |> Path.wildcard() |> Enum.sort(),
+          %{"concealed" => true, "name" => name} <-
+            path |> File.read!() |> Jason.decode!() |> Map.fetch!("permissions"),
+          do: String.to_existing_atom(name)
+
+    core ++ declared
   end
 
   @doc "`path` with every `:param` / `*glob` segment replaced by `id`."

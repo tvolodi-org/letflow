@@ -105,6 +105,7 @@ defmodule Letflow.Plugs.Authorize do
   alias Letflow.Api.AuthzDenyLog
   alias Letflow.Api.Context
   alias Letflow.Api.Response
+  alias Letflow.Modules.Catalog
   alias Letflow.PlatformTenant
 
   # GH 2548: routes whose coarse 403 would reveal that a resource exists (the caller's role
@@ -113,13 +114,14 @@ defmodule Letflow.Plugs.Authorize do
   # depend on the caller's grant, never on the resource.
   # REQ-561: every scheduled-jobs route, because a 403 would tell a non-admin that the feature is
   # switched on and which ids exist.
-  @concealed_keys [:ScriptRulesAuditRead, :ScheduledJobsManage, :HrOrdersSignRead]
+  # T-4645 (D-286): a module's own concealed permissions are marked in its access.json.
+  @concealed_keys [:ScriptRulesAuditRead, :ScheduledJobsManage]
 
-  defp deny(conn, policy_key) when policy_key in @concealed_keys,
-    do: conn |> Response.not_found() |> halt()
-
-  defp deny(conn, _policy_key),
-    do: conn |> Response.forbidden("insufficient permissions") |> halt()
+  defp deny(conn, policy_key) do
+    if policy_key in @concealed_keys or Catalog.concealed_permission?(policy_key),
+      do: conn |> Response.not_found() |> halt(),
+      else: conn |> Response.forbidden("insufficient permissions") |> halt()
+  end
 
   @impl Plug
   def init(opts), do: opts

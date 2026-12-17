@@ -98,7 +98,6 @@ defmodule Letflow.Api.PlatformScopeAuthorizationTest do
     :PhotosDelete,
     :OutboundDestinationsManage,
     :ApprovalRoutesManage,
-    :HrAccess,
     :TimeCodesManage
   ]
 
