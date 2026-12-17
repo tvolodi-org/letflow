@@ -91,6 +91,7 @@ import { examAssignmentsScreens } from './fixtures/examAssignments'
 import { scheduledJobsScreens } from './fixtures/scheduledJobs'
 import { stockBalancesLayoutScreens } from './fixtures/stockBalancesLayout'
 import { stockBalancesShellScreens } from './fixtures/stockBalancesShell'
+import { sideMenuDataScreens } from './fixtures/sideMenuData'
 import { stockJournalScreens } from './fixtures/stockJournal'
 import { stockJournalLayoutScreens } from './fixtures/stockJournalLayout'
 import { stockDocumentsScreens } from './fixtures/stockDocuments'
@@ -440,6 +441,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockBalanceHistoryScreens,
     ...stockBalancesLayoutScreens,
     ...stockBalancesShellScreens,
+    ...sideMenuDataScreens,
     ...stockJournalScreens,
     ...stockJournalLayoutScreens,
     ...stockDocumentsScreens,

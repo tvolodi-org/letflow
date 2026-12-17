@@ -67,6 +67,21 @@ defmodule Letflow.Modules.Module do
   @type write_handler_spec :: Letflow.Modules.WriteHandlerSpec.t()
 
   @typedoc """
+  One `:menu` entry (T-4630, `docs/bp/platform-side-menu.md` section 2.2): a default item of the
+  side menu that the module brings. `key` is `<module id>.<name>` and never reused, `order` its
+  place among the module's items (in steps of 10), `label` the words under `"en"`, `"ru"` and
+  `"kk"`, `route` the address of the screen, `permission` an atom of the same manifest's
+  `:permissions` that a person needs to see the item. Presentation only.
+  """
+  @type menu_record :: %{
+          key: String.t(),
+          order: pos_integer(),
+          label: %{String.t() => String.t()},
+          route: String.t(),
+          permission: atom()
+        }
+
+  @typedoc """
   The manifest map shape every entry module's `manifest/0` must return
   (design §1.3). Field semantics:
 
@@ -154,6 +169,7 @@ defmodule Letflow.Modules.Module do
           optional(:import_functions) => [%{entity_type: String.t(), function: atom()}],
           optional(:ledger) => %{String.t() => map()},
           optional(:reference_targets) => [String.t()],
+          optional(:menu) => [menu_record()],
           optional(:min_upgradable_from) => String.t(),
           optional(:min_data_version) => String.t(),
           optional(:migrations) => [Letflow.Modules.Step.t()]
@@ -245,6 +261,7 @@ defmodule Letflow.Modules.Module do
   | `:import_functions` (optional) | `[%{entity_type: String.t(), function: atom()}]` literal list (REQ-651); rule 14 of `Catalog.validate/2` |
   | `:reference_targets` (optional) | `[String.t()]` literal list of managed type names (REQ-636); rule 19 of `Catalog.validate/2` |
   | `:ledger` (optional) | `%{String.t() => map()}` literal map of ledger registrations (REQ-684); rule 18 of `Catalog.validate/2` |
+  | `:menu` (optional) | `[t:menu_record/0]` literal list of side-menu records (T-4630); rule 20 of `Catalog.validate/2` |
 
   If any `role_grants` value atom is absent from `permissions`, a
   `CompileError` is raised at the call site during compilation. Non-literal

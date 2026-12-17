@@ -695,12 +695,23 @@ defmodule Letflow.Modules.Catalog do
   `{:write_handler_ledger_missing, handler_name}`: a handler whose `posts_ledger` names no
   registration of the same manifest.
 
-  Rule 19 (REQ-636, decision 0070 slice C) runs last, after rule 18: the optional
+  Rule 19 (REQ-636, decision 0070 slice C) runs after rule 18: the optional
   `:reference_targets` key, a list of managed-format entity type names, each a member of the
   manifest's own `:manages_entity_types`, without duplicates. Error
   `{:invalid_reference_targets, value}` (the whole offered value). Absent is valid. The manifest
   hash covers the key only when present. A tenant-owned type's field may refer to a record of
   such a type (`Letflow.Entities.ReferenceCheck`, resolved by `reference_target/2`).
+
+  Rule 20 (T-4630, `docs/bp/platform-side-menu.md` slice 1) runs last: the optional `:menu` key, a
+  list of `t:Letflow.Modules.Module.menu_record/0`. Absent and `[]` are valid. Errors, first one
+  returned: `{:invalid_menu, value}` (not a list, or an element that is not a map with exactly
+  `key`, `order`, `label`, `route`, `permission`), `{:invalid_menu_key, key}` (not
+  `<manifest id>.<name>`), `{:invalid_menu_order, key}` (not a positive integer),
+  `{:invalid_menu_route, key}` (not a string starting with `/`), `{:invalid_menu_label, key}` (not
+  exactly `en`, `ru` and `kk`, each a non-blank string), `{:undeclared_menu_permission, permission}`
+  (not in the manifest's own `:permissions`), `{:duplicate_menu_key, key}` and
+  `{:duplicate_menu_route, route}`. The manifest hash does not cover the key: a menu record grants
+  nothing.
   """
   @spec validate(Module.manifest(), [Module.manifest()]) :: :ok | {:error, {atom(), term()}}
   def validate(manifest, known_manifests) do
@@ -728,8 +739,75 @@ defmodule Letflow.Modules.Catalog do
          :ok <- validate_min_upgradable_from(manifest),
          :ok <- validate_migrations(manifest),
          :ok <- validate_min_data_version(manifest),
-         :ok <- LedgerRegistration.validate(manifest, known_manifests, entry_module) do
-      validate_reference_targets(manifest)
+         :ok <- LedgerRegistration.validate(manifest, known_manifests, entry_module),
+         :ok <- validate_reference_targets(manifest) do
+      validate_menu(manifest)
+    end
+  end
+
+  defp validate_menu(manifest) do
+    case Map.fetch(manifest, :menu) do
+      :error -> :ok
+      {:ok, records} when is_list(records) -> check_menu_records(manifest, records)
+      {:ok, value} -> {:error, {:invalid_menu, value}}
+    end
+  end
+
+  defp check_menu_records(manifest, records) do
+    with nil <- Enum.find_value(records, &menu_record_error(manifest, records, &1)),
+         nil <- duplicate_menu_error(records, :key, :duplicate_menu_key),
+         nil <- duplicate_menu_error(records, :route, :duplicate_menu_route) do
+      :ok
+    end
+  end
+
+  defp menu_record_error(
+         manifest,
+         _records,
+         %{key: key, order: order, label: label, route: route, permission: permission} = record
+       )
+       when map_size(record) == 5 do
+    cond do
+      not menu_key?(manifest, key) ->
+        {:error, {:invalid_menu_key, key}}
+
+      not (is_integer(order) and order > 0) ->
+        {:error, {:invalid_menu_order, key}}
+
+      not (is_binary(route) and String.starts_with?(route, "/")) ->
+        {:error, {:invalid_menu_route, key}}
+
+      not menu_label?(label) ->
+        {:error, {:invalid_menu_label, key}}
+
+      permission not in Map.get(manifest, :permissions, []) ->
+        {:error, {:undeclared_menu_permission, permission}}
+
+      true ->
+        nil
+    end
+  end
+
+  defp menu_record_error(_manifest, records, _other), do: {:error, {:invalid_menu, records}}
+
+  defp menu_key?(manifest, key) when is_binary(key) do
+    case String.split(key, ".", parts: 2) do
+      [id, name] -> id == manifest.id and Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, name)
+      _ -> false
+    end
+  end
+
+  defp menu_key?(_manifest, _key), do: false
+
+  defp menu_label?(%{"en" => en, "ru" => ru, "kk" => kk} = label) when map_size(label) == 3,
+    do: Enum.all?([en, ru, kk], &(is_binary(&1) and String.trim(&1) != ""))
+
+  defp menu_label?(_label), do: false
+
+  defp duplicate_menu_error(records, field, error) do
+    case first_duplicate(Enum.map(records, &Map.fetch!(&1, field))) do
+      nil -> nil
+      value -> {:error, {error, value}}
     end
   end
 
