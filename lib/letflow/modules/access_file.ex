@@ -79,7 +79,8 @@ defmodule Letflow.Modules.AccessFile do
         method not in @methods ->
           {:error, {:access_invalid_route_method, method}}
 
-        not (is_binary(path) and byte_size(path) <= 256 and Regex.match?(@path_format, path)) ->
+        not (is_binary(path) and byte_size(path) <= 256 and Regex.match?(@path_format, path)) or
+            String.starts_with?(path, "/modules/") ->
           {:error, {:access_invalid_route_path, path}}
 
         permission not in names ->

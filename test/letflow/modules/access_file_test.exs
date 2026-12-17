@@ -234,6 +234,29 @@ defmodule Letflow.Modules.AccessFileTest do
       assert validate(file([], %{"format" => 2})) == {:error, {:access_unsupported_format, 2}}
     end
 
+    test "a wrong route line" do
+      declared = [%{"name" => "MadeUpRead", "kind" => "ordinary"}]
+      ok = %{"method" => "GET", "path" => "/things/:id", "permission" => "MadeUpRead"}
+      routes = &validate(file(declared, %{"routes" => &1}))
+
+      assert routes.([ok]) == :ok
+
+      assert routes.([%{ok | "method" => "TRACE"}]) ==
+               {:error, {:access_invalid_route_method, "TRACE"}}
+
+      assert routes.([%{ok | "path" => "things"}]) ==
+               {:error, {:access_invalid_route_path, "things"}}
+
+      # a path is relative to the module's mount: the full address would never match
+      assert routes.([%{ok | "path" => "/modules/made_up/things"}]) ==
+               {:error, {:access_invalid_route_path, "/modules/made_up/things"}}
+
+      assert routes.([%{ok | "permission" => "AuditRead"}]) ==
+               {:error, {:access_undeclared_route_permission, "AuditRead"}}
+
+      assert routes.([ok, ok]) == {:error, {:access_duplicate_route, {"GET", "/things/:id"}}}
+    end
+
     test "reading a file's text creates no atom (G-12 unsafe_atom)" do
       name = "NoAtom" <> Integer.to_string(System.unique_integer([:positive]))
       text = file([%{"name" => name, "kind" => "ordinary"}])
