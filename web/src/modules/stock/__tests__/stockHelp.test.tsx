@@ -65,6 +65,7 @@ describe('H4 links', () => {
     ['/admin/stock/balances', 'balances'],
     ['/admin/stock/movements', 'movements'],
     ['/admin/stock/counts', 'counts'],
+    ['/admin/stock/conclusions', 'conclusions'],
   ] as const)('%s shows a Help button that opens its topic in a side panel, not a route', async (path, topic) => {
     renderStock(path, withAtom)
     const link = await screen.findByTestId('help-link')

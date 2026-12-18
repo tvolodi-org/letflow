@@ -52,6 +52,7 @@ defmodule Letflow.Modules.Catalog do
   alias Letflow.Api.Authorization
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.ScopeDeclaration
+  alias Letflow.Modules.AccessFile
   alias Letflow.Modules.LedgerRegistration
   alias Letflow.Modules.ManifestHash
   alias Letflow.Modules.Module
@@ -66,6 +67,60 @@ defmodule Letflow.Modules.Catalog do
   @resolver_test_seam Application.compile_env(:letflow, :document_resolver_test_seam, false)
 
   @name_format ~r/\A[a-z][a-z0-9_]{0,63}\z/
+
+  # T-4645 (D-286): the permissions a module declares in `priv/modules/<id>/access.json`, read
+  # when this file is compiled. A file that does not parse stops the build.
+  @access_glob Path.expand("../../../priv/modules/*/access.json", __DIR__)
+  @access_paths @access_glob |> Path.wildcard() |> Enum.sort()
+  for path <- @access_paths, do: @external_resource(path)
+
+  @access_by_id Map.new(@access_paths, fn path ->
+                  case AccessFile.parse(File.read!(path)) do
+                    {:ok, access} ->
+                      # The only place a declared name becomes an atom: compile time, over the
+                      # checked-in files, after `AccessFile.parse/1` checked the name's format.
+                      permissions =
+                        for p <- access.permissions, do: %{p | name: String.to_atom(p.name)}
+
+                      # A route that names a permission of the same file is a route policy. A
+                      # resolver row that names a permission of the manifest is not (T-4680).
+                      atoms = Map.new(permissions, &{Atom.to_string(&1.name), &1.name})
+
+                      routes =
+                        for r <- access.routes,
+                            {:ok, atom} <- [Map.fetch(atoms, r.permission)],
+                            do: {r.method, r.path, atom}
+
+                      id = path |> Path.dirname() |> Path.basename()
+
+                      resolver_lines =
+                        for %{scope: :resolver} = r <- access.routes,
+                            do: "#{r.method} /modules/#{id}#{r.path} #{r.permission}"
+
+                      {id,
+                       Map.put(
+                         %{access | permissions: permissions, routes: routes},
+                         :resolver_lines,
+                         resolver_lines
+                       )}
+
+                    {:error, reason} ->
+                      raise CompileError,
+                        file: path,
+                        description: "invalid access.json: #{inspect(reason)}"
+                  end
+                end)
+
+  @declared_access for {_id, access} <- @access_by_id, p <- access.permissions, do: p
+  @resolver_route_lines for {_id, access} <- @access_by_id,
+                            line <- access.resolver_lines,
+                            do: line
+  @tenant_wide_module_ids for {id, %{tenant_wide: true}} <- @access_by_id, do: id
+  @restricted_names for %{kind: :restricted, name: name} <- @declared_access, do: name
+  @concealed_names for %{concealed: true, name: name} <- @declared_access, do: name
+
+  @doc false
+  def __mix_recompile__?, do: @access_glob |> Path.wildcard() |> Enum.sort() != @access_paths
 
   defmodule WriteHandler do
     @moduledoc """
@@ -140,6 +195,17 @@ defmodule Letflow.Modules.Catalog do
   @doc "One tenant's asset expiry reminder pass (C12); never raises."
   @spec asset_expiry_sweep(prefix :: String.t()) :: :ok
   def asset_expiry_sweep(prefix), do: Letflow.Modules.Assets.Reminders.sweep(prefix)
+
+  @doc """
+  One tenant's stock conclusion expiry warning pass (T-4606, BP-STOCK-58, slice S9 of
+  `docs/bp/stock/conclusions.md` section 6); never raises.
+
+  There is no flag (owner, D-277): the off state is the company that named no recipient, and the
+  sweep stops inside the tenant's own schema before it reads the register.
+  """
+  @spec stock_conclusion_expiry_sweep(prefix :: String.t()) :: :ok
+  def stock_conclusion_expiry_sweep(prefix),
+    do: Letflow.Modules.Stock.ConclusionReminders.sweep(prefix)
 
   # REQ-859 (decision 0091 section 7): the three reads of the old Qoimeks address,
   # `Letflow.Routers.SharedStockAccess`. This file is the one core file the boundary check lets name a
@@ -529,17 +595,208 @@ defmodule Letflow.Modules.Catalog do
 
   def manifest_hash(_other), do: {:error, :not_found}
 
-  @doc "The union of every registered module's own declared `:permissions`."
+  @doc """
+  The union of every registered module's own permissions: the manifest's `:permissions` and the
+  permissions of the module's `access.json`.
+  """
   @spec permissions() :: [atom()]
   def permissions do
     entry_modules()
-    |> Enum.flat_map(fn entry_module -> entry_module.manifest().permissions end)
+    |> Enum.flat_map(fn entry_module -> permissions_of(entry_module.manifest()) end)
     |> Enum.uniq()
   end
 
   @doc """
+  The permissions one manifest owns: its own `:permissions` list followed by the names in
+  `priv/modules/<id>/access.json`, if the module has that file (T-4645, D-286).
+  """
+  @spec permissions_of(Module.manifest()) :: [atom()]
+  def permissions_of(manifest) do
+    case Map.fetch(@access_by_id, Map.get(manifest, :id)) do
+      {:ok, access} -> manifest.permissions ++ Enum.map(access.permissions, & &1.name)
+      :error -> manifest.permissions
+    end
+  end
+
+  @doc """
+  The route policies of one manifest's module: the manifest's own `:route_policies` followed by
+  the `routes` of `priv/modules/<id>/access.json`, if the module has that file (T-4646, D-286).
+  Paths are relative to the module's mount, `/modules/<id>`.
+  """
+  @spec route_policies_of(Module.manifest()) :: [Module.route_policy()]
+  def route_policies_of(manifest) do
+    own = Map.get(manifest, :route_policies, [])
+
+    case Map.fetch(@access_by_id, Map.get(manifest, :id)) do
+      {:ok, access} -> own ++ access.routes
+      :error -> own
+    end
+  end
+
+  @doc """
+  The routes the modules' `access.json` files mark `"scope": "resolver"` (T-4680), as
+  `METHOD FULL_PATH KEY` lines: the module part of the expectation of
+  `Letflow.Api.RouteScope.audit_routes/3`.
+  """
+  @spec resolver_route_lines() :: [String.t()]
+  def resolver_route_lines, do: @resolver_route_lines
+
+  @doc """
+  The ids of the modules whose `access.json` says `"scope": "tenant_wide"` (T-4680): the route walk
+  fails any route under `/modules/<id>` that has another scope class.
+  """
+  @spec tenant_wide_module_ids() :: [String.t()]
+  def tenant_wide_module_ids, do: @tenant_wide_module_ids
+
+  @doc """
+  True for a permission an `access.json` declares with the kind `restricted`: held by no role at
+  the start, the administrators included. A compile-time constant, safe on the request path.
+  """
+  @spec restricted_permission?(term()) :: boolean()
+  def restricted_permission?(permission), do: permission in @restricted_names
+
+  @doc "True for a permission an `access.json` marks `concealed`: a refused caller is told not found."
+  @spec concealed_permission?(term()) :: boolean()
+  def concealed_permission?(permission), do: permission in @concealed_names
+
+  @doc "The restricted permissions of the registered modules, in config and file order."
+  @spec restricted_permissions() :: [atom()]
+  def restricted_permissions do
+    Enum.flat_map(grant_stores(), fn {_id, _key, permissions} -> permissions end)
+  end
+
+  @doc """
+  Where a company's grants of each registered module's restricted permissions are stored:
+  `{module_id, settings key, permissions}`, one entry per module that declares any.
+  """
+  @spec grant_stores() :: [{String.t(), String.t(), [atom()]}]
+  def grant_stores do
+    for entry_module <- entry_modules(),
+        id = entry_module.manifest().id,
+        access = Map.get(@access_by_id, id),
+        access != nil,
+        restricted = for(%{kind: :restricted, name: name} <- access.permissions, do: name),
+        restricted != [],
+        do: {id, access.grants_key, restricted}
+  end
+
+  @doc """
+  The kind of every permission of the registered modules as text, for the permission matrix:
+  `ordinary` or `restricted`, followed by `,concealed` where the file says so. A permission
+  declared in a manifest's own list is ordinary.
+  """
+  @spec permission_kinds() :: %{atom() => String.t()}
+  def permission_kinds do
+    for entry_module <- entry_modules(),
+        manifest = entry_module.manifest(),
+        {name, kind} <- kinds_of(manifest),
+        into: %{},
+        do: {name, kind}
+  end
+
+  defp kinds_of(manifest) do
+    declared =
+      case Map.fetch(@access_by_id, manifest.id) do
+        {:ok, access} -> access.permissions
+        :error -> []
+      end
+
+    Enum.map(manifest.permissions, &{&1, "ordinary"}) ++
+      Enum.map(declared, fn p ->
+        {p.name, Atom.to_string(p.kind) <> if(p.concealed, do: ",concealed", else: "")}
+      end)
+  end
+
+  @doc """
+  Validates the text of an `access.json` as the file of `manifest`'s module, against
+  `known_manifests` (T-4645). Refused: whatever `AccessFile.parse/1` refuses (a kind outside the
+  closed list, a key that names a role), a permission of the core, a permission another module
+  owns, a permission the manifest itself already lists, and a route the manifest's own
+  `route_policies` already declares (T-4646).
+  """
+  @spec validate_access(Module.manifest(), String.t(), [Module.manifest()]) ::
+          :ok | {:error, tuple()}
+  def validate_access(manifest, text, known_manifests) do
+    with {:ok, access} <- AccessFile.parse(text) do
+      names = Enum.map(access.permissions, & &1.name)
+      # Compared as text: validating a file's text creates no atom.
+      owned = Enum.map(manifest.permissions, &Atom.to_string/1) ++ names
+      others = Enum.reject(known_manifests, &(&1.id == manifest.id))
+
+      with :ok <- check_no_core_collision(owned),
+           :ok <- check_not_listed_twice(owned),
+           {rows, routes} =
+             Enum.split_with(access.routes, fn route ->
+               Map.has_key?(route, :scope) and
+                 not Enum.any?(access.permissions, &(&1.name == route.permission))
+             end),
+           :ok <- check_resolver_rows(manifest, rows),
+           :ok <- check_no_route_listed_twice(manifest, routes),
+           do: check_not_owned_elsewhere(owned, others)
+    end
+  end
+
+  # A resolver row that names no permission of its file is about a route of the manifest: the
+  # same method, path and permission, or it is refused. Compared as text (no atom is created).
+  defp check_resolver_rows(manifest, rows) do
+    listed =
+      for {method, path, permission} <- Map.get(manifest, :route_policies, []),
+          do: {method, path, Atom.to_string(permission)}
+
+    case Enum.find(rows, &({&1.method, &1.path, &1.permission} not in listed)) do
+      nil -> :ok
+      row -> {:error, {:access_resolver_route_not_declared, {row.method, row.path}}}
+    end
+  end
+
+  defp check_no_route_listed_twice(manifest, routes) do
+    listed =
+      for {method, path, _permission} <- Map.get(manifest, :route_policies, []),
+          do: {method, path}
+
+    case Enum.find(routes, &({&1.method, &1.path} in listed)) do
+      nil -> :ok
+      route -> {:error, {:access_duplicate_route, {route.method, route.path}}}
+    end
+  end
+
+  defp check_not_listed_twice(owned) do
+    case owned -- Enum.uniq(owned) do
+      [] -> :ok
+      # A name twice inside the file is refused by the parser, so the manifest lists this one.
+      [name | _] -> {:error, {:access_duplicate_permission, String.to_existing_atom(name)}}
+    end
+  end
+
+  defp check_not_owned_elsewhere(owned, others) do
+    declared =
+      for other <- others, permission <- permissions_of(other), do: {permission, other.id}
+
+    Enum.find_value(owned, :ok, fn name ->
+      case Enum.find(declared, fn {permission, _id} -> Atom.to_string(permission) == name end) do
+        nil -> nil
+        {permission, id} -> {:error, {:permission_declared_by_other_module, permission, id}}
+      end
+    end)
+  end
+
+  defp permission_names(manifest), do: Enum.map(permissions_of(manifest), &Atom.to_string/1)
+
+  defp check_no_core_collision(owned) do
+    core_permissions = Authorization.core_permissions()
+
+    core_names = Enum.map(core_permissions, &Atom.to_string/1)
+
+    case Enum.find(owned, &(&1 in core_names)) do
+      nil -> :ok
+      name -> {:error, {:core_permission_collision, String.to_existing_atom(name)}}
+    end
+  end
+
+  @doc """
   The union, over every registered module, of that module's own
-  `role_grants[role]` — empty list if no module grants anything to `role`.
+  `role_grants[role]` — empty list if no module grants anything to `role`. A restricted
+  permission is never in it.
   """
   @spec role_grants(role :: atom()) :: [atom()]
   def role_grants(role) do
@@ -548,6 +805,7 @@ defmodule Letflow.Modules.Catalog do
       Map.get(entry_module.manifest().role_grants, role, [])
     end)
     |> Enum.uniq()
+    |> Enum.reject(&restricted_permission?/1)
   end
 
   @doc """
@@ -695,12 +953,28 @@ defmodule Letflow.Modules.Catalog do
   `{:write_handler_ledger_missing, handler_name}`: a handler whose `posts_ledger` names no
   registration of the same manifest.
 
-  Rule 19 (REQ-636, decision 0070 slice C) runs last, after rule 18: the optional
+  Rule 19 (REQ-636, decision 0070 slice C) runs after rule 18: the optional
   `:reference_targets` key, a list of managed-format entity type names, each a member of the
   manifest's own `:manages_entity_types`, without duplicates. Error
   `{:invalid_reference_targets, value}` (the whole offered value). Absent is valid. The manifest
   hash covers the key only when present. A tenant-owned type's field may refer to a record of
   such a type (`Letflow.Entities.ReferenceCheck`, resolved by `reference_target/2`).
+
+  Rule 20 (T-4630, `docs/bp/platform-side-menu.md` slice 1) runs last: the optional `:menu` key, a
+  list of `t:Letflow.Modules.Module.menu_record/0`. Absent and `[]` are valid. Errors, first one
+  returned: `{:invalid_menu, value}` (not a list, or an element that is not a map with exactly
+  `key`, `order`, `label`, `route`, `permission`), `{:invalid_menu_key, key}` (not
+  `<manifest id>.<name>`), `{:invalid_menu_order, key}` (not a positive integer),
+  `{:invalid_menu_route, key}` (not a string starting with `/`), `{:invalid_menu_label, key}` (not
+  exactly `en`, `ru` and `kk`, each a non-blank string), `{:undeclared_menu_permission, permission}`
+  (not in `permissions_of/1` of the manifest, not a core permission and not a permission of a
+  module tied to it by `depends_on` in either direction), `{:duplicate_menu_key, key}` and
+  `{:duplicate_menu_route, route}`. Slice 2 (T-4631) adds groups: an element without `route` and
+  `permission` is a group and has exactly `key`, `order`, `label`; an item and a group may add
+  `parent`. After the checks above: `{:unknown_menu_parent, key}` (the record's `parent` is not
+  the key of a group of this manifest), `{:menu_parent_loop, key}` (the parents of the record come
+  back to a group already passed) and `{:menu_too_deep, key}` (more than 3 levels: group,
+  sub-group, item). The manifest hash does not cover the key: a menu record grants nothing.
   """
   @spec validate(Module.manifest(), [Module.manifest()]) :: :ok | {:error, {atom(), term()}}
   def validate(manifest, known_manifests) do
@@ -728,8 +1002,148 @@ defmodule Letflow.Modules.Catalog do
          :ok <- validate_min_upgradable_from(manifest),
          :ok <- validate_migrations(manifest),
          :ok <- validate_min_data_version(manifest),
-         :ok <- LedgerRegistration.validate(manifest, known_manifests, entry_module) do
-      validate_reference_targets(manifest)
+         :ok <- LedgerRegistration.validate(manifest, known_manifests, entry_module),
+         :ok <- validate_reference_targets(manifest) do
+      validate_menu(manifest, known_manifests)
+    end
+  end
+
+  defp validate_menu(manifest, known_manifests) do
+    case Map.fetch(manifest, :menu) do
+      :error ->
+        :ok
+
+      {:ok, records} when is_list(records) ->
+        check_menu_records(manifest, known_manifests, records)
+
+      {:ok, value} ->
+        {:error, {:invalid_menu, value}}
+    end
+  end
+
+  defp check_menu_records(manifest, known_manifests, records) do
+    allowed = menu_permissions(manifest, known_manifests)
+
+    with nil <- Enum.find_value(records, &menu_record_error(manifest, allowed, records, &1)),
+         nil <- duplicate_menu_error(records, :key, :duplicate_menu_key),
+         items = Enum.filter(records, &Map.has_key?(&1, :route)),
+         nil <- duplicate_menu_error(items, :route, :duplicate_menu_route) do
+      check_menu_tree(records)
+    end
+  end
+
+  # The permissions a menu record of `manifest` may name: its own, a core one, and those of a
+  # module it is tied to by `depends_on` in either direction (T-4634: the Items page of
+  # catalog_items is read with stock's `StockRead`, and stock depends on catalog_items).
+  defp menu_permissions(manifest, known_manifests) do
+    tied =
+      for other <- known_manifests,
+          other.id in Map.get(manifest, :depends_on, []) or
+            manifest.id in Map.get(other, :depends_on, []),
+          permission <- permissions_of(other),
+          do: permission
+
+    permissions_of(Map.put_new(manifest, :permissions, [])) ++
+      Authorization.core_permissions() ++ tied
+  end
+
+  @menu_max_levels 3
+
+  defp check_menu_tree(records) do
+    parents =
+      for record <- records,
+          not Map.has_key?(record, :route),
+          into: %{},
+          do: {record.key, Map.get(record, :parent)}
+
+    Enum.find_value(records, :ok, fn record ->
+      case menu_level(Map.get(record, :parent), parents, []) do
+        {:ok, level} when level <= @menu_max_levels -> nil
+        {:ok, _level} -> {:error, {:menu_too_deep, record.key}}
+        {:error, error} -> {:error, {error, record.key}}
+      end
+    end)
+  end
+
+  # The level of a record whose parent is `key`: 1 without a parent, one more per group above it.
+  defp menu_level(nil, _parents, seen), do: {:ok, length(seen) + 1}
+
+  defp menu_level(key, parents, seen) do
+    cond do
+      key in seen -> {:error, :menu_parent_loop}
+      not Map.has_key?(parents, key) -> {:error, :unknown_menu_parent}
+      true -> menu_level(Map.fetch!(parents, key), parents, [key | seen])
+    end
+  end
+
+  defp menu_record_error(
+         manifest,
+         allowed,
+         _records,
+         %{key: key, order: order, label: label, route: route, permission: permission} = record
+       )
+       when map_size(record) == 5 or (map_size(record) == 6 and is_map_key(record, :parent)) do
+    cond do
+      error = menu_common_error(manifest, key, order) ->
+        error
+
+      not (is_binary(route) and String.starts_with?(route, "/")) ->
+        {:error, {:invalid_menu_route, key}}
+
+      not menu_label?(label) ->
+        {:error, {:invalid_menu_label, key}}
+
+      permission not in allowed ->
+        {:error, {:undeclared_menu_permission, permission}}
+
+      true ->
+        nil
+    end
+  end
+
+  defp menu_record_error(
+         manifest,
+         _allowed,
+         _records,
+         %{key: key, order: order, label: label} = group
+       )
+       when map_size(group) == 3 or (map_size(group) == 4 and is_map_key(group, :parent)) do
+    cond do
+      error = menu_common_error(manifest, key, order) -> error
+      not menu_label?(label) -> {:error, {:invalid_menu_label, key}}
+      true -> nil
+    end
+  end
+
+  defp menu_record_error(_manifest, _allowed, records, _other),
+    do: {:error, {:invalid_menu, records}}
+
+  defp menu_common_error(manifest, key, order) do
+    cond do
+      not menu_key?(manifest, key) -> {:error, {:invalid_menu_key, key}}
+      not (is_integer(order) and order > 0) -> {:error, {:invalid_menu_order, key}}
+      true -> nil
+    end
+  end
+
+  defp menu_key?(manifest, key) when is_binary(key) do
+    case String.split(key, ".", parts: 2) do
+      [id, name] -> id == manifest.id and Regex.match?(~r/\A[a-z][a-z0-9_]{0,63}\z/, name)
+      _ -> false
+    end
+  end
+
+  defp menu_key?(_manifest, _key), do: false
+
+  defp menu_label?(%{"en" => en, "ru" => ru, "kk" => kk} = label) when map_size(label) == 3,
+    do: Enum.all?([en, ru, kk], &(is_binary(&1) and String.trim(&1) != ""))
+
+  defp menu_label?(_label), do: false
+
+  defp duplicate_menu_error(records, field, error) do
+    case first_duplicate(Enum.map(records, &Map.fetch!(&1, field))) do
+      nil -> nil
+      value -> {:error, {error, value}}
     end
   end
 
@@ -791,21 +1205,10 @@ defmodule Letflow.Modules.Catalog do
     end
   end
 
-  defp validate_no_core_permission_collision(manifest) do
-    # REQ-401: Authorization.permissions/0 now includes every registered
-    # module's own permissions (this module's own permissions/0 union folded
-    # in); this check must compare against core's permissions alone
-    # (Authorization.core_permissions/0), or every module would trivially
-    # collide with itself.
-    core_permissions = Authorization.core_permissions()
-
-    manifest.permissions
-    |> Enum.find(fn permission -> permission in core_permissions end)
-    |> case do
-      nil -> :ok
-      bad_permission -> {:error, {:core_permission_collision, bad_permission}}
-    end
-  end
+  # REQ-401: compared against core's permissions alone (Authorization.core_permissions/0), or
+  # every module would trivially collide with itself. T-4645: the access.json names included.
+  defp validate_no_core_permission_collision(manifest),
+    do: check_no_core_collision(permission_names(manifest))
 
   defp validate_depends_on_registered(manifest, known_manifests) do
     known_ids =
@@ -840,7 +1243,7 @@ defmodule Letflow.Modules.Catalog do
   defp validate_route_policy_permissions_declared(manifest) do
     manifest.route_policies
     |> Enum.find(fn {_method, _path_pattern, permission} ->
-      permission not in manifest.permissions
+      permission not in permissions_of(manifest)
     end)
     |> case do
       nil ->
@@ -955,13 +1358,7 @@ defmodule Letflow.Modules.Catalog do
   # Rule 9 (GH #2586 F4): raw per-manifest lists, never permissions/0 (Enum.uniq/1).
   defp validate_permissions_not_declared_elsewhere(manifest, known_manifests) do
     others = Enum.reject(known_manifests, &(&1.id == manifest.id))
-
-    Enum.find_value(manifest.permissions, :ok, fn permission ->
-      case Enum.find(others, &(permission in &1.permissions)) do
-        nil -> nil
-        other -> {:error, {:permission_declared_by_other_module, permission, other.id}}
-      end
-    end)
+    check_not_owned_elsewhere(permission_names(manifest), others)
   end
 
   # Rule 11 (REQ-518 / GH #2535, design req518-compiler-scope-filter.md 3.2, SEC ruling R-3).

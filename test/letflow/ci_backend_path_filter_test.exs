@@ -100,7 +100,7 @@ defmodule Letflow.CiBackendPathFilterTest do
     {"priv/modules/exam/pack.json", true, true},
     {"priv/wasm_fixtures/req165_trivial.wat", true, true},
     {"priv/solutions/bilimbaga.json", true, true},
-    {"priv/permission_matrix/effective.golden", true, true},
+    {"priv/permission_matrix/core.golden", true, true},
     {"config/config.exs", true, true},
     {"mix.exs", true, true},
     {"mix.lock", true, true},
@@ -530,6 +530,52 @@ defmodule Letflow.CiBackendPathFilterTest do
     test "another backend-only file still leaves frontend=false" do
       assert %{"backend" => "true", "frontend" => "false"} =
                run_filter(["lib/letflow/modules/stock/documents/shape.ex"])
+    end
+  end
+
+  # T-4641: web unit tests that compare a web registry, a document or a list with files OUTSIDE web/.
+  # A change confined to such a file used to skip the frontend gate, so it merged green and the web
+  # test was red on main for every later task (#5712 added two print forms: M1 was red for 15 h).
+  describe "inputs of web unit tests outside web/ also run the frontend gate" do
+    @web_test_inputs [
+      {"priv/print_forms/z1.json",
+       "web/src/pages/admin/official-forms/__tests__/officialFormsModel.test.ts", "print_forms"},
+      {"lib/letflow/documents/form_template.ex",
+       "web/src/pages/admin/official-forms/__tests__/officialFormsModel.test.ts",
+       "form_template.ex"},
+      {"priv/modules/hr/pack.json",
+       "web/src/components/diagram/__tests__/processDesignerNote.test.ts",
+       "priv/modules/*/pack.json"},
+      {"docs/design/process-designer.md",
+       "web/src/components/diagram/__tests__/processDesignerNote.test.ts",
+       "docs/design/process-designer.md"}
+    ]
+
+    for {input, reader, literal} <- @web_test_inputs do
+      test "#{input} alone sets frontend=true" do
+        assert %{"frontend" => "true", "mobile" => "false"} = run_filter([unquote(input)])
+      end
+
+      test "#{input} exists and #{Path.basename(reader)} still reads it (rule cannot rot)" do
+        assert File.regular?(unquote(input))
+        assert File.read!(unquote(reader)) =~ unquote(literal)
+      end
+    end
+
+    test "a print form or a pack that does not exist yet sets frontend=true" do
+      assert %{"frontend" => "true"} = run_filter(["priv/print_forms/hr_order_new.json"])
+      assert %{"frontend" => "true"} = run_filter(["priv/modules/brand_new/pack.json"])
+    end
+
+    test "their neighbours that no such test reads leave frontend=false" do
+      for path <- [
+            "priv/modules/exam/entity_definitions_notes.txt",
+            "priv/modules/hr/generate_pack.exs",
+            "lib/letflow/documents/form_print.ex",
+            "docs/design/four-eyes-switch.md"
+          ] do
+        assert %{"frontend" => "false"} = run_filter([path]), path
+      end
     end
   end
 

@@ -83,6 +83,10 @@ the screen (the convention of `web/src/lib/problemReport/screenShot.ts`), so eve
 run masks every value it sees marked that way in its lines and its notes. A value of another shape fails the step with a
 line that names the SHAPE and not the value.
 
+Note on the variables of the run (T-4414): besides `inputs` and the saved values, every run has `run_id` (a throw-away
+value), `previous_month_year` and `previous_month` (the month before the day of the run, for example `2026` and `11`): an
+API step of a screen that opens the month before today names that month in its path without a calendar date in the file.
+
 ## 3. Rules
 
 1. FIND BY WHAT THE USER SEES. A field is found by its visible label, a button or link by its visible text, in the
@@ -139,7 +143,8 @@ throwaway `uat-tmp-<id>`, generated), `hostname_suffix` (default `letflow.qa.biz
 - U4 (API, polled every 5 s for 150 s) `GET /api/v1/tenants/${slug}` saves `$.idp_realm_id`: the tenant record has its realm
   only after the process bound it, which is the last provisioning step. This is the scenario's proof of "provisioning done"
   (the Playwright spec reads the instance status; the driver has no instance id of a form started by a click).
-- U5 open `Tenants` (menu), the row `${slug}` is visible (polled every 5 s for 60 s).
+- U5 open `Tenants` (menu), fill `Search` with `${slug}` (the list holds twenty tenants per page, so the new one is not on
+  the first), the row `${slug}` is visible (polled every 5 s for 60 s).
 - U6 start the form again with the reserved slug `admin`; `expect_readable_refusal: Slug` (the text under the field).
 - cleanup: deactivate, then purge, both must answer 200 (a purge answer other than 200 FAILS).
 

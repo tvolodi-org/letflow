@@ -10,28 +10,42 @@
  *  The register never shows an IIN or a document number (design 6): the employees are shown as a count,
  *  because the list of the server gives the card ids of the order and the short names live on the
  *  register row of the series (a later row joins them). A draft has no number yet: its cell is empty.
+ *
+ *  "Print empty form" in the header gives the empty form of each kind that has a print form (format and
+ *  language).
  */
 import { useEffect, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { ListDetail } from '@/components/ui/listDetail'
+import { NewMenu } from '@/components/ui/NewMenu'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { parseFilename } from '@/lib/parseFilename'
+import { getUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi, type HrOrder } from './hr.api'
 import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
+import { HrPrintMenu } from './HrPrintMenu'
+import { EMPTY_PRINT_FORMS, printErrorId } from './hrPrint'
 
 /** The series of the register (design 6): the tab of each series, Л/С, К and П. */
 const SERIES = ['ls', 'k', 'p']
+
+/** The kinds the officer starts as a draft from the register: the bonus and the three kinds of the
+ *  working time (HR slice H6, row H6-6). The order of the hiring comes from the hiring process and the
+ *  order of the leave from the card of the employee, so neither is in this list. */
+const DRAFT_KINDS = ['bonus', 'weekend_work', 'overtime', 'business_trip']
 
 /** The states of an order (design 5.1) and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -49,8 +63,14 @@ const LIST_CAP = 500
 function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boolean }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const navigate = useNavigate()
+  /** The address of a new draft carries the kind and the employee of the card that opened it (HR slice H7,
+   *  build row H7-3): "New document" of the employee card opens the draft form with that employee already
+   *  in the first line. The register's own "New order" button carries neither. */
+  const [params] = useSearchParams()
+  const draftKind = params.get('kind') ?? undefined
+  const draftEmployee = params.get('employee') ?? undefined
   const [series, setSeries] = useState('k')
   const [state, setState] = useState('')
   const [year, setYear] = useState('')
@@ -58,6 +78,11 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const [picked, setPicked] = useState<string | null>(orderId ?? null)
   /** True while the officer writes a new draft in the detail pane. */
   const [creating, setCreating] = useState(newOrder ?? false)
+  /** The download of the printed register of the series that is open. */
+  const register = usePdfDownload(parseFilename)
+  /** Counts the drafts the officer starts: it is part of the key of the draft form, so "New order" always
+   *  mounts an empty form and no value of the last draft or of the open order is carried over. */
+  const [draftSeq, setDraftSeq] = useState(0)
 
   // The route names the order that is open: a new route opens the draft, the route of an order opens it.
   useEffect(() => {
@@ -68,13 +93,15 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   }, [newOrder])
 
   const list = useQuery({
-    queryKey: keys.hr.orders({ series, state, year }),
+    queryKey: keys.orders({ series, state, year }),
     queryFn: () => hrApi.orders({ series, state: state || undefined, year: year || undefined }),
     // The rows of the last series stay on the screen while the next one is read: the filters of the
     // register do not disappear under the reader when the tab changes.
     placeholderData: keepPreviousData,
     retry: false,
   })
+
+  const pdf = usePdfDownload(parseFilename)
 
   const orders: HrOrder[] = list.data?.items ?? []
   const status = (list.error as { status?: number } | null | undefined)?.status
@@ -92,14 +119,44 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
     setCreating(false)
     navigate('/admin/hr/orders')
   }
-  /** The new draft opens in the detail pane of the register. */
-  const startNew = (): void => {
+  /** The new draft opens in the detail pane of the register; the route names the kind of it. */
+  const startNew = (kind: string): void => {
     setPicked(null)
     setCreating(true)
-    navigate('/admin/hr/orders/new')
+    setDraftSeq((n) => n + 1)
+    navigate(`/admin/hr/orders/new?kind=${encodeURIComponent(kind)}`)
   }
 
-  const detail = creating ? <HrOrderPage /> : picked != null ? <HrOrderPage orderId={picked} /> : null
+  /**
+   * The printed register of the series that is open: the same rows the list shows (the tab, the
+   * state and the year filters), one line per order -- the number, the date, the kind, the
+   * employees and the state, never an IIN. The print language is the UI language (kk UI kk, else
+   * ru: the official forms exist in ru and kk only).
+   */
+  const printRegister = (): void => {
+    void register.run(
+      'register',
+      () =>
+        hrApi.printRegister({
+          series,
+          state: state || undefined,
+          year: year || undefined,
+          lang: getUiLocale() === 'kk' ? 'kk' : 'ru',
+        }),
+      `register-${series}.pdf`,
+      () => 'hr.orders.printError',
+    )
+  }
+
+  const detail = creating ? (
+    <HrOrderPage
+      key={`new:${draftSeq}:${draftKind ?? ''}:${draftEmployee ?? ''}`}
+      kind={draftKind}
+      prefillEmployee={draftEmployee}
+    />
+  ) : picked != null ? (
+    <HrOrderPage key={`order:${picked}`} orderId={picked} />
+  ) : null
 
   return (
     <>
@@ -108,11 +165,55 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
         title={t('hr.orders.title')}
         lede={t('hr.orders.lede')}
         actions={
-          <Button variant="primary" onClick={startNew} data-testid="hr-orders-new">
-            {t('hr.orders.new')}
-          </Button>
+          // A refused register shows no action (the rule 3 of the design system, the owner checklist 13:
+          // no dead button): the officer without the HR permission cannot read the orders, so the print
+          // of the register, the empty forms and the new order are not offered next to the refusal of
+          // the server — they would only fail on it. The same shape as the hirings screen
+          // (HrHiringsPage, the build row B8 of T-4439).
+          forbidden ? undefined : (
+            <>
+              <Button
+                variant="secondary"
+                onClick={printRegister}
+                disabled={register.busyKey !== null}
+                data-testid="hr-orders-print-register"
+              >
+                {t('hr.orders.printRegister')}
+              </Button>
+              <HrPrintMenu
+                label={t('hr.print.empty')}
+                testId="hr-orders-print-empty"
+                groups={EMPTY_PRINT_FORMS.map(({ id, kind, type }) => ({
+                  id,
+                  title: type ? `${t(`hr.orders.kind.${kind}`)}: ${t(`hr.dismissal.type.${type}`)}` : t(`hr.orders.kind.${kind}`),
+                }))}
+                busy={pdf.busyKey !== null}
+                onPick={(id, format, lang) => {
+                  const form = EMPTY_PRINT_FORMS.find((f) => f.id === id)
+                  if (!form) return
+                  void pdf.run(
+                    `${id}-${format}-${lang}`,
+                    () => hrApi.printEmptyOrder(form.kind, format, lang, form.type),
+                    `${[form.kind, form.type].filter(Boolean).join('_')}_empty.${format}`,
+                    printErrorId,
+                  )
+                }}
+              />
+              <NewMenu
+                label={t('hr.orders.new')}
+                data-testid="hr-orders-new"
+                items={DRAFT_KINDS.map((kind) => ({
+                  id: kind,
+                  label: t(`hr.orders.kind.${kind}`),
+                  onSelect: () => startNew(kind),
+                }))}
+              />
+            </>
+          )
         }
       />
+      {register.error !== null && <Banner tone="danger">{t(register.error)}</Banner>}
+      {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
       <QueryStateBoundary state={forbidden ? 'permission-denied' : 'success'}>
         <ListDetail
           screen="hr.orders"

@@ -12,6 +12,7 @@ import { ActorRegistry, type ActorSession } from './actors'
 import { extractFirst, findMail, mailpitReachable, type FetchLike } from './mailpit'
 import {
   expectedStatus,
+  previousMonthVars,
   failureLine,
   isReadableRefusal,
   isSecretName,
@@ -79,7 +80,7 @@ export function loadScenario(file: string): Scenario {
 /** The values of `inputs`: env UAT_BROWSER_INPUT_<NAME>, else the file's `defaults`, else a generated throw-away value. */
 export function buildVars(s: Scenario, env: NodeJS.ProcessEnv): Record<string, string> {
   const run = Math.random().toString(36).slice(2, 10)
-  const vars: Record<string, string> = { run_id: run }
+  const vars: Record<string, string> = { run_id: run, ...previousMonthVars(new Date()) }
   for (const name of s.inputs ?? []) {
     const given = env[`UAT_BROWSER_INPUT_${name.toUpperCase()}`] ?? s.defaults?.[name]
     vars[name] = given !== undefined ? subst(given, vars) : name === 'slug' ? `uat-tmp-${run}` : ''
@@ -109,14 +110,36 @@ function field(page: Page, label: string): Locator {
  * step meant to navigate.
  */
 async function buttonOf(page: Page, name: string, opts?: { badge?: boolean; wait?: number }): Promise<Locator> {
-  const exact = page.getByRole('button', { name: labelRe(name) }).or(page.getByRole('link', { name: labelRe(name) }))
+  // A TAB of a record (the tab strip of a detail panel, T-1954) is a button with the role `tab`: the
+  // role of the element wins over the tag, so the lookup has to ask for it by name.
+  // The ITEM of a menu (the "New" menu of the page header, `components/ui/NewMenu.tsx`) is a link with
+  // the role `menuitem`, so it is not a `link` for the lookup either: the user clicks it by its visible
+  // text, and the run of a scenario that names a kind of the menu (BP-HR-71, BP-PLATFORM-61) has to
+  // reach it the same way.
+  const exact = page
+    .getByRole('button', { name: labelRe(name) })
+    .or(page.getByRole('link', { name: labelRe(name) }))
+    .or(page.getByRole('tab', { name: labelRe(name) }))
+    .or(page.getByRole('menuitem', { name: labelRe(name) }))
   if (!opts?.badge) return exact.first()
   const appeared = await exact
     .first()
     .waitFor({ state: 'visible', timeout: opts.wait ?? 3000 })
     .then(() => true, () => false)
   if (appeared) return exact.first()
-  return page.getByRole('button', { name: countedLabelRe(name) }).or(page.getByRole('link', { name: countedLabelRe(name) })).first()
+  const counted = page
+    .getByRole('button', { name: countedLabelRe(name) })
+    .or(page.getByRole('link', { name: countedLabelRe(name) }))
+    .or(page.getByRole('tab', { name: countedLabelRe(name) }))
+  const appearedCounted = await counted
+    .first()
+    .waitFor({ state: 'visible', timeout: opts.wait ?? 3000 })
+    .then(() => true, () => false)
+  if (appearedCounted) return counted.first()
+  // A ROW of a tree (the master column of a ListDetail screen, the record of a company) is a div with
+  // the role `treeitem`: it carries the name of the record and its code, so it is found by the text it
+  // holds and not by an exact label.
+  return page.getByRole('treeitem', { name: new RegExp(esc(name), 'i') }).first()
 }
 
 const rowOf = (page: Page, text: string): Locator => page.locator('tr, [role="row"], li').filter({ hasText: text }).first()
@@ -183,7 +206,8 @@ async function whatWasSeen(page: Page): Promise<string> {
 async function refusalUnder(page: Page, label: string): Promise<string> {
   const f = field(page, label)
   const ids = ((await f.getAttribute('aria-describedby', { timeout: 1000 }).catch(() => null)) ?? '').split(/\s+/).filter(Boolean)
-  for (const id of ids) {
+  // The hint of a field (`<id>-hint`, components/ui/Field.tsx) is described by the control too, and it is not a refusal.
+  for (const id of ids.filter((x) => !x.endsWith('-hint'))) {
     const t = await page.locator(`[id="${id}"]`).innerText({ timeout: 500 }).catch(() => '')
     if (t.trim()) return t
   }
@@ -244,7 +268,7 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       return
     case 'expect_text':
     case 'expect_visible':
-      await run(`text "${String(arg)}"`, () => expect(page.getByText(String(arg), { exact: false }).first()).toBeVisible({ timeout: wait }))
+      await run(`text "${String(arg)}"`, () => expect(page.getByText(String(arg), { exact: false }).filter({ visible: true }).first()).toBeVisible({ timeout: wait }))
       return
     case 'expect_not_text':
       await run(`no text "${String(arg)}"`, async () => {
@@ -313,8 +337,9 @@ async function playVerb(page: Page, verb: Verb, arg: unknown, wait: number, vars
       let seen = ''
       try {
         await expect
-          .poll(async () => (seen = await refusalUnder(page, label)), { timeout: wait })
-          .toSatisfy((t: string) => isReadableRefusal(t))
+          // Playwright's expect has no `toSatisfy` (a Vitest matcher): the poll answers the verdict itself.
+          .poll(async () => isReadableRefusal((seen = await refusalUnder(page, label))), { timeout: wait })
+          .toBe(true)
       } catch {
         throw new StepFailure(verb, `a readable sentence under "${label}"`, seen || (await whatWasSeen(page)))
       }
@@ -415,8 +440,9 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
     if (!verdict.ok) throw new StepFailure(`do ${call.api} ${call.path}`, verdict.expected, verdict.saw)
   }
   for (const [name, path] of Object.entries(step.save ?? {})) {
-    const v = readPath(json, path)
-    if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${path} in the answer`, 'no such field')
+    const at = subst(path, vars)
+    const v = readPath(json, at)
+    if (v === undefined) throw new StepFailure(`do ${call.api} ${call.path}`, `${at} in the answer`, 'no such field')
     vars[name] = v
   }
 }

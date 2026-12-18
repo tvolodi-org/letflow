@@ -88,8 +88,19 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # T-4406: the HR employee card writer (create); T-4407: the change of a card (update);
     # T-4434: the tax-deduction ticks of the card (update)
     "lib/letflow/modules/hr/cards.ex" => 3,
-    # T-4435 (H3 B2): the assignment register writers of hiring (create, delete) and the card status (update)
-    "lib/letflow/modules/hr/hiring.ex" => 3,
+    # T-4435 (H3 B2): the assignment register writers of hiring (create, delete) and the card status (update);
+    # T-4440 (H3 B9): the labour contract writers (create, update)
+    "lib/letflow/modules/hr/hiring.ex" => 5,
+    # T-4587: the cancel of a hiring deletes its draft application, contract and order
+    "lib/letflow/modules/hr/hiring_process.ex" => 1,
+    # T-4451 (H4-1): the dismissal documents and the notice register row (create, update, delete).
+    "lib/letflow/modules/hr/dismissal_documents.ex" => 3,
+    # T-4452 (H4-2): the effects of an approved dismissal order (one update: assignment rows and card status)
+    "lib/letflow/modules/hr/dismissal_effects.ex" => 1,
+    # T-4457 (H5-2): the leave application writers (create, update, delete of a draft)
+    "lib/letflow/modules/hr/leave.ex" => 3,
+    # T-4458 (H5-3): the leave balance register writer (one movement: taken, returned or a correction)
+    "lib/letflow/modules/hr/leave_movements.ex" => 1,
     "lib/letflow/modules/locations/tree.ex" => 2,
     # REQ-660: the legal company and site writers of module org
     "lib/letflow/modules/hr/orders.ex" => 4,
@@ -105,6 +116,8 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # REQ-701: the count sheet writers (create and update of lines, entries and the order header)
     "lib/letflow/modules/stock/count_sheet.ex" => 2,
     # REQ-717: count_signature rows and the order header update (signing, differences)
+    # T-4599: the conclusion register writes (create, update, delete; tenant-wide managed types).
+    "lib/letflow/modules/stock/conclusions.ex" => 3,
     "lib/letflow/modules/stock/count_differences.ex" => 2,
     "lib/letflow/record_triggers/apply.ex" => 3,
     "lib/letflow/scheduler/record_deadline_sweep.ex" => 1,

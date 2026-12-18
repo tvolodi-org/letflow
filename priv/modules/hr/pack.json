@@ -925,6 +925,267 @@
       "entity_definition_id": "b5b7dcee-2d12-ff36-bfd7-4d45bb409e54",
       "logical_shape_version": "27b3a765fb671a7ea49387057c0b77959cd7d5cd294b3e19c36caacc8de59cb2",
       "name": "hr_assignment"
+    },
+    {
+      "definition_json": {
+        "description": "T-4451 / HR slice H4 (design h4-dismissal.md section 1, build task H4-1). The basis document of a dismissal: kind application (the employee's) or notice (the employer's, negative probation result). A notice is numbered at approval on the notice register row. Restricted at install; written only by the HR routes.",
+        "display_name": "HR Dismissal Document",
+        "fields": [
+          {
+            "name": "kind",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "document_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "place",
+            "type": "string"
+          },
+          {
+            "name": "free_text",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "type": "string"
+          },
+          {
+            "name": "legal_basis",
+            "type": "string"
+          },
+          {
+            "name": "grounds",
+            "type": "json"
+          },
+          {
+            "name": "postal_address",
+            "type": "string"
+          },
+          {
+            "name": "personal_email",
+            "type": "string"
+          },
+          {
+            "name": "position_id",
+            "type": "string"
+          },
+          {
+            "name": "unit_id",
+            "type": "string"
+          },
+          {
+            "name": "register_row_id",
+            "type": "string"
+          }
+        ],
+        "name": "hr_dismissal_document"
+      },
+      "display_name": "HR Dismissal Document",
+      "entity_definition_id": "9154859a-3be7-24fa-f6ff-e991556e7a1a",
+      "logical_shape_version": "b2b8942710964ddf444492a4ff0fd69a6487865f9115acf602810e88daf652fa",
+      "name": "hr_dismissal_document"
+    },
+    {
+      "definition_json": {
+        "description": "T-4451 / HR slice H4 (design D3). One register line per approved employer's notice (D-225: a register, not a ledger). Bound to the number definition hr.notice at install; written only inside the approve transaction.",
+        "display_name": "HR Notice Register",
+        "fields": [
+          {
+            "name": "document_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "notice_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "approved_by",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "approved_at",
+            "required": true,
+            "type": "datetime"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "document_id",
+            "name": "fk_hr_notice_register_document_id",
+            "references_entity": "hr_dismissal_document"
+          }
+        ],
+        "name": "hr_notice_register"
+      },
+      "display_name": "HR Notice Register",
+      "entity_definition_id": "c7e3e88e-c667-a666-6592-7d7b08f78fc6",
+      "logical_shape_version": "1dcdaebbd3f38c21b15b00f5661fa57feae3eeb3f72cdabecc37807d0dbff390",
+      "name": "hr_notice_register"
+    },
+    {
+      "definition_json": {
+        "description": "T-4457 / HR slice H5 (design h5-vacation.md sections 1 and 8, build task H5-2). The leave application of one working employee: a document kind with no series. Restricted at install like the other HR types; written only by the HR routes.",
+        "display_name": "HR Leave Application",
+        "fields": [
+          {
+            "name": "employee_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "application_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "annual_leave",
+              "unpaid_leave",
+              "study_leave"
+            ],
+            "name": "leave_type",
+            "type": "enum"
+          },
+          {
+            "name": "date_from",
+            "type": "date"
+          },
+          {
+            "name": "date_to",
+            "type": "date"
+          },
+          {
+            "name": "pay_month",
+            "type": "string"
+          },
+          {
+            "name": "not_needed_reason",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "counted_days",
+            "type": "integer"
+          },
+          {
+            "name": "excluded_holidays",
+            "type": "integer"
+          },
+          {
+            "name": "holidays_setting",
+            "type": "string"
+          }
+        ],
+        "name": "hr_leave_application"
+      },
+      "display_name": "HR Leave Application",
+      "entity_definition_id": "1a7fc64c-72e8-18fb-d7e8-b1ff13df7e72",
+      "logical_shape_version": "c9a7269303ef3246fdce41c5ede6fed1147c06e1e3c4affd0e0a87acb34f6e54",
+      "name": "hr_leave_application"
+    },
+    {
+      "definition_json": {
+        "description": "T-4458 / HR slice H5 (design h5-vacation.md section 3, build task H5-3). ONE movement of the leave balance of ONE employee: taken (the approved annual-leave order, the counted days with a minus sign), returned (its cancelling order, the same days with a plus sign), compensation (the dismissal order, H5-5) or correction (the officer's word, with a reason, either sign). The register is not a ledger (D-225): it only grows, a movement is never deleted. The type is restricted at install: it is read only through the HR routes. Invented data only in tests (D-261).",
+        "display_name": "HR Leave Movement",
+        "fields": [
+          {
+            "name": "employee_card_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "taken",
+              "returned",
+              "compensation",
+              "correction"
+            ],
+            "name": "kind",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "decimal_precision": 5,
+            "decimal_scale": 2,
+            "decimal_strict": true,
+            "name": "days",
+            "required": true,
+            "type": "decimal"
+          },
+          {
+            "enum_values": [
+              "order",
+              "correction"
+            ],
+            "name": "source",
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "source_id",
+            "type": "string"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "employee_card_id",
+            "name": "fk_hr_leave_movement_employee_card_id",
+            "references_entity": "hr_employee_card"
+          }
+        ],
+        "name": "hr_leave_movement"
+      },
+      "display_name": "HR Leave Movement",
+      "entity_definition_id": "b8d18e85-b140-8070-aee9-56246ac1c583",
+      "logical_shape_version": "a745aca83a51a23c53576a9d6994e6193090488db0f7c9fca914ca36cdbe00ed",
+      "name": "hr_leave_movement"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",
@@ -934,5 +1195,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.7.0"
+  "version": "0.10.0"
 }

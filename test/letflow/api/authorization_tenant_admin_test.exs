@@ -82,8 +82,9 @@ defmodule Letflow.Api.AuthorizationTenantAdminTest do
       catalog = Catalog.permissions()
       assert :FixtureRead in catalog
 
-      # :HrOrdersSignRead is the director's per-user permission: the explicit false clause.
-      for permission <- catalog -- [:HrOrdersSignRead] do
+      # A permission a module declares as `restricted` in its access.json is held by no role
+      # without a grant (T-4645): the two HR permissions.
+      for permission <- catalog -- [:HrAccess, :HrOrdersSignRead] do
         assert Authorization.role_allows?(:TENANT_ADMIN, permission),
                "TENANT_ADMIN must hold the Catalog permission #{inspect(permission)}"
       end

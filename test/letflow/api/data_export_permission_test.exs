@@ -6,7 +6,7 @@ defmodule Letflow.Api.DataExportPermissionTest do
   alias Letflow.Support.RouteInventory
 
   test "DX-19 DataExport is the sixth to last core atom (ApprovalRulesManage, OfficialFormTemplatesManage, LedgerSettingsManage, PhotosAdd and PhotosDelete follow), tenant scope, admins only" do
-    assert Enum.at(Authorization.core_permissions(), -10) == :DataExport
+    assert Enum.at(Authorization.core_permissions(), -9) == :DataExport
     assert Authorization.required_permission(:DataExport) == :DataExport
     assert Authorization.permission_scope(:DataExport) == :tenant
 
@@ -20,7 +20,7 @@ defmodule Letflow.Api.DataExportPermissionTest do
              :DataExport
            ).kind == :Deny403
 
-    golden = File.read!("priv/permission_matrix/effective.golden")
+    golden = Letflow.GoldenRows.text()
 
     for role <- Authorization.roles() do
       verdict = if role in [:PLATFORM_ADMIN, :TENANT_ADMIN], do: "true", else: "false"

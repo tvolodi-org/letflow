@@ -105,6 +105,7 @@ defmodule Letflow.Plugs.Authorize do
   alias Letflow.Api.AuthzDenyLog
   alias Letflow.Api.Context
   alias Letflow.Api.Response
+  alias Letflow.Modules.Catalog
   alias Letflow.PlatformTenant
 
   # GH 2548: routes whose coarse 403 would reveal that a resource exists (the caller's role
@@ -113,13 +114,14 @@ defmodule Letflow.Plugs.Authorize do
   # depend on the caller's grant, never on the resource.
   # REQ-561: every scheduled-jobs route, because a 403 would tell a non-admin that the feature is
   # switched on and which ids exist.
-  @concealed_keys [:ScriptRulesAuditRead, :ScheduledJobsManage, :HrOrdersSignRead]
+  # T-4645 (D-286): a module's own concealed permissions are marked in its access.json.
+  @concealed_keys [:ScriptRulesAuditRead, :ScheduledJobsManage]
 
-  defp deny(conn, policy_key) when policy_key in @concealed_keys,
-    do: conn |> Response.not_found() |> halt()
-
-  defp deny(conn, _policy_key),
-    do: conn |> Response.forbidden("insufficient permissions") |> halt()
+  defp deny(conn, policy_key) do
+    if policy_key in @concealed_keys or Catalog.concealed_permission?(policy_key),
+      do: conn |> Response.not_found() |> halt(),
+      else: conn |> Response.forbidden("insufficient permissions") |> halt()
+  end
 
   @impl Plug
   def init(opts), do: opts
@@ -134,16 +136,15 @@ defmodule Letflow.Plugs.Authorize do
         ctx = access_context(conn, %{})
 
         # T-1570 (D-097): the tenant's add-only grant overlay, an explicit input of the pure
-        # decision; read with the plug's own prefix, `%{}` unless a grantable role is held.
-        overlay = Letflow.Api.TenantGrants.load_for(ctx.roles, schema)
-        ctx = %{ctx | role_overlay: overlay}
+        # decision; read with the plug's own prefix, `%{}` unless a grantable role is held. T-4613:
+        # lazy -- a tenant_modules query happens only when a check asks about a permission the
+        # caller could hold through a grant, and reuses the row the module gate already read.
+        # T-4555 (D-276 point 1): the overlay is per ROLE -- the HR module follows the normal
+        # model, there is no parallel list of people any more.
+        overlay =
+          Letflow.Api.TenantGrants.lazy_for(ctx.roles, schema, preloaded_settings(conn, schema))
 
-        # T-4405 (HR B2): the Chief HR Officer list is per user; read only for a route keyed
-        # `:HrAccess`, so no other request pays the query.
-        ctx = %{
-          ctx
-          | user_grants: user_grants(ctx.user_id, schema, Map.get(conn.private, :policy_key))
-        }
+        ctx = %{ctx | role_overlay: overlay}
 
         # No :policy_key private key present (a plain get/post/patch/delete)
         # -> :Unknown, which evaluate_access/2 denies for every role.
@@ -168,13 +169,13 @@ defmodule Letflow.Plugs.Authorize do
     end
   end
 
-  defp user_grants(user_id, schema, :HrAccess),
-    do: Letflow.Api.HrOfficers.grants_for(user_id, schema)
-
-  defp user_grants(user_id, schema, :HrOrdersSignRead),
-    do: Letflow.Api.HrOfficers.signer_grants_for(user_id, schema)
-
-  defp user_grants(_user_id, _schema, _policy_key), do: []
+  # The settings `Letflow.Routers.Modules` read with its version gate, only for the same schema.
+  defp preloaded_settings(conn, schema) do
+    case Map.get(conn.private, :letflow_module_settings) do
+      {^schema, module_id, settings} -> %{module_id => settings}
+      _none -> %{}
+    end
+  end
 
   @doc """
   Would the ROLE check of this plug let the caller of an already authorized `conn` through a

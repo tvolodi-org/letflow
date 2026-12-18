@@ -527,6 +527,90 @@ defmodule Letflow.Modules.Assets do
     import_functions: [
       %{entity_type: "assets_card", function: :import_card},
       %{entity_type: "assets_opening_line", function: :import_opening_line}
+    ],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "assets.assets",
+        order: 10,
+        label: %{"en" => "Assets", "ru" => "Активы", "kk" => "Активтер"}
+      },
+      %{
+        key: "assets.operations",
+        parent: "assets.assets",
+        order: 10,
+        label: %{"en" => "Operations", "ru" => "Операции", "kk" => "Операциялар"}
+      },
+      %{
+        key: "assets.analytics",
+        parent: "assets.assets",
+        order: 20,
+        label: %{"en" => "Reports", "ru" => "Отчёты", "kk" => "Есептер"}
+      },
+      %{
+        key: "assets.cards",
+        parent: "assets.operations",
+        order: 10,
+        route: "/admin/assets/cards",
+        permission: :AssetsCardWrite,
+        label: %{"en" => "Asset cards", "ru" => "Карточки активов", "kk" => "Актив карточкалары"}
+      },
+      %{
+        key: "assets.documents",
+        parent: "assets.operations",
+        order: 20,
+        route: "/admin/assets/documents",
+        permission: :AssetsRead,
+        label: %{
+          "en" => "Asset documents",
+          "ru" => "Документы по активам",
+          "kk" => "Активтер құжаттары"
+        }
+      },
+      %{
+        key: "assets.balances",
+        parent: "assets.analytics",
+        order: 30,
+        route: "/admin/assets/balances",
+        permission: :AssetsRead,
+        label: %{"en" => "Asset balances", "ru" => "Остатки активов", "kk" => "Активтер қалдығы"}
+      },
+      %{
+        key: "assets.movements",
+        parent: "assets.analytics",
+        order: 40,
+        route: "/admin/assets/movements",
+        permission: :AssetsRead,
+        label: %{
+          "en" => "Asset movements",
+          "ru" => "Движения активов",
+          "kk" => "Активтер қозғалысы"
+        }
+      },
+      %{
+        key: "assets.counts",
+        parent: "assets.operations",
+        order: 50,
+        route: "/admin/assets/counts",
+        permission: :AssetsRead,
+        label: %{
+          "en" => "Asset counts",
+          "ru" => "Инвентаризация активов",
+          "kk" => "Активтерді түгендеу"
+        }
+      },
+      %{
+        key: "assets.settings",
+        parent: "assets.assets",
+        order: 60,
+        route: "/admin/assets/settings",
+        permission: :ModulesManage,
+        label: %{
+          "en" => "Asset settings",
+          "ru" => "Настройки активов",
+          "kk" => "Активтер баптаулары"
+        }
+      }
     ]
   )
 

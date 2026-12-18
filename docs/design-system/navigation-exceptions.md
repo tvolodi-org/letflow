@@ -20,8 +20,10 @@ entry; they do not each need their own menu item.
 | `/admin/bilimbaga/exam-builder/:examId` | Builder action on an exam. |
 | `/admin/hr/employees/new` | New employee action on Employees (HR). |
 | `/admin/hr/employees/:id` | Selected employee card from Employees (HR). |
+| `/admin/hr/hirings/:id` | Selected hiring from the HR hirings list. |
 | `/admin/hr/orders/new` | New order action on the HR order register. |
 | `/admin/hr/orders/:id` | Selected order from the HR order register. |
+| `/admin/hr/registers/assignments` | Assignments tab of the Registers (HR) screen, which opens on the contract register. |
 | `/admin/maintenance/orders/:id` | Selected work order from Maintenance orders. |
 | `/admin/maintenance/orders/new` | New work order action on Maintenance orders, and Make work order on a request. |
 | `/admin/maintenance/plan/:cardId` | Plan link on a work order: the next due dates of the equipment and the move of a date. |
@@ -34,6 +36,7 @@ entry; they do not each need their own menu item.
 | `/admin/onboarding/:onboardingId/result` | Registration result after completion. |
 | `/admin/questions/:recordId/edit` | Edit action on a question. |
 | `/admin/questions/new` | New action on Questions. |
+| `/admin/stock/conclusions/:id` | Selected import or export conclusion. |
 | `/admin/stock/counts/:id` | Selected stock count. |
 | `/admin/stock/documents/:id` | Selected stock document. |
 | `/admin/stock/documents/new` | New action on Stock documents. |

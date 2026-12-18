@@ -22,10 +22,33 @@ defmodule Letflow.Modules.Hr do
   postponed by the owner). The insert is idempotent (`on_conflict: :nothing`).
 
   B1 ships no route and no new permission atom: `:HrAccess` already exists in core
-  (T-4373). B2 (T-4405) adds the Chief HR Officer list (`Letflow.Api.HrOfficers`, a per-user
-  list in the module's tenant row; the only source of `:HrAccess` for a user, read at the request
-  edge by `Letflow.Plugs.Authorize`) and the two officers routes (`Letflow.Modules.Hr.Router`),
-  guarded by the module permission `:HrOfficersManage` (tenant scope, so the tenant administrator holds it; it is not `:HrAccess`). 
+  (T-4373).
+
+  Since T-4645 (owner D-286) both permissions of the module, `:HrAccess` and `:HrOrdersSignRead`,
+  are declared in `priv/modules/hr/access.json` as `restricted`; neither is named in core code or
+  in the manifest's own `permissions` list. A new permission of the module is a line in that file.
+
+  Since T-4646 the permission of every route of the module is a line in the `routes` of the same
+  file; the manifest's `route_policies` is empty and core code names no route of the module. A new
+  route is a line there, the route in the router and a row in
+  `test/letflow/modules/hr/access_test.exs`.
+
+  ## T-4555 (owner D-276 point 1, 14 Dec 2026), version 0.8.0
+
+  The Chief HR Officer list of B2 (T-4405) is GONE: the HR module follows the NORMAL model, so
+  `:HrAccess` is granted to a ROLE through the tenant overlay (`Letflow.Api.TenantGrants`,
+  `Authorization.grantable/0`) and every user who holds that role gets the HR menu, the HR
+  processes and the HR data. The module therefore declares no permission atom of its own for the
+  list (`:HrOfficersManage` and the two officers routes are gone), and the legacy
+  `tenant_modules.settings["hr_officers"]` key of a tenant installed before this change is dropped
+  (it is never read, so it can widen nobody). The director's right of H7-2 follows the same rule:
+  the second per-user list (`hr_order_signers`) is gone with it, and `:HrOrdersSignRead` (the one
+  atom the module still declares) is granted to a role like every other permission.
+
+  The module version moved to 0.8.0 because the permission atom left the platform; that release
+  carried the narrowing in `widens_grants` (GH #2586 / decision 0055 D7). The declaration is gone
+  since 0.9.0: it describes one version step, and at the next one it matches no narrowing.
+
   ## H2 order types (T-4424, build task B1)
 
   Version 0.2.0 adds the order type `hr_order` and the three series registers
@@ -59,17 +82,45 @@ defmodule Letflow.Modules.Hr do
   The pack ships the process `hr_hiring` (`Letflow.Modules.Hr.HiringProcess`) and the card gets the
   probation fields: the end date (from the approved hiring order) and the "passed" mark.
 
+  ## H4-1 dismissal documents (T-4451, re-queued as T-4618), version 0.10.0
+
+  (0.10.0 because T-4458 took 0.9.0 on the trunk.) Adds the document type `hr_dismissal_document` (application and notice), the register
+  `hr_notice_register` (restricted like the other HR types), the notice series `hr.notice` (prefix
+  `HR`, padding 2, per year, D3) and the order kind `dismissal`
+  (`Letflow.Modules.Hr.Dismissal`).
+
+  ## H5-2 leave documents (T-4457), version 0.7.0
+
+  Adds the type `hr_leave_application` and the order kind `leave` (`Letflow.Modules.Hr.Leave`).
+
+  ## H5-3 leave balance register (T-4458), version 0.9.0
+
+  Adds the type `hr_leave_movement`, the register of the leave balance
+  (`Letflow.Modules.Hr.LeaveMovements`): one row per movement (taken, returned, compensation,
+  correction), the correction route and the plain read of the stored balance. T-4593 adds the
+  accrual computed on read to that read, with no version change (no type, route or stored row).
+
+  The version is 0.9.0, not 0.8.0: T-4555 already took 0.8.0 on the trunk (the Chief HR Officer
+  list is gone), and a version that is not above the one already deployed is a change no tenant
+  would upgrade to. The module has no per-module upgrade hook (`on_upgrade/2` is not a callback
+  of `Letflow.Modules.Module`), so the version is a stamp here: the register starts empty and the
+  officer records the opening balance with a correction.
+
+  The `widens_grants` declaration of 0.8.0 is removed in this version: it declared a narrowing
+  that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
+  a module whose version moves when no narrowing row matches it.
+
   ## H7-1 (T-4442), no version change
 
-  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row beside `hr_officers`, so the manifest declares no schema: a generic settings write would replace the whole map)
+  Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
   and the route `GET /employees/:id/documents` (the orders of one card).
 
   ## H7-2 (T-4443), no version change
 
   Adds the module permission `:HrOrdersSignRead` (the director's read of orders waiting for
-  signature; held through the per-user list `hr_order_signers` or by an officer, never by an
-  administrator's catch-all) and the three routes under `/orders-for-signature` (list, one order,
-  print without a state change).
+  signature; never by an administrator's catch-all) and the three routes under
+  `/orders-for-signature` (list, one order, print without a state change). Since T-4555 the
+  permission is granted to a role through the tenant overlay, not through a per-user list.
 
   ## H3 B5 (T-4434), version 0.3.0
 
@@ -83,6 +134,7 @@ defmodule Letflow.Modules.Hr do
 
   alias Letflow.Modules.EntityActivation
   alias Letflow.Modules.Hr.OrderKinds
+  alias Letflow.Modules.TenantModule
   alias Letflow.NumberSequences
   alias Letflow.Repo
 
@@ -99,11 +151,19 @@ defmodule Letflow.Modules.Hr do
     "hr_hiring_application",
     "hr_contract",
     "hr_contract_register",
-    "hr_assignment"
+    "hr_assignment",
+    "hr_dismissal_document",
+    "hr_notice_register",
+    "hr_leave_application",
+    "hr_leave_movement"
   ]
 
   # {series, period, suffix}: Л/С is continuous, К and П restart every year (design 4.2).
   @series_defs [{"ls", "none", "Л/С"}, {"k", "year", "К"}, {"p", "year", "П"}]
+
+  # T-4555: the per-user lists of the earlier HR build (the Chief HR Officers and the director's
+  # order signers). They are gone with the permissions they carried; the install drops the keys.
+  @legacy_keys ["hr_officers", "hr_order_signers"]
 
   @doc "The entity types of the module (also the types restricted at install)."
   @spec entity_types() :: [String.t()]
@@ -112,21 +172,15 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.6.0",
+    version: "0.10.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
-    permissions: [:HrOfficersManage, :HrOrdersSignRead],
+    permissions: [],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
-    route_policies: [
-      {"GET", "/officers", :HrOfficersManage},
-      {"PUT", "/officers", :HrOfficersManage},
-      {"GET", "/orders-for-signature", :HrOrdersSignRead},
-      {"GET", "/orders-for-signature/:id", :HrOrdersSignRead},
-      {"POST", "/orders-for-signature/:id/print", :HrOrdersSignRead}
-    ],
+    route_policies: [],
     manages_entity_types: [
       "hr_employee_card",
       "hr_company_signer",
@@ -139,7 +193,11 @@ defmodule Letflow.Modules.Hr do
       "hr_hiring_application",
       "hr_contract",
       "hr_contract_register",
-      "hr_assignment"
+      "hr_assignment",
+      "hr_dismissal_document",
+      "hr_notice_register",
+      "hr_leave_application",
+      "hr_leave_movement"
     ],
     scope_declarations: %{
       "hr_employee_card" => :tenant_wide,
@@ -153,9 +211,83 @@ defmodule Letflow.Modules.Hr do
       "hr_hiring_application" => :tenant_wide,
       "hr_contract" => :tenant_wide,
       "hr_contract_register" => :tenant_wide,
-      "hr_assignment" => :tenant_wide
+      "hr_assignment" => :tenant_wide,
+      "hr_dismissal_document" => :tenant_wide,
+      "hr_notice_register" => :tenant_wide,
+      "hr_leave_application" => :tenant_wide,
+      "hr_leave_movement" => :tenant_wide
     },
-    import_functions: []
+    import_functions: [],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "hr.hr",
+        order: 10,
+        label: %{"en" => "HR", "ru" => "Кадры", "kk" => "Кадрлар"}
+      },
+      %{
+        key: "hr.hiring",
+        parent: "hr.hr",
+        order: 10,
+        label: %{"en" => "Hiring", "ru" => "Наём", "kk" => "Жалдау"}
+      },
+      %{
+        key: "hr.staff_records",
+        parent: "hr.hr",
+        order: 20,
+        label: %{"en" => "Staff records", "ru" => "Кадровый учёт", "kk" => "Кадрлық есеп"}
+      },
+      %{
+        key: "hr.time_and_payroll",
+        parent: "hr.hr",
+        order: 30,
+        label: %{
+          "en" => "Time and payroll",
+          "ru" => "Время и зарплата",
+          "kk" => "Уақыт және жалақы"
+        }
+      },
+      %{
+        key: "hr.employees",
+        parent: "hr.staff_records",
+        order: 10,
+        route: "/admin/hr/employees",
+        permission: :HrAccess,
+        label: %{"en" => "Employees (HR)", "ru" => "Сотрудники (HR)", "kk" => "Қызметкерлер (HR)"}
+      },
+      %{
+        key: "hr.orders",
+        parent: "hr.staff_records",
+        order: 20,
+        route: "/admin/hr/orders",
+        permission: :HrAccess,
+        label: %{"en" => "Orders", "ru" => "Приказы", "kk" => "Бұйрықтар"}
+      },
+      %{
+        key: "hr.timesheets",
+        parent: "hr.time_and_payroll",
+        order: 30,
+        route: "/hr/timesheets",
+        permission: :HrAccess,
+        label: %{"en" => "Timesheet", "ru" => "Табель", "kk" => "Табель"}
+      },
+      %{
+        key: "hr.hirings",
+        parent: "hr.hiring",
+        order: 40,
+        route: "/admin/hr/hirings",
+        permission: :HrAccess,
+        label: %{"en" => "Hirings", "ru" => "Наймы", "kk" => "Жалдаулар"}
+      },
+      %{
+        key: "hr.registers",
+        parent: "hr.staff_records",
+        order: 50,
+        route: "/admin/hr/registers/contracts",
+        permission: :HrAccess,
+        label: %{"en" => "Registers (HR)", "ru" => "Реестры (HR)", "kk" => "Реестрлер (HR)"}
+      }
+    ]
   )
 
   @impl true
@@ -165,7 +297,36 @@ defmodule Letflow.Modules.Hr do
   def on_install(prefix, _settings, ctx) do
     with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types),
          :ok <- create_series(prefix) do
-      with :ok <- create_contract_series(prefix), do: restrict_types(prefix)
+      with :ok <- create_contract_series(prefix),
+           :ok <- create_notice_series(prefix),
+           :ok <- drop_legacy_officers(prefix),
+           do: restrict_types(prefix)
+    end
+  end
+
+  # T-4555: the Chief HR Officer list is gone, and so is the director's order-signers list with
+  # it; the legacy keys of a tenant installed before this change are dropped here (the product has
+  # no per-module upgrade hook, so the install is the step that cleans the row). The keys are never
+  # read any more, so they can widen nobody.
+  defp drop_legacy_officers(prefix) do
+    case Repo.get_by(TenantModule, [module_id: "hr", status: :active], prefix: prefix) do
+      %TenantModule{settings: settings} = row ->
+        if is_map(settings) and Enum.any?(@legacy_keys, &Map.has_key?(settings, &1)) do
+          settings = Enum.reduce(@legacy_keys, settings, &Map.delete(&2, &1))
+
+          row
+          |> TenantModule.settings_changeset(%{settings: settings})
+          |> Repo.update(prefix: prefix)
+          |> case do
+            {:ok, _} -> :ok
+            {:error, reason} -> {:error, reason}
+          end
+        else
+          :ok
+        end
+
+      nil ->
+        :ok
     end
   end
 
@@ -188,6 +349,29 @@ defmodule Letflow.Modules.Hr do
         case NumberSequences.create_definition(attrs, prefix, module_id: "hr") do
           {:ok, _definition} -> :ok
           {:error, reason} -> {:error, {:series_definition_failed, "contract", reason}}
+        end
+    end
+  end
+
+  # T-4451 (H4-1, design D3): the number series of the employer's notice, restarting each year.
+  # Idempotent like `create_series/1`.
+  defp create_notice_series(prefix) do
+    case NumberSequences.fetch_binding("hr_notice_register", prefix) do
+      {:ok, _existing} ->
+        :ok
+
+      :none ->
+        attrs = %{
+          key: "hr.notice",
+          entity_type: "hr_notice_register",
+          prefix: "HR",
+          padding: 2,
+          period: "year"
+        }
+
+        case NumberSequences.create_definition(attrs, prefix, module_id: "hr") do
+          {:ok, _definition} -> :ok
+          {:error, reason} -> {:error, {:series_definition_failed, "notice", reason}}
         end
     end
   end

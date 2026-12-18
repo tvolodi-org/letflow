@@ -3,8 +3,8 @@
  *  The card of an employee: the list, the create (the org employee and its card in one server write), the read,
  *  the change and the change log (design `docs/bp/hr/h1-module-shell.md` sections 4.2 and 4.3). No call sends a
  *  tenant identifier: the server reads the tenant from the session, so the card of one tenant can never reach
- *  another (INV-10). The permission of every call is `HrAccess`, which the Chief HR Officer list grants at the
- *  request edge (`Letflow.Api.HrOfficers`). */
+ *  another (INV-10). The permission of every call is `HrAccess`, which a ROLE of the company carries (T-4555,
+ *  owner D-276 point 1: the grant of the role overlay, `Letflow.Api.TenantGrants`). */
 import { client } from '@/api/client'
 
 const BASE = '/api/v1/modules/hr'
@@ -35,6 +35,23 @@ export interface HrCard {
   education?: string | null
   pensioner?: boolean | null
   disability?: boolean | null
+  /** The statement of the tax deductions (HR slice H3, build row B9): the nine ticks of the Ministry form
+   *  and the date of the statement. */
+  tax_deduction_1?: boolean | null
+  tax_deduction_2?: boolean | null
+  tax_deduction_3?: boolean | null
+  tax_deduction_4?: boolean | null
+  tax_deduction_5?: boolean | null
+  tax_deduction_6?: boolean | null
+  tax_deduction_7?: boolean | null
+  tax_deduction_8?: boolean | null
+  tax_deduction_9?: boolean | null
+  tax_deduction_statement_date?: string | null
+  /** The probation of the card (HR slice H3, build row B9): the end date the hiring order copied and the
+   *  "probation passed" mark (the date and who wrote it). */
+  probation_end_date?: string | null
+  probation_passed_date?: string | null
+  probation_passed_by?: string | null
   /** The answer of a create or a change carries the warnings of the server (the same full name of another card). */
   warnings?: string[]
 }
@@ -57,6 +74,25 @@ export interface HrHistoryRow {
 export interface HrHistoryPage {
   items: HrHistoryRow[]
   truncated: boolean
+}
+
+/** One document of an employee (HR slice H7, build row H7-3): an order that names the employee or carries
+ *  it in one of its lines. `number` is there only after the approval (the server adds it). */
+export interface HrEmployeeDocument {
+  record_id: string
+  kind: string
+  series: string
+  state: string
+  order_date: string
+  number?: string
+}
+
+/** The documents of one employee: the rows, the notice of a longer list and the kinds the company offers
+ *  under "New document" (the module setting `unlinked_kinds`, HR slice H7, build row H7-1). */
+export interface HrEmployeeDocuments {
+  items: HrEmployeeDocument[]
+  truncated: boolean
+  unlinked_kinds: string[]
 }
 
 /** The exact-match filter of the list: the personnel number, the surname or the IIN. */
@@ -98,8 +134,8 @@ export function hrRefusal(err: unknown): HrRefusal {
  *
  *  A caller without the HR permission gets the 403 of the request edge and an unknown card answers the same 404 as
  *  a foreign one (INV-5); both are named by their status, the codes of the server name the rest, and an unnamed
- *  refusal falls back to the generic sentence. The shape is the one of the officers screen
- *  (`web/src/modules/hr/HrOfficersPage.tsx:41-49`). */
+ *  refusal falls back to the generic sentence. The shape is the one of the card screen
+ *  (`web/src/modules/hr/HrEmployeeCardPage.tsx:437`). */
 export function hrRefusalId(err: unknown): string {
   const e = err as { status?: number } | null | undefined
   if (e?.status === 403) return 'hr.employees.refusal.forbidden'
@@ -193,4 +229,9 @@ export const hrEmployeesApi = {
   read: (id: string) => client.get<HrCard>(`${BASE}/employees/${seg(id)}`),
   update: (id: string, attrs: Record<string, unknown>) => client.patch<HrCard>(`${BASE}/employees/${seg(id)}`, attrs),
   history: (id: string) => client.get<HrHistoryPage>(`${BASE}/employees/${seg(id)}/history`),
+  /** The documents of one employee (HR slice H7, build row H7-3): the orders that name the employee or
+   *  carry it in one of their lines. The answer carries the kinds the company offers under "New document"
+   *  (the module setting `unlinked_kinds`), so the menu of the card is read from the server and not from a
+   *  constant of the screen. */
+  documents: (id: string) => client.get<HrEmployeeDocuments>(`${BASE}/employees/${seg(id)}/documents`),
 }

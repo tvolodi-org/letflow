@@ -1,7 +1,7 @@
 import { ToastContainer } from '@/components/ui/Toast'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, NavLink, useLocation } from 'react-router-dom'
-import { ChevronsLeft, LogOut, ListChecks, RotateCcw, SlidersHorizontal } from 'lucide-react'
+import { ChevronsLeft, LogOut, ListChecks, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/auth/AuthContext'
 import { P, useAccess, type Permission } from '@/auth/access'
@@ -11,6 +11,7 @@ import { TestEnvironmentBanner } from './TestEnvironmentBanner'
 import { SkipLink } from './SkipLink'
 import { TenantHeader } from './TenantHeader'
 import { TopBar } from '@/components/ui/TopBar'
+import { useUiMessages } from '@/components/ui/uiMessages'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
 import { UI_LOCALES, UI_LOCALE_LABELS, useUiLocale, useUiLocaleStore } from '@/i18n/uiLocaleStore'
@@ -22,7 +23,11 @@ import { dlqApi } from '@/api/dlq'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import { useBranding } from '@/theming/BrandingContext'
 import { useInstalledModules } from '@/hooks/useInstalledModules'
-import { getImportTypesFor, getInstalledModuleNavItems } from '@/modules/registry'
+import { getImportTypesFor } from '@/modules/registry'
+import { moduleMenuGroups, moduleMenuItems, useMenu } from '@/hooks/useMenu'
+import { buildNavTree, NavTree } from './NavTree'
+import { NavSearch, moveBetweenLinks } from './NavSearch'
+import { countNavItems, narrowNavTree } from './navSearch'
 import { useLayoutPrefs } from '@/hooks/useLayoutPrefs'
 import { useSplit } from '@/components/ui/layout/Splitter'
 import { layoutMessages } from '@/components/ui/layout/layoutMessages'
@@ -125,6 +130,7 @@ const FLUID_PATHS = [
   '/admin/stock/documents',
   '/admin/stock/counts',
   '/admin/stock/low-stock',
+  '/admin/stock/conclusions',
   '/admin/assets/documents',
   '/admin/assets/counts',
   '/admin/problem-reports',
@@ -144,6 +150,7 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   // Side nav: collapsed flag and width are remembered (ui.layout, shell.sidenav); the drawer under 900 px is unchanged.
   const store = useLayoutPrefs()
   const lm = layoutMessages[uiLocale]
+  const ui = useUiMessages()
   const appRef = useRef<HTMLDivElement>(null)
   const layerRef = useRef<HTMLDivElement>(null)
   const [navCollapsed, setNavCollapsed] = useState(() => !!store.getShell().collapsed)
@@ -192,6 +199,11 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [navOpen])
+  // T-4633: the drawer's own close button goes away with the drawer, so the focus returns to the button that opens it.
+  const closeDrawer = () => {
+    setNavOpen(false)
+    appRef.current?.querySelector<HTMLElement>('.lf-topbar__menu')?.focus()
+  }
   const { data: installedModules = [] } = useInstalledModules()
 
   const dlqThreshold = Number(import.meta.env.VITE_DLQ_ALERT_THRESHOLD ?? '10')
@@ -214,7 +226,10 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const registerTenantIsServerDriven = hasRegisterTenantEntry(startable?.items)
   const navItems = NAV_ITEMS.filter((n) => !(registerTenantIsServerDriven && n.to === REGISTER_TENANT_NAV_ITEM))
 
-  const moduleNavItems = getInstalledModuleNavItems(installedModules)
+  // T-4630: modules that declare menu records get their items from the server; loading or failed: today's lists.
+  const { data: menu, isError: menuFailed } = useMenu()
+  const moduleNavItems = moduleMenuItems(installedModules, menuFailed ? undefined : menu, uiLocale)
+  const menuGroups = moduleMenuGroups(menuFailed ? undefined : menu, uiLocale)
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
   // Nothing gated renders until /me/access is ready: can() is false while loading or failed.
   const visibleGroups = visibleNavGroups({
@@ -226,40 +241,103 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
     importTypeCount,
   })
 
+  // T-4632: the menu's search text. Not saved, and cleared when a page is opened from the menu; the rail has no field.
+  const [menuSearch, setMenuSearch] = useState('')
+  const navRef = useRef<HTMLElement>(null)
+  const activeSearch = navState === 'collapsed' ? '' : menuSearch
+  const labelOf = (n: NavItem) => n.localizedLabel ?? navLabel(uiLocale, n.to, n.label)
+  const searchedGroups = visibleGroups.map((g) => ({
+    ...g,
+    matches: countNavItems(narrowNavTree(buildNavTree(g.items, menuGroups), activeSearch, labelOf)),
+  }))
+  const matchCount = searchedGroups.reduce((n, g) => n + g.matches, 0)
+  const searching = activeSearch.trim() !== ''
+
+  const renderNavItem = (n: NavItem) => {
+    const label = labelOf(n)
+    return (
+      <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={label} onClick={() => { setNavOpen(false); setMenuSearch('') }}>
+        <NavIcon to={n.to} label={label} />
+        <span>{label}</span>
+        {n.to === '/dlq' && dlqSeverity !== 'none' && (
+          <span
+            className={dlqSeverity === 'critical' ? 'lf-pill lf-pill--danger' : 'lf-pill lf-pill--warning'}
+            aria-label={`DLQ pending count ${pendingDlqCount}`}
+          >
+            {pendingDlqCount}
+          </span>
+        )}
+      </NavLink>
+    )
+  }
+
   return (
     <div ref={appRef} className={navOpen ? 'lf-app is-nav-open' : 'lf-app'} data-nav={navState}>
       <SkipLink label="Skip to main content" />
       {/* Sidebar: night in both themes; a drawer under 900px (is-nav-open on .lf-app). */}
       <aside className="lf-sidenav lf-night" id="app-sidenav" aria-label={navMessages[uiLocale].sidebar} data-testid="sidenav">
-        <div className="lf-sidenav__brand">
-          <div className="lf-sidenav__tenant">
-            {logoUrl != null && <img src={logoUrl} alt={appName} height={24} />}
-            {appName}
+        {/* T-4633: the pinned header. The company name with the collapse button at its right end (in the rail the button
+            is the first icon); in the drawer the same place holds "Close menu", because a drawer collapses by closing. */}
+        <div className="lf-sidenav__head" data-testid="sidenav-head">
+          <div className="lf-sidenav__brand">
+            <div className="lf-sidenav__tenant">
+              {logoUrl != null && <img src={logoUrl} alt={appName} height={24} />}
+              {appName}
+            </div>
+            <TenantHeader />
+            <TenantSwitcher />
           </div>
-          <TenantHeader />
-          <TenantSwitcher />
+          {narrow ? (
+            <button type="button" className="lf-sidenav__close" data-testid="sidenav-close" aria-label={ui.closeMenu} title={ui.closeMenu} onClick={closeDrawer}>
+              <X className="lf-icon" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="lf-sidenav__toggle"
+              data-testid="sidenav-toggle"
+              aria-expanded={navState === 'expanded'}
+              aria-controls="app-sidenav"
+              aria-label={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
+              title={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
+              onClick={() => navSplit.current?.toggle(0)}
+            >
+              <ChevronsLeft className="lf-icon" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        <nav aria-label={navMessages[uiLocale].mainNav}>
-          {visibleGroups.map((g) => (
-            <div key={g.id} className="lf-sidenav__group" role="group" aria-label={navMessages[uiLocale].groups[g.id]} data-testid={`nav-group-${g.id}`}>
+        <NavSearch
+          value={menuSearch}
+          onChange={setMenuSearch}
+          count={matchCount}
+          collapsed={navState === 'collapsed'}
+          onExpand={() => navSplit.current?.toggle(0)}
+          navRef={navRef}
+          messages={navMessages[uiLocale].search}
+        />
+
+        <nav ref={navRef} aria-label={navMessages[uiLocale].mainNav} onKeyDown={moveBetweenLinks}>
+          {/* A section without a match is hidden, not unmounted: what was open before typing is open after it. */}
+          {searchedGroups.map((g) => (
+            <div key={g.id} className="lf-sidenav__group" hidden={searching && g.matches === 0} role="group" aria-label={navMessages[uiLocale].groups[g.id]} data-testid={`nav-group-${g.id}`}>
               <div className="lf-sidenav__label">{navMessages[uiLocale].groups[g.id]}</div>
-              {g.items.map((n) => (
-                <NavLink key={n.to} to={n.to} state={navLinkState(n.to)} className="lf-sidenav__item" title={navLabel(uiLocale, n.to, n.label)} onClick={() => setNavOpen(false)}>
-                  <NavIcon to={n.to} label={navLabel(uiLocale, n.to, n.label)} />
-                  <span>{navLabel(uiLocale, n.to, n.label)}</span>
-                  {n.to === '/dlq' && dlqSeverity !== 'none' && (
-                    <span
-                      className={dlqSeverity === 'critical' ? 'lf-pill lf-pill--danger' : 'lf-pill lf-pill--warning'}
-                      aria-label={`DLQ pending count ${pendingDlqCount}`}
-                    >
-                      {pendingDlqCount}
-                    </span>
-                  )}
-                </NavLink>
-              ))}
+              <NavTree
+                items={g.items}
+                groups={menuGroups}
+                pathname={pathname}
+                flat={navState === 'collapsed'}
+                search={activeSearch}
+                labelOf={labelOf}
+                renderItem={renderNavItem}
+              />
             </div>
           ))}
+          {searching && matchCount === 0 && (
+            <p className="lf-sidenav__empty" data-testid="nav-search-empty">
+              {navMessages[uiLocale].search.nothingFound}
+            </p>
+          )}
           {startable?.truncated === true && access.can(P.InstancesStart) && (
             <p className="lf-sidenav__label" data-testid="nav-startable-truncated">
               {navMessages[uiLocale].startTruncated}
@@ -268,19 +346,6 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
         </nav>
 
         <div className="lf-sidenav__foot">
-          <button
-            type="button"
-            className="lf-sidenav__toggle"
-            data-testid="sidenav-toggle"
-            aria-expanded={navState === 'expanded'}
-            aria-controls="app-sidenav"
-            aria-label={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
-            title={navState === 'collapsed' ? lm.navExpand : lm.navCollapse}
-            onClick={() => navSplit.current?.toggle(0)}
-          >
-            <ChevronsLeft className="lf-icon" aria-hidden="true" />
-            {navState === 'expanded' && <span>{lm.navCollapse}</span>}
-          </button>
           <div data-testid="user-display-name">{session?.display_name}</div>
           <div data-testid="user-roles">{access.roles.join(', ')}</div>
           <div className="lf-btn-row">

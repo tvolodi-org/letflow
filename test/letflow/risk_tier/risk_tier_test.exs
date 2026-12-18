@@ -176,6 +176,7 @@ defmodule Letflow.RiskTierTest do
 
       assert docs == [
                "docs/agents/ORCHESTRATOR.md",
+               "docs/agents/instructions/security-invariants.md",
                "docs/agents/protocols/GIT_MERGE.md",
                "docs/agents/shared/HANDOFF_PROTOCOL.md",
                "docs/assets/asset-register.md",
@@ -185,6 +186,7 @@ defmodule Letflow.RiskTierTest do
                "docs/bp/platform.json",
                "docs/design/four-eyes-switch.md",
                "docs/frontend/x-ui-widget-vocabulary.md",
+               "docs/guides/",
                "docs/issues/[^/]+.yaml",
                "docs/migration/decisions/0061-engine-lock-order-platform-invariant.md",
                "docs/migration/decisions/0073-domain-neutral-ledger-primitive.md",
@@ -211,6 +213,8 @@ defmodule Letflow.RiskTierTest do
             "docs/bp/platform.json",
             "docs/design/four-eyes-switch.md",
             "docs/frontend/x-ui-widget-vocabulary.md",
+            "docs/agents/instructions/security-invariants.md",
+            "docs/guides/x.md",
             "docs/issues/ISS-1.yaml",
             "docs/migration/decisions/0061-engine-lock-order-platform-invariant.md",
             "docs/migration/decisions/0073-domain-neutral-ledger-primitive.md",

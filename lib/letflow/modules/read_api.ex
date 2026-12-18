@@ -116,4 +116,23 @@ defmodule Letflow.Modules.ReadApi do
   defp to_map(%Latest{} = row) do
     Map.merge(row.field_values, %{"record_id" => row.record_id, "entity_type" => row.entity_type})
   end
+
+  @doc """
+  The live records of one `type` among `ids` in tenant schema `prefix`, in one read. An id that
+  `lookup/3` would answer `:not_found` for is absent from the list.
+  """
+  @spec lookup_many(prefix :: String.t(), ids :: [term()], type :: String.t()) :: [map()]
+  def lookup_many(prefix, ids, type) when is_binary(prefix) and is_list(ids) do
+    case for(id <- ids, {:ok, uuid} <- [Ecto.UUID.cast(id)], uniq: true, do: uuid) do
+      [] ->
+        []
+
+      uuids ->
+        from(r in Latest,
+          where: r.entity_type == ^type and not r.deleted and r.record_id in ^uuids
+        )
+        |> Repo.all(prefix: prefix)
+        |> Enum.map(&to_map/1)
+    end
+  end
 end

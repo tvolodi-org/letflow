@@ -12,7 +12,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
@@ -50,7 +50,11 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
         assert install(t.tenant_id, "org").status == 201
         assert install(t.tenant_id, "hr").status == 201
         officer = user!(t.schema_name)
-        {:ok, _} = Officers.put(t.schema_name, [officer.id], "test", %{user_id: officer.id})
+        # T-4555: the HR permission is granted to a ROLE; the officer holds that role.
+        {:ok, _} =
+          TenantGrants.put_role(t.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
+        holds_role!(officer.id, ["TASK_WORKER"])
         officer.id
       end
 
@@ -87,11 +91,21 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles_of(user_id)})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4436-trace")
     |> HrRouter.call(@hr_opts)
   end
+
+  # The roles of a caller: the officer holds the role that carries the HR permission, every
+  # other caller is a tenant administrator without the grant.
+  # `:persistent_term`, not the process dictionary: a route can be called from a `Task`.
+  defp holds_role!(user_id, roles) do
+    :persistent_term.put({__MODULE__, user_id}, roles)
+    on_exit(fn -> :persistent_term.erase({__MODULE__, user_id}) end)
+  end
+
+  defp roles_of(user_id), do: :persistent_term.get({__MODULE__, user_id}, ["TENANT_ADMIN"])
 
   defp ok!(conn, status) do
     assert conn.status == status, "#{conn.status}: #{conn.resp_body}"
@@ -210,6 +224,34 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     )["record_id"]
   end
 
+  # The contracts of a tenant (the records of the type `hr_contract`).
+  defp contracts(t) do
+    from(r in Letflow.Entities.Record.Latest,
+      where: r.entity_type == "hr_contract" and not r.deleted
+    )
+    |> Repo.all(prefix: t.schema_name)
+    |> Enum.map(& &1.field_values)
+  end
+
+  # The attributes of a contract, as the form of the panel sends them (T-4440, build row B9).
+  defp contract_attrs(over \\ %{}) do
+    Map.merge(
+      %{
+        "kind" => "open_ended",
+        "contract_date" => "2026-03-01",
+        "start_date" => "2026-03-15",
+        "unit_id" => Ecto.UUID.generate(),
+        "position_id" => Ecto.UUID.generate(),
+        "work_place" => "Almaty",
+        "salary" => "250000",
+        "probation_months" => 3,
+        "probation_from" => "2026-03-15",
+        "probation_to" => "2026-06-15"
+      },
+      over
+    )
+  end
+
   test "P-1: five steps in order; the order approval completes step 3; the hiring closes", ctx do
     %{a: a, o: o} = ctx
     cand = candidate!(a)
@@ -313,6 +355,7 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
           {:get, "/hirings/#{id}"},
           {:post, "/hirings/#{id}/steps/application/complete"},
           {:post, "/hirings/#{id}/steps/application/not-needed"},
+          {:post, "/hirings/#{id}/cancel"},
           {:post, "/employees/#{id}/probation-passed"}
         ] do
       assert hr_call(a, method, path, other).status == 403, "#{method} #{path}"
@@ -495,6 +538,157 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert length(view["items"]) == 200
   end
 
+  defp cancel(t, o, id, body \\ %{"reason" => "The candidate withdrew"}),
+    do: hr_call(t, :post, "/hirings/#{id}/cancel", o, body)
+
+  defp application!(t, card, state),
+    do:
+      put!(t.schema_name, "hr_hiring_application", %{
+        "employee_id" => card,
+        "application_date" => "2026-03-01",
+        "state" => state
+      })
+
+  defp live?(t, type, id),
+    do: match?({:ok, _}, Letflow.Modules.ReadApi.lookup(t.schema_name, id, [type]))
+
+  test "C-1: a cancelled hiring is closed with its reason; only its drafts are deleted", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    bystander = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    approved_contract = contract!(a, cand, "approved")
+    draft_contract = contract!(a, cand, "draft")
+    draft_application = application!(a, cand, "draft")
+    draft_order = hiring_order!(a, o, cand, approved_contract)
+    other_contract = contract!(a, bystander, "draft")
+    other_order = hiring_order!(a, o, bystander, contract!(a, bystander, "approved"))
+
+    view = ok!(cancel(a, o, id), 200)
+    assert view["state"] == "cancelled"
+    assert view["next_step"] == nil
+    assert view["employee_id"] == cand
+
+    assert %{"by" => ^o, "reason" => "The candidate withdrew", "at" => at} = view["cancellation"]
+    assert {:ok, _, _} = DateTime.from_iso8601(at)
+
+    # The officer is named by the display name the server resolved, so the screen shows a person and
+    # never the raw id (the rule 5 of the design system).
+    assert %{"by_name" => by_name} = view["cancellation"]
+    assert by_name =~ "Invented Person"
+
+    refute live?(a, "hr_contract", draft_contract)
+    refute live?(a, "hr_hiring_application", draft_application)
+    refute live?(a, "hr_order", draft_order)
+    assert live?(a, "hr_contract", approved_contract)
+    assert live?(a, "hr_contract", other_contract)
+    assert live?(a, "hr_order", other_order)
+    assert card(a, o, cand)["status"] == "candidate"
+
+    assert [%{"id" => ^id, "state" => "cancelled", "cancellation" => %{"by" => ^o}}] =
+             ok!(hr_call(a, :get, "/hirings", o), 200)["items"]
+
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200) == view
+
+    refused!(cancel(a, o, id), "hiring_not_open")
+    refused!(step(a, o, id, "contract"), "step_not_current")
+
+    # The card is free for a new hiring.
+    second = start!(a, o)
+    ok!(step(a, o, second, "application", %{"employee_id" => cand}), 200)
+  end
+
+  test "C-2: a hiring without a candidate is cancelled; a bad body or id changes nothing", ctx do
+    %{a: a, b: b, o: o, ob: ob} = ctx
+    id = start!(a, o)
+
+    for body <- [
+          %{},
+          %{"reason" => "  "},
+          %{"reason" => 5},
+          %{"reason" => String.duplicate("a", 501)},
+          %{"reason" => "a" <> <<0>>},
+          %{"reason" => "x", "tenant_id" => b.tenant_id},
+          [1]
+        ] do
+      refused!(cancel(a, o, id, body), "field_invalid")
+    end
+
+    assert cancel(b, ob, id).status == 404
+    assert cancel(a, o, Ecto.UUID.generate(), %{}).status == 404
+    assert cancel(a, o, "nonsense").status == 404
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["state"] == "open"
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["cancellation"] == nil
+
+    view = ok!(cancel(a, o, id), 200)
+    assert view["state"] == "cancelled"
+    assert view["employee_id"] == nil
+  end
+
+  test "C-3: an approved hiring order blocks the cancel until it is cancelled by an order", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+    k = contract!(a, cand, "approved")
+    ok!(step(a, o, id, "contract"), 200)
+    draft_contract = contract!(a, cand, "draft")
+    order = hiring_order!(a, o, cand, k)
+    ok!(hr_call(a, :post, "/orders/#{order}/approve", o), 200)
+
+    conn = cancel(a, o, id)
+    refused!(conn, "hiring_order_approved")
+    assert Jason.decode!(conn.resp_body)["order_id"] == order
+    assert live?(a, "hr_contract", draft_contract)
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["state"] == "open"
+
+    cancelling =
+      ok!(
+        hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "reason" => "Mistake",
+          "basis" => "Note"
+        }),
+        201
+      )
+
+    ok!(hr_call(a, :post, "/orders/#{cancelling["record_id"]}/approve", o), 200)
+
+    assert ok!(cancel(a, o, id), 200)["state"] == "cancelled"
+    refute live?(a, "hr_contract", draft_contract)
+    assert live?(a, "hr_order", order)
+    assert live?(a, "hr_order", cancelling["record_id"])
+  end
+
+  test "C-4: a finished hiring is not cancelled", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    body = %{"employee_id" => cand, "reason" => "Referral"}
+    ok!(skip(a, o, id, "application", body), 200)
+    ok!(skip(a, o, id, "contract", %{"reason" => "Signed earlier"}), 200)
+    order = hiring_order!(a, o, cand, contract!(a, cand, "approved"))
+    ok!(hr_call(a, :post, "/orders/#{order}/approve", o), 200)
+    ok!(skip(a, o, id, "deductions", %{"reason" => "None"}), 200)
+    assert ok!(skip(a, o, id, "personal_sheet", %{"reason" => "Later"}), 200)["state"] == "closed"
+
+    refused!(cancel(a, o, id), "hiring_order_approved")
+
+    cancelling =
+      ok!(
+        hr_call(a, :post, "/orders/#{order}/cancel", o, %{
+          "reason" => "Mistake",
+          "basis" => "Note"
+        }),
+        201
+      )
+
+    ok!(hr_call(a, :post, "/orders/#{cancelling["record_id"]}/approve", o), 200)
+    refused!(cancel(a, o, id), "hiring_not_open")
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["state"] == "closed"
+  end
+
   # The lock is taken on a connection of its own, so the sandbox's one connection cannot fake it.
   test "P-11: binding and the probation mark wait for the card's lock", ctx do
     %{a: a, o: o} = ctx
@@ -513,6 +707,88 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
       assert Elixir.Task.yield(waiting, 500) == nil
       Postgrex.query!(pg, "SELECT pg_advisory_unlock(hashtextextended($1, 0))", [key])
       assert {:ok, %Plug.Conn{}} = Elixir.Task.yield(waiting, 10_000)
+    end
+  end
+
+  # The contract of the step 2 (T-4440, build row B9; BP-HR-32): the body of the completion IS the
+  # contract, the server writes it and completes the step with it.
+  test "P-12: the contract step writes the contract of the card and completes the step", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    # A step completed without a contract still needs an approved contract of the card.
+    refused!(step(a, o, id, "contract"), "step_evidence_missing")
+    assert contracts(a) == []
+
+    # A broken rule writes nothing and the step stays open.
+    refused!(
+      step(a, o, id, "contract", contract_attrs(%{"kind" => "fixed_term"})),
+      "field_invalid"
+    )
+
+    assert contracts(a) == []
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "contract"
+
+    # The body of the completion is the contract: it is written and the step moves on.
+    view = ok!(step(a, o, id, "contract", contract_attrs()), 200)
+    assert view["next_step"] == "hiring_order"
+
+    assert [row] = contracts(a)
+    assert row["employee_id"] == cand
+    assert row["state"] == "approved"
+    assert row["salary"] == 250_000
+  end
+
+  # The other request of the same hiring finishes the step between the outer check and the card's lock: the
+  # handler runs in this process, right after the lock query, before the locked body.
+  test "P-14: a contract request that lost the step to another one writes nothing", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    handler = "t4440-p14-" <> id
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:letflow, :repo, :query],
+        fn _event, _measurements, %{query: query}, _config ->
+          if query =~ "pg_advisory_lock(" do
+            :telemetry.detach(handler)
+
+            {:ok, _} =
+              Letflow.Modules.Hr.Hiring.save_contract(a.schema_name, cand, contract_attrs(), o)
+
+            ok!(step(a, o, id, "contract"), 200)
+          end
+        end,
+        nil
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    refused!(
+      step(a, o, id, "contract", contract_attrs(%{"salary" => "999999"})),
+      "step_not_current"
+    )
+
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "hiring_order"
+    assert [%{"salary" => 250_000}] = contracts(a)
+  end
+
+  test "P-13: a contract value the record schema refuses is a 422, not a 500", ctx do
+    %{a: a, o: o} = ctx
+    cand = candidate!(a)
+    id = start!(a, o)
+    ok!(step(a, o, id, "application", %{"employee_id" => cand}), 200)
+
+    for over <- [%{"work_place" => 5}, %{"work_place" => "a" <> <<0>>}] do
+      refused!(step(a, o, id, "contract", contract_attrs(over)), "field_invalid")
+      assert contracts(a) == []
+      assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "contract"
     end
   end
 end

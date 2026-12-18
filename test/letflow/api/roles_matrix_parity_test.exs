@@ -355,6 +355,31 @@ defmodule Letflow.Api.RolesMatrixParityTest do
     end
   end
 
+  describe "module permissions are listed from the generated matrix, not by hand (T-4670)" do
+    test "every permission of every committed module file has a row per role there and no row in docs/roles.md" do
+      {:ok, %{rows: rows}} = parse(real_text())
+      doc_names = MapSet.new(rows, & &1.permission)
+      files = Path.wildcard("priv/permission_matrix/modules/*.golden")
+      assert length(files) > 5
+
+      listed =
+        for path <- files,
+            {:ok, matrix} = Letflow.Api.PermissionMatrix.parse(File.read!(path)),
+            permission <- matrix.permissions do
+          for role <- role_names(), do: assert(Map.has_key?(matrix.rows, {role, permission}))
+          refute MapSet.member?(doc_names, permission), permission
+          permission
+        end
+
+      assert "StockRead" in listed
+      assert "HrAccess" in listed
+    end
+
+    test "docs/roles.md points to the generated per-module files" do
+      assert real_text() =~ "priv/permission_matrix/modules/<id>.golden"
+    end
+  end
+
   # --- the comparator is not vacuous ---------------------------------------------------------------
 
   describe "mutations of an in-memory copy are detected" do

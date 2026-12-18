@@ -303,7 +303,7 @@ script.
 | **`TEST_PARALLEL_GROUP`** | `config/test.exs:142` | tags the connections of parallel test partitions |
 | **`LETFLOW_SKIP_ECTO_SETUP`** | `mix.exs:255` | skips database set-up in `mix test` |
 | **`TEST_TAIL_OUTPUT_TIMEOUT_S`** | `lib/mix/tasks/letflow.check.test.ex:1064` | test runner timeout |
-| **`GITHUB_STEP_SUMMARY`** | `lib/mix/tasks/letflow.permission_matrix.ex:266` | CI summary file |
+| **`GITHUB_STEP_SUMMARY`** | `lib/mix/tasks/letflow.permission_matrix.ex:290` | CI summary file |
 | **`LETFLOW_XREF_OUT`** | `scripts/bp/xref_calls.exs:84` | output file of the dead-code cross-reference script |
 | **`PROBE_OUT`** | `scripts/print_probe.exs:1` | output path of a print probe script |
 

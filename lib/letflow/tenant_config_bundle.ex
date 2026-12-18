@@ -106,13 +106,22 @@ defmodule Letflow.TenantConfigBundle do
         "bundle_schema_version" => @schema_version,
         "exported_at" =>
           DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601(),
-        "tenant_settings" => tenant.settings || %{},
+        "tenant_settings" => exportable_tenant_settings(tenant.settings),
         "module_settings" => modules
       }
 
       {:ok, Enum.reduce(parts, bundle, &add_part(&2, &1, tenant_id, prefix))}
     end
   end
+
+  # T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): the warning recipients are
+  # users of THIS company — they mean nothing in another company, so they stay out of the
+  # exported bundle. The warning DAYS travel: they are a company preference, not a person.
+  defp exportable_tenant_settings(settings) when is_map(settings) do
+    Map.delete(settings, "stock.conclusion_warning_user_ids")
+  end
+
+  defp exportable_tenant_settings(_settings), do: %{}
 
   defp add_part(bundle, :label_overrides, tenant_id, prefix) do
     rows =
@@ -365,6 +374,10 @@ defmodule Letflow.TenantConfigBundle do
         Repo.rollback(:not_found)
 
     current = tenant.settings || %{}
+    # T-4605 (slice S8): the recipients of the stock conclusion warning are users of the company
+    # that exported the bundle — they mean nothing here, so an imported bundle never carries them
+    # over: the importing company keeps ITS OWN recipients.
+    ts = Map.delete(ts, "stock.conclusion_warning_user_ids")
     merged = Map.merge(current, ts)
     changed_keys = ts |> Map.keys() |> Enum.filter(&(Map.get(merged, &1) != Map.get(current, &1)))
 

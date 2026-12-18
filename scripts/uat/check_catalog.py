@@ -8,7 +8,8 @@ Checks (every problem is one line `ERROR <file>: <what>`):
   * the JSON is valid and every entry has the required fields with the right types;
   * ids are unique across all catalog files and have the form BP-<AREA>-nn for the area of the file;
   * status is implemented | partial | planned (planned needs a `requirement`; the other two need tasks with code_refs);
-  * every code_ref `path:line` resolves: the file exists under the root and the line is within its length;
+  * every code_ref resolves: `path:line` -- the file exists under the root and the line is within its length;
+    `path::NAME` -- the file exists and NAME is the name or an alias of exactly one inventory item of that file;
   * every `scenario` path exists, or is null, and the `timeout_s` of every step of that scenario is a number of
     1 to 120 seconds (T-3316: the read timeout of the step's own request);
   * the optional `executed_by` of every entry: `direct` (the default) or `definition:<process_key>`; any
@@ -59,6 +60,8 @@ ENTRY_FIELDS = (
 )
 TASK_FIELDS = ("actor", "forms", "functions", "route", "code_refs", "result")
 REF_RE = re.compile(r"^(.+):(\d+)$")
+# The other form of a code_ref: the NAME of an inventory item of the file. It does not move when lines move.
+NAME_REF_RE = re.compile(r"^(.+?)::(.+)$")
 
 # The optional `executed_by` of an entry (D-175): who runs the process.
 #   `direct`            -- a hard-coded route or function (the default of every existing entry);
@@ -136,12 +139,30 @@ def line_count(path: Path) -> int:
     return len(path.read_text(encoding="utf-8", errors="replace").splitlines())
 
 
-def check_ref(root: Path, ref: str) -> str | None:
-    """None when `path:line` resolves, else the reason."""
-    m = REF_RE.match(ref) if isinstance(ref, str) else None
-    if not m:
-        return f"code_ref {ref!r} is not path:line"
-    path, line = m.group(1), int(m.group(2))
+_ITEMS_CACHE: dict[Path, list[dict]] = {}
+
+
+def inventory_items(root: Path) -> list[dict]:
+    """The items of every area of the tree, read once per root (only a `path::NAME` ref needs them)."""
+    if root not in _ITEMS_CACHE:
+        _ITEMS_CACHE[root] = INV.inventory(root, "all")
+    return _ITEMS_CACHE[root]
+
+
+def named_items(items: list[dict], path: str, name: str) -> list[dict]:
+    """The distinct items of `path` that carry `name` as their name or as an alias."""
+    hits = {it["id"]: it for it in items
+            if it["path"] == path and (it["name"] == name or name in it.get("aliases", []))}
+    return list(hits.values())
+
+
+def check_ref(root: Path, ref: str, allow_name: bool = True) -> str | None:
+    """None when `path:line` (or, if allowed, `path::NAME`) resolves, else the reason."""
+    named = NAME_REF_RE.match(ref) if allow_name and isinstance(ref, str) else None
+    m = named or (REF_RE.match(ref) if isinstance(ref, str) else None)
+    if not m or (not named and "::" in ref):
+        return f"code_ref {ref!r} is not path:line" + (" or path::NAME" if allow_name else "")
+    path = m.group(1)
     full = (root / path).resolve()
     try:
         full.relative_to(root)
@@ -149,6 +170,15 @@ def check_ref(root: Path, ref: str) -> str | None:
         return f"code_ref {ref!r} leaves the repository"
     if not full.is_file():
         return f"code_ref {ref!r}: file does not exist"
+    if named:
+        hits = named_items(inventory_items(root), path, m.group(2))
+        if not hits:
+            return f"code_ref {ref!r} names no inventory item of {path}"
+        if len(hits) > 1:
+            listed = ", ".join(f"{it['name']} (line {it['line']})" for it in hits)
+            return f"code_ref {ref!r} names {len(hits)} inventory items of {path}: {listed}"
+        return None
+    line = int(m.group(2))
     if line < 1 or line > line_count(full):
         return f"code_ref {ref!r}: line outside the file ({line_count(full)} lines)"
     return None
@@ -325,7 +355,7 @@ def parse_orphans(root: Path, area: str, errors: list[str]) -> list[dict]:
                 f"ERROR {fname}: orphan {row['function']}: proposed action must be one of {', '.join(ACTIONS)}"
             )
         ref = row["file:line"].strip("` ")
-        problem = check_ref(root, ref)
+        problem = check_ref(root, ref, allow_name=False)
         if problem:
             errors.append(f"ERROR {fname}: orphan {row['function']}: {problem}")
             continue
@@ -343,7 +373,15 @@ def covers(item: dict, entries: list[dict]) -> bool:
             if not isinstance(t, dict):
                 continue
             for ref in t.get("code_refs") or []:
-                m = REF_RE.match(ref) if isinstance(ref, str) else None
+                if not isinstance(ref, str):
+                    continue
+                named = NAME_REF_RE.match(ref)
+                if named:
+                    # an ambiguous or unknown name is refused by check_ref; here it only has to match
+                    if named.group(1) == item["path"] and named.group(2) in names:
+                        return True
+                    continue
+                m = REF_RE.match(ref)
                 if m and m.group(1) == item["path"] and item["line"] <= int(m.group(2)) <= item["end"]:
                     return True
             routes = t.get("route")

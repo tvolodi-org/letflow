@@ -99,6 +99,7 @@ import {
   wbKk,
 } from '@/modules/stock/workbook/workbookMessages'
 import { lowEn, lowRu, lowKk } from '@/modules/stock/lowStock/lowStockMessages'
+import { conclEn, conclRu, conclKk } from '@/modules/stock/conclusions/conclusionMessages'
 import { linesMessages } from '@/components/ui/lines/linesMessages'
 import {
   documentsEn as assetsDocEn,
@@ -136,8 +137,9 @@ import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
 import { groupsMessages } from '@/pages/admin/groupsMessages'
 import { tokensMessages } from '@/pages/admin/tokensMessages'
 import { signInMessages } from '@/pages/admin/signInMessages'
-import { storekeeperGrantMessages } from '@/pages/admin/storekeeperGrantMessages'
+import { roleGrantMessages, roleGrantPermissionLabels } from '@/pages/admin/roleGrantMessages'
 import { companySettingsMessages } from '@/pages/admin/companySettingsMessages'
+import { conclusionWarningsMessages } from '@/pages/admin/conclusionWarningsMessages'
 import { instancesMessages } from '@/pages/instances/instancesMessages'
 import { instanceDetailMessages } from '@/pages/instances/instanceDetailMessages'
 import { definitionsMessages } from '@/pages/definitions/definitionsMessages'
@@ -255,6 +257,10 @@ function unimportedCatalogs(
  * until the owner's native check (docs/assets/i18n-gaps.md).
  */
 const KK_SAME_AS_RU_OK: Record<string, string> = {
+  'nav:items./hr/timesheets': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
+  'hr:hr.timesheet.eyebrow': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
+  'hr:hr.timesheet.title': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
+  'hr:hr.timesheet.tab.sheet': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.employees.card.tab': 'loanword, same spelling in Kazakh (the HR card is called карточка in Kazakh too)',
   'reportProblem:factScreen': 'loanword, same spelling in Kazakh',
   'officialForms:officialForms.col.module': 'loanword, same spelling in Kazakh',
@@ -575,6 +581,9 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     checkFlatCatalog('stock.qc', fromSplit(qcEn, qcRu, qcKk))
   })
 
+  it('conclusionMessages (sub-catalog): all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('stock.concl', fromSplit(conclEn, conclRu, conclKk))
+  })
   it('lowStockMessages (sub-catalog): all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('stock.low', fromSplit(lowEn, lowRu, lowKk))
   })
@@ -631,8 +640,9 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['signIn', signInMessages],
     ['groups', groupsMessages],
     ['tokens', tokensMessages],
-    ['storekeeperGrant', storekeeperGrantMessages],
+    ['roleGrant', roleGrantMessages],
     ['companySettings', companySettingsMessages],
+    ['conclusionWarnings', conclusionWarningsMessages],
     ['instances', instancesMessages],
     ['instanceDetail', instanceDetailMessages],
     ['definitions', definitionsMessages],
@@ -664,6 +674,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('assets card actions (sub-catalog): all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('assets.cardActions', fromSplit(cardActionsEn, cardActionsRu, cardActionsKk))
+  })
+
+  it('roleGrantPermissionLabels (the plain words of the grantable permissions): all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('roleGrantPermissionLabels', roleGrantPermissionLabels)
   })
 
   it('kk is not a copy of ru (T-1357): every catalog', () => {
@@ -705,6 +719,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['stock.qc', fromSplit(qcEn, qcRu, qcKk)],
       ['stock.wb', fromSplit(wbEn, wbRu, wbKk)],
       ['stock.low', fromSplit(lowEn, lowRu, lowKk)],
+      ['stock.concl', fromSplit(conclEn, conclRu, conclKk)],
       ['formMessages', formMessages],
       ['layoutMessages', layoutMessages],
       ['nav', navMessages],
@@ -718,8 +733,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['signIn', signInMessages],
       ['groups', groupsMessages],
       ['tokens', tokensMessages],
-      ['storekeeperGrant', storekeeperGrantMessages],
+      ['roleGrant', roleGrantMessages],
+      ['roleGrantPermissionLabels', roleGrantPermissionLabels],
       ['companySettings', companySettingsMessages],
+      ['conclusionWarnings', conclusionWarningsMessages],
       ['instances', instancesMessages],
       ['instanceDetail', instanceDetailMessages],
       ['definitions', definitionsMessages],

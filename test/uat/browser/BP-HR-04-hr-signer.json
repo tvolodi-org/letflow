@@ -1,0 +1,248 @@
+{
+  "id": "BP-HR-04-hr-signer",
+  "bp_entry": "BP-HR-04",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "description": "HR slice H1, row W3 (BP-HR-04): the Chief HR Officer keeps the Company signer. The run gives the role Tenant administrator the HR permission first (nobody holds it after the install, D-265), so the HR routes of the company answer him: the HR access follows the role (T-4555, D-276), and the cleanup gives the role back the permissions it had. It then creates an invented company, names a signer of it from a date, names a second one from a later date and sees that the first period ends the day before. All people are invented (D-261).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "officer": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "officer",
+      "says": "Read the permissions the roles of the company carry: the run gives the list of the tenant administrator role back in its cleanup.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-grants"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "admin_grants_before": {
+          "pick": "$.roles.TENANT_ADMIN",
+          "default": []
+        }
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "officer",
+      "says": "Give the role Tenant administrator of this company the HR permission: the HR access follows the role (T-4555, D-276), so the signer routes and the HR menu answer the user who holds it.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "TENANT_ADMIN",
+          "permissions": [
+            "HrAccess"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U4",
+      "actor": "officer",
+      "says": "Create the company of this run: an invented legal company, never a real one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "UAT-HR-${run_id}",
+          "name": "UAT Holding ${run_id}",
+          "bin": "990000000001",
+          "idempotency_key": "uat-hr-company-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "company_id": "$.record_id"
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "officer",
+      "says": "Open the legal companies of the tenant and the record of the company of the run: the Company signer is a setting of the company, so it is the tab 'Подписанты' of that record (the owner rule of 15 Dec 2026).",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "open": "menu:Юридические лица"
+        },
+        {
+          "expect_visible": "UAT Holding ${run_id}"
+        },
+        {
+          "click": "UAT Holding ${run_id}"
+        },
+        {
+          "click": "Подписанты"
+        },
+        {
+          "expect_visible": "Действует с"
+        },
+        {
+          "record_text": "the tab Подписанты of the record of the legal company"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "officer",
+      "says": "The company of the run has no signer yet: the periods of that company are empty.",
+      "ui": [
+        {
+          "expect_text": "Подписанта ещё нет"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "officer",
+      "says": "Name the first signer of the company from the first of March 2026 and save: the period opens on that date.",
+      "ui": [
+        {
+          "fill": {
+            "Имя": "UAT Signer ${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "Должность": "Директор"
+          }
+        },
+        {
+          "fill": {
+            "Действует с": "01-03-2026"
+          }
+        },
+        {
+          "click": "Сохранить подписанта"
+        },
+        {
+          "expect_row": "UAT Signer ${run_id}"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "officer",
+      "says": "Name the second signer from the first of June 2026: the first period ends the day before, in the same write.",
+      "ui": [
+        {
+          "fill": {
+            "Имя": "UAT Signer 2 ${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "Должность": "Генеральный директор"
+          }
+        },
+        {
+          "fill": {
+            "Действует с": "01-06-2026"
+          }
+        },
+        {
+          "click": "Сохранить подписанта"
+        },
+        {
+          "expect_row": "UAT Signer 2 ${run_id}"
+        },
+        {
+          "expect_row": "2026-05-31"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U9",
+      "actor": "officer",
+      "says": "Try a date inside the period that is open: the server refuses the overlapping periods and the screen says so in words.",
+      "ui": [
+        {
+          "fill": {
+            "Имя": "UAT Signer 3 ${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "Должность": "Директор"
+          }
+        },
+        {
+          "fill": {
+            "Действует с": "15-04-2026"
+          }
+        },
+        {
+          "click": "Сохранить подписанта"
+        },
+        {
+          "expect_text": "Периоды одной компании не могут пересекаться"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "officer",
+      "says": "Retire the company of the run: the platform keeps the records of a retired company, but the BIN is free again.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities/${company_id}/retire",
+        "body": {
+          "idempotency_key": "uat-hr-company-retire-${run_id}"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "officer",
+      "says": "The permissions of the Tenant administrator role are back to what the run read, so nobody keeps a right the run gave.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "TENANT_ADMIN",
+          "permissions": "${admin_grants_before}"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

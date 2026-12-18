@@ -50,6 +50,9 @@ defmodule Letflow.Api.PermissionMatrix do
   @title "# letflow effective permission matrix"
   @regenerate "# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write"
   @columns "# columns: role permission allowed owner via"
+  # T-4645: after the rows, one line per module permission: `# kind <permission>=<kind>` (no space
+  # after the name, so a search for the rows of a permission, ` <permission> `, finds rows only).
+  @kind_prefix "# kind "
   @admin_roles ["PLATFORM_ADMIN", "TENANT_ADMIN"]
 
   # Exam's six atoms: their presence proves the matrix was computed over the
@@ -80,9 +83,11 @@ defmodule Letflow.Api.PermissionMatrix do
           modules: %{module_id() => String.t()},
           roles: [role_name()],
           permissions: [perm_name()],
-          rows: %{{role_name(), perm_name()} => row()}
+          rows: %{{role_name(), perm_name()} => row()},
+          kinds: %{perm_name() => String.t()}
         }
   @type build_inputs :: %{
+          optional(:kinds) => %{atom() => String.t()},
           allows?: (atom(), atom() -> boolean()),
           core_allows?: (atom(), atom() -> boolean()),
           module_permissions: [{module_id(), [atom()]}],
@@ -184,7 +189,11 @@ defmodule Letflow.Api.PermissionMatrix do
          modules: inputs.modules,
          roles: roles |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
          permissions: permissions |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
-         rows: rows
+         rows: rows,
+         kinds:
+           inputs
+           |> Map.get(:kinds, %{})
+           |> Map.new(fn {permission, kind} -> {Atom.to_string(permission), kind} end)
        }}
     end
   end
@@ -222,8 +231,9 @@ defmodule Letflow.Api.PermissionMatrix do
     build(Authorization.roles(), Authorization.permissions(), %{
       allows?: &Authorization.role_allows?/2,
       core_allows?: &Authorization.role_allows_without_module_grants?/2,
-      module_permissions: Enum.map(manifests, &{&1.id, &1.permissions}),
-      modules: Map.new(manifests, &{&1.id, &1.version})
+      module_permissions: Enum.map(manifests, &{&1.id, Catalog.permissions_of(&1)}),
+      modules: Map.new(manifests, &{&1.id, &1.version}),
+      kinds: Catalog.permission_kinds()
     })
   end
 
@@ -247,7 +257,7 @@ defmodule Letflow.Api.PermissionMatrix do
     route_refs =
       manifests
       |> Enum.flat_map(fn manifest ->
-        for {_method, _path, permission} <- manifest.route_policies,
+        for {_method, _path, permission} <- Catalog.route_policies_of(manifest),
             do: {Atom.to_string(permission), manifest.id}
       end)
       |> Kernel.++(ledger_refs(manifests))
@@ -322,7 +332,14 @@ defmodule Letflow.Api.PermissionMatrix do
         render_row(role, permission, Map.fetch!(matrix.rows, {role, permission}))
       end
 
-    Enum.join(header_lines(matrix) ++ data, "\n") <> "\n"
+    Enum.join(header_lines(matrix) ++ data ++ kind_lines(matrix), "\n") <> "\n"
+  end
+
+  defp kind_lines(matrix) do
+    matrix
+    |> Map.get(:kinds, %{})
+    |> Enum.sort()
+    |> Enum.map(fn {permission, kind} -> @kind_prefix <> permission <> "=" <> kind end)
   end
 
   @doc "The eight header lines of `render/1` (the task prints them as the module-list proof)."
@@ -362,6 +379,134 @@ defmodule Letflow.Api.PermissionMatrix do
   defp render_via(:grant), do: "grant"
   defp render_via(:none), do: "-"
 
+  # ---------------------------------------------------------------------------
+  # Golden files: one for the core, one per module (T-4670)
+  # ---------------------------------------------------------------------------
+
+  @core_file "core.golden"
+
+  @doc """
+  The committed layout of `matrix`: a map of path (relative to
+  `priv/permission_matrix/`) to file text. `core.golden` holds the rows of the
+  core-owned permissions and `modules/<id>.golden` the rows, the version and
+  the kinds of module `<id>`, so a change to one module rewrites only its own
+  file. Every file is golden format 1.
+  """
+  @spec golden_files(t()) :: %{Path.t() => String.t()}
+  def golden_files(matrix) do
+    owners = owners_of(matrix)
+
+    owned = [
+      {@core_file, :core, %{}}
+      | for(
+          {id, version} <- matrix.modules,
+          do: {"modules/#{id}.golden", {:module, id}, %{id => version}}
+        )
+    ]
+
+    Map.new(owned, fn {path, owner, modules} ->
+      permissions = Enum.filter(matrix.permissions, &(owners[&1] == owner))
+
+      part = %{
+        format: @format,
+        modules: modules,
+        roles: if(permissions == [], do: [], else: matrix.roles),
+        permissions: permissions,
+        rows: Map.filter(matrix.rows, fn {{_role, _perm}, row} -> row.owner == owner end),
+        kinds: matrix |> Map.get(:kinds, %{}) |> Map.take(permissions)
+      }
+
+      {path, render(part)}
+    end)
+  end
+
+  @doc """
+  The inverse of `golden_files/1`: parses every file and joins them into one
+  matrix, the value `freshness/2` and `classify/3` work on. Strict: `core.golden`
+  must be present, no other file name than the two shapes is accepted, a file
+  may hold only rows and kinds of its own owner (and a module file only its own
+  module's version), and the files with rows must name the same roles.
+  """
+  @spec join_files(%{Path.t() => String.t()}) ::
+          {:ok, t()} | {:error, {:golden_file, Path.t(), term()}}
+  def join_files(files) do
+    with {:ok, core_text} <- fetch_core(files),
+         {:ok, core} <- parse_file(@core_file, core_text) do
+      files
+      |> Map.delete(@core_file)
+      |> Enum.sort()
+      |> Enum.reduce_while({:ok, core}, fn {path, text}, {:ok, acc} ->
+        with {:ok, part} <- parse_file(path, text),
+             :ok <- same_roles(path, acc, part) do
+          {:cont, {:ok, merge_part(acc, part)}}
+        else
+          error -> {:halt, error}
+        end
+      end)
+    end
+  end
+
+  defp fetch_core(files) do
+    case Map.fetch(files, @core_file) do
+      {:ok, text} -> {:ok, text}
+      :error -> {:error, {:golden_file, @core_file, :missing}}
+    end
+  end
+
+  defp parse_file(path, text) do
+    with {:ok, owner} <- file_owner(path),
+         {:ok, part} <- parse(text),
+         true <- owned_by?(part, owner) do
+      {:ok, part}
+    else
+      false -> {:error, {:golden_file, path, :wrong_owner}}
+      {:error, reason} -> {:error, {:golden_file, path, reason}}
+    end
+  end
+
+  defp file_owner(@core_file), do: {:ok, :core}
+
+  defp file_owner(path) do
+    case Path.split(path) do
+      ["modules", file] ->
+        if String.ends_with?(file, ".golden"),
+          do: {:ok, {:module, String.replace_suffix(file, ".golden", "")}},
+          else: {:error, :unexpected_file}
+
+      _other ->
+        {:error, :unexpected_file}
+    end
+  end
+
+  defp owned_by?(part, owner) do
+    modules_ok? =
+      case owner do
+        :core -> part.modules == %{}
+        {:module, id} -> Map.keys(part.modules) == [id]
+      end
+
+    modules_ok? and
+      Enum.all?(part.rows, fn {_key, row} -> row.owner == owner end) and
+      Map.keys(part.kinds) -- part.permissions == []
+  end
+
+  defp same_roles(path, acc, part) do
+    if part.roles == [] or acc.roles == [] or part.roles == acc.roles,
+      do: :ok,
+      else: {:error, {:golden_file, path, :roles_mismatch}}
+  end
+
+  defp merge_part(acc, part) do
+    %{
+      acc
+      | modules: Map.merge(acc.modules, part.modules),
+        roles: if(acc.roles == [], do: part.roles, else: acc.roles),
+        permissions: Enum.sort(acc.permissions ++ part.permissions),
+        rows: Map.merge(acc.rows, part.rows),
+        kinds: Map.merge(acc.kinds, part.kinds)
+    }
+  end
+
   @doc """
   Parses golden format 1 strictly. Roles and permissions stay strings (no
   atom is created from file input). A trailing `\\r` on a line is stripped.
@@ -374,10 +519,12 @@ defmodule Letflow.Api.PermissionMatrix do
       |> drop_final_empty()
       |> Enum.map(&String.trim_trailing(&1, "\r"))
 
-    {header, data} = Enum.split(lines, 8)
+    {header, rest} = Enum.split(lines, 8)
+    {data, kind_lines} = Enum.split_while(rest, &(not String.starts_with?(&1, @kind_prefix)))
 
     with {:ok, head} <- parse_header(header),
          {:ok, rows} <- parse_rows(data),
+         {:ok, kinds} <- parse_kinds(kind_lines, 9 + length(data)),
          :ok <- check_counts(head, rows) do
       {:ok,
        %{
@@ -385,9 +532,25 @@ defmodule Letflow.Api.PermissionMatrix do
          modules: head.modules,
          roles: rows |> Map.keys() |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort(),
          permissions: rows |> Map.keys() |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort(),
-         rows: rows
+         rows: rows,
+         kinds: kinds
        }}
     end
+  end
+
+  defp parse_kinds(lines, first_line_no) do
+    lines
+    |> Enum.with_index(first_line_no)
+    |> Enum.reduce_while({:ok, %{}}, fn {line, line_no}, {:ok, acc} ->
+      with @kind_prefix <> rest <- line,
+           [permission, kind] when permission != "" <- String.split(rest, "="),
+           true <- kind in ~w(ordinary restricted ordinary,concealed restricted,concealed),
+           false <- Map.has_key?(acc, permission) do
+        {:cont, {:ok, Map.put(acc, permission, kind)}}
+      else
+        _ -> {:halt, {:error, {:malformed_row, line_no}}}
+      end
+    end)
   end
 
   defp drop_final_empty(lines) do
@@ -574,7 +737,8 @@ defmodule Letflow.Api.PermissionMatrix do
   end
 
   defp row_lines(matrix) do
-    for {{role, permission}, row} <- matrix.rows, do: render_row(role, permission, row)
+    rows = for {{role, permission}, row} <- matrix.rows, do: render_row(role, permission, row)
+    rows ++ kind_lines(matrix)
   end
 
   @doc """
@@ -1298,8 +1462,10 @@ defmodule Letflow.Api.PermissionMatrix do
 
     # The task's final message ends with the regenerate command (design section 5 step 10).
     Enum.join(
-      ["golden stale: priv/permission_matrix/effective.golden differs from the computed matrix:"] ++
-        lines,
+      [
+        "golden stale: the files under priv/permission_matrix/ (core.golden, modules/<id>.golden) " <>
+          "differ from the computed matrix:"
+      ] ++ lines,
       "\n"
     )
   end

@@ -15,7 +15,20 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.OrderPrint
 
-  @forms ["hr_order_bonus", "hr_order_cancel"]
+  # The print form of every kind of the order engine (T-4428, T-4437: the hiring kind names
+  # `hr_order_hire`; T-4459: the leave kind names `hr_order_leave`; T-4591 adds the three time
+  # kinds).
+  @forms [
+    "hr_order_bonus",
+    "hr_order_business_trip",
+    "hr_order_cancel",
+    "hr_order_dismissal_agreement",
+    "hr_order_dismissal_probation",
+    "hr_order_hire",
+    "hr_order_leave",
+    "hr_order_overtime",
+    "hr_order_weekend_work"
+  ]
 
   defp labels({:ok, layout}) do
     for b <- layout["blocks"],
@@ -34,8 +47,19 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     xml
   end
 
-  test "K-1: the registry holds bonus, cancellation and (H3 B2) hiring" do
-    assert OrderKinds.kinds() == ["bonus", "cancellation", "hiring"]
+  test "K-1: the registry holds bonus, cancellation, hiring (H3 B2), dismissal (H4-1), leave (H5-2) and the time kinds (T-4591)" do
+    assert OrderKinds.kinds() ==
+             [
+               "bonus",
+               "business_trip",
+               "cancellation",
+               "dismissal",
+               "hiring",
+               "leave",
+               "overtime",
+               "weekend_work"
+             ]
+
     assert OrderKinds.known?("bonus")
     assert OrderKinds.series("hiring") == {:ok, "ls"}
     assert {:ok, %{employees: {1, 1}}} = OrderKinds.fetch("hiring")
@@ -64,7 +88,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     assert OrderKinds.definition_key("p") == "hr.order.p"
   end
 
-  test "P-1: both layouts validate against the catalog and every label has ru and kk" do
+  test "P-1: every layout validates against the catalog and every label has ru and kk" do
     cat = FormPrint.catalog()
 
     for form <- @forms do
@@ -102,7 +126,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     end
   end
 
-  test "P-4: both forms are the KZ defaults, so a tenant may copy them" do
+  test "P-4: every form is a KZ default, so a tenant may copy it" do
     for form <- @forms do
       assert form in CountryPack.print_forms("KZ")
     end
@@ -111,8 +135,26 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
   test "P-5: the kind registry names the print form of every kind" do
     assert OrderKinds.print_form("bonus") == {:ok, "hr_order_bonus"}
     assert OrderKinds.print_form("cancellation") == {:ok, "hr_order_cancel"}
-    assert OrderKinds.print_form("hiring") == {:error, :unknown_order_kind}
+    assert OrderKinds.print_form("hiring") == {:ok, "hr_order_hire"}
+    # T-4459 (H5-4): the leave order has its print template now.
+    assert OrderKinds.print_form("leave") == {:ok, "hr_order_leave"}
+    assert OrderPrint.empty_data("leave") == {:ok, "hr_order_leave", %{}}
     assert OrderKinds.print_form(nil) == {:error, :unknown_order_kind}
+  end
+
+  test "P-8: the three time kinds name their print form and are numbered in К and П (T-4591)" do
+    for {kind, series, max} <- [
+          {"weekend_work", "k", 200},
+          {"overtime", "k", 1},
+          {"business_trip", "p", 1}
+        ] do
+      assert OrderKinds.series(kind) == {:ok, series}
+      assert {:ok, %{employees: {1, ^max}}} = OrderKinds.fetch(kind)
+      assert OrderKinds.print_form(kind) == {:ok, "hr_order_" <> kind}
+      assert OrderPrint.empty_data(kind) == {:ok, "hr_order_" <> kind, %{}}
+      assert OrderKinds.post(kind, %{}, %{}) == :ok
+      assert OrderKinds.reverse(kind, %{}, %{}) == :ok
+    end
   end
 
   test "P-6: the empty form carries no value at all" do

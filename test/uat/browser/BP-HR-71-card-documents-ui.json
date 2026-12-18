@@ -1,0 +1,382 @@
+{
+  "id": "BP-HR-71-card-documents-ui",
+  "bp_entry": "BP-HR-71",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H7, build row H7-3 (BP-HR-71): the tab 'Документы' of the employee card and the menu 'Новый документ' that opens the draft form of an unlinked kind with that employee in the first line. The run first gives the HR permission to a ROLE (T-4555, owner D-276 point 1: the HR access is a role grant of the normal model, PUT /api/v1/tenant/role-grants; the input hr_officer_role names a built-in role with few holders, and the Chief HR Officer of the run holds it). The tenant administrator of the run keeps no grant and is the refusal of the last step. The employees of the run are invented cards of the company (D-261): their ids come as inputs of the run, because a card needs a personnel number and an active org unit, which the run does not create (the same reason as BP-HR-21 and BP-HR-22), and the three cards are 'working', because a bonus order names only cards that are not candidates (Letflow.Modules.Hr.Orders). The order of the API steps names the three employees, so the tab of every one of them shows it; the order of the screen is made from the card of the first employee, and the run does NOT fill the field of the employee: the draft form of slice H2 opens with that employee already in its first line, and the server refuses a bonus order with no employee, so the saved and the approved order prove the prefill. The number of the order is never hard-coded: the run reads the register of the series and names its own order by its title (the title carries the run id), and the number of the К series is the one the server gave. The order date is the first of December of the year of the design: the server refuses an order date outside the year of its approval, so a run in another year needs the date of that year.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "employee_card_id_a",
+    "employee_card_id_b",
+    "employee_card_id_c",
+    "hr_officer_role"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "Read the role grants of the company: the HR permission is a grant of a role, there is no list of people.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-grants"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "Give the HR permission to the role of the Chief HR Officer of the run. The administrator keeps no grant: his role does not carry it, and he is the refusal of the last step.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "${hr_officer_role}",
+          "permissions": [
+            "HrAccess"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders?series=k"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Make a bonus order that names the three employees of the run: the order shows on the card of every employee it lists (the design of the row, D1).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "bonus",
+          "order_date": "2026-12-01",
+          "title": "UAT-${run_id}-api",
+          "basis": "UAT: план на квартал",
+          "body": {
+            "reason": "UAT: квартальная премия",
+            "lines": [
+              {
+                "employee_id": "${employee_card_id_a}",
+                "amount": "1500.50"
+              },
+              {
+                "employee_id": "${employee_card_id_b}",
+                "amount": "1200.00"
+              },
+              {
+                "employee_id": "${employee_card_id_c}",
+                "amount": "900.00"
+              }
+            ]
+          },
+          "employees": [
+            "${employee_card_id_a}",
+            "${employee_card_id_b}",
+            "${employee_card_id_c}"
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "order_id": "$.record_id"
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Execute and approve that order: only an order that took effect has a number and a state of its own.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${order_id}/approve"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "Open the card of the first employee and its tab 'Документы': the order of the run is a row of it with its kind and its state.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id_a}"
+        },
+        {
+          "click": "Документы"
+        },
+        {
+          "expect_visible": "Документы сотрудника"
+        },
+        {
+          "expect_row": "Премирование"
+        },
+        {
+          "expect_visible": "Утверждён"
+        },
+        {
+          "screenshot": "the documents of the card"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "Open the card of the second employee: the same order is a row of its tab as well.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id_b}"
+        },
+        {
+          "click": "Документы"
+        },
+        {
+          "expect_row": "Премирование"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "Open the card of the third employee: the same order is a row of its tab as well.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id_c}"
+        },
+        {
+          "click": "Документы"
+        },
+        {
+          "expect_row": "Премирование"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U10",
+      "actor": "hr_officer",
+      "says": "Start a new document from the card of the first employee: the menu offers the kinds the company offers, and the bonus order opens the draft form of slice H2 with that employee already in its first line. The run fills the basis, the reason and the amount, and NOT the employee: the draft is saved and approved only when the first line names the employee of the card.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id_a}"
+        },
+        {
+          "click": "Документы"
+        },
+        {
+          "click": "Новый документ"
+        },
+        {
+          "click": "Премирование"
+        },
+        {
+          "expect_visible": "Основание"
+        },
+        {
+          "expect_visible": "ID карточки сотрудника"
+        },
+        {
+          "fill": {
+            "Заголовок": "UAT-${run_id}-card",
+            "Основание": "UAT: план на квартал",
+            "Причина": "UAT: квартальная премия",
+            "Сумма, тенге": "1500.50"
+          }
+        },
+        {
+          "screenshot": "the draft of the card"
+        },
+        {
+          "click": "Сохранить черновик"
+        },
+        {
+          "expect_text": "Черновик сохранён."
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "hr_officer",
+      "says": "Execute and approve the draft of the card: it takes the next number of the К series.",
+      "ui": [
+        {
+          "click": "Исполнить и утвердить"
+        },
+        {
+          "expect_text": "Приказ утверждён и получил номер."
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "hr_officer",
+      "says": "Read the register of the series: the order of the card is there with its number and its state. The order is named by its title (the title carries the run id), never by its place in the list.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders?series=k"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?title=UAT-${run_id}-card].state": "approved"
+        }
+      },
+      "save": {
+        "card_order_id": "$.items[?title=UAT-${run_id}-card].record_id",
+        "card_order_number": "$.items[?title=UAT-${run_id}-card].number"
+      }
+    },
+    {
+      "id": "U13",
+      "actor": "hr_officer",
+      "says": "Open the card of the first employee again: the order made from the card is a row of its tab with the number the server gave.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id_a}"
+        },
+        {
+          "click": "Документы"
+        },
+        {
+          "expect_row": "${card_order_number}"
+        },
+        {
+          "screenshot": "the documents of the card after the new order"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U14",
+      "actor": "tenant_admin",
+      "says": "The refusal: the tenant administrator holds no HR grant, so the documents of the employee are not his. The route answers with the refusal of the request edge and the card shows nothing of it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/employees/${employee_card_id_a}/documents"
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "U15",
+      "actor": "tenant_admin",
+      "says": "The same administrator opens the card of the employee: nothing of the card is on his screen.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees/${employee_card_id_a}"
+        },
+        {
+          "expect_not_text": "Карточка сотрудника"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Cancel the order of the API steps by a cancelling order: the cancelled order and its number stay in the register by design (the number is a logged gap).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${order_id}/cancel",
+        "body": {
+          "reason": "UAT: отмена заказа теста",
+          "basis": "UAT: служебная записка"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "Cancel the order made from the card the same way: the cancelling order is a draft of its own.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${card_order_id}/cancel",
+        "body": {
+          "reason": "UAT: отмена заказа теста",
+          "basis": "UAT: служебная записка"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "c3",
+      "actor": "tenant_admin",
+      "says": "The grant is taken back: the role carries no HR permission again.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "${hr_officer_role}",
+          "permissions": []
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c4",
+      "actor": "hr_officer",
+      "says": "The register of the series is read once more: the orders of the run stay in it, cancelled orders and their numbers by design.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/orders?series=k"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

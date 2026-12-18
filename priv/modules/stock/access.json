@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "permissions": [],
+  "routes": [
+    {"method": "DELETE", "path": "/documents/:id", "permission": "StockPost", "scope": "resolver"},
+    {"method": "POST", "path": "/documents", "permission": "StockPost", "scope": "resolver"},
+    {"method": "POST", "path": "/documents/:id/cancel", "permission": "StockReverse", "scope": "resolver"},
+    {"method": "POST", "path": "/documents/:id/check", "permission": "StockPost", "scope": "resolver"},
+    {"method": "POST", "path": "/documents/:id/issue", "permission": "StockPost", "scope": "resolver"},
+    {"method": "POST", "path": "/documents/:id/post", "permission": "StockPost", "scope": "resolver"},
+    {"method": "POST", "path": "/documents/:id/reverse", "permission": "StockReverse", "scope": "resolver"},
+    {"method": "POST", "path": "/documents/:id/withdraw", "permission": "StockWithdraw", "scope": "resolver"},
+    {"method": "POST", "path": "/voice/documents/:id/post-confirm", "permission": "StockPost", "scope": "resolver"},
+    {"method": "POST", "path": "/voice/documents/:id/post-direct", "permission": "StockPost", "scope": "resolver"},
+    {"method": "POST", "path": "/voice/documents/:id/post-intent", "permission": "StockPost", "scope": "resolver"},
+    {"method": "PUT", "path": "/documents/:id", "permission": "StockPost", "scope": "resolver"}
+  ]
+}

@@ -15,7 +15,7 @@ defmodule Letflow.Modules.Hr.HiringTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -23,6 +23,7 @@ defmodule Letflow.Modules.Hr.HiringTest do
   alias Letflow.Entities.Records
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.Hiring
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
   alias Letflow.TenantFixture
@@ -30,6 +31,12 @@ defmodule Letflow.Modules.Hr.HiringTest do
 
   @install_opts Letflow.Routers.TenantModules.init([])
   @hr_opts HrRouter.init([])
+
+  # T-4555 (owner D-276 point 1): the HR access is a ROLE permission now. The officer holds
+  # TASK_WORKER, which the tenant administrator granted `:HrAccess` to; the tenant administrator
+  # himself holds no grant (the HR permission is not part of any catch-all).
+  @officer_roles ["TASK_WORKER"]
+  @other_roles ["TENANT_ADMIN"]
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4435-a")
@@ -50,9 +57,14 @@ defmodule Letflow.Modules.Hr.HiringTest do
     end
 
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(b.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer_b.id})
 
     {:ok,
      a: a,
@@ -163,12 +175,15 @@ defmodule Letflow.Modules.Hr.HiringTest do
     emp["record_id"]
   end
 
-  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}),
+    do: hr_call_as(t, method, path, user_id, @officer_roles, body)
+
+  defp hr_call_as(t, method, path, user_id, roles, body) do
     conn(method, path)
     |> Map.put(:body_params, body)
-    |> Map.put(:query_params, query)
+    |> Map.put(:query_params, %{})
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4435-trace")
     |> HrRouter.call(@hr_opts)
@@ -242,6 +257,131 @@ defmodule Letflow.Modules.Hr.HiringTest do
   defp register_rows(t) do
     from(r in Letflow.Entities.Record.Latest, where: r.entity_type == "hr_order_reg_ls")
     |> Repo.all(prefix: t.schema_name)
+  end
+
+  # --- the labour contract of a card (T-4440, build row B9; BP-HR-32) --------------------------
+
+  # The contracts of a tenant (the records of the type `hr_contract`).
+  defp contracts(t) do
+    from(r in Letflow.Entities.Record.Latest,
+      where: r.entity_type == "hr_contract" and not r.deleted
+    )
+    |> Repo.all(prefix: t.schema_name)
+    |> Enum.map(& &1.field_values)
+  end
+
+  # The attributes of a contract, as the form of the panel sends them.
+  defp contract_attrs(over \\ %{}) do
+    Map.merge(
+      %{
+        "kind" => "open_ended",
+        "contract_date" => "2026-03-01",
+        "start_date" => "2026-03-15",
+        "unit_id" => Ecto.UUID.generate(),
+        "position_id" => Ecto.UUID.generate(),
+        "work_place" => "Almaty",
+        "salary" => "250000",
+        "probation_months" => 3,
+        "probation_from" => "2026-03-15",
+        "probation_to" => "2026-06-15"
+      },
+      over
+    )
+  end
+
+  test "C-1: the save writes the contract of the card; a second save rewrites it", ctx do
+    %{a: a, o: o, cand: cand} = ctx
+
+    assert {:ok, id} = Hiring.save_contract(a.schema_name, cand, contract_attrs(), o)
+    assert [row] = contracts(a)
+    assert row["employee_id"] == cand
+    assert row["state"] == "approved"
+    assert row["kind"] == "open_ended"
+    assert row["work_place"] == "Almaty"
+    assert row["probation_months"] == 3
+    assert row["probation_from"] == "2026-03-15"
+    # The salary is a number in the record (the field of the type is a loose decimal).
+    assert row["salary"] == 250_000
+
+    assert {:ok, again} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"salary" => "300000", "work_place" => "Astana"}),
+               o
+             )
+
+    assert again == id
+    assert [rewritten] = contracts(a)
+    assert rewritten["salary"] == 300_000
+    assert rewritten["work_place"] == "Astana"
+    assert rewritten["employee_id"] == cand
+  end
+
+  test "C-2: a broken rule writes nothing", ctx do
+    %{a: a, o: o, cand: cand} = ctx
+
+    # A fixed-term contract without an end date (A-5).
+    assert {:error, {:field_invalid, "end_date"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"kind" => "fixed_term"}),
+               o
+             )
+
+    # An open-ended contract with an end date (A-5).
+    assert {:error, {:field_invalid, "end_date"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"end_date" => "2026-12-31"}),
+               o
+             )
+
+    # A salary that is not a positive amount (A-6).
+    assert {:error, {:field_invalid, "salary"}} =
+             Hiring.save_contract(a.schema_name, cand, contract_attrs(%{"salary" => "0"}), o)
+
+    # The probation dates in the wrong order.
+    assert {:error, {:field_invalid, "probation_to"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{
+                 "probation_from" => "2026-06-15",
+                 "probation_to" => "2026-03-15"
+               }),
+               o
+             )
+
+    # A required field of the type that the form did not fill.
+    assert {:error, {:field_invalid, "contract_date"}} =
+             Hiring.save_contract(
+               a.schema_name,
+               cand,
+               contract_attrs(%{"contract_date" => ""}),
+               o
+             )
+
+    assert {:error, {:field_invalid, "unit_id"}} =
+             Hiring.save_contract(a.schema_name, cand, contract_attrs(%{"unit_id" => ""}), o)
+
+    assert contracts(a) == []
+  end
+
+  test "C-3: a card of another tenant is not found and nothing is written", ctx do
+    %{a: a, b: b, o: o, ob: ob, cand: cand, cb: cb} = ctx
+
+    # The card of tenant A in the schema of tenant B: nothing is found and nothing is written.
+    assert {:error, :not_found} = Hiring.save_contract(b.schema_name, cand, contract_attrs(), o)
+    assert contracts(b) == []
+    assert contracts(a) == []
+
+    # The card of tenant B in its own tenant: the contract is written there.
+    assert {:ok, _} = Hiring.save_contract(b.schema_name, cb, contract_attrs(), ob)
+    assert [%{"employee_id" => ^cb}] = contracts(b)
+    assert contracts(a) == []
   end
 
   test "H-1: a draft copies position, unit, start, salary and probation from the contract", ctx do
@@ -441,6 +581,6 @@ defmodule Letflow.Modules.Hr.HiringTest do
   test "H-8: without HrAccess the hiring routes answer 403", ctx do
     %{a: a, other: other, cand: cand} = ctx
     k = contract!(a.schema_name, cand, "approved", Ecto.UUID.generate())
-    assert hr_call(a, :post, "/orders", other, hiring(cand, k)).status == 403
+    assert hr_call_as(a, :post, "/orders", other, @other_roles, hiring(cand, k)).status == 403
   end
 end

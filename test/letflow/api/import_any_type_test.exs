@@ -19,7 +19,6 @@ defmodule Letflow.Api.ImportAnyTypeTest do
 
   @perm :EntitiesRecordsImportAnyType
   @import :EntitiesRecordsImport
-  @golden "priv/permission_matrix/effective.golden"
 
   # today's code (record_import.ex before S0-1), restated
   defp old(roles) do
@@ -41,7 +40,7 @@ defmodule Letflow.Api.ImportAnyTypeTest do
 
   test "P1 fifth-to-last core permission, tenant scope, resolves to itself, no route gates on it" do
     assert @perm in Authorization.core_permissions()
-    assert Authorization.core_permissions() |> Enum.take(-16) |> hd() == @perm
+    assert Authorization.core_permissions() |> Enum.take(-15) |> hd() == @perm
     assert Authorization.permission_scope(@perm) == :tenant
     assert Authorization.required_permission(@perm) == @perm
 
@@ -84,8 +83,7 @@ defmodule Letflow.Api.ImportAnyTypeTest do
 
   test "P5 golden rows: true for the two admins, false for the rest, never without Import" do
     rows =
-      @golden
-      |> File.read!()
+      Letflow.GoldenRows.text()
       |> String.split("\n", trim: true)
       |> Enum.reject(&String.starts_with?(&1, "#"))
       |> Enum.map(&String.split(&1, " "))

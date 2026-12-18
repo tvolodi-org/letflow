@@ -2857,7 +2857,7 @@
     "id": "BP-PLATFORM-32",
     "area": "platform",
     "title": "A cancelled document's number returns to its series only if it is the last of the series; otherwise a logged gap",
-    "description": "Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. TODAY IN THE CODE (READ at origin/main, T-4215): Letflow.NumberSequences.cancel_number/4 (lib/letflow/number_sequences.ex:449) returns the number when it is the last of its series and otherwise keeps it used and writes a GAP line to the table number_sequence_gap_log; Letflow.NumberSequences.list_gap_log/2 (lib/letflow/number_sequences.ex:550) reads the log; the unit tests are in test/letflow/number_sequences/cancel_number_test.exs. MISSING: no route reads the gap log and no permission for it exists, and no document type calls cancel_number/4 (grep -rn 'cancel_number\\|list_gap_log' lib finds callers only inside number_sequences.ex), so the HR order cancel does not use it yet. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).",
+    "description": "Common practice for numbered documents (gap-free series with an audited exception): a document is cancelled by a new document, the old one stays on file marked cancelled. If the cancelled document holds the LAST number of its series, that number is given back and the next document takes it again; if a later number already exists, the number stays used and the system records a GAP (series, period, number, who cancelled, when). A log line is written in both cases. The log is read by the tenant administrator and, for the HR series, the Chief HR Officer (CORE: the log and the rule; TENANT CUSTOMIZATION: which series use the rule, and who reads the log). Owner answer: D-267 В2, docs/bp/hr/README.md V3 and A-23. TODAY IN THE CODE (READ at origin/main, T-4215): Letflow.NumberSequences.cancel_number/4 (lib/letflow/number_sequences.ex:500) returns the number when it is the last of its series and otherwise keeps it used and writes a GAP line to the table number_sequence_gap_log; Letflow.NumberSequences.list_gap_log/2 (lib/letflow/number_sequences.ex:601) reads the log; the unit tests are in test/letflow/number_sequences/cancel_number_test.exs. MISSING: no route reads the gap log and no permission for it exists, and no document type calls cancel_number/4 (grep -rn 'cancel_number\\|list_gap_log' lib finds callers only inside number_sequences.ex), so the HR order cancel does not use it yet. Sources: ISO 9001:2015 clause 7.5.3 (control of documented information, UNVERIFIED clause text); common accounting practice that a gap in a numbered series must be explained (UNVERIFIED, no standard text read).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -2881,7 +2881,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:449"
+          "lib/letflow/number_sequences.ex:500"
         ],
         "result": "BUILT (T-4215, function level; no document type calls it yet): cancel of the LAST number returns it to the series and logs 'returned'"
       },
@@ -2893,7 +2893,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:449"
+          "lib/letflow/number_sequences.ex:500"
         ],
         "result": "BUILT (T-4215, function level): cancel of number n while n+1 exists keeps n used and writes a GAP line (series, period, number, actor, time) to number_sequence_gap_log"
       },
@@ -2905,7 +2905,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/number_sequences.ex:550"
+          "lib/letflow/number_sequences.ex:601"
         ],
         "result": "PARTIAL: the function list_gap_log/2 exists (T-4215); PLANNED: the read route, its permission and the 403 for a user without it"
       }
@@ -3667,7 +3667,7 @@
     "id": "BP-PLATFORM-41",
     "area": "platform",
     "title": "Print-template editor: the company edits its own copy of a form template, inserts known fields from a picker, and may reset the copy to the country default",
-    "description": "OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. This process is the EDITOR on top of the copy action. CORE (as in the books: a document template with merge fields over a closed field list, the engine fills data and never runs template code): a copy of a default is a draft; the administrator edits the draft, inserts fields ONLY from a picker of the known names of that form (document fields, table columns, totals, and the company fields), saves a new draft version, and activates it; the check on save is the existing one and runs again at activation and at every print. ALLOWED MARKUP (the sanitizer, lib/letflow/documents/form_template/sanitizer.ex:63-135): a Word package with the kept parts document, styles, settings, font table, numbering, theme, headers and footers, and PNG or JPEG images; REFUSED: macros, ActiveX, OLE objects, embeddings, any .bin part, custom XML, embedded fonts, alternate-content chunks, any other image type, a DOCTYPE, external relationships, field codes, tracked changes, data binding, a placeholder inside a header, footer or text box, an unknown or malformed {{name}}; DROPPED silently: document properties, web settings, footnotes, endnotes and comments. No script, no formula, no expression: a name is looked up in the closed list and replaced by plain text (never XML). NOT EDITABLE, by design: the legal text (locked names), the document data and the document numbering (they come from the posted document at print time). RESET: the company retires its copy and the print returns to the default; a rollback to an earlier version of the copy is the existing rollback. AUDIT: every save, activation, retirement and rollback writes one audit row (document.official_form_template_uploaded, _activated, _retired, _rolled_back, official_form_templates.ex:510) with actor, form, locale, version number and the SHA-256 of the file, never the text. PERMISSION: no new atom. OfficialFormTemplatesManage (lib/letflow/api/authorization.ex:644) already guards every template route; TENANT_ADMIN holds it through the derived rule, PLATFORM_ADMIN through the catch-all, it is non-assignable. PIN IMPACT: a new permission atom is NOT needed, so the permission-matrix golden (priv/permission_matrix/effective.golden:81,196,311,426,541) and the 15 position pins do not move; each NEW ROUTE the build adds under the same atom moves the route-count pins (grep 'length(snapshot) ==' and '__authz_routes__' in test/, test/letflow/api/documents_route_classes_test.exs, the tenant-admin route-count pin) and the web nav is unchanged (the page admin/official-forms exists, router.tsx:177, AppShell.tsx:80). WHAT IS HARD-WIRED TODAY (READ at origin/main, 8 Dec 2026): (a) there is NO in-app editor: a company copy is a stored Word file (.docx); the way to edit it is the round trip copy, download, edit in Word, upload as a new draft, preview, activate (routes lib/letflow/routers/documents.ex:109-143; screen web/src/pages/admin/official-forms/OfficialFormDetail.tsx, header comment line 1-2: starter, upload, refusal list, version history); (b) the field vocabulary is CLOSED per form and derived from the shipped layout (lib/letflow/documents/form_template/keys.ex:1-20): legal text (headings, captions, stamps, column titles) is locked as 'legal.*' names and a company never types a legal word; the editable names are the data fields of the form, the table columns, the totals and one company-record name, the logo ('tenant.logo', keys.ex:20); the organisation name and BIN are ordinary data fields of the form ('org_name', 'org_bin', lib/letflow/modules/stock/form_count.ex:64), filled at print time from the legal entity of the document's org unit, not from a company record; (c) there is no picker: the administrator writes {{name}} by hand in Word; an unknown or malformed name is refused (lib/letflow/documents/form_template/check.ex:18, run_join.ex:122); (d) the preview fills the template with a SYNTHETIC sample (names in square brackets, two table lines) and answers a downloaded .docx, not a screen (lib/letflow/documents/form_template/sample.ex:1-9; lib/letflow/routers/documents.ex:386-425); (e) a print uses the edited template ONLY as .docx; the PDF is always the platform layout (lib/letflow/documents/form_print.ex:55-62); (f) only languages ru and kk are filled (lib/letflow/documents/form_template.ex:77); (g) the country default is compiled data (priv/print_forms/*.json) with no write path; the copy action exists (BP-PLATFORM-38, official_form_templates.ex:77); (h) 'reset to the default' exists only as retire: retiring the active copy makes the print return to the default (BP-PLATFORM-38 step 3). WHAT THE BUILD MUST MOVE (slice 1, recommended by the BA): (1) a FIELD PICKER on the template screen: a read route that lists, for one form, the closed names in groups (document fields, table columns, totals, the logo and the company fields) with a plain-language caption each, taken from Keys.for_form so the list cannot drift from the check; (2) COMPANY FIELDS: today only the logo is a company-record name; the legal-entity name and BIN are document data. To 'insert fields from the Company record' the build adds a small closed set of company names (for example the legal name and the BIN of the tenant's own legal entity) to the vocabulary and to the filler, read from the tenant's own record only (INV-1), with the test that a name outside the set stays refused; the exact set is an OWNER decision (flag below); (3) an EDIT ACTION: 'edit the copy' downloads the copy and a 'save as new draft' takes the edited file (the upload route already does this); the screen explains every refusal in plain words (RefusalList exists, web/src/pages/admin/official-forms/RefusalList.tsx); (4) a RESET button wired to retire with an explanatory dialog (the reason dialog exists, ReasonDialog.tsx). FLAGGED TO THE OWNER (deviation or open choice, with options): OPTION A (recommended, slice 1) the Word round trip plus the picker, because the whole safety chain (sanitizer, closed list, re-check at print) already exists for .docx and a company already owns Word; OPTION B a rich-text editor in the browser that writes the .docx itself: nicer for the user, but a new editor component, a new docx writer path and a second set of markup rules to keep equal to the sanitizer; decide before it is queued; OPTION C HTML templates: a different engine, it would leave the official-form check of 0089 and is NOT recommended. Sources: ECMA-376 / ISO/IEC 29500 (Office Open XML, WordprocessingML; clause numbers UNVERIFIED, not opened); OWASP File Upload Cheat Sheet and OWASP Server-Side Template Injection guidance (edition UNVERIFIED); docs/migration/decisions/0089 (company templates of official forms, D1-D5; the decision file was not re-read in this task, the module docs of lib/letflow/documents/form_template.ex and official_form_templates.ex quote it); owner D-268 point 5 (PM order 8 Dec 2026). WALKTHROUGH: test/uat/processes/BP-PLATFORM-41-print-template-editor.json.draft (draft, blocked until the build merges; the file upload step is a runner gap: the runner has no multipart file body).",
+    "description": "OWNER D-268 point 5: print forms are templates the company edits as it wishes; the country default (BP-PLATFORM-38) stays untouched. This process is the EDITOR on top of the copy action. CORE (as in the books: a document template with merge fields over a closed field list, the engine fills data and never runs template code): a copy of a default is a draft; the administrator edits the draft, inserts fields ONLY from a picker of the known names of that form (document fields, table columns, totals, and the company fields), saves a new draft version, and activates it; the check on save is the existing one and runs again at activation and at every print. ALLOWED MARKUP (the sanitizer, lib/letflow/documents/form_template/sanitizer.ex:63-135): a Word package with the kept parts document, styles, settings, font table, numbering, theme, headers and footers, and PNG or JPEG images; REFUSED: macros, ActiveX, OLE objects, embeddings, any .bin part, custom XML, embedded fonts, alternate-content chunks, any other image type, a DOCTYPE, external relationships, field codes, tracked changes, data binding, a placeholder inside a header, footer or text box, an unknown or malformed {{name}}; DROPPED silently: document properties, web settings, footnotes, endnotes and comments. No script, no formula, no expression: a name is looked up in the closed list and replaced by plain text (never XML). NOT EDITABLE, by design: the legal text (locked names), the document data and the document numbering (they come from the posted document at print time). RESET: the company retires its copy and the print returns to the default; a rollback to an earlier version of the copy is the existing rollback. AUDIT: every save, activation, retirement and rollback writes one audit row (document.official_form_template_uploaded, _activated, _retired, _rolled_back, official_form_templates.ex:510) with actor, form, locale, version number and the SHA-256 of the file, never the text. PERMISSION: no new atom. OfficialFormTemplatesManage (lib/letflow/api/authorization.ex:644) already guards every template route; TENANT_ADMIN holds it through the derived rule, PLATFORM_ADMIN through the catch-all, it is non-assignable. PIN IMPACT: a new permission atom is NOT needed, so the permission-matrix golden (priv/permission_matrix/core.golden) and the 15 position pins do not move; each NEW ROUTE the build adds under the same atom moves the route-count pins (grep 'length(snapshot) ==' and '__authz_routes__' in test/, test/letflow/api/documents_route_classes_test.exs, the tenant-admin route-count pin) and the web nav is unchanged (the page admin/official-forms exists, router.tsx:177, AppShell.tsx:80). WHAT IS HARD-WIRED TODAY (READ at origin/main, 8 Dec 2026): (a) there is NO in-app editor: a company copy is a stored Word file (.docx); the way to edit it is the round trip copy, download, edit in Word, upload as a new draft, preview, activate (routes lib/letflow/routers/documents.ex:109-143; screen web/src/pages/admin/official-forms/OfficialFormDetail.tsx, header comment line 1-2: starter, upload, refusal list, version history); (b) the field vocabulary is CLOSED per form and derived from the shipped layout (lib/letflow/documents/form_template/keys.ex:1-20): legal text (headings, captions, stamps, column titles) is locked as 'legal.*' names and a company never types a legal word; the editable names are the data fields of the form, the table columns, the totals and one company-record name, the logo ('tenant.logo', keys.ex:20); the organisation name and BIN are ordinary data fields of the form ('org_name', 'org_bin', lib/letflow/modules/stock/form_count.ex:64), filled at print time from the legal entity of the document's org unit, not from a company record; (c) there is no picker: the administrator writes {{name}} by hand in Word; an unknown or malformed name is refused (lib/letflow/documents/form_template/check.ex:18, run_join.ex:122); (d) the preview fills the template with a SYNTHETIC sample (names in square brackets, two table lines) and answers a downloaded .docx, not a screen (lib/letflow/documents/form_template/sample.ex:1-9; lib/letflow/routers/documents.ex:386-425); (e) a print uses the edited template ONLY as .docx; the PDF is always the platform layout (lib/letflow/documents/form_print.ex:55-62); (f) only languages ru and kk are filled (lib/letflow/documents/form_template.ex:77); (g) the country default is compiled data (priv/print_forms/*.json) with no write path; the copy action exists (BP-PLATFORM-38, official_form_templates.ex:77); (h) 'reset to the default' exists only as retire: retiring the active copy makes the print return to the default (BP-PLATFORM-38 step 3). WHAT THE BUILD MUST MOVE (slice 1, recommended by the BA): (1) a FIELD PICKER on the template screen: a read route that lists, for one form, the closed names in groups (document fields, table columns, totals, the logo and the company fields) with a plain-language caption each, taken from Keys.for_form so the list cannot drift from the check; (2) COMPANY FIELDS: today only the logo is a company-record name; the legal-entity name and BIN are document data. To 'insert fields from the Company record' the build adds a small closed set of company names (for example the legal name and the BIN of the tenant's own legal entity) to the vocabulary and to the filler, read from the tenant's own record only (INV-1), with the test that a name outside the set stays refused; the exact set is an OWNER decision (flag below); (3) an EDIT ACTION: 'edit the copy' downloads the copy and a 'save as new draft' takes the edited file (the upload route already does this); the screen explains every refusal in plain words (RefusalList exists, web/src/pages/admin/official-forms/RefusalList.tsx); (4) a RESET button wired to retire with an explanatory dialog (the reason dialog exists, ReasonDialog.tsx). FLAGGED TO THE OWNER (deviation or open choice, with options): OPTION A (recommended, slice 1) the Word round trip plus the picker, because the whole safety chain (sanitizer, closed list, re-check at print) already exists for .docx and a company already owns Word; OPTION B a rich-text editor in the browser that writes the .docx itself: nicer for the user, but a new editor component, a new docx writer path and a second set of markup rules to keep equal to the sanitizer; decide before it is queued; OPTION C HTML templates: a different engine, it would leave the official-form check of 0089 and is NOT recommended. Sources: ECMA-376 / ISO/IEC 29500 (Office Open XML, WordprocessingML; clause numbers UNVERIFIED, not opened); OWASP File Upload Cheat Sheet and OWASP Server-Side Template Injection guidance (edition UNVERIFIED); docs/migration/decisions/0089 (company templates of official forms, D1-D5; the decision file was not re-read in this task, the module docs of lib/letflow/documents/form_template.ex and official_form_templates.ex quote it); owner D-268 point 5 (PM order 8 Dec 2026). WALKTHROUGH: test/uat/processes/BP-PLATFORM-41-print-template-editor.json.draft (draft, blocked until the build merges; the file upload step is a runner gap: the runner has no multipart file body).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -4305,7 +4305,7 @@
         "code_refs": [
           "web/src/pages/tasks/TaskDetail.tsx:260",
           "web/src/pages/tasks/TaskDetail.tsx:327",
-          "web/src/components/layout/AppShell.tsx:92",
+          "web/src/components/layout/AppShell.tsx:93",
           "web/src/pages/admin/tenants/TenantsPage.tsx:198",
           "web/tests/e2e/pilot-register-tenant-full-form-qa.e2e.spec.ts:1"
         ],
@@ -4457,7 +4457,7 @@
     "id": "BP-PLATFORM-55",
     "area": "platform",
     "title": "HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5)",
-    "description": "DESIGN ONLY (T-4381, HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave). The balance is the accrual computed from the assignment start and leave.days_per_year plus the stored movements. A cancelling order writes a 'returned' movement. Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "Design T-4381 (HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md), built by H5-1..H5-4 and H5-6 (see BP-HR-51, BP-HR-52); the browser scenario came with H5-7 (T-4462) and has not been played yet. HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Two steps: the leave application (type annual paid, without pay or study; from and to typed; the days counted by the tenant's holidays setting, BP-PLATFORM-57; the balance shown with a warning when exceeded; another employee's overlap a warning) and the leave order of the K series (Execute and approve in one action, number at approval, the counted days stored on the order, a 'taken' movement written to the balance for an annual leave). A cancelling order writes a 'returned' movement. The accrual per working month is built in the balance read (T-4593, BP-HR-52). Not part of this row: the compensation at dismissal (H5-5). Legal texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4465,7 +4465,7 @@
       }
     ],
     "preconditions": [
-      "H1, H2 and H3 of the HR build merged (the employee card with its status, the order engine with the K series and the cancelling order, the assignment register with the start date); none is on main yet",
+      "the employee card is working (hired through H3); the user holds the HR permission through a role",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the module setting approval = one person; the Company record has the printed signer; the working calendar of the country covers the years of the leave"
     ],
@@ -4473,70 +4473,76 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "employee card: Leave button, type choice, the balance (planned, H5-6)"
+          "employee card, tab Leave: the button New leave, the type choice, the balance register"
         ],
         "functions": [
-          "planned: refusal rule R1 (H5-2)",
-          "planned: balance read (H5-3)"
+          "refusal rule R1",
+          "balance read"
         ],
         "route": [
-          "planned HR module route (H5-2; path set by H1)"
+          "GET /api/v1/modules/hr/employees/:id/leave-balance"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "web/src/modules/hr/HrLeaveTab.tsx:285",
+          "lib/letflow/modules/hr/leave_movements.ex:49"
         ],
         "result": "a leave process is open, or a readable refusal"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "leave application form (planned, H5-6)"
+          "leave application form on the employee card"
         ],
         "functions": [
-          "Letflow.Documents.create_draft",
-          "planned: the leave-day count of a span by the holidays setting (H5-1)",
-          "Letflow.CountryPack.WorkingCalendar.rows/2 and covers?/2 (the public holidays of the country)"
+          "Letflow.Modules.Hr.Leave.create and approve",
+          "the leave-day count of a span by the holidays setting",
+          "Letflow.CountryPack.WorkingCalendar.leave_days (the public holidays of the country)"
         ],
         "route": [
-          "planned HR module route (H5-2)"
+          "POST /api/v1/modules/hr/leave-applications",
+          "PATCH /api/v1/modules/hr/leave-applications/:id",
+          "POST /api/v1/modules/hr/leave-applications/:id/approve",
+          "DELETE /api/v1/modules/hr/leave-applications/:id"
         ],
         "code_refs": [
-          "lib/letflow/documents.ex:299",
-          "lib/letflow/country_pack/working_calendar.ex:76",
-          "lib/letflow/country_pack/working_calendar.ex:81"
+          "web/src/modules/hr/HrLeaveTab.tsx:41",
+          "lib/letflow/modules/hr/leave.ex:51",
+          "lib/letflow/modules/hr/leave.ex:77",
+          "lib/letflow/country_pack/working_calendar.ex:146"
         ],
         "result": "the application approved with its counted days, printed filled or empty, or marked not needed with a reason"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "leave order form (planned, H5-6)"
+          "order screen, the fields of a leave order"
         ],
         "functions": [
-          "Letflow.Documents.issue (K-series number at approval)",
-          "Letflow.Approval.Stage one-action fact (two log facts)",
-          "planned: the 'taken' movement of the balance and the stored count (H5-3)"
+          "Letflow.Modules.Hr.Leave.post (K-series number at approval, the stored count)",
+          "the 'taken' movement of the balance"
         ],
         "route": [
-          "planned HR module route (H5-2, H5-3)"
+          "POST /api/v1/modules/hr/orders",
+          "POST /api/v1/modules/hr/orders/:id/approve",
+          "POST /api/v1/modules/hr/orders/:id/cancel"
         ],
         "code_refs": [
-          "lib/letflow/documents.ex:576",
-          "lib/letflow/approval/stage.ex:184",
-          "lib/letflow/number_sequences.ex:429"
+          "lib/letflow/modules/hr/leave.ex:148",
+          "lib/letflow/modules/hr/leave_movements.ex:100",
+          "lib/letflow/modules/hr/leave_movements.ex:131"
         ],
         "result": "the order approved and numbered; the balance reduced by the counted days (annual leave only)"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "order print (tenant copy of the KZ default template, planned H5-4)"
+          "order print (tenant copy of the KZ default template, built H5-4)"
         ],
         "functions": [
           "Letflow.Documents.OfficialFormTemplates.active_for_print"
         ],
         "route": [
-          "existing official-form print path"
+          "POST /api/v1/modules/hr/orders/:id/print"
         ],
         "code_refs": [
           "lib/letflow/documents/official_form_templates.ex:209"
@@ -4559,18 +4565,22 @@
       "R6 the order without its application done or marked not needed",
       "a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes"
     ],
-    "tests": [],
-    "status": "planned",
+    "tests": [
+      "test/letflow/modules/hr/leave_test.exs",
+      "test/letflow/modules/hr/leave_print_test.exs",
+      "web/src/modules/hr/__tests__/hrLeave.test.tsx"
+    ],
+    "status": "implemented",
     "executed_by": "direct",
     "scenario": null,
-    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json",
-    "requirement": "no REQ entry yet: the build tasks H5-1..H5-7 are listed in docs/bp/hr/h5-vacation.md section 8"
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json",
+    "requirement": "no REQ entry: the build tasks H5-1..H5-7 are listed in docs/bp/hr/h5-vacation.md section 8"
   },
   {
     "id": "BP-PLATFORM-56",
     "area": "platform",
     "title": "HR: correct an employee's vacation balance with a reason, including the opening balance (design H5)",
-    "description": "DESIGN ONLY (T-4381, H5; docs/bp/hr/h5-vacation.md section 3). The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The movement list on the card shows the stored movements (taken, returned, compensation, correction) and the computed monthly accrual. Nothing is built.",
+    "description": "Design T-4381 (H5; docs/bp/hr/h5-vacation.md section 3), built by H5-3 (T-4458) and the screens of H5-6 (T-4461), see BP-HR-52. The Chief HR Officer records a manual correction of the vacation balance (days, two decimals, either sign, a reason required); the first correction of an employee hired before the system is the opening balance. The leave tab of the card shows the stored movements (taken, returned, correction) and their sum; the earned days are added in the balance shown on the application and the order. The accrual as one line per month on demand and the balance recalculation are built in the balance read (T-4593, see BP-HR-52). NOT built: their display on the card, and the compensation movement of a dismissal (H5-5).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4578,24 +4588,26 @@
       }
     ],
     "preconditions": [
-      "H1, H2 and H3 of the HR build merged (the employee card with its status, the order engine with the K series and the cancelling order, the assignment register with the start date); none is on main yet",
+      "the employee card exists; the user holds the HR permission through a role",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)"
     ],
     "tasks": [
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "employee card: balance movements list and correction form (planned, H5-6)"
+          "employee card, tab Leave: balance movements list and correction form"
         ],
         "functions": [
-          "planned: the balance register and the correction with refusal R7 (H5-3)"
+          "the balance register and the correction with refusal R7"
         ],
         "route": [
-          "planned HR module route (H5-3; path set by H1)"
+          "GET /api/v1/modules/hr/employees/:id/leave-balance",
+          "POST /api/v1/modules/hr/employees/:id/leave-balance/corrections"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/identity/tenant_settings.ex:39"
+          "web/src/modules/hr/HrLeaveTab.tsx:248",
+          "lib/letflow/modules/hr/leave_movements.ex:49",
+          "lib/letflow/modules/hr/leave_movements.ex:74"
         ],
         "result": "a correction movement stored, the balance changed by its days, a change-log line"
       }
@@ -4610,18 +4622,21 @@
       "R7 no reason, zero days, or more than two decimals",
       "a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes"
     ],
-    "tests": [],
-    "status": "planned",
+    "tests": [
+      "test/letflow/modules/hr/leave_movements_test.exs",
+      "web/src/modules/hr/__tests__/hrLeave.test.tsx"
+    ],
+    "status": "implemented",
     "executed_by": "direct",
     "scenario": null,
-    "browser_scenario": "planned: covered by test/uat/browser/BP-PLATFORM-57-leave-holidays-setting-ui.json (step 4)",
-    "requirement": "no REQ entry yet: build task H5-3 in docs/bp/hr/h5-vacation.md section 8"
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-57-leave-holidays-setting-ui.json",
+    "requirement": "no REQ entry: build task H5-3 in docs/bp/hr/h5-vacation.md section 8"
   },
   {
     "id": "BP-PLATFORM-57",
     "area": "platform",
     "title": "Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted)",
-    "description": "DESIGN ONLY (T-4381, H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2). One tenant setting leave.public_holidays = excluded (default; an absent key reads excluded) or counted, one more allowed key of the tenant settings, written through the existing PATCH /tenant/settings under TenantSettingsManage and shown with its effective value by the GET, as leave.days_per_year is. With excluded, the leave days are the calendar days of the span minus the days that carry a public_holiday row of the country's working calendar (transferred days off are counted: BA decision, UNVERIFIED). An approved order keeps the count it was made with. Nothing is built.",
+    "description": "Design T-4381 (H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2), built by H5-1 (T-4456) and used by the leave screens of H5-6; the browser scenario came with H5-7 (T-4462) and has not been played yet. One tenant setting leave.public_holidays = excluded (default; an absent key reads excluded) or counted, one more allowed key of the tenant settings, written through the existing PATCH /tenant/settings under TenantSettingsManage and shown with its effective value by the GET, as leave.days_per_year is. With excluded, the leave days are the calendar days of the span minus the days that carry a public_holiday row of the country's working calendar (transferred days off are counted: BA decision, UNVERIFIED). An approved order keeps the count it was made with.",
     "actors": [
       {
         "role": "Tenant administrator",
@@ -4629,45 +4644,43 @@
       }
     ],
     "preconditions": [
-      "build task H5-1 merged (not on main yet)"
+      "the HR module is installed in the tenant and the working calendar of the country covers the years of the leave"
     ],
     "tasks": [
       {
         "actor": "Tenant administrator",
         "forms": [
-          "the tenant settings write (no dedicated screen on main for leave.days_per_year either; a screen is decided by H5-6)"
+          "the tenant settings write (an API call: there is no dedicated screen for the leave settings)"
         ],
         "functions": [
-          "planned: validation of the two values and the effective value (H5-1)",
+          "validation of the two values and the effective value",
           "Letflow.CountryPack.leave_minimum (the neighbouring leave setting)"
         ],
         "route": [
-          "PATCH /tenant/settings (existing; the key is planned)"
+          "PATCH /tenant/settings"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_settings.ex:11",
-          "lib/letflow/routers/tenant_settings.ex:88",
-          "lib/letflow/identity/tenant_settings.ex:39",
-          "lib/letflow/identity/tenant.ex:413",
-          "lib/letflow/country_pack.ex:58"
+          "lib/letflow/routers/tenant_settings.ex:49",
+          "lib/letflow/routers/tenant_settings.ex:89",
+          "lib/letflow/identity/tenant_settings.ex:40",
+          "lib/letflow/identity/tenant.ex:437"
         ],
         "result": "the setting stored; later applications and orders count by it"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "leave application form (planned, H5-6)"
+          "leave application form on the employee card"
         ],
         "functions": [
-          "planned: the leave-day count of a span (H5-1)",
-          "Letflow.CountryPack.WorkingCalendar.rows/2"
+          "Letflow.CountryPack.WorkingCalendar.leave_days"
         ],
         "route": [
-          "planned HR module route (H5-2)"
+          "POST /api/v1/modules/hr/leave-applications"
         ],
         "code_refs": [
-          "lib/letflow/country_pack/working_calendar.ex:11",
-          "lib/letflow/country_pack/working_calendar.ex:76"
+          "lib/letflow/country_pack/working_calendar.ex:146",
+          "web/src/modules/hr/HrLeaveTab.tsx:41"
         ],
         "result": "the counted days and the list of public holidays not counted are shown"
       }
@@ -4682,12 +4695,15 @@
       "any other value is refused by the settings validation with a plain sentence; nothing changes",
       "a caller without TenantSettingsManage gets the platform's forbidden answer; nothing changes"
     ],
-    "tests": [],
-    "status": "planned",
+    "tests": [
+      "test/letflow/modules/hr/leave_test.exs",
+      "web/src/modules/hr/__tests__/hrLeave.test.tsx"
+    ],
+    "status": "implemented",
     "executed_by": "direct",
     "scenario": null,
-    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-57-leave-holidays-setting-ui.json",
-    "requirement": "no REQ entry yet: build task H5-1 in docs/bp/hr/h5-vacation.md section 8"
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-57-leave-holidays-setting-ui.json",
+    "requirement": "no REQ entry: build task H5-1 in docs/bp/hr/h5-vacation.md section 8"
   },
   {
     "id": "BP-PLATFORM-51",
@@ -4718,7 +4734,7 @@
         ],
         "code_refs": [
           "web/src/router.tsx:186",
-          "web/src/components/layout/AppShell.tsx:90",
+          "web/src/components/layout/AppShell.tsx:91",
           "lib/letflow/plugs/api_pipeline.ex:229",
           "lib/letflow/routers/time_codes.ex:26",
           "lib/letflow/time_codes.ex:54",
@@ -4827,7 +4843,7 @@
           "lib/letflow/time_codes.ex:99",
           "lib/letflow/time_codes.ex:105",
           "lib/letflow/time_codes.ex:113",
-          "lib/letflow/api/authorization.ex:2256"
+          "lib/letflow/api/authorization.ex:2257"
         ],
         "result": "the code of each kind, the legend of the kinds used, the kinds used with no code"
       },
@@ -4872,7 +4888,7 @@
     "id": "BP-PLATFORM-60",
     "area": "platform",
     "title": "HR: fill, correct, close, reopen and print the month timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the tenant's copy of the KZ default template built on the owner's sample layout (D-276, D-268). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the KZ default template built on the owner's sample layout (D-276, D-268); the grid of the sheet is rendered by the platform, so a tenant's own copy of the template is not used for it yet (T-4415). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen) and the print of the sheet (the KZ default template, the two print routes and the grid block of the print module, H6-5, T-4415) is built; the three orders (H6-3, H6-6) are not built.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -4880,7 +4896,7 @@
       }
     ],
     "preconditions": [
-      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "the HR module, the employee card and the HrAccess edge (H1) and the codes table of slice 5 are on main; the month sheet itself (H6-1, H6-2) is on main; the print (H6-5) and the three orders (H6-3) are not",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)"
     ],
@@ -4888,73 +4904,93 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "hr/timesheets: month picker and grid (planned, H6-4)"
+          "hr/timesheets: month picker and grid (built, H6-4)"
         ],
         "functions": [
-          "planned: Letflow.Hr.Timesheets.sheet/3 (derivation, totals, norm)",
+          "Letflow.Modules.Hr.Timesheets.sheet/4 (built, T-4412 and T-4413)",
           "Letflow.CountryPack.WorkingCalendar.working_day?",
-          "Letflow.CountryPack.WorkingCalendar.working_days_in_month"
+          "Letflow.CountryPack.WorkingCalendar.working_days_in_month",
+          "the web screen: web/src/modules/hr/TimesheetPage.tsx"
         ],
         "route": [
           "GET /api/v1/modules/hr/timesheets/:year/:month",
-      "GET /api/v1/modules/hr/timesheets/:year/:month/history"
+          "GET /api/v1/modules/hr/timesheets/:year/:month/history"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/country_pack/working_calendar.ex:85",
-          "lib/letflow/country_pack/working_calendar.ex:107"
+          "lib/letflow/country_pack/working_calendar.ex:107",
+          "web/src/modules/hr/TimesheetPage.tsx:172",
+          "web/src/modules/hr/TimesheetPage.tsx:380",
+          "web/src/modules/hr/TimesheetPage.tsx:423",
+          "web/src/modules/hr/hrRoutes.tsx:162",
+          "web/src/modules/hr/hrRoutes.tsx:165",
+          "web/src/api/timesheets.ts:81",
+          "web/src/hooks/useTimesheet.ts:25",
+          "lib/letflow/modules/hr/timesheets.ex:67"
         ],
         "result": "the grid with codes, norm, totals and warnings"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "cell dialog: kind, hours, reason (planned, H6-4)"
+          "cell dialog: kind, hours, reason (built, H6-4)"
         ],
         "functions": [
-          "Letflow.Modules.Hr.Timesheets.correct/5, uncorrect/5 (built, T-4413)"
+          "Letflow.Modules.Hr.Timesheets.correct/5, uncorrect/5 (built, T-4413)",
+          "the web dialog: web/src/modules/hr/TimesheetPage.tsx"
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/corrections",
-      "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
+          "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163",
+          "web/src/modules/hr/TimesheetPage.tsx:464",
+          "web/src/hooks/useTimesheet.ts:44"
         ],
         "result": "a correction row and its change-log line"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Close month and Reopen buttons with a reason (planned, H6-4)"
+          "Close month and Reopen buttons with a reason (built, H6-4)"
         ],
         "functions": [
-          "planned: Timesheets.close/3 with TimeCodes.snapshot/1 and TimeCodes.missing/2 (slice 5)",
+          "Letflow.Modules.Hr.Timesheets.close/4 (built, T-4413)",
           "Letflow.Modules.Hr.Timesheets.reopen/5, history/3 (built, T-4413)"
         ],
         "route": [
           "POST /api/v1/modules/hr/timesheets/:year/:month/close",
-      "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
+          "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/country_pack/working_calendar.ex:81"
+          "lib/letflow/api/authorization.ex:163",
+          "lib/letflow/country_pack/working_calendar.ex:81",
+          "web/src/modules/hr/TimesheetPage.tsx:352",
+          "web/src/modules/hr/TimesheetPage.tsx:356"
         ],
         "result": "the month closed and frozen, or reopened with a reason in its history"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Print and Print empty (tenant copy of the KZ default template hr_timesheet, planned H6-5)"
+          "the Print menu of the screen: the filled sheet and the empty form (built, H6-4); Print and Print empty (the KZ default template hr_timesheet, built by T-4415; the grid is rendered by the platform, so a tenant's own copy of the template is not used yet; the weekend and holiday shading and the page break every 15 rows of the design are left out)"
         ],
         "functions": [
-          "Letflow.Documents.OfficialFormTemplates.active_for_print",
-          "Letflow.Documents.OfficialFormTemplates.copy_default"
+          "Letflow.Modules.Hr.TimesheetPrint.data/5",
+          "Letflow.Modules.Hr.TimesheetPrint.empty_data/5",
+          "Letflow.Documents.FormPrint.build/5"
         ],
         "route": [
-          "planned GET /api/v1/modules/hr/timesheets/:year/:month/print"
+          "GET /api/v1/modules/hr/timesheets/:year/:month/print",
+          "GET /api/v1/modules/hr/timesheets/print-empty"
         ],
         "code_refs": [
+          "lib/letflow/modules/hr/timesheet_print.ex:52",
+          "lib/letflow/modules/hr/timesheet_print.ex:66",
+          "lib/letflow/documents/form_print.ex:730",
+          "web/src/modules/hr/TimesheetPage.tsx:337",
           "lib/letflow/documents/official_form_templates.ex:209",
           "lib/letflow/documents/official_form_templates.ex:77"
         ],
@@ -4973,20 +5009,26 @@
       "a day outside the employment: day_outside_employment",
       "hours below 0 or above 24 a day: hours_invalid",
       "close with a conflict cell: timesheet_conflict; with a kind with no code: time_code_missing; with an open order when the setting is refuse: order_open_in_month; with no calendar: calendar_missing; before the month ends: month_not_ended",
-      "a user without HrAccess, the tenant administrator not in the officers list included, gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes"
+      "a user without HrAccess (the tenant administrator included: he holds none until a role of his carries the grant, owner D-276 point 1) gets the forbidden answer; an unknown or foreign correction id gets the same not-found (INV-5); nothing changes",
+      "the print of the sheet: a month outside 1..12: invalid_month; an unknown format or language: invalid_format, invalid_lang"
     ],
-    "tests": [],
-    "status": "planned",
+    "tests": [
+      "test/letflow/modules/hr/timesheet_actions_test.exs",
+      "web/src/modules/hr/__tests__/hrTimesheet.test.tsx",
+      "test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json"
+    ],
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
-    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json",
-    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7"
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7",
+    "uat": "browser scenario (D-275, written by task T-4414 as test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json): the Chief HR Officer of the company opens the Timesheet entry of the menu, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history. The last step opens the print menu; the print route and template are the row H6-5 and the three order forms are the row H6-6. BLOCKED by the environment: the HR acceptance tenant sss-co and its tenant administrator account do not exist yet (design section 6), and no built-in role holds the HR permission (D-276), so the run grants it the normal way (owner D-276 point 1: the HR permission is a permission of a ROLE, there is no parallel list of HR officers any more) -- it grants HrAccess to the Tenant administrator role of the company, which the acting user holds, and puts the grants of that role back in its cleanup. The first nightly verdict of this file settles it."
   },
   {
     "id": "BP-PLATFORM-61",
     "area": "platform",
     "title": "HR: order for work on a day off or a holiday, written to the timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind weekend_work of the order registry (series К), its checks of the body (a list of dates, each with hours; each date must be a day off or a holiday in the working calendar.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_weekend_work are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_weekend_work.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5012,8 +5054,10 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/documents.ex:299"
+          "lib/letflow/api/authorization.ex:163",
+          "lib/letflow/documents.ex:299",
+          "lib/letflow/modules/hr/time_orders.ex:47",
+          "lib/letflow/modules/hr/order_kinds.ex:34"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5031,7 +5075,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576",
           "lib/letflow/country_pack/working_calendar.ex:85"
         ],
@@ -5068,7 +5112,7 @@
       "a user without HrAccess gets the forbidden answer; nothing changes"
     ],
     "tests": [],
-    "status": "planned",
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
     "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-61-hr-weekend-work-order-ui.json",
@@ -5078,7 +5122,7 @@
     "id": "BP-PLATFORM-62",
     "area": "platform",
     "title": "HR: overtime order, written to the timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind overtime of the order registry (series К), its checks of the body (one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED).), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_overtime are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_overtime.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5104,8 +5148,10 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/documents.ex:299"
+          "lib/letflow/api/authorization.ex:163",
+          "lib/letflow/documents.ex:299",
+          "lib/letflow/modules/hr/time_orders.ex:56",
+          "lib/letflow/modules/hr/order_kinds.ex:43"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5123,7 +5169,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
@@ -5158,7 +5204,7 @@
       "a user without HrAccess gets the forbidden answer; nothing changes"
     ],
     "tests": [],
-    "status": "planned",
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
     "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-62-hr-overtime-order-ui.json",
@@ -5168,7 +5214,7 @@
     "id": "BP-PLATFORM-63",
     "area": "platform",
     "title": "HR: business trip order, written to the timesheet (design H6)",
-    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind business_trip of the order registry (series П), its checks of the body (destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_business_trip are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_business_trip.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5194,8 +5240,10 @@
           "planned HR order route (H2; path set by H1)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
-          "lib/letflow/documents.ex:299"
+          "lib/letflow/api/authorization.ex:163",
+          "lib/letflow/documents.ex:299",
+          "lib/letflow/modules/hr/time_orders.ex:64",
+          "lib/letflow/modules/hr/order_kinds.ex:44"
         ],
         "result": "a draft order or a readable refusal"
       },
@@ -5213,7 +5261,7 @@
           "planned HR order route (H2)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
@@ -5248,7 +5296,7 @@
       "a user without HrAccess gets the forbidden answer; nothing changes"
     ],
     "tests": [],
-    "status": "planned",
+    "status": "partial",
     "executed_by": "direct",
     "scenario": null,
     "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-63-hr-business-trip-order-ui.json",
@@ -5258,7 +5306,7 @@
     "id": "BP-PLATFORM-64",
     "area": "platform",
     "title": "HR: dismiss an employee by agreement of the parties (design H4)",
-    "description": "DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "Designed in T-4380 (HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'by agreement of the parties': step 1 the employee's application, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Built: the documents, the order kind and its refusal rules (H4-1, see BP-HR-41), the effects at approval and their reversal by the cancelling order (H4-2), the KZ default print templates (H4-3), the screens (H4-4) and the browser scenario (H4-5: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json; it was not played on QA by the task that wrote it). The order screen has no Close button (the close is the route POST /api/v1/modules/hr/orders/:id/close) and the card screen does not show the dismissal date (the card read carries it).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5266,7 +5314,7 @@
       }
     ],
     "preconditions": [
-      "H1, H2 and H3 of the HR build merged (the employee card with its status, the order engine, the contract and the assignment register); none is on main yet",
+      "H1, H2 and H3 of the HR build (the employee card with its status, the order engine, the contract and the assignment register)",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the module setting approval = one person; the Company record has the printed signer"
     ],
@@ -5274,29 +5322,30 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "employee card: Dismiss button and type choice (planned, H4-4)"
+          "employee card: Dismiss button and type choice"
         ],
         "functions": [
-          "planned: refusal rules R1, R2, R4 (H4-1)"
+          "refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)"
         ],
         "route": [
-          "planned HR module route (H4-1; path set by H1)"
+          "HR module routes (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163",
+          "web/src/modules/hr/HrDismissal.tsx:96"
         ],
         "result": "a dismissal process is open, or a readable refusal"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "the employee's application form (planned, H4-4)"
+          "the employee's application form, on the Dismissal tab of the card"
         ],
         "functions": [
           "Letflow.Documents.create_draft"
         ],
         "route": [
-          "planned HR module route (H4-1)"
+          "HR module route (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
           "lib/letflow/documents.ex:299"
@@ -5306,29 +5355,30 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "dismissal order form (planned, H4-4)"
+          "dismissal order form"
         ],
         "functions": [
           "Letflow.Documents.issue (personnel-series number at approval)",
           "Letflow.Approval.Stage one-action fact (two log facts)",
-          "planned: effects at approval and their reversal (H4-2)",
+          "Letflow.Modules.Hr.DismissalEffects.post and reverse (effects at approval and their reversal)",
           "Letflow.NumberSequences.allocate (the number at approval)"
         ],
         "route": [
-          "planned HR module route (H4-2)"
+          "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
-          "lib/letflow/number_sequences.ex:329"
+          "lib/letflow/number_sequences.ex:329",
+          "lib/letflow/modules/hr/dismissal_effects.ex:36"
         ],
         "result": "the order approved and numbered; assignment closed; status dismissed; card read-only"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "order print (tenant copy of the KZ default template, planned H4-3)"
+          "order print (tenant copy of the KZ default template, built H4-3)"
         ],
         "functions": [
           "Letflow.Documents.OfficialFormTemplates.active_for_print"
@@ -5355,18 +5405,20 @@
       "R6 negative or fractional days, negative amount",
       "a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes"
     ],
-    "tests": [],
-    "status": "planned",
+    "tests": [
+      "test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json"
+    ],
+    "status": "implemented",
     "executed_by": "direct",
     "scenario": null,
-    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json",
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json",
     "requirement": "no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5"
   },
   {
     "id": "BP-PLATFORM-65",
     "area": "platform",
     "title": "HR: dismiss an employee for a negative probation result, with the employer's notice (design H4)",
-    "description": "DESIGN ONLY (T-4380, HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Nothing is built.",
+    "description": "Designed in T-4380 (HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Dismissal of type 'negative probation result': step 1 the employer's notice, step 2 the dismissal order of the personnel series; at approval the assignment closes on the last working day, the status becomes dismissed, the org employee is set inactive and the card read-only. Compensation (unused leave days and the gross amount) is TYPED until the vacation balance of H5 exists (decision D1). Legal article texts are template text, UNVERIFIED. Masking and reveal are postponed by the owner (D-277). Built: the documents, the order kind and its refusal rules (H4-1, see BP-HR-41), the effects at approval and their reversal by the cancelling order (H4-2), the KZ default print templates (H4-3), the screens (H4-4) and the browser scenario (H4-5: test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json; it was not played on QA by the task that wrote it). The order screen has no Close button (the close is the route POST /api/v1/modules/hr/orders/:id/close) and the card screen does not show the dismissal date (the card read carries it).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -5374,7 +5426,7 @@
       }
     ],
     "preconditions": [
-      "H1, H2 and H3 of the HR build merged (the employee card with its status, the order engine, the contract and the assignment register); none is on main yet",
+      "H1, H2 and H3 of the HR build (the employee card with its status, the order engine, the contract and the assignment register)",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the module setting approval = one person; the Company record has the printed signer"
     ],
@@ -5382,31 +5434,32 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "employee card: Dismiss button and type choice (planned, H4-4)"
+          "employee card: Dismiss button and type choice"
         ],
         "functions": [
-          "planned: refusal rules R1, R2, R4 (H4-1)"
+          "refusal rules R1, R2, R4 (built in H4-1, see BP-HR-41)"
         ],
         "route": [
-          "planned HR module route (H4-1; path set by H1)"
+          "HR module routes (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159"
+          "lib/letflow/api/authorization.ex:163",
+          "web/src/modules/hr/HrDismissal.tsx:96"
         ],
         "result": "a dismissal process is open, or a readable refusal"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "the employer's notice form (planned, H4-4)"
+          "the employer's notice form, on the Dismissal tab of the card"
         ],
         "functions": [
           "Letflow.Documents.create_draft",
-          "planned: the notice series number at approval (D3)",
+          "the notice series number at approval (D3; built in H4-1)",
           "Letflow.NumberSequences.allocate (the number at approval)"
         ],
         "route": [
-          "planned HR module route (H4-1)"
+          "HR module route (built in H4-1, see BP-HR-41)"
         ],
         "code_refs": [
           "lib/letflow/documents.ex:299",
@@ -5417,29 +5470,30 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "dismissal order form (planned, H4-4)"
+          "dismissal order form"
         ],
         "functions": [
           "Letflow.Documents.issue (personnel-series number at approval)",
           "Letflow.Approval.Stage one-action fact (two log facts)",
-          "planned: effects at approval and their reversal (H4-2)",
+          "Letflow.Modules.Hr.DismissalEffects.post and reverse (effects at approval and their reversal)",
           "Letflow.NumberSequences.allocate (the number at approval)"
         ],
         "route": [
-          "planned HR module route (H4-2)"
+          "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:159",
+          "lib/letflow/api/authorization.ex:163",
           "lib/letflow/approval/stage.ex:184",
           "lib/letflow/documents.ex:576",
-          "lib/letflow/number_sequences.ex:329"
+          "lib/letflow/number_sequences.ex:329",
+          "lib/letflow/modules/hr/dismissal_effects.ex:36"
         ],
         "result": "the order approved and numbered; assignment closed; status dismissed; card read-only"
       },
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "order print (tenant copy of the KZ default template, planned H4-3)"
+          "order print (tenant copy of the KZ default template, built H4-3)"
         ],
         "functions": [
           "Letflow.Documents.OfficialFormTemplates.active_for_print"
@@ -5465,11 +5519,220 @@
       "R1, R3, R4, R6 as in BP-PLATFORM-64",
       "a user without HrAccess, the tenant administrator included, gets the same answer as for a record that does not exist (INV-5); nothing changes"
     ],
+    "tests": [
+      "test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json"
+    ],
+    "status": "implemented",
+    "executed_by": "direct",
+    "scenario": null,
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json",
+    "requirement": "no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5"
+  },
+  {
+    "id": "BP-PLATFORM-66",
+    "area": "platform",
+    "title": "Show the side menu from a menu register (design)",
+    "description": "DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a quick search over the menu, the collapse control in the upper part; the collapse control and the search box pinned at the top, only the tree scrolls; docs/bp/platform-side-menu.md). Today the side menu is three lists joined in the browser: the platform's items in the web shell, the items of the installed modules in each module's web code, and the process start items answered by the server. The design: menu items are records that the module manifests contribute, the server answers the menu of the signed-in person, one shell function draws it, and a company keeps only its own changes (hidden, moved) in a table later. Drawing the menu is a system function, not a routed process (D-223). BUILT (T-4630, slice 1 of 5): GET /api/v1/me/menu answers the menu records of the installed modules that the person may see, the stock module declares its seven items, and the web shell draws them from the answer (today's lists while the answer is missing or failed; no visible change). BUILT (T-4631, slice 2 of 5): group records in the manifest and a `parent` on the records; the shell draws a tree of up to 3 levels, stock as Warehouse > Operations, Reports. BUILT (T-4632, slice 3 of 5): a search field in the pinned header of the menu narrows the person's tree in the browser (the icon rail shows a search icon), and only the list of links scrolls. BUILT (T-4633, slice 4 of 5): the collapse control is in the pinned header of the menu, at the right end of the company-name row (the first icon in the icon rail), and under 900 px Close menu sits in the same place; the pinning of the button at the top was the earlier small fix of section 4.4 (T-4635). BUILT (T-4634, slice 5 of 5): the other nine modules declare their menu records, each module with several items under its own group (HR with Hiring, Staff records and Time and payroll; assets with Operations and Reports); codes and procurement have one item each and stay flat. A record may name a permission of its own module, a core permission or a permission of a module tied to it by depends_on. NOT BUILT: the platform's own items as records, and the company's table with the admin page Menu.",
+    "actors": [
+      {
+        "role": "any signed-in user",
+        "permission": "MyAccessRead (the permission of the existing /me/access read); each item keeps its own permission"
+      }
+    ],
+    "preconditions": [
+      "owner decisions 1 to 3 of docs/bp/platform-side-menu.md section 6",
+      "slices 1 (T-4630), 2 (T-4631), 3 (T-4632), 4 (T-4633) and 5 (T-4634) of docs/bp/platform-side-menu.md section 5 are built (the small fix of section 4.4 is T-4635)"
+    ],
+    "tasks": [
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the side menu of the web shell (exists, built from lists in code)"
+        ],
+        "functions": [
+          "today: visibleNavGroups filters the joined lists by permission in the browser",
+          "today: Letflow.Modules.Installs.list_installed gives the active modules"
+        ],
+        "route": [
+          "GET /api/v1/me/access",
+          "GET /api/v1/me/modules",
+          "GET /api/v1/definitions/startable"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:235",
+          "web/src/components/layout/navVisibility.ts:37",
+          "lib/letflow/modules/installs.ex:133"
+        ],
+        "result": "today: the person sees the items of the installed modules that their permissions allow"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the side menu of the web shell, reading the server's answer with today's lists as fallback"
+        ],
+        "functions": [
+          "Letflow.Modules.Menu.for_caller"
+        ],
+        "route": [
+          "GET /api/v1/me/menu"
+        ],
+        "code_refs": [
+          "lib/letflow/modules/menu.ex:34",
+          "lib/letflow/routers/me.ex:138",
+          "web/src/hooks/useMenu.ts:26"
+        ],
+        "result": "the items of every module come from the module's records (slices 1 and 5); the lists in web code are the fallback while the answer is missing or failed"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the side menu of the web shell with module groups and sub-groups (requirement R1)"
+        ],
+        "functions": [
+          "group records in the module manifest, drawn as a tree of up to 3 levels"
+        ],
+        "route": [
+          "GET /api/v1/me/menu"
+        ],
+        "code_refs": [
+          "web/src/components/layout/NavTree.tsx:72",
+          "web/src/components/layout/AppShell.tsx:325",
+          "web/src/components/ui/TreeView.tsx:49"
+        ],
+        "result": "the person opens a group and finds the screen under its sub-group: stock is Warehouse > Operations, Reports (slice 2), HR is Hiring, Staff records, Time and payroll (slice 5)"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the search field in the pinned header of the side menu, outside the scrolling tree (requirement R2)"
+        ],
+        "functions": [
+          "narrowNavTree narrows the person's own menu tree in the browser by the label in the person's language"
+        ],
+        "route": [
+          "no request"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:310",
+          "web/src/components/layout/NavSearch.tsx:29",
+          "web/src/components/layout/navSearch.ts:11"
+        ],
+        "result": "typing leaves the matching items with their parents; clearing gives the full menu back"
+      },
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "the collapse button of the side menu, pinned at the right end of the company-name row (in the icon rail the first icon; under 900 px Close menu in the same place, requirement R3)"
+        ],
+        "functions": [
+          "the collapsed state is saved per user in the preference ui.layout; Close menu only closes the drawer"
+        ],
+        "route": [
+          "GET /api/v1/me/preferences",
+          "PUT /api/v1/me/preferences"
+        ],
+        "code_refs": [
+          "web/src/components/layout/AppShell.tsx:298",
+          "web/src/components/ui/layout/splitEngine.ts:107",
+          "lib/letflow/routers/me.ex:146"
+        ],
+        "result": "the menu is an icon rail or full width, remembered for the person; under 900 px it is a drawer, closed by Close menu in the pinned header"
+      }
+    ],
+    "inputs": [
+      "the installed modules of the company",
+      "the permissions of the person",
+      "the interface language"
+    ],
+    "outputs": [
+      "the grouped, ordered, translated menu items of the person"
+    ],
+    "refusals": [
+      "an item whose permission the person does not hold is absent",
+      "the items of a module that is not installed or is uninstalled are absent",
+      "a request without a sign-in is refused"
+    ],
     "tests": [],
     "status": "planned",
     "executed_by": "direct",
     "scenario": null,
-    "browser_scenario": "planned: test/uat/browser/BP-PLATFORM-65-dismissal-probation-ui.json",
-    "requirement": "no REQ entry yet: the build tasks H4-1..H4-5 are listed in docs/bp/hr/h4-dismissal.md section 5"
+    "requirement": "no REQ entry: slice 1 is T-4630, slice 2 is T-4631, slice 5 is T-4634; the five slices are described in docs/bp/platform-side-menu.md section 5"
+  },
+  {
+    "id": "BP-PLATFORM-67",
+    "area": "platform",
+    "title": "Let a module declare its own permissions, so that building it edits no core file (design)",
+    "description": "DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change permissions and other things of the core; docs/bp/platform-module-independence.md). Today a module can already declare permissions that the company administrator gets automatically, and the permission of each of its routes. It cannot declare a permission that nobody holds until the administrator gives it to a role. HR needs that kind, so it is written into core code and every HR route adds a line to lib/letflow/api/authorization.ex. The design (owner D-286): each module has a data file with its permissions, the kind of each from a closed list owned by the core, and the permission of each route; the core reads the files and keeps the grant rules. Six mergeable slices, with no change of who may do what. Resolving a permission is a system function, not a routed process (D-223). This task builds nothing and queues no build task.",
+    "actors": [
+      {
+        "role": "any signed-in user",
+        "permission": "the permission that the route of the module needs"
+      },
+      {
+        "role": "tenant administrator",
+        "permission": "RoleGrantsManage (gives a grantable permission to a role)"
+      }
+    ],
+    "preconditions": [
+      "the slices of docs/bp/platform-module-independence.md section 5 are not on main; the one owner decision of section 6 does not block them"
+    ],
+    "tasks": [
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "no screen of its own: the check runs on every request to a module's route"
+        ],
+        "functions": [
+          "today: a module's route gets its permission from the manifest route_policies",
+          "today: an HR route gets its permission from the routes of the module's data file priv/modules/hr/access.json (slice 2, T-4646)",
+          "planned: the other modules' routes get it from their own data files"
+        ],
+        "route": [
+          "every route under /api/v1/modules/<module>/"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:1756",
+          "priv/modules/hr/access.json:15",
+          "lib/letflow/modules/stock/stock.ex:514"
+        ],
+        "result": "the request is let through or refused by the permission of its route; the HR lines are declared in the HR module's data file"
+      },
+      {
+        "actor": "tenant administrator",
+        "forms": [
+          "the role permissions card on the groups page (exists)"
+        ],
+        "functions": [
+          "today: which permission may be given to which role is a constant of the core",
+          "planned: the module's data file gives each permission a kind (ordinary or restricted) and the core's rule for that kind decides who may hold it"
+        ],
+        "route": [
+          "PUT /api/v1/tenant/role-grants"
+        ],
+        "code_refs": [
+          "lib/letflow/api/authorization.ex:2183",
+          "lib/letflow/api/authorization.ex:2196",
+          "lib/letflow/modules/catalog.ex:752"
+        ],
+        "result": "a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change"
+      }
+    ],
+    "inputs": [
+      "the data files of the modules in the catalog",
+      "the company's grants of permissions to roles"
+    ],
+    "outputs": [
+      "the permission each module route needs",
+      "what each role may do"
+    ],
+    "refusals": [
+      "a caller whose roles do not hold the permission of the route is refused",
+      "planned: a data file that names an unknown kind, a core permission or another module's permission is refused by the catalog"
+    ],
+    "tests": [],
+    "status": "planned",
+    "executed_by": "direct",
+    "scenario": null,
+    "requirement": "no REQ entry: design only, no build task queued; the six slices are described in docs/bp/platform-module-independence.md section 5"
   }
 ]

@@ -114,7 +114,12 @@ defmodule Letflow.Entities.ModuleReadGateTest do
     off!(ctx.a.schema_name)
     assert items(query(ctx.sk, "assets_card")) == []
 
-    on = api(:put, "/tenant/role-grants", ctx.admin, %{"storekeeper" => ["AssetsRead"]})
+    on =
+      api(:put, "/tenant/role-grants", ctx.admin, %{
+        "role" => "STOREKEEPER",
+        "permissions" => ["AssetsRead"]
+      })
+
     assert on.status == 200, on.resp_body
     assert [_] = items(query(ctx.sk, "assets_card"))
   end

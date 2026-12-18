@@ -87,6 +87,17 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @hr_cards "lib/letflow/modules/hr/cards.ex"
   # T-4435: the hiring writers (assignment register, contract) write under the hr Owner.
   @hr_hiring "lib/letflow/modules/hr/hiring.ex"
+  # T-4587: the cancel of a hiring deletes its draft documents under the hr Owner.
+  @hr_hiring_process "lib/letflow/modules/hr/hiring_process.ex"
+  # T-4451: the basis documents of a dismissal and the notice register write under the hr Owner.
+  @hr_dismissal "lib/letflow/modules/hr/dismissal_documents.ex"
+  # T-4452: the effects of an approved dismissal order (assignment rows, card status).
+  @hr_dismissal_effects "lib/letflow/modules/hr/dismissal_effects.ex"
+
+  # T-4457: the leave application writers write under the hr Owner.
+  @hr_leave "lib/letflow/modules/hr/leave.ex"
+  # T-4458: the leave balance register writers write under the hr Owner.
+  @hr_leave_movements "lib/letflow/modules/hr/leave_movements.ex"
   # T-4412: the HR month sheet creates the month row under the hr Owner.
   @hr_timesheets "lib/letflow/modules/hr/timesheets.ex"
   # T-4425: the HR draft order writers write under the hr Owner.
@@ -100,6 +111,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
   @codes_import "lib/letflow/modules/codes/import.ex"
   @codes_writes "lib/letflow/modules/codes/writes.ex"
   # REQ-700: the count order writers write under the stock Owner.
+  @stock_conclusions "lib/letflow/modules/stock/conclusions.ex"
   @stock_counts "lib/letflow/modules/stock/counts.ex"
   # REQ-701: the count sheet writers (lines, entries, the order header) write under the stock Owner.
   @stock_count_sheet "lib/letflow/modules/stock/count_sheet.ex"
@@ -158,7 +170,12 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                        @exam_writers ++
                        [
                          @hr_cards,
+                         @hr_dismissal,
+                         @hr_dismissal_effects,
                          @hr_hiring,
+                         @hr_hiring_process,
+                         @hr_leave,
+                         @hr_leave_movements,
                          @hr_orders,
                          @hr_signers,
                          @hr_timesheets,
@@ -171,6 +188,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                          @maintenance_requests,
                          @mes_recipes,
                          @org_masters,
+                         @stock_conclusions,
                          @stock_count_differences,
                          @stock_count_sheet,
                          @stock_counts,
@@ -782,7 +800,12 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                  @exam_owner_callers ++
                  [
                    @hr_cards,
+                   @hr_dismissal,
+                   @hr_dismissal_effects,
                    @hr_hiring,
+                   @hr_hiring_process,
+                   @hr_leave,
+                   @hr_leave_movements,
                    @hr_orders,
                    @hr_signers,
                    @hr_timesheets,
@@ -795,6 +818,7 @@ defmodule Letflow.Entities.ManagedTypesCallersTest do
                    @maintenance_requests,
                    @mes_recipes,
                    @org_masters,
+                   @stock_conclusions,
                    @stock_count_differences,
                    @stock_count_sheet,
                    @stock_counts,

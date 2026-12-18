@@ -6,11 +6,22 @@
 #
 # 1. Postgres image match (acceptance criterion 3).
 #    docker-compose.yml:3            image: postgres:16
-#    this file, `services.postgres.image` below:   postgres:16
-#    Kept byte-for-byte identical on purpose: the backend gate's `mix test`
-#    step runs real Ecto migrations, and a version drift between dev/CI
-#    Postgres is exactly the kind of thing this CI is meant to catch, not
-#    introduce.
+#    this file, `env.CI_POSTGRES_IMAGE` below:
+#      public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+#    The same official image on purpose (same index digest as Docker Hub's
+#    `postgres:16`): the backend gate's `mix test` step runs real Ecto
+#    migrations, and a version drift between dev/CI Postgres is exactly the
+#    kind of thing this CI is meant to catch, not introduce. The reference is
+#    the AWS public ECR mirror of Docker's `library` namespace (T-4656).
+#    T-4660: both registries have pull limits shared by the runners' IPs, so
+#    the backend jobs do not pull it. Job `warm-postgres-image` (the only writer)
+#    keeps a `docker save` tar of it in the Actions cache, keyed by the digest;
+#    `backend_static` and every `backend_shard` leg restore and `docker load` it,
+#    check its image id and start it with `docker run` as `letflow-ci/postgres:pinned`
+#    (not `services:`, which pulls at job start). Only on a cache miss does a
+#    backend job pull the pinned reference itself, with a warning.
+#    When docker-compose.yml's tag moves, `CI_POSTGRES_IMAGE` and
+#    `CI_POSTGRES_CACHE_KEY` below have to move with it, together.
 #
 # 2. Why `mix letflow.check` and nothing else.
 #    `mix letflow.check` is the existing alias (mix.exs) that already runs
@@ -66,6 +77,9 @@
 #      `mix letflow.check.static`: that alias is pinned to MIX_ENV=test (mix.exs `cli/0`),
 #      where config/test.exs registers the test fixture modules, and the task refuses
 #      MIX_ENV=test by design. Locally: `MIX_ENV=dev mix letflow.permission_matrix --check`.
+#    - T-4665: a third green shape, merge_group only: job `merge-group-reuse` answered
+#      reuse=true (same git tree as the PR head, whose own run of this workflow was fully
+#      green), with STATIC=SHARDS=skipped. Without that answer the rules above are unchanged.
 #    - THE ONE KNOB: `matrix.shard` in `backend_shard`. M comes from
 #      `strategy.job-total`; edit only that list to change the shard count.
 #    - Concurrency: with M=8 (current; was 6, 4, 3) a PR run keeps 11 long jobs busy (frontend, mobile, static,
@@ -218,7 +232,86 @@ concurrency:
 # Long steps run through scripts/ci_job_deadline.py: it stops the command 45 s before the
 # job limit and names the job and the unfinished test files first (no retry).
 
+# T-4660: the one place that names the postgres image of the backend jobs. The cache key
+# carries the digest of the reference; change both together.
+env:
+  CI_POSTGRES_IMAGE: public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+  CI_POSTGRES_CACHE_KEY: postgres-image-sha256-a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+
 jobs:
+  # T-4660. Not a required status check. The ONLY writer of the postgres image cache: on a
+  # hit it does nothing (lookup only, no download); on a miss it pulls the pinned reference
+  # and writes the tar plus the image id, which actions/cache saves when the job succeeds.
+  # If it fails, the backend jobs still run (their `if:` starts with `!cancelled()`) and
+  # fall back to pulling the pinned reference themselves.
+  warm-postgres-image:
+    name: Warm postgres image cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Look up the cached postgres image
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/letflow-ci-postgres-image
+          key: ${{ env.CI_POSTGRES_CACHE_KEY }}
+          lookup-only: true
+
+      - name: Pull and save the pinned postgres image (cache miss)
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          digest="${CI_POSTGRES_IMAGE##*@}"
+          [ "$CI_POSTGRES_CACHE_KEY" = "postgres-image-${digest/:/-}" ] \
+            || { echo "::error::CI_POSTGRES_CACHE_KEY does not carry the digest of CI_POSTGRES_IMAGE ($digest)"; exit 1; }
+          pulled=""
+          for delay in 5 15 45; do
+            if docker pull "$CI_POSTGRES_IMAGE"; then pulled=1; break; fi
+            echo "::warning::docker pull of $CI_POSTGRES_IMAGE failed; waiting ${delay}s"
+            sleep "$delay"
+          done
+          [ -n "$pulled" ] || { echo "::error::could not pull $CI_POSTGRES_IMAGE after 3 attempts"; exit 1; }
+          repo_digests=$(docker image inspect -f '{{join .RepoDigests " "}}' "$CI_POSTGRES_IMAGE")
+          echo "pulled repo digests: $repo_digests"
+          grep -qF "@$digest" <<<"$repo_digests" \
+            || { echo "::error::pulled image does not carry the pinned digest $digest (got: $repo_digests)"; exit 1; }
+          dir="$HOME/.cache/letflow-ci-postgres-image"
+          mkdir -p "$dir"
+          docker tag "$CI_POSTGRES_IMAGE" letflow-ci/postgres:pinned
+          docker image inspect -f '{{.Id}}' letflow-ci/postgres:pinned > "$dir/image-id"
+          docker save -o "$dir/image.tar" letflow-ci/postgres:pinned
+          echo "saved image id $(cat "$dir/image-id")"
+
+  # T-4665: at a merge_group event, decides whether the same bytes already passed CI in the
+  # pull request's own run (rules: scripts/ci_merge_group_reuse.py). Skipped on every other
+  # event, so its outputs are empty there. Any error, a failed job or an empty output means
+  # no reuse: the legs below skip only on the literal 'true'. NOT a required status check.
+  merge-group-reuse:
+    name: Merge-group reuse decision
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: ${{ github.event_name == 'merge_group' }}
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      reuse: ${{ steps.decide.outputs.reuse }}
+      frontend: ${{ steps.decide.outputs.frontend }}
+      mobile: ${{ steps.decide.outputs.mobile }}
+      uat: ${{ steps.decide.outputs.uat }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Decide whether the pull request's green run can be reused
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: python3 -I -B scripts/ci_merge_group_reuse.py --workflow ci.yml
+
   # Not a required status check. Computes whether backend-relevant /
   # frontend-relevant paths changed so the backend legs (skipped at job level) and
   # `frontend` and `mobile` (skipped at job level when this says `false`, GH #2412) below can avoid their expensive work on a docs-only change -- see the design doc §3.
@@ -575,8 +668,8 @@ jobs:
     name: Backend static checks + isolated tails
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 30) }}
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' }}
+    needs: [changes, warm-postgres-image, merge-group-reuse]
+    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.reuse != 'true' }}
 
     # ISS-0779: `--health-cmd "pg_isready -U letflow"` (no `-d`) was NOT a check that
     # the target database exists -- it was not even a check that the specific
@@ -627,21 +720,9 @@ jobs:
     # `--health-retries` raised from 10 to 30 (interval unchanged at 2s, so ~60s+
     # budget instead of ~20s) since a real authenticated query naturally needs a
     # little longer to first succeed than a bare TCP/protocol probe did.
-
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: letflow
-          POSTGRES_PASSWORD: letflow
-          POSTGRES_DB: letflow_dev
-        ports:
-          - 5462:5432
-        options: >-
-          --health-cmd "PGPASSWORD=letflow psql -U letflow -d letflow_dev -h 127.0.0.1 -c 'SELECT 1'"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
+    #
+    # T-4660: the container is started by the "Start Postgres" step below with these same
+    # options, and that step (not GitHub's `services:`) waits until it reports healthy.
 
     steps:
       - name: Record job deadline
@@ -658,6 +739,80 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # T-4660: the postgres of this job, from the cached image (see item 1 of the header).
+      # Restore only: `warm-postgres-image` is the one writer of the cache.
+      - name: Restore the cached postgres image
+        id: postgres_image
+        if: needs.changes.outputs.backend != 'false'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/letflow-ci-postgres-image
+          key: ${{ env.CI_POSTGRES_CACHE_KEY }}
+
+      - name: Load and verify the pinned postgres image
+        if: needs.changes.outputs.backend != 'false'
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.postgres_image.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          dir="$HOME/.cache/letflow-ci-postgres-image"
+          digest="${CI_POSTGRES_IMAGE##*@}"
+          if [ "$CACHE_HIT" = "true" ]; then
+            echo "postgres image cache hit ($CI_POSTGRES_CACHE_KEY)"
+            expected=$(cat "$dir/image-id")
+            [[ $expected =~ ^sha256:[0-9a-f]{64}$ ]] \
+              || { echo "::error::the cached image-id file is malformed ('$expected')"; exit 1; }
+            docker load -i "$dir/image.tar"
+            actual=$(docker image inspect -f '{{.Id}}' letflow-ci/postgres:pinned || true)
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::the loaded postgres image is not the pinned one: id '$actual', recorded '$expected' for $CI_POSTGRES_IMAGE. Delete the cache $CI_POSTGRES_CACHE_KEY and rerun."
+              exit 1
+            fi
+            echo "loaded postgres image id $actual (as recorded for $digest)"
+          else
+            echo "::warning::postgres image cache miss ($CI_POSTGRES_CACHE_KEY); pulling the pinned reference in this job"
+            pulled=""
+            for delay in 5 15 45; do
+              if docker pull "$CI_POSTGRES_IMAGE"; then pulled=1; break; fi
+              echo "::warning::docker pull of $CI_POSTGRES_IMAGE failed; waiting ${delay}s"
+              sleep "$delay"
+            done
+            [ -n "$pulled" ] || { echo "::error::could not pull $CI_POSTGRES_IMAGE after 3 attempts"; exit 1; }
+            repo_digests=$(docker image inspect -f '{{join .RepoDigests " "}}' "$CI_POSTGRES_IMAGE")
+            grep -qF "@$digest" <<<"$repo_digests" \
+              || { echo "::error::pulled image does not carry the pinned digest $digest (got: $repo_digests)"; exit 1; }
+            docker tag "$CI_POSTGRES_IMAGE" letflow-ci/postgres:pinned
+          fi
+
+      - name: Start Postgres
+        if: needs.changes.outputs.backend != 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cid=$(docker run -d --pull never --name letflow-ci-postgres \
+            -e POSTGRES_USER=letflow \
+            -e POSTGRES_PASSWORD=letflow \
+            -e POSTGRES_DB=letflow_dev \
+            -p 5462:5432 \
+            --health-cmd "PGPASSWORD=letflow psql -U letflow -d letflow_dev -h 127.0.0.1 -c 'SELECT 1'" \
+            --health-interval 2s \
+            --health-timeout 5s \
+            --health-retries 30 \
+            letflow-ci/postgres:pinned)
+          status=""
+          for attempt in $(seq 1 180); do
+            status=$(docker inspect -f '{{if .State.Running}}{{.State.Health.Status}}{{else}}exited{{end}}' "$cid")
+            case "$status" in
+              healthy) echo "postgres is healthy"; exit 0 ;;
+              unhealthy|exited) break ;;
+            esac
+            sleep 1
+          done
+          docker logs "$cid" || true
+          echo "::error::postgres did not become healthy (status '$status')"
+          exit 1
 
       - name: Set up Elixir/OTP (from .tool-versions)
         uses: erlef/setup-beam@v1
@@ -773,8 +928,8 @@ jobs:
           psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
             -c "ALTER SYSTEM SET max_locks_per_transaction = 512" \
             -c "ALTER SYSTEM SET dynamic_shared_memory_type = 'mmap'"
-          cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
-          [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
+          cid=$(docker ps --filter "ancestor=letflow-ci/postgres:pinned" -q | head -n 1)
+          [ -n "$cid" ] || { echo "::error::postgres container not found"; exit 1; }
           docker restart "$cid" > /dev/null
           value=""
           for attempt in $(seq 1 30); do
@@ -942,29 +1097,14 @@ jobs:
     name: Backend shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 45) }}
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' }}
+    needs: [changes, warm-postgres-image, merge-group-reuse]
+    if: ${{ !cancelled() && needs.changes.outputs.backend != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.reuse != 'true' }}
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
 
-    # Same service as backend_static (see the ISS-0779 note there), one per leg.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: letflow
-          POSTGRES_PASSWORD: letflow
-          POSTGRES_DB: letflow_dev
-        ports:
-          - 5462:5432
-        options: >-
-          --health-cmd "PGPASSWORD=letflow psql -U letflow -d letflow_dev -h 127.0.0.1 -c 'SELECT 1'"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-
+    # Same Postgres as backend_static (see the ISS-0779 note there), one per leg.
     steps:
       - name: Record job deadline
         shell: bash
@@ -980,6 +1120,80 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # T-4660: the postgres of this job, from the cached image (see item 1 of the header).
+      # Restore only: `warm-postgres-image` is the one writer of the cache.
+      - name: Restore the cached postgres image
+        id: postgres_image
+        if: needs.changes.outputs.backend != 'false' && !contains(format(' {0} ', needs.changes.outputs.skip_shards), format(' {0} ', matrix.shard))
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/letflow-ci-postgres-image
+          key: ${{ env.CI_POSTGRES_CACHE_KEY }}
+
+      - name: Load and verify the pinned postgres image
+        if: needs.changes.outputs.backend != 'false' && !contains(format(' {0} ', needs.changes.outputs.skip_shards), format(' {0} ', matrix.shard))
+        shell: bash
+        env:
+          CACHE_HIT: ${{ steps.postgres_image.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          dir="$HOME/.cache/letflow-ci-postgres-image"
+          digest="${CI_POSTGRES_IMAGE##*@}"
+          if [ "$CACHE_HIT" = "true" ]; then
+            echo "postgres image cache hit ($CI_POSTGRES_CACHE_KEY)"
+            expected=$(cat "$dir/image-id")
+            [[ $expected =~ ^sha256:[0-9a-f]{64}$ ]] \
+              || { echo "::error::the cached image-id file is malformed ('$expected')"; exit 1; }
+            docker load -i "$dir/image.tar"
+            actual=$(docker image inspect -f '{{.Id}}' letflow-ci/postgres:pinned || true)
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::the loaded postgres image is not the pinned one: id '$actual', recorded '$expected' for $CI_POSTGRES_IMAGE. Delete the cache $CI_POSTGRES_CACHE_KEY and rerun."
+              exit 1
+            fi
+            echo "loaded postgres image id $actual (as recorded for $digest)"
+          else
+            echo "::warning::postgres image cache miss ($CI_POSTGRES_CACHE_KEY); pulling the pinned reference in this job"
+            pulled=""
+            for delay in 5 15 45; do
+              if docker pull "$CI_POSTGRES_IMAGE"; then pulled=1; break; fi
+              echo "::warning::docker pull of $CI_POSTGRES_IMAGE failed; waiting ${delay}s"
+              sleep "$delay"
+            done
+            [ -n "$pulled" ] || { echo "::error::could not pull $CI_POSTGRES_IMAGE after 3 attempts"; exit 1; }
+            repo_digests=$(docker image inspect -f '{{join .RepoDigests " "}}' "$CI_POSTGRES_IMAGE")
+            grep -qF "@$digest" <<<"$repo_digests" \
+              || { echo "::error::pulled image does not carry the pinned digest $digest (got: $repo_digests)"; exit 1; }
+            docker tag "$CI_POSTGRES_IMAGE" letflow-ci/postgres:pinned
+          fi
+
+      - name: Start Postgres
+        if: needs.changes.outputs.backend != 'false' && !contains(format(' {0} ', needs.changes.outputs.skip_shards), format(' {0} ', matrix.shard))
+        shell: bash
+        run: |
+          set -euo pipefail
+          cid=$(docker run -d --pull never --name letflow-ci-postgres \
+            -e POSTGRES_USER=letflow \
+            -e POSTGRES_PASSWORD=letflow \
+            -e POSTGRES_DB=letflow_dev \
+            -p 5462:5432 \
+            --health-cmd "PGPASSWORD=letflow psql -U letflow -d letflow_dev -h 127.0.0.1 -c 'SELECT 1'" \
+            --health-interval 2s \
+            --health-timeout 5s \
+            --health-retries 30 \
+            letflow-ci/postgres:pinned)
+          status=""
+          for attempt in $(seq 1 180); do
+            status=$(docker inspect -f '{{if .State.Running}}{{.State.Health.Status}}{{else}}exited{{end}}' "$cid")
+            case "$status" in
+              healthy) echo "postgres is healthy"; exit 0 ;;
+              unhealthy|exited) break ;;
+            esac
+            sleep 1
+          done
+          docker logs "$cid" || true
+          echo "::error::postgres did not become healthy (status '$status')"
+          exit 1
 
       - name: Set up Elixir/OTP (from .tool-versions)
         if: ${{ !contains(format(' {0} ', needs.changes.outputs.skip_shards), format(' {0} ', matrix.shard)) }}
@@ -1092,8 +1306,11 @@ jobs:
           psql -h 127.0.0.1 -p 5462 -U letflow -d letflow_dev -v ON_ERROR_STOP=1 \
             -c "ALTER SYSTEM SET max_locks_per_transaction = 512" \
             -c "ALTER SYSTEM SET dynamic_shared_memory_type = 'mmap'"
-          cid=$(docker ps --filter "ancestor=postgres:16" -q | head -n 1)
-          [ -n "$cid" ] || { echo "::error::postgres service container not found"; exit 1; }
+          cid=$(docker ps --filter "ancestor=letflow-ci/postgres:pinned" -q | head -n 1)
+          [ -n "$cid" ] || { echo "::error::postgres container not found"; exit 1; }
+          # The restore tests run `docker run postgres:16`: give them the image already pulled
+          # above under that local name, so they do not pull it from Docker Hub (T-4656).
+          docker tag "$(docker inspect -f '{{.Image}}' "$cid")" postgres:16
           docker restart "$cid" > /dev/null
           value=""
           for attempt in $(seq 1 30); do
@@ -1312,8 +1529,8 @@ jobs:
     name: UAT tooling tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' }}
+    needs: [changes, merge-group-reuse]
+    if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' && needs.merge-group-reuse.outputs.uat != 'true' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -1324,7 +1541,7 @@ jobs:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 15) }}
-    needs: [changes, backend_static, backend_shard, uat_tooling]
+    needs: [changes, backend_static, backend_shard, uat_tooling, merge-group-reuse]
     if: ${{ always() }}
     steps:
       - name: Aggregate backend legs (fail closed)
@@ -1335,6 +1552,8 @@ jobs:
           SHARDS: ${{ needs.backend_shard.result }}
           UAT_FILTER: ${{ needs.changes.outputs.uat_tooling }}
           UAT: ${{ needs.uat_tooling.result }}
+          REUSE: ${{ github.event_name == 'merge_group' && needs.merge-group-reuse.result == 'success' && needs.merge-group-reuse.outputs.reuse == 'true' }}
+          REUSE_UAT: ${{ needs.merge-group-reuse.outputs.uat }}
           MODE: ${{ needs.changes.outputs.mode }}
           REASON: ${{ needs.changes.outputs.reason }}
         run: |
@@ -1349,7 +1568,11 @@ jobs:
             fi
           }
           require 'changes (Detect changed paths)' "$CHANGES" success
-          if [ "$FILTER" = "false" ]; then
+          if [ "${REUSE:-false}" = "true" ]; then
+            echo "merge_group reuse: the same tree passed in the pull request's run: legs must all be skipped"
+            require 'backend_static' "$STATIC" skipped
+            require 'backend_shard' "$SHARDS" skipped
+          elif [ "$FILTER" = "false" ]; then
             echo "path filter says no backend-relevant change: legs must all be skipped"
             require 'backend_static' "$STATIC" skipped
             require 'backend_shard' "$SHARDS" skipped
@@ -1359,7 +1582,7 @@ jobs:
             require 'backend_shard' "$SHARDS" success
           fi
           # T-3710: success when the filter said true, skipped when false; empty/other is red.
-          if [ "$UAT_FILTER" = "false" ]; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
+          if [ "$UAT_FILTER" = "false" ] || { [ "${REUSE:-false}" = "true" ] && [ "${REUSE_UAT:-}" = "true" ]; }; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
           exit "$fail"
 
   # T-1297: the red-main marker of the selective-CI scheme, written only by runs on main
@@ -1451,14 +1674,14 @@ jobs:
     name: Frontend gate (npm run check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 30) }}
-    needs: changes
+    needs: [changes, merge-group-reuse]
     # NOT `always()` (unlike the aggregator `backend`, which needs it; see its note).
     # GH #2412: skipped at JOB level when the path filter says `false` (docs-only PR), so no
     # runner is started. GitHub reports a job skipped by its own `if:` as a passing check
     # under the same name, so the required context is satisfied. `!cancelled()` keeps the
     # fail-open rule: a failed `changes` job leaves the output empty (!= 'false'), so the
     # job runs; a cancelled run still stops. A failed or cancelled gate stays red.
-    if: ${{ !cancelled() && needs.changes.outputs.frontend != 'false' && needs.changes.outputs.main_red != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.frontend != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.frontend != 'true' }}
     defaults:
       run:
         working-directory: web
@@ -1517,13 +1740,13 @@ jobs:
     name: Mobile gate (flutter analyze + test + build)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 45) }}
-    needs: changes
+    needs: [changes, merge-group-reuse]
     # NOT `always()` -- same reasoning as `frontend` (see this design's §3 and
     # the ISS-0591/ISS-0592 design doc's job-block note): `!cancelled()` keeps this job
     # running when `changes` merely *fails* (fail open), while still letting a genuinely
     # cancelled/superseded run (this workflow's own `cancel-in-progress`) actually stop.
     # GH #2412: also skipped at job level when the mobile filter is `false` (see `frontend`).
-    if: ${{ !cancelled() && needs.changes.outputs.mobile != 'false' && needs.changes.outputs.main_red != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.mobile != 'false' && needs.changes.outputs.main_red != 'true' && needs.merge-group-reuse.outputs.mobile != 'true' }}
     defaults:
       run:
         working-directory: apps/mobile

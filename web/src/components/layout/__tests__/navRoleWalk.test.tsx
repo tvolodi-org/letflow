@@ -7,13 +7,14 @@
  */
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { AppShell } from '../AppShell'
 import { appRoutes } from '@/router'
+import { REGISTERED_MODULES } from '@/modules/registry'
 import { ALL_MODULE_IDS, NAV_ROLE_PERMISSIONS, STARTABLE_SAMPLE, type NavRole } from '@/dev/harness/navRoleAccess'
 expect.extend(jestDomMatchers)
 
@@ -24,8 +25,50 @@ const auth = {
   switchTenant: async () => 'ok', switchingToTenantSlug: null,
 } as unknown as AuthContextValue
 
+/** T-4631, T-4634: GET /me/menu as the server answers it for every module, so the walk goes through the groups of the
+ *  menu: stock as its manifest declares it, each other module with several items under one group, codes and
+ *  procurement (one item each) flat. */
+const word = (text: string) => ({ en: text, ru: text, kk: text })
+const stockItem = (path: string, text: string, parent: 'operations' | 'reports', order: number, permission = 'StockRead') => ({
+  key: `stock.${path}`, module: 'stock', parent: `stock.${parent}`, order, route: `/admin/stock/${path}`, permission, label: word(text),
+})
+const MENU = {
+  modules: ['stock'],
+  groups: [
+    { key: 'stock.warehouse', module: 'stock', order: 10, label: word('Warehouse') },
+    { key: 'stock.operations', module: 'stock', parent: 'stock.warehouse', order: 10, label: word('Operations') },
+    { key: 'stock.reports', module: 'stock', parent: 'stock.warehouse', order: 20, label: word('Reports') },
+  ],
+  items: [
+    stockItem('documents', 'Stock documents', 'operations', 10),
+    stockItem('balances', 'Balances', 'reports', 20),
+    stockItem('movements', 'Movements', 'reports', 30),
+    stockItem('counts', 'Counts', 'operations', 40),
+    stockItem('low-stock', 'Low stock', 'reports', 50),
+    stockItem('conclusions', 'Conclusions', 'operations', 60),
+    stockItem('quick-count', 'Quick count', 'operations', 70, 'StockQuickCount'),
+  ],
+}
+
+const MOVED = REGISTERED_MODULES.filter((m) => m.id !== 'stock')
+const GROUPED = MOVED.filter((m) => m.navItems.length > 1)
+const ALL_MENU = {
+  modules: [...MENU.modules, ...MOVED.map((m) => m.id)],
+  groups: [...MENU.groups, ...GROUPED.map((m) => ({ key: `${m.id}.group`, module: m.id, order: 10, label: word(`group ${m.id}`) }))],
+  items: [
+    ...MENU.items,
+    ...MOVED.flatMap((m) =>
+      m.navItems.map((n, i) => ({
+        key: `${m.id}.item_${i}`, module: m.id, ...(GROUPED.includes(m) ? { parent: `${m.id}.group` } : {}),
+        order: (i + 1) * 10, route: n.to, permission: n.permission, label: word(n.label),
+      }))),
+  ],
+}
+
 function reply(url: string): Response {
-  const body = url.includes('/api/v1/me/modules')
+  const body = url.includes('/api/v1/me/menu')
+    ? ALL_MENU
+    : url.includes('/api/v1/me/modules')
     ? { installed_modules: ALL_MODULE_IDS.map((m) => ({ module_id: m, version: '1' })) }
     : url.includes('/api/v1/definitions/startable')
       ? STARTABLE_SAMPLE
@@ -61,17 +104,22 @@ function mount(role: NavRole, at: string) {
   )
 }
 
-/** The sidebar links of the Main nav. */
+/** The sidebar links of the Main nav, with every group opened first (a closed group draws no links). */
 function navLinks(): { href: string; label: string }[] {
+  for (;;) {
+    const closed = screen.getByRole('navigation', { name: 'Main' }).querySelector('.lf-sidenav__branch[aria-expanded="false"]')
+    if (closed == null) break
+    fireEvent.click(closed)
+  }
   return Array.from(screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('a')).map((a) => ({ href: a.getAttribute('href') ?? '', label: a.textContent ?? '' }))
 }
 
 const REFUSED = ['permission-denied', 'access-error', 'not-found-page']
 
 // admin holds the start permission: its fixed and module entries plus the two startable processes (T-3298; T-4249 adds the
-// assets settings entry; T-4368 adds the maintenance calendar; T-4409 adds the HR officers entry). T-4513: Promotion
+// assets settings entry; T-4368 adds the maintenance calendar; T-4409 adds the HR officers entry, which T-4555 removes again with the list it belonged to). T-4513: Promotion
 // Reviews and DLQ left the company administrator's menu (they are tools of the platform now), so the count is two lower.
-const EXPECTED_COUNT: Record<NavRole, number> = { admin: 58, storekeeper: 11, worker: 4, scoped: 2 }
+const EXPECTED_COUNT: Record<NavRole, number> = { admin: 58, storekeeper: 12, worker: 4, scoped: 2 }
 
 describe('T-1522 walk: every visible sidebar entry opens a page, for each role', () => {
   it.each(['admin', 'storekeeper', 'worker', 'scoped'] as const)('%s', async (role) => {

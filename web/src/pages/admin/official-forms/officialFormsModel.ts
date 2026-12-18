@@ -1,33 +1,33 @@
 /** Pure helpers of the Official forms screen (T-1983): the form registry, per-form state, reason codes,
  *  refusal places and error mapping. No React, no network. */
 import type { OfficialFormTemplateMeta, TemplateAction, TemplateLocale, TemplateRefusal } from '@/api/officialFormTemplates'
+import { getModulesWithPrintForms } from '@/modules/registry'
 
 export interface OfficialTemplateForm {
   id: string
-  module: 'assets' | 'stock' | 'hr'
+  /** The id of the module that ships the form. */
+  module: string
 }
 
-/** The shipped forms, module group then number. Test M1 pins the ids to `priv/print_forms`.
- *  The two HR order forms (T-4428) are shipped forms like the others: the tenant's own active
- *  copy of them is what the print of an HR order takes (`Letflow.Documents.OfficialFormTemplates`),
- *  so the screen lists them and the tenant can replace them with its own Word template. */
-export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = [
-  { id: 'da1', module: 'assets' },
-  { id: 'da2', module: 'assets' },
-  { id: 'da3', module: 'assets' },
-  { id: 'da4', module: 'assets' },
-  { id: 'inv8', module: 'assets' },
-  { id: 'inv10', module: 'stock' },
-  { id: 'inv18', module: 'stock' },
-  { id: 'z1', module: 'stock' },
-  { id: 'z2', module: 'stock' },
-  { id: 'z3', module: 'stock' },
-  { id: 'z5', module: 'stock' },
-  { id: 'z6', module: 'stock' },
-  { id: 'z7', module: 'stock' },
-  { id: 'hr_order_bonus', module: 'hr' },
-  { id: 'hr_order_cancel', module: 'hr' },
-]
+/** The shipped forms, module group then number. Each module lists its own forms in its folder
+ *  (`ModuleDefinition.printForms`), so a new form adds no line here; test M1 pins the ids to `priv/print_forms`.
+ *  The HR forms are shipped forms like the others: the tenant's own active copy of them is what the print of an
+ *  HR order takes (`Letflow.Documents.OfficialFormTemplates`), so the screen lists them. */
+export const OFFICIAL_TEMPLATE_FORMS: readonly OfficialTemplateForm[] = getModulesWithPrintForms().flatMap(
+  (m) => m.printForms.forms.map((form) => ({ id: form.id, module: m.id })),
+)
+
+/** The forms whose print the platform renders itself (T-4415, `platformRendered` of the module's form): the print
+ *  reads the KZ default layout and never an own copy of the template, so the screen offers no template action for
+ *  such a form (the detail panel says why). */
+export const PLATFORM_RENDERED_FORMS: readonly string[] = getModulesWithPrintForms().flatMap((m) =>
+  m.printForms.forms.filter((form) => form.platformRendered).map((form) => form.id),
+)
+
+/** Whether the print of the form reads the company's own template. */
+export function usesCompanyTemplate(form: string): boolean {
+  return !PLATFORM_RENDERED_FORMS.includes(form)
+}
 
 /** `FormTemplate.refusal_codes/0`; test M3 pins the list to the Elixir source. */
 export const REFUSAL_CODES = [

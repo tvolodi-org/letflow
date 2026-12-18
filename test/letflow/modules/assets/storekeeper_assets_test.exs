@@ -121,7 +121,8 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
 
   defp off!(schema), do: set_settings!(schema, &Map.delete(&1, "storekeeper_grants"))
 
-  defp grants_json(conn), do: S.json(conn)["storekeeper"]
+  # T-4555: the overlay is per ROLE now (the owner rule of 14 Dec 2026).
+  defp grants_json(conn), do: Map.get(S.json(conn)["roles"] || %{}, "STOREKEEPER", [])
 
   test "G1 a tenant that installs assets now gets read and post for the storekeeper only", ctx do
     seed!(ctx.a.schema_name)
@@ -169,27 +170,43 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     got = api(:get, "/tenant/role-grants", admin)
     assert got.status == 200, got.resp_body
     assert grants_json(got) == []
-    assert S.json(got)["grantable"] == %{"storekeeper" => ["AssetsRead", "AssetsPost"]}
+    assert S.json(got)["grantable"] == %{"STOREKEEPER" => ["AssetsRead", "AssetsPost"]}
 
-    on = api(:put, "/tenant/role-grants", admin, %{"storekeeper" => ["AssetsRead"]})
+    on =
+      api(:put, "/tenant/role-grants", admin, %{
+        "role" => "STOREKEEPER",
+        "permissions" => ["AssetsRead"]
+      })
+
     assert on.status == 200, on.resp_body
     assert grants_json(on) == ["AssetsRead"]
     assert call(:get, "/balances", ctx.sk_a).status == 200
     assert call(:post, "/documents", ctx.sk_a).status == 403
 
     both =
-      api(:put, "/tenant/role-grants", admin, %{"storekeeper" => ["AssetsPost", "AssetsRead"]})
+      api(:put, "/tenant/role-grants", admin, %{
+        "role" => "STOREKEEPER",
+        "permissions" => ["AssetsPost", "AssetsRead"]
+      })
 
     assert grants_json(both) == ["AssetsRead", "AssetsPost"]
     refute call(:post, "/documents", ctx.sk_a).status == 403
 
-    offc = api(:put, "/tenant/role-grants", admin, %{"storekeeper" => []})
+    offc =
+      api(:put, "/tenant/role-grants", admin, %{"role" => "STOREKEEPER", "permissions" => []})
+
     assert offc.status == 200
     assert call(:get, "/balances", ctx.sk_a).status == 403
 
     # other settings keys survive, and the change is audited
     set_settings!(ctx.a.schema_name, &Map.put(&1, "currency", "USD"))
-    _ = api(:put, "/tenant/role-grants", admin, %{"storekeeper" => ["AssetsRead"]})
+
+    _ =
+      api(:put, "/tenant/role-grants", admin, %{
+        "role" => "STOREKEEPER",
+        "permissions" => ["AssetsRead"]
+      })
+
     row = Letflow.Repo.get_by!(TenantModule, [module_id: "assets"], prefix: ctx.a.schema_name)
     assert row.settings["currency"] == "USD"
 
@@ -209,7 +226,9 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
           ["Nope"],
           ["AssetsRead", "AssetsReverse"]
         ] do
-      conn = api(:put, "/tenant/role-grants", admin, %{"storekeeper" => bad})
+      conn =
+        api(:put, "/tenant/role-grants", admin, %{"role" => "STOREKEEPER", "permissions" => bad})
+
       assert conn.status == 422, "#{inspect(bad)}: #{conn.status}"
     end
 
@@ -222,7 +241,10 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     for role <- ["STOREKEEPER", "TENANT_AUDITOR", "PROCESS_DESIGNER"] do
       tok = S.token(ctx, :a, [role], sub: "u-" <> String.downcase(role))
       assert api(:get, "/tenant/role-grants", tok).status == 403, role
-      assert api(:put, "/tenant/role-grants", tok, %{"storekeeper" => []}).status == 403, role
+
+      assert api(:put, "/tenant/role-grants", tok, %{"role" => "STOREKEEPER", "permissions" => []}).status ==
+               403,
+             role
     end
 
     row = Letflow.Repo.get_by!(TenantModule, [module_id: "assets"], prefix: ctx.a.schema_name)
@@ -238,7 +260,15 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
 
     admin = S.token(ctx, :a, ["TENANT_ADMIN"], sub: "admin-a")
 
-    assert api(:put, "/tenant/role-grants", admin, %{"storekeeper" => []}).status in [404, 409]
+    # a permission of a module the tenant has not installed is refused (404)
+    assert api(:put, "/tenant/role-grants", admin, %{
+             "role" => "STOREKEEPER",
+             "permissions" => ["AssetsRead"]
+           }).status in [404, 409]
+
+    # an empty list asks for nothing, so it is never refused for a missing module
+    assert api(:put, "/tenant/role-grants", admin, %{"role" => "STOREKEEPER", "permissions" => []}).status ==
+             200
   end
 
   test "G7 INV-10 A on, B off: B's storekeeper is refused; A's admin cannot reach B", ctx do
@@ -252,11 +282,14 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     assert call(:get, "/balances", ctx.sk_b).status == 403
 
     # A's admin switching "its" grant (on or off) never changes B
-    _ = api(:put, "/tenant/role-grants", admin_a, %{"storekeeper" => []})
+    _ = api(:put, "/tenant/role-grants", admin_a, %{"role" => "STOREKEEPER", "permissions" => []})
     assert call(:get, "/balances", ctx.sk_a).status == 403
 
     _ =
-      api(:put, "/tenant/role-grants", admin_a, %{"storekeeper" => ["AssetsRead", "AssetsPost"]})
+      api(:put, "/tenant/role-grants", admin_a, %{
+        "role" => "STOREKEEPER",
+        "permissions" => ["AssetsRead", "AssetsPost"]
+      })
 
     assert call(:get, "/balances", ctx.sk_b).status == 403
 
@@ -266,7 +299,8 @@ defmodule Letflow.Modules.Assets.StorekeeperAssetsTest do
     # a tenant-A token for the realm of A cannot read B's overlay by any body field
     conn =
       api(:put, "/tenant/role-grants", admin_a, %{
-        "storekeeper" => [],
+        "role" => "STOREKEEPER",
+        "permissions" => [],
         "tenant_id" => ctx.b.tenant_id
       })
 

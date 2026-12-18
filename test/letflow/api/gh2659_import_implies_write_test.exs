@@ -4,7 +4,7 @@ defmodule Letflow.Api.Gh2659ImportImpliesWriteTest do
   `POST /entities/records/:entity_type/import` is gated by `EntitiesRecordsImport` ALONE, including
   its update branch. That is only free of privilege escalation while every role holding Import
   also holds `EntitiesRecordsWrite` (an update by ref is a write). This test pins that over
-  `priv/permission_matrix/effective.golden` (the matrix `PermissionMatrixTest` keeps fresh): a
+  the golden files under `priv/permission_matrix/` (the matrix `PermissionMatrixTest` keeps fresh): a
   future grant that gives a role Import without Write fails here and forces a conscious decision.
 
   Pure file read, no database: `async: true`.
@@ -13,11 +13,8 @@ defmodule Letflow.Api.Gh2659ImportImpliesWriteTest do
   use ExUnit.Case, async: true
   @moduletag :unit
 
-  @golden "priv/permission_matrix/effective.golden"
-
   defp allowed_by_role(permission) do
-    @golden
-    |> File.read!()
+    Letflow.GoldenRows.text()
     |> String.split("\n", trim: true)
     |> Enum.reject(&String.starts_with?(&1, "#"))
     |> Enum.map(&String.split(&1, " "))

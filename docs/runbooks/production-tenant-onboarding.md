@@ -199,7 +199,8 @@ Entity tables: `entity_stock_receipt`, `entity_stock_receipt_line`, `entity_stoc
 `entity_stock_return_line`, `entity_count_order`, `entity_count_order_scope`, `entity_count_commission_member`,
 `entity_count_sheet_line`, `entity_count_entry`, `entity_count_signature`, `entity_count_freeze_location`,
 `entity_stock_posting_mark`, `entity_stock_opening`, `entity_stock_opening_line`, `entity_stock_quick_count`,
-`entity_stock_quick_count_line`, `entity_stock_inspection`, `entity_stock_inspection_line`.
+`entity_stock_quick_count_line`, `entity_stock_inspection`, `entity_stock_inspection_line`,
+`entity_stock_conclusion`, `entity_stock_conclusion_item`.
 
 A stock process is ready when it is `active` and needs no reactivation, or when it is still an untouched
 module-owned draft that the first use activates (`active=false auto_activation=ready`). A missing,

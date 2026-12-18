@@ -16,21 +16,39 @@
 import { Fragment, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useNavigate } from 'react-router-dom'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
+import { NewMenu } from '@/components/ui/NewMenu'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { Tabs } from '@/components/ui/Tabs'
+import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { formatDate, formatDateTime } from '@/i18n/format'
+import { parseFilename } from '@/lib/parseFilename'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import HrEmployeeForm, { HR_CARD_FIELDS, type HrEmployeeValues, type HrFieldSpec } from './HrEmployeeForm'
-import { hrEmployeesApi, hrFieldRefusalId, hrRefusal, hrRefusalId, type HrCard } from './hrEmployees.api'
+import { HR_ORDER_TONES, hrApi } from './hr.api'
+import {
+  hrEmployeesApi,
+  hrFieldRefusalId,
+  hrRefusal,
+  hrRefusalId,
+  type HrCard,
+  type HrEmployeeDocument,
+} from './hrEmployees.api'
+import { HrDismissalTab } from './HrDismissal'
+import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
+import { HrPrintMenu } from './HrPrintMenu'
+import { CARD_PRINT_FORMS, printErrorId } from './hrPrint'
 
 /** The raw value of a card field: what the change form fills its fields with. */
 function rawValue(card: HrCard, key: string): string | boolean {
@@ -65,6 +83,22 @@ function statusTone(status: string | null | undefined): StatusTone {
   return 'neutral'
 }
 
+/** The refusal of the probation mark: the server names the reason (the employee does not work, the card
+ *  carries no probation, the mark is already set). */
+function probationRefusalId(err: unknown): string {
+  // The hiring refusals of the hr router carry their code as the `detail` of the problem
+  // (`Letflow.Api.Response.unprocessable/2`), not as a `reason` extension member.
+  const reason = (err as { details?: { detail?: unknown } } | null | undefined)?.details?.detail
+  if (reason === 'not_working') return 'hr.employees.card.probation.notWorking'
+  if (reason === 'no_probation') return 'hr.employees.card.probation.noProbation'
+  if (reason === 'already_passed') return 'hr.employees.card.probation.alreadyPassed'
+  return 'hr.employees.card.probation.failed'
+}
+
+/** The cap of the server's list of the documents of an employee (`Letflow.Modules.Hr.Orders`, 500 rows);
+ *  the notice says it when more rows exist than the server read. */
+const DOCUMENTS_LIST_CAP = 500
+
 /** The fields of the statement of the tax deductions (H3, build task B5; `Letflow.Modules.Hr.Cards`): the nine
  *  ticks of the Ministry form and the date of the statement. They are not part of the personal sheet of H1
  *  (`HR_CARD_FIELDS`), but the change log of the card carries them (the log compares every field the card
@@ -90,37 +124,132 @@ function fieldKind(field: string): HrFieldSpec['kind'] | undefined {
   return DEDUCTION_KINDS[field]
 }
 
+/** The probation of the card (HR slice H3, build row B9; BP-HR-33; design `docs/bp/hr/h3-hiring.md` 5): the
+ *  end date the hiring order copied and the "probation passed" mark. The mark is a data form on the card:
+ *  one action, no document (В10). The server writes the date and who, and it refuses the mark when the
+ *  employee is not working, when the card carries no probation or when the mark is already set. */
+function ProbationBlock({ card }: { card: HrCard }) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const locale = useUiLocale()
+  const queryClient = useQueryClient()
+  const keys = useHrQueryKeys()
+  const toast = useToast()
+  const [error, setError] = useState<string | null>(null)
+
+  const mark = useMutation({
+    mutationFn: () => hrApi.markProbationPassed(card.record_id),
+    onSuccess: () => {
+      toast.success(t('hr.employees.card.probation.marked'))
+      void queryClient.invalidateQueries({ queryKey: keys.employee(card.record_id) })
+      // The change log of the card names the mark (the officer, the day, the field).
+      void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(card.record_id) })
+    },
+    onError: (err: unknown) => setError(t(probationRefusalId(err))),
+  })
+
+  const endsOn = card.probation_end_date ?? ''
+  const passedOn = card.probation_passed_date ?? ''
+  const working = card.status === 'working'
+  /** The mark is offered only where the server accepts it: a working employee with a probation and no mark
+   *  yet. Everywhere else the block says why there is nothing to mark (owner checklist 23). */
+  const canMark = working && endsOn !== '' && passedOn === ''
+
+  return (
+    <section className="lf-card" aria-labelledby="hr-employee-probation-title">
+      <div className="lf-card__head">
+        <h3 className="lf-card__title" id="hr-employee-probation-title">
+          {t('hr.employees.card.probation.title')}
+        </h3>
+      </div>
+      <div className="lf-card__body lf-form">
+        {passedOn !== '' ? (
+          <p data-testid="hr-employee-probation-passed">
+            {t('hr.employees.card.probation.passed', { date: formatDate(passedOn, undefined, locale) })}
+          </p>
+        ) : endsOn !== '' ? (
+          <p data-testid="hr-employee-probation-ends">
+            {t('hr.employees.card.probation.endsOn', { date: formatDate(endsOn, undefined, locale) })}
+          </p>
+        ) : (
+          <p data-testid="hr-employee-probation-none">{t('hr.employees.card.probation.none')}</p>
+        )}
+        {!canMark && !passedOn && endsOn !== '' && !working && (
+          <p className="lf-hint" data-testid="hr-employee-probation-not-working">
+            {t('hr.employees.card.probation.notWorking')}
+          </p>
+        )}
+        {error && <Banner tone="danger">{error}</Banner>}
+        {canMark && (
+          <div className="lf-btn-row">
+            <Button
+              variant="primary"
+              onClick={() => mark.mutate()}
+              loading={mark.isPending}
+              data-testid="hr-employee-probation-mark"
+            >
+              {t('hr.employees.card.probation.mark')}
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
+
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
   onDirtyChange,
 }: {
   id: string
-  initialTab?: 'card' | 'history'
+  initialTab?: HrCardTab
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
   const locale = useUiLocale()
-  const org = useHrOrgOptions()
-  const keys = useTenantScopedQueryKeys()
+  const org = useHrOrgOptions(useHrQueryKeys())
+  const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
 
   const [tab, setTab] = useState<string>(initialTab)
+  /** The leave tab stays mounted once opened: a tab switch must not drop a typed application. */
+  const [leaveSeen, setLeaveSeen] = useState(initialTab === 'leave')
+  if (tab === 'leave' && !leaveSeen) setLeaveSeen(true)
+  /** The dismissal tab exists once "Dismiss" was pressed, and stays mounted like the leave tab. */
+  const [dismissalSeen, setDismissalSeen] = useState(initialTab === 'dismissal')
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<HrEmployeeValues>({})
+  /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
+   *  form is on the list of the cards, where it needs no card). */
+  const pdf = usePdfDownload(parseFilename)
 
   const card = useQuery({
-    queryKey: keys.hr.employee(id),
+    queryKey: keys.employee(id),
     queryFn: () => hrEmployeesApi.read(id),
     enabled: id !== '',
     retry: false,
+    refetchOnMount: 'always',
   })
+  const fresh = useFreshCardRead(card)
   const history = useQuery({
-    queryKey: keys.hr.employeeHistory(id),
+    queryKey: keys.employeeHistory(id),
     queryFn: () => hrEmployeesApi.history(id),
     enabled: tab === 'history' && id !== '',
+    retry: false,
+  })
+  /** The documents of the employee (HR slice H7, build row H7-3): the orders that name the employee or
+   *  carry it in a line, and the kinds the company offers under "New document". The list is read when the
+   *  tab is open, so the card itself does not wait for it. */
+  const documents = useQuery({
+    queryKey: keys.employeeDocuments(id),
+    queryFn: () => hrEmployeesApi.documents(id),
+    enabled: tab === 'documents' && id !== '',
     retry: false,
   })
 
@@ -134,11 +263,11 @@ function HrEmployeeCardInner({
         toast.warning(t('hr.employees.warning.sameFullName'))
       }
       setEditing(false)
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employee(id) })
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employeeHistory(id) })
+      void queryClient.invalidateQueries({ queryKey: keys.employee(id) })
+      void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(id) })
       // The list of the cards shows the change at once: the list carries the filter in its key, so every
       // filter of it is invalidated.
-      void queryClient.invalidateQueries({ queryKey: keys.hr.employeesAll() })
+      void queryClient.invalidateQueries({ queryKey: keys.employeesAll() })
     },
   })
 
@@ -156,11 +285,31 @@ function HrEmployeeCardInner({
     setValues(prev => ({ ...prev, [key]: value }))
   }
 
+  /** The document of a row of the Documents tab opens in the order screen of slice H2 (the route names the
+   *  order, so a link and a reload keep it open). */
+  function openDocument(recordId: string): void {
+    navigate(`/admin/hr/orders/${encodeURIComponent(recordId)}`)
+  }
+
+  /** "New document" opens the draft form of the kind with the card's employee already in the first line
+   *  (the officer adds the other employees and the amounts). The kind is the one the company offers (the
+   *  module setting `unlinked_kinds` of the server), never a constant of the screen. */
+  function startDocument(kind: string): void {
+    navigate(`/admin/hr/orders/new?kind=${encodeURIComponent(kind)}&employee=${encodeURIComponent(id)}`)
+  }
+
   const current = card.data
+
+  /** The kinds the company offers under "New document" (the module setting `unlinked_kinds` of the server,
+   *  HR slice H7 build row H7-1). The menu of the tab is read from the server and not from a constant of
+   *  the screen: a kind moves from "unlinked" to a process by configuration. */
+  const unlinkedKinds: string[] = documents.data?.unlinked_kinds ?? []
 
   /** The change the officer has not saved yet: the form of the card holds a value that differs from the value
    *  the server has. The pane of the list keeps the Escape key while it does (a close would drop the change). */
-  const dirty = editing
+  const [statementDirty, setStatementDirty] = useState(false)
+  const [dismissalDirty, setDismissalDirty] = useState(false)
+  const editDirty = editing
     ? HR_CARD_FIELDS.some(field => {
         const typed = values[field.key]
         const stored = rawValue(current ?? ({} as HrCard), field.key)
@@ -169,6 +318,7 @@ function HrEmployeeCardInner({
         return typedText !== storedText
       })
     : false
+  const dirty = editDirty || statementDirty || dismissalDirty
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)
@@ -282,10 +432,41 @@ function HrEmployeeCardInner({
           ) : undefined
         }
         actions={
-          current && !dismissed && !editing ? (
-            <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
-              {t('hr.employees.card.edit')}
-            </Button>
+          current ? (
+            <>
+              <HrPrintMenu
+                label={t('hr.print.cardForms')}
+                testId="hr-employee-card-print"
+                groups={CARD_PRINT_FORMS.map((form) => ({ id: form.id, title: t(form.messageId) }))}
+                busy={pdf.busyKey !== null}
+                onPick={(form, format, lang) => {
+                  void pdf.run(
+                    `${form}-${format}-${lang}`,
+                    () => hrApi.printCardForm(current.record_id, form, format, lang),
+                    `${form}.${format}`,
+                    printErrorId,
+                  )
+                }}
+              />
+              {!dismissed && !editing && (
+                <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
+                  {t('hr.employees.card.edit')}
+                </Button>
+              )}
+              {current.status === 'working' && !editing && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setDismissalSeen(true)
+                    setTab('dismissal')
+                  }}
+                  data-testid="hr-employee-card-dismiss"
+                >
+                  {t('hr.dismissal.start')}
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -307,6 +488,7 @@ function HrEmployeeCardInner({
         {current && (
           <>
             {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
             )}
@@ -328,7 +510,12 @@ function HrEmployeeCardInner({
             <Tabs
               items={[
                 { id: 'card', label: t('hr.employees.card.tab') },
+                { id: 'leave', label: t('hr.leave.tab') },
+                { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
+                ...(dismissalSeen && current.status === 'working'
+                  ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }]
+                  : []),
               ]}
               selected={tab}
               onChange={setTab}
@@ -393,6 +580,139 @@ function HrEmployeeCardInner({
                       ))}
                     </dl>
                   )}
+                </div>
+              </section>
+            )}
+
+            {tab === 'card' && <ProbationBlock card={current} />}
+
+            {/* A dismissed card is read-only: the server refuses the statement (`card_read_only`). */}
+            {/* Hidden on the other tabs, not unmounted: a tab switch must not drop unsaved ticks. */}
+            {!dismissed && (
+              <div hidden={tab !== 'card'}>
+              <section className="lf-card" aria-labelledby="hr-employee-deductions-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-deductions-title">
+                    {t('hr.hiring.deductions.title')}
+                  </h3>
+                </div>
+                <div className="lf-card__body lf-form">
+                  {/* The statement of the tax deductions is a form of the card (the data lives there); the
+                      form of the step 4 of the hiring is the same one (the forms of the steps live in the
+                      panel of the hiring). */}
+                  {/* Only a card read by this mount fills the form; a failed read has the banner with the
+                      retry above the tabs. */}
+                  {fresh ? (
+                    <HrDeductionsForm
+                      cardId={current.record_id}
+                      card={current as unknown as Record<string, unknown>}
+                      onSaved={() => void card.refetch()}
+                      onDirtyChange={setStatementDirty}
+                    />
+                  ) : (
+                    <QueryStateBoundary state={card.isError ? 'success' : 'loading'}>{null}</QueryStateBoundary>
+                  )}
+                </div>
+              </section>
+              </div>
+            )}
+
+            {leaveSeen && (
+              <div hidden={tab !== 'leave'}>
+                <HrLeaveTab key={current.record_id} cardId={current.record_id} working={current.status === 'working'} readOnly={current.status === 'dismissed'} />
+              </div>
+            )}
+
+            {dismissalSeen && current.status === 'working' && (
+              <div hidden={tab !== 'dismissal'}>
+                <HrDismissalTab key={current.record_id} cardId={current.record_id} onDirtyChange={setDismissalDirty} />
+              </div>
+            )}
+
+            {tab === 'documents' && (
+              <section className="lf-card" aria-labelledby="hr-employee-documents-title">
+                <div className="lf-card__head">
+                  <h3 className="lf-card__title" id="hr-employee-documents-title">
+                    {t('hr.employees.documents.title')}
+                  </h3>
+                  {/* The menu of the kinds the company offers ("New document"). A company that offers no
+                      kind has no button: a button that opens nothing is a dead button (the owner
+                      checklist 13). A dismissed card is read-only, so it offers none. */}
+                  {!dismissed && unlinkedKinds.length > 0 && (
+                    <NewMenu
+                      label={t('hr.employees.documents.new')}
+                      data-testid="hr-employee-documents-new"
+                      items={unlinkedKinds.map(kind => ({
+                        id: kind,
+                        label: text(`hr.orders.kind.${kind}`, kind),
+                        onSelect: () => startDocument(kind),
+                      }))}
+                    />
+                  )}
+                </div>
+                <div className="lf-card__body">
+                  <QueryStateBoundary
+                    state={documents.isLoading ? 'loading' : 'success'}
+                    onRetry={() => void documents.refetch()}
+                  >
+                    {documents.isError && (
+                      <Banner
+                        tone="danger"
+                        action={
+                          <Button variant="secondary" size="sm" onClick={() => void documents.refetch()}>
+                            {t('hr.employees.retry')}
+                          </Button>
+                        }
+                      >
+                        {t('hr.employees.documents.loadError')}
+                      </Banner>
+                    )}
+                    {documents.data && (
+                      <>
+                        <DataTable
+                          data={documents.data.items}
+                          getRowId={(row: HrEmployeeDocument) => row.record_id}
+                          onRowClick={(row: HrEmployeeDocument) => openDocument(row.record_id)}
+                          emptyMessage={t('hr.employees.documents.empty.title')}
+                          emptyText={t('hr.employees.documents.empty.text')}
+                          columns={[
+                            {
+                              key: 'kind',
+                              label: t('hr.orders.column.kind'),
+                              render: (row: HrEmployeeDocument) => text(`hr.orders.kind.${row.kind}`, row.kind),
+                            },
+                            {
+                              key: 'number',
+                              label: t('hr.orders.column.number'),
+                              mono: true,
+                              render: (row: HrEmployeeDocument) => row.number ?? '',
+                            },
+                            {
+                              key: 'order_date',
+                              label: t('hr.orders.column.date'),
+                              mono: true,
+                              render: (row: HrEmployeeDocument) => row.order_date,
+                            },
+                            {
+                              key: 'state',
+                              label: t('hr.orders.column.state'),
+                              render: (row: HrEmployeeDocument) => (
+                                <StatusPill
+                                  tone={HR_ORDER_TONES[row.state] ?? 'neutral'}
+                                  data-testid={`hr-employee-document-state-${row.record_id}`}
+                                >
+                                  {text(`hr.orders.state.${row.state}`, row.state)}
+                                </StatusPill>
+                              ),
+                            },
+                          ]}
+                        />
+                        {documents.data.truncated && (
+                          <TruncatedNotice messageId="hr.employees.documents.truncated" count={DOCUMENTS_LIST_CAP} />
+                        )}
+                      </>
+                    )}
+                  </QueryStateBoundary>
                 </div>
               </section>
             )}
@@ -481,7 +801,11 @@ export default function HrEmployeeCardPage({
   id,
   initialTab,
   onDirtyChange,
-}: { id: string; initialTab?: 'card' | 'history'; onDirtyChange?: (dirty: boolean) => void } = { id: '' }) {
+}: {
+  id: string
+  initialTab?: HrCardTab
+  onDirtyChange?: (dirty: boolean) => void
+} = { id: '' }) {
   return (
     <HrIntlProvider>
       <HrEmployeeCardInner id={id} initialTab={initialTab} onDirtyChange={onDirtyChange} />

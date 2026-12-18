@@ -682,7 +682,7 @@ defmodule Letflow.Modules.UpgradePlan do
   defp information(manifest) do
     route_policy_count =
       case Map.get(manifest, :route_policies) do
-        list when is_list(list) -> length(list)
+        list when is_list(list) -> length(Catalog.route_policies_of(manifest))
         map when is_map(map) -> map_size(map)
         _other -> 0
       end

@@ -505,7 +505,7 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
   end
 
   test "D-05: the permission matrix gained no row: the four atoms, the two catch-alls only" do
-    {:ok, golden} = PermissionMatrix.parse(File.read!("priv/permission_matrix/effective.golden"))
+    {:ok, golden} = PermissionMatrix.parse(Letflow.GoldenRows.text())
 
     assert golden.modules["maintenance"] == Maintenance.manifest().version
 

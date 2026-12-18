@@ -1,6 +1,9 @@
 /** officialFormsMessages — T-1983. Message catalog of the Official forms admin screen, en/ru/kk.
- *  The form codes and names follow priv/print_forms/messages.json (`<form>.form_code`, `<form>.title`).
+ *  The form codes and names live in the folder of the module that ships the form and follow
+ *  priv/print_forms/messages.json (`<form>.form_code`, `<form>.title`).
  *  The ru/kk wording of the screen text is a machine draft: a native speaker checks it (same note as navMessages.ts). */
+import { getModulesWithPrintForms } from '@/modules/registry'
+
 export const OFFICIAL_FORMS_UI_LOCALES = ['en', 'ru', 'kk'] as const
 export type OfficialFormsUiLocale = (typeof OFFICIAL_FORMS_UI_LOCALES)[number]
 
@@ -19,13 +22,22 @@ const UI: Record<string, Triple> = {
     'Печать в Word идёт по активному шаблону вашей организации. PDF всегда остаётся по стандартной форме.',
     'Word форматындағы баспа ұйымыңыздың белсенді үлгісі бойынша жасалады. PDF әрқашан стандартты түрде қалады.',
   ],
+  // The forms the platform prints itself (T-4415, the month sheet): the print reads the KZ default
+  // layout and not an own copy of the template, so the screen says that instead of the banner above.
+  'officialForms.notice.platformRenderedShort': [
+    'This form is printed by the platform itself.',
+    'Эту форму печатает сама платформа.',
+    'Бұл нысанды платформа өзі басады.',
+  ],
+  'officialForms.notice.platformRendered': [
+    'The platform prints this form in the standard layout. A company template is not used for it yet.',
+    'Платформа печатает эту форму по стандартной форме. Свой шаблон для неё пока не используется.',
+    'Платформа бұл нысанды стандартты түрде басады. Оның үшін өз үлгісі әлі қолданылмайды.',
+  ],
   'officialForms.list.label': ['Official forms', 'Официальные формы', 'Ресми нысандар'],
   'officialForms.col.form': ['Form', 'Форма', 'Нысан'],
   'officialForms.col.module': ['Module', 'Модуль', 'Модуль'],
   'officialForms.col.state': ['Template', 'Шаблон', 'Үлгі'],
-  'officialForms.module.assets': ['Assets', 'Активы', 'Активтер'],
-  'officialForms.module.stock': ['Stock', 'Запасы', 'Қорлар'],
-  'officialForms.module.hr': ['HR', 'Кадры', 'Кадрлар'],
   'officialForms.loading': ['Loading official forms', 'Загрузка официальных форм', 'Ресми нысандар жүктелуде'],
   'officialForms.retry': ['Try again', 'Повторить', 'Қайталау'],
   'officialForms.pick': ['Pick a form to see its templates.', 'Выберите форму, чтобы увидеть её шаблоны.', 'Үлгілерін көру үшін нысанды таңдаңыз.'],
@@ -33,41 +45,6 @@ const UI: Record<string, Triple> = {
   'officialForms.state.standard': ['Standard', 'Стандартная', 'Стандартты'],
   'officialForms.state.own': ['Own template {versions}', 'Свой шаблон {versions}', 'Өз үлгісі {versions}'],
   'officialForms.state.draft': ['Draft v{n}', 'Черновик v{n}', 'Жоба v{n}'],
-
-  'officialForms.form.da1.code': ['DA-1', 'ДА-1', 'ҰМА-1'],
-  'officialForms.form.da1.name': ['Acceptance and transfer of long-term assets', 'Акт приемки-передачи долгосрочных активов', 'Ұзақ мерзімді активтерді қабылдап алу-беру актісі'],
-  'officialForms.form.da2.code': ['DA-2', 'ДА-2', 'ҰМА-2'],
-  'officialForms.form.da2.name': ['Inventory card of a long-term asset', 'Инвентарная карточка учета долгосрочных активов', 'Ұзақ мерзімді активтерді есепке алудың түгендеу карточкасы'],
-  'officialForms.form.da3.code': ['DA-3', 'ДА-3', 'ҰМА-3'],
-  'officialForms.form.da3.name': ['Disposal (write-off) of long-term assets', 'Акт на выбытие (списание) долгосрочных активов', 'Ұзақ мерзімді активтерді істен шығару (есептен шығару) актісі'],
-  'officialForms.form.da4.code': ['DA-4', 'ДА-4', 'ҰМА-4'],
-  'officialForms.form.da4.name': ['Internal transfer of long-term assets', 'Накладная на внутреннее перемещение долгосрочных активов', 'Ұзақ мерзімді активтерді ішкі өткізуге берілетін жүкқұжат'],
-  'officialForms.form.inv8.code': ['Inv-8', 'Инв-8', 'Түг-8'],
-  'officialForms.form.inv8.name': ['Inventory list of long-term assets', 'Инвентаризационная опись долгосрочных активов', 'Ұзақ мерзімді активтерді түгендеу тізімдемесі'],
-  'officialForms.form.inv10.code': ['Inv-10', 'Инв-10', 'Түг-10'],
-  'officialForms.form.inv10.name': ['Inventory list of stock', 'Инвентаризационная опись запасов', 'Қорларды түгендеу тізімдемесі'],
-  'officialForms.form.inv18.code': ['Inv-18', 'Инв-18', 'Түг-18'],
-  'officialForms.form.inv18.name': ['Count results comparison sheet', 'Сличительная ведомость результатов инвентаризации запасов', 'Қорларды түгендеу нәтижелерінің салыстыру ведомосі'],
-  'officialForms.form.z1.code': ['Z-1', 'З-1', 'Қ-1'],
-  'officialForms.form.z1.name': ['Stock receipt order', 'Приходный ордер запасов', 'Қорлардың кіріс ордері'],
-  'officialForms.form.z2.code': ['Z-2', 'З-2', 'Қ-2'],
-  'officialForms.form.z2.name': ['Stock issue note', 'Накладная на отпуск запасов на сторону', 'Қорларды шетке беруге арналған жүкқұжат'],
-  'officialForms.form.z3.code': ['Z-3', 'З-3', 'Қ-3'],
-  'officialForms.form.z3.name': ['Stock record card', 'Карточка учета запасов', 'Қорларды есепке алу карточкасы'],
-  'officialForms.form.z5.code': ['Z-5', 'З-5', 'Қ-5'],
-  'officialForms.form.z5.name': ['Internal stock transfer note', 'Накладная на внутреннее перемещение запасов', 'Қорларды ішкі ауыстыруға арналған жүкқұжат'],
-  'officialForms.form.z6.code': ['Z-6', 'З-6', 'Қ-6'],
-  'officialForms.form.z6.name': ['Stock write-off act', 'Акт списания запасов', 'Қорларды есептен шығару актісі'],
-  'officialForms.form.z7.code': ['Z-7', 'З-7', 'Қ-7'],
-  'officialForms.form.z7.name': ['Stock balance sheet', 'Ведомость учета остатков запасов на складе', 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі'],
-
-  // The two HR order forms (T-4428). They carry no ministry form code (`priv/print_forms/messages.json`
-  // has no `<form>.form_code` for them), so the screen shows the platform's own short code, the same in
-  // every language. The names are the printed titles of the forms (the ru/kk wording of the same catalog).
-  'officialForms.form.hr_order_bonus.code': ['HR-BONUS', 'HR-BONUS', 'HR-BONUS'],
-  'officialForms.form.hr_order_bonus.name': ['Order on the bonus of employees', 'Приказ о премировании работников', 'Жұмысшыларды мадақтау туралы бұйрық'],
-  'officialForms.form.hr_order_cancel.code': ['HR-CANCEL', 'HR-CANCEL', 'HR-CANCEL'],
-  'officialForms.form.hr_order_cancel.name': ['Order on the cancellation of an order', 'Приказ об отмене приказа', 'Бұйрықты күшіне қолданбау туралы бұйрық'],
 
   'officialForms.locale.default': ['Both languages', 'Оба языка', 'Екі тіл'],
   'officialForms.locale.ru': ['Russian', 'Русский', 'Орыс тілі'],
@@ -281,12 +258,26 @@ const UI: Record<string, Triple> = {
   'officialForms.error.generic': ['The action failed. Try again.', 'Не удалось выполнить действие. Повторите попытку.', 'Әрекет орындалмады. Қайталап көріңіз.'],
 }
 
+/** The words of the shipped forms and of their module groups come from the modules that ship them
+ *  (`ModuleDefinition.printForms`), so a new module's form adds no line to this file. */
+function moduleWords(locale: OfficialFormsUiLocale): Record<string, string> {
+  const words: Record<string, string> = {}
+  for (const { id, printForms } of getModulesWithPrintForms()) {
+    words[`officialForms.module.${id}`] = printForms.label[locale]
+    for (const form of printForms.forms) {
+      words[`officialForms.form.${form.id}.code`] = form.code[locale]
+      words[`officialForms.form.${form.id}.name`] = form.name[locale]
+    }
+  }
+  return words
+}
+
 function build(index: 0 | 1 | 2): Record<string, string> {
   return Object.fromEntries(Object.entries(UI).map(([id, triple]) => [id, triple[index]]))
 }
 
 export const officialFormsMessages: Record<OfficialFormsUiLocale, Record<string, string>> = {
-  en: build(0),
-  ru: build(1),
-  kk: build(2),
+  en: { ...build(0), ...moduleWords('en') },
+  ru: { ...build(1), ...moduleWords('ru') },
+  kk: { ...build(2), ...moduleWords('kk') },
 }

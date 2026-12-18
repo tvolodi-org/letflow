@@ -75,6 +75,101 @@ describe('AppShell side nav', () => {
     expect(app(container)).toHaveAttribute('data-nav', 'expanded')
   })
 
+  it('N1b R3.1 the toggle is once, at the right end of the company-name row in the pinned header, above the search and the first link', async () => {
+    await renderShell()
+    const toggle = await screen.findByTestId('sidenav-toggle')
+    const head = screen.getByTestId('sidenav-head')
+    expect(screen.getByTestId('sidenav').firstElementChild).toBe(head)
+    expect(head.firstElementChild).toHaveClass('lf-sidenav__brand')
+    expect(head.lastElementChild).toBe(toggle)
+    expect(screen.getAllByTestId('sidenav-toggle')).toHaveLength(1)
+    const follows = (el: Element) => !!(toggle.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(screen.getByTestId('nav-search-input'))).toBe(true)
+    expect(follows(screen.getAllByRole('link', { name: 'Instances' })[0]!)).toBe(true)
+    expect(toggle.closest('nav')).toBeNull()
+    expect(toggle.closest('.lf-sidenav__foot')).toBeNull()
+  })
+
+  it('N1c R3.2 the toggle is the icon alone, with the same words as its name and tooltip', async () => {
+    await renderShell()
+    const toggle = await screen.findByTestId('sidenav-toggle')
+    expect(toggle).toHaveTextContent('')
+    expect(toggle.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(toggle).toHaveAttribute('title', 'Collapse the side nav')
+  })
+
+  it('N4c R3.3 the collapsed state is restored from the server value that arrives after the first paint', async () => {
+    const { container } = await renderShell()
+    expect(app(container)).toHaveAttribute('data-nav', 'expanded')
+    const { useLayoutPrefs } = await import('@/hooks/useLayoutPrefs')
+    let store: ReturnType<typeof useLayoutPrefs> | undefined
+    function Probe() {
+      store = useLayoutPrefs()
+      return null
+    }
+    render(<Probe />)
+    act(() => void store!.adoptServer({ v: 1, shell: { sidenav: { collapsed: true } }, screens: {} }))
+    expect(app(container)).toHaveAttribute('data-nav', 'collapsed')
+    expect(screen.getByTestId('sidenav-toggle')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('N4d R3.5 Sign out, Reset layout, the theme switch and the name stay in the footer', async () => {
+    await renderShell()
+    for (const id of ['logout-button', 'reset-layout-all', 'user-display-name', 'user-roles']) {
+      expect((await screen.findByTestId(id)).closest('.lf-sidenav__foot'), id).not.toBeNull()
+    }
+  })
+
+  describe('under 900 px', () => {
+    afterEach(() => vi.unstubAllGlobals())
+    const phone = () =>
+      vi.stubGlobal('matchMedia', (media: string) => ({
+        matches: media === '(max-width: 900px)',
+        media,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+      }))
+
+    it.each([
+      ['en', 'Close menu'],
+      ['ru', 'Закрыть меню'],
+      ['kk', 'Мәзірді жабу'],
+    ] as const)('N7 %s: the header holds "%s" instead of the collapse button', async (locale, words) => {
+      phone()
+      const { useUiLocaleStore } = await import('@/i18n/uiLocaleStore')
+      act(() => useUiLocaleStore.getState().setLocale(locale))
+      await renderShell()
+      const close = await screen.findByTestId('sidenav-close')
+      expect(screen.getByTestId('sidenav-head').lastElementChild).toBe(close)
+      expect(close).toHaveAttribute('aria-label', words)
+      expect(close).toHaveAttribute('title', words)
+      expect(screen.queryByTestId('sidenav-toggle')).toBeNull()
+    })
+
+    it('N7b Close menu closes the open drawer and gives the focus back to the menu button', async () => {
+      phone()
+      const user = userEvent.setup()
+      const { container } = await renderShell()
+      const open = await screen.findByTestId('topbar-menu')
+      await user.click(open)
+      expect(app(container)).toHaveClass('is-nav-open')
+      await user.click(screen.getByTestId('sidenav-close'))
+      expect(app(container)).not.toHaveClass('is-nav-open')
+      expect(open).toHaveFocus()
+    })
+
+    it('N7c a collapsed state saved on a desktop does not affect the drawer', async () => {
+      phone()
+      localStorage.setItem('lf.prefs.ui.layout.v1.anon', JSON.stringify({ v: 1, shell: { sidenav: { collapsed: true } }, screens: {} }))
+      const { resetDefaultLayoutStore } = await import('@/hooks/useLayoutPrefs')
+      resetDefaultLayoutStore()
+      const { container } = await renderShell()
+      expect(app(container)).toHaveAttribute('data-nav', 'expanded')
+    })
+  })
+
   it('N2 the toggle label is translated (ru, kk)', async () => {
     const { useUiLocaleStore } = await import('@/i18n/uiLocaleStore')
     act(() => useUiLocaleStore.getState().setLocale('ru'))

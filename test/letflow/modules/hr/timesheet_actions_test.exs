@@ -11,7 +11,8 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   the sheet and a closed month refuses changes; TA-5 the close refusals (month not ended, conflict,
   kind without code); TA-6 reopen needs a reason and leaves it in the history; TA-7 the order days
   writer, its reversal and the closed-month refusal; TA-8 the routes; TA-9 no HrAccess is refused the
-  same for a real and an unknown id; TA-10 another tenant (INV-10).
+  same for a real and an unknown id; TA-10 another tenant (INV-10); TA-11 the cell carries the id of its
+  own correction (the screen of the officer removes it with that id).
 
   Invented people only (D-261). `async: false`: tenant provisioning switches the sandbox to `:auto`.
   """
@@ -27,7 +28,7 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   alias Letflow.Entities.EventTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Modules.Hr.Cards
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Hr.Timesheets
@@ -39,6 +40,12 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   @hr_opts HrRouter.init([])
   @early ~D[2026-02-10]
   @late ~D[2026-03-01]
+
+  # T-4555 (owner D-276 point 1): the HR access is a ROLE permission now. The officer holds TASK_WORKER,
+  # which the tenant administrator granted `:HrAccess` to; the tenant administrator himself holds no grant
+  # (the HR permission is not part of any catch-all).
+  @officer_roles ["TASK_WORKER"]
+  @other_roles ["TENANT_ADMIN"]
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4413-a")
@@ -63,9 +70,14 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     two = card!(a, unit, "Employeeb", "working")
     candidate = card!(a, unit, "Candidatec", "candidate")
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(b.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer_b.id})
 
     {:ok,
      a: a,
@@ -117,12 +129,15 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     |> Repo.insert!(prefix: schema)
   end
 
-  defp hr_call(t, method, path, user_id, body \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}),
+    do: hr_call_as(t, method, path, user_id, @officer_roles, body)
+
+  defp hr_call_as(t, method, path, user_id, roles, body \\ %{}) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, %{})
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4413-trace")
     |> HrRouter.call(@hr_opts)
@@ -137,6 +152,12 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   defp correct!(t, attrs) do
     {:ok, c} = Timesheets.correct(t.schema_name, 2026, 2, attrs, opts())
     c
+  end
+
+  test "TA-11 the sheet names the kinds a correction may give hours to", %{a: a} do
+    kinds = sheet!(a)["hour_kinds"]
+    assert "worked_day" in kinds and "overtime" in kinds and "holiday_work" in kinds
+    refute "sick_leave" in kinds
   end
 
   defp sheet!(t, month \\ 2) do
@@ -425,6 +446,10 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
              "reopen"
            ]
 
+    # every line names its actor, so the screen does not show the raw id (owner checklist 5)
+    name = Repo.get!(User, o, prefix: a.schema_name).display_name
+    assert Enum.map(items, & &1["actor_display_name"]) == List.duplicate(name, 4)
+
     assert hr_call(a, :get, "/timesheets/2026/13", o).status == 422
     assert hr_call(a, :get, "/timesheets/20x6/2", o).status == 422
   end
@@ -432,19 +457,41 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
   test "TA-9: no HrAccess is refused the same for a real and an unknown id", ctx do
     %{a: a, o: o, one: one, other: other} = ctx
     c = correct!(a, corr(one, "2026-02-03", "sick_leave", nil))
-    real = hr_call(a, :delete, "/timesheets/2026/2/corrections/#{c["id"]}", other)
-    unknown = hr_call(a, :delete, "/timesheets/2026/2/corrections/#{Ecto.UUID.generate()}", other)
-    assert real.status == 403 and unknown.status == 403
-    assert hr_call(a, :get, "/timesheets/2026/2", other).status == 403
-    assert hr_call(a, :post, "/timesheets/2026/2/close", other).status == 403
-    assert hr_call(a, :post, "/timesheets/2026/2/reopen", other, %{"reason" => "x"}).status == 403
-    assert hr_call(a, :get, "/timesheets/2026/2/history", other).status == 403
 
-    assert hr_call(
+    real =
+      hr_call_as(
+        a,
+        :delete,
+        "/timesheets/2026/2/corrections/#{c["id"]}",
+        other,
+        @other_roles
+      )
+
+    unknown =
+      hr_call_as(
+        a,
+        :delete,
+        "/timesheets/2026/2/corrections/#{Ecto.UUID.generate()}",
+        other,
+        @other_roles
+      )
+
+    assert real.status == 403 and unknown.status == 403
+    assert hr_call_as(a, :get, "/timesheets/2026/2", other, @other_roles).status == 403
+    assert hr_call_as(a, :post, "/timesheets/2026/2/close", other, @other_roles).status == 403
+
+    assert hr_call_as(a, :post, "/timesheets/2026/2/reopen", other, @other_roles, %{
+             "reason" => "x"
+           }).status == 403
+
+    assert hr_call_as(a, :get, "/timesheets/2026/2/history", other, @other_roles).status == 403
+
+    assert hr_call_as(
              a,
              :post,
              "/timesheets/2026/2/corrections",
              other,
+             @other_roles,
              corr(one, "2026-02-03", "worked_day", "1")
            ).status == 403
 
@@ -463,5 +510,20 @@ defmodule Letflow.Modules.Hr.TimesheetActionsTest do
     assert hr_call(b, :post, "/timesheets/2026/2/corrections", ob, foreign).status == 422
     assert row(sheet!(a), one) |> cell(3) |> Map.get("source") == "correction"
     assert sheet!(b)["month_id"] != sheet!(a)["month_id"]
+  end
+
+  test "TA-11: the cell carries the id of its own correction, and that id removes it", ctx do
+    %{a: a, one: one} = ctx
+    c = correct!(a, corr(one, "2026-02-03", "sick_leave", nil, "doctor's note"))
+    r = row(sheet!(a), one)
+    assert %{"correction_id" => id, "source" => "correction"} = cell(r, 3)
+    assert id == c["id"]
+
+    # a cell of another day carries no id: the id of one cell never names another
+    assert %{"correction_id" => nil, "source" => "calendar"} = cell(r, 4)
+
+    assert :ok = Timesheets.uncorrect(a.schema_name, 2026, 2, id, opts())
+    r = row(sheet!(a), one)
+    assert %{"source" => "calendar", "correction_id" => nil, "kind" => "worked_day"} = cell(r, 3)
   end
 end

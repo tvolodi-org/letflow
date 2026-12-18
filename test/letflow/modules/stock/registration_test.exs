@@ -59,7 +59,7 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
     assert m.id == "stock"
-    assert m.version == "0.29.0"
+    assert m.version == "0.30.0"
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
     assert m.pack == "modules/stock/pack.json"
 
@@ -89,7 +89,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_quick_count",
              "stock_quick_count_line",
              "stock_inspection",
-             "stock_inspection_line"
+             "stock_inspection_line",
+             "stock_conclusion",
+             "stock_conclusion_item"
            ]
 
     assert Enum.map(m.write_handlers, & &1.name) == [
@@ -154,7 +156,9 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              "stock_quick_count" => {:column, "org_unit_id"},
              "stock_quick_count_line" => {:column, "org_unit_id"},
              "stock_inspection" => {:column, "org_unit_id"},
-             "stock_inspection_line" => {:column, "org_unit_id"}
+             "stock_inspection_line" => {:column, "org_unit_id"},
+             "stock_conclusion" => :tenant_wide,
+             "stock_conclusion_item" => :tenant_wide
            }
 
     assert m.route_policies == [
@@ -219,7 +223,14 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
              {"POST", "/voice/documents/:id/post-confirm", :StockPost},
              {"GET", "/minimums", :StockRead},
              {"PUT", "/minimums", :StockPost},
-             {"DELETE", "/minimums/:id", :StockPost}
+             {"DELETE", "/minimums/:id", :StockPost},
+             {"GET", "/conclusions", :StockRead},
+             {"GET", "/conclusions/:id", :StockRead},
+             {"POST", "/conclusions", :StockPost},
+             {"PUT", "/conclusions/:id", :StockPost},
+             {"POST", "/conclusions/:id/register", :StockPost},
+             {"POST", "/conclusions/:id/cancel", :StockReverse},
+             {"DELETE", "/conclusions/:id", :StockPost}
            ]
 
     assert Stock.router() == Letflow.Modules.Stock.Router
@@ -329,7 +340,10 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # T-3581: voice_post_guard.ex (the server re-check before a voice post; reads through Repo for its own lookups) makes 65.
     # T-4225: minimums.ex (the minimum per item and place; reads and writes stock_minimum through Repo) makes 66.
     # T-4250: posting_guard.ex (the composed posting guard, freeze first then the lot rule; reads the lot status through Repo) makes 67.
-    assert length(files) == 67
+    # T-4599: conclusions.ex (the conclusion register writes; Repo for its advisory lock and own-type reads) makes 68.
+    # T-4600: conclusion_reads.ex (the conclusion register reads; Repo for own-type and catalog record reads) makes 69.
+    # T-4606: conclusion_reminders.ex (the conclusion expiry sweep; Repo for its own-type and delivery-log reads) makes 70.
+    assert length(files) == 70
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
@@ -345,12 +359,18 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # freeze_guard.ex is pure over it (no Repo), both are counted here (36).
     # T-4250: posting_guard.ex reads the module setting and the lot quality rows (own tables, no ledger table).
     # GH 3735 R7: document_numbers.ex reads the core document and type rows (own tables) for the movement number.
+    # T-4606: conclusion_reminders.ex (the expiry sweep of the conclusion register; Repo for its own-type
+    # reads, for the tenant's module install and for the delivery-log guard against a second mail) is allowed
+    # too -- the shape the asset expiry reminder has (lib/letflow/modules/assets/reminders.ex).
     own_tables = fn path ->
       path =~
-        ~r{stock/(minimums\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
+        ~r{stock/(minimums\.ex|conclusions\.ex|conclusion_reads\.ex|conclusion_reminders\.ex|posting_guard\.ex|voice_post\.ex|voice_post_guard\.ex|voice_confirmation\.ex|documents(\.ex|/)|counts\.ex|count_sheet\.ex|count_differences\.ex|count_paperwork_source\.ex|document_numbers\.ex|freeze_state\.ex|count_hold\.ex)}
     end
 
-    for {path, source} <- sources,
+    # T-4631: the menu group label "Reports" in stock.ex contains "Repo" as a substring. Only that
+    # exact label literal is taken out before the scan; every other "Repo" is still refused.
+    for {path, raw} <- sources,
+        source = String.replace(raw, ~s("en" => "Reports"), ""),
         word <-
           [
             "Repo",

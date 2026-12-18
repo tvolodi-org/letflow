@@ -1,0 +1,28 @@
+# letflow effective permission matrix
+# format: 1
+# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
+# modules: hr@0.10.0
+# roles: 9
+# permissions: 2
+# rows: 18
+# columns: role permission allowed owner via
+AGENT_RUNNER HrAccess false module:hr -
+AGENT_RUNNER HrOrdersSignRead false module:hr -
+CANDIDATE HrAccess false module:hr -
+CANDIDATE HrOrdersSignRead false module:hr -
+PLATFORM_ADMIN HrAccess false module:hr -
+PLATFORM_ADMIN HrOrdersSignRead false module:hr -
+PROCESS_DESIGNER HrAccess false module:hr -
+PROCESS_DESIGNER HrOrdersSignRead false module:hr -
+PROCESS_OPERATOR HrAccess false module:hr -
+PROCESS_OPERATOR HrOrdersSignRead false module:hr -
+STOREKEEPER HrAccess false module:hr -
+STOREKEEPER HrOrdersSignRead false module:hr -
+TASK_WORKER HrAccess false module:hr -
+TASK_WORKER HrOrdersSignRead false module:hr -
+TENANT_ADMIN HrAccess false module:hr -
+TENANT_ADMIN HrOrdersSignRead false module:hr -
+TENANT_AUDITOR HrAccess false module:hr -
+TENANT_AUDITOR HrOrdersSignRead false module:hr -
+# kind HrAccess=restricted
+# kind HrOrdersSignRead=restricted,concealed

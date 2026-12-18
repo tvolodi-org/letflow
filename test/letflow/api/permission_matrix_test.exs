@@ -52,7 +52,14 @@ defmodule Letflow.Api.PermissionMatrixTest do
         {{role, perm}, row}
       end
 
-    %{format: 1, modules: modules, roles: Enum.sort(@roles), permissions: permissions, rows: rows}
+    %{
+      format: 1,
+      modules: modules,
+      roles: Enum.sort(@roles),
+      permissions: permissions,
+      rows: rows,
+      kinds: %{}
+    }
   end
 
   # The baseline every classification case starts from: core atom CoreA (PA/TA via core),
@@ -135,7 +142,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
   describe "T1b AC1: the committed golden file" do
     test "parses; its permissions are core ++ Exam ++ Procurement, 8 x that many rows, modules exam@version" do
       {:ok, golden} =
-        PermissionMatrix.parse(File.read!("priv/permission_matrix/effective.golden"))
+        PermissionMatrix.parse(Letflow.GoldenRows.text())
 
       expected =
         (Authorization.core_permissions() ++
@@ -148,7 +155,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
            Letflow.Modules.Stock.manifest().permissions ++
            Letflow.Modules.Assets.manifest().permissions ++
            Letflow.Modules.Maintenance.manifest().permissions ++
-           Letflow.Modules.Hr.manifest().permissions)
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Hr.manifest()))
         |> Enum.map(&Atom.to_string/1)
         |> Enum.sort()
 
@@ -446,7 +453,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
     end
 
     test "T-PM-5: the golden holds the stock atoms for the admins, and STOREKEEPER for all but StockReconcile, StockWorkbookApply, StockApprove and StockInspect" do
-      golden = File.read!("priv/permission_matrix/effective.golden")
+      golden = Letflow.GoldenRows.text()
 
       for atom <-
             ~w(StockPost StockReverse StockRead StockReconcile StockCountOrder StockCountRecord StockQuickCount StockWorkbookApply StockApprove StockWithdraw StockInspect) do
@@ -464,7 +471,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
     end
 
     test "A8-PM-1: the golden holds the eight assets atoms for TENANT_ADMIN and PLATFORM_ADMIN only" do
-      golden = File.read!("priv/permission_matrix/effective.golden")
+      golden = Letflow.GoldenRows.text()
 
       for atom <-
             ~w(AssetsPost AssetsReverse AssetsRead AssetsReconcile AssetsCountOrder AssetsCountRecord AssetsApprove AssetsWithdraw) do

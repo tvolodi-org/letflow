@@ -1,0 +1,28 @@
+# letflow effective permission matrix
+# format: 1
+# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
+# modules: codes@0.7.0
+# roles: 9
+# permissions: 2
+# rows: 18
+# columns: role permission allowed owner via
+AGENT_RUNNER CodesRead false module:codes -
+AGENT_RUNNER CodesWrite false module:codes -
+CANDIDATE CodesRead false module:codes -
+CANDIDATE CodesWrite false module:codes -
+PLATFORM_ADMIN CodesRead true module:codes core
+PLATFORM_ADMIN CodesWrite true module:codes core
+PROCESS_DESIGNER CodesRead false module:codes -
+PROCESS_DESIGNER CodesWrite false module:codes -
+PROCESS_OPERATOR CodesRead false module:codes -
+PROCESS_OPERATOR CodesWrite false module:codes -
+STOREKEEPER CodesRead true module:codes grant
+STOREKEEPER CodesWrite false module:codes -
+TASK_WORKER CodesRead false module:codes -
+TASK_WORKER CodesWrite false module:codes -
+TENANT_ADMIN CodesRead true module:codes core
+TENANT_ADMIN CodesWrite true module:codes core
+TENANT_AUDITOR CodesRead false module:codes -
+TENANT_AUDITOR CodesWrite false module:codes -
+# kind CodesRead=ordinary
+# kind CodesWrite=ordinary

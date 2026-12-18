@@ -1937,7 +1937,7 @@
     "id": "BP-STOCK-21",
     "area": "stock",
     "title": "Permission matrix per role of the stock area (security)",
-    "description": "Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not reconcile, apply a workbook or approve; the administrator may all; the auditor holds no stock permission at all (effective.golden: every Stock cell false); a role without the permission gets 403 (or 404 where the module guard applies).",
+    "description": "Each stock route is called by each role: the storekeeper may read, post, reverse, quick-count, count-order and count-record but not reconcile, apply a workbook or approve; the administrator may all; the auditor holds no stock permission at all (priv/permission_matrix/modules/stock.golden: every Stock cell false); a role without the permission gets 403 (or 404 where the module guard applies).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1978,7 +1978,7 @@
           "lib/letflow/modules/stock/router.ex:489",
           "lib/letflow/modules/stock/router.ex:482",
           "docs/roles.md:191",
-          "priv/permission_matrix/effective.golden:1"
+          "priv/permission_matrix/modules/stock.golden:1"
         ],
         "result": "403: StockReconcile, StockWorkbookApply and StockApprove are withheld from the storekeeper (approval-access answers that the caller does not hold it)"
       },
@@ -1997,7 +1997,7 @@
           "lib/letflow/modules/stock/router.ex:578",
           "lib/letflow/modules/stock/router.ex:677",
           "lib/letflow/modules/stock/router.ex:793",
-          "priv/permission_matrix/effective.golden:1"
+          "priv/permission_matrix/modules/stock.golden:1"
         ],
         "result": "refused for reads and writes alike: the auditor holds no stock permission"
       }
@@ -3478,7 +3478,7 @@
           "lib/letflow/modules/stock/router.ex:491",
           "lib/letflow/modules/stock/router.ex:489",
           "lib/letflow/modules/stock/router.ex:1716",
-          "priv/permission_matrix/effective.golden:650",
+          "priv/permission_matrix/core.golden:560",
           "test/letflow/modules/stock/stock_workbook_apply_test.exs:1"
         ],
         "result": "export and list 200, check 422 xlsx_unreadable on an empty body, apply 403"
@@ -4395,5 +4395,182 @@
     "uat": "API scenario test test/uat/processes/BP-STOCK-56-low-stock-minimum.json (set a minimum, read the below list, replace, refuse a negative, delete). The screen itself is NOT walked in a browser: the runner browser driver has no low-stock screen.",
     "requirement": "server part delivered by T-4225 (NEW-STK-01a); screen by T-4287 (NEW-STK-01b); owner answer D-269 item 4",
     "status": "implemented"
-  }
+  },
+ {
+  "id": "BP-STOCK-57",
+  "area": "stock",
+  "title": "Keep the register of import and export conclusions",
+  "description": "A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it (the application issues nothing itself, owner decision D-285): number, date, kind, customs code (ТН ВЭД), validity and the catalog items under it; finds conclusions by item, kind and validity; cancels one with a reason. A data form, not a process (D-223): one person, no routing, no waiting. Posts to no ledger (D-225). Practice: EEC Collegium Decision No. 45 of 16 May 2012 (one code per conclusion, an issued conclusion is not changed; applicability to trade with Russia UNVERIFIED) and SAP GTS Legal Control licence master data. CORE: the record with one code per conclusion, validity, items, cancel and re-enter instead of edit, the register. TENANT CUSTOMIZATION: none on this record; own fields are not in this delivery (flagged, design section 2.1). Design: docs/bp/stock/conclusions.md. TODAY: the write API is built (slice S2, T-4599: create, change, register, cancel, delete with audit); the read API is built (slice S3, T-4600: list with filters and one record with items and history); the screen is built (slices S4 and S5, T-4601 and T-4602: list, forms, register, cancel with reason, copy, history); the walkthrough test/uat/processes/BP-STOCK-57-conclusions.json (register, validity, the history of what was issued by others, the refusals) and the browser scenario test/uat/browser/BP-STOCK-57-conclusions-ui.json are written (T-4607, slice S10) and not played on QA yet; the help topic of the register is on the screen (the stock help topic 'conclusions'). The item card has no customs code field.",
+  "actors": [
+   {
+    "role": "STOREKEEPER",
+    "permission": "StockRead, StockPost, StockReverse"
+   },
+   {
+    "role": "TENANT_ADMIN",
+    "permission": "StockRead, StockPost, StockReverse; TenantSettingsManage (warning settings)"
+   }
+  ],
+  "preconditions": [
+   "module stock installed",
+   "the items exist in the item catalog"
+  ],
+  "tasks": [
+   {
+    "actor": "STOREKEEPER",
+    "forms": [
+     "admin/stock/conclusions (ListDetail)"
+    ],
+    "functions": [
+     "Letflow.Modules.Stock.Conclusions.create",
+     "Letflow.Modules.Stock.Conclusions.update",
+     "Letflow.Modules.Stock.Conclusions.register",
+     "Letflow.Modules.Stock.Conclusions.delete"
+    ],
+    "route": [
+     "POST /api/v1/modules/stock/conclusions",
+     "PUT /api/v1/modules/stock/conclusions/:id",
+     "POST /api/v1/modules/stock/conclusions/:id/register",
+     "DELETE /api/v1/modules/stock/conclusions/:id"
+    ],
+    "code_refs": [
+     "lib/letflow/modules/stock/router.ex:508",
+     "lib/letflow/modules/stock/router.ex:516",
+     "lib/letflow/modules/stock/router.ex:524",
+     "lib/letflow/modules/stock/router.ex:540",
+     "lib/letflow/modules/stock/conclusions.ex:40"
+    ],
+    "result": "a draft is saved, replaced, deleted and registered; the name is filled from number and date"
+   },
+   {
+    "actor": "STOREKEEPER",
+    "forms": [
+     "admin/stock/conclusions (ListDetail)"
+    ],
+    "functions": [
+     "Letflow.Modules.Stock.ConclusionReads.list",
+     "Letflow.Modules.Stock.ConclusionReads.get"
+    ],
+    "route": [
+     "GET /api/v1/modules/stock/conclusions",
+     "GET /api/v1/modules/stock/conclusions/:id"
+    ],
+    "code_refs": [
+     "lib/letflow/modules/stock/router.ex:480",
+     "lib/letflow/modules/stock/router.ex:493",
+     "lib/letflow/modules/stock/conclusion_reads.ex:112",
+     "lib/letflow/modules/stock/conclusion_reads.ex:152"
+    ],
+    "result": "the conclusions of an item or a kind, nearest end date first; one conclusion with its items and history"
+   },
+   {
+    "actor": "STOREKEEPER",
+    "forms": [
+     "admin/stock/conclusions/:id (the conclusion panel)"
+    ],
+    "functions": [
+     "Letflow.Modules.Stock.Conclusions.cancel"
+    ],
+    "route": [
+     "POST /api/v1/modules/stock/conclusions/:id/cancel"
+    ],
+    "code_refs": [
+     "lib/letflow/modules/stock/router.ex:532",
+     "lib/letflow/modules/stock/conclusions.ex:97"
+    ],
+    "result": "the registered conclusion stays, marked cancelled with the reason"
+   }
+  ],
+  "inputs": [
+   "number",
+   "conclusion date",
+   "kind",
+   "ТН ВЭД code",
+   "valid from",
+   "valid to",
+   "items"
+  ],
+  "outputs": [
+   "the register record"
+  ],
+  "refusals": [
+   "a role without the stock permission: 403 (server test, not walked: the QA roster has no second stock role of the tenant)",
+   "an item of another company: 404 (uniform, INV-5) -- walked in the walkthrough (an item that is not of this company)",
+   "the end date before the start date, or no item at registration: 422 -- the end date before the start date is walked in the walkthrough, the empty registration by the server test",
+   "the same number and date twice: refused (409 conclusion_duplicate) -- walked in the walkthrough",
+   "edit or delete of a registered conclusion: refused (409) -- the delete is walked in the walkthrough, the edit by the server test"
+  ],
+  "scenario": "test/uat/processes/BP-STOCK-57-conclusions.json",
+  "status": "implemented",
+  "requirement": "no REQ entry on main yet: the slices S1-S5 and S8-S10 of docs/bp/stock/conclusions.md are built (T-4599, T-4600, T-4601, T-4602, T-4605, T-4606 and T-4607); S6 and S7 withdrawn, D-285"
+ },
+ {
+  "id": "BP-STOCK-58",
+  "area": "stock",
+  "title": "Warn before an import or export conclusion ends",
+  "description": "A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when unset). The recipients are users of the company chosen in the company settings; with none chosen nothing is sent. A script, not a process (D-223). It reuses the delivery log and the template registry of the asset expiry reminder. CORE: a warning before the end to named users. TENANT CUSTOMIZATION (upgrade-safe, stored per company): the days, the recipients, the mail wording. Design: docs/bp/stock/conclusions.md section 6. TODAY: built (slice S8, T-4605: the two tenant settings with validation and the card of the company settings page; slice S9, T-4606: the sweep of the scheduler, the delivery log and the mail template in en, ru and kk); the walkthrough test/uat/processes/BP-STOCK-58-conclusion-warning.json (the settings, the window of the validity, the refusal of the days) and the browser scenario test/uat/browser/BP-STOCK-58-conclusion-warning-ui.json (the validity of the register and its filter) are written (T-4607, slice S10) and not played on QA yet. The mail itself is proved by the server test (test/letflow/modules/stock/conclusion_reminders_test.exs): the sweep runs on the scheduler, there is no route that triggers it.",
+  "actors": [
+   {
+    "role": "STOREKEEPER",
+    "permission": "StockRead, StockPost, StockReverse"
+   },
+   {
+    "role": "TENANT_ADMIN",
+    "permission": "StockRead, StockPost, StockReverse; TenantSettingsManage (warning settings)"
+   }
+  ],
+  "preconditions": [
+   "module stock installed",
+   "at least one registered conclusion",
+   "recipients chosen in the company settings"
+  ],
+  "tasks": [
+   {
+    "actor": "TENANT_ADMIN",
+    "forms": [
+     "admin/tenant settings: the card Conclusion warnings"
+    ],
+    "functions": [
+     "Letflow.Identity.TenantSettings.allowed_keys/0 (stock.conclusion_warning_days, stock.conclusion_warning_user_ids)",
+     "Letflow.Identity.Tenant.settings_changeset/2 (the validation of the days and of the recipients)"
+    ],
+    "route": "PATCH /api/v1/tenant/settings",
+    "code_refs": [
+     "lib/letflow/identity/tenant_settings.ex:44",
+     "lib/letflow/identity/tenant.ex:398"
+    ],
+    "result": "the days and the recipients are stored for the company (the user ids stay out of the configuration bundle of another company)"
+   },
+   {
+    "actor": "SYSTEM",
+    "forms": [],
+    "functions": [
+     "Letflow.Modules.Stock.ConclusionReminders.sweep/1",
+     "Letflow.Modules.Stock.ConclusionReminders.send_reminders/2"
+    ],
+    "route": null,
+    "code_refs": [
+     "lib/letflow/modules/stock/conclusion_reminders.ex:77",
+     "lib/letflow/scheduler/poller.ex:339",
+     "lib/letflow/notification_templates/registry.ex:105"
+    ],
+    "result": "one mail per recipient per conclusion and end date (the delivery log holds the row; a recipient without an e-mail or a failed send is logged and not repeated)"
+   }
+  ],
+  "inputs": [
+   "days",
+   "recipient users"
+  ],
+  "outputs": [
+   "a warning e-mail",
+   "a delivery log row"
+  ],
+  "refusals": [
+   "days outside 1 to 365 or more than 20 recipients: 422 -- the days are walked in the walkthrough, the recipients by the server test",
+   "cancelled or expired conclusion: no mail (server test)"
+  ],
+  "scenario": "test/uat/processes/BP-STOCK-58-conclusion-warning.json",
+  "status": "implemented",
+  "requirement": "no REQ entry on main yet: the slices S1-S5 and S8-S10 of docs/bp/stock/conclusions.md are built (T-4599, T-4600, T-4601, T-4602, T-4605, T-4606 and T-4607); S6 and S7 withdrawn, D-285"
+ }
 ]

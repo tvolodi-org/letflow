@@ -19,7 +19,7 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
 
   test "R1 (REQ-717) count_signature, the five count_order fields, the five routes, version 0.9.0" do
     m = Stock.manifest()
-    assert m.version == "0.29.0" and Catalog.validate(m) == :ok
+    assert m.version == "0.30.0" and Catalog.validate(m) == :ok
     assert "count_signature" in m.manages_entity_types
     assert m.scope_declarations["count_signature"] == {:column, "org_unit_id"}
 
@@ -88,7 +88,16 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
              "count_entry"
            ]
 
-    assert Map.values(m.scope_declarations) |> Enum.uniq() == [{:column, "org_unit_id"}]
+    # every stock type is scoped by the org unit column, except the two conclusion types of
+    # T-4598: a conclusion belongs to the company, not to an org unit (decision 0051 M4)
+    assert m.scope_declarations |> Map.values() |> Enum.uniq() |> Enum.sort() ==
+             Enum.sort([{:column, "org_unit_id"}, :tenant_wide])
+
+    assert Map.take(m.scope_declarations, ["stock_conclusion", "stock_conclusion_item"]) == %{
+             "stock_conclusion" => :tenant_wide,
+             "stock_conclusion_item" => :tenant_wide
+           }
+
     # REQ-701 R2: the four quantity fields are exact decimals in the shipped pack
     pack = "priv/modules/stock/pack.json" |> File.read!() |> Jason.decode!()
 

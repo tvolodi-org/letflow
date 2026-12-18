@@ -1,0 +1,28 @@
+# letflow effective permission matrix
+# format: 1
+# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
+# modules: org@0.3.0
+# roles: 9
+# permissions: 2
+# rows: 18
+# columns: role permission allowed owner via
+AGENT_RUNNER OrgEmployeesWrite false module:org -
+AGENT_RUNNER OrgStructureWrite false module:org -
+CANDIDATE OrgEmployeesWrite false module:org -
+CANDIDATE OrgStructureWrite false module:org -
+PLATFORM_ADMIN OrgEmployeesWrite true module:org core
+PLATFORM_ADMIN OrgStructureWrite true module:org core
+PROCESS_DESIGNER OrgEmployeesWrite false module:org -
+PROCESS_DESIGNER OrgStructureWrite false module:org -
+PROCESS_OPERATOR OrgEmployeesWrite false module:org -
+PROCESS_OPERATOR OrgStructureWrite false module:org -
+STOREKEEPER OrgEmployeesWrite false module:org -
+STOREKEEPER OrgStructureWrite false module:org -
+TASK_WORKER OrgEmployeesWrite false module:org -
+TASK_WORKER OrgStructureWrite false module:org -
+TENANT_ADMIN OrgEmployeesWrite true module:org core
+TENANT_ADMIN OrgStructureWrite true module:org core
+TENANT_AUDITOR OrgEmployeesWrite false module:org -
+TENANT_AUDITOR OrgStructureWrite false module:org -
+# kind OrgEmployeesWrite=ordinary
+# kind OrgStructureWrite=ordinary

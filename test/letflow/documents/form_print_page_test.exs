@@ -27,20 +27,39 @@ defmodule Letflow.Documents.FormPrintPageTest do
 
   defp twips(mm), do: round(mm * 56.6929)
 
+  # The paper of a form comes from its own layout (T-4415). The Ministry forms are A4 portrait;
+  # the month sheet of the HR module is A4 LANDSCAPE: its grid holds 34 to 40 columns (the day
+  # columns of a month and one column per kind counted in the totals), and a day column of
+  # portrait A4 is 3.5 mm wide - the cell padding alone is 1.9 mm a side. The platform prints a
+  # landscape form in both formats (`FormPrint.Pdf` maps the orientation to the "A4-landscape"
+  # paper; P2 below proves that a landscape page reaches the docx and the pdf).
+  @landscape_forms ~w(hr_timesheet)
+
   test "P1 every shipped layout declares its page; docx page size and margins equal it" do
     for form <- FormPrint.forms(), lang <- ["ru", "kk"] do
       {:ok, layout} = FormPrint.layout(form)
-      assert layout["page"]["orientation"] == "portrait", form
+      landscape? = form in @landscape_forms
+
+      assert layout["page"]["orientation"] == if(landscape?, do: "landscape", else: "portrait"),
+             form
+
       page = FormPrint.page(layout)
       [t, r, b, l] = Enum.map(page.margins_mm, &twips/1)
 
+      {size, media} =
+        if landscape? do
+          {~s(<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>), "/MediaBox [0 0 842 595]"}
+        else
+          {~s(<w:pgSz w:w="11906" w:h="16838"/>), "/MediaBox [0 0 595 842]"}
+        end
+
       {:ok, docx} = FormPrint.build(form, data(), lang, :docx)
       xml = docx_part(docx, "word/document.xml")
-      assert xml =~ ~s(<w:pgSz w:w="11906" w:h="16838"/>), form
+      assert xml =~ size, form
       assert xml =~ ~s(<w:pgMar w:top="#{t}" w:right="#{r}" w:bottom="#{b}" w:left="#{l}"), form
 
       {:ok, pdf} = FormPrint.build(form, data(), lang, :pdf)
-      assert pdf =~ "/MediaBox [0 0 595 842]", form
+      assert pdf =~ media, form
     end
   end
 

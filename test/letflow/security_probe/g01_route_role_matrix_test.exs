@@ -63,6 +63,17 @@ defmodule Letflow.SecurityProbe.G01RouteRoleMatrixTest do
       assert G01.concealed_keys() != []
     end
 
+    test "the oracle's concealed keys include what a module's access.json marks concealed" do
+      keys = G01.concealed_keys()
+      # Core keys still come from the plug's source.
+      assert :ScriptRulesAuditRead in keys
+      assert :ScheduledJobsManage in keys
+      # T-4645: concealed on the trunk in the plug's list, now in priv/modules/hr/access.json.
+      assert :HrOrdersSignRead in keys
+      # Restricted without the mark: its denial stays the canonical 403.
+      refute :HrAccess in keys
+    end
+
     test "every matrix route has an oracle answer for every role" do
       golden = G01.golden()
 
