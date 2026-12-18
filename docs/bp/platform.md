@@ -2300,9 +2300,9 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `work-on-a-day-off order form: employees, dates with hours, basis (built, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+1. **Chief HR Officer**: screen `work-on-a-day-off order form: employees, dates with hours, basis (built, H6-6)`, call `POST /api/v1/modules/hr/orders`, function `Letflow.Documents.create_draft`
    Result: a draft order or a readable refusal
-2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one holiday_work row per date (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one holiday_work row per date (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
    Result: the numbered order; its rows in the month sheet
 3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature
@@ -2339,9 +2339,9 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `overtime order form: employee, date, hours, consent (built, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+1. **Chief HR Officer**: screen `overtime order form: employee, date, hours, consent (built, H6-6)`, call `POST /api/v1/modules/hr/orders`, function `Letflow.Documents.create_draft`
    Result: a draft order or a readable refusal
-2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one overtime row (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one overtime row (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
    Result: the numbered order; its rows in the month sheet
 3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature
@@ -2377,9 +2377,9 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `business trip order form: employee, destination, purpose, from, to, allowance rate (built, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+1. **Chief HR Officer**: screen `business trip order form: employee, destination, purpose, from, to, allowance rate (built, H6-6)`, call `POST /api/v1/modules/hr/orders`, function `Letflow.Documents.create_draft`
    Result: a draft order or a readable refusal
-2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one business_trip row per calendar day (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one business_trip row per calendar day (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
    Result: the numbered order; its rows in the month sheet
 3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature

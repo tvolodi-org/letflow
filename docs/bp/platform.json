@@ -4896,7 +4896,7 @@
       }
     ],
     "preconditions": [
-      "the HR module, the employee card and the HrAccess edge (H1) and the codes table of slice 5 are on main; the month sheet itself (H6-1, H6-2) is on main; the print (H6-5) and the three orders (H6-3) are not",
+      "the HR module, the employee card and the HrAccess edge (H1) and the codes table of slice 5 are on main; the month sheet itself (H6-1, H6-2) is on main; the print (H6-5) and the three order forms (H6-6) are on main; the effect of the three orders at approval on the month sheet is not (T-4447 was cancelled)",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)"
     ],
@@ -4917,7 +4917,7 @@
           "GET /api/v1/modules/hr/timesheets/:year/:month/history"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/country_pack/working_calendar.ex:85",
           "lib/letflow/country_pack/working_calendar.ex:107",
           "web/src/modules/hr/TimesheetPage.tsx:172",
@@ -4945,7 +4945,7 @@
           "DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "web/src/modules/hr/TimesheetPage.tsx:464",
           "web/src/hooks/useTimesheet.ts:44"
         ],
@@ -4965,7 +4965,7 @@
           "POST /api/v1/modules/hr/timesheets/:year/:month/reopen"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/country_pack/working_calendar.ex:81",
           "web/src/modules/hr/TimesheetPage.tsx:352",
           "web/src/modules/hr/TimesheetPage.tsx:356"
@@ -5036,7 +5036,7 @@
       }
     ],
     "preconditions": [
-      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "H1 and H2 of the HR build (the hr module, the employee card, the HrAccess edge, the order engine) and the codes table of slice 5 are on main",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)",
       "H2 of the HR build merged (the order engine, series К and П, the cancelling order)"
@@ -5051,13 +5051,13 @@
           "Letflow.Documents.create_draft"
         ],
         "route": [
-          "planned HR order route (H2; path set by H1)"
+          "POST /api/v1/modules/hr/orders"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:47",
-          "lib/letflow/modules/hr/order_kinds.ex:34",
+          "lib/letflow/modules/hr/order_kinds.ex:44",
           "web/src/modules/hr/HrOrderForms.tsx:29"
         ],
         "result": "a draft order or a readable refusal"
@@ -5073,10 +5073,10 @@
           "planned: the closed-month refusal at approval"
         ],
         "route": [
-          "planned HR order route (H2)"
+          "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/documents.ex:576",
           "lib/letflow/country_pack/working_calendar.ex:85"
         ],
@@ -5134,7 +5134,7 @@
       }
     ],
     "preconditions": [
-      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "H1 and H2 of the HR build (the hr module, the employee card, the HrAccess edge, the order engine) and the codes table of slice 5 are on main",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)",
       "H2 of the HR build merged (the order engine, series К and П, the cancelling order)"
@@ -5149,13 +5149,13 @@
           "Letflow.Documents.create_draft"
         ],
         "route": [
-          "planned HR order route (H2; path set by H1)"
+          "POST /api/v1/modules/hr/orders"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:56",
-          "lib/letflow/modules/hr/order_kinds.ex:43",
+          "lib/letflow/modules/hr/order_kinds.ex:45",
           "web/src/modules/hr/HrOrderForms.tsx:29"
         ],
         "result": "a draft order or a readable refusal"
@@ -5171,10 +5171,10 @@
           "planned: the closed-month refusal at approval"
         ],
         "route": [
-          "planned HR order route (H2)"
+          "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
@@ -5230,7 +5230,7 @@
       }
     ],
     "preconditions": [
-      "H1 of the HR build merged (the hr module, the employee card, the HrAccess edge) and the codes table of slice 5 merged; none is on main yet",
+      "H1 and H2 of the HR build (the hr module, the employee card, the HrAccess edge, the order engine) and the codes table of slice 5 are on main",
       "the HR module installed in the tenant (sss-co, created when H1 is ready, D-265); invented data only (D-261)",
       "the working calendar of the tenant's country covers the year (lib/letflow/country_pack/working_calendar.ex:81)",
       "H2 of the HR build merged (the order engine, series К and П, the cancelling order)"
@@ -5245,13 +5245,13 @@
           "Letflow.Documents.create_draft"
         ],
         "route": [
-          "planned HR order route (H2; path set by H1)"
+          "POST /api/v1/modules/hr/orders"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/documents.ex:299",
           "lib/letflow/modules/hr/time_orders.ex:64",
-          "lib/letflow/modules/hr/order_kinds.ex:44",
+          "lib/letflow/modules/hr/order_kinds.ex:46",
           "web/src/modules/hr/HrOrderForms.tsx:29"
         ],
         "result": "a draft order or a readable refusal"
@@ -5267,10 +5267,10 @@
           "planned: the closed-month refusal at approval"
         ],
         "route": [
-          "planned HR order route (H2)"
+          "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:163",
+          "priv/modules/hr/access.json:6",
           "lib/letflow/documents.ex:576"
         ],
         "result": "the numbered order; its rows in the month sheet"
