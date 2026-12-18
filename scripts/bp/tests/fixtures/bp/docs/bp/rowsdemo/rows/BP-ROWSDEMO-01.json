@@ -1,0 +1,13 @@
+{
+  "id": "BP-ROWSDEMO-01",
+  "area": "rowsdemo",
+  "title": "Receive the goods of the demo",
+  "description": "The storekeeper records the goods that arrive.",
+  "actors": [
+    {
+      "role": "STOREKEEPER",
+      "permission": "StockWrite"
+    }
+  ],
+  "status": "planned"
+}

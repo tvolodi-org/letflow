@@ -10,8 +10,13 @@ asked, because a map may point into an item of another area.
 A reference stays in the line form when no item contains the line, or when the item's name is carried by more
 than one item of the file (printed as `ambiguous`). Only `code_refs` are touched. Running it twice changes nothing.
 
-    python3 scripts/bp/refs_to_names.py hr            # rewrite docs/bp/hr.json (then: python3 scripts/bp/bp_doc.py hr)
+    python3 scripts/bp/refs_to_names.py hr            # rewrite the map of the area (then: python3 scripts/bp/bp_doc.py hr)
     python3 scripts/bp/refs_to_names.py hr --check    # write nothing; exit 1 if a line reference could be converted
+
+A SPLIT area (one that keeps a row per file, `docs/bp/<area>/rows/`) has a GENERATED map: the tool
+writes the row files of the rows it changed, and the map is rebuilt from them
+(`python3 scripts/bp/bp_doc.py --write <area>`). Writing the map itself would be lost at the next
+write of the area.
 
 Standard library only. `--root DIR` points at another checkout.
 """
@@ -34,6 +39,16 @@ def load_catalog_module():
 
 
 CAT = load_catalog_module()
+
+
+def rows_dir(root: Path, area: str) -> Path:
+    """The directory of the row files of a split area."""
+    return root / "docs/bp" / area / "rows"
+
+
+def is_split(root: Path, area: str) -> bool:
+    """Is the map of the area generated from row files? The index file decides."""
+    return (rows_dir(root, area) / "_order.json").is_file()
 
 
 def names_for(items: list[dict], ref: str, notes: list[str]) -> list[str] | None:
@@ -60,7 +75,17 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     root = Path(args.root).resolve()
     path = root / "docs/bp" / f"{args.area}.json"
-    entries = json.loads(path.read_text(encoding="utf-8"))
+    split = is_split(root, args.area)
+    if split:
+        directory = rows_dir(root, args.area)
+        order = json.loads((directory / "_order.json").read_text(encoding="utf-8"))
+        entries = [
+            json.loads((directory / f"{eid}.json").read_text(encoding="utf-8")) for eid in order
+        ]
+    else:
+        directory = None
+        order = []
+        entries = json.loads(path.read_text(encoding="utf-8"))
     items = CAT.inventory_items(root)
 
     converted, notes = 0, []
@@ -89,8 +114,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         return 1 if converted else 0
     if converted:
-        with path.open("w", encoding="utf-8", newline="") as f:
-            f.write(json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
+        if split:
+            for eid, entry in zip(order, entries):
+                (directory / f"{eid}.json").write_text(
+                    json.dumps(entry, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                    newline="",
+                )
+            print(f"the map of {args.area} is generated: run `python3 scripts/bp/bp_doc.py --write {args.area}`")
+        else:
+            with path.open("w", encoding="utf-8", newline="") as f:
+                f.write(json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
     return 0
 
 

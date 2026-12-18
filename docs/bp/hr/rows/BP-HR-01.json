@@ -1,0 +1,55 @@
+{
+  "id": "BP-HR-01",
+  "area": "hr",
+  "title": "Install the HR module in a company",
+  "description": "The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex). After install nobody holds the HR permission: no role carries the grant yet (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs lists the compiled modules; web/src/modules/registry.ts). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+  "actors": [
+    {
+      "role": "TENANT_ADMIN",
+      "permission": "ModulesManage"
+    }
+  ],
+  "preconditions": [
+    "the org module is installed in the company",
+    "the HR module is compiled into the build (task B1)"
+  ],
+  "tasks": [
+    {
+      "actor": "TENANT_ADMIN",
+      "forms": [
+        "the modules screen of the tenant administrator (existing)"
+      ],
+      "functions": [
+        "module install (existing); planned: Letflow.Modules.Hr.on_install/3 activates the two types and writes the restriction rows"
+      ],
+      "route": [
+        "POST /api/v1/tenant/modules"
+      ],
+      "code_refs": [
+        "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules",
+        "lib/letflow/plugs/api_pipeline.ex",
+        "lib/letflow/modules/org/org.ex"
+      ],
+      "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "module id hr"
+  ],
+  "outputs": [
+    "the installed hr module row",
+    "two restricted HR record types"
+  ],
+  "refusals": [
+    "a caller without ModulesManage gets 403 (the existing install route)",
+    "install without the org module is refused (depends_on)",
+    "after install a tenant administrator's generic query or history call on an HR type gets the same answer as for an unknown type (B1 test)"
+  ],
+  "scenario": null,
+  "uat": "browser scenario: none of its own (the install screen exists); the install is the API setup step of the HR browser files of BP-HR-02 to 25. Not walked until B1 is built; no HR module is installed on any host by the design task.",
+  "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
+  "status": "planned"
+}

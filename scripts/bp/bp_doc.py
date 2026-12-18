@@ -16,12 +16,25 @@ are `direct` and how many are `definition:`.
 
     python3 scripts/bp/bp_doc.py mes             # write docs/bp/mes.md
     python3 scripts/bp/bp_doc.py all             # write every area
+    python3 scripts/bp/bp_doc.py --write hr      # write the GENERATED files of an area (see below)
     python3 scripts/bp/bp_doc.py --check         # the gate: the committed .md must equal the render
     python3 scripts/bp/bp_doc.py mes --proof DIR # the Machine-proven column, filled from a runner report
 
 THE RENDER IS DETERMINISTIC: the processes are sorted by id, every list is sorted, there is
 no timestamp and no model in the output. The same checkout gives the same bytes, so
 `--check` is a real gate: a map that changed without its document fails it.
+
+THE ROW FILES (a map that is split)
+    `docs/bp/<area>/rows/_order.json` lists the row ids of the area in the order the map has,
+    and `docs/bp/<area>/rows/<id>.json` holds ONE row of the map. A split area is GENERATED:
+    `docs/bp/<area>.json` is the read model every reader uses, and it is written from the row
+    files by `--write`. A writer edits the row file of the row it changes and runs the command;
+    it never edits the map itself, so two writers that touch different rows touch different
+    files and their branches do not conflict.
+
+    `--write <area>` writes the two generated files of the area: the map (from the row files)
+    and the document. `--check` refuses a tree whose map or document differs from what the row
+    files generate, and prints the command that regenerates them.
 
 THE MACHINE-PROVEN COLUMN
 
@@ -59,6 +72,11 @@ DEFAULT_ROOT = HERE.parents[1]
 BP_DIR = "docs/bp"
 SCENARIO_DIR = "test/uat/processes"
 STATUSES = ("implemented", "partial", "planned")
+
+# The row files of a split area: the index file lists the row ids in the order of the map, and
+# every row file holds one row of it.
+ROWS_DIRNAME = "rows"
+ORDER_FILE = "_order.json"
 
 
 def _load(name: str, path: Path):
@@ -103,6 +121,80 @@ def load_map(root: Path, area: str) -> list[dict]:
     if not isinstance(data, list):
         raise BpDocError(f"{path}: the file must be a JSON list of entries")
     return [e for e in data if isinstance(e, dict)]
+
+
+# ------------------------------------------------------------------------------- the row files (a split map)
+
+
+def rows_dir(root: Path, area: str) -> Path:
+    """The directory of the row files of an area."""
+    return root / BP_DIR / area / ROWS_DIRNAME
+
+
+def is_split(root: Path, area: str) -> bool:
+    """Is the map of the area generated from row files? The index file decides."""
+    return (rows_dir(root, area) / ORDER_FILE).is_file()
+
+
+def map_text(entries: list[dict]) -> str:
+    """The map of an area as it is written to disk (the byte form of the .json)."""
+    return json.dumps(entries, indent=2, ensure_ascii=False) + "\n"
+
+
+def load_rows(root: Path, area: str) -> tuple[list[dict], list[str]]:
+    """The rows of a split area, in the order of its index file, and the problems found.
+
+    The index file `docs/bp/<area>/rows/_order.json` lists the row ids in the order the map
+    has. A row file the index does not name is a row no map would carry: it is a problem, and
+    so is a row the index names whose file is missing or says another id.
+    """
+    directory = rows_dir(root, area)
+    order_path = directory / ORDER_FILE
+    try:
+        order = json.loads(order_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BpDocError(f"{order_path}: cannot read the order of the rows: {exc}") from exc
+    if not isinstance(order, list) or not all(isinstance(i, str) and i for i in order):
+        raise BpDocError(f"{order_path}: the order file must be a JSON list of row ids")
+
+    problems: list[str] = []
+    entries: list[dict] = []
+    seen: set[str] = set()
+    for eid in order:
+        if eid in seen:
+            problems.append(
+                f"ERROR {order_path.relative_to(root).as_posix()}: the row id {eid} is listed twice"
+            )
+            continue
+        seen.add(eid)
+        path = directory / f"{eid}.json"
+        rel = path.relative_to(root).as_posix()
+        if not path.is_file():
+            problems.append(f"ERROR {rel}: the order file lists this row, but the file is missing")
+            continue
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            problems.append(f"ERROR {rel}: invalid JSON: {exc}")
+            continue
+        if not isinstance(entry, dict):
+            problems.append(f"ERROR {rel}: a row file holds one JSON object")
+            continue
+        if entry.get("id") != eid:
+            problems.append(
+                f"ERROR {rel}: the row says id {entry.get('id')!r} and the file is named {eid}"
+            )
+            continue
+        entries.append(entry)
+
+    for path in sorted(directory.glob("*.json")):
+        if path.name == ORDER_FILE:
+            continue
+        if path.stem not in seen:
+            problems.append(
+                f"ERROR {path.relative_to(root).as_posix()}: the order file does not name this row"
+            )
+    return entries, problems
 
 
 def scenario_index(root: Path) -> dict[str, list[tuple[str, str]]]:
@@ -655,11 +747,58 @@ def check_areas(root: Path, areas: list[str], scenarios: dict) -> tuple[bool, li
     return ok, report
 
 
+def check_generated_maps(root: Path, areas: list[str]) -> tuple[bool, list[str]]:
+    """The map of a split area must equal the map its row files generate.
+
+    The report names the file and the command that regenerates it: a writer edits a row file,
+    runs the command, and the map and the document follow.
+    """
+    ok = True
+    report: list[str] = []
+    for area in areas:
+        if not is_split(root, area):
+            continue
+        entries, problems = load_rows(root, area)
+        for line in problems:
+            ok = False
+            report.append(line)
+        rel = f"{BP_DIR}/{area}.json"
+        path = root / BP_DIR / f"{area}.json"
+        if not path.is_file():
+            ok = False
+            report.append(f"ERROR {rel}: missing (the row files of the area generate a map)")
+            continue
+        generated = map_text(entries)
+        committed = path.read_text(encoding="utf-8")
+        if committed == generated:
+            continue
+        ok = False
+        report.append(
+            f"ERROR {rel}: differs from the map the row files generate "
+            f"({BP_DIR}/{area}/{ROWS_DIRNAME}/)"
+        )
+        report.append(f"  regenerate it: python3 scripts/bp/bp_doc.py --write {area}")
+        diff = difflib.unified_diff(
+            committed.splitlines(),
+            generated.splitlines(),
+            fromfile=f"{rel} (committed)",
+            tofile=f"{rel} (generated)",
+            lineterm="",
+        )
+        report.extend(diff)
+    return ok, report
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("area", nargs="?", help="an area of docs/bp/ or `all`")
     parser.add_argument("--root", default=str(DEFAULT_ROOT), help="the product checkout")
     parser.add_argument("--check", action="store_true", help="fail when a committed .md differs from the render")
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="write the generated files of the area: the map from its row files (a split area) and the document",
+    )
     parser.add_argument("--proof", help="a directory of runner verdict files (the proof mode, never committed)")
     parser.add_argument("--out", help="write the proof render here (outside the checkout)")
     args = parser.parse_args(argv)
@@ -671,6 +810,11 @@ def main(argv: list[str] | None = None) -> int:
               "the proof mode is never committed", file=sys.stderr)
         return 2
 
+    if args.write and args.proof:
+        print("bp_doc: --write writes into the checkout; the proof mode is never committed",
+              file=sys.stderr)
+        return 2
+
     try:
         if args.check:
             areas = select_areas(root, args.area)
@@ -678,13 +822,16 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"bp_doc: no map files under {BP_DIR}/", file=sys.stderr)
                 return 1
             ok, report = check_areas(root, areas, scenario_index(root))
-            for line in report:
+            maps_ok, maps_report = check_generated_maps(root, areas)
+            for line in report + maps_report:
                 print(line)
+            ok = ok and maps_ok
             print("bp_doc --check: " + ("PASS" if ok else "FAIL"))
             return 0 if ok else 1
 
         if args.area is None:
-            print("usage: bp_doc.py <area|all> | bp_doc.py --check [area|all]", file=sys.stderr)
+            print("usage: bp_doc.py <area|all> | bp_doc.py --write <area|all> | "
+                  "bp_doc.py --check [area|all]", file=sys.stderr)
             return 2
 
         areas = select_areas(root, args.area)
@@ -697,7 +844,14 @@ def main(argv: list[str] | None = None) -> int:
             proofs = proof_index(Path(args.proof).resolve())
 
         for area in areas:
-            entries = load_map(root, area)
+            if args.write and is_split(root, area):
+                entries, problems = load_rows(root, area)
+                if problems:
+                    raise BpDocError("; ".join(problems))
+                write_text(root / BP_DIR / f"{area}.json", map_text(entries))
+                print(f"bp_doc: wrote {BP_DIR}/{area}.json (from {BP_DIR}/{area}/{ROWS_DIRNAME}/)")
+            else:
+                entries = load_map(root, area)
             rendered = render_area(root, area, entries, scenarios, proofs)
             if args.proof:
                 if args.out:
