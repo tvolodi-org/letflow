@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "permissions": [
+    {"name": "LocationsWrite", "kind": "ordinary"}
+  ],
+  "routes": [
+    {"method": "POST", "path": "/nodes", "permission": "LocationsWrite"},
+    {"method": "PATCH", "path": "/nodes/:id", "permission": "LocationsWrite"},
+    {"method": "POST", "path": "/nodes/:id/move", "permission": "LocationsWrite"},
+    {"method": "POST", "path": "/nodes/:id/retire", "permission": "LocationsWrite"},
+    {"method": "POST", "path": "/links", "permission": "LocationsWrite"},
+    {"method": "POST", "path": "/links/retire", "permission": "LocationsWrite"}
+  ]
+}

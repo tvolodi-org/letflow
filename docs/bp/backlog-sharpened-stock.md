@@ -56,7 +56,7 @@ stale as written: no `BP-ASSETS-07` file is in `test/uat/processes/` on main (`l
 SEC-ASSETS-06), so the stock scenario stands alone.
 - Practice: reclassification of an item as a fixed asset: IAS 16 para. 7 (recognition) and IAS 2 para. 6
   (UNVERIFIED clause numbers); two-sided posting, stock out and asset in, in one transaction.
-- Core: `lib/letflow/modules/stock/stock.ex:675` (handler `post_kind_change_out`, cause described at stock.ex:190-192) and `ledger_policy/declare.ex:59` (the generic `declare/2`, which turns any stock command into a declarative posting; it does not name kind_change_out). Tenant: the asset
+- Core: `lib/letflow/modules/stock/stock.ex:592` (handler `post_kind_change_out`, cause described at stock.ex:190-192) and `ledger_policy/declare.ex:59` (the generic `declare/2`, which turns any stock command into a declarative posting; it does not name kind_change_out). Tenant: the asset
   categories and the depreciation rules on the asset side.
 - Start: verify the file against the code and the last dry-run; if the asset-side half is not asserted, that
   half belongs to the (not yet written) BP-ASSETS-07 task, not here. Do not re-write the stock file.

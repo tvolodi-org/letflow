@@ -103,7 +103,7 @@ company today and stays there.
 
 A module cannot invent a kind, name a role or mark another module's permission. One exception exists today and is owner decision 1:
 the manifests of stock, codes and exam say that a built-in role (the storekeeper, the exam candidate) gets some of their permissions from
-the start (`lib/letflow/modules/stock/stock.ex:488`, `codes/codes.ex:110`, `exam/exam.ex:62`).
+the start (`lib/letflow/modules/stock/stock.ex:476`, `codes/codes.ex:110`, `exam/exam.ex:62`).
 
 **The permission set stays reviewable.** Every declared permission, its module and what each role gets are already printed into the generated
 permission matrix, `priv/permission_matrix/effective.golden`, by `mix letflow.permission_matrix --write`, and the check compares it on
@@ -118,12 +118,12 @@ A: **stock** and **HR**.
 
 A. The module registry, manifest and catalog:
 
-- A module names its own permissions (`lib/letflow/modules/stock/stock.ex:475`) and the core adds them to the list of all
+- A module names its own permissions (`priv/modules/stock/access.json:3`) and the core adds them to the list of all
   permissions (`lib/letflow/api/authorization.ex:788`). **Reused.** Only the place they are written changes, from Elixir code to the data file.
-- A module says which permission each of its routes needs (`stock.ex:514`) and the core finds it when a request comes
+- A module says which permission each of its routes needs (`priv/modules/stock/access.json:16`) and the core finds it when a request comes
   (`authorization.ex:1851`). **Reused.** Stock has 118 commits and only 2 of them added a route line to the central file.
 - The catalog refuses a manifest that names a permission of the core or a permission it does not own
-  (`lib/letflow/modules/catalog.ex:794`, `:840`). **Reused** unchanged. It is also the reason HR could not list its routes while
+  (`lib/letflow/modules/catalog.ex:804`, `:840`). **Reused** unchanged. It is also the reason HR could not list its routes while
   `:HrAccess` is a core permission (the comment at `authorization.ex:1636-1638` says so).
 - A module already ships a data file that the platform reads (`priv/modules/hr/pack.json`). **Reused** as the pattern for `access.json`.
 - Every permission of a module goes to the company administrator automatically (`authorization.ex:2366`). **Deviates because** HR data
@@ -201,6 +201,8 @@ numbers are those of `242d859fa`; line counts are estimates.
 | **5. Generated and documented lists are per module.** | `lib/letflow/api/permission_matrix.ex:335`, `:424`: one matrix file for the core and one per module under `priv/permission_matrix/`, so a version bump of one module rewrites only its own file. `test/letflow/api/roles_matrix_parity_test.exs` and `docs/roles.md:297`: module permissions are listed from the matrix, not by hand. New rows of a module's process map go to `docs/bp/<module>.json`, not `platform.json`. About +180, -60 | All cells, the module versions, and the rule that a widening of access must be declared | The split files joined equal the old golden. The existing widening tests pass unchanged. One command still lists and diffs every declared permission |
 | **6. Menu items and screen lists come from the module.** Starts after the first build slice of the side-menu design. | The module's menu items, permission labels and print forms move into the module's folder: `web/src/components/layout/navMessages.ts:20`, `web/src/pages/admin/roleGrantMessages.ts:21`, `web/src/pages/admin/official-forms/officialFormsModel.ts:31`, `web/src/api/queryKeys.ts`, `web/src/auth/access/fixtures.ts`. About +200, -200 | What every user sees, in all three languages. One line per **new** module stays, on purpose: switching a module on in `config/config.exs:72` and `web/src/modules/registry.ts:26` | The existing menu walk per role gives the same items. The groups page shows the same labels in ru, kk and en. A fixture module appears without an edit outside its folder |
 
+**Follow-up 2 of 4 (T-4685): the manifests of the registered modules, read 18 Dec 2026 at `origin/main`.** assets, maintenance, stock, codes, locations, org and catalog_items declared permissions and routes in Elixir and now have `priv/modules/<id>/access.json` (hr had one since slice 2). `exam` (`lib/letflow/modules/exam/exam.ex`, `permissions:` and `route_policies:`) and `procurement` (`lib/letflow/modules/procurement/procurement.ex`, the same two keys) still declare them in Elixir: they are the follow-ups that remain. `mes_core` declares none (`permissions: []`, `route_policies: []`, no router), so it needs no file. `runtime_demo` (a QA-build module) declares one permission and one route and is a follow-up with them.
+
 After the chain, adding a route or a permission to HR changes: files in the HR folders, and generated files. Real platform work (the 139
 core touches of the table) stays core work.
 
@@ -210,7 +212,7 @@ D-286 already settles the rest: data declared by the module, rules in the core, 
 not wait for it.
 
 **1. May a new module say which built-in role gets its permissions from the start?** Today three modules do: stock and codes say "the storekeeper gets these"
-(`lib/letflow/modules/stock/stock.ex:488`, `codes/codes.ex:110`) and exam says the same for the candidate (`exam/exam.ex:62`). D-286 says a module only declares and never decides who gets it.
+(`lib/letflow/modules/stock/stock.ex:476`, `codes/codes.ex:110`) and exam says the same for the candidate (`exam/exam.ex:62`). D-286 says a module only declares and never decides who gets it.
 *Recommendation: no.* The data file has no roles in it. A new module's `ordinary` permission starts with the company administrator only,
 and the administrator gives it on. What the three modules give today stays exactly as it is, as a list owned by the core: nobody loses
 access.

@@ -718,7 +718,7 @@ defmodule Letflow.Modules.Stock.StockWorkbookCancelTest do
     end
 
     test "SWC-8b route_policies of module stock lists both routes and pins pass", _ctx do
-      routes = Letflow.Modules.Stock.manifest().route_policies
+      routes = Letflow.Modules.Catalog.route_policies_of(Letflow.Modules.Stock.manifest())
       assert {"GET", "/stock-workbook/imports", :StockRead} in routes
       assert {"POST", "/stock-workbook/imports/:id/cancel", :StockReverse} in routes
     end
@@ -728,7 +728,7 @@ defmodule Letflow.Modules.Stock.StockWorkbookCancelTest do
 
   describe "route registration (SWC-9)" do
     test "SWC-9 both routes are in the route policies", _ctx do
-      policy = Letflow.Modules.Stock.manifest().route_policies
+      policy = Letflow.Modules.Catalog.route_policies_of(Letflow.Modules.Stock.manifest())
       assert Enum.any?(policy, fn {m, p, _} -> m == "GET" and p == "/stock-workbook/imports" end)
 
       assert Enum.any?(policy, fn {m, p, _} ->

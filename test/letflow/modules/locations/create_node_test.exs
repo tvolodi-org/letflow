@@ -353,7 +353,7 @@ defmodule Letflow.Modules.Locations.CreateNodeTest do
 
     test "the manifest ships only LocationsWrite and depends on org only" do
       m = Locations.manifest()
-      assert m.permissions == [:LocationsWrite]
+      assert Letflow.Modules.Catalog.permissions_of(m) == [:LocationsWrite]
       assert m.depends_on == ["org"]
     end
   end

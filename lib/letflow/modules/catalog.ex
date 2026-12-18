@@ -427,7 +427,12 @@ defmodule Letflow.Modules.Catalog do
 
     with [entry] <- Enum.filter(entries, fn e -> e.manifest().id == module_id end),
          manifest = entry.manifest(),
-         :ok <- LedgerRegistration.validate(manifest, all_manifests(), entry),
+         :ok <-
+           LedgerRegistration.validate(
+             with_declared_permissions(manifest),
+             all_manifests(),
+             entry
+           ),
          %{^registration_name => registration} <- Map.get(manifest, :ledger) do
       {:ok, LedgerRegistration.to_plain(registration)}
     else
@@ -617,6 +622,11 @@ defmodule Letflow.Modules.Catalog do
       :error -> manifest.permissions
     end
   end
+
+  # The manifest as the ledger registration check reads it: its `permissions` list holds the
+  # permissions of the module's `access.json` as well (T-4685).
+  defp with_declared_permissions(manifest),
+    do: Map.put(manifest, :permissions, permissions_of(manifest))
 
   @doc """
   The route policies of one manifest's module: the manifest's own `:route_policies` followed by
@@ -1002,7 +1012,12 @@ defmodule Letflow.Modules.Catalog do
          :ok <- validate_min_upgradable_from(manifest),
          :ok <- validate_migrations(manifest),
          :ok <- validate_min_data_version(manifest),
-         :ok <- LedgerRegistration.validate(manifest, known_manifests, entry_module),
+         :ok <-
+           LedgerRegistration.validate(
+             with_declared_permissions(manifest),
+             known_manifests,
+             entry_module
+           ),
          :ok <- validate_reference_targets(manifest) do
       validate_menu(manifest, known_manifests)
     end
@@ -1222,7 +1237,7 @@ defmodule Letflow.Modules.Catalog do
     |> Map.values()
     |> List.flatten()
     |> Enum.uniq()
-    |> Enum.find(fn permission -> permission not in manifest.permissions end)
+    |> Enum.find(fn permission -> permission not in permissions_of(manifest) end)
     |> case do
       nil -> :ok
       bad_permission -> {:error, {:ungranted_permission_declared, bad_permission}}
@@ -1372,7 +1387,7 @@ defmodule Letflow.Modules.Catalog do
   defp grants_widening_entry?(manifest, {role, permission, version, decision})
        when is_atom(role) and is_atom(permission) and is_binary(version) and is_binary(decision) do
     role in Authorization.roles() and
-      permission in Map.get(manifest, :permissions, []) and
+      permission in permissions_of(manifest) and
       permission in Map.get(Map.get(manifest, :role_grants, %{}), role, []) and
       Regex.match?(~r/\AD-[0-9]{1,5}\z/, decision)
   end

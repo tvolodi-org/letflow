@@ -148,13 +148,13 @@ defmodule Letflow.Api.PermissionMatrixTest do
         (Authorization.core_permissions() ++
            Letflow.Modules.Exam.manifest().permissions ++
            Letflow.Modules.Procurement.manifest().permissions ++
-           Letflow.Modules.Org.manifest().permissions ++
-           Letflow.Modules.CatalogItems.manifest().permissions ++
-           Letflow.Modules.Locations.manifest().permissions ++
-           Letflow.Modules.Codes.manifest().permissions ++
-           Letflow.Modules.Stock.manifest().permissions ++
-           Letflow.Modules.Assets.manifest().permissions ++
-           Letflow.Modules.Maintenance.manifest().permissions ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Org.manifest()) ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.CatalogItems.manifest()) ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Locations.manifest()) ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Codes.manifest()) ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Stock.manifest()) ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Assets.manifest()) ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Maintenance.manifest()) ++
            Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Hr.manifest()))
         |> Enum.map(&Atom.to_string/1)
         |> Enum.sort()
@@ -527,7 +527,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
              # T-1641: QA-only, not in the production catalogue or the golden.
              Letflow.Modules.RuntimeDemo
            ])
-        |> Enum.flat_map(& &1.manifest().permissions)
+        |> Enum.flat_map(&Letflow.Modules.Catalog.permissions_of(&1.manifest()))
         |> MapSet.new(&Atom.to_string/1)
 
       assert MapSet.size(union) > 0

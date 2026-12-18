@@ -553,7 +553,7 @@
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
           "lib/letflow/routers/entities.ex:387",
-          "lib/letflow/modules/catalog_items/catalog_items.ex:116",
+          "lib/letflow/modules/catalog_items/catalog_items.ex:110",
           "lib/letflow/modules/catalog_items/import.ex:75"
         ],
         "result": "catalog_uom, catalog_item and catalog_counterparty rows created or updated by external reference, one audit entry per changed row"
@@ -617,10 +617,10 @@
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
           "lib/letflow/routers/entities.ex:387",
-          "lib/letflow/modules/org/org.ex:162",
-          "lib/letflow/modules/locations/locations.ex:114",
-          "lib/letflow/modules/codes/codes.ex:142",
-          "lib/letflow/modules/codes/codes.ex:151"
+          "lib/letflow/modules/org/org.ex:144",
+          "lib/letflow/modules/locations/locations.ex:107",
+          "lib/letflow/modules/codes/codes.ex:134",
+          "lib/letflow/modules/codes/codes.ex:143"
         ],
         "result": "rows created or updated by external reference; a code assignment row needs its tag and target loaded first"
       }
@@ -797,7 +797,7 @@
         "route": "POST /api/v1/modules/codes/resolve",
         "code_refs": [
           "lib/letflow/modules/codes/router.ex:51",
-          "lib/letflow/modules/codes/codes.ex:203",
+          "lib/letflow/modules/codes/codes.ex:195",
           "apps/mobile/lib/features/codes/codes_resolve.dart:17",
           "apps/mobile/lib/features/codes/scan_screen.dart:27",
           "apps/mobile/lib/features/stock/documents/scan_fill_sheet.dart:27"
@@ -1273,7 +1273,7 @@
         "route": "POST /api/v1/modules/codes/resolve",
         "code_refs": [
           "lib/letflow/modules/codes/router.ex:189",
-          "lib/letflow/modules/codes/codes.ex:203",
+          "lib/letflow/modules/codes/codes.ex:195",
           "apps/mobile/lib/features/codes/codes_resolve.dart:17",
           "apps/mobile/lib/features/codes/scan_screen.dart:27",
           "apps/mobile/lib/features/stock/documents/scan_fill_sheet.dart:27"
