@@ -73,8 +73,8 @@ runner's token step).
   `plug :authenticate`, rate limit `AuthAttemptLimit` at :74); 24 `shared_stock_access.ex:85,98`
   (`/catalog`, `/voice` where only the `/api` form is served: the non-api form of `/voice` answers 404);
   23 `lib/letflow/modules/stock/router.ex:566` (`POST /stock-workbook/check`: 2 MiB body 413, `xlsx_unreadable`,
-  `header_missing`, `workbook_too_large`) and `:763` (`POST /voice/draft`: 413 `audio_too_large`, 415
-  `audio_format`, lib/letflow/modules/stock/voice_service.ex:197); 25 `router.ex:778` (`/voice/draft-text`).
+  `header_missing`, `workbook_too_large`) and `POST /voice/draft` at `lib/letflow/modules/stock/router.ex:894` (413 `audio_too_large`, 415
+  `audio_format`, lib/letflow/modules/stock/voice_service.ex:197); 25 `/voice/draft-text` at `lib/letflow/modules/stock/router.ex:907`.
 - Acceptance: (22) no token / wrong token / another tenant slug answer the same body and nothing is written;
   (23) a non-xlsx body 422 `xlsx_unreadable`, an oversize body 413, audio of a wrong type 415; (24) the old
   address without the `/api` form 404 on `/voice`, six calls of the old address each refused or answered as

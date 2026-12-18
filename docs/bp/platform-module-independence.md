@@ -36,7 +36,7 @@ became different. "Core" means: a real extension of the platform. It would be a 
 
 | Core file, and why it had to be edited | Where the edit is | HR (30) | Stock (118) | Assets (53) | Maint. (13) | Catalog (18) | MES (6) | All | Which is which |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Permission matrix golden. A generated snapshot of role x permission; its header lists the version of every module, so even a version bump changes it | `priv/permission_matrix/core.golden:4` | 11 | 30 | 34 | 10 | 9 | 5 | **99** | Registry |
+| Permission matrix golden. A generated snapshot of role x permission; its header lists the version of every module, so even a version bump changes it | `priv/permission_matrix/modules/hr.golden:4` | 11 | 30 | 34 | 10 | 9 | 5 | **99** | Registry |
 | Central permission list: only a route-to-permission line or a permission name was added | `lib/letflow/api/authorization.ex:1629-1714` (the HR lines), `:679` (`:HrAccess` in the list) | 17 | 2 | 1 | 0 | 0 | 0 | **20** | Registry |
 | The roles document. A test compares it with the permissions | `docs/roles.md:297` | 1 | 7 | 8 | 9 | 2 | 2 | **29** | Registry |
 | Route scope list: one line per route of a scoped role | `lib/letflow/api/route_scope.ex:137` | 0 | 4 | 1 | 0 | 0 | 0 | **5** | Registry |
