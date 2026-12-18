@@ -145,15 +145,24 @@ defmodule Letflow.Scripts.CheckCatalogTest do
     refs = [
       "lib/letflow/modules/stock/nope.ex:1",
       "lib/letflow/modules/stock/router.ex:999",
-      "lib/letflow/modules/stock/router.ex"
+      "lib/letflow/modules/stock/router.ex line 5"
     ]
 
-    catalog(dir, [entry(%{"tasks" => full_tasks() ++ [task(%{"code_refs" => refs})]})])
+    # the bare file path is a valid file-only ref since T-4703, so it is not in the bad list
+    catalog(dir, [
+      entry(%{
+        "tasks" =>
+          full_tasks() ++
+            [task(%{"code_refs" => refs ++ ["lib/letflow/modules/stock/router.ex"]})]
+      })
+    ])
+
     {out, code} = run(dir)
     assert code == 1
     assert out =~ "nope.ex:1': file does not exist"
     assert out =~ "router.ex:999': line outside the file (11 lines)"
-    assert out =~ "'lib/letflow/modules/stock/router.ex' is not path:line"
+    assert out =~ "'lib/letflow/modules/stock/router.ex line 5' is not path:line"
+    refute out =~ "'lib/letflow/modules/stock/router.ex' is not path:line"
   end
 
   test "an orphan row counts as covered", %{tmp_dir: dir} do
