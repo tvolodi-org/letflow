@@ -116,7 +116,7 @@ UAT assumption, to be confirmed by the process owner.
 ## 6. Expiry warning
 
 - **Settings** (two new keys in `Letflow.Identity.TenantSettings` `@allowed_keys`,
-  `lib/letflow/identity/tenant_settings.ex:40`):
+  `lib/letflow/identity/tenant_settings.ex:44`):
   - `stock.conclusion_warning_days`: whole number 1 to 365; absent = 30 (O-6).
   - `stock.conclusion_warning_user_ids`: list of at most 20 user ids; absent or empty = **nobody is warned**. This is the
     off state; there is no flag.
