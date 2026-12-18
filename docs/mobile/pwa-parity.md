@@ -11,22 +11,22 @@ The PWA is not a separate product. It is the web build of the same Flutter code 
 `grep -rn kIsWeb apps/mobile/lib`
 
 ```
-apps/mobile/lib/bootstrap/navigation_bootstrap.dart:14:import 'package:flutter/foundation.dart' show kIsWeb;
-apps/mobile/lib/bootstrap/navigation_bootstrap.dart:548:    this.webMode = kIsWeb,
-apps/mobile/lib/features/codes/mobile_scanner_source.dart:60:  bool get needsUserTap => kIsWeb;
-apps/mobile/lib/features/stock/documents/offline_providers.dart:1:import 'package:flutter/foundation.dart' show kIsWeb;
-apps/mobile/lib/features/stock/documents/offline_providers.dart:16:  (_) => kIsWeb,
-apps/mobile/lib/auth/auth.dart:106:FlutterSecureStorage productionSecureStorage({bool web = kIsWeb}) =>
-apps/mobile/lib/auth/auth.dart:170:    if (kIsWeb && ptr != null) {
+apps/mobile/lib/bootstrap/navigation_bootstrap.dart:import 'package:flutter/foundation.dart' show kIsWeb;
+apps/mobile/lib/bootstrap/navigation_bootstrap.dart:    this.webMode = kIsWeb,
+apps/mobile/lib/features/codes/mobile_scanner_source.dart:  bool get needsUserTap => kIsWeb;
+apps/mobile/lib/features/stock/documents/offline_providers.dart:import 'package:flutter/foundation.dart' show kIsWeb;
+apps/mobile/lib/features/stock/documents/offline_providers.dart:  (_) => kIsWeb,
+apps/mobile/lib/auth/auth.dart:FlutterSecureStorage productionSecureStorage({bool web = kIsWeb}) =>
+apps/mobile/lib/auth/auth.dart:    if (kIsWeb && ptr != null) {
 ```
 
 `grep -rn "dart.library" apps/mobile/lib`
 
 ```
-apps/mobile/lib/auth/app_auth_platform.dart:8:    if (dart.library.js_interop) 'app_auth_platform_web.dart';
-apps/mobile/lib/definitions/sembast_platform.dart:6:    if (dart.library.js_interop) 'sembast_platform_web.dart';
-apps/mobile/lib/features/stock/voice/voice_source_platform.dart:7:    if (dart.library.js_interop) 'voice_source_platform_web.dart';
-apps/mobile/lib/offline/install_state.dart:6:    if (dart.library.js_interop) 'install_state_web.dart';
+apps/mobile/lib/auth/app_auth_platform.dart:    if (dart.library.js_interop) 'app_auth_platform_web.dart';
+apps/mobile/lib/definitions/sembast_platform.dart:    if (dart.library.js_interop) 'sembast_platform_web.dart';
+apps/mobile/lib/features/stock/voice/voice_source_platform.dart:    if (dart.library.js_interop) 'voice_source_platform_web.dart';
+apps/mobile/lib/offline/install_state.dart:    if (dart.library.js_interop) 'install_state_web.dart';
 ```
 
 How to read the Android app and PWA cells: "same" means the function has no platform branch. "different" means a platform branch exists, and the sentence says what each build does. "only here" and "not built" say the function exists on one build only.

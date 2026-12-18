@@ -7,7 +7,7 @@ Rule D-251/D-252: core as in the books, tenant customization preferred; sources 
 
 ## Common preparation (all outlines)
 
-- Tenant: `qoimeks-qa2` (the only roster tenant with the stock module; `test/fixtures/uat/actors.yaml:159` area). That `mes_core` is installed there is UNVERIFIED; if not, every outline is BLOCKED-by-environment (see gap G1).
+- Tenant: `qoimeks-qa2` (the only roster tenant with the stock module; `test/fixtures/uat/actors.yaml` area). That `mes_core` is installed there is UNVERIFIED; if not, every outline is BLOCKED-by-environment (see gap G1).
 - Actors (roster names, logins from the acceptance credential source, never in a file): `admin` = `qoimeks-qa2-admin` (TENANT_ADMIN), `admin2` = `qoimeks-qa2-admin2` (second administrator, a different person, for the "releaser is not the producer" and four-eyes cases; its login is a precondition not verified here), `storekeeper` = `qoimeks-qa2-storekeeper` (STOREKEEPER). A QA-releaser actor does not exist: see G2.
 - Every step that reads a nullable field uses `present` and its `says` text names it ("may be empty"); a value step uses `exists`. Every `present` step carries a `says`.
 - Refusal cases per item: no permission (storekeeper), other tenant (record of tenant B reads not-found, identical to forbidden, INV-5), four-eyes or independence where the item has it. One unauthenticated step per group (no credential: refused, nothing changed).

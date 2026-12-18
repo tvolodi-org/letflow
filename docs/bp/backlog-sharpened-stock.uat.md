@@ -33,7 +33,7 @@ and of T-3808 to cover only what SEC-STOCK-13/14 and SEC-OLD-03/09 do not (secti
 
 ## 1. T-3776 / BP-STOCK-11 count paperwork and Inv-10 / Inv-18 print (READY)
 
-Module note: count printing (`/counts/:id/print/sheet`) is in the assets module router (assets/router.ex:66), not the stock router.
+Module note: count printing (`/counts/:id/print/sheet`) is in the assets module router (lib/letflow/modules/assets/router.ex), not the stock router.
 
 Who: `storekeeper` (STOREKEEPER, holds StockRead); anonymous caller for the one refusal step. Tenant: the one the
 existing file names (`sss-rehearsal2`); the actor name comes from `actors.yaml`, not invented.
@@ -94,7 +94,7 @@ cleanup that restores the balance (movement reversed by an administrator) and a 
 otherwise leave 22 as refusals only and say so in the file.
 
 ### 2b. Uploads and voice, BP-STOCK-23 and 25 (pair)
-Who: `storekeeper`; `admin` for the workbook check and load (the check route takes StockRead, so the storekeeper may call it; only the apply route is administrators-only, stock/router.ex:107,109).
+Who: `storekeeper`; `admin` for the workbook check and load (the check route takes StockRead, so the storekeeper may call it; only the apply route is administrators-only, lib/letflow/modules/stock/router.ex).
 | step | actor | call | checked |
 |---|---|---|---|
 | b1 | admin | raw upload of a small valid workbook to the check route | 200; `present` on the result list, says: "a valid file passes the check and loads nothing"; `save` the newest load of the tenant |
@@ -135,7 +135,7 @@ against the page's four acceptance points:
   scenario. A runner step cannot type into a field (G5).
 
 ## 5. Possible gap in a file that exists (for the checker of T-3775)
-BP-STOCK-07: a storekeeper calling the document check on a non-opening document (`opening_checks.ex:26`, from the page)
+BP-STOCK-07: a storekeeper calling the document check on a non-opening document (`opening_checks.ex`, from the page)
 is refused: add one `expect_refused` step only if the file lacks it; name the route's authz atom and the storekeeper's grant.
 
 ## 6. Runner gaps (what the runner cannot express today)

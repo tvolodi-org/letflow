@@ -80,13 +80,13 @@ Running 3 tests using 1 worker
 [WebServer] 2:43:03 AM [vite] http proxy error: /api/v1/dlq?status=pending&page_size=101
 [WebServer] Error: connect ECONNREFUSED ::1:4000
 [WebServer]     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1549:16)
-  ✓  1 [chromium] › tests/e2e/sh05-06.shell.e2e.spec.ts:60:3 › SH-06 — API Connectivity Banner › TC-SH06-01: /health/ready returns 200 → connectivity-banner NOT visible (2.0s)
+  ✓  1 [chromium] › web/tests/e2e/sh05-06.shell.e2e.spec.ts › SH-06 — API Connectivity Banner › TC-SH06-01: /health/ready returns 200 → connectivity-banner NOT visible (2.0s)
 [WebServer] 2:43:04 AM [vite] http proxy error: /api/tenant-config?host=127.0.0.1
 [WebServer] Error: connect ECONNREFUSED ::1:4000
 ...
-  ✓  2 [chromium] › tests/e2e/sh05-06.shell.e2e.spec.ts:85:3 › SH-06 — API Connectivity Banner › TC-SH06-02: /health/ready returns 503 → connectivity-banner visible (818ms)
+  ✓  2 [chromium] › web/tests/e2e/sh05-06.shell.e2e.spec.ts › SH-06 — API Connectivity Banner › TC-SH06-02: /health/ready returns 503 → connectivity-banner visible (818ms)
 ...
-  ✓  3 [chromium] › tests/e2e/sh05-06.shell.e2e.spec.ts:125:3 › SH-06 — API Connectivity Banner › TC-SH06-03: banner disappears when health recovers (re-mount after 200) (1.6s)
+  ✓  3 [chromium] › web/tests/e2e/sh05-06.shell.e2e.spec.ts › SH-06 — API Connectivity Banner › TC-SH06-03: banner disappears when health recovers (re-mount after 200) (1.6s)
 
   3 passed (7.9s)
 ```
@@ -133,7 +133,7 @@ Running 1 test using 1 worker
 
 [WebServer] Error: connect ECONNREFUSED ::1:4000   (api/tenant-config, health/ready)
 
-  ✘  1 [chromium] › tests/e2e/obs04.timeline.e2e.spec.ts:118:3 › OBS-04 timeline browser flow › opens an instance and renders the timeline tab state (6.7s)
+  ✘  1 [chromium] › web/tests/e2e/obs04.timeline.e2e.spec.ts › OBS-04 timeline browser flow › opens an instance and renders the timeline tab state (6.7s)
 
     Error: expect(locator).toBeVisible() failed
     Locator: getByRole('heading', { name: 'Instances' })
@@ -330,17 +330,17 @@ running the spec; see output quoted in the "Root cause" section above
 
 #### 17. `oidcf2-subdomain.e2e.spec.ts`
 **Status:** BLOCKED-ON-INFRA  
-**Blocker:** Letflow backend must be running at `:4000` (for TC-OIDCF2-01 and
+**Blocker:** Letflow backend must be running at  (for TC-OIDCF2-01 and
 TC-OIDCF2-02 which call `GET /api/tenant-config`); no Keycloak needed  
 **Note:** TC-OIDCF2-03 and TC-OIDCF2-04 DO pass without Letflow (both stub or abort
 the Keycloak redirect; neither calls a real backend route). TC-OIDCF2-01 and
 TC-OIDCF2-02 call `request.get('/api/tenant-config?host=...')` directly — the Vite
-proxy forwards to `:4000`; with Letflow not running the proxy returns 500 ("connect
+proxy forwards to ; with Letflow not running the proxy returns 500 ("connect
 ECONNREFUSED").  
 **Measured result:** 2 failed (TC01, TC02: `Expected: 200 / Received: 500`),
 2 passed (TC03, TC04).  
 **Routes exercised:** `GET /api/tenant-config` ✓ (when Letflow is running)  
-**Infrastructure to run fully:** Letflow backend at `:4000` with a running Postgres
+**Infrastructure to run fully:** Letflow backend at  with a running Postgres
 database and the default tenant seeded; no Keycloak required
 
 ---
@@ -515,13 +515,13 @@ additionally `GET /health/ready` (not implemented) for both backend and IDP
 ---
 
 > **Superseded (GH #2486):** the current local run recipe is `docs/runbooks/local-e2e.md`. The steps below are historical;
-> the Letflow dev backend port is `:4000` and the specs now default `BPM_TEST_URL` to it.
+> the Letflow dev backend port is  and the specs now default `BPM_TEST_URL` to it.
 
 ## What "BLOCKED-ON-INFRA" requires, concretely
 
 To re-run the 35 Keycloak-blocked specs, you need:
 
-1. **Letflow backend** at `:4000` — `LETFLOW_DEV_DB_CONFIRMED=1 mix run --no-halt`
+1. **Letflow backend** at  — `LETFLOW_DEV_DB_CONFIRMED=1 mix run --no-halt`
    (PostgreSQL accessible at the configured URL)
 2. **Keycloak** at `http://localhost:8082` — `docker compose up -d keycloak`
    (or equivalent); realm `bpm-default` must exist with:

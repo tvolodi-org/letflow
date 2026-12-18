@@ -126,7 +126,7 @@ lib/letflow/engine.ex/lib/letflow/engine/reconstruction.ex; same
 header-sync gap-fix shape applied by this requirement's own
 DOC-UPDATER); REQ-109 `done` (variable_schemas storage and per-key
 output-variable validation at the merge call site, closing ISS-0063 /
-GH#212 -- ports R-Co migrations/012_event_retention.sql:32's
+GH#212 -- ports R-Co migrations/012_event_retention.sql's
 variable_schemas table as a tenant-scoped migration plus
 Letflow.Engine.VariableSchema (Ecto schema, the single per-definition
 SELECT, and the pure validations builder), and replaces the hardcoded

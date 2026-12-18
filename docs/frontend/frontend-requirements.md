@@ -83,35 +83,35 @@ was under-specified), and by `web/package.json` — the finding below, establish
   is used implicitly wherever a locale-sensitive call is made.
 - **25 date/time formatting call sites, all bare `.toLocale*()` calls, one
   inconsistent.** `grep -rn "toLocaleDateString\|toLocaleTimeString\|toLocaleString" web/src/`
-  finds 25 call sites (27 grep-matched lines; `web/src/pages/tasks/TaskInboxPage.tsx:213`
+  finds 25 call sites (27 grep-matched lines; `web/src/pages/tasks/TaskInboxPage.tsx`
   makes two calls on one line) across 20 files:
-  `src/components/definitions/DraftBanner.tsx:46`,
-  `src/components/instances/EventHistoryPanel.tsx:202`,
-  `src/components/instances/TimelineFeedItem.tsx:18`,
-  `src/components/promotions/PromotionReviewStateMachine.tsx:62`,
-  `src/components/webhooks/WebhookDeliveryAttemptsTable.tsx:11`,
-  `src/components/webhooks/WebhookSubscriptionDetailPanel.tsx:31`,
-  `src/pages/admin/AuditLogPage.tsx:174`,
-  `src/pages/admin/HealthDashboardPage.tsx:37,68`,
-  `src/pages/admin/modules/ProcessModulesPage.tsx:100,102,139`,
-  `src/pages/admin/tenants/TenantsPage.tsx:212`,
-  `src/pages/admin/TokensPage.tsx:37`,
-  `src/pages/admin/users/UsersPage.tsx:142`,
-  `src/pages/admin/UsersPage.tsx:352`,
-  `src/pages/definitions/DefinitionListPage.tsx:276,313`,
-  `src/pages/dlq/DlqPage.tsx:111`,
-  `src/pages/dlq/WebhooksPage.tsx:285`,
-  `src/pages/instances/InstanceBoardPage.tsx:26,31`,
-  `src/pages/instances/InstanceDetailPage.tsx:35,40`,
-  `src/pages/instances/timelineUtils.ts:55`,
-  `src/pages/tasks/TaskInboxPage.tsx:213,338`.
+  `web/src/components/definitions/DraftBanner.tsx`,
+  `web/src/components/instances/EventHistoryPanel.tsx`,
+  `web/src/components/instances/TimelineFeedItem.tsx`,
+  `web/src/components/promotions/PromotionReviewStateMachine.tsx`,
+  `web/src/components/webhooks/WebhookDeliveryAttemptsTable.tsx`,
+  `web/src/components/webhooks/WebhookSubscriptionDetailPanel.tsx`,
+  `web/src/pages/admin/AuditLogPage.tsx`,
+  `web/src/pages/admin/HealthDashboardPage.tsx`,
+  `web/src/pages/admin/modules/ProcessModulesPage.tsx`,
+  `web/src/pages/admin/tenants/TenantsPage.tsx`,
+  `web/src/pages/admin/TokensPage.tsx`,
+  `src/pages/admin/users/UsersPage.tsx`,
+  `src/pages/admin/UsersPage.tsx`,
+  `web/src/pages/definitions/DefinitionListPage.tsx`,
+  `web/src/pages/dlq/DlqPage.tsx`,
+  `web/src/pages/dlq/WebhooksPage.tsx`,
+  `web/src/pages/instances/InstanceBoardPage.tsx`,
+  `web/src/pages/instances/InstanceDetailPage.tsx`,
+  `web/src/pages/instances/timelineUtils.ts`,
+  `src/pages/tasks/TaskInboxPage.tsx`.
   24 of the 25 calls pass no locale argument (`.toLocaleString()`,
   `.toLocaleDateString()`, `.toLocaleTimeString()`), so they resolve to
   whatever locale the JS runtime's default is (in a browser, the OS/browser
   language setting) — this is what "displayed in the user's browser locale"
   in the constraint above actually means in code: an emergent property of
   calling the unparameterised `Intl` default, not a configured policy. One
-  call, `src/pages/admin/UsersPage.tsx:352`, hardcodes
+  call, `src/pages/admin/UsersPage.tsx`, hardcodes
   `.toLocaleDateString('en-US')` — the one place in the codebase where a
   locale literal appears — which makes that one row format as US-style
   regardless of the viewer's own browser locale, inconsistent with every
@@ -241,7 +241,7 @@ copy-pasting tokens. The developer token paste field is preserved unchanged.~~
 
 | ID | Requirement | Description | Priority |
 |---|---|---|---|
-| **OIDC-F-01** | **SSO login button** *(superseded — see [decision 0035](migration/decisions/0035-frontend-login-delegated-to-keycloak.md); the SPA redirects straight to Keycloak's hosted UI via `ProtectedRoute.tsx`, there is no in-app login screen for a button to sit "alongside")* | The login screen SHALL display a "Sign in with Keycloak" button alongside the existing token input. Clicking it initiates the OIDC authorization code flow using `oidc-client-ts`. The provider URL is read from `VITE_OIDC_AUTHORITY` (default: `http://localhost:8082/realms/bpm-default` — Letflow's own Keycloak port, set by REQ-128; the earlier `8081` default was R-Co's nginx gateway port and does not apply here) and the client ID from `VITE_OIDC_CLIENT_ID` (default: `letflow-web`, renamed from R-Co's `bpm-platform-api` by REQ-133 — see `priv/keycloak/realms/bpm-default.json`'s `clientId`). | ~~MUST~~ |
+| **OIDC-F-01** | **SSO login button** *(superseded — see [decision 0035](migration/decisions/0035-frontend-login-delegated-to-keycloak.md); the SPA redirects straight to Keycloak's hosted UI via `ProtectedRoute.tsx`, there is no in-app login screen for a button to sit "alongside")* | The login screen SHALL display a "Sign in with Keycloak" button alongside the existing token input. Clicking it initiates the OIDC authorization code flow using `oidc-client-ts`. The provider URL is read from `VITE_OIDC_AUTHORITY` (default: the realm `bpm-default` on localhost, on Letflow's own Keycloak port set by REQ-128; the earlier default was R-Co's nginx gateway port and does not apply here) and the client ID from `VITE_OIDC_CLIENT_ID` (default: `letflow-web`, renamed from R-Co's `bpm-platform-api` by REQ-133 — see `priv/keycloak/realms/bpm-default.json`'s `clientId`). | ~~MUST~~ |
 | **OIDC-F-02** | **OIDC callback handler** | The application SHALL include a `/auth/callback` route that receives the Keycloak redirect, exchanges the authorization code for tokens using `oidc-client-ts`, stores the access token in memory via the existing `setToken()` API, decodes the display name from the JWT (roles and permissions come from `GET /api/v1/me/access`, never from token claims; REQ-450), and redirects the user to the application workspace. Errors in the callback (invalid state, expired code) SHALL redirect to the login page with `?reason=auth-error`. `oidc-client-ts` MUST be initialised with `userStore: new InMemoryWebStorage()` so that the user it holds (ID token, refresh token, access token, profile) is kept in memory only — never in `localStorage` or `sessionStorage` (FNFR-06). The PKCE `code_verifier` is NOT part of that user: `oidc-client-ts` keeps it in its separate STATE store, which this application does not override, so it is written to `localStorage` (the library's default for that store) until the callback consumes it. | **MUST** |
 | **OIDC-F-03** | **Silent token renewal** | The application SHALL renew the access token before it expires with the refresh-token grant only, keeping the session alive without user interaction. It SHALL NOT use a hidden iframe (`prompt=none`): the realm's framing headers refuse it (T-3410, PM decision of 27 November 2026). When there is no refresh token, or renewal cannot succeed, the user is sent to the login by a full-page redirect that returns to the same page (SH-02). A switch to another tenant is likewise a full-page redirect to that tenant's realm. | **SHOULD** |
 | **OIDC-F-04** | **OIDC logout** | The logout action (SH-04) SHALL, when the session was established via OIDC, additionally call the Keycloak end-session endpoint to invalidate the SSO session. Internal token sessions (non-OIDC) use the existing logout path unchanged. | **SHOULD** |
@@ -262,7 +262,7 @@ copy-pasting tokens. The developer token paste field is preserved unchanged.~~
 > The backend MUST expose a public endpoint `GET /api/tenant-config?host={hostname}` that returns `{ "oidc_authority": string, "client_id": string }` for the tenant whose registered hostname matches the `host` query parameter. The `oidc_authority` is derived from the tenant's Keycloak realm binding (per OIDC-12). If no tenant is bound to the given hostname, the endpoint MUST return the default tenant config (`bpm-default` realm). The endpoint requires no authentication and its response is cacheable (no sensitive data). This requires a `hostname` column or join table linking a tenant to its registered hostname(s).
 
 **Acceptance Criteria:**
-- `GET /api/tenant-config?host=acme1.localhost` returns `{ "oidc_authority": "http://localhost:8082/realms/bpm-acme1", "client_id": "letflow-web" }` when `acme1.localhost` is bound to the acme1 tenant (host port and client ID per OIDC-F-01's Letflow defaults).
+- `GET /api/tenant-config?host=acme1.localhost` returns `{ "oidc_authority": "http://localhost:8082/realms/bpm-acme1", "client_id": "letflow-web" }` when `acme1.localhost` is bound to the acme1 tenant (the default Keycloak port 8082 is the one of `lib/letflow/routers/tenant_config.ex`, `@default_idp_base_url`).
 - `GET /api/tenant-config?host=unknown.localhost` returns the default tenant config with HTTP 200 (not 404).
 - Endpoint requires no JWT or session cookie to respond.
 - Response body is valid JSON with both `oidc_authority` and `client_id` fields present.
@@ -276,7 +276,7 @@ copy-pasting tokens. The developer token paste field is preserved unchanged.~~
 > On app startup, before rendering `LoginPage`, the frontend MUST read `window.location.hostname`, call `GET /api/tenant-config?host={hostname}`, and use the returned `oidc_authority` and `client_id` to initialize `OidcManager` instead of the static `VITE_OIDC_AUTHORITY` / `VITE_OIDC_CLIENT_ID` env var values. The call MUST be made exactly once per session and the result MUST be cached (module-level singleton or Zustand store). `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID` remain as compile-time fallbacks used if the API call fails or returns no usable value. If the `/api/tenant-config` call fails (network error or non-200 response), the app MUST fall back to the env var values silently — login MUST still be possible. A loading spinner is acceptable while the config fetch is in flight; a blank screen is not.
 
 **Acceptance Criteria:**
-- When the app is accessed via `acme1.localhost`, clicking the SSO button initiates OIDC flow against `http://localhost:8081/realms/bpm-acme1`.
+- When the app is accessed via `acme1.localhost`, clicking the SSO button initiates OIDC flow against `http://localhost:8082/realms/bpm-acme1`.
 - When the app is accessed via `localhost`, the SSO button uses the default realm (`bpm-default`).
 - If `/api/tenant-config` returns HTTP 500, the app falls back to env var values and the login page renders normally without error.
 - The tenant-config fetch is not repeated on subsequent renders or route changes within the same session.
@@ -330,7 +330,7 @@ copy-pasting tokens. The developer token paste field is preserved unchanged.~~
 > After a successful OIDC login, the frontend SHOULD parse the `iss` claim of the access token to determine which Keycloak realm the session originated from. This realm maps to a specific tenant (per OIDC-12 and OIDC-F-05). The frontend SHOULD use this mapping to initialise the tenant context (populate the tenant `display_name` per TD-UI-02 and route to the correct tenant dashboard per TD-UI-01) without requiring the user to perform any additional selection step. If realm-to-tenant mapping cannot be resolved (e.g. unknown realm), the user SHOULD be shown an informative error message and redirected to the login screen — not left on a generic or broken page.
 
 **Acceptance Criteria:**
-- After OIDC login via `http://localhost:8081/realms/bpm-swiftroute`, a Playwright screenshot immediately after the callback shows the SwiftRoute tenant dashboard, with no "select tenant" or "choose organisation" prompt visible at any point.
+- After OIDC login via `http://localhost:8082/realms/bpm-swiftroute`, a Playwright screenshot immediately after the callback shows the SwiftRoute tenant dashboard, with no "select tenant" or "choose organisation" prompt visible at any point.
 - If the token `iss` claim refers to an unrecognised realm, the user is redirected to the login page with a clear error message (not a blank screen or unhandled exception).
 - A Playwright screenshot taken on the first authenticated route after OIDC callback completion shows the correct tenant display_name — no untitled or generic placeholder text is present.
 

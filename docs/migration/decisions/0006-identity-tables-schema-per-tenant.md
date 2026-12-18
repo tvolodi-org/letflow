@@ -101,8 +101,8 @@ possible way: a column that does not exist cannot carry a wrong value.
 ### R3 — the shipped migrations already document the column as degenerate
 
 This is not a novel claim by this record; two shipped migration headers state it
-directly. `20260816120005_create_events_archive.exs:43-44` and
-`20260816193001_create_process_definitions.exs:56-57` both record that *"the
+directly. `priv/repo/migrations/20260816120005_create_events_archive.exs` and
+`priv/repo/migrations/20260816193001_create_process_definitions.exs` both record that *"the
 Postgres schema IS the tenant boundary, so tenant_id has at most one distinct
 value per schema and a leading-tenant_id index degenerates to its non-tenant
 counterpart."* The column's own migrations describe it as carrying no information
@@ -137,7 +137,7 @@ directly against the shipped code this session, at three enforcement levels:
 
 1. **One realm cannot bind to two tenants** — `unique_index(:tenants,
    [:idp_realm_id]) WHERE idp_realm_id IS NOT NULL`
-   (`20260816000001_create_tenants.exs:38-41`).
+   (`priv/repo/migrations/20260816000001_create_tenants.exs`).
 2. **One tenant cannot hold two realms** — `idp_realm_id` is a single scalar
    column on `tenants`, not a collection (`lib/letflow/identity/tenant.ex`).
 3. **A binding cannot be reassigned** — `Tenant.update_changeset/2` structurally
@@ -202,7 +202,7 @@ under this record — it guards the same boundary it guarded before, and the DB
 backstop for that boundary moves rather than disappears.
 
 **Divergence note, recorded rather than glossed:** 0003 line 132 and
-`identity.ex:41` both document the JIT upsert key as `(tenant_id, external_realm,
+`identity.ex` both document the JIT upsert key as `(tenant_id, external_realm,
 external_id)`, but the *shipped* index is `(external_realm, external_id)` without
 `tenant_id` — i.e. the database is currently **stricter** than the documented
 contract. D1 relaxes the index to match what was documented all along, since

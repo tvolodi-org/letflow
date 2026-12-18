@@ -36,13 +36,13 @@ ISO 9241-210); clause numbers beyond those titles are UNVERIFIED and none is inv
 
 Scenario `BP-PROCUREMENT-16-approval-screen`, tenant `qoimeks-qa2`, actors admin (requester), admin2 (decider).
 Behaviour expected from the item: the screen decides on exactly the version and hash it shows; self-decision refused
-(`:self_decision`, decisions.ex:207); stale version refused; replay returns the first decision (router.ex:104-116:
+(`:self_decision`, lib/letflow/modules/procurement/decisions.ex); stale version refused; replay returns the first decision (router.ex:
 201, 200 replayed, 403, 409, 422, 503).
 
 | Step | Actor | Call / screen | Check (`says` named where `present` is used) |
 |---|---|---|---|
-| s1 | admin | create request (router.ex:64), save `doc` | 201, state draft, version_no 1 |
-| s2 | admin | submit (router.ex:86) | 200, state submitted; save `hash`, `version` |
+| s1 | admin | create request (router.ex), save `doc` | 201, state draft, version_no 1 |
+| s2 | admin | submit (router.ex) | 200, state submitted; save `hash`, `version` |
 | s3 | admin2 | screen: open the request detail (T-3830) | version and hash shown equal the saved ones; `present` on hash with `says` "the screen shows the hash it will decide" |
 | s4 | admin2 | decide `approve` with the saved version and hash, key `uat-16-${uuid}` | 201; read: state approved |
 | s5 | admin2 | same call, same key | 200, replayed true, same decision (replay shows the first decision) |
@@ -66,24 +66,24 @@ writer) and decision 0091 where it speaks of retry by client id (the existing BP
 ## 2. T-3833 — officer, supplier, reference, cancel on a line (BP-PROCUREMENT-17)
 
 Scenario `BP-PROCUREMENT-17-line-actions`, actors admin (requester and officer user), admin2 (decider), storekeeper.
-Routes: router.ex:133-145 under `ProcurementLineRecord`; read `GET .../lines/:line_no` (router.ex:119).
+Routes: router.ex under `ProcurementLineRecord`; read `GET .../lines/:line_no` (router.ex).
 
 | Step | Actor | Call | Check |
 |---|---|---|---|
 | s1 | admin | create and submit request with two lines | 201, 200; save `doc`, `hash` |
-| s2 | admin | record officer on line 1 before approval | refused 409 `not_approved` (line_events.ex:383) |
+| s2 | admin | record officer on line 1 before approval | refused 409 `not_approved` (line_events.ex) |
 | s3 | admin2 | approve | 201 |
 | s4 | admin | officer on line 1 (`officer_id`, key) | 2xx; read line: history lists the officer event (`present` on the event time, says "the history shows when it was recorded") |
 | s5 | admin | supplier (`source_system`, `identifier`, `display_name`) | 2xx; read line shows supplier |
 | s6 | admin | reference (`source_system`, `identifier`, `kind`) | 2xx; read line shows reference |
 | s7 | admin | same officer call, same key | replay: no second event (history length unchanged: compare with the length read in s4) |
-| s8 | admin | cancel line 2 with blank reason | refused 422 `reason_required` (documents.ex:1074; confirm the atom `LineEvents.cancel_line/3` returns before writing: the input page says to read it) |
-| s9 | admin | cancel line 2 with a reason of 501 characters | refused 422 `reason_too_long` (limit 500, documents.ex:1010; confirm for the line route) |
+| s8 | admin | cancel line 2 with blank reason | refused 422 `reason_required` (documents.ex; confirm the atom `LineEvents.cancel_line/3` returns before writing: the input page says to read it) |
+| s9 | admin | cancel line 2 with a reason of 501 characters | refused 422 `reason_too_long` (limit 500, documents.ex; confirm for the line route) |
 | s10 | admin | cancel line 2 with a valid reason | 2xx; request status read shows the fulfilment status |
 | s11 | admin | cancel line 1 (the last open line) | 2xx; request closed or cancelled per `LineEvents.request_status` |
-| s12 | admin | any line action after close | refused 409 `request_closed` (line_events.ex:283); screen: buttons off |
+| s12 | admin | any line action after close | refused 409 `request_closed` (line_events.ex); screen: buttons off |
 | s13 | storekeeper | officer, supplier, reference, cancel | each refused 403 (no ProcurementLineRecord) |
-| s14 | storekeeper | read the line | uniform 404 (not the requester, no Decide or LineRecord: router.ex:119-127) |
+| s14 | storekeeper | read the line | uniform 404 (not the requester, no Decide or LineRecord: router.ex) |
 | s15 | anonymous | officer without credential | refused 401 |
 
 Empty case: a request with one line, cancelled with the shortest valid reason (one character after trim). Maximum case: a
@@ -97,14 +97,14 @@ no step may assume a list; the free text is the current behaviour and is named a
 
 Scenario `BP-PROCUREMENT-19-edit-draft`, actors admin (owner), admin2, storekeeper. New route (name to be read from the
 merged router at write time; not on main today: `grep update_draft` in router.ex finds nothing, orphan listed in
-`docs/bp/orphans-procurement.md:26`), under `ProcurementRequestWrite`, body as `/revise`.
+`docs/bp/orphans-procurement.md`), under `ProcurementRequestWrite`, body as `/revise`.
 
 Prerequisite check for the writer: the route exists on origin/main; if absent the scenario is `blocked_by` the build task.
 
 | Step | Actor | Call | Check |
 |---|---|---|---|
 | s1 | admin | create draft, justification "UAT ${run_id} v1" | 201, version_no 1, state draft; save `doc` |
-| s2 | admin | edit the draft: new justification, one more line, new total | 2xx; version_no still 1 (a draft edit is not a revision: confirm in `Documents.edit_draft`, which updates the open draft in place, documents.ex:409) |
+| s2 | admin | edit the draft: new justification, one more line, new total | 2xx; version_no still 1 (a draft edit is not a revision: confirm in `Documents.edit_draft`, which updates the open draft in place, documents.ex) |
 | s3 | admin | read the request | the new justification and line count are shown; the old text is gone |
 | s4 | admin | edit with an invalid line (quantity not a number) | refused 422, same reason as on create |
 | s5 | admin | read | content unchanged by s4 (value still shown through a route that shows it) |

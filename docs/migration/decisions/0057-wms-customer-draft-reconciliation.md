@@ -23,11 +23,11 @@ Kept boundary (file section 1): BPM decides when, who and which route; the modul
 
 ## Verification note on D4 (read by letflow-2, not run)
 
-The advisor marked the core risk as not verified. Reading the repo on main 08a43e0b: a `:decimal` entity field requires `decimal_precision` and `decimal_scale` and maps to `numeric(p,s)` (`lib/letflow/entities/definition/validator.ex:471-485`, `ddl.ex:581-584`); `min`/`max`/`non_negative` are legal on integer and decimal (validator.ex:512, GH #2532 closed). But the write-side JSON schema for a decimal field is `{"type": "number"}` (`lib/letflow/entities/record/validator.ex:108`), so a decimal STRING is rejected on write and a JSON number is a float on the wire. The scale is per field, not per record, so a per-unit scale cannot be expressed. This is filed as a core issue (see the mapping document).
+The advisor marked the core risk as not verified. Reading the repo on main 08a43e0b: a `:decimal` entity field requires `decimal_precision` and `decimal_scale` and maps to `numeric(p,s)` (`lib/letflow/entities/definition/validator.ex`, `ddl.ex`); `min`/`max`/`non_negative` are legal on integer and decimal (validator.ex, GH #2532 closed). But the write-side JSON schema for a decimal field is `{"type": "number"}` (`lib/letflow/entities/record/validator.ex`), so a decimal STRING is rejected on write and a JSON number is a float on the wire. The scale is per field, not per record, so a per-unit scale cannot be expressed. This is filed as a core issue (see the mapping document).
 
 ## Verification note on D1
 
-The records import route creates a record per entry (`lib/letflow/routers/entities.ex:70`: `Records.create_record/2` per entry); an upsert by external id is not there, and no `external_ref` field exists in `lib/`. Both are module or core work to be specified.
+The records import route creates a record per entry (`lib/letflow/routers/entities.ex`: `Records.create_record/2` per entry); an upsert by external id is not there, and no `external_ref` field exists in `lib/`. Both are module or core work to be specified.
 
 ## Effect on the drafts (local branch `docs/req-wms-draft-v2-20261014`)
 

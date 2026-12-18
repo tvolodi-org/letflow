@@ -518,7 +518,7 @@ in `scripts/ci_select_tests.py` (with that list's pin test, if any), so every
 bounded CI run executes them, as G-06 did.
 
 **Determinism.** Cores come from case ids (§1.1). Listener ports are bound to
-`:0` and read back. No `Process.sleep`: an async delivery (webhook, notifier
+ and read back. No `Process.sleep`: an async delivery (webhook, notifier
 task, DLQ retry) is awaited by its own completion message or by a bounded poll
 on the row. A probe that fails once and passes on a rerun is a defect of the
 probe (lf.sh never retries a probe).

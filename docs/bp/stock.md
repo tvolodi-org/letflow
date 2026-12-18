@@ -59,12 +59,12 @@ The area `stock` has 58 process(es): 54 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). | STOREKEEPER | partial | direct | no | no | see report |
-| BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (voice_commands.dart:15-18; its header says save, p... | STOREKEEPER | planned | direct | no | no | see report |
+| BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (apps/mobile/lib/features/stock/voice/voice_command... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-50 | Voice help page and training mode | Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-51 | Voice pause setting and input mode | Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-52 | Microphone permission fix texts per platform | Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Saf... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-53 | Units and ids shown by code and name, never a raw UUID (sweep) | Built (#5321 mobile, #5327 server): a line's unit and every id of the stock document print and export (server) and of the document form (... | STOREKEEPER | implemented | direct | no | no | see report |
-| BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (record... | STOREKEEPER | planned | direct | no | no | see report |
+| BP-STOCK-54 | Voice on the web document form and the home-screen voice entry | Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx); the web recorder (recorder.ts) a... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-55 | Receive with inspection: the composite stock_receive_inspect | A storekeeper creates a receipt flagged inspection and issues it (no posting of its own). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
@@ -1769,7 +1769,7 @@ Built (merged): in the open new-document form of kind receipt, issue or transfer
 
 ## BP-STOCK-48 -- Add a line by voice ('добавь позицию ...')
 
-Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). The panel sends the phrase through the same draft route as the fill; no code in the mobile app or in lib/letflow/modules/stock parses the words 'добавь позицию' (grep -i 'добавь|позици' over lib/letflow/modules/stock and apps/mobile/lib dart: only the arb help texts, plus the manual 'Add line' button, document_form_controller.dart:339). Whether the server draft adds a further line is NOT shown by the code read; no scenario may claim it. A dedicated command (T-3629) is queued, not built.
+Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). The panel sends the phrase through the same draft route as the fill; no code in the mobile app or in lib/letflow/modules/stock parses the words 'добавь позицию' (grep -i 'добавь|позици' over lib/letflow/modules/stock and apps/mobile/lib dart: only the arb help texts, plus the manual 'Add line' button, apps/mobile/lib/features/stock/documents/document_form_controller.dart). Whether the server draft adds a further line is NOT shown by the code read; no scenario may claim it. A dedicated command (T-3629) is queued, not built.
 
 **Actors and their permissions.**
 
@@ -1796,7 +1796,7 @@ Partial: the help page and the examples promise 'добавь позицию г�
 
 ## BP-STOCK-49 -- Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice
 
-Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (voice_commands.dart:15-18; its header says save, post with confirmation and cancel are added there when they exist). Queued: save by voice 'сохрани' (T-3627), post with the spoken confirmation 'Подтверждаю' (T-3580..T-3583), discard 'отмена'. Today the person saves and posts with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).
+Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (apps/mobile/lib/features/stock/voice/voice_commands.dart; its header says save, post with confirmation and cancel are added there when they exist). Queued: save by voice 'сохрани' (T-3627), post with the spoken confirmation 'Подтверждаю' (T-3580..T-3583), discard 'отмена'. Today the person saves and posts with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).
 
 **Actors and their permissions.**
 
@@ -1836,7 +1836,7 @@ Built (#5333): a help button on the stock home screen opens a sheet with the ste
 
 **Refusals.**
 
-- training never applies or stores (voice_controller.dart:337, :354)
+- training never applies or stores (apps/mobile/lib/features/stock/voice/voice_controller.dart, :354)
 
 **Runner scenario.**
 
@@ -1863,7 +1863,7 @@ Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 
 
 **Refusals.**
 
-- a pause outside 0.5-4 s or not a 0.5 s step is ignored (voice_controller.dart:151)
+- a pause outside 0.5-4 s or not a 0.5 s step is ignored (apps/mobile/lib/features/stock/voice/voice_controller.dart)
 
 **Runner scenario.**
 
@@ -1931,7 +1931,7 @@ Built (#5321 mobile, #5327 server): a line's unit and every id of the stock docu
 
 ## BP-STOCK-54 -- Voice on the web document form and the home-screen voice entry
 
-Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx:254-256); the web recorder (recorder.ts) and the draft-to-form function (applyVoiceDraft.ts) are built but no web voice panel is mounted (grep VoicePanel in web/src: none; T-3669..T-3671 queued). The server route 'voice/transcribe' is NOT built: only the matcher voice_match.ex merged (router.ex has only /voice/draft and /voice/draft-text). The home-screen voice entry is design T-3633, not built.
+Partial/planned: the web form shows only a hint with a link to the mobile app (#5303, DocumentForm.tsx); the web recorder (recorder.ts) and the draft-to-form function (applyVoiceDraft.ts) are built but no web voice panel is mounted (grep VoicePanel in web/src: none; T-3669..T-3671 queued). The server route 'voice/transcribe' is NOT built: only the matcher voice_match.ex merged (router.ex has only /voice/draft and /voice/draft-text). The home-screen voice entry is design T-3633, not built.
 
 **Actors and their permissions.**
 

@@ -21,12 +21,12 @@ by an accountable role, retired not deleted, and referenced by the transactions.
 Where the code follows it (read from code):
 
 - Unique business key, retire not delete: a live legal entity BIN is unique, `bin_taken`
-  (`org/masters.ex:515`); the BIN is exactly 12 ASCII digits (`org/masters.ex:497`); a retired entity is
+  (`lib/letflow/modules/org/masters.ex`); the BIN is exactly 12 ASCII digits (`lib/letflow/modules/org/masters.ex`); a retired entity is
   hidden, never deleted (BP-MASTER-01 steps 3 and 6).
-- Hierarchy by parent link only, no stored path or depth (`locations/locations.ex:8-12`); cycle refused
+- Hierarchy by parent link only, no stored path or depth (`lib/letflow/modules/locations/locations.ex`); cycle refused
   (BP-MASTER-19).
-- Identifiers as codes: kinds `barcode qr epc tid`, bulk receive of at most 1000 (`codes/writes.ex:43,45`);
-  labels are Code 128 or QR (`codes/labels.ex:94-112`, `codes/code128.ex`).
+- Identifiers as codes: kinds `barcode qr epc tid`, bulk receive of at most 1000 (`lib/letflow/modules/codes/writes.ex`);
+  labels are Code 128 or QR (`lib/letflow/modules/codes/labels.ex`, `codes/code128.ex`).
 - Lots: code, producer, mark, expiry date `YYYY-MM-DD`, quality status (`catalog_items/lots.ex`, `@create_keys` and
   `@update_keys`; after birth only `Lots.set_lot_quality/4` changes the status).
 - Stewardship: writes need a named permission (`OrgStructureWrite`, `CatalogLotsWrite`), see BP-MASTER-11.
@@ -43,12 +43,12 @@ options: (a) a customization point, (b) a module setting, (c) a core change; it 
 
 | Process | CORE (as in the books) | What a tenant may change today | What it cannot, and the options |
 |---|---|---|---|
-| BP-MASTER-01 legal entities, sites | unique key, retire not delete, 12-digit BIN | add or retire its own entities and sites (data); the module has no settings: `settings_schema: nil` (`org/org.ex:113`) | the BIN rule is a country rule (D-065, `org/masters.ex:17,497`): another country's tax id needs (a) a customization point on the id format, (b) a module setting naming the format, or (c) a core change. OWNER FLAG: undecided |
-| BP-MASTER-02/03 org units, positions, employees | tree of units, positions, employees, transfer | its own tree and posts (data) | no custom fields on these types found in the files read (UNVERIFIED beyond `org/people.ex:1-5`): options (a) or (c) |
-| BP-MASTER-04/05 locations and links | free level names, unbounded depth, optional address segment (`locations/locations.ex:8-12`) | level names (`node_kind` is free text), segment, tree shape | the scannable address composition is fixed at create; changing it afterwards: option (c) |
+| BP-MASTER-01 legal entities, sites | unique key, retire not delete, 12-digit BIN | add or retire its own entities and sites (data); the module has no settings: `settings_schema: nil` (`lib/letflow/modules/org/org.ex`) | the BIN rule is a country rule (D-065, `lib/letflow/modules/org/masters.ex`): another country's tax id needs (a) a customization point on the id format, (b) a module setting naming the format, or (c) a core change. OWNER FLAG: undecided |
+| BP-MASTER-02/03 org units, positions, employees | tree of units, positions, employees, transfer | its own tree and posts (data) | no custom fields on these types found in the files read (UNVERIFIED beyond `lib/letflow/modules/org/people.ex`): options (a) or (c) |
+| BP-MASTER-04/05 locations and links | free level names, unbounded depth, optional address segment (`lib/letflow/modules/locations/locations.ex`) | level names (`node_kind` is free text), segment, tree shape | the scannable address composition is fixed at create; changing it afterwards: option (c) |
 | BP-MASTER-06/07 file loads | generic import with dependency order | the file content | the loadable types are a closed list in the import (`catalog_items/import.ex`, `org/import.ex`, `locations/import.ex`, `codes/import.ex`): a new type is option (c) |
 | BP-MASTER-08 lots | code, producer, mark, expiry, quality status | values of its lots | the key lists are fixed (`@create_keys`, `@update_keys` in `catalog_items/lots.ex`): an extra lot attribute is option (a) or (c) |
-| BP-MASTER-09/10 codes and labels | kinds, assign, release, retire, Code 128 / QR labels | which codes it receives (up to 1000 per batch) | kinds list fixed (`codes/writes.ex:43`), label formats fixed (`codes/labels.ex:94`): a new kind or label layout is option (b) or (c) |
+| BP-MASTER-09/10 codes and labels | kinds, assign, release, retire, Code 128 / QR labels | which codes it receives (up to 1000 per batch) | kinds list fixed (`lib/letflow/modules/codes/writes.ex`), label formats fixed (`lib/letflow/modules/codes/labels.ex`): a new kind or label layout is option (b) or (c) |
 | BP-MASTER-11..19 security | role matrix, uniform 404, idempotency | roles granted to its users (tenant roles, never PLATFORM_ADMIN) | the permission atoms are core; a new permission is option (c) |
 
 Honest limit: whether each area type exposes tenant-defined fields through the entity-type definition

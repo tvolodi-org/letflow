@@ -1253,7 +1253,7 @@ Runs with conclusion failure (4 of 30; none ended with a timeout, exit 124):
   (These three are consecutive attempts of queue entry pr-4158; a content fault of that change, not a CI cost.)
 - 42763939165: Backend static checks + isolated tails step "Run static checks (mix letflow.check.static)"; shards 1/8,
   2/8, 4/8 step "Run test shard"; Backend gate. Log 129655990445 (shard 1/8) ends `Result: 717/718 passed` at
-  `test/mix/tasks/letflow_check_deferral_staleness_test.exs:1273`, exit code 1. Not 124. The log of the static-checks
+  `test/mix/tasks/letflow_check_deferral_staleness_test.exs`, exit code 1. Not 124. The log of the static-checks
   step (job 129655990356) was read: `mix letflow.check_requirements_registration` failed with `[R4] REQ-790 ...
   duplicate requirement id`, then `Process completed with exit code 1`. Not 124.
 
