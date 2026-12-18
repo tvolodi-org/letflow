@@ -1,0 +1,60 @@
+{
+  "id": "BP-HR-32",
+  "area": "hr",
+  "title": "Conclude a labour contract with probation",
+  "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; BUILT (T-4440, row B9): the contract form in the panel of the hiring (web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-32-contract-ui.json; the server writes the contract with the rules of B1 (lib/letflow/modules/hr/hiring.ex save_contract/4) through the completion route of the step, and the step is done with it. The approval with the number and the register posting are later build tasks (B2 onward) and stay design names. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "contract form (built: web/src/modules/hr/HrHiringPage.tsx, the panel of the hiring)"
+      ],
+      "functions": [
+        "contract number (sequence, period none)",
+        "validation rules of h3-hiring.md section 3",
+        "contract register posting at approval",
+        "print hr_contract"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/hirings/:id/steps/contract/complete"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/contract_rules.ex::Letflow.Modules.Hr.ContractRules.check",
+        "web/src/modules/hr/HrHiringPage.tsx",
+        "lib/letflow/modules/hr/hr.ex",
+        "priv/modules/hr/entity_definitions/hr_contract.json",
+        "priv/modules/hr/entity_definitions/hr_contract_register.json"
+      ],
+      "result": "built (B9): the contract of the card is written and the step of the hiring is done with it; planned: the contract number and the register row (the approval of the contract is a later build task)",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "contract fields",
+    "probation dates"
+  ],
+  "outputs": [
+    "contract register row",
+    "printed contract"
+  ],
+  "refusals": [
+    "fixed-term without an end date is refused",
+    "probation dates reversed are refused",
+    "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser scenario: test/uat/browser/BP-HR-32-contract-ui.json (written by the web task T-4440, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.",
+  "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+  "status": "partial"
+}
