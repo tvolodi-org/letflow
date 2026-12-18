@@ -4573,5 +4573,80 @@
   "scenario": "test/uat/processes/BP-STOCK-58-conclusion-warning.json",
   "status": "implemented",
   "requirement": "no REQ entry on main yet: the slices S1-S5 and S8-S10 of docs/bp/stock/conclusions.md are built (T-4599, T-4600, T-4601, T-4602, T-4605, T-4606 and T-4607); S6 and S7 withdrawn, D-285"
- }
+ },
+  {
+    "id": "BP-STOCK-59",
+    "area": "stock",
+    "title": "Keep the scan of the conclusion with the record",
+    "description": "NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF or a picture) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. The platform gap: the core attachment service takes pictures only (Letflow.Attachments.Image.check/2 accepts JPEG, PNG and WebP and refuses everything else), so slice P1 gives it a document kind (the first bytes %PDF-, its own size cap, the same scan, the same audit lines); the generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockRead, StockPost"
+      },
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "StockRead, StockPost"
+      }
+    ],
+    "preconditions": [
+      "module stock installed",
+      "the conclusion exists (a draft, a registered or a cancelled one)"
+    ],
+    "tasks": [
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "admin/stock/conclusions (the Documents tab of the conclusion panel)"
+        ],
+        "functions": [
+          "Letflow.Attachments.add",
+          "Letflow.Attachments.list_summaries",
+          "Letflow.Attachments.content",
+          "Letflow.Attachments.delete"
+        ],
+        "route": [],
+        "code_refs": [
+          "lib/letflow/attachments.ex",
+          "lib/letflow/attachments/image.ex",
+          "lib/letflow/attachments/owners.ex",
+          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/conclusions"
+        ],
+        "result": "NOT built: the files of a conclusion are added, listed, opened, replaced and deleted through the core attachment service; today that service refuses a PDF (photo_type_not_allowed)"
+      },
+      {
+        "actor": "STOREKEEPER",
+        "forms": [
+          "admin/stock/conclusions (the Documents tab of the conclusion panel)"
+        ],
+        "functions": [],
+        "route": [],
+        "code_refs": [
+          "web/src/modules/stock/conclusions/ConclusionPanel.tsx",
+          "web/src/modules/stock/conclusions/ConclusionsPage.tsx"
+        ],
+        "result": "NOT built: the tab does not exist; the panel shows the form, the items and the history"
+      }
+    ],
+    "inputs": [
+      "the file (a PDF or a picture)",
+      "the file name"
+    ],
+    "outputs": [
+      "the list of the files of the conclusion",
+      "the bytes of one file"
+    ],
+    "refusals": [
+      "a file that is not a PDF and not a picture: refused, the type is decided by the bytes",
+      "a file over the size limit: refused",
+      "a file with the virus signature: refused, nothing is written",
+      "replace or delete of a file of a registered conclusion: refused (409 conclusion_registered)",
+      "any write on a cancelled conclusion: refused (409 conclusion_cancelled)",
+      "a conclusion of another company: the same 404 as an unknown one",
+      "a role without StockRead: 403; a reader scoped to an org unit: not available to you"
+    ],
+    "scenario": null,
+    "status": "planned",
+    "requirement": "no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3)"
+  }
 ]
