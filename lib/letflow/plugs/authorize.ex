@@ -144,7 +144,12 @@ defmodule Letflow.Plugs.Authorize do
         overlay =
           Letflow.Api.TenantGrants.lazy_for(ctx.roles, schema, preloaded_settings(conn, schema))
 
-        ctx = %{ctx | role_overlay: overlay}
+        # T-4693: the permissions of the tenant-defined roles the user holds (names that are no
+        # built-in role), read with the plug's own prefix; `[]` (fail closed) on any doubt.
+        user_grants =
+          Letflow.Api.TenantCustomRoles.grants_for(conn.assigns.auth_context.roles, schema)
+
+        ctx = %{ctx | role_overlay: overlay, user_grants: user_grants}
 
         # No :policy_key private key present (a plain get/post/patch/delete)
         # -> :Unknown, which evaluate_access/2 denies for every role.
@@ -163,6 +168,7 @@ defmodule Letflow.Plugs.Authorize do
             conn
             |> assign(:scoped_opts, opts)
             |> assign(:role_overlay, overlay)
+            |> assign(:user_grants, user_grants)
             |> assign(:access_decision, decision)
             |> apply_scope_mode(ctx, policy_key)
         end
@@ -187,7 +193,8 @@ defmodule Letflow.Plugs.Authorize do
   @spec permits?(Plug.Conn.t(), atom()) :: boolean()
   def permits?(%Plug.Conn{} = conn, policy_key) when is_atom(policy_key) do
     overlay = Map.get(conn.assigns, :role_overlay, %{})
-    Authorization.evaluate_access(access_context(conn, overlay), policy_key).kind != :Deny403
+    ctx = %{access_context(conn, overlay) | user_grants: Map.get(conn.assigns, :user_grants, [])}
+    Authorization.evaluate_access(ctx, policy_key).kind != :Deny403
   end
 
   # The one construction of the caller's access context.
