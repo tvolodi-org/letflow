@@ -23,7 +23,7 @@
  */
 import { useMemo, useState, type ReactElement } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useIntl } from 'react-intl'
+import { useIntl, type IntlShape } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { Banner } from '@/components/ui/Banner'
@@ -59,10 +59,17 @@ interface Waiting {
   type?: string
 }
 
-/** The label of a kind in the UI language; a kind with one form per type names its type too. */
-function kindLabel(t: (id: string) => string, kind: string, type?: string): string {
-  const base = t(`hr.orders.kind.${kind}`)
-  return type ? `${base}: ${t(`hr.dismissal.type.${type}`)}` : base
+/** The label of a kind in the UI language. A kind with one form per type (the dismissal) has one
+ *  entry per type, and the catalogue holds the WHOLE text of that entry (`hr.orders.entry.<kind>.<type>`),
+ *  so the label the user reads is a string of the catalogue (the browser scenario names it). A kind
+ *  whose entry label is not in the catalogue yet shows the kind alone, never the raw key of a
+ *  message. */
+function kindLabel(intl: IntlShape, kind: string, type?: string): string {
+  const t = (id: string) => intl.formatMessage({ id })
+  if (type === undefined) return t(`hr.orders.kind.${kind}`)
+  const entry = `hr.orders.entry.${kind}.${type}`
+  if (!(entry in intl.messages)) return t(`hr.orders.kind.${kind}`)
+  return t(entry)
 }
 
 export function HrNewOrderMenu({ onDraft }: { onDraft: (kind: string) => void }): ReactElement | null {
@@ -144,7 +151,7 @@ export function HrNewOrderMenu({ onDraft }: { onDraft: (kind: string) => void })
 
   const items = entries.map(({ id, entry, type, disabled }) => ({
     id,
-    label: kindLabel(t, entry.kind, type),
+    label: kindLabel(intl, entry.kind, type),
     disabled,
     reason: disabled ? t('hr.orders.new.notAvailable') : undefined,
     onSelect: () => start(entry, type),
@@ -157,7 +164,7 @@ export function HrNewOrderMenu({ onDraft }: { onDraft: (kind: string) => void })
       </QueryStateBoundary>
       {waiting?.start === 'employee_tab' && (
         <HrEmployeeStartDialog
-          title={kindLabel(t, waiting.kind, waiting.type)}
+          title={kindLabel(intl, waiting.kind, waiting.type)}
           employee={employee}
           onEmployee={setEmployee}
           onCancel={() => setWaiting(null)}

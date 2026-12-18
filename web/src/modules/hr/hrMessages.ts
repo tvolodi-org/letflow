@@ -333,6 +333,10 @@ const en: Record<string, string> = {
   'hr.orders.new.noOrderText': 'No approved or printed order matches.',
   'hr.orders.new.open': 'Open',
   'hr.orders.new.hiringFailed': 'The hiring could not be started.',
+  // The label of a menu entry of a kind with one form per type (the dismissal): the whole text the
+  // user reads, so the catalogue holds it and the browser scenario can name it (T-4750).
+  'hr.orders.entry.dismissal.agreement': 'Dismissal: By agreement of the parties',
+  'hr.orders.entry.dismissal.probation_failed': 'Dismissal: Negative probation result',
   'hr.print.card': 'Print',
   'hr.print.empty': 'Print empty form',
   'hr.print.item.pdf.ru': 'PDF, in Russian',
@@ -1019,6 +1023,8 @@ const ru: Record<string, string> = {
   'hr.orders.new.noOrderText': 'Нет утверждённого или напечатанного приказа по запросу.',
   'hr.orders.new.open': 'Открыть',
   'hr.orders.new.hiringFailed': 'Не удалось начать приём на работу.',
+  'hr.orders.entry.dismissal.agreement': 'Увольнение: По соглашению сторон',
+  'hr.orders.entry.dismissal.probation_failed': 'Увольнение: Отрицательный результат испытательного срока',
   'hr.print.card': 'Печать',
   'hr.print.empty': 'Печать пустого бланка',
   'hr.print.item.pdf.ru': 'PDF на русском',
@@ -1701,6 +1707,8 @@ const kk: Record<string, string> = {
   'hr.orders.new.noOrderText': 'Сұралған бойынша расталған немесе басылған бұйрық жоқ.',
   'hr.orders.new.open': 'Ашу',
   'hr.orders.new.hiringFailed': 'Жұмысқа қабылдауды бастау мүмкін болмады.',
+  'hr.orders.entry.dismissal.agreement': 'Жұмыстан босату: Тараптардың келісімі бойынша',
+  'hr.orders.entry.dismissal.probation_failed': 'Жұмыстан босату: Сынақ мерзімінің теріс нәтижесі',
   'hr.print.card': 'Басып шығару',
   'hr.print.empty': 'Бос бланкіні басып шығару',
   'hr.print.item.pdf.ru': 'PDF орыс тілінде',
