@@ -1052,7 +1052,9 @@
           "POST /api/v1/modules/hr/orders"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/dismissal.ex"
+          "lib/letflow/modules/hr/dismissal.ex",
+          "lib/letflow/modules/hr/dismissal_effects.ex",
+          "lib/letflow/modules/hr/leave_movements.ex"
         ],
         "result": "a draft dismissal order; its approval dismisses the employee (H4-2) and its cancelling order restores them"
       }
