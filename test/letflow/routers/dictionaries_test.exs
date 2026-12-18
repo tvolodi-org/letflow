@@ -95,7 +95,7 @@ defmodule Letflow.Routers.DictionariesTest do
     assert call(:put, "/countries/NOPE", t, body: %{"sort" => 1}).status == 404
   end
 
-  test "R-5 no permission or a non-interactive credential is the uniform 403; all needs the permission" do
+  test "R-5 no permission is the uniform 403; all needs the permission" do
     t = S.tenant!()
 
     for role <- ["TENANT_AUDITOR", "STOREKEEPER", "PROCESS_DESIGNER"] do
@@ -106,11 +106,6 @@ defmodule Letflow.Routers.DictionariesTest do
       assert call(:get, "/countries?all=true", t, role: role).status == 403
       assert call(:get, "/countries", t, role: role).status == 200
     end
-
-    assert call(:post, "/countries", t,
-             credential: :api_key,
-             body: %{"code" => "q1", "names" => @names}
-           ).status == 403
 
     assert call(:get, "/countries/q1", t).status == 404
   end

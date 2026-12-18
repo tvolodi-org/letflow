@@ -13,7 +13,7 @@ defmodule Letflow.Routers.Dictionaries do
   Each item is exactly `dictionary`, `code`, `names` (`kk`, `ru`, `en`), `origin` (`system` | `tenant`),
   `active`, `sort`, `version` (the seed version of a system value, `null` for a tenant value). The tenant
   comes only from the DB-resolved `scoped_opts` (INV-1); no route takes a tenant identifier (INV-10).
-  Writers check an interactive credential and the permission tenant-wide first and answer one uniform
+  Writers check the permission tenant-wide first and answer one uniform
   403 (INV-5). The dictionary lists are reference data, not secrets; the submitted text is never echoed.
   """
 
@@ -82,11 +82,9 @@ defmodule Letflow.Routers.Dictionaries do
     do: Plug.Conn.fetch_query_params(conn).params["all"] in ["true", "1"]
 
   defp guarded(conn, fun) do
-    with true <- Map.get(conn.assigns.auth_context, :credential) == :oidc,
-         {:ok, conn} <- Scope.require_tenant_wide(conn, :TenantSettingsManage) do
-      fun.(conn)
-    else
-      _ -> Response.forbidden(conn, "insufficient permissions")
+    case Scope.require_tenant_wide(conn, :TenantSettingsManage) do
+      {:ok, conn} -> fun.(conn)
+      {:error, conn, _} -> Response.forbidden(conn, "insufficient permissions")
     end
   end
 
