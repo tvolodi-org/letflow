@@ -1,7 +1,7 @@
 defmodule Letflow.Routers.Dictionaries do
   @moduledoc """
   The reference dictionary routes, mounted at `/dictionaries` by `Letflow.Plugs.ApiPipeline`
-  (T-4745, slice 1 of 3; BP-PLATFORM-53).
+  (T-4745, slice 1 of 3; BP-PLATFORM-68).
 
   | Route | Policy key -> permission | Scope class | Answers |
   |---|---|---|---|
