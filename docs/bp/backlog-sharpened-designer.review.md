@@ -44,7 +44,7 @@ The rule used by the other pages: core = the behaviour of the books; tenant = da
 | `integration_mappings.ex` `@max_rules 100` | line 48 `@max_rules 100`, check at 106 | OK |
 | `docs/bp/designer.json` | these are the `scenario` lines of BP-07/08/09/10/11/15 | OK |
 | `docs/bp/designer.json/2131/2208` for BP-29/30/SEC-07 | the `scenario` lines are 2081, 2133, 2210; the entries begin at 2028 (BP-29) and 2086 (BP-30) | **off by 2**: write 2081, 2133, 2210 |
-| `docs/bp/designer.json` BP-32 `scenario: null`, planned | entry `BP-DESIGNER-32` at 2215; `scenario: null` at 2246; `security_status` "planned: a kill-switch step would stop other sessions' scripts…" | OK (range 2215-2250, not 2213) |
+| `docs/bp/designer.json` BP-32 `scenario: null`, planned | entry `BP-DESIGNER-32` and its `scenario: null` (their line numbers move with every edit of the file); `security_status` "planned: a kill-switch step would stop other sessions' scripts…" | OK (the entry range holds both facts) |
 | `scripts/uat/README.md` "multipart `upload` step kind exists" | line 222 is the `http_as: shared_access` paragraph; the `upload` kind is named at line 138 (list of step kinds) | **WRONG line**: use  |
 | `DefinitionEditorPage.tsx` 1322 lines | **1263** lines on origin/main | **WRONG**: 1263 |
 | "`export default function` from " |  | **MOVED** |

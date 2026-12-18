@@ -11,7 +11,7 @@ Source of timings: the vitest output of the web check inside the team's own `che
 | Item | Number | How |
 |---|---|---|
 | Web test files in git | 752 `*.test|spec.ts(x)` | `git ls-tree -r origin/main --name-only | grep -E '^web/.*\.(test|spec)\.(ts|tsx)$'` |
-| Files vitest runs in the check | 629..634 (e2e and guards excluded) | `Test Files` line of the logs; `web/package.json` excludes `tests/e2e/**`, `tests/guards/**` |
+| Files vitest runs in the check | 629..634 (e2e and guards excluded) | `Test Files` line of the logs; the web package file excludes `tests/e2e/**`, `tests/guards/**` |
 | Tests in them | 5 844 | sum of the `(N tests)` of file lines, median run |
 | Mobile (flutter) test files | 131 under `apps/mobile/test` | `git ls-tree`; 31 in `features/stock`, 15 `bootstrap`, 13 `auth`, 12 `guards`, 12 `support` (helpers) |
 | `// @vitest-environment jsdom` headers | 470 files (16 `node`) | `git grep -h "@vitest-environment" origin/main -- web/src` |
