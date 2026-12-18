@@ -45,6 +45,7 @@ import {
   type HrEmployeeDocument,
 } from './hrEmployees.api'
 import { HrDismissalTab } from './HrDismissal'
+import type { DismissalType } from './hrDismissal.api'
 import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
@@ -202,10 +203,14 @@ type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
+  initialDismissalType,
   onDirtyChange,
 }: {
   id: string
   initialTab?: HrCardTab
+  /** The type of the dismissal the tab opens with (T-4750: the "New order" menu of the register opens
+   *  the dismissal of a kind at its form). */
+  initialDismissalType?: DismissalType
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
@@ -625,7 +630,12 @@ function HrEmployeeCardInner({
 
             {dismissalSeen && current.status === 'working' && (
               <div hidden={tab !== 'dismissal'}>
-                <HrDismissalTab key={current.record_id} cardId={current.record_id} onDirtyChange={setDismissalDirty} />
+                <HrDismissalTab
+                  key={current.record_id}
+                  cardId={current.record_id}
+                  initialType={initialDismissalType}
+                  onDirtyChange={setDismissalDirty}
+                />
               </div>
             )}
 
@@ -800,15 +810,22 @@ function HrEmployeeCardInner({
 export default function HrEmployeeCardPage({
   id,
   initialTab,
+  initialDismissalType,
   onDirtyChange,
 }: {
   id: string
   initialTab?: HrCardTab
+  initialDismissalType?: DismissalType
   onDirtyChange?: (dirty: boolean) => void
 } = { id: '' }) {
   return (
     <HrIntlProvider>
-      <HrEmployeeCardInner id={id} initialTab={initialTab} onDirtyChange={onDirtyChange} />
+      <HrEmployeeCardInner
+        id={id}
+        initialTab={initialTab}
+        initialDismissalType={initialDismissalType}
+        onDirtyChange={onDirtyChange}
+      />
     </HrIntlProvider>
   )
 }

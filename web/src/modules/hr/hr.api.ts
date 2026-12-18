@@ -84,6 +84,31 @@ export interface HrOrderList {
   truncated: boolean
 }
 
+/** One kind of the register the caller may create (T-4750). The registry of the server owns the
+ *  kinds and the start of each one, so the "New order" menu of the register cannot drift from them.
+ *
+ *  `start` is how the web opens the order of that kind: `draft` (the draft form of the kind),
+ *  `hiring` (the hiring process), `employee_tab` (the officer chooses the employee, then that tab
+ *  of the card opens) or `cancel_order` (the officer chooses the order to cancel, then its
+ *  cancelling section opens). `available` is false for a kind with no start in the web yet: the menu
+ *  shows it disabled with its `reason`. `types` names the types of a kind with one form per type
+ *  (the dismissal): the menu offers one entry per type. `permission` is the atom that guards the
+ *  creation of the kind: an entry the caller does not hold is not shown. */
+export interface HrOrderKind {
+  kind: string
+  available: boolean
+  reason?: string
+  start?: 'draft' | 'hiring' | 'employee_tab' | 'cancel_order'
+  tab?: string
+  types?: string[]
+  permission?: string
+}
+
+/** The kinds the caller may create: the entries of the "New order" menu of the register. */
+export interface HrOrderKindList {
+  items: HrOrderKind[]
+}
+
 /** The filters of the register: the series, the state and the year of the order date. */
 export interface HrOrderFilters {
   series?: string
@@ -201,6 +226,9 @@ export const hrApi = {
       year: filters.year,
     }),
   order: (id: string) => client.get<HrOrder>(`${BASE}/orders/${id}`),
+  /** The kinds of the register the caller may create, with the start of each one (T-4750). The
+   *  "New order" menu of the register is built from this list. */
+  orderKinds: () => client.get<HrOrderKindList>(`${BASE}/order-kinds`),
   /** Creates a draft. The server takes the series and the state from the kind, never from the body. */
   createOrder: (attrs: Record<string, unknown>) => client.post<HrOrder>(`${BASE}/orders`, attrs),
   updateOrder: (id: string, attrs: Record<string, unknown>) =>

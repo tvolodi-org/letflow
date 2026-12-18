@@ -66,6 +66,58 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     refute OrderKinds.known?(nil)
   end
 
+  # T-4750: the start of every kind -- the "New order" menu of the register is built from the
+  # registry, so the kinds the module knows and the kinds the menu offers cannot drift apart.
+  describe "T-4750 the start of every kind" do
+    test "every registered kind has a start or a documented reason" do
+      assert OrderKinds.starts_cover_kinds?()
+    end
+
+    test "the start of every kind says where the web opens it" do
+      starts = OrderKinds.starts()
+
+      assert starts["bonus"].start == :draft
+      assert starts["weekend_work"].start == :draft
+      assert starts["overtime"].start == :draft
+      assert starts["business_trip"].start == :draft
+      assert starts["hiring"].start == :hiring
+      assert starts["leave"].start == :employee_tab
+      assert starts["leave"].tab == "leave"
+      assert starts["dismissal"].start == :employee_tab
+      assert starts["dismissal"].tab == "dismissal"
+      assert starts["cancellation"].start == :cancel_order
+    end
+
+    test "the kinds the caller may create carry the start, the permission and the types" do
+      items = OrderKinds.creatable_kinds(fn _permission -> true end)
+
+      assert length(items) == length(OrderKinds.kinds())
+
+      for item <- items do
+        assert item["available"] == true
+        assert item["permission"] == "HrAccess"
+        assert is_binary(item["start"])
+      end
+
+      bonus = Enum.find(items, &(&1["kind"] == "bonus"))
+      assert bonus["start"] == "draft"
+      assert bonus["types"] == []
+
+      dismissal = Enum.find(items, &(&1["kind"] == "dismissal"))
+      assert dismissal["start"] == "employee_tab"
+      assert dismissal["tab"] == "dismissal"
+      # the dismissal has one form per type: the menu offers one entry per type
+      assert dismissal["types"] == ["agreement", "probation_failed"]
+
+      leave = Enum.find(items, &(&1["kind"] == "leave"))
+      assert leave["tab"] == "leave"
+    end
+
+    test "a kind the caller may not create is not in the list" do
+      assert OrderKinds.creatable_kinds(fn _permission -> false end) == []
+    end
+  end
+
   test "K-2: bonus is numbered in series K and names 1 to 200 employees" do
     assert OrderKinds.series("bonus") == {:ok, "k"}
     assert {:ok, %{employees: {1, 200}}} = OrderKinds.fetch("bonus")

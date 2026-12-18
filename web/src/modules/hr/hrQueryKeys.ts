@@ -27,6 +27,9 @@ export const hrQueryKeys = {
   orders: (tenantId: string, filters?: Record<string, string>) =>
     [...hrQueryKeys.all(tenantId), 'orders', filters ?? {}] as const,
   order: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'orders', id] as const,
+  /** T-4750: the kinds of the register the caller may create, with the start of each one. The
+   *  "New order" menu of the register is built from this list (the registry of the server owns it). */
+  orderKinds: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'order-kinds'] as const,
   /** HR slice H6 (row H6-4): the month sheet and its history. */
   timesheet: (tenantId: string, year: number, month: number) =>
     [...hrQueryKeys.all(tenantId), 'timesheet', year, month] as const,
@@ -60,6 +63,7 @@ export function useHrQueryKeys() {
     signers: (legalEntityId: string) => hrQueryKeys.signers(tenantId, legalEntityId),
     orders: (filters?: Record<string, string>) => hrQueryKeys.orders(tenantId, filters),
     order: (id: string) => hrQueryKeys.order(tenantId, id),
+    orderKinds: () => hrQueryKeys.orderKinds(tenantId),
     timesheet: (year: number, month: number) => hrQueryKeys.timesheet(tenantId, year, month),
     timesheetHistory: (year: number, month: number) => hrQueryKeys.timesheetHistory(tenantId, year, month),
     hirings: () => hrQueryKeys.hirings(tenantId),

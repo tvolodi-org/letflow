@@ -232,6 +232,19 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="dismissal" />),
   },
   {
+    // T-4750: the dismissal tab opened at the form of its type (the "New order" menu of the register
+    // opens the dismissal of a kind at that form).
+    name: 'hr-dismissal-probation',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute],
+    render: () => (
+      page(
+        <HrEmployeesPage employeeId="card-1" initialTab="dismissal" initialDismissalType="probation_failed" />,
+      )
+    ),
+  },
+  {
     // A saved draft of the notice of a negative probation result: approve or delete.
     name: 'hr-dismissal-notice-draft',
     routes: [],

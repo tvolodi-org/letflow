@@ -66,6 +66,7 @@
     {"method": "POST", "path": "/dismissal-documents/:id/cancel", "permission": "HrAccess"},
     {"method": "POST", "path": "/leave-applications/:id/approve", "permission": "HrAccess"},
     {"method": "GET", "path": "/registers/contracts", "permission": "HrAccess"},
-    {"method": "GET", "path": "/registers/assignments", "permission": "HrAccess"}
+    {"method": "GET", "path": "/registers/assignments", "permission": "HrAccess"},
+    {"method": "GET", "path": "/order-kinds", "permission": "HrAccess"}
   ]
 }
