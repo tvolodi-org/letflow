@@ -491,7 +491,7 @@ finding, not a quiet edit").
   existing session, and the result phase is set at exactly two sites, both
   inside the live flow (`:226` anti-cheat forced submit, `:253`
   `handleSubmit`). `examApi.getSessionState` exists
-  (`exam.ts` (the former line 96)) but no component calls it.
+  (`web/src/api/exam.ts`, line 96 of that file, which the product no longer carries) but no component calls it.
   `web/src/router.tsx:82-83` serves only `exam` and `exam/:examId/session` —
   no result-by-id route, no results-list. Consequence: a seeded submitted
   session is unreachable from every rendered screen, so it can be asserted
@@ -735,7 +735,7 @@ attempted, not stubbed, not xfailed. This is not a partial implementation of
 that criterion; it is the criterion's complete absence, and FRONTEND-DEV's own
 PR body states so explicitly rather than claiming otherwise. The cause is
 real and code-verified: `Letflow.Exam.Session`'s private `session_view/1`
-(`session.ex, the former lines 1151-1160,`) maps only
+(`lib/letflow/exam/session.ex`, lines 1151-1160 of that file, which the product no longer carries) maps only
 `id/exam_id/candidate_id/status/seed/started_at/expires_at` out of the
 session record into `GET /exam-sessions/:id`'s response, never `score_pct` or
 `passed` — even though `submit_session`'s own `outcome_from_session/1`
@@ -857,7 +857,7 @@ than the moduledoc states in one place, laid out here:
   `:session_not_passed` is not a data-shape decision a definition could
   express even in principle — it is a decision about what message a
   candidate is honestly owed, reached by reasoning about a queue that does
-  not exist in this codebase (`scoring.ex, the former lines 255-257,`'s
+  not exist in this codebase (`lib/letflow/exam/scoring.ex`, lines 255-257 of that file, which the product no longer carries;
   forcing rule, `lib/letflow/routers/exam_sessions.ex`'s own scope fence).
   That is application logic, not record structure, by construction — no
   amount of expressive constraint syntax turns "which of two honest

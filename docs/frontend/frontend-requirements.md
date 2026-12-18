@@ -262,7 +262,7 @@ copy-pasting tokens. The developer token paste field is preserved unchanged.~~
 > The backend MUST expose a public endpoint `GET /api/tenant-config?host={hostname}` that returns `{ "oidc_authority": string, "client_id": string }` for the tenant whose registered hostname matches the `host` query parameter. The `oidc_authority` is derived from the tenant's Keycloak realm binding (per OIDC-12). If no tenant is bound to the given hostname, the endpoint MUST return the default tenant config (`bpm-default` realm). The endpoint requires no authentication and its response is cacheable (no sensitive data). This requires a `hostname` column or join table linking a tenant to its registered hostname(s).
 
 **Acceptance Criteria:**
-- `GET /api/tenant-config?host=acme1.localhost` returns `{ "oidc_authority": "http://localhost:KEYCLOAK_PORT/realms/bpm-acme1", "client_id": "letflow-web" }` when `acme1.localhost` is bound to the acme1 tenant (host port and client ID per OIDC-F-01's Letflow defaults).
+- `GET /api/tenant-config?host=acme1.localhost` returns `{ "oidc_authority": "http://localhost:8082/realms/bpm-acme1", "client_id": "letflow-web" }` when `acme1.localhost` is bound to the acme1 tenant (the default Keycloak port 8082 is the one of `lib/letflow/routers/tenant_config.ex`, `@default_idp_base_url`).
 - `GET /api/tenant-config?host=unknown.localhost` returns the default tenant config with HTTP 200 (not 404).
 - Endpoint requires no JWT or session cookie to respond.
 - Response body is valid JSON with both `oidc_authority` and `client_id` fields present.
@@ -276,7 +276,7 @@ copy-pasting tokens. The developer token paste field is preserved unchanged.~~
 > On app startup, before rendering `LoginPage`, the frontend MUST read `window.location.hostname`, call `GET /api/tenant-config?host={hostname}`, and use the returned `oidc_authority` and `client_id` to initialize `OidcManager` instead of the static `VITE_OIDC_AUTHORITY` / `VITE_OIDC_CLIENT_ID` env var values. The call MUST be made exactly once per session and the result MUST be cached (module-level singleton or Zustand store). `VITE_OIDC_AUTHORITY` and `VITE_OIDC_CLIENT_ID` remain as compile-time fallbacks used if the API call fails or returns no usable value. If the `/api/tenant-config` call fails (network error or non-200 response), the app MUST fall back to the env var values silently — login MUST still be possible. A loading spinner is acceptable while the config fetch is in flight; a blank screen is not.
 
 **Acceptance Criteria:**
-- When the app is accessed via `acme1.localhost`, clicking the SSO button initiates OIDC flow against `http://localhost:8081/realms/bpm-acme1`.
+- When the app is accessed via `acme1.localhost`, clicking the SSO button initiates OIDC flow against `http://localhost:8082/realms/bpm-acme1`.
 - When the app is accessed via `localhost`, the SSO button uses the default realm (`bpm-default`).
 - If `/api/tenant-config` returns HTTP 500, the app falls back to env var values and the login page renders normally without error.
 - The tenant-config fetch is not repeated on subsequent renders or route changes within the same session.
@@ -330,7 +330,7 @@ copy-pasting tokens. The developer token paste field is preserved unchanged.~~
 > After a successful OIDC login, the frontend SHOULD parse the `iss` claim of the access token to determine which Keycloak realm the session originated from. This realm maps to a specific tenant (per OIDC-12 and OIDC-F-05). The frontend SHOULD use this mapping to initialise the tenant context (populate the tenant `display_name` per TD-UI-02 and route to the correct tenant dashboard per TD-UI-01) without requiring the user to perform any additional selection step. If realm-to-tenant mapping cannot be resolved (e.g. unknown realm), the user SHOULD be shown an informative error message and redirected to the login screen — not left on a generic or broken page.
 
 **Acceptance Criteria:**
-- After OIDC login via `http://localhost:8081/realms/bpm-swiftroute`, a Playwright screenshot immediately after the callback shows the SwiftRoute tenant dashboard, with no "select tenant" or "choose organisation" prompt visible at any point.
+- After OIDC login via `http://localhost:8082/realms/bpm-swiftroute`, a Playwright screenshot immediately after the callback shows the SwiftRoute tenant dashboard, with no "select tenant" or "choose organisation" prompt visible at any point.
 - If the token `iss` claim refers to an unrecognised realm, the user is redirected to the login page with a clear error message (not a blank screen or unhandled exception).
 - A Playwright screenshot taken on the first authenticated route after OIDC callback completion shows the correct tenant display_name — no untitled or generic placeholder text is present.
 
