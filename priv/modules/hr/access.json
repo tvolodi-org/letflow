@@ -27,6 +27,7 @@
     {"method": "POST", "path": "/signers", "permission": "HrAccess"},
     {"method": "GET", "path": "/orders", "permission": "HrAccess"},
     {"method": "POST", "path": "/orders", "permission": "HrAccess"},
+    {"method": "GET", "path": "/series", "permission": "HrAccess"},
     {"method": "GET", "path": "/orders/print-empty", "permission": "HrAccess"},
     {"method": "GET", "path": "/orders/print-register", "permission": "HrAccess"},
     {"method": "GET", "path": "/orders/:id", "permission": "HrAccess"},
