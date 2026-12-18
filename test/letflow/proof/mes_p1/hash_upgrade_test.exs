@@ -50,12 +50,14 @@ defmodule Letflow.Proof.MesP1.HashUpgradeTest do
     end
 
     test "H3 the copy passes the ledger registration rules (rule 18: nested policy and guard)" do
-      manifest = StockCopy.manifest()
+      # the manifest lists `permissions: []`; they live in access.json (T-4685), so the check is
+      # given them the way `Catalog.validate/1` gives them (`Catalog.permissions_of/1`)
+      manifest = declared(StockCopy.manifest())
       result = LedgerRegistration.validate(manifest, [manifest], StockCopy)
       assert result == :ok
 
       # the real stock manifest under its own entry module still passes
-      real = Stock.manifest()
+      real = declared(Stock.manifest())
       assert LedgerRegistration.validate(real, [real], Stock) == :ok
     end
   end
@@ -231,4 +233,7 @@ defmodule Letflow.Proof.MesP1.HashUpgradeTest do
       assert audit_count(ctx.schema, "module.rollback") == 1
     end
   end
+
+  defp declared(manifest),
+    do: Map.put(manifest, :permissions, Catalog.permissions_of(manifest))
 end

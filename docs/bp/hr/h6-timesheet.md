@@ -32,9 +32,9 @@ the hirings screens) and re-read on 16 Dec 2026 at `origin/main` 23df6cfa1 (the 
 grants, T-4555): every pointer below was re-read in that revision and in the tree this branch ships, and holds
 there. Two modules compared for each problem that exists elsewhere.
 
-- Month grid: the calendar `web/src/components/ui/CalendarGrid.tsx:42`, used by the maintenance calendar (`web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85`). **Deviates because** its properties (`CalendarGrid.tsx:7`) take one month and `renderDay(iso)`, and it lays the days out in weeks (`monthCells`, `CalendarGrid.tsx:23`): it has no row dimension, so it cannot carry employees by days. **Reused:** the platform table `DataTable` (`web/src/components/ui/DataTable.tsx:127`), one row per employee, one column per day.
-- Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx:155`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx:417`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
-- Print: the print menus of stock (`web/src/modules/stock/forms/OfficialFormMenu.tsx:33`) and assets (`web/src/modules/assets/documents/AssetFormMenu.tsx:31`). **Reused:** their parts, `PortalMenu` (`web/src/components/ui/PortalMenu.tsx:20`) and `usePdfDownload` (`web/src/hooks/usePdfDownload.ts:12`), in the HR print menu `HrPrintMenu` (the HR module does not import another module). The routes and the template are row H6-5.
+- Month grid: the calendar `web/src/components/ui/CalendarGrid.tsx`, used by the maintenance calendar (`web/src/modules/maintenance/MaintenanceCalendarPage.tsx`). **Deviates because** its properties (`web/src/components/ui/CalendarGrid.tsx`) take one month and `renderDay(iso)`, and it lays the days out in weeks (`monthCells`, `web/src/components/ui/CalendarGrid.tsx`): it has no row dimension, so it cannot carry employees by days. **Reused:** the platform table `DataTable` (`web/src/components/ui/DataTable.tsx`), one row per employee, one column per day.
+- Document lists: the HR order register (`web/src/modules/hr/HrOrdersPage.tsx`) and the asset cards (`web/src/modules/assets/AssetCardsPage.tsx`) are a list with a record panel (`ListDetail`). **Deviates because** the sheet is one document per month, picked by year and month, not a list of records (screen design accepted by the operator, 15 Dec 2026).
+- Print: the print menus of stock (`web/src/modules/stock/forms/OfficialFormMenu.tsx`) and assets (`web/src/modules/assets/documents/AssetFormMenu.tsx`). **Reused:** their parts, `PortalMenu` (`web/src/components/ui/PortalMenu.tsx`) and `usePdfDownload` (`web/src/hooks/usePdfDownload.ts`), in the HR print menu `HrPrintMenu` (the HR module does not import another module). The routes and the template are row H6-5.
 - Access: **Reused:** the permission `HrAccess`; the screen checks the permission only, never a role name. No approval route and no process step (owner, 15 Dec 2026).
 - baseline: 1 (access by permission) followed by the screen; baseline: 3 (no sign screen) followed; baseline: 6 (history tab) followed; baseline: 7 (one way) followed; baseline: 9 and 10 (KZ words, three languages, 390 px, printable) followed.
 - baseline: 2 (list and panel) DEVIATES because a month sheet is one document, not a list of records (operator, 15 Dec 2026).
@@ -67,7 +67,7 @@ family of timesheet forms and of the sample.
 
 | Point | Where it lives | Default |
 |---|---|---|
-| The printed layout of the sheet | the tenant's copy of the default template `hr_timesheet` (official-form templates, `lib/letflow/documents/official_form_templates.ex:77` `copy_default`, `:209` `active_for_print`) | the sample's layout (section 5) |
+| The printed layout of the sheet | the tenant's copy of the default template `hr_timesheet` (official-form templates, `lib/letflow/documents/official_form_templates.ex` `copy_default` `active_for_print`) | the sample's layout (section 5) |
 | The code, legend and "counts as worked / in totals" flags of each kind | the codes table (slice 5, [codes-table.md](codes-table.md)) | the KZ defaults of that page |
 | Hours of a working day and the working week | HR module setting `timesheet.hours_per_day` (planned) | 8 (five-day week Mon to Fri, A-11) |
 | Rounding of hours (В7) | HR module setting `timesheet.hours_rounding` (planned): `0.01`, `0.25`, `0.5` or `1` | `0.01` (two decimals, as the overtime example writes hours) |
@@ -76,7 +76,7 @@ family of timesheet forms and of the sample.
 The module settings live in the HR module's tenant row (`tenant_modules.settings`), as the HR role grants live there now
 (T-4555, owner D-276 point 1: the key `role_grants` of that row holds `role => [permission]`; h1-module-shell.md section 3.2
 keeps the design record of the officers list this replaced). The allowed tenant setting keys
-(`lib/letflow/identity/tenant_settings.ex:40`) are NOT extended: they are platform settings, these are HR settings.
+(`lib/letflow/identity/tenant_settings.ex`) are NOT extended: they are platform settings, these are HR settings.
 
 NOT changeable by a tenant: the list of kinds (system-fixed, D-268), the rule that a closed month refuses changes, the reason
 required for a correction and for a reopening. A tenant that wants another rule there asks for a core change (none is asked).
@@ -100,7 +100,7 @@ required for a correction and for a reopening. A tenant that wants another rule 
 | `hr_timesheet_month` | one month of the tenant | year, month, state (`open`, `closed`), closed by, closed at, the frozen sheet (the computed cells, the norm and the totals at close), the codes snapshot (`Letflow.TimeCodes.snapshot/1`, codes-table.md section 5), the history (close and reopen events, each with actor, time and, for a reopen, the reason) | the first read of a month creates it as `open`; close and reopen change it |
 
 The calendar days are NOT stored as rows: they are computed at read time from the working calendar
-(`lib/letflow/country_pack/working_calendar.ex:85` `working_day?`, `:107` `working_days_in_month`, the day kinds at `:68`).
+(`lib/letflow/country_pack/working_calendar.ex` `working_day?` `working_days_in_month`, the day kinds at ).
 So a calendar correction of an open month shows at once; a closed month keeps its frozen sheet.
 
 ### 3.2 How a cell is computed (decision D2, the BA's, from processes.md 2.2 and A-10)
@@ -138,12 +138,12 @@ last day, not dismissed before the first day). Rows are ordered by full name (de
 
 | Step | Actor (permission) | Screen | Route | Function | Result |
 |---|---|---|---|---|---|
-| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex:163`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Modules.Hr.Timesheets.sheet/4` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
+| open a month | Chief HR Officer (`HrAccess`, `lib/letflow/api/authorization.ex`) | `hr/timesheets` (month and year picker, the grid) | `GET /api/v1/modules/hr/timesheets/:year/:month` | `Letflow.Modules.Hr.Timesheets.sheet/4` (derive 3.2, totals 3.3, warnings) | the grid with codes through `Letflow.TimeCodes.code_for/2`, the norm, the totals, the warnings (open orders, conflicts, kinds with no code) |
 | correct a cell | same | cell dialog: kind (a list of kinds shown by their names), hours, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/corrections` | `Timesheets.correct/5` | an `hr_time_record` row with source `correction`; the change-log line |
 | remove a correction | same | cell dialog, "Back to computed" | `DELETE /api/v1/modules/hr/timesheets/:year/:month/corrections/:id` | `Timesheets.uncorrect/5` | the cell is computed again; the change-log line |
 | close the month | same | "Close month" button, a confirmation that lists the warnings | `POST /api/v1/modules/hr/timesheets/:year/:month/close` | `Timesheets.close/4` (checks, freeze, `TimeCodes.snapshot/1`) | state `closed`; the frozen sheet; a history line |
 | reopen the month | same | "Reopen" button, reason (required) | `POST /api/v1/modules/hr/timesheets/:year/:month/reopen` | `Timesheets.reopen/5` | state `open`; a history line with the reason |
-| print | same | "Print" button (filled), "Print empty" (A-4) | `GET /api/v1/modules/hr/timesheets/:year/:month/print` (planned, H6-5: not served yet) | `OfficialFormTemplates.active_for_print/3` (`official_form_templates.ex:209`) with the sheet (frozen if closed) | the sheet for the paper signatures |
+| print | same | "Print" button (filled), "Print empty" (A-4) | `GET /api/v1/modules/hr/timesheets/:year/:month/print` (planned, H6-5: not served yet) | `OfficialFormTemplates.active_for_print/3` (`lib/letflow/documents/official_form_templates.ex`) with the sheet (frozen if closed) | the sheet for the paper signatures |
 | see the history | same | tab "History" of the month | `GET /api/v1/modules/hr/timesheets/:year/:month/history` | `Timesheets.history/3` | close and reopen events with actor, time, reason; corrections with old and new value |
 
 The functions of the table are the built ones (H6-1 and H6-2, T-4412 and T-4413, on the trunk of 15 Dec 2026): the module is
@@ -160,7 +160,7 @@ Refusals (each names its field; planned reasons):
 | close while a cell is in conflict | `timesheet_conflict` (names the employee row and the day) |
 | close while a kind used in the month has no code in the codes table (`TimeCodes.missing/2`) | `time_code_missing` (names the kinds) |
 | close while an order with a day of the month is not approved and the setting is `refuse` (with `warn` the confirmation lists it and the close goes on) | `order_open_in_month` |
-| close of a month whose working calendar is missing (`covers?`, `working_calendar.ex:81`) | `calendar_missing` |
+| close of a month whose working calendar is missing (`covers?`, `lib/letflow/country_pack/working_calendar.ex`) | `calendar_missing` |
 | close of a month that has not ended yet (UAT assumption, to be confirmed by the process owner: a month is closed on or after its last day) | `month_not_ended` |
 | reopen without a reason | `reason_required` |
 | a caller without `HrAccess` (the tenant administrator holds no HR grant until he grants the atom to a role) | the platform's forbidden answer on the month routes; a correction id of another tenant or unknown is the same not-found (INV-5); nothing changes |
@@ -195,10 +195,10 @@ full name, position, days 1 to 28..31 with the weekday under each day, the total
 "in totals"; weekends and holidays shaded; the legend of the codes USED in the month (`TimeCodes.legend_for/2`, frozen with the
 snapshot for a closed month); the two signature lines "prepared by" and "head" (the head = the Company signer valid on the last
 day of the month, H1 section 4.4). The tenant copies the default (`copy_default`) and edits its copy on the existing admin screen
-`admin/official-forms` (`web/src/router.tsx:178`); the data of the sheet cannot be changed by the template.
+`admin/official-forms` (`web/src/router.tsx::admin/official-forms -> OfficialFormTemplatesPage`); the data of the sheet cannot be changed by the template.
 
 **Check for the build (UNVERIFIED here):** whether the template mechanism can render a table with a variable number of day
-columns and per-row totals (`lib/letflow/documents/form_template/fields.ex:19` `catalog` lists the fields a form reaches; a
+columns and per-row totals (`lib/letflow/documents/form_template/fields.ex` `catalog` lists the fields a form reaches; a
 repeating row block with 31 columns was not found in this read). If it cannot, the build task H6-5 adds a "timesheet grid" block
 to the template renderer as a CORE change of the print module, and says so (D-252 item 2: a missing extension point, the option
 named, not done silently). The empty print (A-4) is the same template with the cells empty and the employees listed.

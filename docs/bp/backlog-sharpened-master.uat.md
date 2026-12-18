@@ -47,7 +47,7 @@ Dry run: not run; D-194 expressly forbids QA execution in this task, including p
 
 Actors and preparation: bind admin to `qoimeks-qa2-admin` (TENANT_ADMIN)
 and storekeeper to `qoimeks-qa2-storekeeper` (STOREKEEPER), from
-`test/fixtures/uat/actors.yaml:149` and `:161`. A valid control sign-in
+`test/fixtures/uat/actors.yaml`. A valid control sign-in
 uses those accounts through the credential source, never a committed password.
 Invalid-bearer steps use locally generated test values and never sign in as
 either actor. Anonymous means no account and no Authorization header.
@@ -70,12 +70,12 @@ Technical operation bindings stay outside those words.
 | After refusals | End the walk without any accepted write. | No run-owned created identifiers or pending cleanup; offline spies establish that refused calls never turn into accepted retries. Data non-mutation through the real application still needs the scoped readback described below. | These attempts leave no master data to clean up. |
 
 For invalid-bearer detail use the product's `invalid or expired bearer token`,
-not a guessed JSON `invalid_token` field: `lib/letflow/plugs/auth_pipeline.ex:262`
-and `test/letflow/plugs/auth_outage_test.exs:187` show the mapping and assertion.
+not a guessed JSON `invalid_token` field: `lib/letflow/plugs/auth_pipeline.ex`
+and `test/letflow/plugs/auth_outage_test.exs` show the mapping and assertion.
 Compare equivalent refusal answers after excluding `trace_id`; do not compare
 an absent credential's detail to an invalid credential's detail.
 The import authority control is grounded in
-`lib/letflow/routers/entities/record_import.ex:81` (write check) and `:102`
+`lib/letflow/routers/entities/record_import.ex` (write check)
 (wide import scope), with the existing BP-MASTER-15 s1 as scenario precedent.
 
 Four-eyes: not applicable to this READY item. No approval, document, payment
@@ -94,11 +94,11 @@ limits need a sourced specification before a separate boundary walk is added.
 
 | Input criterion | Required evidence, without QA | Current limitation / disposition |
 |---|---|---|
-| (a) All bearer kinds replace actor login | Fake transport captures each generated bearer in memory; credential helper is never called for the step. | `scripts/uat/runner.py:1260` chooses saved sessions or actor tokens; add the planned option in T-3792. Do not invent its JSON key here. |
-| (b) 401 and secret handling | Fake 401 is judged as refused; generated token belongs to the secret set before dispatch; inspect run records, context and summary to prove the full token is absent. | Existing secret mechanism at `scripts/uat/runner.py:1958` handles environment bearers; generated invalid values need equivalent registration. A real application's 401 remains a later walk. |
+| (a) All bearer kinds replace actor login | Fake transport captures each generated bearer in memory; credential helper is never called for the step. | `scripts/uat/runner.py` chooses saved sessions or actor tokens; add the planned option in T-3792. Do not invent its JSON key here. |
+| (b) 401 and secret handling | Fake 401 is judged as refused; generated token belongs to the secret set before dispatch; inspect run records, context and summary to prove the full token is absent. | Existing secret mechanism at `scripts/uat/runner.py` handles environment bearers; generated invalid values need equivalent registration. A real application's 401 remains a later walk. |
 | (c) Unknown host | A fake response proves the exact supplied test host reached transport without preflight substitution and the refusal is checked. | Host override contract is not yet specified. Its later real destination needs controlled routing to the application, not an arbitrary external server. Exact HTTP status/body remains UNVERIFIED, not inferred from an unknown realm. |
-| (d) Retry disabled | Fake transport returns 401, then would return success; assert exactly one call and zero refresh/login calls. Also retain ordinary-session refresh regression coverage. | Saved-session refresh at `scripts/uat/runner.py:1275` and actor retry at `:1298` must be bypassed by the planned option. Response assertions alone cannot observe this. |
-| (e) Validator and tests | Offline tests cover each bearer kind and the host option; accept a correctly refused tenant-route step; reject forged option without `expect_refused`, and reject its use on an admin route before transport. | Extend `scripts/uat/check_processes.py:480` step validation and document syntax; test accepted and rejected shapes without model or network. |
+| (d) Retry disabled | Fake transport returns 401, then would return success; assert exactly one call and zero refresh/login calls. Also retain ordinary-session refresh regression coverage. | Saved-session refresh at `scripts/uat/runner.py` and actor retry at  must be bypassed by the planned option. Response assertions alone cannot observe this. |
+| (e) Validator and tests | Offline tests cover each bearer kind and the host option; accept a correctly refused tenant-route step; reject forged option without `expect_refused`, and reject its use on an admin route before transport. | Extend `scripts/uat/check_processes.py` step validation and document syntax; test accepted and rejected shapes without model or network. |
 
 Additional gaps retained, not silently passed:
 
@@ -119,7 +119,7 @@ Additional gaps retained, not silently passed:
   expired user token merely to satisfy this outline.
 - `present` is not used as a substitute for any value assertion here. If a
   later step uses it, include `says` explaining why null/empty is acceptable,
-  per `scripts/uat/README.md:110`; refusals require an exact status.
+  per `scripts/uat/README.md`; refusals require an exact status.
 
 Keep unsupported steps planned until T-3792 merges. This document neither
 lifts blockers nor certifies live logins, deployment settings or QA acceptance.

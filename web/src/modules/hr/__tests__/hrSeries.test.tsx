@@ -92,6 +92,18 @@ describe('W2 the order numbering', () => {
     expect(screen.getByText('Stays used (a gap)')).toBeInTheDocument()
   })
 
+  it('says that the gap log is cut at the cap of the server, and only then', async () => {
+    const gap = (n: number) => ({ number: n, formatted: `HR-${n}-К`, series: 'k', outcome: 'gap', inserted_at: '2026-12-01T10:00:00Z' })
+    fakeServer({ ...NUMBERING, gap_log: Array.from({ length: 50 }, (_, i) => gap(100 - i)) })
+    renderPage()
+    expect(await screen.findByTestId('list-truncated')).toHaveTextContent('Only the newest 50 lines of the gap log are shown.')
+    cleanup()
+    fakeServer({ ...NUMBERING, gap_log: Array.from({ length: 49 }, (_, i) => gap(100 - i)) })
+    renderPage()
+    await screen.findByText('HR-100-К')
+    expect(screen.queryByTestId('list-truncated')).toBeNull()
+  })
+
   it('sets the last used number of a series with a reason', async () => {
     fakeServer()
     renderPage()

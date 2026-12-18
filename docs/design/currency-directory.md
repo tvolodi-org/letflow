@@ -139,23 +139,23 @@ recurrence hits removed) and `grep -rnE 'KZT|тенге|теңге|₸' lib priv
 
 | # | Where | What it is | Decision |
 |---|---|---|---|
-| 1 | `priv/modules/assets/entity_definitions/assets_card.json:11`, `priv/modules/assets/pack.json:460` | card field `currency`, string, optional | keeps type string (no definition change, so no class B upgrade); values become ISO codes (slice C3) and writes refuse an unknown code (C4) |
-| 2 | `lib/letflow/modules/assets/assets.ex:195` | assets setting `currency` (3 characters) | kept in the schema as a legacy key, read only as a fallback and by the migration (C3, C4); removing it would refuse a settings PUT that sends it back |
-| 3 | `lib/letflow/modules/assets/settings.ex:13-21` | `currency/1`, default `KZT` | reads the core tenant currency, legacy fallback (C4) |
-| 4 | `lib/letflow/modules/assets/cards.ex:62`, `:272` | `@allowed` key, `currency_mismatch` check on the merged document | check moves to the value sent in the body, adds `currency_unknown` (C4) |
-| 5 | `lib/letflow/modules/assets/import.ex:38`, `:148` | xlsx column `currency`, refusal `asset_currency_mismatch` | adds `asset_currency_unknown` (C4) |
-| 6 | `lib/letflow/routers/entities/record_import.ex:823`, `:969` | refusal-to-field map of the import | gains `asset_currency_unknown: "currency"` (C4) |
-| 7 | `web/src/modules/assets/AssetCardForm.tsx:156-157` | free text input, `maxLength 3`, upper-cased | becomes a dropdown (C6) |
-| 8 | `web/src/modules/assets/AssetCardFacts.tsx:21` | shows the stored text | shows code and name in the UI language (C6) |
-| 9 | `web/src/modules/assets/assetsModel.ts:43,58,71,177`; `assetsMessages.ts:74,75,106,172,270`; `web/src/i18n/importMessages.ts:233` | form model, labels, error texts | C6 adds the texts of the new reasons |
-| 10 | `priv/modules/stock/entity_definitions/stock_receipt_line.json:13-14`, `stock_opening_line.json:16-17` | `unit_price`, `line_value` decimals, **no currency field** | no field is added (stock-workflow-documents.md section 4 default "one tenant currency, shown by the screen, not stored on the line" **[V]**); the screen shows the tenant currency code from the directory (C6) |
-| 11 | `web/src/modules/stock/documents/lineColumns.ts:30-31` (labels `stock.doc.field.unitPrice`, `lineValue`) | price and value column headers without a currency | the header carries the tenant currency code (C6) |
-| 12 | `web/src/components/ui/lines/linesMessages.ts:28,29,74,75,114,115,160,161,200,201,246,247` | ids `c.price`, `c.value`, `f.price`, `f.value` with a hard-coded `₸` | the `₸` is replaced by a `{cur}` placeholder (C6); `grep -rn "c\.price" web/src` finds no screen that renders these ids today, only the catalog file **[V]** |
-| 13 | `priv/print_forms/messages.json:26,27,28,32,50,64,91,102,140,145` | "в теңге" / "теңгемен" in the official form headers (Z-2, Z-3, Z-5, Inv-10, Inv-18) | **unchanged**: it is the official wording of the government form (kz-forms-mapping.md row D3 **[V]**), not a currency field |
-| 14 | `lib/letflow/modules/assets/reports.ex:42` (report "asset list") | money columns, no currency column | unchanged (one tenant currency) |
+| 1 | `priv/modules/assets/entity_definitions/assets_card.json`, `priv/modules/assets/pack.json::assets_opening/submit` | card field `currency`, string, optional | keeps type string (no definition change, so no class B upgrade); values become ISO codes (slice C3) and writes refuse an unknown code (C4) |
+| 2 | `lib/letflow/modules/assets/assets.ex` | assets setting `currency` (3 characters) | kept in the schema as a legacy key, read only as a fallback and by the migration (C3, C4); removing it would refuse a settings PUT that sends it back |
+| 3 | `lib/letflow/modules/assets/settings.ex` | `currency/1`, default `KZT` | reads the core tenant currency, legacy fallback (C4) |
+| 4 | `lib/letflow/modules/assets/cards.ex` | `@allowed` key, `currency_mismatch` check on the merged document | check moves to the value sent in the body, adds `currency_unknown` (C4) |
+| 5 | `lib/letflow/modules/assets/import.ex` | xlsx column `currency`, refusal `asset_currency_mismatch` | adds `asset_currency_unknown` (C4) |
+| 6 | `lib/letflow/routers/entities/record_import.ex` | refusal-to-field map of the import | gains `asset_currency_unknown: "currency"` (C4) |
+| 7 | `web/src/modules/assets/AssetCardForm.tsx` | free text input, `maxLength 3`, upper-cased | becomes a dropdown (C6) |
+| 8 | `web/src/modules/assets/AssetCardFacts.tsx` | shows the stored text | shows code and name in the UI language (C6) |
+| 9 | `web/src/modules/assets/assetsModel.ts`; `web/src/modules/assets/assetsMessages.ts`; `web/src/i18n/importMessages.ts` | form model, labels, error texts | C6 adds the texts of the new reasons |
+| 10 | `priv/modules/stock/entity_definitions/stock_receipt_line.json`, `priv/modules/stock/entity_definitions/stock_opening_line.json` | `unit_price`, `line_value` decimals, **no currency field** | no field is added (stock-workflow-documents.md section 4 default "one tenant currency, shown by the screen, not stored on the line" **[V]**); the screen shows the tenant currency code from the directory (C6) |
+| 11 | `web/src/modules/stock/documents/lineColumns.ts` (labels `stock.doc.field.unitPrice`, `lineValue`) | price and value column headers without a currency | the header carries the tenant currency code (C6) |
+| 12 | `web/src/components/ui/lines/linesMessages.ts` | ids `c.price`, `c.value`, `f.price`, `f.value` with a hard-coded `₸` | the `₸` is replaced by a `{cur}` placeholder (C6); `grep -rn "c\.price" web/src` finds no screen that renders these ids today, only the catalog file **[V]** |
+| 13 | `priv/print_forms/messages.json` | "в теңге" / "теңгемен" in the official form headers (Z-2, Z-3, Z-5, Inv-10, Inv-18) | **unchanged**: it is the official wording of the government form (kz-forms-mapping.md row D3 **[V]**), not a currency field |
+| 14 | `lib/letflow/modules/assets/reports.ex` (report "asset list") | money columns, no currency column | unchanged (one tenant currency) |
 | 15 | catalog items, counterparties, lots; stock issue, transfer, hand over, return, write off; asset documents | no money or currency field **[V]** (field scan of every `priv/modules/*/entity_definitions/*.json`) | nothing to change |
-| 16 | `web/src/components/forms/widgets/maskedInput.tsx:17` (`currency-usd` mask) | an input mask of the generic forms, not a currency field | out of scope |
-| 17 | `apps/mobile/lib/i18n/catalogue.dart:110` (`localizedCurrencyFormat`) | a formatter helper, no caller found | out of scope |
+| 16 | `web/src/components/forms/widgets/maskedInput.tsx` (`currency-usd` mask) | an input mask of the generic forms, not a currency field | out of scope |
+| 17 | `apps/mobile/lib/i18n/catalogue.dart` (`localizedCurrencyFormat`) | a formatter helper, no caller found | out of scope |
 | 18 | procurement `estimated_cost_eur` (REQ text line 37978) | **not found** in `lib/` or `priv/` (`grep -rnE 'estimated_cost' lib priv web/src` prints nothing) | nothing to change |
 
 ## 6. Migration of existing values (slice C3)

@@ -17,7 +17,12 @@ defmodule Letflow.Documents.FormPrint do
 
   Rules, both formats:
 
-    * Languages are `ru` and `kk` only (`{:error, :lang_not_supported}` otherwise).
+    * A form prints in the languages its OWN catalog texts exist in (`languages/3`): the state
+      forms (З-1..З-7, Инв-8/10/18, ДА-1..4) carry the legal wording, which exists in `ru`
+      and `kk` only, and keep exactly that; a working form carries the application's own
+      neutral labels and may carry `en` as well. A language the form has no text for is
+      refused (`{:error, :lang_not_supported}`), never printed half. A text the catalog
+      holds in no language prints blank; the lookup never raises.
     * A label comes from the catalog only, never from data; data never reaches a label.
     * An empty or missing field value prints as a blank line for the signer; signature parts and
       table cells that Letflow does not hold stay blank. Nothing is invented. The only computed
@@ -67,7 +72,9 @@ defmodule Letflow.Documents.FormPrint do
   alias Letflow.Documents.OfficialFormTemplates
 
   @max_text 500
-  @langs ["ru", "kk"]
+  # The product's three languages. A FORM supports the ones its own catalog texts exist in
+  # (`languages/3`); this list is the universe the engine knows, not the answer for a form.
+  @langs ["ru", "kk", "en"]
   @block_keys %{
     "text" => ["type", "label"],
     "title" => ["type", "label"],
@@ -106,10 +113,10 @@ defmodule Letflow.Documents.FormPrint do
            {Path.basename(f, ".json"), f |> File.read!() |> Jason.decode!()}
          end)
 
-  @type lang :: :ru | :kk
+  @type lang :: :ru | :kk | :en
   @type format :: :pdf | :docx
 
-  @doc "The message catalog: `key => %{\"ru\", \"kk\", \"kk_status\"}`."
+  @doc "The message catalog: `key => %{\"ru\", \"kk\", \"kk_status\"}` (an `en` text is optional)."
   @spec catalog() :: map()
   def catalog, do: @catalog
 
@@ -121,6 +128,45 @@ defmodule Letflow.Documents.FormPrint do
   @spec layout(String.t()) :: {:ok, map()} | :error
   def layout(form) when is_binary(form), do: Map.fetch(@forms, form)
   def layout(_), do: :error
+
+  @doc """
+  The languages a form can be printed in: the languages its own catalog texts exist in.
+
+  A form's texts are the labels its layout prints (the blocks, the columns, the groups, the
+  totals, the signature captions and stamps) and the footer words of the platform. A language
+  is in the set when EVERY one of those texts has a non-empty text in it, so the state forms
+  (their legal wording exists in Russian and Kazakh only) answer `["ru", "kk"]`, and a working
+  form whose catalog carries `en` texts answers `["ru", "kk", "en"]`.
+
+  The GRID block names its columns in the data, so its captions are read per print; they are the
+  module's own labels and belong to the set of the form too. A caption the catalog holds in no
+  language prints blank, as it always did.
+  """
+  @spec languages(map(), map(), map()) :: [String.t()]
+  def languages(layout, catalog, data) do
+    keys = catalog_keys(layout, catalog, data)
+
+    Enum.filter(@langs, fn lang ->
+      Enum.all?(keys, &(catalog_text(catalog, &1, lang) != "")) and
+        (not draft?(layout, catalog, lang) or catalog_text(catalog, "draft_notice", lang) != "")
+    end)
+  end
+
+  @doc """
+  The text of a catalog key in one language; an empty text when the catalog holds none for it
+  (never a raise: a form is printed by data a tenant controls, and a missing translation must
+  not crash the print).
+  """
+  @spec catalog_text(map(), String.t(), String.t()) :: String.t()
+  def catalog_text(catalog, key, lang)
+      when is_map(catalog) and is_binary(key) and is_binary(lang) do
+    case Map.get(catalog, key) do
+      %{^lang => text} when is_binary(text) -> text
+      _ -> ""
+    end
+  end
+
+  def catalog_text(_catalog, _key, _lang), do: ""
 
   @doc """
   Validates a decoded layout against the closed schema and a catalog: version, known block types,
@@ -361,6 +407,60 @@ defmodule Letflow.Documents.FormPrint do
   defp check(true, _reason, _path), do: :ok
   defp check(_, reason, path), do: {:error, {reason, path}}
 
+  # -- the language set of a form ---------------------------------------------------------------
+
+  # The catalog texts a print of this layout reads. A key the catalog holds in no language at all
+  # is not a translation of anything and stays out of the set (it printed blank before and does
+  # so now); a key the catalog DOES hold must have a text in every language the form supports,
+  # or the form does not support that language.
+  defp catalog_keys(layout, catalog, data) do
+    keys = Enum.flat_map(layout["blocks"] || [], &block_keys(&1, data))
+
+    (keys ++ ["page.word", "page.of"])
+    |> Enum.filter(&is_binary/1)
+    |> Enum.uniq()
+    |> Enum.filter(&catalog_holds?(catalog, &1))
+  end
+
+  defp catalog_holds?(catalog, key) do
+    case Map.get(catalog, key) do
+      entry when is_map(entry) -> true
+      _ -> false
+    end
+  end
+
+  defp block_keys(%{"type" => "table"} = b, _data) do
+    Enum.flat_map(b["columns"] || [], fn col ->
+      [col["label"], col["group"]] ++ (col["groups"] || [])
+    end) ++ [get_in(b, ["totals", "label"])]
+  end
+
+  defp block_keys(%{"type" => "boxed_pairs", "cells" => cells}, _data),
+    do: Enum.map(cells || [], & &1["label"])
+
+  defp block_keys(%{"type" => type} = b, _data) when type in ["signature", "signature_table"] do
+    [b["label"], b["stamp"]] ++ Enum.map(b["parts"] || [], &("cap." <> &1))
+  end
+
+  defp block_keys(%{"type" => type} = b, _data)
+       when type in ["text", "title", "field", "proxy", "annex_line"],
+       do: [b["label"]]
+
+  # The GRID block names its columns in the DATA: the captions are the module's own labels, so
+  # they are read per print and they belong to the set of the form too.
+  defp block_keys(%{"type" => "grid"} = b, data) do
+    [b["grid_columns"], b["grid_days"], b["grid_totals"]]
+    |> Enum.flat_map(fn key ->
+      data
+      |> Map.get(key)
+      |> List.wrap()
+      |> Enum.filter(&is_map/1)
+      |> Enum.flat_map(&[&1["label"], &1["weekday"]])
+    end)
+  end
+
+  defp block_keys(_b, _data), do: []
+
   # -- resolve ----------------------------------------------------------------------------------
 
   @doc """
@@ -375,9 +475,16 @@ defmodule Letflow.Documents.FormPrint do
   def resolve(layout, data, lang, catalog) when lang in @langs do
     items = Enum.map(visible(layout, data), &item(&1, data, lang, catalog))
 
-    if lang == "kk" and Enum.any?(layout["blocks"], &draft?(&1, catalog)),
-      do: items ++ [{:notice, text(catalog, "draft_notice", lang)}],
-      else: items
+    # The machine-draft notice follows the STATUS of the texts of the print language: the
+    # catalog carries `kk_status` for the Kazakh wording, so a kk print of a draft label ends
+    # with the notice and a ru print never did. A language whose texts carry no status prints
+    # no notice.
+    if draft?(layout, catalog, lang) do
+      notice = text(catalog, "draft_notice", lang)
+      if notice != "", do: items ++ [{:notice, notice}], else: items
+    else
+      items
+    end
   end
 
   # A field block with `hide_if` is left out, label and all, when the data holds `true` under
@@ -547,14 +654,7 @@ defmodule Letflow.Documents.FormPrint do
 
   # The wording of a column comes from the catalog; a key the catalog does not hold prints blank
   # (INV-8: no raise on a tenant's data).
-  defp grid_text(c, key, lang) when is_binary(key) do
-    case Map.get(c, key) do
-      %{"ru" => ru, "kk" => kk} -> Map.get(%{"ru" => ru, "kk" => kk}, lang, "")
-      _ -> ""
-    end
-  end
-
-  defp grid_text(_c, _key, _lang), do: ""
+  defp grid_text(c, key, lang), do: catalog_text(c, key, lang)
 
   defp clean_grid_row(row, columns) do
     Map.new(columns, fn col -> {col.key, clean(row[col.key])} end)
@@ -638,23 +738,30 @@ defmodule Letflow.Documents.FormPrint do
     end
   end
 
-  defp draft?(%{"cells" => cells}, c), do: Enum.any?(cells, &draft_key?(&1["label"], c))
+  # The status of a label in one language: the catalog carries `<lang>_status` beside the texts
+  # of that language (`kk_status` for the Kazakh wording). A language whose texts carry no status
+  # is no draft, so a print in it carries no notice.
+  defp draft?(layout, catalog, lang),
+    do: Enum.any?(layout["blocks"] || [], &block_draft?(&1, catalog, lang))
 
-  defp draft?(%{"label" => l} = b, c),
-    do: draft_key?(l, c) or draft_key?(b["stamp"], c) or columns_draft?(b, c)
+  defp block_draft?(%{"cells" => cells}, c, lang),
+    do: Enum.any?(cells, &draft_key?(&1["label"], c, lang))
 
-  defp draft?(b, c), do: columns_draft?(b, c)
+  defp block_draft?(%{"label" => l} = b, c, lang),
+    do: draft_key?(l, c, lang) or draft_key?(b["stamp"], c, lang) or columns_draft?(b, c, lang)
 
-  defp columns_draft?(%{"columns" => cols} = b, c) when is_list(cols) do
+  defp block_draft?(b, c, lang), do: columns_draft?(b, c, lang)
+
+  defp columns_draft?(%{"columns" => cols} = b, c, lang) when is_list(cols) do
     Enum.any?(
       cols,
-      &(draft_key?(&1["label"], c) or draft_key?(&1["group"], c) or
-          Enum.any?(&1["groups"] || [], fn k -> draft_key?(k, c) end))
+      &(draft_key?(&1["label"], c, lang) or draft_key?(&1["group"], c, lang) or
+          Enum.any?(&1["groups"] || [], fn k -> draft_key?(k, c, lang) end))
     ) or
-      draft_key?(get_in(b, ["totals", "label"]), c)
+      draft_key?(get_in(b, ["totals", "label"]), c, lang)
   end
 
-  defp columns_draft?(_, _), do: false
+  defp columns_draft?(_, _, _), do: false
 
   @doc false
   # Header rectangles shared by Word and PDF. A short path's leaf spans the remaining
@@ -689,10 +796,14 @@ defmodule Letflow.Documents.FormPrint do
     end
   end
 
-  defp draft_key?(nil, _c), do: false
-  defp draft_key?(key, c), do: get_in(c, [key, "kk_status"]) == "machine_draft"
+  defp draft_key?(nil, _c, _lang), do: false
 
-  defp text(catalog, key, lang), do: catalog |> Map.fetch!(key) |> Map.fetch!(lang)
+  defp draft_key?(key, c, lang),
+    do: get_in(c, [key, lang <> "_status"]) == "machine_draft"
+
+  # A label comes from the catalog only. A text the catalog holds in no language prints blank
+  # (never a raise: the print runs on data a tenant controls).
+  defp text(catalog, key, lang), do: catalog_text(catalog, key, lang)
 
   defp value(data, key), do: data[key] |> clean() |> number()
 
@@ -723,8 +834,12 @@ defmodule Letflow.Documents.FormPrint do
     do: c in [0x9, 0xA, 0xD] or c in 0x20..0xD7FF or c in 0xE000..0xFFFD or c in 0x10000..0x10FFFF
 
   @doc """
-  Builds the output of `form` for `data`. `format` is `:pdf` or `:docx`, `lang` `\"ru\"` or
-  `\"kk\"`. Options (test seam): `:layout` and `:catalog` replace the shipped ones.
+  Builds the output of `form` for `data`. `format` is `:pdf` or `:docx`, `lang` is a language the
+  form supports (`languages/3`: the languages its own catalog texts exist in). Options (test seam):
+  `:layout` and `:catalog` replace the shipped ones.
+
+  A language the form has no text for is refused with `{:error, :lang_not_supported}` and no
+  bytes: a form is never printed half in a language.
 
   `:tenant` (the tenant schema name, T-1985, 0089 S3): a `:docx` print then uses the company's active
   template for `form` and `lang` (`OfficialFormTemplates.print_docx/5`), and answers
@@ -744,7 +859,8 @@ defmodule Letflow.Documents.FormPrint do
     catalog = Keyword.get(opts, :catalog, @catalog)
 
     with {:lang, true} <- {:lang, lang in @langs},
-         {:ok, layout} <- fetch_layout(form, opts) do
+         {:ok, layout} <- fetch_layout(form, opts),
+         {:lang, true} <- {:lang, lang in languages(layout, catalog, data)} do
       case format do
         :pdf -> render(Pdf, layout, data, lang, catalog)
         :docx -> build_docx(form, layout, data, lang, catalog, opts)

@@ -22,7 +22,7 @@ notification steps), and does not learn that the other tab can.
 | Add step types: start, end, human task, service task, exclusive gateway, parallel gateway, timer, sub-process | yes (add-step select, all `NODE_TYPES`) | yes (palette, same 8 types) | `diagramConfig.ts` `NODE_TYPES`; `NodePalette.tsx` item list |
 | Platform function picker and typed var/const mapping (`platform_call`) | yes | **no** | `NodeEditPanel.tsx` (T-2599); `grep platform_call PropertyPanel.tsx` finds 0 |
 | Notification step (`notify`) | yes | **no** | `NodeEditPanel.tsx`, `notifyStep`; `grep notify PropertyPanel.tsx` finds 0 |
-| Service-task attributes `endpoint`, `service_id`, `script_key`, `module_writes` | yes (`diagramConfig.ts` SERVICE_TASK list) | partial (PropertyPanel) | `diagramConfig.ts:36` |
+| Service-task attributes `endpoint`, `service_id`, `script_key`, `module_writes` | yes (`diagramConfig.ts` SERVICE_TASK list) | partial (PropertyPanel) | `web/src/components/diagram/diagramConfig.ts` |
 | Connect with the server's rules (`connectionRefusal`), delete, undo and redo | yes | canvas based | `EditToolbar.tsx`, `graphEdit.ts` |
 | Live check with the server validator, blocks Save on a violation | yes (`useValidateDraft`) | yes (validation summary bar) | `DiagramEditPane.tsx`; `ValidationSummaryBar.tsx` |
 | Declared variables panel | yes (`VariablesPanel`) | no | `DiagramEditPane.tsx` |

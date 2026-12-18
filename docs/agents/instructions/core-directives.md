@@ -192,7 +192,7 @@ Ranking `ORCHESTRATOR.md` above workflow docs (rank 4) prevents exactly that, an
 what `AGENT_SYSTEM.md` §9 already calls it: canonical for "Orchestration decision logic,
 stage gates" — a claim that only holds if a rank-4 workflow step cannot override it.
 This is also consistent with the one concrete case the issue observed:
-`WF-01_requirement_development.md:102` (a workflow doc) explicitly defers to
+`docs/agents/workflows/WF-01_requirement_development.md` (a workflow doc) explicitly defers to
 `ORCHESTRATOR.md` §5 rather than restating it — the harmless outcome the issue found is
 exactly what this ranking would produce even if a future workflow doc tried to disagree.
 
@@ -641,7 +641,7 @@ reorder or delete an entry, in any volume. An agent has gotten this wrong before
 the general rule and it governs *closed* volumes and every other large file — read those
 with a targeted read only: the Read tool with `offset`/`limit`, or `grep`/`sed`/`awk` under
 Bash, or `Select-String`/`Get-Content -TotalCount` under PowerShell (this repo runs both
-shells and `grep` does not exist in PowerShell — see the pairs at `:156-161` above). The
+shells and `grep` does not exist in PowerShell — see the pairs at  above). The
 **current** volume is the single exception, and it is an exception only because the roll
 rule (`roll_rule:` in the index — that file holds the authoritative ceilings) keeps it
 small enough that the full read is actually executable. If a full read of the current

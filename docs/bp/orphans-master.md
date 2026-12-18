@@ -21,31 +21,31 @@ accepts only inventory items (`check_catalog.py` calls any other row stale). Eac
 `Locations.org_unit_ids_for_location/2`, `CatalogItems.lookup/2`, `CatalogItems.list_active/1`, `item_uom_valid?/3`,
 `item_lot_valid?/3`, `validate_capture/3`, `Codes.codes_for/3`, `Codes.resolve/2`. Each has a production caller in
 `lib/letflow/modules/stock` or `assets` (callers listed in the previous version of this file, e.g.
-stock/document_print_source.ex:91, assets/cards.ex:301); they run inside the processes of the stock and assets areas
+lib/letflow/modules/stock/document_print_source.ex, lib/letflow/modules/assets/cards.ex); they run inside the processes of the stock and assets areas
 (BP-STOCK / BP-ASSETS tasks), not as master-data tasks.
 
 **(a) Used, and in the map (leaves the list).**
-- `Codes.lookup/2` (`lib/letflow/modules/codes/codes.ex:177`): called by the codes router at `router.ex:167` (label print),
+- `Codes.lookup/2` (`lib/letflow/modules/codes/codes.ex`): called by the codes router at `router.ex` (label print),
   so it is a function of BP-MASTER-10 "Print code labels".
-- `Codes.assignment_history/2` (`codes.ex:267`): called by `writes.ex:511` (release/assign check of open assignments) and
-  `import_assignment.ex:146` (import), so it is a system function of BP-MASTER-09 and BP-MASTER-07.
+- `Codes.assignment_history/2` (`codes.ex`): called by `lib/letflow/modules/codes/writes.ex` (release/assign check of open assignments) and
+  `lib/letflow/modules/codes/import_assignment.ex` (import), so it is a system function of BP-MASTER-09 and BP-MASTER-07.
 - `Codes.Code128.encode/1` (`code128.ex`): used by `labels.ex` through `Labels.render/1`, BP-MASTER-10.
 - Import functions behind the generic import route: BP-MASTER-06 and BP-MASTER-07.
 
 **(c) Real orphans (no production caller; kept, with proposal).**
-- `Letflow.Modules.Org.member?/3` (`lib/letflow/modules/org/org.ex:210`). What: true when a user is an active member of an
-  org unit. Callers: tests only (`test/letflow/modules/org/read_api_test.exs:229..263`); `grep -rn "Org.member?" lib` finds
-  only a docstring (`catalog_items.ex:167`). History: added 2026-10-19, `d7f7eefb4` (GH #2662, REQ-506, "org read API
+- `Letflow.Modules.Org.member?/3` (`lib/letflow/modules/org/org.ex`). What: true when a user is an active member of an
+  org unit. Callers: tests only (`test/letflow/modules/org/read_api_test.exs..263`); `grep -rn "Org.member?" lib` finds
+  only a docstring (`lib/letflow/modules/catalog_items/catalog_items.ex`). History: added 2026-10-19, `d7f7eefb4` (GH #2662, REQ-506, "org read API
   (lookup, active?, member?)"); reworked 2026-11-02 in `eaa1f1e49` (GH #3584, REQ-643). Why it exists: part of the 0050 read
   contract so a later module can scope by unit. Proposal: KEEP as a platform read API until a process needs unit-scoped
   access; removal only after the owner confirms.
-- `Letflow.Modules.Codes.value_history/2` (`codes.ex:288`). What: the list of value changes of a code. Callers: tests only
-  (`writes_lifecycle_test.exs:141`, `read_api_test.exs:164,209,230,238`); no route, no screen. History: added 2026-11-02,
+- `Letflow.Modules.Codes.value_history/2` (`codes.ex`). What: the list of value changes of a code. Callers: tests only
+  (`test/letflow/modules/codes/writes_lifecycle_test.exs`, `read_api_test.exs`); no route, no screen. History: added 2026-11-02,
   `d9f967f71` (GH #3588, REQ-648, codes skeleton "with a status and a value history"). Why: the history is written by
   BP-MASTER-09 (rewrite of a tag) but nothing shows it. Proposal: GIVE A PROCESS (a "code history" view) or keep as read API.
-- `Letflow.Modules.Locations.descendant_ids/2` (`locations.ex:138`, a `defdelegate`; dead-code.json reason `test_only`).
+- `Letflow.Modules.Locations.descendant_ids/2` (`lib/letflow/modules/locations/locations.ex`, a `defdelegate`; dead-code.json reason `test_only`).
   Callers of the delegate: tests only; production code calls `Locations.Tree.descendant_ids/2` directly
-  (`assets/counts.ex:587`, `assets/count_freeze.ex:72`). History: added 2026-11-02, `a9b6d5ed2` (GH #3588, REQ-646, "subtree
+  (`lib/letflow/modules/assets/counts.ex`, `lib/letflow/modules/assets/count_freeze.ex`). History: added 2026-11-02, `a9b6d5ed2` (GH #3588, REQ-646, "subtree
   read by one recursive query"). Proposal: KEEP as the public face of the Tree function (moduledoc line 22 names it); owner may
   remove the delegate and point tests at `Tree`.
 

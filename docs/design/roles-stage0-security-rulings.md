@@ -35,7 +35,7 @@ Legend: **V** = verified by reading the file on this branch (base `abdcaee89`, 2
 | `lib/letflow/routers/tasks.ex` lines 182, 245, 314, 353, 561 | `ScopeGate.scope_set_for_role(conn, <key>, "TASK_WORKER")`: list, inbox, get, complete and claim compute their node set from TASK_WORKER rows only (or `:all` under the RA-13 tenant-wide exemption, `scope_gate.ex` `scope_set_for_role/3`). | V |
 | `lib/letflow/identity/scoped_approvers.ex` `@role "TASK_WORKER"` (line 40) | The informational approver count of the `on` gate counts only scoped TASK_WORKER holders. | V |
 | `test/letflow/api/scope_for_role_test.exs` line 366 | Test "on: a scoped PROCESS_OPERATOR or TENANT_ADMIN WITHOUT a TASK_WORKER grant gets :none; with a covering TASK_WORKER grant it gets the set" pins today's answer. | V (name read; body not read) |
-| `lib/letflow/api/authorization.ex:1902` | `core_role_allows?(:TENANT_ADMIN, permission) -> permission_scope(permission) == :tenant`: any new tenant-scope permission reaches TENANT_ADMIN, including every scoped TENANT_ADMIN grant. | V |
+| `lib/letflow/api/authorization.ex` | `core_role_allows?(:TENANT_ADMIN, permission) -> permission_scope(permission) == :tenant`: any new tenant-scope permission reaches TENANT_ADMIN, including every scoped TENANT_ADMIN grant. | V |
 
 ### 2.2 Sources for the rule (V)
 
@@ -79,8 +79,8 @@ Legend: **V** = verified by reading the file on this branch (base `abdcaee89`, 2
 | Site | What it does |
 |---|---|
 | `lib/letflow/api/scope.ex` `require_interactive_tenant_admin/1` (def at line 490) | In order: `:oidc` credential; `:UsersGroupsRolesManage` tenant-wide; `:TENANT_ADMIN in principal.roles` (line 494); `effective_scope(principal, "TENANT_ADMIN") == :tenant_wide` (line 495). Its doc says that a platform-tenant PLATFORM_ADMIN alone does not pass. |
-| Callers | `lib/letflow/routers/tenant_scope_enforcement.ex:79` (`PUT /tenant/scope-enforcement`), `lib/letflow/routers/identity.ex:945` (`PUT /users/:id/service-principal`). |
-| Pinning tests | `test/letflow/routers/tenant_scope_enforcement_test.exs:316` "a platform-tenant PLATFORM_ADMIN without TENANT_ADMIN is refused the PUT (403), also for off -> shadow". Its comment says: "REQ-519 2f-b (SEC S-3) ... Documented behaviour change". `test/letflow/routers/service_principal_route_test.exs:186` "a platform-tenant PLATFORM_ADMIN alone (no TENANT_ADMIN grant) is refused". |
+| Callers | `lib/letflow/routers/tenant_scope_enforcement.ex::GET /api/v1/tenant/scope-enforcement/token-preconditions` (`PUT /tenant/scope-enforcement`), `lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants` (`PUT /users/:id/service-principal`). |
+| Pinning tests | `test/letflow/routers/tenant_scope_enforcement_test.exs` "a platform-tenant PLATFORM_ADMIN without TENANT_ADMIN is refused the PUT (403), also for off -> shadow". Its comment says: "REQ-519 2f-b (SEC S-3) ... Documented behaviour change". `test/letflow/routers/service_principal_route_test.exs` "a platform-tenant PLATFORM_ADMIN alone (no TENANT_ADMIN grant) is refused". |
 | `docs/roles.md` line 110 | "Only an interactive (OIDC) user who holds TENANT_ADMIN tenant-wide can call it ... a platform-tenant PLATFORM_ADMIN without TENANT_ADMIN get the uniform 403 ... (earlier releases let tokens and a platform admin move `off` to `shadow`; that is closed)." |
 | `docs/roles.md` line 122, gate fact `zero_tenant_wide_admins` | "at least one active, interactive human with an explicit tenant-wide TENANT_ADMIN grant is required ... because only such a user can turn enforcement off". The #2869 last-admin guard (line 149) counts the same set. |
 
@@ -102,8 +102,8 @@ Reasons to keep the refusal:
 | Site | What it does |
 |---|---|
 | `lib/letflow/tasks.ex` `authorize_reassign/3` (line 830; check at line 836) | For a ROLE- or GROUP-routed task with `:actor_id`: allowed when `"TENANT_ADMIN" in token_roles`; otherwise the actor must hold the routing role (`ref in token_roles or ref in scope.role_names`) or be in the routing group. Otherwise `{:error, :assignee_role_not_held}` or `{:error, :assignee_group_not_member}`. The comment cites GH #2931: "`:TasksReassign` alone (PROCESS_OPERATOR) is not enough: otherwise the operator reassigns the task to themselves and completes it without the routing role." |
-| `lib/letflow/routers/tasks.ex:658` | `actor_roles: Map.get(conn.assigns.auth_context, :roles) || []`: these are the raw token role strings, not `Authorization.effective_roles/2`. |
-| Effect today | A platform-tenant PLATFORM_ADMIN holds `TasksReassign` (catch-all, `authorization.ex:1895`), but it is refused unless it is in the routing role or group. The catch-all would give it the new `TasksReassignRouted`, which is why form (b) needs a `false` clause. |
+| `lib/letflow/routers/tasks.ex::POST /api/v1/tasks/:id/reassign` | `actor_roles: Map.get(conn.assigns.auth_context, :roles) || []`: these are the raw token role strings, not `Authorization.effective_roles/2`. |
+| Effect today | A platform-tenant PLATFORM_ADMIN holds `TasksReassign` (catch-all, `lib/letflow/api/authorization.ex`), but it is refused unless it is in the routing role or group. The catch-all would give it the new `TasksReassignRouted`, which is why form (b) needs a `false` clause. |
 
 Reasons to keep the refusal:
 1. The reasoning of GH #2931 applies to anyone who holds the reassign permission, and the platform admin holds every
@@ -119,7 +119,7 @@ Reasons to keep the refusal:
 ### 3.3 Stage
 
 - Stage 0: no change (form (b): `core_role_allows?(:PLATFORM_ADMIN, :TenantSecurityManage) -> false` and the same for
-  `TasksReassignRouted`, working names, above `authorization.ex:1895`).
+  `TasksReassignRouted`, working names, above `lib/letflow/api/authorization.ex`).
 - Stage 2: both become explicit exclusions from the platform-admin `grants = all` row (0088 D9). D4's sentence on non-assignable
   permissions has to say "held only by the `all_tenant_scope` row" for these two (finding 1).
 - Later: changing either refusal is a separate change with its own requirement, security review and a test that inverts the two

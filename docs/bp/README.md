@@ -10,11 +10,14 @@ This folder holds the map; `scripts/uat/` holds its two tools.
 |---|---|
 | `docs/bp/<area>.json` | the processes of one area: a JSON list of entries (schema below) |
 | `docs/bp/<area>.md` | the same map in plain words, for the owner to read (generated, D-173) |
+| `docs/bp/<area>/rows/<id>.json` | ONE row of a split area: the source of truth of that row (see "The row files" below) |
+| `docs/bp/<area>/rows/_order.json` | the row ids of a split area, in the order the map has |
 | `docs/bp/orphans-<area>.md` | the inventory items of the area that no process uses (format below) |
 | `scripts/uat/bp_inventory.py <area\|all>` | lists everything a process could use, mechanically |
 | `scripts/uat/check_catalog.py [area ...\|all]` | validates the files and computes COVERAGE |
 | `scripts/uat/check_routes.py` | the mechanical route inventory (D-170): authentication, tenant scope and permission of every API route |
 | `scripts/bp/bp_doc.py <area\|all>` | renders the map of an area into `docs/bp/<area>.md` (D-173) |
+| `scripts/bp/bp_doc.py --write <area\|all>` | writes the GENERATED files of a split area (the map from its rows, and the document) |
 | `docs/bp/public-routes.json` | the allow-list of declared routes (public, shared-secret, exempt), each with reason and owner |
 | `docs/bp/route-gaps.md` | the first run of `check_routes.py`: the routes that fail (a to-do list, generated with `--gaps-md`) |
 
@@ -32,6 +35,7 @@ python3 scripts/uat/check_catalog.py                 # every area that has a fil
 python3 scripts/uat/check_catalog.py stock assets    # named areas
 python3 scripts/uat/check_catalog.py all             # every area; an area without a file is 0% and fails
 python3 scripts/bp/bp_doc.py stock                   # write docs/bp/stock.md (the map in plain words)
+python3 scripts/bp/bp_doc.py --write hr              # write the GENERATED files of a split area (the map from its rows, and the document)
 python3 scripts/bp/bp_doc.py --check                 # the committed documents must equal the render
 ```
 
@@ -85,7 +89,7 @@ The file is a JSON list. One entry per business process, written in the user's w
       "forms": ["admin/stock/documents/new"],
       "functions": ["stock.post_document"],
       "route": "POST /api/v1/modules/stock/documents",
-      "code_refs": ["lib/letflow/modules/stock/router.ex:120"],
+      "code_refs": ["lib/letflow/modules/stock/router.ex"],
       "result": "a draft receipt with a document id"
     }
   ],
@@ -140,6 +144,37 @@ A **task** is one step of the process done by one actor:
 | `code_refs` | list of `path::NAME` or `path:line` | where the task is implemented; every one must resolve (`path::NAME`: exactly one inventory item of that file has NAME as its name or alias; `path:line`: the file exists, the line is inside it); required for `implemented` and `partial` |
 | `result` | text | what the actor gets |
 
+## The row files (a split map)
+
+One area of the map is split into **one file per row**: `hr`. Its source of truth is not the map
+itself but the row files:
+
+| File | What it is |
+|---|---|
+| `docs/bp/hr/rows/<id>.json` | ONE row of the map (one entry of the list, the schema above) |
+| `docs/bp/hr/rows/_order.json` | the row ids of the area, in the order the map has |
+| `docs/bp/hr.json` | the map every reader uses -- **generated** from the row files |
+| `docs/bp/hr.md` | the map in plain words -- **generated** too |
+
+**A writer edits the row file of the row it changes, never `docs/bp/hr.json`.** Then it runs
+
+```
+python3 scripts/bp/bp_doc.py --write hr
+```
+
+which writes the two generated files: the map (from the row files) and the document. The check
+`python3 scripts/bp/bp_doc.py --check` refuses a tree whose `hr.json` or `hr.md` differs from what
+the row files generate, and prints that command.
+
+Why: the map of the area is one file with 29 rows, so two writers that touch different rows edit
+the same lines of the same file and their branches conflict. With the row files they touch
+different files, and only the two generated files are written by both -- those are regenerated
+from the row files, so the merge of the trunk regenerates them.
+
+The other areas are not split yet: their `docs/bp/<area>.json` is still written by hand. A row file
+is named after the id of its row, holds exactly one JSON object, and says the same id as its file
+name; the order file lists every row file (a row file the order does not name is refused).
+
 ## How coverage is counted
 
 An inventory item is **covered** when at least one task of any process (any area's file) names it by
@@ -168,7 +203,7 @@ file as one row of a Markdown table with exactly these columns, none empty:
 ```
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|
-| Letflow.Modules.Stock.Handlers.post_kind_change_out | lib/letflow/modules/stock/stock.ex:574 | posts the out leg of a kind change | REQ-NNN, git log -S ... | needed by the kind-change flow | give a process |
+| Letflow.Modules.Stock.Handlers.post_kind_change_out | lib/letflow/modules/stock/stock.ex::stock.post_document | posts the out leg of a kind change | REQ-NNN, git log -S ... | needed by the kind-change flow | give a process |
 ```
 
 - `history`: the requirement or the `git log -S` result the function came from.

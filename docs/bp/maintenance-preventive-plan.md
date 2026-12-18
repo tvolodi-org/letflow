@@ -42,7 +42,7 @@ BP-MAINTENANCE-27 and shown in the plan preview).
 
 1. **Home of the class** (open question 2 of the master page): this page recommends the **maintenance module**
    (the class carries work types and periods; maintenance already depends on assets, the assets card knows nothing of
-   maintenance, `priv/modules/assets/entity_definitions/assets_card.json:8`); the card-to-class link is then kept by
+   maintenance, `priv/modules/assets/entity_definitions/assets_card.json`); the card-to-class link is then kept by
    maintenance, not as a column of the assets card. The backlog row M-6 names a card field `maintenance_class_id`; if the
    owner chooses assets, the link becomes that field and assets gains a reverse knowledge of maintenance.
 2. **ADD UP shape**: two orders (recommended: the unique due key, the caps and the closing stay per work) or one order

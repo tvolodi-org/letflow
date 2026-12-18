@@ -27,19 +27,19 @@ no clause number is relied on.
 
 | # | point | where (file:line) | who may change it | what it cannot change |
 |---|---|---|---|---|
-| P1 | The module is installed or not for the tenant | install route; flag read in `lib/letflow/modules/maintenance/flag.ex:17`, delegate `lib/letflow/modules/maintenance/maintenance.ex::enabled?` | a tenant administrator installs; the flag itself is deployment configuration (`config/config.exs`, `config/test.exs`) | the flag is not a tenant setting; off means install answers unknown module (`maintenance.ex` moduledoc "Release flag") |
-| P2 | Who does a work order (data, per order) | `assignee_user_id` in `@allowed`, `orders.ex:72`; `check_assignee` `orders.ex:129`; applied by `Letflow.Tasks.reassign_task/3` (`orders.ex:21` doc, `apply_assignee` `lib/letflow/modules/maintenance/orders.ex::apply_assignee`) | a holder of `MaintenanceOrderManage` (TENANT_ADMIN, PLATFORM_ADMIN only) | the assignee must be an active user of the tenant; a role cannot be chosen, only a person |
-| P3 | The asset the work is on (data) | `asset_card_id` in `@allowed`, `requests.ex:58` and `orders.ex:72` | the reporter / order creator | must be a card of the tenant (declarative reference, decision 0076) |
-| P4 | The urgency of a request (data, from a FIXED list) | `@urgencies`, `requests.ex:59`; `check_urgency` `requests.ex:184` | the reporter chooses one of three | the list `low normal urgent` itself (see G1) |
-| P5 | The process definition `maintenance_work_order` 2.0.0 | `priv/modules/maintenance/generate_pack.exs:131-190` (nodes `maintenance_work`, `maintenance_close`, edges e1..e5) | a tenant designer may create and activate a new version of a definition: `Definitions.create` `lib/letflow/definitions.ex:522`, `Definitions.activate` `definitions.ex:812` (permission DefinitionsActivate, seen in `lib/letflow/modules/maintenance/orders.ex::activator?`) | UNVERIFIED: whether a definition installed by a module may be versioned by the tenant, and whether the module still starts the tenant's version (the module reads `@definition "maintenance_work_order"`, `orders.ex:69`, and its two `module_call` handler names are fixed). Not traced in this task. |
-| P6 | Who is addressed by the two human tasks | role label `TENANT_ADMIN` on `maintenance_work` and `maintenance_close`, `generate_pack.exs:141` and `:167` | only through P5 (a new definition version) | no per-tenant setting for it |
-| P7 | Permissions | atoms `MaintenanceRequestCreate`, `MaintenanceRead`, `MaintenanceOrderManage`, `lib/letflow/modules/maintenance/maintenance.ex::permissions`; `role_grants: %{}` `lib/letflow/modules/maintenance/maintenance.ex::role_grants` | nobody at tenant level today: only the two administrator catch-alls hold them (moduledoc, decision 0055 D7) | a tenant cannot grant a role to the atoms; the fall-back `Catalog.role_grants/1` is read at `lib/letflow/api/authorization.ex:2150`, and for this module it returns nothing |
+| P1 | The module is installed or not for the tenant | install route; flag read in `lib/letflow/modules/maintenance/flag.ex`, delegate `lib/letflow/modules/maintenance/maintenance.ex::enabled?` | a tenant administrator installs; the flag itself is deployment configuration (`config/config.exs`, `config/test.exs`) | the flag is not a tenant setting; off means install answers unknown module (`maintenance.ex` moduledoc "Release flag") |
+| P2 | Who does a work order (data, per order) | `assignee_user_id` in `@allowed`, `orders.ex`; `check_assignee` `orders.ex`; applied by `Letflow.Tasks.reassign_task/3` (`orders.ex` doc, `apply_assignee` `lib/letflow/modules/maintenance/orders.ex::apply_assignee`) | a holder of `MaintenanceOrderManage` (TENANT_ADMIN, PLATFORM_ADMIN only) | the assignee must be an active user of the tenant; a role cannot be chosen, only a person |
+| P3 | The asset the work is on (data) | `asset_card_id` in `@allowed`, `lib/letflow/modules/maintenance/requests.ex` and `orders.ex` | the reporter / order creator | must be a card of the tenant (declarative reference, decision 0076) |
+| P4 | The urgency of a request (data, from a FIXED list) | `@urgencies`, `lib/letflow/modules/maintenance/requests.ex`; `check_urgency` `lib/letflow/modules/maintenance/requests.ex` | the reporter chooses one of three | the list `low normal urgent` itself (see G1) |
+| P5 | The process definition `maintenance_work_order` 2.0.0 | `priv/modules/maintenance/generate_pack.exs` (nodes `maintenance_work`, `maintenance_close`, edges e1..e5) | a tenant designer may create and activate a new version of a definition: `Definitions.create` `lib/letflow/definitions.ex`, `Definitions.activate` `definitions.ex` (permission DefinitionsActivate, seen in `lib/letflow/modules/maintenance/orders.ex::activator?`) | UNVERIFIED: whether a definition installed by a module may be versioned by the tenant, and whether the module still starts the tenant's version (the module reads `@definition "maintenance_work_order"`, `orders.ex`, and its two `module_call` handler names are fixed). Not traced in this task. |
+| P6 | Who is addressed by the two human tasks | role label `TENANT_ADMIN` on `maintenance_work` and `maintenance_close`, `generate_pack.exs` | only through P5 (a new definition version) | no per-tenant setting for it |
+| P7 | Permissions | atoms `MaintenanceRequestCreate`, `MaintenanceRead`, `MaintenanceOrderManage`, `lib/letflow/modules/maintenance/maintenance.ex::permissions`; `role_grants: %{}` `lib/letflow/modules/maintenance/maintenance.ex::role_grants` | nobody at tenant level today: only the two administrator catch-alls hold them (moduledoc, decision 0055 D7) | a tenant cannot grant a role to the atoms; the fall-back `Catalog.role_grants/1` is read at `lib/letflow/api/authorization.ex`, and for this module it returns nothing |
 | P8 | Number series (document types) | `@document_types`, `lib/letflow/modules/maintenance/maintenance.ex::document_types`: `WR` and `WO`, scope year, pad 6 | not by a tenant: a grep of `lib/letflow/routers` and `lib/letflow/documents` for a document-type update route found none (command: `git grep -n -i -E 'document.?types?' origin/main -- lib/letflow/routers lib/letflow/documents/document_types.ex`; filtering on post/put/patch gave no hit). UNVERIFIED that no other route exists | prefix, year scope and pad are module code |
-| P9 | Photo cap and purpose | `"maintenance_work_request" => %{purposes: %{"photo" => %{max: 5, main: false}}}`, `lib/letflow/attachments/owners.ex:20` | nobody at tenant level | 5 photos per request; the byte size, quota and rate limits belong to the attachment service (`Attachments.limits()`, `photos.ex:151`) |
-| P10 | Text limits | description 2000 (`@max_description`, `requests.ex:61`), reason 500 (`@max_reason`, `requests.ex:62`), work-done 2000 (`generate_pack.exs`, field `work_done` `maxLength`), page size 50 / max 200 (`requests.ex:63-64`, `orders.ex:74-75`) | nobody | all fixed in code |
-| P11 | Statuses | request `new ordered rejected` (`requests.ex:60`); order `open in_work done closed cancelled` (`orders.ex:73`) | nobody | the order status is derived from the process tasks, there is no status field (`pack.json`, order entity description) |
+| P9 | Photo cap and purpose | `"maintenance_work_request" => %{purposes: %{"photo" => %{max: 5, main: false}}}`, `lib/letflow/attachments/owners.ex` | nobody at tenant level | 5 photos per request; the byte size, quota and rate limits belong to the attachment service (`Attachments.limits()`, `lib/letflow/modules/maintenance/photos.ex`) |
+| P10 | Text limits | description 2000 (`@max_description`, `lib/letflow/modules/maintenance/requests.ex`), reason 500 (`@max_reason`, `lib/letflow/modules/maintenance/requests.ex`), work-done 2000 (`generate_pack.exs`, field `work_done` `maxLength`), page size 50 / max 200 (`lib/letflow/modules/maintenance/requests.ex`, `orders.ex`) | nobody | all fixed in code |
+| P11 | Statuses | request `new ordered rejected` (`lib/letflow/modules/maintenance/requests.ex`); order `open in_work done closed cancelled` (`orders.ex`) | nobody | the order status is derived from the process tasks, there is no status field (`pack.json`, order entity description) |
 | P12 | Screen texts | `web/src/modules/maintenance/maintenanceMessages.ts`, `MaintenanceIntlProvider.tsx` | not a tenant: product catalogue | a tenant cannot relabel (UNVERIFIED: no tenant label override was looked for beyond these files) |
-| P13 | Notifications | `task_assigned` template reached by `reassign_task/3` (`orders.ex:21`) | the template catalogue is a platform matter; not traced for per-tenant override | no maintenance-specific template (no producer for one found in `lib/letflow/modules/maintenance/`) |
+| P13 | Notifications | `task_assigned` template reached by `reassign_task/3` (`orders.ex`) | the template catalogue is a platform matter; not traced for per-tenant override | no maintenance-specific template (no producer for one found in `lib/letflow/modules/maintenance/`) |
 
 Summary: the tenant's real freedom today is DATA (which asset, which text, which of three urgencies, which person)
 and, possibly, a new version of the process definition (P5, UNVERIFIED). There is no setting, template, number
@@ -67,8 +67,8 @@ Each gap names the two sources, the three options and a recommendation. A source
 above; none is relied on as a clause.
 
 ### G1. Urgency / priority list (P4)
-- Code: fixed `low normal urgent`, `requests.ex:59`, refused otherwise `:invalid_urgency` (`requests.ex:185`).
-  The entity description marks the list "UAT assumptions, to be confirmed by the process owner" (`pack.json:110`).
+- Code: fixed `low normal urgent`, `lib/letflow/modules/maintenance/requests.ex`, refused otherwise `:invalid_urgency` (`lib/letflow/modules/maintenance/requests.ex`).
+  The entity description marks the list "UAT assumptions, to be confirmed by the process owner" (`pack.json`).
 - Books: Palmer (priority systems are set by the business and differ by site); EN 13306 does not fix a priority
   scale (UNVERIFIED). A criticality or priority scheme tied to the asset is common practice; ISO 55001 asks for
   risk-based decisions (UNVERIFIED).
@@ -79,7 +79,7 @@ above; none is relied on as a clause.
   OWNER decides the default scheme.
 
 ### G2. Who works and who closes (P6)
-- Code: both tasks are routed to the role label TENANT_ADMIN, `generate_pack.exs:141` and `:167`.
+- Code: both tasks are routed to the role label TENANT_ADMIN, `generate_pack.exs`.
 - Books: Palmer (planner/supervisor and executor are different people; who approves close-out depends on the
   organisation); ISO 55001 (roles and responsibilities are defined by the organisation, UNVERIFIED).
 - Options: (A) the tenant designer versions the definition (P5), if the platform allows it; (B) a module setting
@@ -107,7 +107,7 @@ above; none is relied on as a clause.
   (records are never changed). Not flagged.
 
 ### G5. Photo cap (P9)
-- Code: 5 per request, `owners.ex:20`. Books: no source states a number; a cap is a storage-safety rule.
+- Code: 5 per request, `lib/letflow/attachments/owners.ex`. Books: no source states a number; a cap is a storage-safety rule.
 - Options: (A) none; (B) module setting for the cap, bounded by the attachment service maximum; (C) leave.
 - Recommendation: (C). Not flagged.
 
@@ -131,7 +131,7 @@ above; none is relied on as a clause.
 - Recommendation: (C), design first; no build queued from this note. OWNER.
 
 ### G8. Release flag is deployment-wide (P1)
-- Code: `:maintenance_enabled`, false by default (`flag.ex:17`); one value for every tenant.
+- Code: `:maintenance_enabled`, false by default (`lib/letflow/modules/maintenance/flag.ex`); one value for every tenant.
 - Books: not a books matter; platform rule (new features default off).
 - Options: (A) per-tenant enablement exists already through install (P1); (B) not needed; (C) leave.
 - Recommendation: (C). Not flagged.

@@ -1,0 +1,60 @@
+{
+  "id": "BP-HR-34",
+  "area": "hr",
+  "title": "Read the contract and assignment registers",
+  "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The posting of an approved contract into the contract register is not built yet, so the contract register stays empty until that posting is built. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "Contract register /admin/hr/registers/contracts",
+        "Assignment register /admin/hr/registers/assignments"
+      ],
+      "functions": [
+        "filter by period (from, to)",
+        "the read of both registers"
+      ],
+      "route": [
+        "GET /api/v1/modules/hr/registers/contracts",
+        "GET /api/v1/modules/hr/registers/assignments"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/registers.ex",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/contracts",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments",
+        "priv/modules/hr/access.json",
+        "web/src/modules/hr/HrRegistersPage.tsx",
+        "web/src/modules/hr/hr.api.ts",
+        "web/src/modules/hr/hrRoutes.tsx::registers/contracts -> HrRegistersPage",
+        "web/src/modules/hr/hrRoutes.tsx::registers/assignments -> HrRegistersPage"
+      ],
+      "result": "built: the rows of the register of the company, narrowed by a period; no IIN and no document number",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "the period of the register (from, to)"
+  ],
+  "outputs": [
+    "the rows of the contract register",
+    "the rows of the assignment register"
+  ],
+  "refusals": [
+    "a caller without HrAccess is refused at the request edge (403); a filter that is not a date is 422 field_invalid and writes nothing"
+  ],
+  "scenario": null,
+  "uat": "browser outline: test/uat/browser/BP-HR-34-registers-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked yet.",
+  "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+  "status": "partial"
+}

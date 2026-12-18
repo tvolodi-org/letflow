@@ -5,6 +5,11 @@ derived at run time). They become scenarios only after the owner's word on the f
 specification pages, not from code (nothing is built). A scenario never asserts an absolute number another session could change:
 numbers are read from the register at the start and compared with the next one.
 
+**One rule for every outline (PM 18 Dec 2026, lesson of SR-15):** every HR or order slice's browser outline starts from the menu
+with NO prefill (no URL parameter, no card id in the address) and reaches a valid submit using only what a user sees: a picker, a
+list, a button. An order form whose key field was a free-text card id passed its slice outline only through the URL prefill; the
+clerk then met a refusal and no way to continue.
+
 Actors: **Chief HR Officer** (user with the HR permission), **Tenant administrator** (installs the module, has no HR data rights),
 **Director (HR read-only)**. Precondition of every outline: the module is installed in the acceptance tenant, the Company record has a
 signer, the org structure has a unit and a position, the module setting `approval` = `one person`, the Л/С counter is set to 20.

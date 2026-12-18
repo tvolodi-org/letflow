@@ -23,6 +23,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { useToast } from '@/hooks/useToast'
 import type { RendererState } from '@/utils/classifyError'
 import { hrApi, type HrGapLine, type HrSeries } from './hr.api'
@@ -191,6 +192,7 @@ function HrSeriesInner() {
               </h3>
             </div>
             <div className="lf-card__body">
+              {gapLog.length >= GAP_LOG_CAP && <TruncatedNotice messageId="hr.series.gap.truncated" count={GAP_LOG_CAP} />}
               <DataTable
                 data={gapLog}
                 getRowId={(row) => `${row.series}-${row.number}-${row.inserted_at ?? ''}`}
@@ -275,6 +277,9 @@ function HrSeriesInner() {
     </>
   )
 }
+
+/** The server returns at most this many lines of the gap log (`@gap_log_cap` in series.ex). */
+const GAP_LOG_CAP = 50
 
 export default function HrSeriesPage() {
   return (

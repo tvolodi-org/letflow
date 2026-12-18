@@ -30,6 +30,22 @@ const ACCESS = {
   info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] },
 }
 
+/** A gap log at the cap of the server (50 lines): the screen says the list is cut. */
+const LONG_GAP_NUMBERING = {
+  ...NUMBERING,
+  gap_log: Array.from({ length: 50 }, (_, i) => ({
+    number: 60 - i,
+    formatted: `HR-${60 - i}-К`,
+    series: 'k',
+    outcome: 'gap',
+    inserted_at: '2026-12-01T10:00:00Z',
+  })),
+}
+const longGapRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/series' && method === 'GET',
+  reply: () => ({ status: 200, body: LONG_GAP_NUMBERING }),
+}
+
 /** The numbering of the company: the screen reads it on open. */
 const seriesRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/series' && method === 'GET',
@@ -139,6 +155,11 @@ export const hrSeriesScreens: HarnessScreen[] = [
   {
     name: 'hr-series',
     routes: [seriesRoute, counterRoute],
+    render: () => page(<HrSeriesPage />),
+  },
+  {
+    name: 'hr-series-gap-cap',
+    routes: [longGapRoute, counterRoute],
     render: () => page(<HrSeriesPage />),
   },
   {
