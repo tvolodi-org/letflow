@@ -529,6 +529,9 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeInTheDocument()
     expect(screen.queryByTestId('hr-employee-card-edit')).not.toBeInTheDocument()
+    // T-4742 (the gui_review finding of 18 Dec 2026): a dismissed card is read-only, so it is not offered
+    // for the archive either (the screen said so and offered a change of the record at the same time).
+    expect(screen.queryByTestId('hr-employee-card-archive')).not.toBeInTheDocument()
   })
 
   it('T-4742: archives a card with a required reason, names the card, offers no delete', async () => {
@@ -562,6 +565,28 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     await waitFor(() =>
       expect(clientMock.get.mock.calls.some(c => c[0] === EMPLOYEES_PATH && c[1]?.archived === 'true')).toBe(true),
     )
+  })
+
+  it('T-4742: the header of an archived card says that it is archived, not that it is working', async () => {
+    fakeServer({ card: { ...CARD, archived: true, archived_at: '2026-12-18', archive_reason: 'dup' } })
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText(/Reason: dup/)).toBeInTheDocument()
+    // One screen, one status word: the list says "Archived", so the header of the card says it too.
+    expect(screen.getByTestId('hr-employee-card-status')).toHaveTextContent('Archived')
+    expect(screen.getByTestId('hr-employee-card-status')).not.toHaveTextContent('Working')
+  })
+
+  it('T-4742: a reason the server refuses for its length names the length and its unit', async () => {
+    fakeServer()
+    clientMock.post.mockRejectedValue(problem(422, 'reason_too_long'))
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+    fireEvent.click(screen.getByTestId('hr-employee-card-archive'))
+    fireEvent.change(await screen.findByLabelText('Reason (required)'), { target: { value: 'x'.repeat(1001) } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1) as HTMLElement)
+    // The refusal names the unit the server counts (characters), not the rule of the empty reason.
+    expect(await screen.findByText('The reason is too long: 1000 characters at most.')).toBeInTheDocument()
   })
 
   it('names a search the server refuses', async () => {

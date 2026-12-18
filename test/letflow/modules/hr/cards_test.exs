@@ -874,4 +874,27 @@ defmodule Letflow.Modules.Hr.CardsTest do
     assert Enum.any?(entries, &(&1.action == "hr_employee_card.updated"))
     refute inspect(entries) =~ "secret-reason"
   end
+
+  test "A-5: the limit of the reason is a CHARACTER count, so a Russian reason of 1000 characters is kept",
+       ctx do
+    id = card(ctx)
+
+    # 1000 characters of Cyrillic are 2000 bytes. The screen states 1000 characters (the textarea of the
+    # archive dialog), so the server counts characters: a byte count refused a reason the user could not
+    # shorten any further (the gui_review finding of 18 Dec 2026).
+    reason = String.duplicate("Ошибка", 200) |> String.slice(0, 1000)
+    assert String.length(reason) == 1000
+    assert byte_size(reason) == 2000
+
+    ok = as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => reason})
+    assert ok.status == 200, ok.resp_body
+    assert json(ok)["archive_reason"] == reason
+
+    # one character more is refused, and the refusal names the length
+    other = card(ctx)
+    too_long = as_officer(ctx, :post, "/employees/#{other}/archive", %{"reason" => reason <> "!"})
+    assert too_long.status == 422
+    assert too_long.resp_body =~ "reason_too_long"
+    refute json(as_officer(ctx, :get, "/employees/#{other}"))["archived"]
+  end
 end

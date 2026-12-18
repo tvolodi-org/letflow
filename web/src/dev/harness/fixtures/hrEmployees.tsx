@@ -1,7 +1,7 @@
 /** Harness fixtures of the employee screens (HR slice H1, build row W2; BP-HR-03): the list of the cards, the
  *  empty list, the create form, the card and the change log of the card. Invented employees only (D-261):
  *  no name of a real person is in this file. Own file (one registry line). */
-import { useEffect, type ReactElement } from 'react'
+import { useEffect, useRef, type ReactElement } from 'react'
 import { useIntl } from 'react-intl'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -131,6 +131,22 @@ const dismissedCardRoute: FixtureRoute = {
 const archivedCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-archived' && method === 'GET',
   reply: () => ({ status: 200, body: ARCHIVED_CARD }),
+}
+/** T-4742: the archive write refused. The body is the problem of the server (the reason code sits next to
+ *  the detail of the problem, as `Letflow.Api.Error.serialise/1` sends it): the card was archived by another
+ *  officer in the meantime, so the write of this one is refused. */
+const archiveRefusedRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/archive' && method === 'POST',
+  reply: () => ({
+    status: 422,
+    body: {
+      type: 'about:blank',
+      title: 'request refused',
+      status: 422,
+      detail: 'request refused',
+      reason: 'already_archived',
+    },
+  }),
 }
 const historyRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/history' && method === 'GET',
@@ -268,6 +284,46 @@ const dismissalOrderRoute: FixtureRoute = {
       body: { type: 'agreement', last_working_day: '2026-12-31', application_id: 'doc-1', compensation_days: 5, compensation_amount: '100000' },
     },
   }),
+}
+
+/** Harness only: opens the archive dialog, writes a reason and presses the confirm, so that the screen shows
+ *  the refusal of the write (T-4742: the write error is a state of the screen - the design system, rule 3). */
+const archiveWriteRefused = async (): Promise<void> => {
+  const wait = (ms: number): Promise<void> => new Promise(resolve => window.setTimeout(resolve, ms))
+  const until = async (selector: string): Promise<HTMLElement | null> => {
+    for (let tries = 0; tries < 60; tries += 1) {
+      const control = document.querySelector<HTMLElement>(selector)
+      if (control) return control
+      await wait(50)
+    }
+    return null
+  }
+  const archive = await until('[data-testid="hr-employee-card-archive"]')
+  archive?.click()
+  const box = await until('textarea[name="hr-employee-archive-reason"]')
+  if (!box) return
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+    box,
+    'Card made by mistake (invented)',
+  )
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+  await wait(150)
+  const confirm = await until('[data-testid="hr-employee-archive-dialog-confirm"]')
+  confirm?.click()
+  await wait(500)
+}
+
+/** Harness only: runs the script once per mount (also under StrictMode), holding the ready signal until it
+ *  has finished (the pattern of the asset card fixture). */
+function ArchiveWriteRefused({ children }: { children: ReactElement }): ReactElement {
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= archiveWriteRefused()
+    void running.current.finally(() => window.setTimeout(release, 250))
+    return release
+  }, [])
+  return children
 }
 
 export const hrEmployeeScreens: HarnessScreen[] = [
@@ -453,6 +509,20 @@ export const hrEmployeeScreens: HarnessScreen[] = [
         <PressTestId testId="hr-employee-card-archive">
           <HrEmployeesPage employeeId="card-1" />
         </PressTestId>,
+      ),
+  },
+  {
+    // T-4742: the archive write refused: the dialog stays open and names the refusal in its banner (the
+    // design system, rule 3: the write error is a state of the screen).
+    name: 'hr-employee-card-archive-refused',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute, archiveRefusedRoute],
+    render: () =>
+      page(
+        <ArchiveWriteRefused>
+          <HrEmployeesPage employeeId="card-1" />
+        </ArchiveWriteRefused>,
       ),
   },
   {

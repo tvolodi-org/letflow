@@ -159,8 +159,9 @@ export function hrRefusalId(err: unknown): string {
     case 'invalid_filter':
       return 'hr.employees.refusal.invalid_filter'
     case 'reason_required':
-    case 'reason_too_long':
       return 'hr.employees.refusal.reason_required'
+    case 'reason_too_long':
+      return 'hr.employees.refusal.reason_too_long'
     case 'already_archived':
     case 'not_archived':
       return 'hr.employees.refusal.archive_state'

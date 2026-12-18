@@ -472,8 +472,16 @@ function HrEmployeeCardInner({
         path={t('hr.employees.card.title')}
         status={
           current ? (
-            <StatusPill tone={statusTone(current.status)} data-testid="hr-employee-card-status">
-              {text(`hr.card.status.${current.status ?? 'candidate'}`, current.status ?? 'candidate')}
+            // T-4742 (the gui_review finding of 18 Dec 2026): an archived card shows the archived state in
+            // the header pill too, with the neutral tone of the list, so that one screen carries one status
+            // word (the list said "Archived", the header said "Working" next to the archive banner).
+            <StatusPill
+              tone={archived ? 'neutral' : statusTone(current.status)}
+              data-testid="hr-employee-card-status"
+            >
+              {archived
+                ? t('hr.employees.archived')
+                : text(`hr.card.status.${current.status ?? 'candidate'}`, current.status ?? 'candidate')}
             </StatusPill>
           ) : undefined
         }
@@ -499,7 +507,9 @@ function HrEmployeeCardInner({
                   {t('hr.employees.card.edit')}
                 </Button>
               )}
-              {!archived && !editing && (
+              {/* T-4742 (the gui_review finding of 18 Dec 2026): a dismissed card is read-only, so it is
+                  not offered for the archive either (the Edit action above carries the same guard). */}
+              {!dismissed && !archived && !editing && (
                 <Button
                   variant="secondary"
                   size="sm"

@@ -102,7 +102,15 @@ defmodule Letflow.Modules.Hr.Cards do
   @probation_keys ~w(probation_end_date probation_passed_date probation_passed_by)
 
   @archive_keys ~w(archived archived_at archived_by archive_reason)
-  @archive_reason_max_bytes 1000
+  # T-4742 (the gui_review finding of 18 Dec 2026): the limit of the reason is a CHARACTER count, so
+  # that it is the number the screen states (the textarea of the dialog accepts 1000 characters of any
+  # script) and the number the refusal message names. The house pattern of the sibling reasons of the
+  # module: the character limit, counted with String.length/1 (leave_movements.ex, timesheets.ex).
+  @archive_reason_max_chars 1000
+  # SF-01: the byte bound comes before any per-character work. It is eight bytes per character of the
+  # limit, so a reason of the limit in any script (a Cyrillic character is two bytes, an emoji four)
+  # passes it and only the character count decides.
+  @archive_reason_bytes_max 8_000
 
   @log_keys @card_keys ++ @deduction_keys ++ @probation_keys ++ @archive_keys
 
@@ -256,7 +264,8 @@ defmodule Letflow.Modules.Hr.Cards do
   no erase function") keeps every card. An archived card is hidden from the list by default,
   read-only, and can be restored.
 
-  `reason` is required (a text of at most #{@archive_reason_max_bytes} bytes, checked before any
+  `reason` is required (a text of at most #{@archive_reason_max_chars} characters, the unit the
+  screen states and the unit the refusal message names; the byte bound of the body comes before the
   per-character work). The change log of the card (record history) carries who, when and why: the
   `archived`, `archived_at`, `archived_by` and `archive_reason` fields. One audit line
   `hr_employee_card.updated` names the fields, never the reason.
@@ -329,14 +338,19 @@ defmodule Letflow.Modules.Hr.Cards do
   defp check_not_archived(card),
     do: if(archived?(card), do: {:error, :already_archived}, else: :ok)
 
-  defp check_archive_reason(reason) when is_binary(reason) do
+  defp check_archive_reason(reason)
+       when is_binary(reason) and byte_size(reason) <= @archive_reason_bytes_max do
+    text = String.trim(reason)
+
     cond do
-      byte_size(reason) > @archive_reason_max_bytes -> {:error, :reason_too_long}
-      not String.valid?(reason) -> {:error, :reason_required}
-      String.trim(reason) == "" -> {:error, :reason_required}
-      true -> {:ok, String.trim(reason)}
+      not String.valid?(text) -> {:error, :reason_required}
+      text == "" -> {:error, :reason_required}
+      String.length(text) > @archive_reason_max_chars -> {:error, :reason_too_long}
+      true -> {:ok, text}
     end
   end
+
+  defp check_archive_reason(reason) when is_binary(reason), do: {:error, :reason_too_long}
 
   defp check_archive_reason(_), do: {:error, :reason_required}
 
