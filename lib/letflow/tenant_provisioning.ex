@@ -1401,7 +1401,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4374 (HR build slice 3, P-3): the optional number suffix of a series and the counter edit
     # exception of the counter guard. One column added; no existing row is altered.
     {20_261_211_100_001, Letflow.Repo.Migrations.NumberSequenceSuffixAndCounterEdit,
-     "20261211100001_number_sequence_suffix_and_counter_edit.exs"}
+     "20261211100001_number_sequence_suffix_and_counter_edit.exs"},
+    # T-4693 (tenant-defined roles 1/3): tenant_custom_roles, a named bundle of grantable
+    # permissions. Created empty; no existing row is altered.
+    {20_261_218_010_001, Letflow.Repo.Migrations.CreateTenantCustomRoles,
+     "20261218010001_create_tenant_custom_roles.exs"}
   ]
 
   @doc """
