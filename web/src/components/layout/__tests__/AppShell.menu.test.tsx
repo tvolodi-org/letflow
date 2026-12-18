@@ -191,6 +191,7 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     expect(stockLinks()).toEqual([])
     // The load-error state says so and offers a retry that brings the items back.
     expect(await screen.findByTestId('nav-module-menu-failed')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveAttribute('data-tone', 'danger')
     getMenu.mockResolvedValue(ANSWER)
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     await screen.findByRole('link', { name: 'Documents from server' })
@@ -201,6 +202,7 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     getMenu.mockReturnValue(new Promise(() => {}))
     await renderShell()
     expect(await screen.findByTestId('nav-module-menu-loading')).toBeInTheDocument()
+    expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
     expect(stockLinks()).toEqual([])
   })
 })

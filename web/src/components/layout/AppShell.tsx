@@ -11,6 +11,8 @@ import { TestEnvironmentBanner } from './TestEnvironmentBanner'
 import { SkipLink } from './SkipLink'
 import { TenantHeader } from './TenantHeader'
 import { TopBar } from '@/components/ui/TopBar'
+import { Banner } from '@/components/ui/Banner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
@@ -334,16 +336,25 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
             </div>
           ))}
           {menuPending && installedModules.length > 0 && (
-            <p className="lf-sidenav__empty" role="status" aria-busy="true" data-testid="nav-module-menu-loading">
-              {navMessages[uiLocale].moduleMenu.loading}
-            </p>
+            <div className="lf-sidenav__empty" role="status" aria-busy="true" data-testid="nav-module-menu-loading">
+              <span className="sr-only">{navMessages[uiLocale].moduleMenu.loading}</span>
+              <Skeleton width="80%" />
+              <Skeleton width="60%" />
+              <Skeleton width="70%" />
+            </div>
           )}
           {menuFailed && (
-            <div className="lf-sidenav__empty" role="alert" data-testid="nav-module-menu-failed">
-              <p className="lf-sidenav__empty">{navMessages[uiLocale].moduleMenu.failed}</p>
-              <button type="button" className="lf-btn lf-btn--ghost lf-btn--sm" onClick={() => void refetchMenu()}>
-                {navMessages[uiLocale].moduleMenu.retry}
-              </button>
+            <div data-testid="nav-module-menu-failed">
+              <Banner
+                tone="danger"
+                action={
+                  <button type="button" className="lf-btn lf-btn--ghost lf-btn--sm" onClick={() => void refetchMenu()}>
+                    {navMessages[uiLocale].moduleMenu.retry}
+                  </button>
+                }
+              >
+                {navMessages[uiLocale].moduleMenu.failed}
+              </Banner>
             </div>
           )}
           {searching && matchCount === 0 && (
