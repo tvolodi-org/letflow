@@ -164,7 +164,49 @@ const timeDraft = (kind: string): HarnessScreen => ({
   render: () => page(<HrOrdersPage newOrder />),
 })
 
+
+/** The cards the picker finds (invented, D-261): the list answers by the filter, a card by its id. */
+const PICKER_CARDS = [
+  { record_id: 'c-1', surname: 'Invented', name: 'Employee', personnel_number: '000001', iin: '900101300123' },
+  { record_id: 'c-2', surname: 'Invented', name: 'Second', personnel_number: '000002' },
+]
+const pickerListRoute = (items: unknown[], status = 200): FixtureRoute => ({
+  match: (path, method) => path === '/api/v1/modules/hr/employees' && method === 'GET',
+  reply: () => ({ status, body: status === 200 ? { items, next_cursor: null } : { title: 'Fixture refusal', status } }),
+})
+const pickerCardRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/employees/') && method === 'GET',
+  reply: (_s, path) => ({ status: 200, body: PICKER_CARDS.find((c) => path.endsWith(c.record_id)) ?? PICKER_CARDS[0] }),
+}
+/** Harness only: types a text into the picker of the first line and presses its Search button. */
+function TypeInPicker({ text, children }: { text: string; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      const input = document.querySelector<HTMLInputElement>('[name="hr-order-employee-0"]')
+      const button = document.querySelector<HTMLElement>('[data-testid="hr-order-employee-0-search"]')
+      if (!input || !button) return
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      window.setTimeout(() => button.click(), 30)
+      window.clearInterval(t)
+    }, 30)
+    return () => window.clearInterval(t)
+  }, [text])
+  return children
+}
+const pickerScreen = (name: string, text: string, list: FixtureRoute, path = '/orders/new?kind=bonus'): HarnessScreen => ({
+  name,
+  initialPath: path,
+  routes: [list, pickerCardRoute, listRoute(ORDERS), orderRoute, settingsRoute],
+  render: () => page(text === '' ? <HrOrdersPage newOrder /> : <TypeInPicker text={text}><HrOrdersPage newOrder /></TypeInPicker>),
+})
+
 export const hrOrdersScreens: HarnessScreen[] = [
+  pickerScreen('hr-order-picker-empty', '', pickerListRoute([])),
+  pickerScreen('hr-order-picker-results', '000001', pickerListRoute(PICKER_CARDS)),
+  pickerScreen('hr-order-picker-nomatch', 'Nobody', pickerListRoute([])),
+  pickerScreen('hr-order-picker-refused', '000001', pickerListRoute([], 403)),
+  pickerScreen('hr-order-picker-chosen', '', pickerListRoute(PICKER_CARDS), '/orders/new?kind=bonus&employee=c-1'),
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, settingsRoute],

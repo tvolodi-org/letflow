@@ -30,6 +30,14 @@
   },
   "steps": [
     {
+      "id": "U0",
+      "actor": "hr_officer",
+      "says": "Read the card of the invented employee: the picker of the order searches the cards by the personnel number, so the run needs that number and not the id of the card.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 },
+      "save": { "employee_personnel_number": "$.personnel_number" }
+    },
+    {
       "id": "U1",
       "actor": "hr_officer",
       "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run.",
@@ -65,7 +73,7 @@
     {
       "id": "U4",
       "actor": "hr_officer",
-      "says": "Write the day off with the hours of it, the consent of the employee, the order of the payment, the basis and the employee.",
+      "says": "Write the day off with the hours of it, the consent of the employee, the order of the payment, the basis and the employee. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         {
           "fill": {
@@ -73,9 +81,11 @@
             "Количество часов": "8",
             "Порядок оплаты": "UAT: оплата по часовому тарифу",
             "Основание": "UAT: приказ по выходному дню ${run_id}",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "check": "Согласие работника получено" },
         { "click": { "id": "hr-order-add-date" } },
         {
@@ -120,7 +130,7 @@
     {
       "id": "U7",
       "actor": "hr_officer",
-      "says": "A working day is refused: this order is for a day off or a holiday.",
+      "says": "A working day is refused: this order is for a day off or a holiday. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Работа в выходной или праздничный день" },
@@ -129,9 +139,11 @@
             "Дата работы": "${working_date}",
             "Количество часов": "8",
             "Основание": "UAT: приказ по рабочему дню",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "click": "Сохранить черновик" },
         { "expect_text": "Этот день — рабочий: приказ оформляется на выходной или праздник." },
         { "screenshot": "weekend-work-refused" }
@@ -140,16 +152,18 @@
     {
       "id": "U8",
       "actor": "hr_officer",
-      "says": "An order without a day is refused too: the order names at least one day of the work.",
+      "says": "An order without a day is refused too: the order names at least one day of the work. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Работа в выходной или праздничный день" },
         {
           "fill": {
             "Основание": "UAT: приказ без дня",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "click": "Сохранить черновик" },
         { "expect_text": "Укажите хотя бы один день работы." }
       ]

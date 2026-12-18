@@ -215,7 +215,7 @@
           "expect_visible": "Основание"
         },
         {
-          "expect_visible": "ID карточки сотрудника"
+          "expect_visible": "Сотрудник"
         },
         {
           "fill": {
