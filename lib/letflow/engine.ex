@@ -7205,7 +7205,9 @@ defmodule Letflow.Engine do
       instance_id: row.instance_id,
       error_type: :platform_step_failed,
       affected: {:node, row.node_id},
-      reason: "platform step failed (#{code})",
+      reason:
+        Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite.kind_message(code, "en") ||
+          "platform step failed (#{code})",
       variables: landing_variables(row, prefix),
       details:
         Map.merge(
