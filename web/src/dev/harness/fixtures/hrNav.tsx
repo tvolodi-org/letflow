@@ -104,4 +104,6 @@ export const hrNavScreens: HarnessScreen[] = [
   { name: 'hr-nav-without', routes: routesFor(false), render: () => page(withoutHr) },
   // T-4711: the answer of /me/menu failed: the shell says so and offers a retry.
   { name: 'hr-nav-failed', routes: routesFor(true, true), render: () => page(withHr) },
+  // T-4711: /me/menu never answers: the shell shows the skeleton rows of the loading state.
+  { name: 'hr-nav-loading', routes: [{ match: (path, method) => path === '/api/v1/me/menu' && method === 'GET', pending: true, reply: () => ({ status: 200, body: {} }) }, ...routes], render: () => page(withHr) },
 ]
