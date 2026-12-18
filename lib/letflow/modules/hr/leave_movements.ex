@@ -11,6 +11,12 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
 
   The one balance function is `balance_at/3`: these movements plus the days earned (on read, D4).
 
+  H5-5: the `compensation` movement is written by the approval of a dismissal order (the days of
+  that order with a minus sign, on the day of the order) and written back by the cancelling order
+  (the same days with a plus sign). The order proposes the days from the balance at its own date
+  (`proposed_days/3`); the officer may change them. The days of a movement are the days one
+  movement holds (`max_days/0`): the order and the register share that bound.
+
   The register starts empty with this version: a leave order approved before it (module version
   below 0.9.0) has no `taken` row and is not counted, because the module has no upgrade hook that
   could write one. The officer records that opening balance with a correction, which is the way
@@ -39,7 +45,16 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   @reason_max 500
   @reason_bytes_max 2_000
   # The strict decimal of the entity type holds two decimals and three integer digits.
-  @days_max "999.99"
+  @max_days 999
+  @days_max "#{@max_days}.99"
+
+  @doc """
+  The whole days one movement of the register holds: the strict decimal of the entity type takes
+  three integer digits (`999.99`). The orders that write a movement refuse a larger number of
+  days, so the order and the register share one bound (H5-5).
+  """
+  @spec max_days() :: pos_integer()
+  def max_days, do: @max_days
 
   @doc """
   The stored balance of a card, its movements and the recalculation (see `recalculated/3`). An id
@@ -151,22 +166,27 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   @doc """
   The `compensation` movement of an approved dismissal order (H5-5): the typed days of the order
   with a minus sign, on the day of the order. An order with no days (or zero) writes nothing.
+
+  The days go through the guard of the register (`days/1`), so a number of days that one movement
+  cannot hold is refused with `:days_invalid` and nothing is written (INV-8: never a 500).
   """
   @spec record_compensation(String.t(), map(), map()) :: :ok | {:error, term()}
   def record_compensation(prefix, order, %{actor_id: actor}) when is_binary(prefix) do
     case order do
       %{"body" => %{"compensation_days" => days}, "employees" => [emp], "record_id" => id}
       when is_integer(days) and days > 0 ->
-        fv = %{
-          "employee_card_id" => emp,
-          "date" => order["order_date"] || Date.to_iso8601(Date.utc_today()),
-          "kind" => "compensation",
-          "days" => days_string(-days),
-          "source" => "order",
-          "source_id" => id
-        }
+        with {:ok, value} <- days(days_string(-days)) do
+          fv = %{
+            "employee_card_id" => emp,
+            "date" => order["order_date"] || Date.to_iso8601(Date.utc_today()),
+            "kind" => "compensation",
+            "days" => value,
+            "source" => "order",
+            "source_id" => id
+          }
 
-        with {:ok, _row} <- write(prefix, fv, actor, "hr-leave:compensation:" <> id), do: :ok
+          with {:ok, _row} <- write(prefix, fv, actor, "hr-leave:compensation:" <> id), do: :ok
+        end
 
       _ ->
         :ok
@@ -183,16 +203,22 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
          %Latest{} = comp <- movement_of(prefix, "compensation", id),
          %{"days" => days} = comp.field_values,
          %Latest{} = cancelling <- cancelling_order(prefix, id) do
-      fv = %{
-        "employee_card_id" => emp,
-        "date" => cancelling.field_values["order_date"],
-        "kind" => "returned",
-        "days" => days_string(Decimal.abs(decimal(days))),
-        "source" => "order",
-        "source_id" => cancelling.record_id
-      }
+      case days(days_string(Decimal.abs(decimal(days)))) do
+        {:ok, value} ->
+          fv = %{
+            "employee_card_id" => emp,
+            "date" => cancelling.field_values["order_date"],
+            "kind" => "returned",
+            "days" => value,
+            "source" => "order",
+            "source_id" => cancelling.record_id
+          }
 
-      with {:ok, _row} <- write(prefix, fv, actor, "hr-leave:comp-return:" <> id), do: :ok
+          with {:ok, _row} <- write(prefix, fv, actor, "hr-leave:comp-return:" <> id), do: :ok
+
+        {:error, reason} ->
+          {:error, reason}
+      end
     else
       _ -> :ok
     end
@@ -200,14 +226,18 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
 
   @doc """
   The unused leave days a dismissal order proposes (H5-5): the whole days of the balance at the
-  last working day, or `nil` when it is not above zero.
+  date the order stands on, or `nil` when it is not above zero or does not fit one movement.
+
+  The number is whole (D1: whole calendar days): the fraction below one day stays in the
+  register, and the officer records it with a correction. A balance above the days one movement
+  holds is not proposed: the officer types the number, and the order refuses it (R6).
   """
   @spec proposed_days(String.t(), term(), Date.t()) :: pos_integer() | nil
   def proposed_days(prefix, emp, %Date{} = as_of) do
     case balance_at(prefix, emp, as_of).balance
          |> Decimal.round(0, :floor)
          |> Decimal.to_integer() do
-      n when n > 0 and n <= 10_000 -> n
+      n when n > 0 and n <= @max_days -> n
       _ -> nil
     end
   end

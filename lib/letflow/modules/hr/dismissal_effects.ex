@@ -13,9 +13,10 @@ defmodule Letflow.Modules.Hr.DismissalEffects do
   `reverse/2` reopens the rows this order closed, sets the card `working` and the org employee
   active. A card that is no longer `dismissed` refuses with `:order_not_cancellable`.
 
-  H5-5: the approval writes the `compensation` movement of the leave balance (the typed days of
-  the order, `Letflow.Modules.Hr.LeaveMovements.record_compensation/3`); the reversal writes the
-  same days back as a `returned` movement.
+  H5-5: the approval writes the `compensation` movement of the leave balance (the days the order
+  carries, typed by the officer or proposed from the balance at the order date,
+  `Letflow.Modules.Hr.LeaveMovements.record_compensation/3`); the reversal writes the same days
+  back as a `returned` movement.
 
   The date of the dismissal is not a card field: `date/2` reads it from the order that stands.
   """

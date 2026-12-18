@@ -10,7 +10,13 @@ defmodule Letflow.Modules.Hr.Dismissal do
 
   The order body the officer sends is `type`, `last_working_day`, the basis (`application_id` or
   `application_not_needed_reason`, or `notice_id`) and the typed `compensation_days` and
-  `compensation_amount` (H5-5: an absent `compensation_days` is PROPOSED from the balance, D1 closed). `expand/3` checks the rules and copies position,
+  `compensation_amount`. H5-5 closes D1: an absent `compensation_days` is PROPOSED from the leave
+  balance at the ORDER DATE (the whole days of it, the floor; the officer may change the number),
+  and the approval writes the `compensation` movement of that many days (D1: the movement closes
+  the balance). The days are at most the days one movement of the register holds
+  (`Letflow.Modules.Hr.LeaveMovements.max_days/0`).
+
+  `expand/3` checks the rules and copies position,
   unit and contract from the open assignment of the employee (empty for a card entered without a
   hiring). The R4 check counts live, not cancelled dismissal ORDERS; the caller holds the card
   lock so two drafts cannot both pass.
@@ -63,7 +69,7 @@ defmodule Letflow.Modules.Hr.Dismissal do
          :ok <- check_start(assignment, last_day),
          :ok <- check_no_open(prefix, emp, self_id),
          :ok <- check_basis(prefix, type, body, emp) do
-      body = propose_days(prefix, emp, body, last_day)
+      body = propose_days(prefix, emp, body, fv["order_date"])
       {:ok, %{fv | "body" => Map.merge(body, copied(prefix, assignment))}}
     end
   end
@@ -186,13 +192,15 @@ defmodule Letflow.Modules.Hr.Dismissal do
   defp last_day(_), do: {:error, {:field_invalid, "last_working_day"}}
 
   # R6: whole days of zero or more; an amount of zero or more in tenge with at most two decimals
-  # (a digit-bounded text, so no huge number reaches a parser). Both may be left empty.
+  # (a digit-bounded text, so no huge number reaches a parser). Both may be left empty. The days
+  # are at most the days one movement of the leave register holds (H5-5): an order that could not
+  # be stored would be approved into a 500, so the draft refuses it with the plain field refusal.
   defp check_compensation(body) do
     days = body["compensation_days"]
     amount = body["compensation_amount"]
 
     cond do
-      not (is_nil(days) or (is_integer(days) and days >= 0 and days <= 10_000)) ->
+      not (is_nil(days) or (is_integer(days) and days >= 0 and days <= LeaveMovements.max_days())) ->
         {:error, {:field_invalid, "compensation_days"}}
 
       not (is_nil(amount) or amount?(amount)) ->
@@ -204,15 +212,26 @@ defmodule Letflow.Modules.Hr.Dismissal do
   end
 
   # H5-5 (closes D1): a body that leaves `compensation_days` out gets the whole unused days of
-  # the balance at the last working day; the officer changes it by sending the key (0 included).
-  defp propose_days(prefix, emp, body, last_day) do
+  # the balance at the ORDER DATE (the day the order is issued: the movement of the approval
+  # closes the balance of that day). The officer changes it by sending the key (0 included).
+  defp propose_days(prefix, emp, body, date) do
     with false <- Map.has_key?(body, "compensation_days"),
-         days when is_integer(days) <- LeaveMovements.proposed_days(prefix, emp, last_day) do
+         {:ok, day} <- order_date(date),
+         days when is_integer(days) <- LeaveMovements.proposed_days(prefix, emp, day) do
       Map.put(body, "compensation_days", days)
     else
       _ -> body
     end
   end
+
+  defp order_date(value) when is_binary(value) and byte_size(value) <= 10 do
+    case Date.from_iso8601(value) do
+      {:ok, day} -> {:ok, day}
+      _ -> :error
+    end
+  end
+
+  defp order_date(_value), do: :error
 
   defp amount?(a),
     do: is_binary(a) and byte_size(a) <= 18 and a =~ ~r/\A(0|[1-9]\d{0,14})(\.\d{1,2})?\z/
