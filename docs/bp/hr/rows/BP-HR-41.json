@@ -1,0 +1,87 @@
+{
+  "id": "BP-HR-41",
+  "area": "hr",
+  "title": "Dismiss an employee: application or notice, then the dismissal order",
+  "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; BUILT (T-4452, H4-2): approving the order closes the assignment on the last working day, sets the card dismissed and read-only and the org employee inactive, and its cancelling order reverses all of it; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
+    "the employee card is working"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "dismissal tab of the employee card: application form",
+        "dismissal tab of the employee card: notice form"
+      ],
+      "functions": [
+        "create a draft, execute and approve",
+        "delete a draft, cancel an approved document (no open dismissal order)",
+        "notice number (series hr.notice, per year) and notice register row"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/dismissal-documents",
+        "GET /api/v1/modules/hr/dismissal-documents/:id",
+        "POST /api/v1/modules/hr/dismissal-documents/:id/approve",
+        "DELETE /api/v1/modules/hr/dismissal-documents/:id",
+        "POST /api/v1/modules/hr/dismissal-documents/:id/cancel"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/dismissal-documents/:id",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents/:id/approve",
+        "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/dismissal-documents/:id",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents/:id/cancel",
+        "lib/letflow/modules/hr/dismissal_documents.ex"
+      ],
+      "result": "an approved application, or an approved notice with its number"
+    },
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "dismissal tab of the employee card and the order screen: dismissal order form"
+      ],
+      "functions": [
+        "refusal rules R1 to R6",
+        "copy position, unit and contract from the open assignment"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/orders"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/dismissal.ex"
+      ],
+      "result": "a draft dismissal order; its approval dismisses the employee (H4-2) and its cancelling order restores them"
+    }
+  ],
+  "inputs": [
+    "basis document fields",
+    "last working day",
+    "typed compensation days and amount"
+  ],
+  "outputs": [
+    "basis document",
+    "notice register row",
+    "draft dismissal order"
+  ],
+  "refusals": [
+    "an employee who is not working",
+    "the probation type with no probation, a passed or an ended one",
+    "a last working day before the start of the assignment",
+    "a second open dismissal order",
+    "no approved basis document and no reason",
+    "negative or fractional compensation days, a negative amount",
+    "deleting a document that is not a draft; cancelling one that is not approved, or while a dismissal order is open",
+    "a caller without HrAccess is refused; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser outlines: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json and BP-PLATFORM-65-dismissal-probation-ui.json (planned, H4-5); layout in h4-dismissal.md section 4. Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H4 design docs/bp/hr/h4-dismissal.md section 5 (H4-1 to H4-5); owner D-276, D-277",
+  "status": "partial"
+}

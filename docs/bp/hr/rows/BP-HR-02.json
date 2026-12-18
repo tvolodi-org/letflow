@@ -1,0 +1,63 @@
+{
+  "id": "BP-HR-02",
+  "area": "hr",
+  "title": "Give a role the HR permission of the company",
+  "description": "The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the HR data (owner D-276 point 1, 14 Dec 2026, task T-4555: the HR module follows the NORMAL model, there is no parallel list of people; the Chief HR Officer list of task B2 is gone). The grant is stored per tenant in the hr module's tenant row (key role_grants) and read at the request edge from the platform's per-role overlay (lib/letflow/api/tenant_grants.ex); a missing, uninstalled or unreadable row is no grant (fail closed). HrAccess and HrOrdersSignRead (the director's read of the orders waiting for signature) are grantable to every tenant-assignable role (Authorization.grantable/0) and to no platform role; no built-in role holds it by itself, so the tenant administrator has no HR access until he grants it to a role he holds himself. Every change writes one audit line. CORE: least privilege for personal data (ISO/IEC 27001:2022 A.5.15 and A.5.18, UNVERIFIED; Law of the Republic of Kazakhstan on personal data and its protection, UNVERIFIED). TENANT CUSTOMIZATION: which role carries the HR permission (upgrade-safe, never written by an upgrade). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+  "actors": [
+    {
+      "role": "TENANT_ADMIN",
+      "permission": "UsersGroupsRolesManage"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed (BP-HR-01)"
+  ],
+  "tasks": [
+    {
+      "actor": "TENANT_ADMIN",
+      "forms": [
+        "Roles and permissions (admin groups)"
+      ],
+      "functions": [
+        "the per-role grant overlay (task T-4555, built)",
+        "the screen of the tenant administrator: the role picker, the permission boxes and the save that replaces the list of the role whole (task T-4555, built)",
+        "HrAccess and HrOrdersSignRead (existing permissions)"
+      ],
+      "route": [
+        "GET /api/v1/tenant/role-grants",
+        "PUT /api/v1/tenant/role-grants"
+      ],
+      "code_refs": [
+        "lib/letflow/api/authorization.ex",
+        "lib/letflow/api/tenant_grants.ex",
+        "web/src/pages/admin/RolePermissionsCard.tsx",
+        "lib/letflow/routers/tenant_role_grants.ex::PUT /api/v1/tenant/role-grants",
+        "web/src/modules/hr/hrPermissions.ts"
+      ],
+      "result": "every user who holds the role holds HrAccess in this tenant only; one audit line per change",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "the role",
+    "the list of permissions"
+  ],
+  "outputs": [
+    "the stored grants of the role"
+  ],
+  "status": "partial",
+  "entry": "direct",
+  "definition": "no",
+  "uat": "no",
+  "report": "see report",
+  "refusals": [
+    "a caller without UsersGroupsRolesManage gets 403",
+    "a role that may not be granted anything (a platform role) is refused 422",
+    "a permission outside the closed list is refused 422 and nothing is stored",
+    "a permission of a module that is not installed is refused 404",
+    "a tenant administrator WITHOUT the grant of his own role opens an HR route and gets 403 (no catch-all)"
+  ],
+  "scenario": "test/uat/browser/BP-HR-02-role-grant-ui.json"
+}

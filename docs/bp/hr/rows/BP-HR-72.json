@@ -1,0 +1,59 @@
+{
+  "id": "BP-HR-72",
+  "area": "hr",
+  "title": "The director reads and prints the HR orders waiting for signature",
+  "description": "The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). The three routes and the permission HrOrdersSignRead are built (task H7-2, lib/letflow/modules/hr/signature_orders.ex); the screen comes with H7-5. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Director",
+      "permission": "HrOrdersSignRead"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed",
+    "the user holds HrOrdersSignRead (D2)"
+  ],
+  "tasks": [
+    {
+      "actor": "Director",
+      "forms": [
+        "nav: Orders for signature"
+      ],
+      "functions": [
+        "active_for_print/3",
+        "print log line"
+      ],
+      "route": [
+        "GET /api/v1/modules/hr/orders-for-signature",
+        "GET /api/v1/modules/hr/orders-for-signature/:id",
+        "POST /api/v1/modules/hr/orders-for-signature/:id/print"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month",
+        "lib/letflow/modules/hr/signature_orders.ex",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/close"
+      ],
+      "result": "the director has read and printed; the order state is unchanged",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "the order"
+  ],
+  "outputs": [
+    "the print",
+    "a print log line"
+  ],
+  "refusals": [
+    "a director asking for a change, a draft, a closed order or the employee card gets the not-found answer; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser outline: test/uat/browser/BP-HR-72-director-orders-ui.json (written by task H7-5); the Chief HR Officer sets up the data. Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
+  "status": "partial"
+}

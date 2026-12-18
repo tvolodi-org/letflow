@@ -1,0 +1,28 @@
+[
+  {
+    "id": "BP-ROWSDEMO-01",
+    "area": "rowsdemo",
+    "title": "Receive the goods of the demo",
+    "description": "The storekeeper records the goods that arrive.",
+    "actors": [
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockWrite"
+      }
+    ],
+    "status": "planned"
+  },
+  {
+    "id": "BP-ROWSDEMO-02",
+    "area": "rowsdemo",
+    "title": "Post the goods of the demo",
+    "description": "A tenant administrator posts what the storekeeper recorded.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "StockApprove"
+      }
+    ],
+    "status": "implemented"
+  }
+]

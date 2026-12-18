@@ -1,0 +1,13 @@
+{
+  "id": "BP-ROWSDEMO-02",
+  "area": "rowsdemo",
+  "title": "Post the goods of the demo",
+  "description": "A tenant administrator posts what the storekeeper recorded.",
+  "actors": [
+    {
+      "role": "TENANT_ADMIN",
+      "permission": "StockApprove"
+    }
+  ],
+  "status": "implemented"
+}
