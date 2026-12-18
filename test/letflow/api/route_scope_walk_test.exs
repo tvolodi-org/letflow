@@ -468,6 +468,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4458 (H5-3): the leave balance register of a card and its correction
                  {"GET", "/employees/:id/leave-balance", :tenant_wide},
                  {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},
+                 # T-4750: the kinds of the register the caller may create (the "New order" menu), tenant-wide
+                 {"GET", "/order-kinds", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},
