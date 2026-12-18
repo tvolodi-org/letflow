@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 24 process(es): 2 implemented, 14 partial, 8 planned. Executed by: 23 direct, 1 definition.
+The area `hr` has 29 process(es): 2 implemented, 14 partial, 13 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -35,6 +35,11 @@ The area `hr` has 24 process(es): 2 implemented, 14 partial, 8 planned. Executed
 | BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 | BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 | BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | planned | direct | no | no | see report |
+| BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | planned | direct | no | no | see report |
+| BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex:21) and EA... | Chief HR Officer | planned | direct | no | no | see report |
+| BP-HR-94 | Correct, cancel or delete a day of the working calendar | The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the ro... | Chief HR Officer | planned | direct | no | no | see report |
+| BP-HR-95 | Print the working calendar of a year | The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter... | Chief HR Officer | planned | direct | no | no | see report |
 
 ## BP-HR-01 -- Install the HR module in a company
 
@@ -741,11 +746,158 @@ The Chief HR Officer cancels an approved (or printed) transfer order by a cancel
 - UAT: browser outline: the cancellation of the cleanup of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.
 - security: no
 
+## BP-HR-91 -- See the working calendar of a year and the day in it
+
+The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9, planned). TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex:76 rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json:1, marked UNVERIFIED in its own source line), but no company can enter its own calendar (hr-audit-2026-12.md section 1.2: 'entry screen: no task yet'). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx:73), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx:212). The permission is the existing :HrAccess (priv/modules/hr/access.json:6); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `admin/hr/calendar (planned)`, `admin/hr/calendar/day/:id (planned)`, call `GET /api/v1/modules/hr/working-calendar`, `GET /api/v1/modules/hr/working-calendar/:id`, function `Letflow.CountryPack.WorkingCalendar.rows/2`, `Letflow.CountryPack.WorkingCalendar.kinds/0`, `the shared month grid (CalendarGrid)`
+   Result: the days of the year and the day that is open
+2. **Chief HR Officer**: screen `the year header of the calendar list (planned): the button 'take the country default'`, call `POST /api/v1/modules/hr/working-calendar/:year/take-over`, function `the effective rows of a year (planned: Letflow.Modules.Hr.WorkingCalendar.effective_rows/2)`, `Letflow.CountryPack.WorkingCalendar.rows/2`
+   Result: the year is the company's own; the country's rows of that year are the company's own days; the second take-over of the same year is refused (calendar_year_taken)
+
+**Refusals.**
+
+- a caller without HrAccess gets the plain 404 on every route (INV-5); the id is no oracle
+- a day of another tenant is not reachable (INV-1); no route takes a tenant identifier (INV-10)
+- the take-over is refused the second time for the same year (calendar_year_taken)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (written by task H9-3); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked until built.
+- security: no
+
+## BP-HR-92 -- Enter a public holiday or a shortened day of the working calendar
+
+The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the four kinds of the platform), the name of the day. The year of the day must be a year the company has opened: a day typed into a year that is not the company's own is refused (calendar_year_not_taken), because one typed day would otherwise make itself the whole calendar of that year and the country's other holidays of it would silently stop applying. The write is one row of the tenant's own table; the change log of the day keeps who wrote it and when (HR slice H9, planned). CORE: the days of the company's own calendar, entered once a year by one role. TENANT CUSTOMIZATION: the dates, the kinds and the names of the days. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D2, D4) and 5.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `admin/hr/calendar/new (planned), the create form in the panel`, call `POST /api/v1/modules/hr/working-calendar`, function `the tenant's calendar rows (Letflow.Modules.Hr.WorkingCalendar, planned)`, `the change log of the day`
+   Result: the company's own row of that day
+
+**Refusals.**
+
+- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- a day typed into a year that is not the company's own is refused (calendar_year_not_taken)
+- a kind outside the four of the platform is refused (calendar_kind_unknown)
+- a second row for a date that already has one is refused (calendar_day_exists)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4). Not walked until built.
+- security: no
+
+## BP-HR-93 -- Move a day off to another date (a swap of a working day)
+
+The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex:21) and EACH of them may stand alone: a substitute day off (the kind day_off_moved, a weekday that is a day off because a holiday was transferred to it) is one row, and the day it comes from is in the NAME of the day -- the KZ default of 2026 records four such rows (2026-03-09, 2026-05-11, 2026-08-31, 2026-10-26) and no worked_instead row at all (priv/country_pack/KZ/working_calendar_2026.json:1). A SWAP, the decree that also makes the weekend day a working day, is ONE act with TWO dates: the officer types the weekday that becomes a day off (day_off_moved) and the weekend day that is worked instead (worked_instead), and the system writes the two rows and links them, so the card of one half names the other. Editing a swap moves both dates together; deleting or cancelling one half does both (HR slice H9, planned). CORE: a moved day off is one decision; when it has two halves, they move together. TENANT CUSTOMIZATION: the dates and the name of the transfer. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D3) and 5.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `admin/hr/calendar/new (planned), the swap form in the panel and the substitute-day-off form next to it`, call `POST /api/v1/modules/hr/working-calendar`, function `the tenant's calendar rows (Letflow.Modules.Hr.WorkingCalendar, planned)`
+   Result: the two linked rows of the swap, or the one row of a substitute day off
+
+**Refusals.**
+
+- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- a swap without the second date is refused (calendar_transfer_dates_required)
+- two equal dates are refused (calendar_transfer_same_date)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4): the officer writes a swap of two dates, reads the card of one half, deletes one half (both are gone), and writes a substitute day off alone. Not walked until built.
+- security: no
+
+## BP-HR-94 -- Correct, cancel or delete a day of the working calendar
+
+The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the row stays, its state becomes cancelled, and the change log keeps the fact), or deletes a row of the company's own calendar (the day returns to the plain weekday rule). THE CALENDAR HAS NO DRAFT: a day the officer typed is in effect from the moment it is saved (the table has two states, active and cancelled), so 'delete a draft' means 'delete a row of the company's own calendar'. The delete is refused when the year of the row has a closed timesheet month (calendar_day_in_use), because the closed sheet was computed from that day; the cancel stays available and keeps the row. The platform's own rule for an order is the same shape (a draft order is deleted, an issued order is cancelled and kept: lib/letflow/modules/hr/router.ex:405, lib/letflow/modules/hr/orders.ex:508). The country's rows are read-only: the officer takes the default over first (BP-HR-91). CORE: a correction of a calendar row is logged and a closed month is not recomputed. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D5) and 5.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `admin/hr/calendar/day/:id (planned), the edit form in the panel`, call `PATCH /api/v1/modules/hr/working-calendar/:id`, `POST /api/v1/modules/hr/working-calendar/:id/cancel`, `DELETE /api/v1/modules/hr/working-calendar/:id`, function `the tenant's calendar rows (Letflow.Modules.Hr.WorkingCalendar, planned)`, `the change-log line of the day`
+   Result: the day is corrected, kept as cancelled, or removed
+
+**Refusals.**
+
+- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- the delete of a row of a year with a closed timesheet month is refused (calendar_day_in_use)
+- a cancelled row cannot be edited (calendar_day_cancelled)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4). Not walked until built.
+- security: no
+
+## BP-HR-95 -- Print the working calendar of a year
+
+The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter of the kind of every day) and the register of the days. The print is filled or empty, and the empty print has its own route (the pattern of the module: GET /orders/print-empty, lib/letflow/modules/hr/router.ex:353). The empty print is never refused for an empty year -- an empty calendar is what the officer asks for; the refusal calendar_year_empty belongs to the FILLED print of a year with no days. The template is a KZ default of the pack (priv/country_pack/KZ/pack.json:8) written in the closed layout language (lib/letflow/documents/form_print.ex:71), and a tenant prints from its own copy when it has one (lib/letflow/documents/official_form_templates.ex:209). CORE: the calendar of a year is printed as one sheet. TENANT CUSTOMIZATION: the tenant's own copy of the template. Design: docs/bp/hr/h9-working-calendar.md section 6.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer**: screen `the print buttons of the calendar list (planned)`, call `GET /api/v1/modules/hr/working-calendar/print`, `GET /api/v1/modules/hr/working-calendar/print-empty`, function `the prefilled print of the layout hr_working_calendar (planned)`, `the tenant's active copy of the template (Letflow.Documents.OfficialFormTemplates.active_for_print/3)`
+   Result: the printed calendar of the year, filled or empty
+
+**Refusals.**
+
+- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- the filled print of a year with no days is refused (calendar_year_empty); the empty print is never refused for it
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-95-calendar-print-ui.json (written by task H9-5). Not walked until built.
+- security: no
+
 ## Orphans (docs/bp/orphans-hr.md)
 
 This area has no orphan file (`docs/bp/orphans-hr.md` does not exist).
 
 ## Gaps of the area
 
-- 23 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83
-- 22 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83
+- 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 27 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
