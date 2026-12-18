@@ -271,6 +271,13 @@ defmodule Letflow.Modules.Hr.TransferTest do
     assert foreign.status == 404
     assert unknown.resp_body == foreign.resp_body
 
+    # C2: a unit that is there but is retired (the unit of the transfer is not live).
+    gone = unit!(a.schema_name, "Retired unit")
+    {:ok, _} = Org.retire_unit(a.schema_name, gone, opts())
+    conn = create(a, o, emp, gone, "")
+    assert conn.status == 422
+    assert conn.resp_body =~ "unit_inactive"
+
     # C3: a position that is not there is the same 404.
     conn = create(a, o, emp, other, Ecto.UUID.generate())
     assert conn.status == 404
@@ -282,6 +289,12 @@ defmodule Letflow.Modules.Hr.TransferTest do
 
     # C1: the card does not work.
     conn = create(a, o, cand, other, pos_other)
+    assert conn.status == 422
+    assert conn.resp_body =~ "employees_invalid"
+
+    # C1: a dismissed card does not work either (the clause refuses both).
+    dismissed = card!(a.schema_name, "dismissed", home)
+    conn = create(a, o, dismissed, other, pos_other)
     assert conn.status == 422
     assert conn.resp_body =~ "employees_invalid"
 
@@ -388,6 +401,36 @@ defmodule Letflow.Modules.Hr.TransferTest do
 
     order = body_of(hr_call(a, :get, "/orders/#{id}", o))
     assert order["state"] == "cancelled"
+  end
+
+  test "T-8: the filled print of an approved transfer order carries the new unit and position, and the order becomes printed",
+       %{a: a, o: o, emp: emp, other: other, pos_other: pos_other} do
+    id = body_of(create(a, o, emp, other, pos_other))["record_id"]
+    approved = body_of(hr_call(a, :post, "/orders/#{id}/approve", o))
+    number = approved["number"]
+    assert number =~ "К"
+
+    conn = hr_call(a, :post, "/orders/#{id}/print", o, %{}, %{"format" => "docx"})
+    assert conn.status == 200, conn.resp_body
+
+    text = docx_text(conn.resp_body)
+    assert text =~ "ПРИКАЗ о переводе работника"
+    assert text =~ "Other unit"
+    assert text =~ "Engineer"
+    assert text =~ printed_date(today())
+    # The number of the series is fixed at the approval and printed on the form (without the
+    # system label of the counter).
+    assert text =~ String.replace(number, ~r/^HR-\d{4}-/, "")
+
+    # The print makes the order `printed`.
+    order = body_of(hr_call(a, :get, "/orders/#{id}", o))
+    assert order["state"] == "printed"
+  end
+
+  defp docx_text(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {name, _} -> name == ~c"word/document.xml" end)
+    String.replace(xml, ~r/<[^>]*>/, " ")
   end
 
   defp printed_date(iso) do
