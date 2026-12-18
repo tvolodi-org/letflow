@@ -323,7 +323,10 @@ defmodule Letflow.Gh2622CiPushConcurrencyTest do
                "uat_tooling" => "UAT tooling tests",
                "warm-postgres-image" => "Warm postgres image cache",
                "merge-group-reuse" => "Merge-group reuse decision",
-               "product_citations" => "Doc citations (merged tree)"
+               "product_citations" => "Doc citations (merged tree)",
+               # T-4731: not required checks; they dispatch and report the Extended proof of a fix( PR
+               "fix_proof" => "Extended proof dispatch (fix PR)",
+               "proof_status" => "Extended proof verdict (fix PR)"
              }
     end
   end
