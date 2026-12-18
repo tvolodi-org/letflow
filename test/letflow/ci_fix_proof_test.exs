@@ -1,0 +1,393 @@
+defmodule Letflow.CiFixProofTest do
+  @moduledoc """
+  T-4731: the Extended proof of a `fix(` PR while main is red (scripts/ci_fix_proof.py).
+
+    * D: dispatch rules (fork, foreign branch, tag absent, non-fix title: no dispatch);
+    * M: marker rules in real temp git repositories (proof head ancestor of main, not an ancestor,
+      red sha not an ancestor of the proof head, unmerged proof, squash merge);
+    * R: a fix let into the queue while its proof ran, whose proof then turned RED, sets the tag
+      again on the fix's merge commit (`reopen:<sha>`);
+    * G: the merge-queue guard accepts success/pending only;
+    * W: the wiring in ci.yml.
+  """
+
+  use ExUnit.Case, async: true
+  @moduletag :unit
+  @moduletag :tmp_dir
+
+  @root Path.expand("../..", __DIR__)
+  @script Path.join(@root, "scripts/ci_fix_proof.py")
+  @ci_yml Path.join(@root, ".github/workflows/ci.yml")
+
+  defp py(args, opts \\ []) do
+    System.cmd("python3", ["-I", @script | args], [stderr_to_stdout: true] ++ opts)
+  end
+
+  defp git(dir, args) do
+    {out, 0} = System.cmd("git", ["-C", dir | args], stderr_to_stdout: true)
+    String.trim(out)
+  end
+
+  defp commit(dir, name) do
+    File.write!(Path.join(dir, name), name)
+    git(dir, ["add", name])
+
+    git(dir, [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@example.invalid",
+      "commit",
+      "-q",
+      "-m",
+      name
+    ])
+
+    git(dir, ["rev-parse", "HEAD"])
+  end
+
+  # main: base -> red ; branch `fix` from red: proof ; main then merges the fix (--no-ff) = merged
+  defp repo(dir) do
+    git(dir, ["init", "-q", "-b", "main"])
+    base = commit(dir, "base")
+    red = commit(dir, "red")
+    git(dir, ["checkout", "-q", "-b", "fix"])
+    proof = commit(dir, "fix")
+    git(dir, ["checkout", "-q", "main"])
+    %{base: base, red: red, proof: proof}
+  end
+
+  defp dispatch(overrides) do
+    args =
+      Map.merge(
+        %{
+          event: "pull_request",
+          title: "fix(ci): x",
+          tag: "1",
+          base: "o/r",
+          head_repo: "o/r",
+          head_ref: "team/T-4731"
+        },
+        Map.new(overrides)
+      )
+
+    py([
+      "dispatch-check",
+      "--event",
+      args.event,
+      "--title",
+      args.title,
+      "--tag-exists",
+      args.tag,
+      "--base-repo",
+      args.base,
+      "--head-repo",
+      args.head_repo,
+      "--head-ref",
+      args.head_ref
+    ])
+  end
+
+  describe "dispatch rules" do
+    test "D1 engine branch, same repo, fix title, tag present: dispatch" do
+      assert {"dispatch=true" <> _, 0} = dispatch([])
+      assert {"dispatch=true" <> _, 0} = dispatch(title: "chore: y [main-fix]")
+    end
+
+    test "D2 a fork gets no dispatch" do
+      assert {"dispatch=false reason=head repository" <> _, 0} = dispatch(head_repo: "evil/r")
+      assert {"dispatch=false" <> _, 0} = dispatch(head_repo: "")
+    end
+
+    test "D3 a foreign branch name gets no dispatch" do
+      for ref <- ["feature/x", "team/T-1; rm", "main", "team/T-", "xteam/T-5"] do
+        assert {"dispatch=false reason=head branch" <> _, 0} = dispatch(head_ref: ref)
+      end
+    end
+
+    test "D4 tag absent, non-fix title or other event: no dispatch" do
+      assert {"dispatch=false reason=main is not red" <> _, 0} = dispatch(tag: "0")
+      assert {"dispatch=false reason=title" <> _, 0} = dispatch(title: "feat: x")
+      assert {"dispatch=false reason=not a pull_request" <> _, 0} = dispatch(event: "push")
+    end
+  end
+
+  describe "marker rules" do
+    @describetag :tmp_dir
+
+    test "M1 merged proof head (ancestor of main) with red as its ancestor clears", %{tmp_dir: d} do
+      r = repo(d)
+
+      git(d, [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@e.invalid",
+        "merge",
+        "-q",
+        "--no-ff",
+        "fix",
+        "-m",
+        "m"
+      ])
+
+      main = git(d, ["rev-parse", "HEAD"])
+
+      assert {"clears=true\n", 0} =
+               py([
+                 "proof-clears",
+                 "--repo-dir",
+                 d,
+                 "--red",
+                 r.red,
+                 "--proof",
+                 r.proof,
+                 "--main",
+                 main
+               ])
+
+      # equal counts as an ancestor
+      assert {_, 0} =
+               py([
+                 "proof-clears",
+                 "--repo-dir",
+                 d,
+                 "--red",
+                 r.red,
+                 "--proof",
+                 main,
+                 "--main",
+                 main
+               ])
+    end
+
+    test "M2 proof head that is not an ancestor of main (unmerged PR) never clears", %{tmp_dir: d} do
+      r = repo(d)
+      main = git(d, ["rev-parse", "main"])
+
+      assert {"clears=false\n", 1} =
+               py([
+                 "proof-clears",
+                 "--repo-dir",
+                 d,
+                 "--red",
+                 r.red,
+                 "--proof",
+                 r.proof,
+                 "--main",
+                 main
+               ])
+    end
+
+    test "M3 red sha not an ancestor of the proof head never clears", %{tmp_dir: d} do
+      r = repo(d)
+      git(d, ["checkout", "-q", "-b", "old", r.base])
+      old = commit(d, "old")
+      git(d, ["checkout", "-q", "main"])
+
+      git(d, [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@e.invalid",
+        "merge",
+        "-q",
+        "--no-ff",
+        "old",
+        "-m",
+        "m"
+      ])
+
+      main = git(d, ["rev-parse", "HEAD"])
+
+      assert {"clears=false\n", 1} =
+               py([
+                 "proof-clears",
+                 "--repo-dir",
+                 d,
+                 "--red",
+                 r.red,
+                 "--proof",
+                 old,
+                 "--main",
+                 main
+               ])
+    end
+
+    test "M4 squash merge: the merge commit stands in for the proof head", %{tmp_dir: d} do
+      r = repo(d)
+      git(d, ["merge", "-q", "--squash", "fix"])
+
+      git(d, [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@e.invalid",
+        "commit",
+        "-q",
+        "-m",
+        "fix (#9)"
+      ])
+
+      main = git(d, ["rev-parse", "HEAD"])
+
+      assert {_, 1} =
+               py([
+                 "proof-clears",
+                 "--repo-dir",
+                 d,
+                 "--red",
+                 r.red,
+                 "--proof",
+                 r.proof,
+                 "--main",
+                 main
+               ])
+
+      assert {_, 0} =
+               py([
+                 "proof-clears",
+                 "--repo-dir",
+                 d,
+                 "--red",
+                 r.red,
+                 "--proof",
+                 r.proof,
+                 "--main",
+                 main,
+                 "--merged",
+                 main
+               ])
+    end
+
+    test "M5 garbage shas are refused, not trusted", %{tmp_dir: d} do
+      repo(d)
+
+      assert {_, 1} =
+               py(["proof-clears", "--repo-dir", d, "--red", "x", "--proof", "y", "--main", "z"])
+    end
+  end
+
+  describe "reconcile" do
+    @describetag :tmp_dir
+
+    test "R1 green proof of a merged fix clears; unmerged proof leaves the tag", %{tmp_dir: d} do
+      r = repo(d)
+      pre = git(d, ["rev-parse", "main"])
+      git(d, ["merge", "-q", "--squash", "fix"])
+
+      git(d, [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@e.invalid",
+        "commit",
+        "-q",
+        "-m",
+        "fix (#9)"
+      ])
+
+      main = git(d, ["rev-parse", "HEAD"])
+      base = ["reconcile", "--repo-dir", d, "--red", r.red, "--main"]
+
+      assert {"clear\n", 0} =
+               py(base ++ [main, "--proof", r.proof, "--state", "success", "--merged", main])
+
+      assert {"none\n", 0} =
+               py(base ++ [pre, "--proof", r.proof, "--state", "success", "--merged", ""])
+
+      assert {"none\n", 0} =
+               py(base ++ [main, "--proof", r.proof, "--state", "pending", "--merged", main])
+    end
+
+    test "R2 a fix merged while its proof ran, proof then RED: tag set again on the fix merge", %{
+      tmp_dir: d
+    } do
+      r = repo(d)
+      git(d, ["merge", "-q", "--squash", "fix"])
+
+      git(d, [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@e.invalid",
+        "commit",
+        "-q",
+        "-m",
+        "fix (#9)"
+      ])
+
+      merge = git(d, ["rev-parse", "HEAD"])
+
+      for state <- ["failure", "error"] do
+        assert {out, 0} =
+                 py([
+                   "reconcile",
+                   "--repo-dir",
+                   d,
+                   "--red",
+                   r.red,
+                   "--main",
+                   merge,
+                   "--proof",
+                   r.proof,
+                   "--state",
+                   state,
+                   "--merged",
+                   merge
+                 ])
+
+        assert out == "reopen:#{merge}\n"
+      end
+
+      # a red proof of a fix that is NOT merged does not touch the tag
+      assert {"none\n", 0} =
+               py([
+                 "reconcile",
+                 "--repo-dir",
+                 d,
+                 "--red",
+                 r.red,
+                 "--main",
+                 r.red,
+                 "--proof",
+                 r.proof,
+                 "--state",
+                 "failure",
+                 "--merged",
+                 merge
+               ])
+    end
+  end
+
+  describe "queue guard and body line" do
+    test "G1 success and pending pass; failure, error and missing block" do
+      assert {"ok: " <> _, 0} = py(["gate", "--state", "success"])
+      assert {"ok: " <> _, 0} = py(["gate", "--state", "pending"])
+
+      for s <- ["failure", "error", ""] do
+        assert {"BLOCK: " <> _, 1} = py(["gate", "--state", s])
+      end
+    end
+
+    test "G2 the proof line is the one check_pr_gates.sh reads" do
+      assert {"Extended proof: run 77 success\n", 0} =
+               py(["proof-line", "--run-id", "77", "--conclusion", "success"])
+    end
+  end
+
+  describe "wiring in ci.yml" do
+    test "W1 jobs, input, guard and marker call the script" do
+      ci = File.read!(@ci_yml)
+      assert ci =~ "proof_for_pr:"
+      assert ci =~ "  fix_proof:"
+      assert ci =~ "  proof_status:"
+      assert ci =~ "ci_fix_proof.py dispatch-check"
+      assert ci =~ "ci_fix_proof.py gate"
+      assert ci =~ "ci_fix_proof.py reconcile"
+      assert ci =~ "context=extended-proof"
+      # the dispatch job never runs for a fork pull request
+      assert ci =~ "github.event.pull_request.head.repo.full_name == github.repository"
+    end
+  end
+end

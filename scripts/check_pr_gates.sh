@@ -5,6 +5,9 @@
 #
 # Usage: check_pr_gates.sh <PR number>
 #        check_pr_gates.sh --body-file <file> --files <file> [--title <text>]   (local check)
+#        add --main-red when the tag ci-main-red exists (T-4731): a fix( / [main-fix] PR body then
+#        needs the line `Extended proof: run <id> <success|pending|failure>`, written by the
+#        publisher from the `extended-proof` status (scripts/ci_fix_proof.py proof-line), not by hand.
 # Limits: `gh pr view --json files` is capped at about 100 files; a `CI: ... failure` line passes
 # (the script checks form, not outcome).
 # Exit: 0 ok or out of scope, 1 problems (one line each on stdout), 2 bad arguments.
@@ -12,12 +15,13 @@ set -u
 
 usage() { echo "usage: $0 <PR number> | --body-file <file> --files <file> [--title <text>]"; exit 2; }
 
-body_file="" files_file="" title="" pr=""
+body_file="" files_file="" title="" pr="" main_red=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --body-file) [ $# -ge 2 ] || usage; body_file=$2; shift 2 ;;
     --files)     [ $# -ge 2 ] || usage; files_file=$2; shift 2 ;;
     --title)     [ $# -ge 2 ] || usage; title=$2; shift 2 ;;
+    --main-red)  main_red=1; shift ;;
     -*)          usage ;;
     *)           [ -z "$pr" ] || usage; pr=$1; shift ;;
   esac
@@ -36,6 +40,16 @@ if [ -n "$pr" ]; then
   files_file=$tmp/files
 else
   [ -n "$body_file" ] && [ -n "$files_file" ] && [ -r "$body_file" ] && [ -r "$files_file" ] || usage
+fi
+
+# T-4731: while main is red, a fix PR must carry the Extended proof line (any file set).
+is_fix=0
+case "$title" in [Ff][Ii][Xx]|[Ff][Ii][Xx][\(:!]*|*"[main-fix]"*|*"[MAIN-FIX]"*|*"[Main-Fix]"*) is_fix=1 ;; esac
+if [ "$main_red" = 1 ] && [ "$is_fix" = 1 ]; then
+  if ! grep -qE '^Extended proof: run [0-9]+ (success|pending|failure)[[:space:]]*$' "$body_file"; then
+    echo "PROBLEM: fix PR while main is red: 'Extended proof: run <id> <success|pending|failure>' line missing (T-4731)"
+    exit 1
+  fi
 fi
 
 in_scope=0

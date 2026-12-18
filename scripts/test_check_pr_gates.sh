@@ -56,6 +56,19 @@ check "fix PR with bad Missed-by" 1 "${valid}Introduced-by: unknown
 Missed-by: nobody
 " "$t/files" "fix: y"
 
+# T-4731: --main-red needs the Extended proof line on a fix( PR
+checkred() { # <name> <expected rc> <body> <title>
+  printf '%s' "$3" > "$t/body"
+  bash "$here/check_pr_gates.sh" --main-red --body-file "$t/body" --files "$t/docs_only" --title "$4" >/dev/null
+  rc=$?
+  if [ "$rc" = "$2" ]; then echo "PASS $1 (rc=$rc)"; else echo "FAIL $1 (rc=$rc expected $2)"; fail=1; fi
+}
+checkred "main red: fix without proof line" 1 "no line" "fix(GH #1): y"
+checkred "main red: fix with proof line" 0 "Extended proof: run 123 pending
+" "fix(GH #1): y"
+checkred "main red: [main-fix] without proof line" 1 "x" "chore: y [main-fix]"
+checkred "main red: non-fix needs no line" 0 "x" "feat: y"
+
 bash "$here/check_pr_gates.sh" > /dev/null
 rc=$?
 if [ "$rc" = 2 ]; then echo "PASS no arguments (rc=2)"; else echo "FAIL no arguments (rc=$rc)"; fail=1; fi

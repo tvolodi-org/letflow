@@ -74,6 +74,17 @@ Steps:
 5. Operator escape (only if the tag is stale, for example the red commit was reverted and the run
    was cancelled): `git push origin :refs/tags/ci-main-red`. Say why in the PR or report.
 
+T-4731, Extended proof on the PR: while `ci-main-red` exists, job `fix_proof` dispatches the Extended run
+(`workflow_dispatch`, input `proof_for_pr`) ON THE PR BRANCH for a `fix(` / `[main-fix]` pull request of this
+repository from an engine branch (`team/T-<n>`; never a fork, never another branch), once per head sha. Job
+`proof_status` writes the commit status `extended-proof` (success / failure; the run id is the link) with the
+workflow's own token. A fix group may queue while the status is pending; failure or no proof blocks it. The tag
+clears when a green proof's head (or, for a squash merge, the PR's merge commit) is an ancestor of main and the
+red sha is an ancestor of the proof head; a proof that turns red after the merge sets the tag again on the fix's
+merge commit. An unmerged PR proof never clears the tag. Rules and tests: `scripts/ci_fix_proof.py`,
+`test/letflow/ci_fix_proof_test.exs`. `check_pr_gates.sh --main-red` requires the body line
+`Extended proof: run <id> <conclusion>` on such a PR.
+
 Do not queue unrelated work as `[main-fix]` to jump the guard. Fix groups use bounded coverage;
 full verification belongs to extended CI.
 
