@@ -468,6 +468,17 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4458 (H5-3): the leave balance register of a card and its correction
                  {"GET", "/employees/:id/leave-balance", :tenant_wide},
                  {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},
+                 # T-4776 (HR slice 9, H9-1): the working calendar of a year -- the list, the day,
+                 # the take-over, the create, the edit, the cancel and the delete, all declared
+                 # tenant-wide (the company's own rows over the country default; no route takes a
+                 # tenant identifier).
+                 {"GET", "/working-calendar", :tenant_wide},
+                 {"GET", "/working-calendar/:id", :tenant_wide},
+                 {"POST", "/working-calendar", :tenant_wide},
+                 {"POST", "/working-calendar/:year/take-over", :tenant_wide},
+                 {"PATCH", "/working-calendar/:id", :tenant_wide},
+                 {"POST", "/working-calendar/:id/cancel", :tenant_wide},
+                 {"DELETE", "/working-calendar/:id", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},
