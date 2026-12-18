@@ -80,17 +80,11 @@ defmodule Letflow.Modules.CatalogItems do
     min_upgradable_from: "0.1.0",
     depends_on: [],
     pack: "modules/catalog_items/pack.json",
-    permissions: [:CatalogLotsWrite, :CatalogConversionRead, :CatalogLotQuality],
+    permissions: [],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
-    route_policies: [
-      {"POST", "/lots", :CatalogLotsWrite},
-      {"PATCH", "/lots/:id", :CatalogLotsWrite},
-      {"POST", "/lots/:id/retire", :CatalogLotsWrite},
-      {"POST", "/lots/:id/quality", :CatalogLotQuality},
-      {"GET", "/convert", :CatalogConversionRead}
-    ],
+    route_policies: [],
     # MES-L1: lots made before 0.7.0 have no quality_status and read as released (what stock did until now). No data step:
     # a declarative backfill fails a tenant whose catalog_lot type has no instance yet (StepExec `step_error`).
     manages_entity_types: [

@@ -656,7 +656,7 @@ defmodule Letflow.Modules.Stock.StockWorkbookApplyTest do
   describe "route registration (QWA-12)" do
     test "QWA-12 POST /stock-workbook/apply is in the route policies", _ctx do
       manifest = Letflow.Modules.Stock.manifest()
-      routes = manifest.route_policies
+      routes = Letflow.Modules.Catalog.route_policies_of(manifest)
       assert {"POST", "/stock-workbook/apply", :StockWorkbookApply} in routes
     end
   end

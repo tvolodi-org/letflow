@@ -174,7 +174,9 @@ defmodule Letflow.Modules.Stock.DocumentPrintRouterTest do
     end
 
     test "R4 the route is declared in the module manifest" do
-      assert {"GET", "/documents/:id/print", :StockRead} in Stock.manifest().route_policies
+      assert {"GET", "/documents/:id/print", :StockRead} in Letflow.Modules.Catalog.route_policies_of(
+               Stock.manifest()
+             )
     end
   end
 

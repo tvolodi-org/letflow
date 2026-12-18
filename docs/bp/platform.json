@@ -5695,9 +5695,9 @@
           "no screen of its own: the check runs on every request to a module's route"
         ],
         "functions": [
-          "today: a module's route gets its permission from the manifest route_policies",
+          "today: a module's route gets its permission from its own data file priv/modules/<id>/access.json (assets, catalog_items, codes, hr, locations, maintenance, org, stock), or from the manifest route_policies (exam, procurement); mes_core declares no permission and no route, so it needs no file",
           "today: an HR route gets its permission from the routes of the module's data file priv/modules/hr/access.json (slice 2, T-4646)",
-          "planned: the other modules' routes get it from their own data files"
+          "planned: exam and procurement move their permissions and routes into their own data files (follow-ups; mes_core declares none)"
         ],
         "route": [
           "every route under /api/v1/modules/<module>/"
@@ -5705,7 +5705,7 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:1756",
           "priv/modules/hr/access.json:15",
-          "lib/letflow/modules/stock/stock.ex:514"
+          "priv/modules/stock/access.json:16"
         ],
         "result": "the request is let through or refused by the permission of its route; the HR lines are declared in the HR module's data file"
       },
@@ -5724,7 +5724,7 @@
         "code_refs": [
           "lib/letflow/api/authorization.ex:2183",
           "lib/letflow/api/authorization.ex:2196",
-          "lib/letflow/modules/catalog.ex:752"
+          "lib/letflow/modules/catalog.ex:762"
         ],
         "result": "a role of the company holds the permission; the administrator has no HR access until a role they hold gets it, before and after the change"
       }

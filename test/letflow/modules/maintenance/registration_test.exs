@@ -18,7 +18,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     assert m.version == "0.10.0"
     assert m.depends_on == ["assets"]
 
-    assert m.permissions == [
+    assert Letflow.Modules.Catalog.permissions_of(m) == [
              :MaintenanceRequestCreate,
              :MaintenanceRead,
              :MaintenanceOrderManage,
@@ -28,7 +28,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
 
     assert m.role_grants == %{}
     assert m.required_roles == []
-    assert length(m.route_policies) == 28
+    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 28
 
     assert m.manages_entity_types == [
              "maintenance_work_request",
@@ -165,16 +165,27 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
       assert m.scope_declarations[t] == :tenant_wide
     end
 
-    assert {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter} in m.route_policies
+    assert {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter} in Letflow.Modules.Catalog.route_policies_of(
+             m
+           )
   end
 
   test "M-09: maintenance_plan_due is a managed, tenant-wide type of the module (M-7 B)" do
     m = Maintenance.manifest()
     assert "maintenance_plan_due" in m.manages_entity_types
     assert m.scope_declarations["maintenance_plan_due"] == :tenant_wide
-    assert {"POST", "/plans/run", :MaintenancePlanManage} in m.route_policies
-    assert {"PUT", "/classes/:id/plan", :MaintenancePlanManage} in m.route_policies
-    assert {"POST", "/cards/:card_id/plan/move", :MaintenancePlanManage} in m.route_policies
+
+    assert {"POST", "/plans/run", :MaintenancePlanManage} in Letflow.Modules.Catalog.route_policies_of(
+             m
+           )
+
+    assert {"PUT", "/classes/:id/plan", :MaintenancePlanManage} in Letflow.Modules.Catalog.route_policies_of(
+             m
+           )
+
+    assert {"POST", "/cards/:card_id/plan/move", :MaintenancePlanManage} in Letflow.Modules.Catalog.route_policies_of(
+             m
+           )
   end
 
   test "M-07: docs/roles.md has a maintenance section and the module's atoms are listed in its matrix file" do

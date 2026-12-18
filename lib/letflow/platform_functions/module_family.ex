@@ -260,7 +260,7 @@ defmodule Letflow.PlatformFunctions.ModuleFamily do
       not is_atom(handler.permission) ->
         {:error, :module_entry_permission_invalid}
 
-      handler.permission not in Map.get(manifest, :permissions, []) ->
+      handler.permission not in Catalog.permissions_of(manifest) ->
         {:error, :module_entry_permission_not_declared}
 
       true ->

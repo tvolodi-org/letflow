@@ -20,10 +20,13 @@ defmodule Letflow.Signup.RealmProvisioner do
   @client_id "letflow-web"
   @realm_re ~r/^t-[0-9a-f]{20}$/
   @max_retry_after_ms 30_000
+  # T-4696: the longest Retry-After (seconds) of a provisioner 503 that is believed; more is unknown.
+  @max_busy_seconds 3600
 
   @type error ::
           :unavailable
           | {:rate_limited, non_neg_integer() | nil}
+          | {:busy, pos_integer() | nil}
           | :unauthorized
           | :invalid_request
           | :demo_cap_reached
@@ -177,6 +180,36 @@ defmodule Letflow.Signup.RealmProvisioner do
     end
   end
 
+  # Retry-After seconds, bounded: a missing, non-numeric, non-positive or absurd (> 3600) value is nil.
+  defp busy_seconds(headers) do
+    with {_, value} <- List.keyfind(headers, ~c"retry-after", 0),
+         {seconds, ""} <- value |> to_string() |> Integer.parse(),
+         true <- seconds in 1..@max_busy_seconds do
+      seconds
+    else
+      _other -> nil
+    end
+  end
+
+  defp names_creator_limit?(resp) do
+    case Jason.decode(resp) do
+      {:ok, map} when is_map(map) ->
+        Enum.any?(["error", "code", "message"], fn key ->
+          case Map.get(map, key) do
+            text when is_binary(text) and byte_size(text) <= 512 ->
+              down = String.downcase(text)
+              String.contains?(down, "creator") and String.contains?(down, "token")
+
+            _other ->
+              false
+          end
+        end)
+
+      _other ->
+        false
+    end
+  end
+
   defp marks_cap?(resp) do
     case Jason.decode(resp) do
       {:ok, map} when is_map(map) ->
@@ -200,6 +233,19 @@ defmodule Letflow.Signup.RealmProvisioner do
       end
 
     {:error, {:rate_limited, delay}}
+  end
+
+  # T-4696: a 503 that is the provisioner's OWN refusal (the creator token is over its limit, the
+  # create is refused before any call to the identity server) is `{:busy, seconds | nil}`: it carries
+  # a Retry-After header or its body names the creator-token limit. A bare 502/503/504 of the public
+  # proxy stays `:unavailable`.
+  defp classify(503, headers, resp) do
+    seconds = busy_seconds(headers)
+
+    if seconds != nil or List.keymember?(headers, ~c"retry-after", 0) or
+         names_creator_limit?(resp),
+       do: {:error, {:busy, seconds}},
+       else: {:error, :unavailable}
   end
 
   defp classify(status, _headers, _resp) when status in 400..499, do: {:error, :invalid_request}
@@ -286,7 +332,9 @@ defmodule Letflow.Signup.RealmProvisioner do
     http_opts = [
       timeout: cfg.http_timeout_ms,
       connect_timeout: cfg.connect_timeout_ms,
-      autoredirect: false
+      autoredirect: false,
+      # T-4696: httpc would sleep and retry a 503 that carries Retry-After by itself; the seconds go to the step's failure kind and the manual retry waits them out.
+      autoretry: 0
     ]
 
     case :httpc.request(method, request, http_opts, body_format: :binary) do

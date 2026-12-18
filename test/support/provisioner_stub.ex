@@ -91,6 +91,14 @@ defmodule Letflow.Test.ProvisionerStub do
         |> put_resp_content_type("application/json")
         |> send_resp(status, Jason.encode!(fun.(body)))
 
+      {:headers, headers, map} ->
+        conn
+        |> then(fn c ->
+          Enum.reduce(headers, c, fn {k, v}, acc -> put_resp_header(acc, k, v) end)
+        end)
+        |> put_resp_content_type("application/json")
+        |> send_resp(status, Jason.encode!(map))
+
       {:raw, binary} ->
         conn |> put_resp_content_type("application/json") |> send_resp(status, binary)
 

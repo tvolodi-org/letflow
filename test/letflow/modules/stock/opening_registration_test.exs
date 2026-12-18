@@ -46,7 +46,9 @@ defmodule Letflow.Modules.Stock.OpeningRegistrationTest do
              "stock_opening_line" => {:column, "org_unit_id"}
            }
 
-    assert {"POST", "/documents/:id/check", :StockPost} in m.route_policies
+    assert {"POST", "/documents/:id/check", :StockPost} in Letflow.Modules.Catalog.route_policies_of(
+             m
+           )
 
     rows =
       Letflow.Repo.all(

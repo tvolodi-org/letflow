@@ -77,18 +77,11 @@ defmodule Letflow.Modules.Locations do
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/locations/pack.json",
-    permissions: [:LocationsWrite],
+    permissions: [],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
-    route_policies: [
-      {"POST", "/nodes", :LocationsWrite},
-      {"PATCH", "/nodes/:id", :LocationsWrite},
-      {"POST", "/nodes/:id/move", :LocationsWrite},
-      {"POST", "/nodes/:id/retire", :LocationsWrite},
-      {"POST", "/links", :LocationsWrite},
-      {"POST", "/links/retire", :LocationsWrite}
-    ],
+    route_policies: [],
     manages_entity_types: ["location_node", "location_org_unit_link"],
     scope_declarations: %{
       "location_node" => :tenant_wide,

@@ -198,7 +198,7 @@ defmodule Letflow.Modules.Org.RouterTest do
     test "H3 the module permissions are held by TENANT_ADMIN and PLATFORM_ADMIN only" do
       alias Letflow.Api.Authorization
 
-      for atom <- Org.manifest().permissions do
+      for atom <- Letflow.Modules.Catalog.permissions_of(Org.manifest()) do
         holders =
           for role <- Enum.map(Authorization.roles(), &Atom.to_string/1),
               Authorization.has_permission?(

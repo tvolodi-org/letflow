@@ -168,7 +168,7 @@ file as one row of a Markdown table with exactly these columns, none empty:
 ```
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|
-| Letflow.Modules.Stock.Handlers.post_kind_change_out | lib/letflow/modules/stock/stock.ex:657 | posts the out leg of a kind change | REQ-NNN, git log -S ... | needed by the kind-change flow | give a process |
+| Letflow.Modules.Stock.Handlers.post_kind_change_out | lib/letflow/modules/stock/stock.ex:574 | posts the out leg of a kind change | REQ-NNN, git log -S ... | needed by the kind-change flow | give a process |
 ```
 
 - `history`: the requirement or the `git log -S` result the function came from.

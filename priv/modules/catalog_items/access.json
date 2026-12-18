@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "permissions": [
+    {"name": "CatalogLotsWrite", "kind": "ordinary"},
+    {"name": "CatalogConversionRead", "kind": "ordinary"},
+    {"name": "CatalogLotQuality", "kind": "ordinary"}
+  ],
+  "routes": [
+    {"method": "POST", "path": "/lots", "permission": "CatalogLotsWrite"},
+    {"method": "PATCH", "path": "/lots/:id", "permission": "CatalogLotsWrite"},
+    {"method": "POST", "path": "/lots/:id/retire", "permission": "CatalogLotsWrite"},
+    {"method": "POST", "path": "/lots/:id/quality", "permission": "CatalogLotQuality"},
+    {"method": "GET", "path": "/convert", "permission": "CatalogConversionRead"}
+  ]
+}

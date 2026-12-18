@@ -313,7 +313,7 @@ defmodule Letflow.Modules.Maintenance.MetersRouterTest do
 
   test "MT-8 the reading route is held by the narrow atom only", ctx do
     alias Letflow.Modules.Maintenance, as: M
-    policies = M.manifest().route_policies
+    policies = Letflow.Modules.Catalog.route_policies_of(M.manifest())
     assert {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter} in policies
 
     assert Enum.filter(policies, fn {_, _, a} -> a == :MaintenanceMeterReadingEnter end)

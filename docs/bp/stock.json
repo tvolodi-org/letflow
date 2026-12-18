@@ -93,7 +93,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:55",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -201,7 +201,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:118",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59",
           "lib/letflow/modules/stock/posting_rules.ex:16"
         ],
@@ -309,7 +309,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:181",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -416,7 +416,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:310",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -523,7 +523,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:373",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -629,7 +629,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:436",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator claims and completes the Post task (StockApprove); the document is posted and one ledger entry is written"
@@ -768,7 +768,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:514",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "a different person (distinct_from submit) with StockApprove completes approve; the opening is posted at its posting time"
@@ -863,7 +863,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:592",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "approve posts cause count_set (one leg = the difference); a key that moved since is refused balance_changed (stock alias quick_count_stale)"
@@ -1129,7 +1129,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:655",
-          "lib/letflow/modules/stock/stock.ex:634",
+          "lib/letflow/modules/stock/stock.ex:551",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the administrator completes Post: one ledger entry (cause count_difference, delta counted minus book); a freeze order's own posting is exempt from its freeze"
@@ -1258,7 +1258,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:247",
-          "lib/letflow/modules/stock/stock.ex:619"
+          "lib/letflow/modules/stock/stock.ex:536"
         ],
         "result": "the administrator completes Reverse; the ledger entry is negated; the document reads reversed"
       },
@@ -1397,7 +1397,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:592",
-          "lib/letflow/modules/stock/stock.ex:596"
+          "lib/letflow/modules/stock/stock.ex:513"
         ],
         "result": "the load's approve task posts the changes (or the system self-approves with the rule OFF)"
       },
@@ -1803,7 +1803,7 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/modules/stock/stock.ex:656",
+          "lib/letflow/modules/stock/stock.ex:573",
           "lib/letflow/modules/stock/ledger_policy/declare.ex:59"
         ],
         "result": "the stock entry (-q per line at from) and the asset entry commit together or not at all"
@@ -1858,7 +1858,7 @@
         ],
         "code_refs": [
           "priv/modules/stock/pack.json:55",
-          "lib/letflow/modules/stock/stock.ex:596",
+          "lib/letflow/modules/stock/stock.ex:513",
           "lib/letflow/engine/write_targets.ex:14",
           "test/letflow/engine/write_targets_test.exs:1"
         ],
@@ -3371,7 +3371,7 @@
         "code_refs": [
           "lib/letflow/modules/stock/router.ex:253",
           "lib/letflow/modules/stock/posting_rules.ex:16",
-          "lib/letflow/modules/stock/stock.ex:704",
+          "lib/letflow/modules/stock/stock.ex:621",
           "lib/letflow/ledger/codes.ex:16",
           "test/letflow/modules/stock/negative_balance_test.exs:64"
         ],
@@ -3674,7 +3674,7 @@
           "lib/letflow/routers/entities/record_writes.ex:72",
           "lib/letflow/routers/entities/record_writes.ex:239",
           "lib/letflow/entities/record_access.ex:75",
-          "lib/letflow/modules/stock/stock.ex:539",
+          "priv/modules/stock/access.json:41",
           "lib/letflow/api/error.ex:464",
           "test/letflow/routers/entities_managed_by_test.exs:1"
         ],

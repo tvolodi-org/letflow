@@ -172,6 +172,8 @@ defmodule Letflow.Modules.Codes.LabelsRouterTest do
   end
 
   test "R5-3 the route is in the manifest policies" do
-    assert {"POST", "/labels", :CodesRead} in Codes.manifest().route_policies
+    assert {"POST", "/labels", :CodesRead} in Letflow.Modules.Catalog.route_policies_of(
+             Codes.manifest()
+           )
   end
 end
