@@ -303,3 +303,7 @@ and its print template, and needs B3 and B4 merged.
 
 Masking of personal fields, encryption at rest, a reveal action, a read log of personal fields, the P-2 slice and field-level
 restriction. Nobody builds them unless the owner asks.
+
+## The employee picker of the order forms (QA report SR-15)
+
+The employee of an order line is not a typed card id. `web/src/modules/hr/HrEmployeePicker.tsx` searches the employee cards of the company through the existing list (`GET /api/v1/modules/hr/employees`, the same HR permission and tenant scope as the list page): 12 digits are an IIN (exact), any other text is tried as a personnel number (exact) and as a surname (the list's own surname match). Each match is shown as "surname name, personnel number, position"; the IIN is never shown. The line keeps the card id, "Replace" clears it, and a card id from the URL prefill is read once and shown the same way. Keyboard: arrow keys and Enter. A refused search (403) and an empty result have their own sentences in kk, ru and en.

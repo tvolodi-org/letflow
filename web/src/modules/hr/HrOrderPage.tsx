@@ -35,6 +35,7 @@ import { EMPTY_LEAVE, LeaveFields, LeaveOrderEmployee, LeavePreviewLines, leaveA
 import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
 import { DismissalOrderFields, todayIn } from './HrDismissal'
 import { dismissalBody, dismissalRefusalId, readDismissalValues } from './hrDismissal.api'
+import { HrEmployeePicker } from './HrEmployeePicker'
 import { HrPrintMenu } from './HrPrintMenu'
 import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
@@ -510,16 +511,16 @@ export default function HrOrderPage({
                     line.employee_id !== '' && <LeaveOrderEmployee key={line.employee_id} cardId={line.employee_id} />
                   ) : (
                   <FormRow key={index}>
-                    <Field label={t('hr.order.field.card')} width="m">
-                      <input
-                        name={`hr-order-employee-${index}`}
-                        value={line.employee_id}
-                        onChange={(e) => {
-                          setLines(lines.map((l, i) => (i === index ? { ...l, employee_id: e.target.value } : l)))
-                          setDirty(true)
-                        }}
-                      />
-                    </Field>
+                    <HrEmployeePicker
+                      name={`hr-order-employee-${index}`}
+                      label={t('hr.order.field.card')}
+                      disabled={!isDraft}
+                      value={line.employee_id}
+                      onChange={(id) => {
+                        setLines(lines.map((l, i) => (i === index ? { ...l, employee_id: id } : l)))
+                        setDirty(true)
+                      }}
+                    />
                     {!isTimeKind && !fixedEmployee && (
                       <Field label={t('hr.order.field.amount')} width="s">
                         <input
