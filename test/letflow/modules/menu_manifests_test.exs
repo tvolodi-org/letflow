@@ -199,7 +199,9 @@ defmodule Letflow.Modules.MenuManifestsTest do
       test "#{id}: a person holding one permission sees exactly the items of it" do
         for {permission, entries} <- Enum.group_by(unquote(Macro.escape(expected)), &elem(&1, 1)) do
           answer = Menu.for_caller([unquote(id)], [Atom.to_string(permission)])
-          assert Enum.sort(Enum.map(answer["items"], & &1["route"])) == Enum.sort(Enum.map(entries, &elem(&1, 0)))
+
+          assert Enum.sort(Enum.map(answer["items"], & &1["route"])) ==
+                   Enum.sort(Enum.map(entries, &elem(&1, 0)))
         end
       end
     end
