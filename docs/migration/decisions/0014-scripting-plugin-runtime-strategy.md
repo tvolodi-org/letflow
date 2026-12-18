@@ -89,8 +89,8 @@ PROVENANCE (historical, not current decision authority):
 in Stage 10)". Line 58: `return null; // Stub: actual implementation in Stage 10`.
 `grep -rn "Stage 10" src/wasm/` returns 12 hits across eight files, including
 `src/wasm/timeout.zig` (46 lines, lines 10 and 42: "will use real clock in Stage 10"),
-`src/wasm/module_registry.zig:72` ("Placeholder: use constant time"),
-`src/wasm/executor.zig:117`, and four `host_api/` placeholders
+`src/wasm/module_registry.zig` ("Placeholder: use constant time"),
+`src/wasm/executor.zig`, and four `host_api/` placeholders
 (`call_service.zig`, `read_variable.zig`, `write_variable.zig`, `uuid.zig`).
 
 PROVENANCE (historical, not current decision authority):
@@ -122,7 +122,7 @@ whatever dialect Letflow ships.
 
 `mix.exs` deps: `ecto_sql`, `postgrex`, `plug`, `bandit`, `jason`, `stream_data` (test
 only), `ueberauth_oidcc`. **No Lua, WASM, NIF, or Rustler dependency of any kind.**
-`.tool-versions` pins `elixir 1.20.3-otp-29` / `erlang 29.0.5`. `lib/letflow/application.ex:45`
+`.tool-versions` pins `elixir 1.20.3-otp-29` / `erlang 29.0.5`. `lib/letflow/application.ex`
 already supervises `{Task.Supervisor, name: Letflow.Engine.PluginTaskSupervisor}`.
 
 ## Evidence — Elixir ecosystem, from published documentation

@@ -1056,7 +1056,7 @@ With separation of duties on, the author of a script version may not confirm or 
 
 - implementation: `implemented`
 - UAT: scripted -- the runner scenario above runs this process.
-- security: yes (partial: SEC-DESIGNER-07 walks the module-owned protection of an active shipped definition: the replace is refused 409 by the not-draft rule (definitions.ex:2149-2157, routers/definitions.ex:942-943); delete, deprecate and archive are refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex:3910 and :3951-3952, routers/definitions.ex:1356-1393; delete of an active row goes through deprecate, routers/definitions.ex:1095-1096). Update of a stamped draft (definitions.ex:2125, :2154-2155) and hard delete (definitions.ex:2200-2224) carry the same owner rule and are not walked (a tenant has no module-owned draft to try them on). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant))
+- security: yes (partial: SEC-DESIGNER-07 walks the module-owned protection of an active shipped definition: the replace is refused 409 by the not-draft rule (definitions.ex, lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:process_key/rollback); delete, deprecate and archive are refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex and :3951-3952, lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:process_key/rollback; delete of an active row goes through deprecate, lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:process_key/rollback). Update of a stamped draft (definitions.ex, :2154-2155) and hard delete (definitions.ex) carry the same owner rule and are not walked (a tenant has no module-owned draft to try them on). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant))
 
 ## BP-DESIGNER-32 -- SECURITY: scripts are sandboxed and can be switched off
 
@@ -1148,7 +1148,7 @@ A process designer can compose a parent definition from a child definition with 
 
 **Gaps.**
 
-- Re-checked 3 Dec 2026: code (lib/letflow/engine/sub_process.ex prepare_child_activation), test (scripts/uat/tests/test_bp_designer_34.py) and the scenario (test/uat/processes/BP-DESIGNER-34-sub-process-proof.json, pilot list test/uat/pilot-scenarios.txt:11) exist; the positional-read defect of step A2s was fixed (positional_ok at the scenario :107, #5196); engine smokes of 1 Dec 2026 PASS (state/uat-runs/smoke-T-3496-bpm-default-BP-DESIGNER-34, smoke-T-3533-bpm-default-BP-DESIGNER-34: steps pass, cleanup pass, residue pass, 0 blocked). Not part of this scenario: the overhead measurement of the owner's technical question. READY.
+- Re-checked 3 Dec 2026: code (lib/letflow/engine/sub_process.ex prepare_child_activation), test (scripts/uat/tests/test_bp_designer_34.py) and the scenario (test/uat/processes/BP-DESIGNER-34-sub-process-proof.json, pilot list test/uat/pilot-scenarios.txt) exist; the positional-read defect of step A2s was fixed (positional_ok at the scenario :107, #5196); engine smokes of 1 Dec 2026 PASS (state/uat-runs/smoke-T-3496-bpm-default-BP-DESIGNER-34, smoke-T-3533-bpm-default-BP-DESIGNER-34: steps pass, cleanup pass, residue pass, 0 blocked). Not part of this scenario: the overhead measurement of the owner's technical question. READY.
 
 ## Orphans (docs/bp/orphans-designer.md)
 

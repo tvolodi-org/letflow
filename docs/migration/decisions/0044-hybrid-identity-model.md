@@ -34,45 +34,45 @@ one agent turn, in the sense of `docs/requirements.yaml`'s sizing rule.
 
 ### 1.1 Today's model, with citations
 
-- **One Keycloak host, one realm per tenant.** `docker-compose.yml:26` pins
-  `quay.io/keycloak/keycloak:26.2` and `docker-compose.yml:27` starts it with `start-dev
-  --import-realm`; `priv/keycloak/realms/bpm-default.json:3` is the single realm fixture in the
-  repository. QA runs the same image (`ai-dala-infra/landscape/services.md:177`) with realms
+- **One Keycloak host, one realm per tenant.** `docker-compose.yml` pins
+  `quay.io/keycloak/keycloak:26.2` and `docker-compose.yml` starts it with `start-dev
+  --import-realm`; `priv/keycloak/realms/bpm-default.json` is the single realm fixture in the
+  repository. QA runs the same image (`ai-dala-infra/landscape/services.md`) with realms
   `bpm-default`, `bilimbaga`, `swiftroute`, `meridian`, `vortex` plus `master`
-  (`ai-dala-infra/landscape/hosts/ubuntu-16gb-nbg1-1.md:203`).
+  (`ai-dala-infra/landscape/hosts/ubuntu-16gb-nbg1-1.md`).
 - **`tenants.idp_realm_id` is a strict partial 1:1 binding.** Unique partial index
-  `tenants_idp_realm_id_partial_index` (`priv/repo/migrations/20260816000001_create_tenants.exs:38`),
-  a single scalar column (`lib/letflow/identity/tenant.ex:71`), immutable after creation
-  (`tenant.ex:42-55`, `0006-identity-tables-schema-per-tenant.md:132-157`, "R5").
+  `tenants_idp_realm_id_partial_index` (`priv/repo/migrations/20260816000001_create_tenants.exs`),
+  a single scalar column (`lib/letflow/identity/tenant.ex`), immutable after creation
+  (`lib/letflow/identity/tenant.ex`, `docs/migration/decisions/0006-identity-tables-schema-per-tenant.md`, "R5").
 - **After login the tenant comes from the token's realm.** `Letflow.Plugs.AuthPipeline`
   runs verify token -> `extract_realm` -> `resolve_tenant` -> `guard_realm_ownership` ->
   `map_claims` -> `provision_user` -> `verify_local_account_state`
-  (`lib/letflow/plugs/auth_pipeline.ex:124-133`); `resolve_tenant_by_realm/1` is a
-  `Repo.get_by(Tenant, idp_realm_id: ...)` (`lib/letflow/identity.ex:150-151`). That call would
+  (`lib/letflow/plugs/auth_pipeline.ex`); `resolve_tenant_by_realm/1` is a
+  `Repo.get_by(Tenant, idp_realm_id: ...)` (`lib/letflow/identity.ex`). That call would
   raise on two matching rows; it is safe today only because the unique index forbids them.
 - **Trust source for token verification is the `tenants` table, re-resolved on every call.**
-  `0002-oidc-integration.md:168-175`; `lib/letflow/oidc/provider_registry.ex:21-27`.
+  `docs/migration/decisions/0002-oidc-integration.md`; `lib/letflow/oidc/provider_registry.ex`.
   `config :letflow, :oidc, :client_id` is one value for all realms
-  (`lib/letflow/oidc/token_verifier/oidcc.ex:147-156`), and each realm fixture carries a
-  `letflow-web` client with an audience mapper (`bpm-default.json:22,48`).
+  (`lib/letflow/oidc/token_verifier/oidcc.ex`), and each realm fixture carries a
+  `letflow-web` client with an audience mapper (`priv/keycloak/realms/bpm-default.json`).
 - **Accounts are per tenant, in the tenant's own Postgres schema.** 0006 D1
-  (`0006...md:30-33`). Authorisation is local data: effective roles are read per request from
-  the tenant schema's group membership (`auth_pipeline.ex:343-361`,
-  `lib/letflow/identity.ex:724`), and token role claims are only synced at JIT time
-  (`identity.ex:763-768`). Claim mapping and JIT behaviour are configured per realm
-  (`lib/letflow/oidc/claim_mapping_config.ex:53-75`,
-  `lib/letflow/oidc/jit_provisioning_config.ex:4-11`).
+  (`0006...md`). Authorisation is local data: effective roles are read per request from
+  the tenant schema's group membership (`lib/letflow/plugs/auth_pipeline.ex`,
+  `lib/letflow/identity.ex`), and token role claims are only synced at JIT time
+  (`identity.ex`). Claim mapping and JIT behaviour are configured per realm
+  (`lib/letflow/oidc/claim_mapping_config.ex`,
+  `lib/letflow/oidc/jit_provisioning_config.ex`).
 - **Pre-login tenant selection is weak.** The SPA reads a stored slug first, then `?realm=`,
   else asks `GET /api/tenant-config?host=` which always answers the default realm because no
-  host->tenant binding exists (`web/src/auth/tenantConfig.ts:29-47,49-62`;
-  `lib/letflow/routers/tenant_config.ex:218-249`). `ProtectedRoute` immediately calls
-  `signinRedirect` (`web/src/auth/ProtectedRoute.tsx:9-22`), so a user of a non-default tenant
+  host->tenant binding exists (`web/src/auth/tenantConfig.ts`;
+  `lib/letflow/routers/tenant_config.ex`). `ProtectedRoute` immediately calls
+  `signinRedirect` (`web/src/auth/ProtectedRoute.tsx`), so a user of a non-default tenant
   with no `?realm=` lands on the wrong realm (ISS-0727, cited in 0042 Context).
 - **Cross-tenant people are handled by an admin-linked switcher.** `tenant_memberships`
-  (`priv/repo/migrations/20260922000011_create_tenant_memberships.exs:28,34`) and
+  (`priv/repo/migrations/20260922000011_create_tenant_memberships.exs`) and
   `GET /api/v1/me/memberships` (0038; `lib/letflow/routers/me.ex`). Switching to another
   realm needs a silent-login that the code itself says only works "if tenant realms share SSO
-  via a federated upstream IdP" (`web/src/auth/tenantOidcRegistry.ts:34-36`); otherwise the
+  via a federated upstream IdP" (`web/src/auth/tenantOidcRegistry.ts`); otherwise the
   user is asked to sign in again.
 - **The current plan is the email-first directory (O1).** Decision 0042 (ratified) and 0043 (BA-decided by delegation; REVIEWER and SECURITY-REVIEWER gates still owed)
   (BA decisions D-A..D-H), requirements REQ-434..REQ-444. State in `docs/requirements.yaml`
@@ -80,7 +80,7 @@ one agent turn, in the sense of `docs/requirements.yaml`'s sizing rule.
   `pending`. In the tree: `lib/letflow/plugs/client_ip.ex` and
   `lib/letflow/plugs/login_discovery_rate_limit.ex` (+ `login_discovery_rate_limit/`) exist;
   there is no `tenant_login_directory` migration and no `Letflow.Routers.LoginDiscovery`
-  (`router.ex:111-135` mounts `/api/tenant-config`, `/api/mobile/tenant-config`, `/api/public`
+  (`router.ex` mounts `/api/tenant-config`, `/api/mobile/tenant-config`, `/api/public`
   and `/api/v1` only). Open PR #2201 (`feat/REQ-435-login-directory`, state OPEN, merge state
   CLEAN, title "MERGE HELD: pepper provisioning", last updated 2026-10-04) implements the whole
   former REQ-435 including the write hooks, on a single pepper.
@@ -95,12 +95,12 @@ one agent turn, in the sense of `docs/requirements.yaml`'s sizing rule.
 3. **Enterprise SSO.** A customer who wants its own corporate IdP (SAML/OIDC) has no
    designed path; 0042 Decision 7 fences brokering out of the email-first series.
 4. **Operational weight of one realm per tenant.** A new realm has to be hand-provisioned by
-   someone with Keycloak admin access (`docs/anti-patterns.md:3008-3016`; the QA lesson list
-   at `ai-dala-infra/shared/app-registry.md:250`), and Letflow has no Keycloak Admin client
+   someone with Keycloak admin access (`docs/anti-patterns.md`; the QA lesson list
+   at `ai-dala-infra/shared/app-registry.md`), and Letflow has no Keycloak Admin client
    (0042 Alternative 10).
 5. **Mobile.** The Flutter tier resolves a tenant by deep-link subdomain or manual slug and
-   then does OIDC against that tenant's realm (`docs/mobile/requirements.md:55-72`,
-   `0012-mobile-tier-stack.md:23`).
+   then does OIDC against that tenant's realm (`docs/mobile/requirements.md`,
+   `docs/migration/decisions/0012-mobile-tier-stack.md`).
 
 ### 1.3 What the user agreed
 
@@ -164,7 +164,7 @@ section 10. INV-6: each new path proves scoping (0042 design). INV-7: no interpo
 backfill. INV-8: notifier/mail/DB failure returns the neutral response. INV-9: no
 tenant-controlled outbound URL is requested by Letflow in Phase 1, and the notifier carries
 no tenant-derived URL (0042 Standing prohibition 12) (INV-9 text:
-`security-invariants.md:332-382`).
+`docs/agents/instructions/security-invariants.md`).
 
 **Migration from today.** None for users. Tables and code are additive; the feature is off
 outside dev until OQ-3 is answered (0043 D-D, REQ-444).
@@ -175,12 +175,12 @@ realm has "Login with email" enabled, 0042 OQ-8; realm-config checklist) = about
 Three requirements are already done (REQ-434, 436, 439).
 
 **Operational cost.** Unchanged shape: N realms for N dedicated tenants (QA: 5 plus `master`),
-one `letflow-web` client, role set and two protocol mappers per realm (`bpm-default.json:20-110`
+one `letflow-web` client, role set and two protocol mappers per realm (`priv/keycloak/realms/bpm-default.json`
 shows the per-realm pattern), per-realm backups and manual provisioning. New: a pepper per
 environment with rotation runbook (REQ-443), SMTP relay and credentials, the QA/prod nginx
 realip change (REQ-439). Realm count vs Keycloak memory: UNVERIFIED (spike S-12); the QA host
 is a CX43 with 8 vCPU and about 15 GiB RAM and no swap
-(`hosts/ubuntu-16gb-nbg1-1.md:31-32`), and no Keycloak memory limit is recorded in this
+(`hosts/ubuntu-16gb-nbg1-1.md`), and no Keycloak memory limit is recorded in this
 repository or in the landscape documents read.
 
 **Tenant-admin autonomy.** Full inside the realm if the platform operator hands a realm admin
@@ -195,7 +195,7 @@ separate Postgres schema per tenant (0006 D1). A realm-level compromise or misco
 affects one tenant.
 
 **Mobile impact.** None. Slug entry or deep link -> `GET /api/mobile/tenant-config` -> OIDC
-against that realm (`docs/mobile/requirements.md:55-72`). A later requirement could adopt the
+against that realm (`docs/mobile/requirements.md`). A later requirement could adopt the
 unauthenticated discovery endpoint in place of manual slug entry (design section 14).
 
 ### 2.2 O2 -- GitHub/Google model: one central login realm, tenants as organisations
@@ -235,14 +235,14 @@ person-level).
   only from a validated tenant id.
 - INV-2: unchanged mechanics; but token-carried role names are realm-wide, so they cannot be
   per tenant; Letflow already ignores them for live authorisation (it reads local groups per
-  request, `auth_pipeline.ex:343-361`) but still syncs them at JIT (`identity.ex:763-768`);
+  request, `lib/letflow/plugs/auth_pipeline.ex`) but still syncs them at JIT (`identity.ex`);
   the sync must be disabled for shared realms.
 - INV-3: not applicable.
 - INV-4: a new Keycloak Admin client (tenant/org/user provisioning) is a new standing secret
   with realm-wide power; today none exists in `lib/` (0042 Alternative 10).
 - INV-5: a caller-chosen selector for a tenant they do not belong to must be byte-identical to
   a non-existent tenant, with comparable DB round trips (INV-5 text:
-  `security-invariants.md:176-206`). New equivalence class, new tests.
+  `docs/agents/instructions/security-invariants.md`). New equivalence class, new tests.
 - INV-6: mandatory for the selector path.
 - INV-7, INV-8: unchanged discipline; the new lookup is normal Ecto.
 - INV-9: tenant-admin-supplied IdP metadata URLs (enterprise SSO) are fetched by Keycloak, not
@@ -297,11 +297,11 @@ separation (Postgres schema per tenant, 0006 D1) is unchanged IF per-tenant `use
 kept; if a central `users` table were chosen instead, 0006 D1 would be superseded for users,
 groups and `tenant_role` and the FK graph would need rework. This record assumes the former.
 
-**Mobile impact.** Medium. `flutter_appauth` Auth-Code + PKCE (`0012...md:23`) is unchanged,
-but `docs/mobile/requirements.md:208-211` ("The token audience MUST be scoped to the tenant
+**Mobile impact.** Medium. `flutter_appauth` Auth-Code + PKCE (`0012...md`) is unchanged,
+but `docs/mobile/requirements.md` ("The token audience MUST be scoped to the tenant
 realm") cannot hold for shared tenants (the audience is one client for all shared tenants,
-`oidcc.ex:147-156`); the tenant selector must be carried by the app on every API call; the
-tenant-config response (`requirements.md:63-72`) would need a shared-tier variant. Needs a
+`lib/letflow/oidc/token_verifier/oidcc.ex`); the tenant selector must be carried by the app on every API call; the
+tenant-config response (`docs/mobile/requirements.md`) would need a shared-tier variant. Needs a
 mobile requirement revision before any mobile work on shared tenants.
 
 ### 2.3 O3 -- Hybrid with tiers: 'shared' and 'dedicated', one entry point
@@ -347,7 +347,7 @@ What changes:
 1. `tenants` gains an `auth_mode` column (`dedicated` default, `shared`), read in the existing
    single join; no extra query. The discovery response does not change (see 2.3.1 step 4).
 2. `GET /api/tenant-config?realm=<slug>` learns to answer for a shared tenant (central
-   authority + selector). `resolve_realm` (`tenant_config.ex:230-239`) currently requires a
+   authority + selector). `resolve_realm` (`lib/letflow/routers/tenant_config.ex`) currently requires a
    non-null `idp_realm_id` to win; shared tenants have `idp_realm_id` NULL, so this function
    needs a second branch.
 3. A new routing source (Phase 4 only) for people who are NOT in the directory yet (invited
@@ -401,35 +401,35 @@ scope, 0042 Decision 7 and 0042 design item (k)).
 - **0006 D1 (per-tenant users): kept.** A shared tenant still has its own `users` row per
   member in its own schema; the central realm identity is authentication only. This is the
   shape 0038 describes ("every tenant reachable ... has its own per-tenant row",
-  `0038...md:65-75`). 0038 condition 3 speaks of rows created via each tenant's own realm
+  `0038...md`). 0038 condition 3 speaks of rows created via each tenant's own realm
   and JIT, whereas shared rows are created by invitation in a common realm: 0038 forbids
   nothing here but did not allow it either.
 - **0006 R5 (realm<->tenant bijection): kept for dedicated tenants, narrowed for shared ones.**
   Shared tenants carry `idp_realm_id` NULL, so `tenants_idp_realm_id_partial_index` and
   `Tenant.update_changeset/2` are untouched. What changes is R5's parenthetical "nullable only
-  when OIDC is off" (`0006...md:150-152`) and the sentence that `AuthPipeline` resolves the
-  tenant from the realm (`0006...md:152-157`): for the shared realm the tenant is resolved by
+  when OIDC is off" (`0006...md`) and the sentence that `AuthPipeline` resolves the
+  tenant from the realm (`0006...md`): for the shared realm the tenant is resolved by
   selector + membership. A new platform-level binding is required for the shared realm
   itself (a table such as `shared_identity_realms`, so the trust source stays a database
-  row that can be revoked immediately, in the spirit of `0002...md:168-175`). Two rules bind
+  row that can be revoked immediately, in the spirit of `0002...md`). Two rules bind
   it: (i) **disjointness** -- no realm may be both a `shared_identity_realms` row and some
   tenant's `tenants.idp_realm_id` (the unique index on `tenants` alone cannot prevent it);
   enforced in `Tenant.create_changeset`, in shared-realm creation, and by a DB trigger or at
   minimum a boot assertion; otherwise every shared-realm token would authenticate into that
-  dedicated tenant through the unchanged chain (`auth_pipeline.ex:126-133`); (ii) **realm
+  dedicated tenant through the unchanged chain (`lib/letflow/plugs/auth_pipeline.ex`); (ii) **realm
   kind decided once**: the dedicated-vs-shared decision is made a single time, BEFORE
   `resolve_tenant`, from the revocable database row, and the two branches never share state
   (a shared-realm token can never satisfy a dedicated tenant's chain; see S-11).
 - **0006 section 3.2 argument weakens.** Its safety claim, that two tenant schemas can never
   hold the same `(external_realm, external_id)` because R5 forbids a realm bound to two
-  tenants (`0006...md:188-195`), is false BY DESIGN for the shared realm: one `sub` legitimately
+  tenants (`0006...md`), is false BY DESIGN for the shared realm: one `sub` legitimately
   appears in several tenant schemas. The replacement guarantee is "a row exists in schema T
   only if an accepted invitation created it" (an admin creates invitations, never rows
   directly). This is a DOWNGRADE: the guarantee
   replaced was a database constraint (`tenants_idp_realm_id_partial_index`,
-  `0006...md:138-141`); the replacement is an application invariant. It therefore must be made
+  `0006...md`); the replacement is an application invariant. It therefore must be made
   structural: (a) exactly ONE dedicated writer creates shared-realm `users` rows (invitation
-  acceptance), a function distinct from `provision_oidc_user/4` (`identity.ex:127`, the JIT
+  acceptance), a function distinct from `provision_oidc_user/4` (`identity.ex`, the JIT
   insert), which must not be reused for it; (b) every other `users` writer
   (`provision_oidc_user/4`, `create_user/2`, `update_user_profile/3`) refuses an
   `external_realm` that is a shared realm, with a typed error; (c) a DB backstop where
@@ -440,19 +440,19 @@ scope, 0042 Decision 7 and 0042 design item (k)).
   must never match users by e-mail (`users.email` is not unique, 0042 design section 3.6). JIT is thus
   off for the shared realm by construction (2.3.5 item 4a), not by configuration. 0006
   section 8 itself names this claim as the one SECURITY-REVIEWER must re-derive
-  (`0006...md:304-306`); it must be re-derived again in Phase 2.
+  (`0006...md`); it must be re-derived again in Phase 2.
 - **0006 section 3.3 / 7.3 (multi-tenant human identity): this is the real supersession.**
   0038 and 0042 each amended only the lookup half and left "no single human identity spanning
-  multiple tenants" untouched (`0042...md:160-165`). A shared-tier account IS one
+  multiple tenants" untouched (`0042...md`). A shared-tier account IS one
   authentication identity spanning tenants (with per-tenant rows). Ratification of the shared
   tier therefore requires superseding 0006 section 7 item 3 ("reopenable only by superseding
-  this record", `0006...md:296-297`) and 0042's "What remains unchanged" paragraph, for the
+  this record", `0006...md`) and 0042's "What remains unchanged" paragraph, for the
   shared tier only.
 - **0038.** `tenant_memberships` stays what it is (admin-linked cross-tenant switch targets).
   Shared-tier membership is NOT stored there: 0038 forbids automatic or JIT-created rows in
-  that table (`0038...md:100-103`). The authoritative shared-tier membership is the per-tenant
+  that table (`0038...md`). The authoritative shared-tier membership is the per-tenant
   `users` row plus its invitation record. 0038 point 4 ("realm-resolution chain unchanged",
-  `0038...md:76-81`) is amended for the shared realm.
+  `0038...md`) is amended for the shared realm.
 
 #### 2.3.5 How tenant_id and roles stay derived in a shared realm (INV-1 style)
 
@@ -469,10 +469,10 @@ Summary of the rule O3 would adopt (also the O2 rule):
    an existence oracle. A member seeing their own inactive tenant is acceptable; it must not
    reveal other tenants.
    - **Collapsed response.** Unknown slug, non-member and not-invited produce ONE status and
-     ONE body, byte-identical (INV-5, `security-invariants.md:199-204`). Today's pipeline
+     ONE body, byte-identical (INV-5, `docs/agents/instructions/security-invariants.md`). Today's pipeline
      emits distinguishable bodies (401 "token realm does not match tenant", 403 "JIT
      provisioning disabled for this realm", 403 account inactive,
-     `auth_pipeline.ex:152-191`); the selector path must not reuse those for these cases.
+     `lib/letflow/plugs/auth_pipeline.ex`); the selector path must not reuse those for these cases.
    - **Uniform cost.** A non-existent slug costs zero tenant-schema queries while a real
      tenant costs a `users` lookup, so parity needs a deliberate DECOY query: for an unknown
      slug the server runs the same-shaped lookup against a fixed decoy target, so the
@@ -481,24 +481,23 @@ Summary of the rule O3 would adopt (also the O2 rule):
      tenant schema (never a no-op, a sleep or a cached answer). Phase 2 tests assert equal
      round trips and equal bytes.
 4. Roles: `list_effective_role_names` from that tenant's local groups
-   (`auth_pipeline.ex:353-361`). Token role claims are ignored for shared realms.
+   (`lib/letflow/plugs/auth_pipeline.ex`). Token role claims are ignored for shared realms.
    - **4a. The shared-realm branch is STRUCTURAL.** It is selected by the
      `shared_identity_realms` row, and that branch never calls `provision_oidc_user/4` or
-     `sync_role_claims_from_token/3` (`identity.ex:763-768`; also run at `identity.ex:1752-1756,
-     1805, 1865-1867`, including for existing rows with a nil marker, where realm-wide shared
+     `sync_role_claims_from_token/3` (`identity.ex`; also run at `identity.ex`, including for existing rows with a nil marker, where realm-wide shared
      roles in the token could otherwise be copied into every tenant where the user has a row).
    - **4b. Unconfigured realm becomes DENY.** Today the fallback FAILS OPEN:
      `JitProvisioningConfig.for_realm/1` returns `default/1` for any realm absent from
      `config :letflow, :oidc_jit_provisioning`, and `default/1` is `enabled: true,
      default_status: :active, default_roles: []`
-     (`lib/letflow/oidc/jit_provisioning_config.ex:43-59,72-80`); `ClaimMappingConfig.for_realm/1`
-     has the same absent-realm fallback (`claim_mapping_config.ex:53-75`). A shared realm
+     (`lib/letflow/oidc/jit_provisioning_config.ex`); `ClaimMappingConfig.for_realm/1`
+     has the same absent-realm fallback (`lib/letflow/oidc/claim_mapping_config.ex`). A shared realm
      missing from those maps, or mistyped, would be JIT-on. The fallback for an unconfigured
      realm must become a typed deny. **Ordering matters:** the dedicated realms rely on the
-     fail-open default today. `config/prod.exs:32-38`, `config/dev.exs:137-143` and
-     `config/test.exs:171-176` list only `"bpm-default"` (test.exs adds test realms), while QA
+     fail-open default today. `config/prod.exs`, `config/dev.exs` and
+     `config/test.exs` list only `"bpm-default"` (test.exs adds test realms), while QA
      also serves `bilimbaga`, `swiftroute`, `meridian`, `vortex`
-     (`hosts/ubuntu-16gb-nbg1-1.md:203`), which JIT through the default. So Phase 2 must FIRST
+     (`hosts/ubuntu-16gb-nbg1-1.md`), which JIT through the default. So Phase 2 must FIRST
      add an explicit entry for every existing dedicated realm, with a boot-time check that
      every `tenants.idp_realm_id` has one, and only THEN flip the fallback to deny; the
      acceptable alternative is to scope the deny to shared realms only (the realm-kind row
@@ -513,7 +512,7 @@ Summary of the rule O3 would adopt (also the O2 rule):
      is present as a per-organisation token (S-3 "scoped to ONE organisation") and names a
      different organisation than the selector. Authority remains the local `users` row.
 6. Revocation bound. Letflow-side deactivation is immediate per request (`users.status` read
-   live, `auth_pipeline.ex:353-363`). ASSUMED, UNVERIFIED (S-17, S-14): a Keycloak-side
+   live, `lib/letflow/plugs/auth_pipeline.ex`). ASSUMED, UNVERIFIED (S-17, S-14): a Keycloak-side
    disable, or a changed `sub`, does not revoke already-issued access tokens, so the bound
    would be the access-token lifetime (value also UNVERIFIED, recorded by the Phase 0 spike). Central account deletion leaves
    local rows keyed to a dead `sub`; Phase 3 therefore requires an **offboarding
@@ -604,7 +603,7 @@ so INV-1 holds. Isolation between the two tiers is complete (different realms).
 
 **Mobile tier impact.** Dedicated: none (as O1). Shared: the app sends the tenant selector on
 every call, tenant-config needs a shared variant, and MOB-5's "token audience MUST be scoped to
-the tenant realm" (`docs/mobile/requirements.md:208-211`) must be revised for shared tenants
+the tenant realm" (`docs/mobile/requirements.md`) must be revised for shared tenants
 first (R-11). No mobile change in Phases 0-2.
 
 #### 2.3.8 Invitation security (constraints Phase 2/3 must carry)
@@ -669,7 +668,7 @@ measured.
 |---|---|---|---|---|
 | Pre-login discovery risk | 0 | ++ | 0 | O1/O3 carry a bounded single-match inference (0042); O2 has no per-person discovery for shared users. |
 | Multi-tenant people | - | ++ (assumed, UNVERIFIED: S-2) | + (shared tier only, same assumption) | O1 keeps separate accounts; O2's native multi-membership is assumed, not verified; O3 inherits it within the shared tier only. |
-| Simple/candidate tenants | - | ++ | ++ | Per-tenant realm provisioning is manual (`anti-patterns.md:3008-3016`); shared tier removes it. |
+| Simple/candidate tenants | - | ++ | ++ | Per-tenant realm provisioning is manual (`docs/anti-patterns.md`); shared tier removes it. |
 | Complex/enterprise tenants | + | 0 | ++ | Realm-per-tenant isolates policy and IdP; O2 depends on unverified org-IdP features (S-4, S-8, S-9). |
 | Tenant-admin autonomy | + | - | + | Realm policy is per-tenant in O1/O3-dedicated; platform-wide in O2/O3-shared. |
 | Data separation (identity layer) | ++ | - | + | Realm per tenant is the strongest identity separation; shared realm is one store. |
@@ -680,7 +679,7 @@ measured.
 | Migration risk from today | ++ (none) | -- (user `sub` changes, re-link) | + (none until a tenant opts in) | O3 never migrates existing tenants unless the user chooses. |
 | Reversibility | ++ | - | + | O3 phases 0-2 are reversible; moving a tenant to shared is not. |
 | Fit with ratified decisions | ++ | -- (supersedes 0006 7.3, R5, 0002 addendum) | 0 (same, but only for the shared tier, later) | O1 follows 0042 (ratified) and 0043 (BA-decided, gates owed); O2/O3 reopen identity decisions. |
-| Mobile impact | ++ | - | 0 | O2 breaks MOB-5's "audience scoped to the tenant realm" (`requirements.md:208-211`) for everyone; O3 only for shared tenants. |
+| Mobile impact | ++ | - | 0 | O2 breaks MOB-5's "audience scoped to the tenant realm" (`docs/mobile/requirements.md`) for everyone; O3 only for shared tenants. |
 | Dependence on unverified Keycloak features | ++ (none new) | -- (central) | 0 (only for the shared/SSO phases) | Every O2/O3 organisation claim is a spike question. |
 
 ---
@@ -766,23 +765,23 @@ before provisioning would break boot in any environment that has the mount enabl
 
 ### 5.1 Facts cited from the repository
 
-- Image and version: `quay.io/keycloak/keycloak:26.2` (`docker-compose.yml:26`); QA runs the
-  same (`ai-dala-infra/landscape/services.md:177`;
-  `ai-dala-infra/shared/app-registry.md:239`). Local compose uses `start-dev --import-realm`
-  (`docker-compose.yml:27`).
+- Image and version: `quay.io/keycloak/keycloak:26.2` (`docker-compose.yml`); QA runs the
+  same (`ai-dala-infra/landscape/services.md`;
+  `ai-dala-infra/shared/app-registry.md`). Local compose uses `start-dev --import-realm`
+  (`docker-compose.yml`).
 - Realms on QA: `bpm-default`, `bilimbaga`, `swiftroute`, `meridian`, `vortex`, `master`
-  (`hosts/ubuntu-16gb-nbg1-1.md:203`). One Keycloak container serves all realms behind one
-  nginx vhost (`app-registry.md:246`).
+  (`hosts/ubuntu-16gb-nbg1-1.md`). One Keycloak container serves all realms behind one
+  nginx vhost (`app-registry.md`).
 - Realm fixture facts: six realm roles, `letflow-web` and `letflow-mobile` clients, a realm
-  role mapper and an audience mapper per client (`bpm-default.json:11-17,22,32-60,62,77-100`);
+  role mapper and an audience mapper per client (`priv/keycloak/realms/bpm-default.json`);
   no `loginWithEmailAllowed` key (0042 OQ-8).
-- Host: CX43, 8 vCPU, about 15 GiB RAM, no swap (`hosts/ubuntu-16gb-nbg1-1.md:31-32`). No
+- Host: CX43, 8 vCPU, about 15 GiB RAM, no swap (`hosts/ubuntu-16gb-nbg1-1.md`). No
   Keycloak memory limit or JVM setting is recorded in this repository's deploy files or in the
   landscape documents read for this draft; the QA Keycloak compose file lives outside this
   repository (`/opt/apps/letflow-qa-keycloak/deploy/docker-compose.qa.yml`,
-  `services.md:169`).
+  `services.md`).
 - Users must carry `email`, `firstName` and `lastName` or password grant fails with
-  `invalid_grant` (a QA lesson, `app-registry.md:250`).
+  `invalid_grant` (a QA lesson, `app-registry.md`).
 
 Nothing else about Keycloak is stated in this record as fact.
 
@@ -802,7 +801,7 @@ Each is UNVERIFIED. They are phrased to be answerable on a throwaway 26.2 contai
    which mapper, which scope? Can an access token be scoped to ONE organisation at
    authorisation time (a per-organisation token), or does it list all? What does the token
    contain for a user in zero organisations? Does the SPA's single `letflow-web` client and
-   audience mapper (`bpm-default.json:22,48`) work unchanged?
+   audience mapper (`priv/keycloak/realms/bpm-default.json`) work unchanged?
 4. **S-4 (IdP linking and domain routing).** UNVERIFIED. Can an organisation be linked to an
    external IdP (SAML or OIDC), and does Keycloak route by e-mail domain at login (identity-
    first behaviour) without a prior discovery call? How are domains registered and is
@@ -816,13 +815,13 @@ Each is UNVERIFIED. They are phrased to be answerable on a throwaway 26.2 contai
    user in several organisations (is there an organisation chooser)? Does it disclose whether
    an e-mail exists (compare to the brute-force and user-enumeration settings)? How does the
    account console show organisations? Does an SSO session in the shared realm allow
-   `signinSilent` into a different client or realm (`web/src/auth/tenantOidcRegistry.ts:34-36`
+   `signinSilent` into a different client or realm (`web/src/auth/tenantOidcRegistry.ts`
    says it only works with a federated upstream)?
 7. **S-7 (limits).** UNVERIFIED. Are there documented or practical limits on organisations per
    realm and members per organisation? What is the behaviour with thousands of organisations?
 8. **S-8 (brokering in a dedicated realm).** UNVERIFIED. For a dedicated realm that brokers a
    corporate IdP: how are users first-login-linked, which attributes become the `email`
-   claim Letflow's claim mapping expects (`claim_mapping_config.ex:89-97`), and how is
+   claim Letflow's claim mapping expects (`lib/letflow/oidc/claim_mapping_config.ex`), and how is
    `kc_idp_hint` or the equivalent used (0042 deliberately unused it)?
 9. **S-9 (SAML).** UNVERIFIED. Does the pinned version support SAML brokering in a realm
    without extra configuration, and how are signing certificates rotated?
@@ -830,8 +829,8 @@ Each is UNVERIFIED. They are phrased to be answerable on a throwaway 26.2 contai
     side), and does Keycloak restrict private-range targets? (Relevant to INV-9 and R-6.)
 11. **S-11 (issuer and audience vs `ProviderRegistry`).** UNVERIFIED. What is the `iss` of a
     token issued by an organisation-aware login in the shared realm (still
-    `<base>/realms/<shared>`)? Confirm `extract_realm` (`auth_pipeline.ex:269-281`) and
-    `Oidcc.Token.validate_jwt` with one `client_id` (`oidcc.ex:147-156`) validate it; confirm
+    `<base>/realms/<shared>`)? Confirm `extract_realm` (`lib/letflow/plugs/auth_pipeline.ex`) and
+    `Oidcc.Token.validate_jwt` with one `client_id` (`lib/letflow/oidc/token_verifier/oidcc.ex`) validate it; confirm
     the audience mapper emits the audience Letflow expects for the shared client.
     Narrowness (Phase 2 acceptance): the FULL issuer (base URL plus realm) is checked, not
     only the realm slug that `extract_realm` keeps from `iss`; and a token from the shared
@@ -874,66 +873,66 @@ passage changes in a stated phase; SUPERSEDES = a decision is replaced. "Today" 
 
 ### 6.1 Decision 0002 (OIDC integration)
 
-- Library choice (`ueberauth_oidcc`/`oidcc`, `0002...md:18-21`): CONSISTENT in all phases;
+- Library choice (`ueberauth_oidcc`/`oidcc`, `0002...md`): CONSISTENT in all phases;
   token verification code is unchanged.
-- **AMENDS (Phase 2).** Quoted, `0002...md:168-171`: "the `tenants` table (`idp_realm_id`,
+- **AMENDS (Phase 2).** Quoted, `0002...md`: "the `tenants` table (`idp_realm_id`,
   REQ-015/REQ-019) is the sole source of truth for which OIDC issuers are trusted -- never a
   static config list, never 'accept any issuer.'" The shared realm adds one more trusted
   issuer that is not a tenant row. Proposed shape: a revocable database row
   (`shared_identity_realms`) consulted by the same trust gate, so "database is the trust
   source and revocation is immediate" is preserved; "tenants table is the SOLE source" is the
   text that changes.
-- Quoted, `0002...md:190-195`: "One shared Keycloak host, N realms ... a bare realm slug, not
+- Quoted, `0002...md`: "One shared Keycloak host, N realms ... a bare realm slug, not
   a full issuer URL". CONSISTENT: the shared realm is one more realm on the same host.
 
 ### 6.2 Decision 0006 (identity tables per tenant)
 
-- D1 (`0006...md:30-33`), D2, D3: CONSISTENT (per-tenant `users` kept in the shared tier).
-- R5 (`0006...md:132-157`): AMENDS (Phase 2), narrowed to dedicated tenants as described in
+- D1 (`0006...md`), D2, D3: CONSISTENT (per-tenant `users` kept in the shared tier).
+- R5 (`0006...md`): AMENDS (Phase 2), narrowed to dedicated tenants as described in
   section 2.3.4. The quoted claim "realm<->tenant is a strict partial bijection (nullable only
-  when OIDC is off)" (`0006...md:150-152`) gains a second legitimate NULL case (shared tier).
-- Section 3.2 (`0006...md:181-210`): its argument "R5 makes the collision unreachable"
-  (`0006...md:188-195`) is false for the shared realm, and its replacement is a DOWNGRADE from a
+  when OIDC is off)" (`0006...md`) gains a second legitimate NULL case (shared tier).
+- Section 3.2 (`0006...md`): its argument "R5 makes the collision unreachable"
+  (`0006...md`) is false for the shared realm, and its replacement is a DOWNGRADE from a
   database constraint to an application invariant (2.3.4: single writer, refusal elsewhere,
   DB backstop or an explicit statement none is feasible). NOT silently reused; needs the
   independent SECURITY-REVIEWER re-derivation 0006 section 8 already asks for
-  (`0006...md:304-306`).
-- Section 3.3 (`0006...md:212-221`) and section 7 item 3 (`0006...md:296-297`, quoted:
+  (`0006...md`).
+- Section 3.3 (`0006...md`) and section 7 item 3 (`0006...md`, quoted:
   "Multi-tenant human identity -- foreclosed by section 3.3, reopenable only by superseding
   this record."): SUPERSEDED for the shared tier only (Phase 2 ADR), exactly because 0042
-  deliberately left it standing (`0042...md:160-165`).
+  deliberately left it standing (`0042...md`).
 
 ### 6.3 Decision 0035 (login delegated to Keycloak)
 
-- Core decision, quoted `0035...md:39-42`: "Keycloak-hosted-only login is the correct, working,
+- Core decision, quoted `0035...md`: "Keycloak-hosted-only login is the correct, working,
   intended production architecture." CONSISTENT in all phases: credentials are entered only on
   Keycloak's hosted UI, including in the shared realm.
-- Observation "no `/login` route" (`0035...md:15-17`): already amended by 0042
-  (`0042...md:201-225`). The invitation landing route (`/invite`, token in the fragment, Phase 3) is a second
+- Observation "no `/login` route" (`0035...md`): already amended by 0042
+  (`0042...md`). The invitation landing route (`/invite`, token in the fragment, Phase 3) is a second
   credential-free route and would extend that same amendment (it collects no credential).
 
 ### 6.4 Decision 0038 (tenant membership lookup)
 
-- Conditions 1-3 for `tenant_memberships` (`0038...md:47-75`): CONSISTENT; the table is not
+- Conditions 1-3 for `tenant_memberships` (`0038...md`): CONSISTENT; the table is not
   used for shared-tier membership, specifically because of the forbidden JIT-created rows
-  (`0038...md:100-103`).
-- **AMENDS (Phase 2).** Quoted point 4, `0038...md:76-81`: "The realm-resolution chain (0006 R5)
+  (`0038...md`).
+- **AMENDS (Phase 2).** Quoted point 4, `0038...md`: "The realm-resolution chain (0006 R5)
   is unchanged. Which tenant a given request is authenticated against still resolves
   exclusively via AuthPipeline's realm->tenant chain." For the shared realm the tenant is
   resolved by selector + local membership.
-- **AMENDS (Phase 2).** "What remains foreclosed" bullet 2, quoted `0038...md:95-97`: "Any
+- **AMENDS (Phase 2).** "What remains foreclosed" bullet 2, quoted `0038...md`: "Any
   mechanism letting a single `users` row serve more than one tenant schema, or letting
   `AuthPipeline`'s realm->tenant resolution consult anything other than
   `tenants.idp_realm_id`." The second half is contradicted for the shared realm; the first
   half ("a single `users` row serving more than one tenant") stays true because shared
   tenants keep per-tenant rows.
-- "What remains foreclosed" (`0038...md:91-103`), other bullets: still honoured for
+- "What remains foreclosed" (`0038...md`), other bullets: still honoured for
   `tenant_memberships`; the unauthenticated-lookup bullet is already amended by 0042.
 - 0012 note: see 6.8.
 
 ### 6.5 Decision 0042 (email-first directory)
 
-- **AMENDS (Phase 2, shared realm).** 0042's reaffirmation (`0042...md:193-196`) that 0038's
+- **AMENDS (Phase 2, shared realm).** 0042's reaffirmation (`0042...md`) that 0038's
   second foreclosed bullet remains foreclosed verbatim: "any mechanism letting a single
   `users` row serve more than one tenant schema, or letting `AuthPipeline`'s realm->tenant
   resolution consult anything other than `tenants.idp_realm_id`". The shared-realm branch
@@ -956,34 +955,34 @@ passage changes in a stated phase; SUPERSEDES = a decision is replaced. "Today" 
   built as one joined constant-work query answered through the existing mode and per-tenant
   uniform rules (never a 200 in Mode A or a uniform tenant), or not at the discovery step at
   all. The residual domain-level oracle is named in 2.3.2 item 3 and R-7.
-- **AMENDS (Phase 2+).** Decision 7, quoted `0042...md:111-114`: "No SSO across realms, no
+- **AMENDS (Phase 2+).** Decision 7, quoted `0042...md`: "No SSO across realms, no
   Keycloak identity-provider brokering (`kc_idp_hint` is deliberately unused), no Keycloak Admin
   client, no migration to Keycloak Organizations". Phase 2-4 introduce organisations, an
   Admin client and brokering inside dedicated realms; cross-realm SSO remains out of scope.
-- "What remains unchanged", quoted `0042...md:160-163`: "no single human identity spanning
+- "What remains unchanged", quoted `0042...md`: "no single human identity spanning
   tenants, no shared or global `users` row". SUPERSEDED for the shared tier (see 6.2); the
   "no shared or global `users` row" half stays true (rows remain per tenant).
-- Alternative 3 (`0042...md:417-427`, "A future ADR must choose") and OQ-2: this record IS
+- Alternative 3 (`0042...md`, "A future ADR must choose") and OQ-2: this record IS
   that ADR (proposed).
-- OQ-3 (lawful basis, `0042...md:494-504`): UNCHANGED and still the one hard blocker for
+- OQ-3 (lawful basis, `0042...md`): UNCHANGED and still the one hard blocker for
   enabling outside dev.
 
 ### 6.6 Decision 0043 (BA decisions)
 
-- 0043 status: BA-decided by delegation (`0043...md:3-5`); D-D is PROPOSED and the
+- 0043 status: BA-decided by delegation (`0043...md`); D-D is PROPOSED and the
   REVIEWER/SECURITY-REVIEWER gates are still owed. Only 0042 is gate-ratified. 0043's ten
-  "Conflicts flagged for REVIEWER" (`0043...md:286-343`) remain OPEN and are NOT settled by
+  "Conflicts flagged for REVIEWER" (`0043...md`) remain OPEN and are NOT settled by
   0044; Phase 1 (= O1) inherits them.
 - D-A..D-F, D-H: not contradicted by 0044 (stay). D-C key id and dual-read (REQ-435) and the
   rotation tooling (REQ-443) are what PR #2201 must absorb (0043 flagged conflict 3).
-- **AMENDS (Phase 3), D-B.** Quoted `0043...md:112-114`: "Nothing here builds those and the
+- **AMENDS (Phase 3), D-B.** Quoted `0043...md`: "Nothing here builds those and the
   port is not widened for them" (invitations). Phase 3 uses the mail adapter for invitations,
   which needs its own template and link; see 6.5 (prohibition 12) and the SECURITY-REVIEWER
   gate.
-- D-G, quoted `0043...md:229-233`: "DEFERRED; decide via an ADR when the tenant count grows. The
+- D-G, quoted `0043...md`: "DEFERRED; decide via an ADR when the tenant count grows. The
   directory is the abstraction that survives a later move". CONSISTENT: this record is that
   ADR and recommends deferring the build decision to the Phase 0 spike.
-- Known limitation D-E (Keycloak-only accounts, `0043...md:187-192`): Phase 4 domain routing
+- Known limitation D-E (Keycloak-only accounts, `0043...md`): Phase 4 domain routing
   is a candidate fix; not required.
 - D-D (OQ-3 gate) unchanged.
 
@@ -991,22 +990,22 @@ passage changes in a stated phase; SUPERSEDES = a decision is replaced. "Today" 
 
 | Invariant | Phase 1 (O1) | Shared tier (O2 / O3 Phase 2+) |
 |---|---|---|
-| INV-1 data isolation (`security-invariants.md:46-75`) | CONSISTENT: directory outside tenant schemas, backfill via derived prefix. | Prefix still derived from a server-resolved tenant id; new selector path must prove scoping (INV-6). |
-| INV-2 server-side fields (`:79-114`) | CONSISTENT: hand-built closed allowlist. | Tenant-config shared-branch response stays a hand-built allowlist; role names never from token. |
-| INV-3 sandboxing (`:118-140`) | Not applicable. | Not applicable. |
-| INV-4 secrets by reference (`:144-172`) | Pepper and SMTP credentials by reference. | New Keycloak Admin client credentials (realm-scoped power) are a new standing secret. |
-| INV-5 indistinguishability (`:176-206`) | First e-mail-keyed instance; classes in 0042 design section 10. | New class: selector for a tenant with no membership must equal non-existent tenant; same round trips. |
-| INV-6 new paths prove scoping (`:210-227`) | Each requirement carries a SECURITY-REVIEWER gate. | Selector, `shared_identity_realms`, invitation route, domain routing each need one. |
-| INV-7 no SQL interpolation (`:231-250`) | Backfill uses prefix derivation. | Unchanged discipline. |
-| INV-8 no crash on realistic failure (`:254-290`) | Notifier/DB failure -> neutral 202. | Unknown selector, missing org claim, Keycloak outage must return typed errors, not raise. |
-| INV-9 outbound URLs (`:332-382`) | No tenant-controlled outbound URL. | Letflow-originated IdP URL forwarding (future Admin client) needs validation (R-6). |
+| INV-1 data isolation (`docs/agents/instructions/security-invariants.md`) | CONSISTENT: directory outside tenant schemas, backfill via derived prefix. | Prefix still derived from a server-resolved tenant id; new selector path must prove scoping (INV-6). |
+| INV-2 server-side fields () | CONSISTENT: hand-built closed allowlist. | Tenant-config shared-branch response stays a hand-built allowlist; role names never from token. |
+| INV-3 sandboxing () | Not applicable. | Not applicable. |
+| INV-4 secrets by reference () | Pepper and SMTP credentials by reference. | New Keycloak Admin client credentials (realm-scoped power) are a new standing secret. |
+| INV-5 indistinguishability () | First e-mail-keyed instance; classes in 0042 design section 10. | New class: selector for a tenant with no membership must equal non-existent tenant; same round trips. |
+| INV-6 new paths prove scoping () | Each requirement carries a SECURITY-REVIEWER gate. | Selector, `shared_identity_realms`, invitation route, domain routing each need one. |
+| INV-7 no SQL interpolation () | Backfill uses prefix derivation. | Unchanged discipline. |
+| INV-8 no crash on realistic failure () | Notifier/DB failure -> neutral 202. | Unknown selector, missing org claim, Keycloak outage must return typed errors, not raise. |
+| INV-9 outbound URLs () | No tenant-controlled outbound URL. | Letflow-originated IdP URL forwarding (future Admin client) needs validation (R-6). |
 
 ### 6.8 Decision 0012 (mobile tier stack)
 
 CONSISTENT. The stack (`flutter_appauth`, OIDC Auth-Code + PKCE through Custom Tabs /
-`SFSafariViewController`, `0012-mobile-tier-stack.md:23,63`) is unchanged in Phases 0-2 and
+`SFSafariViewController`, `docs/migration/decisions/0012-mobile-tier-stack.md`) is unchanged in Phases 0-2 and
 for dedicated tenants. For shared tenants (Phase 3+) the tenant-realm audience wording of
-MOB-5 in `docs/mobile/requirements.md:208-211` is revised first (R-11, question 10); that is
+MOB-5 in `docs/mobile/requirements.md` is revised first (R-11, question 10); that is
 a change to the mobile spec, not to 0012.
 
 ---
@@ -1047,7 +1046,7 @@ Each question carries the default this record would adopt if unanswered, and why
    is not scheduled. Why: it is the most Keycloak-dependent phase (S-4, S-8, S-9, S-10).
 10. **Mobile adoption.** Default: the mobile tier keeps slug/deep-link bootstrap; adoption of
     discovery and any shared-tier support are separate later requirements, and MOB-5's tenant-
-    realm audience wording is revised first (`requirements.md:208-211`). Why: mobile is
+    realm audience wording is revised first (`docs/mobile/requirements.md`). Why: mobile is
     unaffected in Phases 0-1.
 11. **Do you ratify releasing the Phase 1 work now?** Default: yes. After ratification the hold
     on REQ-437..444 is lifted and PR #2201 proceeds as in 4.3. Why: Phase 1 is the planned
@@ -1060,7 +1059,7 @@ Each question carries the default this record would adopt if unanswered, and why
     users intact.
 14. **Token roles in the shared realm.** Default: ignored; roles come only from local tenant
     groups. Why: realm roles are realm-wide and cannot be per tenant; the code already
-    authorises from local groups (`auth_pipeline.ex:353-361`).
+    authorises from local groups (`lib/letflow/plugs/auth_pipeline.ex`).
 
 ---
 
@@ -1122,7 +1121,7 @@ repeat (stated in the PR body).
   re-run on rework 4, which only changed consistency wording (6.x, 4.3, hold note). Specific asks as gated: (a) the selector + membership rule and the
   INV-5 equivalence class of section 2.3.5 (ordering slug -> membership -> status, decoy
   query, collapsed response); (b) the downgrade of 0006 section 3.2's guarantee from a DB
-  constraint to an application invariant (`0006...md:188-195`, `:304-306`) and the single-
+  constraint to an application invariant (`0006...md`) and the single-
   writer / refuse-shared-realm / backstop requirements of 2.3.4; (c) the structural shared-
   realm branch and deny-by-default config fallback (2.3.5 items 4a-4b); (d) disjointness of
   `shared_identity_realms` and `tenants.idp_realm_id` and realm-kind-decided-once (2.3.4);

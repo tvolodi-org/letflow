@@ -24,12 +24,12 @@ routes, `docs/bp/*.json`, `test/uat/processes`.
 
 The form is the user task `tenant_data` of `platform.register_tenant` (start entry `/start/platform.register_tenant`). Its
 fields: `slug`, `name`, `hostname`, `realm_id`, `admin_email`, `tenant_type`, `language`; required `slug`, `name`
-(`lib/letflow/platform_processes/definition_v4.ex:46-54`, `:132`). What each side sends:
+(`lib/letflow/platform_processes/definition_v4.ex`). What each side sends:
 
 | Side | What is sent | Source |
 |---|---|---|
-| Web form | `POST /api/v1/tasks/:id/complete` with body `{ "output_variables": { ...touched fields } }`; the state starts as `{}`, so an untouched optional field is absent, not `""`; a field that was typed and cleared is `""` | `web/src/pages/tasks/TaskDetail.tsx:151`, `:198` |
-| Server | takes the WHOLE body as the output variables: `output_variables = conn.body_params` | `lib/letflow/routers/tasks.ex:426` |
+| Web form | `POST /api/v1/tasks/:id/complete` with body `{ "output_variables": { ...touched fields } }`; the state starts as `{}`, so an untouched optional field is absent, not `""`; a field that was typed and cleared is `""` | `web/src/pages/tasks/TaskDetail.tsx` |
+| Server | takes the WHOLE body as the output variables: `output_variables = conn.body_params` | `lib/letflow/routers/tasks.ex::POST /api/v1/tasks/:id/reassign` |
 | UAT B1f of BP-PLATFORM-01 | flat body `{slug, name, hostname, admin_email}`; no `output_variables` wrapper, no `realm_id`, `tenant_type`, `language` | `test/uat/processes/BP-PLATFORM-01-register-tenant.json` step B1f |
 
 So the scenario and the form send two different shapes to the same route. Whether the task context unwraps an
@@ -44,11 +44,11 @@ for T-4272 to settle. Either way the scenario cannot catch a defect in what the 
 | Form / screen (route) | Browser spec | Exists | Needs QA login / where it runs | UAT of its BP row; full payload? |
 |---|---|---|---|---|
 | Tenant creation form, task `tenant_data` (`/start/platform.register_tenant`) | `pilot-register-tenant-start-qa.e2e.spec.ts` (opens, cancels) | **partial** | QA login (`QA_STORAGE_STATE`, skipped without); skips itself if the server menu has no entry (v4 seed off) | BP-PLATFORM-01 B1f: API body, 4 of 7 fields, flat. **Not the web shape** |
-| Registration wizard (`/admin/onboarding/new`, `router.tsx:191`; list page `:187`) | `onboarding/onb-ui-02..04`, `pipelines/onboarding-wizard.pipeline` (13 fills, valid submit goes to progress) | yes (old wizard, not the start form) | real stack, env credentials; no CI job | BP-PLATFORM-05 API body |
+| Registration wizard (`/admin/onboarding/new`, `web/src/router.tsx::admin/onboarding -> RegisterTenantPage`; list page ) | `onboarding/onb-ui-02..04`, `pipelines/onboarding-wizard.pipeline` (13 fills, valid submit goes to progress) | yes (old wizard, not the start form) | real stack, env credentials; no CI job | BP-PLATFORM-05 API body |
 | Tenants list and edit (`/admin/tenants`, `.../:slug/edit`) | `tenants.e2e.spec.ts` (edit display name, deactivate, reactivate) | partial (edit form, 1 field) | real stack; no CI job | BP-PLATFORM-02 API body |
 | Process designer (`/definitions/:id`) | `pilot-register-tenant-page` (harness, CI), `process-designer-edit` (harness) | partial (opens, refuses a bad publish; no publish on the harness) | harness; `designer-e2e.yml` runs the first | BP-PLATFORM-25 API body |
-| Approval route rules (`/admin/approval-rules`, `router.tsx:179`) | none | **no** | — | BP-PLATFORM-39, 40 planned, no scenario |
-| Print templates (`/admin/print-templates`, `router.tsx:174`) | none | **no** | — | BP-PLATFORM-41, 42 planned; BP-PLATFORM-38 API body |
+| Approval route rules (`/admin/approval-rules`, `web/src/router.tsx::admin/official-forms -> OfficialFormTemplatesPage`) | none | **no** | — | BP-PLATFORM-39, 40 planned, no scenario |
+| Print templates (`/admin/print-templates`, `web/src/router.tsx::me/problem-reports -> MyProblemReportsPage`) | none | **no** | — | BP-PLATFORM-41, 42 planned; BP-PLATFORM-38 API body |
 | Problem reports inbox (`/admin/problem-reports`) | `problem-reports-inbox.e2e.spec.ts` (harness, 1 fill) | partial | harness | BP-PLATFORM-12 API body |
 | Service catalogue (`/admin/services`) | `admin/services.e2e.spec.ts` (no fill) | partial | real stack | BP-PLATFORM-11 API body |
 | Module rollouts, platform migrations, event retention, health | none | **no** | — | BP-PLATFORM-07, 08, 09, 10 (read-only or API body) |
@@ -57,20 +57,20 @@ for T-4272 to settle. Either way the scenario cannot catch a defect in what the 
 
 | Form / screen (route) | Browser spec | Exists | Needs QA login / where it runs | UAT of its BP row; full payload? |
 |---|---|---|---|---|
-| Work request form (`/admin/maintenance/requests/new`, `maintenanceRoutes.tsx:22`) | none (only the component test `maintenanceRequestForm.test.tsx`, jsdom) | **no** | — | BP-MAINTENANCE-01 API body; BP-MAINTENANCE-09 `partial`, no scenario |
+| Work request form (`/admin/maintenance/requests/new`, `web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance`) | none (only the component test `maintenanceRequestForm.test.tsx`, jsdom) | **no** | — | BP-MAINTENANCE-01 API body; BP-MAINTENANCE-09 `partial`, no scenario |
 | Request list and detail (`requests`, `requests/:id`) | none | **no** | — | BP-MAINTENANCE-03 API body |
-| Work order form and detail (`orders/new`, `orders/:id`, `:26-27`) | none (jsdom `maintenanceOrders.test.tsx`) | **no** | — | BP-MAINTENANCE-04..07 API body; BP-MAINTENANCE-10 `partial` |
-| My work orders (`/maintenance/my-orders`, `:31`) | none (jsdom `myMaintenanceOrders.test.tsx`) | **no** | — | BP-MAINTENANCE-06 API body |
+| Work order form and detail (`orders/new`, `orders/:id`) | none (jsdom `maintenanceOrders.test.tsx`) | **no** | — | BP-MAINTENANCE-04..07 API body; BP-MAINTENANCE-10 `partial` |
+| My work orders (`/maintenance/my-orders`) | none (jsdom `myMaintenanceOrders.test.tsx`) | **no** | — | BP-MAINTENANCE-06 API body |
 | Equipment class and period plan (M-6), plan sweep (M-7) | **no screen on main**: the module has request and order pages only | n/a | — | BP-MAINTENANCE-24 `partial`, 26, 27 `planned`, no scenario |
 
 ### Assets (module `assets`)
 
 | Form / screen (route) | Browser spec | Exists | Needs QA login / where it runs | UAT of its BP row; full payload? |
 |---|---|---|---|---|
-| Asset card create and commission (`/admin/assets/cards`, `documents/new`) | `gate-b-assets-print.e2e.spec.ts` E1 (card, commission, issue; optional attributes added by an API enrich, see its header) | partial | real stack; **CI** (`stock-e2e.yml:107`), or QA by `E2E_BASE_URL` | BP-ASSETS-01, 03 API body |
+| Asset card create and commission (`/admin/assets/cards`, `documents/new`) | `gate-b-assets-print.e2e.spec.ts` E1 (card, commission, issue; optional attributes added by an API enrich, see its header) | partial | real stack; **CI** (`.github/workflows/stock-e2e.yml`), or QA by `E2E_BASE_URL` | BP-ASSETS-01, 03 API body |
 | Card actions: hand over, write off, change responsible (form opened from the card) | `asset-card-actions.e2e.spec.ts` (harness; opens the form with the card as line, no submit); `gate-b-assets-print` E8 prints DA-4 | partial | harness, not a CI gate | BP-ASSETS-04..06 API body |
 | Opening document (`asset-opening-issue`) | `asset-opening-issue.e2e.spec.ts` (harness; check, then Issue sends the request) | partial | harness | BP-ASSETS-08 API body |
-| Asset count (`/admin/assets/counts`, `assetsRoutes.tsx:29-30`) | none | **no** | — | BP-ASSETS-11, 12 API body |
+| Asset count (`/admin/assets/counts`, `web/src/modules/assets/assetsRoutes.tsx::movements -> MovementsPage`) | none | **no** | — | BP-ASSETS-11, 12 API body |
 | Module settings screen (BP-ASSETS-19) | none | **no** | — | BP-ASSETS-19 `planned` scenario |
 
 ### MES
@@ -83,11 +83,11 @@ owner posts MES by process task and API. Nothing to list; the first MES screen n
 
 | Form / screen (route) | Browser spec | Exists | Needs QA login / where it runs | UAT of its BP row; full payload? |
 |---|---|---|---|---|
-| Receipt, issue, claim and complete in My Tasks (`/admin/stock/documents/new`) | `gate-b-stock.e2e.spec.ts` G2 | **yes** | real stack, **CI** (`stock-e2e.yml:107`) or QA by env | BP-STOCK-01, 02 API body (BP-01, BP-02) |
+| Receipt, issue, claim and complete in My Tasks (`/admin/stock/documents/new`) | `gate-b-stock.e2e.spec.ts` G2 | **yes** | real stack, **CI** (`.github/workflows/stock-e2e.yml`) or QA by env | BP-STOCK-01, 02 API body (BP-01, BP-02) |
 | Opening balance, second approver (`documents/new`) | `gate-b-stock.e2e.spec.ts` G3 (skips without a second admin in env) | yes | same | BP-STOCK-07 API body |
 | Count order (formal) | `gate-b-stock.e2e.spec.ts` G1 | partial (order only; sign, differences, post not driven) | same | BP-STOCK-09, 10 API body |
-| Quick count (`/admin/stock/quick-count`, `stockRoutes.tsx:66`) | none | **no** | — | BP-STOCK-08 (`BP-04-count.json`) API body |
-| Stock workbook import (`/admin/stock/workbook-import`, `:74`) | none | **no** | — | BP-STOCK-13 API body |
+| Quick count (`/admin/stock/quick-count`, `web/src/modules/stock/stockRoutes.tsx::admin/stock/conclusions -> ConclusionsPage`) | none | **no** | — | BP-STOCK-08 (`BP-04-count.json`) API body |
+| Stock workbook import (`/admin/stock/workbook-import`) | none | **no** | — | BP-STOCK-13 API body |
 | Balances, movements, official forms (Z-1) | `gate-b-stock` G2b, G4; `gate-b-stock-print` | partial (read and download) | same | BP-STOCK-15 API body |
 | Transfer, write-off, hand over, return documents | none named in a spec | **no** | — | BP-STOCK-03..06 API body |
 | Catalog items, lots, codes (`/admin/catalog/items`, `/admin/codes`) | none | **no** | — | `master.json` rows |
@@ -97,7 +97,7 @@ owner posts MES by process task and API. Nothing to list; the first MES screen n
 
 | Form / screen (route) | Browser spec | Exists | Needs QA login / where it runs | UAT of its BP row; full payload? |
 |---|---|---|---|---|
-| Purchase request form and approval (`/admin/procurement/requests/new`, `procurementRoutes.tsx:25`) | none | **no** | — | BP-PROCUREMENT-01..05 API body; BP-PROCUREMENT-15 `partial` |
+| Purchase request form and approval (`/admin/procurement/requests/new`, `web/src/modules/procurement/procurementRoutes.tsx::new`) | none | **no** | — | BP-PROCUREMENT-01..05 API body; BP-PROCUREMENT-15 `partial` |
 
 ### Projects, HR
 

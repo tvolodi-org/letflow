@@ -20,7 +20,7 @@ The grep (run in the worktree):
 grep -rniE "admin/realms|createUser|create_realm_user|kc_admin|keycloak_admin" lib config priv/keycloak | grep -v "lib/letflow/design"
 ```
 
-Output: only `lib/letflow/identity.ex:241` (the word `createUser` in the `@doc` of `create_user/2`, a port reference), `lib/letflow/routers/identity.ex:8` (the same word in a moduledoc), and several `CreateUser...` migration module names in `lib/letflow/tenant_provisioning.ex`. None of them calls Keycloak. No file under `config/` or `priv/keycloak/` matched. `Letflow.Signup.RealmProvisioner` (decision 0085 D1) calls the provisioner's realm-creation route, which creates the first administrator inside that call; it has no call that adds a user to an existing realm.
+Output: only `lib/letflow/identity.ex` (the word `createUser` in the `@doc` of `create_user/2`, a port reference), `lib/letflow/routers/identity.ex` (the same word in a moduledoc), and several `CreateUser...` migration module names in `lib/letflow/tenant_provisioning.ex`. None of them calls Keycloak. No file under `config/` or `priv/keycloak/` matched. `Letflow.Signup.RealmProvisioner` (decision 0085 D1) calls the provisioner's realm-creation route, which creates the first administrator inside that call; it has no call that adds a user to an existing realm.
 
 Where the code differs from the entry's description: nothing found. The entry's claim holds: a user made by the Users screen or the import has no path to a login.
 

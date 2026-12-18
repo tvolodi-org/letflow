@@ -25,8 +25,13 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/modules/exam/examRoutes.tsx:41",
-          "web/src/modules/exam/examRoutes.tsx:60"
+          "web/src/modules/exam/examRoutes.tsx::admin/questions -> QuestionBankPage",
+          "web/src/modules/exam/examRoutes.tsx::new -> QuestionEditorPage",
+          "web/src/modules/exam/examRoutes.tsx:::examId/session -> ExamSessionPage",
+          "web/src/modules/exam/examRoutes.tsx::results -> ExamMyResultsPage",
+          "web/src/modules/exam/examRoutes.tsx::sessions/:sessionId/result -> ExamSessionResultPage",
+          "web/src/modules/exam/examRoutes.tsx::grading -> ExamGradingListPage",
+          "web/src/modules/exam/examRoutes.tsx::admin/bilimbaga -> BilimBagaAdminPage"
         ],
         "result": "the author sees the list of questions, or the list of another authoring type (categories, tags, answer options); the write actions show only to a holder of the authoring permission"
       },
@@ -43,9 +48,8 @@
           "PUT /api/v1/modules/exam/authoring/:entity_type/:record_id"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:1214",
-          "lib/letflow/modules/exam/router.ex:1247",
-          "lib/letflow/modules/exam/authoring_rules.ex:65"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/authoring_rules.ex::Letflow.Modules.Exam.AuthoringRules.check_write"
         ],
         "result": "a question, answer option, category or tag record is created or replaced as a whole; the answer carries the record without the fields the caller may not see; a tree or lineage rule that fails is 422 with the reason (parent_cycle, parent_not_found, lineage_branch, version_not_increasing, lineage_active_conflict)"
       },
@@ -59,8 +63,8 @@
         ],
         "route": "DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:1290",
-          "lib/letflow/modules/exam/authoring_rules.ex:99"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/authoring_rules.ex::Letflow.Modules.Exam.AuthoringRules.check_delete"
         ],
         "result": "the record is removed (soft delete); a category or question that still has a live child is 409 (category_has_children, question_has_children)"
       }
@@ -84,7 +88,7 @@
     ],
     "scenario": "test/uat/processes/BP-EXAM-01-write-the-question-bank.json",
     "status": "implemented",
-    "note": "COMMON PRACTICE AND SOURCES (area exam; T-3898, D-251/D-252; documents only, nothing run). The area follows the usual practice of computer-based assessment: a question bank with categories and tags and versioned questions, exams assembled from rules plus pinned questions, a timed sitting with the question set fixed at the start, automatic scoring of closed questions and manual marking of free text, a pass mark, a certificate. Sources: (1) ISO/IEC 23988:2007, Code of practice for the use of information technology in the delivery of assessments (clause numbers UNVERIFIED: not opened by this task); (2) IMS Global / 1EdTech, Question and Test Interoperability (QTI), question types single choice, multiple choice, true/false, likert, extended text (version UNVERIFIED: not opened); (3) AERA, APA, NCME, Standards for Educational and Psychological Testing, 2014 edition (chapter numbers UNVERIFIED); (4) ISO/IEC 17024 for the certificate of a person (UNVERIFIED: only relevant if a tenant issues a certification, not needed for a plain course certificate). What this map checked against code: the five question types in lib/letflow/modules/exam/scoring.ex:47; pass threshold given to scoring (scoring.ex:181); attempts check (session.ex:1020); time limit (session.ex:1077); tab-switch policy log/warn/submit (anti_cheat.ex:92). Anything else about the standards is NOT a claim of conformance. CORE / TENANT CUSTOMIZATION: CORE = the question types and their scoring rules, the start checks in fixed order, the session snapshot, the grading queue. TENANT TODAY = the data of each exam record (title, pass mark, attempts, time limit, window, tab-switch policy) and the question bank, all written through the authoring route. A new question type or a different scoring formula has no customization point: options are (a) a customization point (a scoring rule per exam), (b) a module setting, (c) a core change; flagged for the owner, not decided here."
+    "note": "COMMON PRACTICE AND SOURCES (area exam; T-3898, D-251/D-252; documents only, nothing run). The area follows the usual practice of computer-based assessment: a question bank with categories and tags and versioned questions, exams assembled from rules plus pinned questions, a timed sitting with the question set fixed at the start, automatic scoring of closed questions and manual marking of free text, a pass mark, a certificate. Sources: (1) ISO/IEC 23988:2007, Code of practice for the use of information technology in the delivery of assessments (clause numbers UNVERIFIED: not opened by this task); (2) IMS Global / 1EdTech, Question and Test Interoperability (QTI), question types single choice, multiple choice, true/false, likert, extended text (version UNVERIFIED: not opened); (3) AERA, APA, NCME, Standards for Educational and Psychological Testing, 2014 edition (chapter numbers UNVERIFIED); (4) ISO/IEC 17024 for the certificate of a person (UNVERIFIED: only relevant if a tenant issues a certification, not needed for a plain course certificate). What this map checked against code: the five question types in lib/letflow/modules/exam/scoring.ex; pass threshold given to scoring (lib/letflow/modules/exam/scoring.ex); attempts check (lib/letflow/modules/exam/session.ex); time limit (lib/letflow/modules/exam/session.ex); tab-switch policy log/warn/submit (lib/letflow/modules/exam/anti_cheat.ex). Anything else about the standards is NOT a claim of conformance. CORE / TENANT CUSTOMIZATION: CORE = the question types and their scoring rules, the start checks in fixed order, the session snapshot, the grading queue. TENANT TODAY = the data of each exam record (title, pass mark, attempts, time limit, window, tab-switch policy) and the question bank, all written through the authoring route. A new question type or a different scoring formula has no customization point: options are (a) a customization point (a scoring rule per exam), (b) a module setting, (c) a core change; flagged for the owner, not decided here."
   },
   {
     "id": "BP-EXAM-02",
@@ -111,8 +115,13 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/modules/exam/examRoutes.tsx:63",
-          "web/src/modules/exam/examRoutes.tsx:64"
+          "web/src/modules/exam/examRoutes.tsx::new -> QuestionEditorPage",
+          "web/src/modules/exam/examRoutes.tsx:::examId/session -> ExamSessionPage",
+          "web/src/modules/exam/examRoutes.tsx::results -> ExamMyResultsPage",
+          "web/src/modules/exam/examRoutes.tsx::sessions/:sessionId/result -> ExamSessionResultPage",
+          "web/src/modules/exam/examRoutes.tsx::grading -> ExamGradingListPage",
+          "web/src/modules/exam/examRoutes.tsx::exam-builder -> ExamBuilderListPage",
+          "web/src/modules/exam/examRoutes.tsx::exam-builder/:examId -> ExamBuilderPage"
         ],
         "result": "the list of exams and one exam with its sections, question rules and pinned questions; a user without the authoring permission gets the shell's forbidden page"
       },
@@ -130,9 +139,8 @@
           "PUT /api/v1/modules/exam/authoring/:entity_type/:record_id"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/authoring.ex:87",
-          "lib/letflow/modules/exam/authoring.ex:99",
-          "lib/letflow/modules/exam/router.ex:1214"
+          "lib/letflow/modules/exam/authoring.ex",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "result": "exam, exam_section, exam_question_rule, exam_question_rule_tag and exam_manual_question records are written; an exam edited while sessions are live does not change a session already started (the session keeps its own snapshot)"
       },
@@ -152,9 +160,9 @@
           "DELETE /api/v1/modules/exam/assignments/:record_id"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/authoring.ex:131",
-          "lib/letflow/modules/exam/router.ex:282",
-          "web/src/modules/exam/ExamAssignmentsPanel.tsx:1"
+          "lib/letflow/modules/exam/authoring.ex",
+          "lib/letflow/modules/exam/router.ex::DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id",
+          "web/src/modules/exam/ExamAssignmentsPanel.tsx"
         ],
         "result": "an exam_assignment record says which candidate may sit which exam; a tenant administrator assigns, lists and withdraws it by the routes (T-3788); the screen is the assign section of the exam builder (T-3789: pick candidate or everyone, deadline, withdraw)"
       }
@@ -173,14 +181,14 @@
     ],
     "scenario": "test/uat/processes/BP-EXAM-02-build-an-exam.json",
     "status": "partial",
-    "gap": "WHY PARTIAL: the assignment routes (T-3788) and the assign screen (T-3789, ExamAssignmentsPanel in the exam builder: list, assign to one candidate or everyone, deadline, withdraw; component test) exist, but no runner scenario step plays assign, list and withdraw, and the builder write path scenario (draft exam, section, rule, edit, refusal, cleanup) stops before the last task. Pinned questions are not walked (they need a live BP-EXAM-01 question). A scenario step is added here once the runner plays the routes. HISTORY (observation of 2026-12-02, before T-3788): RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial (history, before T-3788 added the routes). Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex:249-250, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx:9-15 still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides).",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = the rule that an exam is a set of sections, question rules (by category or tag) and pinned questions, and that a started session keeps its own snapshot (lib/letflow/modules/exam/snapshot.ex). TENANT TODAY = every exam field is data of the tenant's exam record (entity definition priv/modules/exam/entity_definitions/exam.json): pass mark, attempts (checked at session.ex:438), time limit (session.ex:1077), window, on_tab_switch (anti_cheat.ex:185). Assigning an exam by a person is possible by route since T-3788 and by the assign section of the exam builder (T-3789); options: a customization point (an assignment screen of the tenant), a module setting (assign to all candidates of a role), a core change (assignment route); flagged for the owner."
+    "gap": "WHY PARTIAL: the assignment routes (T-3788) and the assign screen (T-3789, ExamAssignmentsPanel in the exam builder: list, assign to one candidate or everyone, deadline, withdraw; component test) exist, but no runner scenario step plays assign, list and withdraw, and the builder write path scenario (draft exam, section, rule, edit, refusal, cleanup) stops before the last task. Pinned questions are not walked (they need a live BP-EXAM-01 question). A scenario step is added here once the runner plays the routes. HISTORY (observation of 2026-12-02, before T-3788): RE-CHECKED 2026-12-02 at origin/main 1d45fc4f2 (T-3693): status stays partial (history, before T-3788 added the routes). Still no route or screen writes exam_assignment: the only callers of Authoring.create_assignment are Catalog.create_via_module_surface (lib/letflow/modules/catalog.ex, documented as the mix seed path, not a request path) and the seed task; lib/letflow/modules/exam/router.ex has no assignment route; web/src/modules/exam/BilimBagaAdminPage.tsx still states the gap. Since 2026-11-27 merged: REQ-582 enforcement at start (Session.check_assigned, #3374), GET /exam-sessions/mine (#3459), grading queue and grade routes (#3399, #3428); none of them delivers the assignment writer. WAITING FOR: a build task for the assignment route and screen (not queued as far as this task can see; owner decides).",
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = the rule that an exam is a set of sections, question rules (by category or tag) and pinned questions, and that a started session keeps its own snapshot (lib/letflow/modules/exam/snapshot.ex). TENANT TODAY = every exam field is data of the tenant's exam record (entity definition priv/modules/exam/entity_definitions/exam.json): pass mark, attempts (checked at lib/letflow/modules/exam/session.ex), time limit (lib/letflow/modules/exam/session.ex), window, on_tab_switch (lib/letflow/modules/exam/anti_cheat.ex). Assigning an exam by a person is possible by route since T-3788 and by the assign section of the exam builder (T-3789); options: a customization point (an assignment screen of the tenant), a module setting (assign to all candidates of a role), a core change (assignment route); flagged for the owner."
   },
   {
     "id": "BP-EXAM-03",
     "area": "exam",
     "title": "Find and start an exam",
-    "description": "A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. The system checks in this order: the exam exists and is active, the candidate is assigned, the exam is not archived, the availability window is open, the attempts are not used up, no session of theirs is open. It then draws the questions (with a fresh seed) and fixes them in the session. If a session is already open the answer names it so the screen can continue it.. NOW PLAYED by BP-EXAM-13. (history: STAYS PARTIAL (the assigned part has no runner scenario; a slice is played): a candidate can start only an exam that is assigned to them, and nothing but the mix seed task writes an assignment (by route since T-3788, no screen: Authoring.create_assignment, lib/letflow/modules/exam/authoring.ex:131). A runner process has no seed step, so the start cannot be played at API level without inventing behaviour. Needs: an assignment route or an exam_assignment fixture of the runner. The refusals of the candidate's session routes are played by BP-EXAM-07.)",
+    "description": "A candidate opens the exam list, sees the exams assigned to them and open now, and starts one. The system checks in this order: the exam exists and is active, the candidate is assigned, the exam is not archived, the availability window is open, the attempts are not used up, no session of theirs is open. It then draws the questions (with a fresh seed) and fixes them in the session. If a session is already open the answer names it so the screen can continue it.. NOW PLAYED by BP-EXAM-13. (history: STAYS PARTIAL (the assigned part has no runner scenario; a slice is played): a candidate can start only an exam that is assigned to them, and nothing but the mix seed task writes an assignment (by route since T-3788, no screen: Authoring.create_assignment, lib/letflow/modules/exam/authoring.ex). A runner process has no seed step, so the start cannot be played at API level without inventing behaviour. Needs: an assignment route or an exam_assignment fixture of the runner. The refusals of the candidate's session routes are played by BP-EXAM-07.)",
     "actors": [
       {
         "role": "CANDIDATE",
@@ -199,9 +207,10 @@
         "functions": [],
         "route": "GET /api/v1/modules/exam/exam-sessions/available",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:469",
-          "lib/letflow/modules/exam/session.ex:230",
-          "web/src/modules/exam/examRoutes.tsx:49"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/session.ex",
+          "web/src/modules/exam/examRoutes.tsx::new -> QuestionEditorPage",
+          "web/src/modules/exam/examRoutes.tsx::exam -> ExamListPage"
         ],
         "result": "a page of the exams the candidate may start now (page size and cursor are validated: 400 on a bad value)"
       },
@@ -215,9 +224,10 @@
         ],
         "route": "POST /api/v1/modules/exam/exam-sessions",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:308",
-          "lib/letflow/modules/exam/session.ex:392",
-          "web/src/modules/exam/examRoutes.tsx:52"
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/grading-queue/:session_id/:question_id",
+          "lib/letflow/modules/exam/session.ex",
+          "web/src/modules/exam/examRoutes.tsx::new -> QuestionEditorPage",
+          "web/src/modules/exam/examRoutes.tsx:::examId/session -> ExamSessionPage"
         ],
         "result": "201 with the session and its questions, without the answer key; the candidate is the caller's own id, never a value from the body"
       }
@@ -240,7 +250,7 @@
     "scenario": "test/uat/processes/BP-EXAM-03-find-and-start-an-exam.json",
     "status": "implemented",
     "gap": "The assigned part is played by BP-EXAM-13 (test/uat/processes/BP-EXAM-13-play-the-assigned-part.json, T-3790); this entry's own file plays the refusal slice. Earlier history: the assignment routes exist since T-3788 (POST/GET/DELETE /api/v1/modules/exam/assignments); the manual walk docs/uat/exam-assigned-walk.md is kept as the record of the person-only steps.",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = the order of the start checks and the draw of questions with a fresh seed (lib/letflow/modules/exam/session.ex:438 for attempts; lib/letflow/modules/exam/question_set_resolver.ex). TENANT TODAY = which exams exist, who is assigned (data, written by a tenant administrator by route since T-3788, or by the seed task), the window and the attempts of each exam. Cannot: change the order of checks or allow a start without an assignment; options: a module setting (open exams for all candidates), a customization point (a tenant check hook), a core change; flagged for the owner."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = the order of the start checks and the draw of questions with a fresh seed (lib/letflow/modules/exam/session.ex for attempts; lib/letflow/modules/exam/question_set_resolver.ex). TENANT TODAY = which exams exist, who is assigned (data, written by a tenant administrator by route since T-3788, or by the seed task), the window and the attempts of each exam. Cannot: change the order of checks or allow a start without an assignment; options: a module setting (open exams for all candidates), a customization point (a tenant check hook), a core change; flagged for the owner."
   },
   {
     "id": "BP-EXAM-04",
@@ -267,8 +277,8 @@
         ],
         "route": "GET /api/v1/modules/exam/exam-sessions/:id",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:422",
-          "lib/letflow/modules/exam/session.ex:590"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/session.ex"
         ],
         "result": "the session state with the questions and the answers saved so far; never is_correct, likert weights or the explanation"
       },
@@ -282,8 +292,8 @@
         ],
         "route": "PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:758",
-          "lib/letflow/modules/exam/session.ex:754"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/session.ex"
         ],
         "result": "the answer is stored; the answer carries the seconds remaining"
       },
@@ -297,8 +307,8 @@
         ],
         "route": "POST /api/v1/modules/exam/exam-sessions/:id/events",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:1103",
-          "lib/letflow/modules/exam/anti_cheat.ex:127"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/anti_cheat.ex"
         ],
         "result": "one signal event is recorded unless it falls inside the debounce window; the answer says the action taken (from the exam's on_tab_switch policy), the event count, whether to warn, and the submission when the policy submits"
       },
@@ -313,9 +323,9 @@
         ],
         "route": "POST /api/v1/modules/exam/exam-sessions/:id/submit",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:828",
-          "lib/letflow/modules/exam/session.ex:804",
-          "lib/letflow/modules/exam/scoring.ex:181"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/session.ex",
+          "lib/letflow/modules/exam/scoring.ex"
         ],
         "result": "the session is scored and closed with score and pass/fail, or marked grading pending when a short-text answer needs the examiner; a second submit returns the same outcome"
       }
@@ -339,7 +349,7 @@
     "scenario": "test/uat/processes/BP-EXAM-04-sit-the-exam-and-submit.json",
     "status": "implemented",
     "gap": "The assigned part is played by BP-EXAM-13 (test/uat/processes/BP-EXAM-13-play-the-assigned-part.json, T-3790); this entry's own file plays the refusal slice. Earlier history: the assignment routes exist since T-3788 (POST/GET/DELETE /api/v1/modules/exam/assignments); the manual walk docs/uat/exam-assigned-walk.md is kept as the record of the person-only steps.",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = a saved answer per question with time spent, one submit, the deadline from the time limit, the anti-cheat signal capture. TENANT TODAY = the tab-switch policy log, warn or submit per exam (lib/letflow/modules/exam/anti_cheat.ex:92, read fresh from the exam at anti_cheat.ex:185). Cannot: add a signal type or a new policy action; options: a customization point (policy actions), a module setting, a core change; flagged for the owner."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = a saved answer per question with time spent, one submit, the deadline from the time limit, the anti-cheat signal capture. TENANT TODAY = the tab-switch policy log, warn or submit per exam (lib/letflow/modules/exam/anti_cheat.ex, read fresh from the exam at lib/letflow/modules/exam/anti_cheat.ex). Cannot: add a signal type or a new policy action; options: a customization point (policy actions), a module setting, a core change; flagged for the owner."
   },
   {
     "id": "BP-EXAM-05",
@@ -366,9 +376,13 @@
         ],
         "route": "GET /api/v1/modules/exam/grading-queue",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:606",
-          "lib/letflow/modules/exam/grading.ex:55",
-          "web/src/modules/exam/examRoutes.tsx:55"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/grading.ex",
+          "web/src/modules/exam/examRoutes.tsx::new -> QuestionEditorPage",
+          "web/src/modules/exam/examRoutes.tsx:::examId/session -> ExamSessionPage",
+          "web/src/modules/exam/examRoutes.tsx::results -> ExamMyResultsPage",
+          "web/src/modules/exam/examRoutes.tsx::sessions/:sessionId/result -> ExamSessionResultPage",
+          "web/src/modules/exam/examRoutes.tsx::grading -> ExamGradingListPage"
         ],
         "result": "a page of waiting answers of this tenant only, filter by exam_id"
       },
@@ -382,9 +396,14 @@
         ],
         "route": "GET /api/v1/modules/exam/grading-queue/:session_id/:question_id",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:644",
-          "lib/letflow/modules/exam/grading.ex:84",
-          "web/src/modules/exam/examRoutes.tsx:56"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/grading.ex",
+          "web/src/modules/exam/examRoutes.tsx::new -> QuestionEditorPage",
+          "web/src/modules/exam/examRoutes.tsx:::examId/session -> ExamSessionPage",
+          "web/src/modules/exam/examRoutes.tsx::results -> ExamMyResultsPage",
+          "web/src/modules/exam/examRoutes.tsx::sessions/:sessionId/result -> ExamSessionResultPage",
+          "web/src/modules/exam/examRoutes.tsx::grading -> ExamGradingListPage",
+          "web/src/modules/exam/examRoutes.tsx::grading/:sessionId/:questionId -> ExamGradingAnswerPage"
         ],
         "result": "the question stem and the candidate's answer"
       },
@@ -398,8 +417,8 @@
         ],
         "route": "POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:666",
-          "lib/letflow/modules/exam/session.ex:1810"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/session.ex"
         ],
         "result": "the mark is stored with the caller as grader; when it is the last waiting answer the session becomes final and the answer says its status"
       }
@@ -422,7 +441,7 @@
     "scenario": "test/uat/processes/BP-EXAM-05-grade-short-text-answers.json",
     "status": "implemented",
     "gap": "The assigned part is played by BP-EXAM-13 (test/uat/processes/BP-EXAM-13-play-the-assigned-part.json, T-3790); this entry's own file plays the refusal slice. Earlier history: the assignment routes exist since T-3788 (POST/GET/DELETE /api/v1/modules/exam/assignments); the manual walk docs/uat/exam-assigned-walk.md is kept as the record of the person-only steps.",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = closed questions scored by the module, short text and likert open for the examiner's mark (scoring.ex:41), a grading queue and a grade route (lib/letflow/modules/exam/grading.ex). TENANT TODAY = who may grade is the tenant administrator role (grading is gated by the manifest-only ExamGradingRead and ExamGradingWrite permissions, which have no role_grants, so only PLATFORM_ADMIN and TENANT_ADMIN hold them: lib/letflow/modules/exam/router.ex:84-88; the module's own role_grants are at lib/letflow/modules/exam/exam.ex:62); the tenant cannot add an examiner role without a role change in the module. Options: a customization point (an examiner role granted by the tenant), a module setting (second marker), a core change; flagged for the owner."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = closed questions scored by the module, short text and likert open for the examiner's mark (lib/letflow/modules/exam/scoring.ex), a grading queue and a grade route (lib/letflow/modules/exam/grading.ex). TENANT TODAY = who may grade is the tenant administrator role (grading is gated by the manifest-only ExamGradingRead and ExamGradingWrite permissions, which have no role_grants, so only PLATFORM_ADMIN and TENANT_ADMIN hold them: lib/letflow/modules/exam/router.ex; the module's own role_grants are at lib/letflow/modules/exam/exam.ex); the tenant cannot add an examiner role without a role change in the module. Options: a customization point (an examiner role granted by the tenant), a module setting (second marker), a core change; flagged for the owner."
   },
   {
     "id": "BP-EXAM-06",
@@ -450,10 +469,12 @@
         ],
         "route": "GET /api/v1/modules/exam/exam-sessions/mine",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:543",
-          "lib/letflow/modules/exam/session.ex:282",
-          "web/src/modules/exam/examRoutes.tsx:53",
-          "web/src/modules/exam/examRoutes.tsx:54"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/session.ex",
+          "web/src/modules/exam/examRoutes.tsx::new -> QuestionEditorPage",
+          "web/src/modules/exam/examRoutes.tsx:::examId/session -> ExamSessionPage",
+          "web/src/modules/exam/examRoutes.tsx::results -> ExamMyResultsPage",
+          "web/src/modules/exam/examRoutes.tsx::sessions/:sessionId/result -> ExamSessionResultPage"
         ],
         "result": "only the caller's own sessions, with the exam title, score, passed flag and certificate id"
       },
@@ -467,8 +488,8 @@
         ],
         "route": "POST /api/v1/modules/exam/exam-sessions/:id/certificate",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:863",
-          "lib/letflow/modules/exam/certificate.ex:280"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/certificate.ex"
         ],
         "result": "200 on first issue, with a one-time public_handle; 200 with the same certificate, without public_handle, afterwards"
       },
@@ -482,8 +503,8 @@
         ],
         "route": "GET /api/v1/modules/exam/exam-sessions/:id/certificate/download",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:987",
-          "lib/letflow/modules/exam/certificate_document.ex:1"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/certificate_document.ex"
         ],
         "result": "the certificate as application/pdf with a public verification address"
       }
@@ -503,7 +524,7 @@
     "scenario": "test/uat/processes/BP-EXAM-06-results-and-certificate.json",
     "status": "implemented",
     "gap": "The assigned part is played by BP-EXAM-13 (test/uat/processes/BP-EXAM-13-play-the-assigned-part.json, T-3790); this entry's own file plays the refusal slice. Earlier history: the assignment routes exist since T-3788 (POST/GET/DELETE /api/v1/modules/exam/assignments); the manual walk docs/uat/exam-assigned-walk.md is kept as the record of the person-only steps.",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = results of the candidate's own finished sessions and one certificate per passed session (lib/letflow/modules/exam/certificate.ex:280, issue_or_get_for_user, idempotent). TENANT TODAY = the notification mail templates exam_result, exam_assigned, exam_reminder (lib/letflow/modules/exam/notifications.ex:3,14; exam_assigned is sent by POST /assignments for a user assignee (router.ex handle_create_assignment calls Notifications.assigned); exam_reminder has no caller yet). Cannot: change the certificate layout or numbering (certificate_document.ex); options: a customization point (a certificate template per tenant), a module setting (a number format), a core change; flagged for the owner."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = results of the candidate's own finished sessions and one certificate per passed session (lib/letflow/modules/exam/certificate.ex, issue_or_get_for_user, idempotent). TENANT TODAY = the notification mail templates exam_result, exam_assigned, exam_reminder (lib/letflow/modules/exam/notifications.ex; exam_assigned is sent by POST /assignments for a user assignee (router.ex handle_create_assignment calls Notifications.assigned); exam_reminder has no caller yet). Cannot: change the certificate layout or numbering (certificate_document.ex); options: a customization point (a certificate template per tenant), a module setting (a number format), a core change; flagged for the owner."
   },
   {
     "id": "BP-EXAM-07",
@@ -538,11 +559,11 @@
           "POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:262",
-          "lib/letflow/modules/exam/router.ex:270",
-          "lib/letflow/modules/exam/router.ex:279",
-          "lib/letflow/modules/exam/router.ex:291",
-          "lib/letflow/modules/exam/exam.ex:62"
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/:id/certificate/download",
+          "lib/letflow/modules/exam/router.ex::PUT /api/v1/modules/exam/authoring/:entity_type/:record_id",
+          "lib/letflow/modules/exam/router.ex::DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id",
+          "lib/letflow/modules/exam/router.ex::DELETE /api/v1/modules/exam/assignments/:record_id",
+          "lib/letflow/modules/exam/exam.ex"
         ],
         "result": "403 on every one; the matrix (candidate: six session permissions only) is proven by test/letflow/modules/exam/exam_authoring_test.exs (T-4), grading_queue_test.exs and grading_mark_test.exs (G-perm-1, all denied roles one 403 body, no token 401). [automated: scenario steps s2-s5]"
       },
@@ -559,12 +580,12 @@
           "GET /api/v1/modules/exam/exam-sessions/:id/certificate/download"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:200",
-          "lib/letflow/modules/exam/router.ex:212",
-          "lib/letflow/modules/exam/router.ex:218",
-          "lib/letflow/modules/exam/router.ex:224",
-          "lib/letflow/modules/exam/router.ex:237",
-          "lib/letflow/modules/exam/router.ex:252"
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/mine",
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/:id",
+          "lib/letflow/modules/exam/router.ex::PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions/:id/submit",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions/:id/events",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions/:id/certificate"
         ],
         "result": "another candidate's session (same tenant), another tenant's session and a missing id all give one identical 404: the owner check folds session_not_found and not_owner into Response.not_found; the prefix scoping hides other tenants. [automated for a missing id: steps s6-s9; own-vs-other candidate and cross-tenant (a token of tenant A against tenant B's ids): planned, needs a second candidate login and a two-tenant runner; proven today by exam_sessions_test.exs and exam_snapshot_router_test.exs]"
       },
@@ -579,8 +600,8 @@
           "POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/authoring.ex:61",
-          "lib/letflow/modules/exam/router.ex:690"
+          "lib/letflow/modules/exam/authoring.ex",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "result": "an authoring type that does not exist is 404 (T-6 in exam_authoring_test.exs); a grade body with any key but score is 422 before the lookup (reject_unknown_grade_keys). [automated: steps s10-s12]"
       },
@@ -596,8 +617,8 @@
           "PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/anti_cheat.ex:127",
-          "lib/letflow/modules/exam/session.ex:754"
+          "lib/letflow/modules/exam/anti_cheat.ex",
+          "lib/letflow/modules/exam/session.ex"
         ],
         "result": "crafted input: a signal type outside the three is 400, an answer or signal after the stored deadline is refused (the server compares its own clock to the session's stored expiry), a question or option not in the session is 400; the answer and the signal after the deadline of a real session are played by BP-EXAM-14 (an exam of one minute, built and assigned by the walk); a question or option not in the session and the signal type are played by BP-EXAM-12"
       }
@@ -643,9 +664,9 @@
           "POST /api/v1/instances"
         ],
         "code_refs": [
-          "priv/modules/exam/pack.json:3",
-          "lib/letflow/routers/instances.ex:428",
-          "lib/letflow/routers/instances.ex:634"
+          "priv/modules/exam/pack.json",
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/rebind-pins",
+          "lib/letflow/routers/instances.ex::GET /api/v1/instances"
         ],
         "result": "404 with the same title and detail as an unknown process; nothing started"
       },
@@ -657,7 +678,7 @@
           "POST /api/v1/instances"
         ],
         "code_refs": [
-          "lib/letflow/routers/instances.ex:428"
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/rebind-pins"
         ],
         "result": "403 (no InstancesStart grant); with no sign-in 401"
       }
@@ -707,11 +728,11 @@
           "DELETE /api/v1/entities/records/:entity_type/:record_id"
         ],
         "code_refs": [
-          "lib/letflow/routers/entities.ex:360",
-          "lib/letflow/routers/entities.ex:366",
-          "lib/letflow/routers/entities.ex:372",
-          "lib/letflow/entities/record_access.ex:47",
-          "lib/letflow/modules/exam/exam.ex:76"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type",
+          "lib/letflow/routers/entities.ex::PUT /api/v1/entities/records/:entity_type/:record_id",
+          "lib/letflow/routers/entities.ex::DELETE /api/v1/entities/records/:entity_type/:record_id",
+          "lib/letflow/entities/record_access.ex",
+          "lib/letflow/modules/exam/exam.ex"
         ],
         "result": "403 entity_type_managed before the body or the record id is read; nothing written (proven in test/letflow/routers/exam_managed_types_http_test.exs T-20)"
       },
@@ -725,8 +746,8 @@
           "POST /api/v1/modules/exam/authoring/:entity_type"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:1214",
-          "lib/letflow/modules/exam/authoring.ex:53"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/authoring.ex"
         ],
         "result": "404 for session, certificate, exam_assignment, session_answer, session_event (not among the ten authoring types)"
       },
@@ -738,7 +759,7 @@
           "POST /api/v1/entities/records/:entity_type"
         ],
         "code_refs": [
-          "lib/letflow/routers/entities.ex:360"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type"
         ],
         "result": "403 (no record write permission)"
       }
@@ -798,11 +819,7 @@
           "GET /api/v1/modules/exam/exam-sessions/:id/certificate/download"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:422",
-          "lib/letflow/modules/exam/router.ex:758",
-          "lib/letflow/modules/exam/router.ex:828",
-          "lib/letflow/modules/exam/router.ex:863",
-          "lib/letflow/modules/exam/router.ex:1103"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "result": "the one 404 of Response.not_found (session_not_found and not_owner fold); the foreign id is not found under the home tenant's prefix"
       },
@@ -817,10 +834,7 @@
           "DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:644",
-          "lib/letflow/modules/exam/router.ex:666",
-          "lib/letflow/modules/exam/router.ex:1247",
-          "lib/letflow/modules/exam/router.ex:1290"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "result": "404, same title and detail"
       },
@@ -834,7 +848,7 @@
           "POST /api/v1/modules/exam/authoring/:entity_type"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:1214"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "result": "the foreign administrator (company without the module): 404, nothing created"
       }
@@ -880,7 +894,7 @@
           "GET /api/v1/modules/exam/exam-sessions/available"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/exam.ex:97"
+          "lib/letflow/modules/exam/exam.ex"
         ],
         "result": "200"
       },
@@ -892,8 +906,8 @@
           "GET /api/v1/modules/exam/exam-sessions/mine"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/exam.ex:99",
-          "lib/letflow/modules/exam/router.ex:189"
+          "lib/letflow/modules/exam/exam.ex",
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/available"
         ],
         "result": "200 expected from the code; NOT shown on bilimbaga: answered 500 (product defect, SEC-EXAM-04 s2 blocked_by)"
       },
@@ -910,9 +924,7 @@
           "POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/exam.ex:106",
-          "lib/letflow/modules/exam/exam.ex:111",
-          "lib/letflow/modules/exam/exam.ex:62"
+          "lib/letflow/modules/exam/exam.ex"
         ],
         "result": "403 before any lookup"
       },
@@ -925,7 +937,7 @@
           "GET /api/v1/modules/exam/grading-queue/:session_id/:question_id"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/exam.ex:109"
+          "lib/letflow/modules/exam/exam.ex"
         ],
         "result": "200 on the queue; 404 on a detail that does not exist (permission held)"
       },
@@ -937,7 +949,7 @@
           "every route of the module (fifteen)"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/exam.ex:97"
+          "lib/letflow/modules/exam/exam.ex"
         ],
         "result": "401 on each"
       }
@@ -991,11 +1003,9 @@
           "POST /api/v1/modules/exam/exam-sessions/:id/certificate"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:308",
-          "lib/letflow/modules/exam/router.ex:758",
-          "lib/letflow/modules/exam/router.ex:1103",
-          "lib/letflow/modules/exam/anti_cheat.ex:129",
-          "lib/letflow/modules/exam/anti_cheat.ex:143"
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/grading-queue/:session_id/:question_id",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/anti_cheat.ex"
         ],
         "result": "422 for a missing or wrong-typed field, 400 for a signal type outside tab_switch, blur, fullscreen_exit, 404 for a non-id; a repeated certificate request on a missing session is 404 each time"
       },
@@ -1007,8 +1017,7 @@
           "POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:666",
-          "lib/letflow/modules/exam/router.ex:690"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "result": "422 for no score, a negative or non-numeric score and for every key but score (grader_id, session_status)"
       },
@@ -1022,11 +1031,8 @@
           "DELETE /api/v1/modules/exam/authoring/:entity_type/:record_id"
         ],
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:1214",
-          "lib/letflow/modules/exam/router.ex:1247",
-          "lib/letflow/modules/exam/router.ex:1290",
-          "lib/letflow/modules/exam/router.ex:1382",
-          "test/letflow/modules/exam/exam_authoring_test.exs:399"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "test/letflow/modules/exam/exam_authoring_test.exs"
         ],
         "result": "no values 422; bad record id 404; bad sequence guard 400; replay with the same key returns the same record; same key with other content 422; the record is deleted in the walk"
       }
@@ -1071,8 +1077,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/exam/assignments; GET /api/v1/modules/exam/assignments",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:283",
-          "lib/letflow/modules/exam/router.ex:287"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/assignments",
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/assignments"
         ],
         "result": "the exam is assigned to all candidates; a second identical assignment is 409; the list shows the assignment active"
       },
@@ -1082,8 +1088,8 @@
         "functions": [],
         "route": "GET /api/v1/modules/exam/exam-sessions/available; POST /api/v1/modules/exam/exam-sessions",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:173",
-          "lib/letflow/modules/exam/router.ex:187"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions",
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/available"
         ],
         "result": "the exam is listed; the start answers 201 with the questions and no answer key; a second start is 409 naming the open session"
       },
@@ -1093,8 +1099,8 @@
         "functions": [],
         "route": "PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id; POST /api/v1/modules/exam/exam-sessions/:id/submit",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:216",
-          "lib/letflow/modules/exam/router.ex:222"
+          "lib/letflow/modules/exam/router.ex::PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions/:id/submit"
         ],
         "result": "both answers saved; submit gives grading_pending, a repeat gives the same outcome"
       },
@@ -1104,8 +1110,8 @@
         "functions": [],
         "route": "GET /api/v1/modules/exam/grading-queue; POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:300",
-          "lib/letflow/modules/exam/router.ex:312"
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/grading-queue",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade"
         ],
         "result": "the waiting answer is found and marked; the session becomes final; a second mark is 409"
       },
@@ -1115,9 +1121,9 @@
         "functions": [],
         "route": "GET /api/v1/modules/exam/exam-sessions/mine; POST /api/v1/modules/exam/exam-sessions/:id/certificate; GET /api/v1/modules/exam/exam-sessions/:id/certificate/download",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:193",
-          "lib/letflow/modules/exam/router.ex:241",
-          "lib/letflow/modules/exam/router.ex:256"
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/mine",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions/:id/certificate",
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/:id/certificate/download"
         ],
         "result": "the finished session is listed; the first certificate request carries a one-time handle, the second the same certificate without it; the PDF is downloaded"
       },
@@ -1127,7 +1133,7 @@
         "functions": [],
         "route": "DELETE /api/v1/modules/exam/assignments/:record_id",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:291"
+          "lib/letflow/modules/exam/router.ex::DELETE /api/v1/modules/exam/assignments/:record_id"
         ],
         "result": "the assignment is withdrawn (kept, inactive); a repeat is 200"
       }
@@ -1174,7 +1180,7 @@
         "functions": [],
         "route": "POST /api/v1/modules/exam/authoring/:entity_type; POST /api/v1/modules/exam/assignments",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:283"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/assignments"
         ],
         "result": "a disposable exam with a one-minute limit is built and assigned to all candidates"
       },
@@ -1186,10 +1192,10 @@
         ],
         "route": "POST /api/v1/modules/exam/exam-sessions; PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id; GET /api/v1/modules/exam/exam-sessions/:id",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:173",
-          "lib/letflow/modules/exam/router.ex:216",
-          "lib/letflow/modules/exam/router.ex:204",
-          "lib/letflow/modules/exam/session.ex:754"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions",
+          "lib/letflow/modules/exam/router.ex::PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id",
+          "lib/letflow/modules/exam/router.ex::GET /api/v1/modules/exam/exam-sessions/:id",
+          "lib/letflow/modules/exam/session.ex"
         ],
         "result": "the session starts, the first answer is saved, and the read shows remaining_seconds 0 once the stored deadline has passed"
       },
@@ -1201,9 +1207,8 @@
         ],
         "route": "PUT /api/v1/modules/exam/exam-sessions/:id/answers/:question_id; POST /api/v1/modules/exam/exam-sessions/:id/events",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:822",
-          "lib/letflow/modules/exam/router.ex:1176",
-          "lib/letflow/modules/exam/anti_cheat.ex:171"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/grading-queue/:session_id/:question_id/grade",
+          "lib/letflow/modules/exam/anti_cheat.ex"
         ],
         "result": "after the deadline a second answer and a signal are both refused 422; the read-back shows the first answer and its time unchanged"
       },
@@ -1213,8 +1218,8 @@
         "functions": [],
         "route": "POST /api/v1/modules/exam/exam-sessions/:id/submit; POST /api/v1/modules/exam/exam-sessions/:id/certificate",
         "code_refs": [
-          "lib/letflow/modules/exam/router.ex:224",
-          "lib/letflow/modules/exam/router.ex:241"
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions/:id/submit",
+          "lib/letflow/modules/exam/router.ex::POST /api/v1/modules/exam/exam-sessions/:id/certificate"
         ],
         "result": "the saved answer is scored (passed), the first certificate request carries a one-time handle, the second gives the same certificate without it"
       }

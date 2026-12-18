@@ -15,11 +15,11 @@ sections of procedure on top of it. But the rationale for that shape was never w
 down anywhere, and the two places that cite it cite each other:
 
 > "the service is deliberately four operations, per its own README's 'Design' section"
-> — `docs/agents/protocols/TASK_QUEUE.md:386`
+> — `docs/agents/protocols/TASK_QUEUE.md`
 
 > "because letflow-queue deliberately exposes no generic update operation — see its
 > README's 'Design' section, exactly four endpoints, on purpose."
-> — `docs/agents/protocols/TASK_QUEUE.md:117-118`
+> — `docs/agents/protocols/TASK_QUEUE.md`
 
 And the README those point at asserts the count as a value, not a consequence:
 

@@ -152,7 +152,7 @@ obligation to be kept current or extended as further runs re-check it.
 
 **Every other bucket is a fixed historical set, and that asymmetry is what makes this
 marker useful rather than merely defensive.** The 25 negative-gap files, the 20 of them on
-a round `:00` minute, and the 10 null-`started_at` files are a closed record of defects
+a round  minute, and the 10 null-`started_at` files are a closed record of defects
 already on disk — they are not backfilled (last paragraph of this subsection), and nothing
 written under this rule can join them. The 14 and 89 are likewise closed, since agent
 stamping is now forbidden outright. So a re-run returning **more** than 608 files and 470
@@ -163,7 +163,7 @@ the historical corpus has been edited. Do not silently update the figure; find o
 
 **And the finding these numbers support is the SHAPE, not the absolute counts.** It is the
 roughly 5:1 majority of ORCH-stamped over agent-stamped handoffs, and the existence of a
-negative-gap class concentrated on round `:00` minutes. Both survive any amount of corpus
+negative-gap class concentrated on round  minutes. Both survive any amount of corpus
 growth, and neither depends on a single count being current. A later reader who reproduces
 the shape has reproduced the finding, whatever the totals have drifted to.
 
@@ -180,7 +180,7 @@ did.
 agents.** §1 step 3 used to predict that an agent writing this field would push it *later*
 than dispatch. The real defect on disk runs the other way — `started_at` *earlier* than
 `created_at`, which is monotonically impossible — and **20 of the 25 have a `created_at`
-falling on a round `:00` minute** (e.g. `WF02-REQ051-20260818/step-06-doc-updater.json`:
+falling on a round  minute** (e.g. `WF02-REQ051-20260818/step-06-doc-updater.json`:
 `created_at 2026-08-18T23:00:00Z`, `started_at 2026-08-18T19:29:00Z`). Round minutes are
 what a *fabricated* timestamp looks like; the agents' reads were the honest half of the
 pair. The old rationale therefore named the wrong culprit, which is why it has been
@@ -1038,17 +1038,17 @@ next re-derivation need not re-litigate them. **This is not a claim that no thir
 anything newly surfaced is to be tested against the two clauses above rather than checked
 against this list.
 
-- **`WF02-REQ025-20260817`** (`orchestrator.log:297`) — the session that died was ORCH's own,
+- **`WF02-REQ025-20260817`** (`handoffs/orchestrator.log`) — the session that died was ORCH's own,
   *between* dispatches, holding no agent handoff. **Fails clause 1.** ORCH resumed the same
   run and finished the work in place, so no `result` was ever left for a second party to
   complete.
 - **`WF02-REQ019-20260816`** — **out of class**, and the reasoning is recorded in full because
   this is the case that reads in-class on treatment and out-of-class on the test. Clause 1
-  **holds**: `orchestrator.log:49` carries `ORCH -> TEST-RUNNER | Step 4 test run dispatched`,
+  **holds**: `handoffs/orchestrator.log` carries `ORCH -> TEST-RUNNER | Step 4 test run dispatched`,
   and `registry.json` `/runs/2/note` reads "This run was interrupted mid-pipeline when the
   host process exited after Step 4 dispatch, then resumed in a later session from Step 4
   onward". Clause 2 **fails**: nothing records that TEST-RUNNER began. The only artefact is
-  ORCH's own — `orchestrator.log:50` (the `RESUME` line) reads "Committed and pushed the
+  ORCH's own — `handoffs/orchestrator.log` (the `RESUME` line) reads "Committed and pushed the
   orphaned Step 4 dispatch log line (commit `2682e06`)", and `2682e06`'s subject is "commit
   orchestrator.log Step 4 dispatch entry from interrupted run", i.e. ORCH committing its own
   dispatch line, not the agent working. `handoffs/WF02-REQ019-20260816/` holds exactly one

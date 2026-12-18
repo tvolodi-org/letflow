@@ -15,7 +15,7 @@ be left alone (no row below has 3: the audits found those clusters and said "do 
 **Runs per day.** Lab suite: 1,104 `tests` runs in 60 days = 18.4 per day (lab page, section 4; includes reruns). Mix
 nightly: 1 per day. Web vitest: at most 58 per day (3,470 `checks` runs in 60 days; the share that runs web is UNVERIFIED,
 so web rows are an upper bound). UAT smoke: UNVERIFIED (603 run files, no date span read); I assume 20 per day, so
-that row moves in proportion. Wall minutes: lab = work / 2 shards; web = CPU / 3 workers (`lf.sh:1544`).
+that row moves in proportion. Wall minutes: lab = work / 2 shards; web = CPU / 3 workers (`lf.sh`).
 
 ## What to do first (top rows, ranked)
 
@@ -34,7 +34,7 @@ that row moves in proportion. Wall minutes: lab = work / 2 shards; web = CPU / 3
 | 11 | Web | `documentsErrors`: one render per language, not per reason | 0.05 wall (10 s CPU) | 58 max | 3 max | 1 | the render of one reason per language stays | vitest ms of that file (14.8 s now) |
 | 12 | Lab | Cluster B: same test name in several classes | 0.15 wall (17.7 s work), measured | 18.4 | 2.8 | 1 | nothing, same cause as row 2 | same durations file |
 | 13 | Mix nightly | Move the shared two-tenant setup of `CardImportTest`, `InstanceBindingTest` and 3 more files to `setup_all` (C1, C2) | about 4 after row 9 (450 s of one partition, not the slowest) UNVERIFIED | 1 | about 4 UNVERIFIED, rank formula gives 2 | 2 | leakage between tests; "nothing written" assertions need their own baseline | nightly "Finished in" of partitions 6 to 8 |
-| 14 | Mix | Build the 999 rows of `form_count_router_test.exs:311` by one insert | 0.6 (35 s) UNVERIFIED | 1 | 0.6 | 1 | the row cap stays asserted | log line of that test (42.7 s now) |
+| 14 | Mix | Build the 999 rows of `test/letflow/modules/stock/form_count_router_test.exs` by one insert | 0.6 (35 s) UNVERIFIED | 1 | 0.6 | 1 | the row cap stays asserted | log line of that test (42.7 s now) |
 
 Rank values (min saved per day / risk): 1 = 110; 2 = 50; 3 = 46; 4 = 17.5; 5 = 13.8; 6 = 11; 7 = 11; 8 = 8; 9 = 5; 10 = 5;
 11 = 3; 12 = 2.8; 13 = 2; 14 = 0.6. Rows 1, 3, 4, 5, 6 and 8-11 rest on an estimate or an assumed run count; only
