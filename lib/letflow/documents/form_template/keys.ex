@@ -39,6 +39,21 @@ defmodule Letflow.Documents.FormTemplate.Keys do
     end
   end
 
+  @doc """
+  The languages the form supports: the languages its own catalog texts exist in
+  (`FormPrint.languages/3`). `opts` carries the `:catalog` seam; `:error` when the form is not a
+  shipped one.
+  """
+  @spec languages(String.t(), keyword(), map()) :: {:ok, [String.t()]} | :error
+  def languages(form, opts, data) do
+    catalog = Keyword.get(opts, :catalog, FormPrint.catalog())
+
+    case FormPrint.layout(form) do
+      {:ok, layout} -> {:ok, FormPrint.languages(layout, catalog, data)}
+      :error -> :error
+    end
+  end
+
   defp block(%{"type" => type, "label" => label}, {keys, seen})
        when type in ["text", "title", "proxy", "annex_line"] do
     n = Map.get(seen, label, 0) + 1
