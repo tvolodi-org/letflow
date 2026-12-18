@@ -1696,7 +1696,7 @@
     "id": "BP-HR-81",
     "area": "hr",
     "title": "Make a transfer order (an employee to another unit or position)",
-    "description": "The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until \"Execute and approve\" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. PLANNED: the order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23); the kind `transfer`, its fields and its data checks are the build task H8-1, the form in the panel of the one orders screen is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until \"Execute and approve\" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. BUILT (H8-1): the kind `transfer` of the order registry (the К series, one working card), the fields of its body (the new unit, the new position, the date the move begins), the data checks C1 to C5 and their re-run at the approval, the row of the К register and the KZ default print template. The order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23). PLANNED (H8-2): the form in the panel of the one orders screen and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1737,7 +1737,7 @@
           "web/src/modules/hr/HrOrdersPage.tsx",
           "web/src/modules/hr/HrOrderPage.tsx"
         ],
-        "result": "planned (H8-1, H8-2): the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3)"
+        "result": "built (H8-1): the kind `transfer` with its fields and its data checks, the re-check at the approval and the KZ print template; the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3). Planned (H8-2): the form in the panel of the one orders screen and the walk"
       }
     ],
     "inputs": [
@@ -1764,13 +1764,13 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2); the numbers are read at the start of the run, never hard-coded. BLOCKED-by-environment: the tenant sss-co does not exist yet and the Chief HR Officer login is not in the actor roster. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-82",
     "area": "hr",
     "title": "Print a transfer order (filled and empty)",
-    "description": "The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. PLANNED: the print routes and the print of the other kinds are built (H2, BP-HR-21); the template of the transfer and its print data are the build task H8-1, the form in the panel is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. BUILT (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind (the names of the new unit and of the new position, the date of the move), the row of the form in the list of the module (web/src/modules/hr/hrPrintForms.ts). The print routes and the print of the other kinds are built (H2, BP-HR-21). PLANNED (H8-2): the empty form of the kind in the menu of the register and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1805,7 +1805,7 @@
           "priv/country_pack/KZ/pack.json",
           "web/src/modules/hr/hrPrintForms.ts"
         ],
-        "result": "planned (H8-1, H8-2): the printed form in Russian (the KZ default of the kind) and the state `printed`; the empty form carries no employee data and no number"
+        "result": "built (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind; the printed form in Russian carries the names of the new unit and of the new position and the date of the move, and the state `printed`; the empty form carries no employee data and no number. Planned (H8-2): the empty form in the menu of the register and the walk"
       }
     ],
     "inputs": [
@@ -1825,13 +1825,13 @@
     "scenario": null,
     "uat": "browser outline: the print steps of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-83",
     "area": "hr",
     "title": "Cancel a transfer order by a cancelling order",
-    "description": "The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). PLANNED: the cancelling path of the engine is built (H2, BP-HR-22); the reversal clause of the kind `transfer` is the build task H8-1 (without it the order cannot be cancelled: order_not_cancellable). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). BUILT (H8-1): the reversal clause of the kind `transfer` (without it the order cannot be cancelled: order_not_cancellable). The cancelling path of the engine is built (H2, BP-HR-22). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1865,7 +1865,7 @@
           "lib/letflow/modules/hr/orders.ex",
           "lib/letflow/modules/hr/order_kinds.ex"
         ],
-        "result": "planned (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
+        "result": "built (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
       }
     ],
     "inputs": [
@@ -1886,6 +1886,6 @@
     "scenario": null,
     "uat": "browser outline: the cancellation of the cleanup of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "implemented"
   }
 ]
