@@ -27,6 +27,14 @@
   },
   "steps": [
     {
+      "id": "U0",
+      "actor": "hr_officer",
+      "says": "Read the card of the invented employee: the picker of the order searches the cards by the personnel number, so the run needs that number and not the id of the card.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 },
+      "save": { "employee_personnel_number": "$.personnel_number" }
+    },
+    {
       "id": "U1",
       "actor": "hr_officer",
       "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run.",
@@ -53,15 +61,17 @@
         { "click": "Новый приказ" },
         { "click": "Премирование" },
         { "expect_visible": "Основание" },
-        { "expect_visible": "ID карточки сотрудника" }
+        { "expect_visible": "Сотрудник" }
       ]
     },
     {
       "id": "U4",
       "actor": "hr_officer",
-      "says": "Write the basis, the reason and the line of the employee with the amount.",
+      "says": "Write the basis, the reason and the line of the employee with the amount. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match. The text of the match is the name of the invented employee, which the run does not know, so the match is picked by its test id.",
       "ui": [
-        { "fill": { "Основание": "UAT: план на квартал", "Причина": "UAT: квартальная премия", "ID карточки сотрудника": "${employee_card_id}", "Сумма, тенге": "1500.50" } },
+        { "fill": { "Основание": "UAT: план на квартал", "Причина": "UAT: квартальная премия", "Сотрудник": "${employee_personnel_number}", "Сумма, тенге": "1500.50" } },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "screenshot": "draft-filled" }
       ]
     },

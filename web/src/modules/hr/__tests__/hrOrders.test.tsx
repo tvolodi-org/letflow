@@ -36,6 +36,20 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 const LIST = '/api/v1/modules/hr/orders'
 const SETTINGS = '/api/v1/tenant/settings'
 
+/** The writes of orders: the org lookups of the picker also use `post`, so the order calls are filtered. */
+const orderPosts = () => clientMock.post.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/modules/hr/orders'))
+const EMPLOYEES = '/api/v1/modules/hr/employees'
+const CARD_C1 = { record_id: 'c-1', surname: 'Invented', name: 'Employee', personnel_number: '000001', iin: '900101300123' }
+
+/** The officer searches the employee of line `index` by personnel number and picks the match. */
+async function pickEmployee(index = 0, text = '000001'): Promise<void> {
+  fireEvent.change(document.querySelector(`[name="hr-order-employee-${index}"]`) as HTMLInputElement, {
+    target: { value: text },
+  })
+  fireEvent.click(screen.getByTestId(`hr-order-employee-${index}-search`))
+  fireEvent.click(await screen.findByTestId(`hr-order-employee-${index}-opt-0`))
+}
+
 // The day of the browser is the day of the runner: the test of the zone of the tenant compares the
 // day of Almaty with the UTC day, so the zone of the process is pinned (the runner of CI is UTC).
 process.env.TZ = 'UTC'
@@ -76,6 +90,7 @@ function fakeServer(
   clientMock.get.mockImplementation(async (path: string) => {
     if (path === LIST) return { items, truncated: false }
     if (path === `${LIST}/o-1`) return one
+    if (path === EMPLOYEES) return { items: [CARD_C1], next_cursor: null }
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone }
     return {}
   })
@@ -236,12 +251,12 @@ describe('W1 the order screen', () => {
     fireEvent.change(screen.getByLabelText('Order date'), { target: { value: '2026-12-01' } })
     fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'Plan of the quarter' } })
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Quarterly bonus' } })
-    fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
+    await pickEmployee()
     fireEvent.change(screen.getByLabelText('Amount, tenge'), { target: { value: '1500.50' } })
 
     fireEvent.click(screen.getByTestId('hr-order-save'))
-    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
-    const [path, body] = clientMock.post.mock.calls[0]
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    const [path, body] = orderPosts()[0]
     expect(path).toBe(LIST)
     expect(body).toMatchObject({
       kind: 'bonus',
@@ -341,7 +356,9 @@ describe('W1 the order screen', () => {
     expect(clientMock.patch.mock.calls[0][1]).toMatchObject({ basis: 'Plan of the year' })
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${LIST}/o-1/approve`, {}))
     expect(clientMock.patch.mock.invocationCallOrder[0]).toBeLessThan(
-      clientMock.post.mock.invocationCallOrder[0],
+      clientMock.post.mock.invocationCallOrder[
+        clientMock.post.mock.calls.findIndex((c) => String(c[0]).endsWith('/approve'))
+      ],
     )
   })
 
@@ -448,7 +465,7 @@ describe('the print of the orders', () => {
     expect(employee).toHaveTextContent('Invented Employee')
     expect(employee).toHaveTextContent('000001')
     expect(screen.queryByDisplayValue('c-1')).not.toBeInTheDocument()
-    expect(screen.queryByText('Employee card id')).not.toBeInTheDocument()
+    expect(document.querySelector('[name="hr-order-employee-0"]')).toBeNull()
     if (state !== 'draft') return
     // the card id is still what the draft sends back
     fireEvent.click(screen.getByTestId('hr-order-save'))
