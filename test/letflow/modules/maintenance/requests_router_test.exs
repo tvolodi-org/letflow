@@ -417,10 +417,12 @@ defmodule Letflow.Modules.Maintenance.RequestsRouterTest do
     ]
 
     manifest = Maintenance.manifest()
-    assert manifest.permissions == atoms
+    assert Letflow.Modules.Catalog.permissions_of(manifest) == atoms
     assert manifest.role_grants == %{}
 
-    assert manifest.route_policies |> Enum.map(&elem(&1, 2)) |> Enum.frequencies() == %{
+    assert Letflow.Modules.Catalog.route_policies_of(manifest)
+           |> Enum.map(&elem(&1, 2))
+           |> Enum.frequencies() == %{
              MaintenanceRequestCreate: 2,
              MaintenanceRead: 14,
              MaintenanceOrderManage: 3,

@@ -31,7 +31,12 @@ defmodule Letflow.Modules.Org.RegistrationTest do
     assert manifest.depends_on == []
     assert Enum.sort(manifest.manages_entity_types) == @four
     assert manifest.pack == "modules/org/pack.json"
-    assert manifest.permissions == [:OrgStructureWrite, :OrgEmployeesWrite]
+
+    assert Letflow.Modules.Catalog.permissions_of(manifest) == [
+             :OrgStructureWrite,
+             :OrgEmployeesWrite
+           ]
+
     assert manifest.role_grants == %{}
   end
 
@@ -63,15 +68,15 @@ defmodule Letflow.Modules.Org.RegistrationTest do
 
   test "REQ-665 M1: two write permissions, 17 route policies, the router, no role grants" do
     m = Letflow.Modules.Org.manifest()
-    assert m.permissions == [:OrgStructureWrite, :OrgEmployeesWrite]
+    assert Letflow.Modules.Catalog.permissions_of(m) == [:OrgStructureWrite, :OrgEmployeesWrite]
     assert m.role_grants == %{}
     assert Letflow.Modules.Org.router() == Letflow.Modules.Org.Router
-    assert length(m.route_policies) == 17
-    assert length(Enum.uniq(m.route_policies)) == 17
+    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 17
+    assert length(Enum.uniq(Letflow.Modules.Catalog.route_policies_of(m))) == 17
 
     structure = ~w(legal-entities sites units)
 
-    for {_method, path, atom} <- m.route_policies do
+    for {_method, path, atom} <- Letflow.Modules.Catalog.route_policies_of(m) do
       [resource | _] = path |> String.split("/", trim: true)
       expected = if resource in structure, do: :OrgStructureWrite, else: :OrgEmployeesWrite
       assert atom == expected, path

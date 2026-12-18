@@ -94,7 +94,7 @@ reason; a caller without the permission (403).
 
 **Permissions (existing stock atoms, no new one):** read `StockRead`; create, edit, delete a draft, register `StockPost`;
 cancel `StockReverse`. The storekeeper and the tenant administrator hold all three
-(`lib/letflow/modules/stock/stock.ex:475`). Reads and writes follow the minimums routes: tenant-wide callers
+(`priv/modules/stock/access.json:3`). Reads and writes follow the minimums routes: tenant-wide callers
 (`lib/letflow/modules/stock/minimums.ex`, moduledoc), so an org-scoped reader gets "not available to you". BA decision,
 UAT assumption, to be confirmed by the process owner.
 
@@ -144,7 +144,7 @@ UAT assumption, to be confirmed by the process owner.
 | Register on one screen | `ListDetail` on catalog items (`web/src/modules/catalog_items/items/ItemsPage.tsx:181`), maintenance orders (`web/src/modules/maintenance/MaintenanceOrdersPage.tsx:219`), HR orders (`web/src/modules/hr/HrOrdersPage.tsx`) | **Reused** |
 | Draft, registered, cancelled with a reason | stock documents (`/documents/:id/cancel` in `lib/letflow/modules/stock/stock.ex` route policies), HR orders states (`HrOrdersPage.tsx:44`) | **Reused:** the states and the reason. **Deviates because** no versioned document and no numbering: the number is the authority's and nothing is posted |
 | Stock master data with its own routes, tenant-wide | minimums (`lib/letflow/modules/stock/router.ex:436`) | **Reused:** route shape, permissions. **Deviates because** an entity type instead of a plain table: the record has lines and needs a history tab |
-| Item picker | catalog item records (`lib/letflow/modules/catalog_items/catalog_items.ex:104`), stock item search of the document forms | **Reused** |
+| Item picker | catalog item records (`lib/letflow/modules/catalog_items/catalog_items.ex:98`), stock item search of the document forms | **Reused** |
 | Expiry before an end date | assets reminder and lead days (`lib/letflow/modules/assets/settings.ex:60`, `reminders.ex`) | **Reused:** sweep, delivery log, template registry. **Deviates because** the flag `:asset_notifications_enabled` (`config/config.exs:233`) is not copied (owner: no flag) and the days sit with the recipients in tenant settings, not in the module setting `expiry_reminder_lead_days` (the order puts the recipients in tenant settings, and one feature keeps its two values in one place; stock has no settings screen) |
 | Settings card | company name and time zone card (`web/src/pages/admin/CompanyNameTimezone.tsx`), `lib/letflow/routers/tenant_settings.ex:147` | **Reused** |
 | Users to warn | `GET /users` (`lib/letflow/routers/identity.ex:219`, `UsersManage`, held by the tenant administrator) | **Reused** |

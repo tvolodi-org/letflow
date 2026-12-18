@@ -148,9 +148,9 @@ defmodule Letflow.Modules.Codes.InstallTest do
 
     test "TI-03: the manifest declares the write permission and routes, CodesRead for STOREKEEPER (T-2239)" do
       m = Letflow.Modules.Codes.manifest()
-      assert m.permissions == [:CodesWrite, :CodesRead]
+      assert Letflow.Modules.Catalog.permissions_of(m) == [:CodesWrite, :CodesRead]
       assert m.role_grants == %{STOREKEEPER: [:CodesRead]}
-      assert length(m.route_policies) == 7
+      assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 7
     end
   end
 end

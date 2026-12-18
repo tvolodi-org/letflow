@@ -509,7 +509,8 @@ defmodule Letflow.Modules.Maintenance.OrderLifeTest do
 
     assert golden.modules["maintenance"] == Maintenance.manifest().version
 
-    atoms = Enum.map(Maintenance.manifest().permissions, &Atom.to_string/1)
+    atoms =
+      Enum.map(Letflow.Modules.Catalog.permissions_of(Maintenance.manifest()), &Atom.to_string/1)
 
     assert Enum.sort(atoms) == [
              "MaintenanceMeterReadingEnter",

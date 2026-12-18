@@ -29,7 +29,7 @@
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules",
           "lib/letflow/plugs/api_pipeline.ex:248",
-          "lib/letflow/modules/org/org.ex:168"
+          "lib/letflow/modules/org/org.ex:150"
         ],
         "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet",
         "inputs": [],
@@ -150,7 +150,7 @@
         ],
         "code_refs": [
           "web/src/modules/hr/hrRoutes.tsx:64",
-          "lib/letflow/modules/org/org.ex:343",
+          "lib/letflow/modules/org/org.ex:325",
           "lib/letflow/modules/hr/cards.ex:128",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "web/src/modules/hr/HrEmployeesPage.tsx:64",

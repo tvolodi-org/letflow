@@ -106,21 +106,13 @@ defmodule Letflow.Modules.Codes do
     min_upgradable_from: "0.1.0",
     depends_on: [],
     pack: "modules/codes/pack.json",
-    permissions: [:CodesWrite, :CodesRead],
+    permissions: [],
     role_grants: %{STOREKEEPER: [:CodesRead]},
     # T-2239 / D-161 (decision 0055 D7 amendment): the one signed widening of a baseline role in this version.
     grants_widening: [{:STOREKEEPER, :CodesRead, "0.7.0", "D-161"}],
     required_roles: [],
     settings_schema: nil,
-    route_policies: [
-      {"POST", "/receive", :CodesWrite},
-      {"POST", "/:id/assign", :CodesWrite},
-      {"POST", "/:id/release", :CodesWrite},
-      {"POST", "/:id/retire", :CodesWrite},
-      {"POST", "/:id/value", :CodesWrite},
-      {"POST", "/resolve", :CodesRead},
-      {"POST", "/labels", :CodesRead}
-    ],
+    route_policies: [],
     manages_entity_types: ["code_tag", "code_assignment", "code_value_change"],
     scope_declarations: %{
       "code_tag" => :tenant_wide,

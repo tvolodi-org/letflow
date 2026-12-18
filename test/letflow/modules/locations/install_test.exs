@@ -367,9 +367,9 @@ defmodule Letflow.Modules.Locations.InstallTest do
     test "S-2: the manifest declares LocationsWrite, six route policies and no role grant" do
       manifest = Letflow.Modules.Locations.manifest()
 
-      assert manifest.permissions == [:LocationsWrite]
+      assert Letflow.Modules.Catalog.permissions_of(manifest) == [:LocationsWrite]
       assert manifest.role_grants == %{}
-      assert length(manifest.route_policies) == 6
+      assert length(Letflow.Modules.Catalog.route_policies_of(manifest)) == 6
     end
   end
 end
