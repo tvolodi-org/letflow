@@ -13,6 +13,7 @@ import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
 import HrOrderPage from '@/modules/hr/HrOrderPage'
 import { HrIntlProvider } from '@/modules/hr/hrMessages'
 import type { UserSession } from '@/types/api'
+import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 /** An invented card of the company. */
@@ -198,6 +199,38 @@ function ServerWarningToast(): ReactElement {
     }
   }, [message, toast])
   return <ToastContainer />
+}
+
+/** Harness only: presses a control of the screen by its test id (a shot cannot click) and holds the ready
+ *  signal until the screen has drawn the result of the press. T-4742: the open archive dialog of the card and
+ *  the list with the "Show archived" switch on. */
+function PressTestId({ testId, children }: { testId: string; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stop = false
+    let tries = 0
+    const step = (): void => {
+      if (stop) return
+      const control = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+      if (!control) {
+        if (tries > 200) {
+          release()
+          return
+        }
+        tries += 1
+        window.setTimeout(step, 50)
+        return
+      }
+      control.click()
+      window.setTimeout(release, 300)
+    }
+    step()
+    return () => {
+      stop = true
+      release()
+    }
+  }, [testId])
+  return children
 }
 
 const AUTH = {
@@ -407,6 +440,33 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routePattern: '/admin/hr/employees/:id',
     routes: [employeesRoute(ALL_CARDS), archivedCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-archived" />),
+  },
+  {
+    // T-4742: the archive dialog open on a working card: the name and the personnel number of the card, the
+    // reason the card is archived by and the two actions of the dialog.
+    name: 'hr-employee-card-archive-dialog',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute],
+    render: () =>
+      page(
+        <PressTestId testId="hr-employee-card-archive">
+          <HrEmployeesPage employeeId="card-1" />
+        </PressTestId>,
+      ),
+  },
+  {
+    // T-4742: the list with the "Show archived" switch on: the archived card is a row of the list and its
+    // status pill says that it is archived. The archived card is the FIRST row, so that the pill is inside
+    // the window of the shot (a shot cannot scroll the list).
+    name: 'hr-employees-show-archived',
+    routes: [employeesRoute([ARCHIVED_CARD, CARD]), archivedCardRoute, cardRoute, orgUnitRoute],
+    render: () =>
+      page(
+        <PressTestId testId="hr-employees-show-archived">
+          <HrEmployeesPage />
+        </PressTestId>,
+      ),
   },
   {
     // A working employee with a probation: the block of the probation on the card offers the mark of the

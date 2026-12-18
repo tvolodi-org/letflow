@@ -21,6 +21,7 @@ import { useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import { Field } from '@/components/ui/Field'
 import { ListDetail } from '@/components/ui/listDetail'
@@ -257,15 +258,12 @@ function HrEmployeesInner({
                   }}
                 />
               </Field>
-              <label className="lf-check">
-                <input
-                  type="checkbox"
-                  checked={showArchived}
-                  onChange={e => setShowArchived(e.target.checked)}
-                  data-testid="hr-employees-show-archived"
-                />
-                {t('hr.employees.showArchived')}
-              </label>
+              <Checkbox
+                label={t('hr.employees.showArchived')}
+                checked={showArchived}
+                onChange={setShowArchived}
+                data-testid="hr-employees-show-archived"
+              />
               <Button variant="primary" size="sm" onClick={search} data-testid="hr-employees-search">
                 {t('hr.employees.search.button')}
               </Button>

@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
+import { Field } from '@/components/ui/Field'
 import { NewMenu } from '@/components/ui/NewMenu'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
@@ -229,6 +230,9 @@ function HrEmployeeCardInner({
   const [archiving, setArchiving] = useState(false)
   const [archiveReason, setArchiveReason] = useState('')
   const [archiveError, setArchiveError] = useState<string | null>(null)
+  /** The refusal of the reason stands at the field of the reason (the field of the form names it); a refusal of
+   *  the write itself stands in the banner of the dialog. */
+  const [archiveReasonError, setArchiveReasonError] = useState<string | null>(null)
   const [values, setValues] = useState<HrEmployeeValues>({})
   /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
    *  form is on the list of the cards, where it needs no card). */
@@ -254,9 +258,21 @@ function HrEmployeeCardInner({
       setArchiving(false)
       setArchiveReason('')
       setArchiveError(null)
+      setArchiveReasonError(null)
       afterArchiveChange()
     },
-    onError: (err: unknown) => setArchiveError(t(hrRefusalId(err))),
+    onError: (err: unknown) => {
+      // The refusal of the reason belongs to the field of the reason (the rule of the forms: the error stands
+      // next to the control it names); every other refusal stands in the banner of the dialog.
+      const reason = hrRefusal(err).reason
+      if (reason === 'reason_required' || reason === 'reason_too_long') {
+        setArchiveReasonError(t(hrRefusalId(err)))
+        setArchiveError(null)
+      } else {
+        setArchiveReasonError(null)
+        setArchiveError(t(hrRefusalId(err)))
+      }
+    },
   })
   const restore = useMutation({
     mutationFn: () => hrEmployeesApi.restore(id),
@@ -489,6 +505,7 @@ function HrEmployeeCardInner({
                   size="sm"
                   onClick={() => {
                     setArchiveError(null)
+                    setArchiveReasonError(null)
                     setArchiving(true)
                   }}
                   data-testid="hr-employee-card-archive"
@@ -565,8 +582,12 @@ function HrEmployeeCardInner({
               <p data-testid="hr-employee-archive-who">
                 {t('hr.employees.archive.body', { name, number: current.personnel_number ?? '—' })}
               </p>
-              <label className="lf-field">
-                <span>{t('hr.employees.archive.reason')}</span>
+              <Field
+                label={t('hr.employees.archive.reason')}
+                width="l"
+                error={archiveReasonError ?? undefined}
+                data-testid="hr-employee-archive-reason-field"
+              >
                 <textarea
                   name="hr-employee-archive-reason"
                   value={archiveReason}
@@ -574,7 +595,7 @@ function HrEmployeeCardInner({
                   rows={3}
                   onChange={e => setArchiveReason(e.target.value)}
                 />
-              </label>
+              </Field>
             </Dialog>
             {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
