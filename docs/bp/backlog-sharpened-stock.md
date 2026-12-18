@@ -34,7 +34,7 @@ VERDICT: READY, with two corrections to the row.
 - Core: the printed documents render from the issued version; the language and the form are request values.
   Tenant: the company docx template (`form_template_outdated` is its refusal), the commission names, `lang`.
 - Place: `lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/counts/:id/cancel` (`GET /counts/:id/paperwork/:kind`, kinds order, sheet,
-  differences, worksheet; unknown kind is 404) (`/counts/:id/print/:kind`; `form=inv10` on `sheet`,
+  differences, worksheet; unknown kind is 404), `:1027` (`/counts/:id/print/:kind`; `form=inv10` on `sheet`,
   `form=inv18` on `differences`, `format=pdf|docx`, `lang=ru|kk`); docs table at router.ex.
 - Correction 1: the row says "reuse the BP-STOCK-09/10 fixture"; no such process files exist. The only formal
   count fixture on main is `test/uat/processes/BP-10-formal-count-order.json`: reuse that, or the scenario issues
@@ -121,7 +121,7 @@ VERDICT: NEEDS A CHANGE OF THE ROW (two points).
 - Point 2: "item default place used": the field exists on the server (`catalog_item.default_location_id`,
   `lib/letflow/modules/stock/stock_workbook.ex`, `lib/letflow/modules/stock/old_app_reads.ex`) but `grep default_location web/src/modules/stock` finds
   nothing, so the web has no source for it yet; the item must be read through the entity query first.
-- Place: drop-downs at `web/src/modules/stock/documents/LinesEditor.tsx` (place) (responsible), `DocumentForm.tsx`.
+- Place: drop-downs at `web/src/modules/stock/documents/LinesEditor.tsx` (place), `:180` (responsible), `DocumentForm.tsx`.
 - Acceptance: typing a part of a code or a name narrows the list; keyboard selects; empty result shows a
   message; choosing an item pre-fills its default place when the line place is empty; labels exist in en/ru/kk.
 - Pitfalls: web rules apply (matrix 1440/390, light/dark, en/ru/kk shots; `QueryStateBoundary` for new queries;

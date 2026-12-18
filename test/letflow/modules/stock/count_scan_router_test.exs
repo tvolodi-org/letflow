@@ -161,7 +161,9 @@ defmodule Letflow.Modules.Stock.CountScanRouterTest do
   end
 
   test "R7d the route is declared in the module's route policies" do
-    assert {"POST", "/counts/:id/scan", :StockCountRecord} in Letflow.Modules.Stock.manifest().route_policies
+    assert {"POST", "/counts/:id/scan", :StockCountRecord} in Letflow.Modules.Catalog.route_policies_of(
+             Letflow.Modules.Stock.manifest()
+           )
   end
 
   test "R8a another tenant's count is a plain 404 and stays unchanged", ctx do

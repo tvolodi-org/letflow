@@ -134,11 +134,11 @@ defmodule Letflow.Modules.Stock.IssueWriteoffTest do
   test "G1 no route and no permission was added" do
     m = Letflow.Modules.Stock.manifest()
     # No count pin: sibling tasks add routes. This task adds none for its two kinds.
-    refute Enum.any?(m.route_policies, fn {_verb, path, _perm} ->
+    refute Enum.any?(Letflow.Modules.Catalog.route_policies_of(m), fn {_verb, path, _perm} ->
              String.contains?(path, "write_off") or String.contains?(path, "writeoff")
            end)
 
-    assert m.permissions == [
+    assert Letflow.Modules.Catalog.permissions_of(m) == [
              :StockPost,
              :StockReverse,
              :StockRead,

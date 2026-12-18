@@ -87,7 +87,8 @@ defmodule Letflow.Modules.Stock.BatchHandlersTest do
     end
 
     # no route policy of the stock module takes a cause from the client for these two
-    for {_method, _path, _perm} = route <- Letflow.Modules.Stock.manifest().route_policies do
+    for {_method, _path, _perm} = route <-
+          Letflow.Modules.Catalog.route_policies_of(Letflow.Modules.Stock.manifest()) do
       refute inspect(route) =~ "batch_"
     end
   end

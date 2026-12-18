@@ -116,8 +116,10 @@ defmodule Letflow.Api.RouteScopeModuleRowsTest do
             do: {r.method, "/modules/stock" <> r.path, String.to_existing_atom(r.permission)}
 
       assert Enum.sort(declared) == Enum.sort(@stock_rows)
-      assert length(access.routes) == 12
-      assert access.permissions == []
+      # T-4685: the file also holds the module's own routes and permissions now; 69 routes, 11
+      # permissions (the lists the manifest carried before; see access_files_baseline_test.exs).
+      assert length(access.routes) == 69
+      assert length(access.permissions) == 11
     end
 
     test "exam's access.json says that all its routes are tenant wide" do
@@ -134,13 +136,16 @@ defmodule Letflow.Api.RouteScopeModuleRowsTest do
       assert Enum.sort(Catalog.resolver_route_lines()) == Enum.sort(expected)
     end
 
-    test "the files add no permission and no route policy to their modules" do
+    test "exam's file adds nothing to its manifest, and each file validates against its module" do
+      # T-4685: stock's file is the module's own list now; only exam's adds nothing.
       for id <- ["stock", "exam"] do
         {:ok, entry} = Catalog.fetch(id)
         manifest = entry.manifest()
 
-        assert Catalog.permissions_of(manifest) == manifest.permissions
-        assert Catalog.route_policies_of(manifest) == manifest.route_policies
+        if id == "exam" do
+          assert Catalog.permissions_of(manifest) == manifest.permissions
+          assert Catalog.route_policies_of(manifest) == manifest.route_policies
+        end
 
         assert Catalog.validate_access(
                  manifest,

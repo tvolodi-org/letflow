@@ -412,13 +412,13 @@ defmodule Letflow.Modules.CatalogItems.LotTest do
     test "L-17: the manifest adds three permissions, five route policies and no role grant" do
       manifest = CatalogItems.manifest()
 
-      assert manifest.permissions == [
+      assert Letflow.Modules.Catalog.permissions_of(manifest) == [
                :CatalogLotsWrite,
                :CatalogConversionRead,
                :CatalogLotQuality
              ]
 
-      assert length(manifest.route_policies) == 5
+      assert length(Letflow.Modules.Catalog.route_policies_of(manifest)) == 5
       assert manifest.role_grants == %{}
     end
   end

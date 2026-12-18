@@ -41,6 +41,7 @@ defmodule Letflow.Identity.RoleRegistry do
           | :invalid_group_id
           | :group_not_found
           | :name_not_a_recognized_platform_role
+          | :name_is_a_custom_role
           | :platform_admin_outside_platform_tenant
           | :role_already_bound
           | :last_tenant_wide_admin
@@ -191,7 +192,7 @@ defmodule Letflow.Identity.RoleRegistry do
   def upsert_role_report(name, kind, group_id, opts)
       when kind in [:platform_role, :process_routing_role] do
     with :ok <- validate_role_name(name),
-         :ok <- validate_platform_role_name(kind, name),
+         :ok <- validate_platform_role_name(kind, name, Keyword.get(opts, :prefix)),
          :ok <- reject_platform_admin_outside_platform_tenant(kind, name, opts),
          {:ok, normalized_group_id} <- Ecto.UUID.cast(group_id) do
       do_upsert_role(name, kind, normalized_group_id, opts)
@@ -214,17 +215,32 @@ defmodule Letflow.Identity.RoleRegistry do
 
   defp reject_platform_admin_outside_platform_tenant(_kind, _name, _opts), do: :ok
 
-  @spec validate_platform_role_name(kind(), String.t()) ::
-          :ok | {:error, :name_not_a_recognized_platform_role}
-  defp validate_platform_role_name(:process_routing_role, _name), do: :ok
+  # T-4693: a `:platform_role` binding names a built-in role OR an existing tenant-defined role of
+  # this tenant; a `:process_routing_role` binding may not take the name of a tenant-defined role
+  # (the same refusal as at its creation, in the other direction).
+  @spec validate_platform_role_name(kind(), String.t(), String.t() | nil) ::
+          :ok
+          | {:error, :name_not_a_recognized_platform_role | :name_is_a_custom_role}
+  defp validate_platform_role_name(:process_routing_role, name, prefix) do
+    if custom_role?(prefix, name), do: {:error, :name_is_a_custom_role}, else: :ok
+  end
 
-  defp validate_platform_role_name(:platform_role, name) do
-    if name in platform_role_names() do
+  defp validate_platform_role_name(:platform_role, name, prefix) do
+    if name in platform_role_names() or custom_role?(prefix, name) do
       :ok
     else
       {:error, :name_not_a_recognized_platform_role}
     end
   end
+
+  # A tenant whose schema predates the table holds no custom role: the read error is `false`.
+  defp custom_role?(prefix, name) when is_binary(prefix) do
+    Letflow.Api.TenantCustomRoles.exists?(prefix, name)
+  rescue
+    Postgrex.Error -> false
+  end
+
+  defp custom_role?(_prefix, _name), do: false
 
   @spec platform_role_names() :: [String.t()]
   defp platform_role_names, do: Enum.map(Authorization.roles(), &Atom.to_string/1)
@@ -1068,7 +1084,9 @@ defmodule Letflow.Identity.RoleRegistry do
     Repo.one(from(g in Group, where: g.id == ^group_id, lock: "FOR SHARE"), prefix: prefix)
   end
 
-  defp validate_role_name(name) do
+  @doc "The role registry's name rules (T-4693: tenant-defined role names follow the same ones)."
+  @spec validate_role_name(term()) :: :ok | {:error, :invalid_role_name}
+  def validate_role_name(name) when is_binary(name) do
     cond do
       name == "" ->
         {:error, :invalid_role_name}
@@ -1083,4 +1101,6 @@ defmodule Letflow.Identity.RoleRegistry do
         :ok
     end
   end
+
+  def validate_role_name(_other), do: {:error, :invalid_role_name}
 end

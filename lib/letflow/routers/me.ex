@@ -409,9 +409,13 @@ defmodule Letflow.Routers.Me do
     # and the sidebar built from it, cannot disagree with enforcement.
     overlay = Letflow.Api.TenantGrants.resolve(Map.get(conn.assigns, :role_overlay, %{}))
 
+    # T-4693: the permissions of the tenant-defined roles (set by `Plugs.Authorize`).
+    user_grants = Map.get(conn.assigns, :user_grants, [])
+
     permissions =
       for permission <- Authorization.permissions(),
           Authorization.has_permission_in_scope?(roles, permission, platform_tenant?, overlay) or
+            Authorization.custom_grant?(user_grants, permission) or
             role_agnostic?(permission),
           do: Atom.to_string(permission)
 

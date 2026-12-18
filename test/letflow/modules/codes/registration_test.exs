@@ -24,22 +24,27 @@ defmodule Letflow.Modules.Codes.RegistrationTest do
     assert m.depends_on == []
     assert m.manages_entity_types == @types
     assert m.pack == "modules/codes/pack.json"
-    assert m.permissions == [:CodesWrite, :CodesRead]
+    assert Letflow.Modules.Catalog.permissions_of(m) == [:CodesWrite, :CodesRead]
     assert m.role_grants == %{STOREKEEPER: [:CodesRead]}
   end
 
   test "REQ-667 M1: one write permission, five route policies, the router, CodesRead only for STOREKEEPER (T-2239)" do
     m = Codes.manifest()
-    assert m.permissions == [:CodesWrite, :CodesRead]
+    assert Letflow.Modules.Catalog.permissions_of(m) == [:CodesWrite, :CodesRead]
     assert m.role_grants == %{STOREKEEPER: [:CodesRead]}
     assert m.depends_on == []
     assert Codes.router() == Letflow.Modules.Codes.Router
-    assert length(m.route_policies) == 7
-    assert length(Enum.uniq(m.route_policies)) == 7
-    assert {"POST", "/resolve", :CodesRead} in m.route_policies
-    assert {"POST", "/labels", :CodesRead} in m.route_policies
+    assert length(Letflow.Modules.Catalog.route_policies_of(m)) == 7
+    assert length(Enum.uniq(Letflow.Modules.Catalog.route_policies_of(m))) == 7
+    assert {"POST", "/resolve", :CodesRead} in Letflow.Modules.Catalog.route_policies_of(m)
+    assert {"POST", "/labels", :CodesRead} in Letflow.Modules.Catalog.route_policies_of(m)
 
-    writes = Enum.reject(m.route_policies, &(elem(&1, 1) in ["/resolve", "/labels"]))
+    writes =
+      Enum.reject(
+        Letflow.Modules.Catalog.route_policies_of(m),
+        &(elem(&1, 1) in ["/resolve", "/labels"])
+      )
+
     assert length(writes) == 5
 
     assert Enum.all?(writes, fn {method, _path, atom} ->

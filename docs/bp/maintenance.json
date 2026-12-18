@@ -377,7 +377,7 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/maintenance.ex",
+          "priv/modules/maintenance/access.json",
           "priv/modules/maintenance/pack.json::maintenance_work_order/maintenance_work",
           "lib/letflow/modules/maintenance/handlers.ex",
           "lib/letflow/routers/tasks.ex",
@@ -897,7 +897,7 @@
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
           "lib/letflow/modules/maintenance/handlers.ex",
-          "lib/letflow/modules/maintenance/maintenance.ex",
+          "priv/modules/maintenance/access.json",
           "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "refused with invalid arguments; the other order unchanged; the task still pending"
@@ -1902,7 +1902,7 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/meters.ex",
           "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
-          "lib/letflow/modules/maintenance/maintenance.ex"
+          "priv/modules/maintenance/access.json"
         ],
         "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
       },

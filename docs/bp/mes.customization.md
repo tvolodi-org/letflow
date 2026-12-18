@@ -18,8 +18,7 @@ Legend: **Who** = who may change it. **Cannot** = what it does not allow.
 | # | Point | Where (file:line) | Who | Cannot |
 |---|---|---|---|---|
 | 1 | Whether the company has the module at all (install, a written reason, dependencies checked) | `lib/letflow/routers/tenant_modules.ex` (`authz_post "/", :ModulesManage`); rationale rule `lib/letflow/modules/installs.ex`; dependencies `lib/letflow/modules/mes_core/mes_core.ex` | tenant administrator (`ModulesManage`: no explicit role grant exists, `lib/letflow/api/authorization.ex`; PLATFORM_ADMIN by its unconditional clause, TENANT_ADMIN by the computed tenant-scope catch-all, as the map of BP-MES-03 records) | pick a subset of dependencies (all four, `catalog_items`, `locations`, `org`, `stock`, must be installed); install for another company |
-| 2 | Module settings (`PUT /tenant/modules/:id/settings`) | route `lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules`; validation `lib/letflow/modules/installs.ex`; message `lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds` | same | **set anything**: with `settings_schema: nil` (`lib/letflow/modules/mes_core/mes_core.ex`) only an empty map is accepted |
-| 3 | Uninstall and reactivate | `lib/letflow/routers/tenant_modules.ex::GET /api/v1/tenant/modules/:module_id/settings`; flag `config/config.exs` `modules_uninstall_enabled false`, read at `lib/letflow/modules/installs.ex` | nobody today (flag off, a deployment setting, not a tenant one) | be used on QA or production until the flag is turned on |
+| 2 | Module settings (`PUT /tenant/modules/:id/settings`) | route `lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules`; validation `lib/letflow/modules/installs.ex`; message `lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds` | same | **set anything**: with `settings_schema: nil` (`lib/letflow/modules/mes_core/mes_core.ex`) only an empty map is accepted || 3 | Uninstall and reactivate | `lib/letflow/routers/tenant_modules.ex::GET /api/v1/tenant/modules/:module_id/settings`; flag `config/config.exs` `modules_uninstall_enabled false`, read at `lib/letflow/modules/installs.ex` | nobody today (flag off, a deployment setting, not a tenant one) | be used on QA or production until the flag is turned on |
 
 ### BP-MES-02 -- Refusal without dependencies / no leak to another company
 
@@ -29,7 +28,7 @@ No customization point: the dependency check and the per-company prefix are core
 
 | # | Point | Where | Who | Cannot |
 |---|---|---|---|---|
-| 4 | Which role holds `ModulesManage` | `lib/letflow/api/authorization.ex`, `endpoint_policy_key` rows  | platform: the matrix is code; the tenant administrator can only assign users to the built-in roles (`docs/roles.md`) | give the permission to STOREKEEPER or a new tenant role: the permission has no grant row to edit (`lib/letflow/modules/mes_core/mes_core.ex` `role_grants: %{}`) |
+| 4 | Which role holds `ModulesManage` | `lib/letflow/api/authorization.ex`, `endpoint_policy_key` rows `:1371,1592-1609` | platform: the matrix is code; the tenant administrator can only assign users to the built-in roles (`docs/roles.md`) | give the permission to STOREKEEPER or a new tenant role: the permission has no grant row to edit (`lib/letflow/modules/mes_core/mes_core.ex` `role_grants: %{}`) |
 
 ### BP-MES-04 -- MES data paths (planned, not buildable)
 
@@ -47,7 +46,7 @@ These are used by MES later; today a tenant can use them on its own data:
 |---|---|---|---|---|
 | 5 | Own entity types (tenant-defined record types and fields) | `lib/letflow/routers/entities.ex::POST /api/v1/entities/definitions` (`authz_post "/definitions", :EntitiesDefinitionsWrite, scope: :tenant_wide`) | TENANT_ADMIN (`lib/letflow/api/authorization.ex` list of tenant-admin atoms) | change a type a module manages (`manages_entity_types`); a field of a catalog type is not added by a tenant |
 | 6 | Own process definitions (approval or exception flows with human tasks) | `lib/letflow/routers/definitions.ex::POST /api/v1/definitions` (`authz_post "/", :DefinitionsCreate`) | tenant roles with `DefinitionsCreate` (not re-read for its role list here: UNVERIFIED which roles) | change a posting path of the stock ledger |
-| 7 | Stock module setting `count_freeze_limit_minutes` (1..5760, default 120) | `lib/letflow/modules/stock/stock.ex`, doc  | the module-settings route above (point 2), for module `stock` | affect MES: it is a stock setting |
+| 7 | Stock module setting `count_freeze_limit_minutes` (1..5760, default 120) | `lib/letflow/modules/stock/stock.ex`, doc `:248` | the module-settings route above (point 2), for module `stock` | affect MES: it is a stock setting |
 | 8 | Stock document numbering (prefix, year, pad) | `lib/letflow/modules/stock/stock.ex` (assumptions "owner may change at GATE B") | **nobody in a tenant**: fixed in the module registration | choose the series: hard-coded, see gap G7 |
 
 ## 3. Gaps: hard-coded in core, but the books treat it as configurable

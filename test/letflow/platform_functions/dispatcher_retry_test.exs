@@ -122,6 +122,46 @@ defmodule Letflow.PlatformFunctions.DispatcherRetryTest do
     assert reloaded.attempt_index == Dispatcher.max_attempts() + 1
   end
 
+  test "T-4696 a busy failure stores the delay and a manual retry waits it out", ctx do
+    definition = activated(ctx)
+    row = arm(ctx, definition)
+
+    running =
+      row
+      |> StepDispatch.claim_changeset(%{
+        status: :running,
+        attempt_index: 1,
+        next_attempt_at: DateTime.add(DateTime.utc_now(), 60, :second)
+      })
+      |> Repo.update!(prefix: ctx.tenant.schema_name)
+
+    assert :ok =
+             Dispatcher.record_outcome(
+               running,
+               ctx.tenant.schema_name,
+               {:error, {:platform_call_provisioner_busy, 30}}
+             )
+
+    failed = reload(ctx, row)
+    assert failed.status == :given_up
+    assert failed.last_failure_kind == "platform_call_provisioner_busy:30"
+    assert "platform_call_provisioner_busy" in Dispatcher.failure_codes()
+
+    # The retry does not run before Retry-After has passed.
+    assert {:error, :platform_step_retry_too_early} =
+             Dispatcher.retry_failed_step(row.id, ctx.tenant.schema_name)
+
+    assert reload(ctx, row).status == :given_up
+
+    # 31 seconds later the retry runs.
+    failed
+    |> StepDispatch.terminal_changeset(%{dispatched_at: DateTime.add(DateTime.utc_now(), -31)})
+    |> Repo.update!(prefix: ctx.tenant.schema_name)
+
+    assert {:ok, %{status: :advanced}} =
+             Dispatcher.retry_failed_step(row.id, ctx.tenant.schema_name)
+  end
+
   test "a manual retry of a row that is in flight is refused", ctx do
     definition = activated(ctx)
     row = arm(ctx, definition)

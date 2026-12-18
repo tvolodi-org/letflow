@@ -184,7 +184,11 @@ defmodule Letflow.PilotRolloutRunbookTest do
 
     # Keep the documented limitation honest: routing bindings cannot grant this atom.
     refute :StockApprove in Map.get(Letflow.Api.Authorization.grantable(), :STOREKEEPER, [])
-    assert :StockApprove in Letflow.Modules.Stock.manifest().permissions
+
+    assert :StockApprove in Letflow.Modules.Catalog.permissions_of(
+             Letflow.Modules.Stock.manifest()
+           )
+
     assert Letflow.Api.Authorization.role_allows?(:TENANT_ADMIN, :StockApprove)
     refute Letflow.Api.Authorization.role_allows?(:STOREKEEPER, :StockApprove)
   end

@@ -46,14 +46,14 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
           {"GET", "/counts/:id/differences", :StockRead},
           {"GET", "/counts/:id/signatures", :StockRead}
         ],
-        do: assert(route in m.route_policies)
+        do: assert(route in Letflow.Modules.Catalog.route_policies_of(m))
   end
 
   test "R-MANIFEST (REQ-701 R1, R2) the count permissions, five managed scoped types, decimal fields" do
     m = Stock.manifest()
     assert Catalog.validate(m) == :ok
 
-    assert m.permissions ==
+    assert Letflow.Modules.Catalog.permissions_of(m) ==
              [
                :StockPost,
                :StockReverse,
@@ -121,8 +121,8 @@ defmodule Letflow.Modules.Stock.CountsRegistrationTest do
     assert Map.keys(m.scope_declarations) |> Enum.sort() == Enum.sort(m.manages_entity_types)
     assert m.depends_on == ["catalog_items", "codes", "locations", "org"]
 
-    for {_method, _path, permission} <- m.route_policies,
-        do: assert(permission in m.permissions)
+    for {_method, _path, permission} <- Letflow.Modules.Catalog.route_policies_of(m),
+        do: assert(permission in Letflow.Modules.Catalog.permissions_of(m))
   end
 
   test "R1a (REQ-716) count_entry accepts typed and scan and has the four optional scan fields" do

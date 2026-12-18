@@ -808,13 +808,14 @@ defmodule Letflow.Api.Authorization do
     database-resolved tenant is the configured platform tenant.
     """
     @enforce_keys [:user_id, :roles]
-    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}]
+    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}, user_grants: []]
 
     @type t :: %__MODULE__{
             user_id: String.t(),
             roles: [Letflow.Api.Authorization.role()],
             platform_tenant?: boolean(),
-            role_overlay: Letflow.Api.Authorization.role_overlay_input()
+            role_overlay: Letflow.Api.Authorization.role_overlay_input(),
+            user_grants: [atom()]
           }
   end
 
@@ -1822,7 +1823,10 @@ defmodule Letflow.Api.Authorization do
         # ISS-0993 rule 3: a platform-scope permission is denied unless the
         # caller is a PLATFORM_ADMIN of the platform tenant; evaluated before
         # the role matrix so the PLATFORM_ADMIN catch-all cannot bypass it.
-        if not has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) do
+        # T-4693: the per-user channel of the tenant-defined roles, checked next to the role
+        # matrix. `custom_grant?/2` clamps it again here (tenant scope, `grantable_custom/0`).
+        if not (has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) or
+                  custom_grant?(ctx.user_grants, required)) do
           %AccessDecision{kind: :Deny403, task_scope: nil}
         else
           if endpoint == :TasksList and not reads_all_tasks?(roles, ctx.platform_tenant?) do
@@ -2224,6 +2228,43 @@ defmodule Letflow.Api.Authorization do
     do:
       Letflow.Modules.Catalog.restricted_permission?(permission) and
         permission not in @permissions
+
+  @doc """
+  The CLOSED list of permissions a tenant-defined role (a named bundle held per user through a
+  group, T-4693) may carry: the permissions the role-permissions card already lets a tenant add
+  to a built-in role (`grantable/0`, every role's list united), and nothing else. No platform-scope
+  permission, no administrator permission, no atom the compiled code does not know.
+  """
+  @spec grantable_custom() :: [atom()]
+  def grantable_custom do
+    grantable() |> Map.values() |> List.flatten() |> Enum.uniq() |> Enum.sort()
+  end
+
+  @doc """
+  Clamps a stored or submitted bundle to `grantable_custom/0` (atoms or strings; an unknown name
+  is dropped, never turned into an atom). Anything that is not a list is `[]` (fail closed).
+  """
+  @spec sanitize_custom(term()) :: [atom()]
+  def sanitize_custom(list) when is_list(list) do
+    allowed = grantable_custom()
+
+    Enum.filter(allowed, fn atom ->
+      atom in list or Atom.to_string(atom) in list
+    end)
+  end
+
+  def sanitize_custom(_other), do: []
+
+  @doc """
+  Does the per-user grant list of the request (`AccessContext.user_grants`, resolved at the request
+  edge from the tenant-defined roles the user holds) give `permission`? Tenant scope only: a
+  platform-scope permission never comes through this channel, and the list is clamped again here.
+  """
+  @spec custom_grant?(term(), permission() | atom()) :: boolean()
+  def custom_grant?(grants, permission) when is_list(grants) and is_atom(permission),
+    do: permission_scope(permission) == :tenant and permission in sanitize_custom(grants)
+
+  def custom_grant?(_grants, _permission), do: false
 
   @doc "`role_allows?/2` plus the tenant's overlay (`%{}` equals `role_allows?/2`). A lazy overlay (T-4613) is called only when the baseline refuses and `grantable/0` could grant the pair."
   @spec role_allows?(role(), permission() | atom(), term()) :: boolean()

@@ -295,7 +295,7 @@ defmodule Letflow.Modules.Maintenance.RequestPhotosRouterTest do
 
     # The point: the PHOTO policies add no atom of their own. :MaintenancePlanManage
     # is the M-6 atom (equipment class and period plan), not a photo one.
-    assert manifest.permissions == [
+    assert Letflow.Modules.Catalog.permissions_of(manifest) == [
              :MaintenanceRequestCreate,
              :MaintenanceRead,
              :MaintenanceOrderManage,
@@ -306,7 +306,10 @@ defmodule Letflow.Modules.Maintenance.RequestPhotosRouterTest do
     assert manifest.role_grants == %{}
 
     photo_policies =
-      Enum.filter(manifest.route_policies, &String.contains?(elem(&1, 1), "/photos"))
+      Enum.filter(
+        Letflow.Modules.Catalog.route_policies_of(manifest),
+        &String.contains?(elem(&1, 1), "/photos")
+      )
 
     assert length(photo_policies) == 4
     assert {"POST", "/requests/:id/photos", :MaintenanceRequestCreate} in photo_policies

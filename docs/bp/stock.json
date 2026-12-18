@@ -831,7 +831,6 @@
         "route": "POST /api/v1/modules/stock/quick-counts",
         "code_refs": [
           "web/src/modules/stock/stockRoutes.tsx::admin/stock/conclusions -> ConclusionsPage",
-          "web/src/modules/stock/stockRoutes.tsx::admin/stock/conclusions/:id -> ConclusionsPage",
           "lib/letflow/modules/stock/documents/checks.ex::Letflow.Modules.Stock.Documents.Checks.quick_count",
           "lib/letflow/modules/stock/freeze_guard.ex::Letflow.Modules.Stock.FreezeGuard.check",
           "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/stock-workbook/apply"
@@ -3675,7 +3674,7 @@
           "lib/letflow/routers/entities/record_writes.ex",
           "lib/letflow/routers/entities/record_writes.ex",
           "lib/letflow/entities/record_access.ex",
-          "lib/letflow/modules/stock/stock.ex",
+          "priv/modules/stock/access.json",
           "lib/letflow/api/error.ex",
           "test/letflow/routers/entities_managed_by_test.exs"
         ],

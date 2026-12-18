@@ -94,7 +94,7 @@ reason; a caller without the permission (403).
 
 **Permissions (existing stock atoms, no new one):** read `StockRead`; create, edit, delete a draft, register `StockPost`;
 cancel `StockReverse`. The storekeeper and the tenant administrator hold all three
-(`lib/letflow/modules/stock/stock.ex`). Reads and writes follow the minimums routes: tenant-wide callers
+(`priv/modules/stock/access.json`). Reads and writes follow the minimums routes: tenant-wide callers
 (`lib/letflow/modules/stock/minimums.ex`, moduledoc), so an org-scoped reader gets "not available to you". BA decision,
 UAT assumption, to be confirmed by the process owner.
 

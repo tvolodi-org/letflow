@@ -115,13 +115,7 @@ defmodule Letflow.Modules.Maintenance do
     min_upgradable_from: "0.1.0",
     depends_on: ["assets"],
     pack: "modules/maintenance/pack.json",
-    permissions: [
-      :MaintenanceRequestCreate,
-      :MaintenanceRead,
-      :MaintenanceOrderManage,
-      :MaintenancePlanManage,
-      :MaintenanceMeterReadingEnter
-    ],
+    permissions: [],
     role_grants: %{},
     required_roles: [],
     settings_schema: %{
@@ -134,36 +128,7 @@ defmodule Letflow.Modules.Maintenance do
       },
       "additionalProperties" => false
     },
-    route_policies: [
-      {"POST", "/requests", :MaintenanceRequestCreate},
-      {"GET", "/requests", :MaintenanceRead},
-      {"GET", "/requests/:id", :MaintenanceRead},
-      {"POST", "/requests/:id/reject", :MaintenanceOrderManage},
-      {"POST", "/requests/:id/photos", :MaintenanceRequestCreate},
-      {"GET", "/requests/:id/photos", :MaintenanceRead},
-      {"GET", "/requests/:id/photos/:photo_id/original", :MaintenanceRead},
-      {"GET", "/requests/:id/photos/:photo_id/thumbnail", :MaintenanceRead},
-      {"POST", "/orders", :MaintenanceOrderManage},
-      {"GET", "/orders", :MaintenanceRead},
-      {"GET", "/orders/:id", :MaintenanceRead},
-      {"POST", "/orders/:id/assign", :MaintenanceOrderManage},
-      {"POST", "/classes", :MaintenancePlanManage},
-      {"GET", "/classes", :MaintenanceRead},
-      {"GET", "/classes/:id", :MaintenanceRead},
-      {"PUT", "/classes/:id", :MaintenancePlanManage},
-      {"PUT", "/cards/:card_id/class", :MaintenancePlanManage},
-      {"GET", "/cards/:card_id/plan", :MaintenanceRead},
-      {"GET", "/settings", :MaintenanceRead},
-      {"PUT", "/settings", :MaintenancePlanManage},
-      {"PUT", "/classes/:id/plan", :MaintenancePlanManage},
-      {"POST", "/plans/run", :MaintenancePlanManage},
-      {"GET", "/plans/due", :MaintenanceRead},
-      {"POST", "/cards/:card_id/plan/move", :MaintenancePlanManage},
-      {"POST", "/meters", :MaintenancePlanManage},
-      {"GET", "/cards/:card_id/meters", :MaintenanceRead},
-      {"POST", "/meters/:id/readings", :MaintenanceMeterReadingEnter},
-      {"GET", "/meters/:id/readings", :MaintenanceRead}
-    ],
+    route_policies: [],
     manages_entity_types: [
       "maintenance_work_request",
       "maintenance_work_order",
@@ -276,6 +241,16 @@ defmodule Letflow.Modules.Maintenance do
 
   @impl true
   def router, do: Letflow.Modules.Maintenance.Router
+
+  @doc """
+  The setting keys this module writes itself: `combine_mode` has its own audited setter
+  (`Letflow.Modules.Maintenance.Settings.put_combine_mode/3`), so the generic module-settings
+  route refuses that key and keeps its stored value (owner rule 15 Dec 2026: one way to do a
+  thing; the setter is the only writer).
+  """
+  @impl true
+  @spec owned_setting_keys() :: [String.t()]
+  def owned_setting_keys, do: Letflow.Modules.Maintenance.Settings.owned_setting_keys()
 
   @impl true
   def on_install(prefix, _settings, ctx) do

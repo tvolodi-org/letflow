@@ -293,9 +293,13 @@ defmodule Letflow.Modules.Stock.CountWorksheetRouterTest do
       assert ws(id, worker).status == 403
       assert xl(id, worker).status == 403
 
-      assert {"GET", "/counts/:id/print/:kind", :StockRead} in Letflow.Modules.Stock.manifest().route_policies
+      assert {"GET", "/counts/:id/print/:kind", :StockRead} in Letflow.Modules.Catalog.route_policies_of(
+               Letflow.Modules.Stock.manifest()
+             )
 
-      assert {"GET", "/counts/:id/paperwork/:kind", :StockRead} in Letflow.Modules.Stock.manifest().route_policies
+      assert {"GET", "/counts/:id/paperwork/:kind", :StockRead} in Letflow.Modules.Catalog.route_policies_of(
+               Letflow.Modules.Stock.manifest()
+             )
 
       b = world!(ctx, :b, "ws-perm-b")
       stock!(b)

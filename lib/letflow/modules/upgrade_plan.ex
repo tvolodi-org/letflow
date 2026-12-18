@@ -689,7 +689,7 @@ defmodule Letflow.Modules.UpgradePlan do
 
     %{
       "permissions" =>
-        manifest |> Map.get(:permissions, []) |> Enum.map(&to_string/1) |> Enum.sort(),
+        manifest |> Catalog.permissions_of() |> Enum.map(&to_string/1) |> Enum.sort(),
       "route_policy_count" => route_policy_count,
       "effective_at_deploy" => true
     }

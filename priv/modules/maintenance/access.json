@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "permissions": [
+    {"name": "MaintenanceRequestCreate", "kind": "ordinary"},
+    {"name": "MaintenanceRead", "kind": "ordinary"},
+    {"name": "MaintenanceOrderManage", "kind": "ordinary"},
+    {"name": "MaintenancePlanManage", "kind": "ordinary"},
+    {"name": "MaintenanceMeterReadingEnter", "kind": "ordinary"}
+  ],
+  "routes": [
+    {"method": "POST", "path": "/requests", "permission": "MaintenanceRequestCreate"},
+    {"method": "GET", "path": "/requests", "permission": "MaintenanceRead"},
+    {"method": "GET", "path": "/requests/:id", "permission": "MaintenanceRead"},
+    {"method": "POST", "path": "/requests/:id/reject", "permission": "MaintenanceOrderManage"},
+    {"method": "POST", "path": "/requests/:id/photos", "permission": "MaintenanceRequestCreate"},
+    {"method": "GET", "path": "/requests/:id/photos", "permission": "MaintenanceRead"},
+    {"method": "GET", "path": "/requests/:id/photos/:photo_id/original", "permission": "MaintenanceRead"},
+    {"method": "GET", "path": "/requests/:id/photos/:photo_id/thumbnail", "permission": "MaintenanceRead"},
+    {"method": "POST", "path": "/orders", "permission": "MaintenanceOrderManage"},
+    {"method": "GET", "path": "/orders", "permission": "MaintenanceRead"},
+    {"method": "GET", "path": "/orders/:id", "permission": "MaintenanceRead"},
+    {"method": "POST", "path": "/orders/:id/assign", "permission": "MaintenanceOrderManage"},
+    {"method": "POST", "path": "/classes", "permission": "MaintenancePlanManage"},
+    {"method": "GET", "path": "/classes", "permission": "MaintenanceRead"},
+    {"method": "GET", "path": "/classes/:id", "permission": "MaintenanceRead"},
+    {"method": "PUT", "path": "/classes/:id", "permission": "MaintenancePlanManage"},
+    {"method": "PUT", "path": "/cards/:card_id/class", "permission": "MaintenancePlanManage"},
+    {"method": "GET", "path": "/cards/:card_id/plan", "permission": "MaintenanceRead"},
+    {"method": "GET", "path": "/settings", "permission": "MaintenanceRead"},
+    {"method": "PUT", "path": "/settings", "permission": "MaintenancePlanManage"},
+    {"method": "PUT", "path": "/classes/:id/plan", "permission": "MaintenancePlanManage"},
+    {"method": "POST", "path": "/plans/run", "permission": "MaintenancePlanManage"},
+    {"method": "GET", "path": "/plans/due", "permission": "MaintenanceRead"},
+    {"method": "POST", "path": "/cards/:card_id/plan/move", "permission": "MaintenancePlanManage"},
+    {"method": "POST", "path": "/meters", "permission": "MaintenancePlanManage"},
+    {"method": "GET", "path": "/cards/:card_id/meters", "permission": "MaintenanceRead"},
+    {"method": "POST", "path": "/meters/:id/readings", "permission": "MaintenanceMeterReadingEnter"},
+    {"method": "GET", "path": "/meters/:id/readings", "permission": "MaintenanceRead"}
+  ]
+}
