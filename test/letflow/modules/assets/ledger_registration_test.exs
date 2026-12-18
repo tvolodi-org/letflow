@@ -27,7 +27,10 @@ defmodule Letflow.Modules.Assets.LedgerRegistrationTest do
   test "A8-REG-1 the manifest registration, as one literal map, and the catalog answer" do
     m = Assets.manifest()
 
-    assert m.permissions == [
+    # the manifest lists `permissions: []`; the names live in priv/modules/assets/access.json (T-4685)
+    assert m.permissions == []
+
+    assert Catalog.permissions_of(m) == [
              :AssetsCardWrite,
              :AssetsPost,
              :AssetsReverse,
