@@ -1,0 +1,56 @@
+{
+  "id": "BP-HR-95",
+  "area": "hr",
+  "title": "Print the working calendar of a year",
+  "description": "The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter of the kind of every day) and the register of the days. The print is filled or empty, and the empty print has its own route (the pattern of the module: GET /orders/print-empty, lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty). The empty print is never refused for an empty year -- an empty calendar is what the officer asks for; the refusal calendar_year_empty belongs to the FILLED print of a year with no days. The template is a KZ default of the pack (priv/country_pack/KZ/pack.json) written in the closed layout language (lib/letflow/documents/form_print.ex), and a tenant prints from its own copy when it has one (lib/letflow/documents/official_form_templates.ex). CORE: the calendar of a year is printed as one sheet. TENANT CUSTOMIZATION: the tenant's own copy of the template. Design: docs/bp/hr/h9-working-calendar.md section 6.",
+  "actors": [
+    {
+      "role": "Chief HR Officer",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed",
+    "the user holds HrAccess"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer",
+      "forms": [
+        "the print buttons of the calendar list (planned)"
+      ],
+      "functions": [
+        "the prefilled print of the layout hr_working_calendar (planned)",
+        "the tenant's active copy of the template (Letflow.Documents.OfficialFormTemplates.active_for_print/3)"
+      ],
+      "route": [
+        "GET /api/v1/modules/hr/working-calendar/print",
+        "GET /api/v1/modules/hr/working-calendar/print-empty"
+      ],
+      "code_refs": [
+        "lib/letflow/documents/form_print.ex",
+        "lib/letflow/documents/official_form_templates.ex",
+        "priv/country_pack/KZ/pack.json",
+        "priv/modules/hr/access.json"
+      ],
+      "result": "the printed calendar of the year, filled or empty"
+    }
+  ],
+  "inputs": [
+    "the year",
+    "the format (pdf or docx)",
+    "the language (ru or kk)"
+  ],
+  "outputs": [
+    "the printed calendar",
+    "the print log line"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+    "the filled print of a year with no days is refused (calendar_year_empty); the empty print is never refused for it"
+  ],
+  "scenario": null,
+  "uat": "browser outline: test/uat/browser/BP-HR-95-calendar-print-ui.json (written by task H9-5). Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
+  "status": "planned"
+}

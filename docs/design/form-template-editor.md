@@ -274,8 +274,14 @@ on the asset print route, V audit section 2).
 
 ### 4.7 Languages
 
-ru and kk only; English is refused as today (`{:error, :lang_not_supported}`, V `FormPrint` moduledoc). Legal texts
-come from the catalog per language; free text typed by the company prints as typed in both.
+The print language of a form is the set of languages its own catalog texts exist in (T-4732, 18 Dec 2026): the state
+forms (З-1..З-7, Инв-8/10/18, ДА-1..4) carry the legal wording, which exists in Russian and Kazakh only, and keep
+exactly that; a working form carries the application's own neutral labels, which exist in the product's three languages,
+and its print language follows the active interface language (REQ-738). A form asked in a language its catalog has no
+text for is refused (`{:error, :lang_not_supported}`, no bytes), never printed half. Legal texts come from the catalog
+per language; free text typed by the company prints as typed, in every language.
+Sources: REQ-736 (gh 3861), REQ-737 (gh 3860) and REQ-738 (gh 3859) of `docs/requirements.yaml`;
+`docs/status/official-forms-audit.md` (T-1906, 13 Nov 2026); decision 0089 D1/D5.
 
 ### 4.8 PDF: decided
 
