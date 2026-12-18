@@ -389,5 +389,28 @@ defmodule Letflow.CiFixProofTest do
       # the dispatch job never runs for a fork pull request
       assert ci =~ "github.event.pull_request.head.repo.full_name == github.repository"
     end
+
+    test "W2 every job that reads pulls or statuses declares the scope" do
+      ci = File.read!(@ci_yml)
+
+      job = fn name ->
+        [_, rest] = String.split(ci, "\n  #{name}:\n", parts: 2)
+        rest |> String.split(~r/\n  [a-z_-]+:\n/, parts: 2) |> hd()
+      end
+
+      for {name, scopes} <- [
+            {"changes", ["contents: read", "pull-requests: read", "statuses: read"]},
+            {"proof_status", ["pull-requests: read", "statuses: write"]},
+            {"full_run_marker", ["pull-requests: read", "statuses: read"]}
+          ],
+          scope <- scopes do
+        assert job.(name) =~ scope, "job #{name} must declare #{scope}"
+      end
+
+      # a refused dispatch writes no pending status
+      assert ci =~ "if ! gh workflow run ci.yml"
+      # the push path reconciles with the PR's own merge commit
+      assert ci =~ ~s(--merged "$pr_merge")
+    end
   end
 end

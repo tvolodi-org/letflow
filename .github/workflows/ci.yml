@@ -329,6 +329,10 @@ jobs:
   changes:
     name: Detect changed paths
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 10) }}
     outputs:
       # Fixed identity/global checks run even for web/mobile/docs-only changes.
@@ -1664,7 +1668,9 @@ jobs:
           have=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses" \
             --jq '[.[] | select(.context=="extended-proof")] | length')
           if [ "$have" != "0" ]; then echo "proof already dispatched for $HEAD_SHA"; exit 0; fi
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_REF" -f proof_for_pr="$PR_NO"
+          if ! gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$HEAD_REF" -f proof_for_pr="$PR_NO"; then
+            echo "dispatch of the Extended proof was refused: no pending status written"; exit 1
+          fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending -f context=extended-proof \
             -f description="Extended proof dispatched on $HEAD_REF" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ci.yml?query=branch%3A$HEAD_REF"
@@ -1682,6 +1688,7 @@ jobs:
     permissions:
       contents: write
       statuses: write
+      pull-requests: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -1729,6 +1736,8 @@ jobs:
     if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
     permissions:
       contents: write
+      pull-requests: read
+      statuses: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -1765,11 +1774,13 @@ jobs:
                   # clears the tag now; a red proof sets it again on the merge commit (rule 4a).
                   if [ "$EVENT_NAME" = "push" ] && git rev-parse -q --verify refs/tags/ci-main-red >/dev/null; then
                     for n in $(git log --format=%s "${PUSH_BEFORE:-$sha^}..$sha" 2>/dev/null | sed -nE 's/.*\(#([0-9]+)\)$/\1/p'); do
-                      pr_head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .head.sha 2>/dev/null) || continue
+                      pr_json=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq '[.head.sha, (.merge_commit_sha // "")] | @tsv' 2>/dev/null) || continue
+                      pr_head=${pr_json%%$'\t'*}; pr_merge=${pr_json#*$'\t'}
+                      [ -n "$pr_merge" ] || pr_merge="$sha"
                       pstate=$(gh api "repos/$GITHUB_REPOSITORY/commits/$pr_head/statuses" \
                         --jq '[.[] | select(.context=="extended-proof")][0].state // ""' 2>/dev/null || true)
                       act=$(python3 scripts/ci_fix_proof.py reconcile --red "$(git rev-parse refs/tags/ci-main-red)" \
-                        --main "$sha" --proof "$pr_head" --state "$pstate" --merged "$sha")
+                        --main "$sha" --proof "$pr_head" --state "$pstate" --merged "$pr_merge")
                       echo "PR $n proof=$pstate -> $act"
                       case "$act" in
                         clear) git push origin :refs/tags/ci-main-red && echo "cleared ci-main-red (proof of PR $n)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0 ;;
