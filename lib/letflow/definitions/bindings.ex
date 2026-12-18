@@ -58,7 +58,8 @@ defmodule Letflow.Definitions.Bindings do
         end
     end
   rescue
-    _exception -> :standard
+    exception in Postgrex.Error ->
+      if missing_table?(exception), do: :standard, else: reraise(exception, __STACKTRACE__)
   end
 
   @spec ids_for(prefix :: String.t(), standard_key :: String.t()) :: [Ecto.UUID.t()]
@@ -68,8 +69,13 @@ defmodule Letflow.Definitions.Bindings do
       %{definition_id: id} -> [id]
     end
   rescue
-    _exception -> []
+    exception in Postgrex.Error ->
+      if missing_table?(exception), do: [], else: reraise(exception, __STACKTRACE__)
   end
+
+  # A lagging tenant has no binding table yet: that (and only that) answers "no binding".
+  defp missing_table?(%Postgrex.Error{postgres: %{code: :undefined_table}}), do: true
+  defp missing_table?(_other), do: false
 
   @spec eligible?(ProcessDefinition.t(), String.t(), String.t()) :: boolean()
   def eligible?(%ProcessDefinition{id: id, status: :active} = row, standard_key, prefix)
@@ -218,6 +224,7 @@ defmodule Letflow.Definitions.Bindings do
     Repo.one(
       from(d in ProcessDefinition,
         where: d.name == ^key and d.status == :active and not is_nil(d.owner_module),
+        order_by: [desc: d.created_at, desc: d.id],
         limit: 1
       ),
       prefix: prefix

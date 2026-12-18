@@ -237,15 +237,26 @@ defmodule Letflow.Definitions.BindingsTest do
       })
       |> Repo.insert(prefix: ctx.schema_name)
 
-    case snapshot do
-      {:ok, snap} ->
-        {:ok, _} = Bindings.unbind(ctx.schema_name, @key, actor())
-        assert Repo.reload!(snap).definition_id == ctx.copy.id
+    assert {:ok, snap} = snapshot
+    {:ok, _} = Bindings.unbind(ctx.schema_name, @key, actor())
+    assert Repo.reload!(snap).definition_id == ctx.copy.id
+    assert Repo.get(ProcessDefinition, ctx.copy.id, prefix: ctx.schema_name)
+  end
 
-      {:error, _} ->
-        # the snapshot table needs a real instance; the binding table holds no instance state at all
-        assert {:ok, _} = Bindings.unbind(ctx.schema_name, @key, actor())
-        assert Repo.get(ProcessDefinition, ctx.copy.id, prefix: ctx.schema_name)
-    end
+  test "T10 activation: a bound copy's identical locked nodes skip the stamp check; an unbound copy does not" do
+    ctx = setup_tenant!()
+
+    assert {:error, {:entity_writes_invalid, _}} =
+             Letflow.Definitions.check_entity_writes(ctx.copy, ctx.schema_name, nil)
+
+    bind!(ctx)
+    assert :ok = Letflow.Definitions.check_entity_writes(ctx.copy, ctx.schema_name, nil)
+  end
+
+  test "T11 a lagging tenant without the table answers :standard; ids_for lists the copy" do
+    ctx = setup_tenant!()
+    assert Bindings.ids_for(ctx.schema_name, @key) == []
+    bind!(ctx)
+    assert Bindings.ids_for(ctx.schema_name, @key) == [ctx.copy.id]
   end
 end

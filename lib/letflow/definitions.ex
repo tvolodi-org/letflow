@@ -128,6 +128,7 @@ defmodule Letflow.Definitions do
   alias Ecto.Multi
   alias Letflow.Api.Pagination
   alias Letflow.Audit
+  alias Letflow.Definitions.Bindings
   alias Letflow.Definitions.ActivatedBy
   alias Letflow.Definitions.Activator
   alias Letflow.Definitions.DefinitionSequence
@@ -3063,7 +3064,8 @@ defmodule Letflow.Definitions do
       {:ok, declared, nodes} ->
         # GH #2590 / REQ-501 R3: a node's `module_writes` (a separate attribute, D-R.6) is
         # validated in the same pass, under the same activator authority (OQ-R6).
-        module_declared = ModuleWrites.declared_nodes(nodes)
+        module_declared =
+          bound_copy_module_declared(ModuleWrites.declared_nodes(nodes), definition, prefix)
 
         if declared == [] and module_declared == [] do
           :ok
@@ -3408,6 +3410,22 @@ defmodule Letflow.Definitions do
       Enum.reject(nodes, &MapSet.member?(platform_call_ids, &1.id))
     end
   end
+
+  # D-253 (per-tenant binding): a tenant's bound copy carries no owner stamp, so its `module_writes`
+  # nodes could never pass the stamp check. A bound copy whose locked nodes are identical to the
+  # active standard's runs exactly the writes the standard's own activation validated: those nodes
+  # are not validated again. Any other definition is validated as before.
+  defp bound_copy_module_declared([], _definition, _prefix), do: []
+
+  defp bound_copy_module_declared(
+         module_declared,
+         %ProcessDefinition{owner_module: nil} = definition,
+         prefix
+       ) do
+    if Bindings.locked_nodes_match?(definition, prefix), do: [], else: module_declared
+  end
+
+  defp bound_copy_module_declared(module_declared, _definition, _prefix), do: module_declared
 
   defp check_declared_writes(definition, prefix, activator, declared, module_declared, nodes) do
     activator_codes = activator_codes(activator, prefix)

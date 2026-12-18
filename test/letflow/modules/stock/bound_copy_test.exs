@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Stock.BoundCopyTest do
   T-4690 (B4 of the per-tenant binding, `docs/bp/tenant-process-binding.md` sections 2-3): the stock
   posting resolves the key `stock_receipt` to the tenant's bound copy before it starts and before it
   checks the definition. BC-1 no row: the standard is accepted as before; BC-2 a bound, identical-locked
-  copy is accepted by `ensure_active/3` EVEN when the standard row is gone (the copy is what runs);
+  copy is accepted by `ensure_active/3` (its locked nodes are compared with the active stamped standard);
   BC-3 a bound copy that is not active is refused, never a fall back to the standard, and `start/8`
   answers `definition_not_active`; BC-4 a bound copy whose locked node was edited is refused;
   BC-5 another tenant without a row still runs the module's own row; BC-6 the bookkeeping ids of the

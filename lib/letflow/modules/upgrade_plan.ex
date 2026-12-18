@@ -219,6 +219,7 @@ defmodule Letflow.Modules.UpgradePlan do
       "entity_types" => entity_types,
       "process_definitions" => process_rows.report,
       "stamped_definitions" => stamped_rows,
+      "bound_copies" => bound_copies(pack.processes, prefix),
       "missing_ledger_storage" => Letflow.Ledger.Storage.missing(prefix, ledger_ids),
       "information" => information(manifest),
       "steps" => Enum.zip_with(report_steps, steps, &Map.put(&1, "reversible", reversible?(&2))),
@@ -232,6 +233,28 @@ defmodule Letflow.Modules.UpgradePlan do
       "plan_hash" => plan_hash,
       "plan_id" => plan_id
     }
+  end
+
+  # T-4690 (design `docs/bp/tenant-process-binding.md` section 4): the tenant's bound copies of this
+  # module's process keys. Informational only: not part of the plan hash inputs. `stale` is true
+  # when the copy was based on an older version than the one this upgrade brings.
+  defp bound_copies(pack_processes, prefix) do
+    versions = Map.new(pack_processes, fn {key, version, _graph} -> {key, version} end)
+
+    for binding <- Letflow.Definitions.Bindings.list(prefix),
+        Map.has_key?(versions, binding.standard_key) do
+      standard_version = Map.fetch!(versions, binding.standard_key)
+
+      %{
+        "standard_key" => binding.standard_key,
+        "definition_id" => binding.definition_id,
+        "based_on_version" => binding.based_on_version,
+        "standard_version_in_this_upgrade" => standard_version,
+        "stale" =>
+          is_integer(binding.based_on_version) and is_integer(standard_version) and
+            binding.based_on_version < standard_version
+      }
+    end
   end
 
   # ── data steps (REQ-773) ───────────────────────────────────────────────────────────────
