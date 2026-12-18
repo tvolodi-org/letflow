@@ -1,0 +1,57 @@
+{
+  "id": "BP-HR-22",
+  "area": "hr",
+  "title": "Cancel an order by a cancelling order",
+  "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
+    "an approved order exists"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "order screen: Cancel by order"
+      ],
+      "functions": [
+        "kind reverse/3",
+        "NumberSequences.cancel_number/4"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/orders/:id/cancel",
+        "POST /api/v1/modules/hr/orders/:id/approve"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty",
+        "lib/letflow/modules/hr/orders.ex"
+      ],
+      "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "the order",
+    "reason"
+  ],
+  "outputs": [
+    "cancelled order",
+    "cancelling order with its number",
+    "gap log line"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+  "status": "partial",
+  "browser_scenario": "yes: test/uat/browser/BP-HR-22-cancel-order-ui.json"
+}

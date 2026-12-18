@@ -12,7 +12,7 @@ Design note only: no code, no private repository, no package, nothing on QA, pro
 > Custom roles are not part of the open build. Sections 2 and 3 (build layout, tests per edition, isolation and audit identical in both
 > builds) are T-1842's and stay. The list of further closed candidates is in `docs/design/open-core-closed-candidates.md`.
 
-Legend: **V** = verified by reading the file on this branch (2026-11-13). **G** = guess. Commands behind the facts are in section 6.
+Legend: **V** = verified by reading the file on this branch (2026-11-13; the rows that name the permission golden or the route snapshot were re-read on 2026-12-18, after the module-independence slices split both). **G** = guess. Commands behind the facts are in section 6.
 
 ## 0. Short answer
 
@@ -38,7 +38,7 @@ Legend: **V** = verified by reading the file on this branch (2026-11-13). **G** 
 | Per-tenant add-only grants | `grantable/0`, `sanitize_overlay/1` | Closed constant: only STOREKEEPER may get `:AssetsRead` and `:AssetsPost`. |
 | Route to permission | `endpoint_policy_key/2` (a long list of clauses) and `evaluate_access/2` in `authorization.ex` | Not role related; stays in the core. |
 | Role charter | `docs/roles.md` (nine roles; says "The set is closed: a module cannot create a role", decision 0046 D10) | Parity test: `test/letflow/api/roles_matrix_parity_test.exs`. |
-| Permission matrix golden | `priv/permission_matrix/effective.golden` (header: 9 roles, 87 permissions, 783 rows, module versions in the header) | Regenerated with `mix letflow.permission_matrix --write`; code in `lib/letflow/api/permission_matrix.ex`. Test: `test/letflow/api/permission_matrix_test.exs`. |
+| Permission matrix golden | `priv/permission_matrix/core.golden` and one file per module under `priv/permission_matrix/modules/` (each header states its roles, its permissions, its rows and the module version; the core file: 9 roles, 73 permissions, 657 rows) | Regenerated with `mix letflow.permission_matrix --write`; code in `lib/letflow/api/permission_matrix.ex`. Test: `test/letflow/api/permission_matrix_test.exs`. |
 | Tenant-auditor refused set | `@auditor_refused_core` in `test/letflow/api/authorization_tenant_auditor_test.exs` (a literal list that partitions `core_permissions/0`) | Any new core permission moves it. |
 | Process-routing role bindings (existing; not permission roles) | `POST /roles`, `Letflow.Identity.RoleRegistry.upsert_role/4`, table kind `:process_routing_role` in `lib/letflow/identity/tenant_role.ex` | A name bound to a group, used to route workflow tasks. Names equal to a built-in are refused by `builtin_role_name?/1`. It grants **no permission** (G for the "no permission" claim: I read the kind split and the guard, not every reader of the table). |
 | Where roles come from at runtime | The token or stored membership gives role strings; `effective_roles/2` converts them | Group membership to role atoms happens in `lib/letflow/identity.ex` (around the `effective_roles` call). |
@@ -151,7 +151,7 @@ and seven read-only templates), with today's names (0088 D11). The options A, B 
 | Item | Rule |
 |---|---|
 | Same tests | The private CI checks out the open repo at the tag, adds the closed package, and runs the open test suite unchanged. Failure of an open test in the private build is a finding about the package (it must not change core behaviour for built-in roles). |
-| Per-edition pins | Today there is one golden (`priv/permission_matrix/effective.golden`) and route-count pins (`length(snapshot) == N`, `test/fixtures/route_scope/tenant_wide_default_routes.txt`, named-forward counts) that the closed package would move. Rule: **the package adds its own pin files** (its own golden and counts) and the open pins are compared on the open permission set only, so that adding closed routes never fails the open pins. The open tests need one small change: read pins through a function that lists "open" routes or permissions. T-1521 section 4 point 7 calls this "the least visible cost"; it is real work (G: M, a test-only task before the first closed package). |
+| Per-edition pins | Today the permission golden is per module (`priv/permission_matrix/core.golden` and one file per module under `priv/permission_matrix/modules/`) and the route snapshot is per module too (`test/fixtures/route_scope/tenant_wide_default_routes/`, one file per owner: the core routers and one per module, compared with the real route table and not by a total count), with named-forward counts; the closed package would move them. Rule: **the package adds its own pin files** (its own golden and counts) and the open pins are compared on the open permission set only, so that adding closed routes never fails the open pins. The open tests need one small change: read pins through a function that lists "open" routes or permissions. T-1521 section 4 point 7 calls this "the least visible cost"; it is real work (G: M, a test-only task before the first closed package). |
 | New test IDs | Each package ships its own tests in the private repo. |
 
 ### 2.4 How releases combine
@@ -224,13 +224,13 @@ What is **not** simpler: the editor socket is small only because the open build 
 | Callers | `grep -rn "effective_roles(\|roles_from_strings(" lib --include=*.ex` and `grep -rn "role_allows?(" lib --include=*.ex` (design markdown files under `lib/letflow/design/` were filtered out) |
 | Test and web spread | `grep -rln "role_allows?\|Authorization.roles()\|:TENANT_ADMIN\|TENANT_ADMIN" test` (594 files); `grep -rln "PROCESS_DESIGNER" lib web/src` (10 files) |
 | Module grants | `grep -n "def role_grants" -A8 lib/letflow/modules/catalog.ex`; `grep -n "role_grants" lib/letflow/modules/module.ex` |
-| Golden header | `head -12 priv/permission_matrix/effective.golden` (9 roles, 87 permissions, 783 rows) |
+| Golden header | `head -12 priv/permission_matrix/core.golden` (9 roles, 73 permissions, 657 rows; each module file under `priv/permission_matrix/modules/` states its own) |
 | Process-routing role bindings | reading `lib/letflow/identity/tenant_role.ex` (kinds `:platform_role`, `:process_routing_role`) and `docs/roles.md` (PROCESS_DESIGNER, `POST /roles`) |
 | Auditor refused set | `grep -n "refused" test/letflow/api/authorization_tenant_auditor_test.exs` |
 | T-1521 | `grep -n "^## " docs/uat/ba-decisions/T-1521.md`; reading section 4 |
 | Licence | `ls LICENSE*` (none); `grep -n "T-1521" docs/open-source/README.md` |
 
-| (T-1851) Holders of `UsersGroupsRolesManage` | `grep ' UsersGroupsRolesManage ' priv/permission_matrix/effective.golden` (true for PLATFORM_ADMIN and TENANT_ADMIN only) |
+| (T-1851) Holders of `UsersGroupsRolesManage` | `grep ' UsersGroupsRolesManage ' priv/permission_matrix/core.golden` (true for PLATFORM_ADMIN and TENANT_ADMIN only) |
 | (T-1851) Assignment of users to roles | `grep -n -E '"/(groups|users|roles)[^"]*"' lib/letflow/routers/identity.ex`; `grep -rn ':platform_role' lib --include=*.ex` |
 | (T-1851) Web labels | read `web/src/auth/access/roleLabels.ts` (display names only) and `web/src/auth/access/access.ts` 20-32 (`isCandidate`) |
 | (T-1851) Access answer route and pipeline | `grep -n '/me/access' lib/letflow/routers/me.ex`; `grep -n defmodule lib/letflow/plugs/api_pipeline.ex` |

@@ -1,0 +1,54 @@
+{
+  "id": "BP-HR-24",
+  "area": "hr",
+  "title": "Set the last used number of an HR series",
+  "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "nav: Order numbering"
+      ],
+      "functions": [
+        "current_counters/2",
+        "set_counter/5 with a reason (P-3) and its audit line",
+        "list_gap_log/2"
+      ],
+      "route": [
+        "planned: HR route of h2-order-engine.md section 3"
+      ],
+      "code_refs": [],
+      "result": "planned: the next number of the series is the set value plus one",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "series",
+    "value",
+    "reason"
+  ],
+  "outputs": [
+    "the counter",
+    "audit line",
+    "gap log"
+  ],
+  "refusals": [
+    "a value lower than an issued number is refused with a readable sentence; nothing changes",
+    "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the step writes the same value so the counter is unchanged. Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+  "status": "planned"
+}
