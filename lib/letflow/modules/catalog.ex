@@ -1152,6 +1152,30 @@ defmodule Letflow.Modules.Catalog do
   def all_manifests, do: Enum.map(entry_modules(), & &1.manifest())
 
   @doc """
+  The setting keys the module writes itself, through its own audited setter
+  (`Letflow.Modules.Module`'s optional `owned_setting_keys/0`). The generic module-settings
+  route (`PUT /api/v1/tenant/modules/:module_id/settings`) refuses those keys and keeps their
+  stored value, so the module's own setter is their only writer (owner rule 15 Dec 2026: one
+  way to do a thing).
+
+  A module that does not implement `owned_setting_keys/0` owns no setting key: the list is
+  empty. An id no registered module carries owns none either. Reads the compiled modules; no
+  I/O.
+  """
+  @spec owned_setting_keys(id :: String.t()) :: [String.t()]
+  def owned_setting_keys(id) when is_binary(id) do
+    case fetch(id) do
+      {:ok, entry_module} ->
+        if function_exported?(entry_module, :owned_setting_keys, 0),
+          do: entry_module.owned_setting_keys(),
+          else: []
+
+      {:error, :not_found} ->
+        []
+    end
+  end
+
+  @doc """
   The org resolver of the document service (REQ-542, decision 0056 D1): the module named by the
   one compiled manifest that declares `:document_org_resolver`, else the fail-closed
   `Letflow.Documents.OrgResolver.Default`. Two declarations give `{:error, :ambiguous_org_resolver}`.
