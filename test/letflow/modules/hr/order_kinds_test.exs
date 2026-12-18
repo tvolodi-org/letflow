@@ -152,8 +152,9 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
       assert {:ok, %{employees: {1, ^max}}} = OrderKinds.fetch(kind)
       assert OrderKinds.print_form(kind) == {:ok, "hr_order_" <> kind}
       assert OrderPrint.empty_data(kind) == {:ok, "hr_order_" <> kind, %{}}
-      assert OrderKinds.post(kind, %{}, %{}) == :ok
-      assert OrderKinds.reverse(kind, %{}, %{}) == :ok
+      # T-4697: the effect needs a real order; an empty one is refused, nothing is written
+      assert OrderKinds.post(kind, %{}, %{}) == {:error, {:field_invalid, "body"}}
+      assert OrderKinds.reverse(kind, %{}, %{}) == {:error, :order_not_cancellable}
     end
   end
 
