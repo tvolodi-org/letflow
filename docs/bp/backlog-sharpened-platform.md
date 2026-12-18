@@ -75,6 +75,10 @@ The BA page read an older tree. Each line names the merge that delivered the row
 
 The rows T-3771, T-3773, T-3803, T-3804 are in the delivered table at the top: no further text is needed; their verdict is **NEEDS A CHANGE OF THE ROW** (already on main). The only live remainder among them is the provisioner confirmation of T-3804 (`blocked_by: qa-provisioner-config`), which belongs to infra, not to a writer.
 
+## Open backlog line added 18 Dec 2026 (T-4720)
+
+- **Numbering unification:** extend `lib/letflow/number_sequences.ex` (NumberSequences) with an optional legal-entity dimension and a document-type binding (slice 1), switch the `Documents.issue` allocation and backfill `document_sequences` into it (slice 2), install default definitions with the stock/assets modules (slice 3). Do it when a SECOND consumer needs a legal-entity dimension; it needs its own design and a security review; printing numbers must not change for existing tenants (T-4702 closed as deviating, decision of 18 Dec).
+
 ## Sources not opened
 
 Every book and standard above is cited from the author's, publisher's or RFC's own title; I did not open the text of any of them in this step (no network, docs-only), so each chapter or section number is marked UNVERIFIED or left out. The owner's rule asks for two recognised sources per module; where a second one could not be named honestly it says so.
