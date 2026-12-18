@@ -20,7 +20,7 @@ defmodule Letflow.Documents.FormTemplate.Filler do
         {name,
          case source do
            {:text, s} -> s
-           {:catalog, key} -> catalog |> Map.fetch!(key) |> Map.fetch!(lang)
+           {:catalog, key} -> FormPrint.catalog_text(catalog, key, lang)
          end}
       end)
 
