@@ -7,10 +7,10 @@ defmodule Letflow.Modules.Maintenance.Settings do
 
   `put_combine_mode/3` stores through `Letflow.Modules.Installs.put_settings/3` (the schema of the
   manifest validates it) and writes one audit entry naming the actor with the value before and after,
-  in the same transaction. The generic `PUT /api/v1/tenant/modules/maintenance/settings` route
-  accepts the same schema but writes no audit entry (it is the tenant-modules router's route, not this
-  module's). Own file: the entry file is scanned by the H4 handler purity scan (no `Repo` there).
-  The tenant is `prefix` from the token (INV-1).
+  in the same transaction. It is the ONLY writer of `combine_mode`: the generic
+  `PUT /api/v1/tenant/modules/maintenance/settings` route refuses that key and keeps its stored
+  value (owner rule 15 Dec 2026: one way to do a thing). Own file: the entry file is scanned by the
+  H4 handler purity scan (no `Repo` there). The tenant is `prefix` from the token (INV-1).
   """
 
   alias Letflow.Audit
@@ -118,4 +118,14 @@ defmodule Letflow.Modules.Maintenance.Settings do
   rescue
     _ -> {:error, :audit_failed}
   end
+
+  @owned_setting_keys ["combine_mode"]
+
+  @doc """
+  The setting keys this module writes itself, through its own audited setter. The generic
+  module-settings route refuses them and keeps their stored value, so `put_combine_mode/3` is the
+  only writer of `combine_mode` (owner rule 15 Dec 2026: one way to do a thing).
+  """
+  @spec owned_setting_keys() :: [String.t()]
+  def owned_setting_keys, do: @owned_setting_keys
 end

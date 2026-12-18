@@ -18,8 +18,7 @@ Legend: **Who** = who may change it. **Cannot** = what it does not allow.
 | # | Point | Where (file:line) | Who | Cannot |
 |---|---|---|---|---|
 | 1 | Whether the company has the module at all (install, a written reason, dependencies checked) | `lib/letflow/routers/tenant_modules.ex:63` (`authz_post "/", :ModulesManage`); rationale rule `lib/letflow/modules/installs.ex:31-35,163`; dependencies `mes_core.ex:23` | tenant administrator (`ModulesManage`: no explicit role grant exists, `authorization.ex:287-298`; PLATFORM_ADMIN by its unconditional clause, TENANT_ADMIN by the computed tenant-scope catch-all, as the map of BP-MES-03 records) | pick a subset of dependencies (all four, `catalog_items`, `locations`, `org`, `stock`, must be installed); install for another company |
-| 2 | Module settings (`PUT /tenant/modules/:id/settings`) | route `tenant_modules.ex:67`; validation `installs.ex:829-849`; message `tenant_modules.ex:420` | same | **set anything**: with `settings_schema: nil` (`mes_core.ex:58`) only an empty map is accepted |
-| 3 | Uninstall and reactivate | `tenant_modules.ex:71-77`; flag `config/config.exs:198` `modules_uninstall_enabled false`, read at `installs.ex:160` | nobody today (flag off, a deployment setting, not a tenant one) | be used on QA or production until the flag is turned on |
+| 2 | Module settings (`PUT /tenant/modules/:id/settings`) | route `tenant_modules.ex:67`; validation `installs.ex:829-849`; message `tenant_modules.ex:464` | same | **set anything**: with `settings_schema: nil` (`mes_core.ex:58`) only an empty map is accepted || 3 | Uninstall and reactivate | `tenant_modules.ex:71-77`; flag `config/config.exs:198` `modules_uninstall_enabled false`, read at `installs.ex:160` | nobody today (flag off, a deployment setting, not a tenant one) | be used on QA or production until the flag is turned on |
 
 ### BP-MES-02 -- Refusal without dependencies / no leak to another company
 
