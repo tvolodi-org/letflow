@@ -83,35 +83,35 @@ was under-specified), and by `web/package.json` — the finding below, establish
   is used implicitly wherever a locale-sensitive call is made.
 - **25 date/time formatting call sites, all bare `.toLocale*()` calls, one
   inconsistent.** `grep -rn "toLocaleDateString\|toLocaleTimeString\|toLocaleString" web/src/`
-  finds 25 call sites (27 grep-matched lines; `web/src/pages/tasks/TaskInboxPage.tsx:213`
+  finds 25 call sites (27 grep-matched lines; `web/src/pages/tasks/TaskInboxPage.tsx`
   makes two calls on one line) across 20 files:
-  `src/components/definitions/DraftBanner.tsx:46`,
-  `src/components/instances/EventHistoryPanel.tsx:202`,
-  `src/components/instances/TimelineFeedItem.tsx:18`,
-  `src/components/promotions/PromotionReviewStateMachine.tsx:62`,
-  `src/components/webhooks/WebhookDeliveryAttemptsTable.tsx:11`,
-  `src/components/webhooks/WebhookSubscriptionDetailPanel.tsx:31`,
-  `src/pages/admin/AuditLogPage.tsx:174`,
-  `src/pages/admin/HealthDashboardPage.tsx:37,68`,
-  `src/pages/admin/modules/ProcessModulesPage.tsx:100,102,139`,
-  `src/pages/admin/tenants/TenantsPage.tsx:212`,
-  `src/pages/admin/TokensPage.tsx:37`,
-  `src/pages/admin/users/UsersPage.tsx:142`,
-  `src/pages/admin/UsersPage.tsx:352`,
-  `src/pages/definitions/DefinitionListPage.tsx:276,313`,
-  `src/pages/dlq/DlqPage.tsx:111`,
-  `src/pages/dlq/WebhooksPage.tsx:285`,
-  `src/pages/instances/InstanceBoardPage.tsx:26,31`,
-  `src/pages/instances/InstanceDetailPage.tsx:35,40`,
-  `src/pages/instances/timelineUtils.ts:55`,
-  `src/pages/tasks/TaskInboxPage.tsx:213,338`.
+  `web/src/components/definitions/DraftBanner.tsx`,
+  `web/src/components/instances/EventHistoryPanel.tsx`,
+  `web/src/components/instances/TimelineFeedItem.tsx`,
+  `web/src/components/promotions/PromotionReviewStateMachine.tsx`,
+  `web/src/components/webhooks/WebhookDeliveryAttemptsTable.tsx`,
+  `web/src/components/webhooks/WebhookSubscriptionDetailPanel.tsx`,
+  `web/src/pages/admin/AuditLogPage.tsx`,
+  `web/src/pages/admin/HealthDashboardPage.tsx`,
+  `web/src/pages/admin/modules/ProcessModulesPage.tsx`,
+  `web/src/pages/admin/tenants/TenantsPage.tsx`,
+  `web/src/pages/admin/TokensPage.tsx`,
+  `src/pages/admin/users/UsersPage.tsx`,
+  `web/src/pages/admin/UsersPage.tsx`,
+  `web/src/pages/definitions/DefinitionListPage.tsx`,
+  `web/src/pages/dlq/DlqPage.tsx`,
+  `web/src/pages/dlq/WebhooksPage.tsx`,
+  `web/src/pages/instances/InstanceBoardPage.tsx`,
+  `web/src/pages/instances/InstanceDetailPage.tsx`,
+  `web/src/pages/instances/timelineUtils.ts`,
+  `web/src/pages/tasks/TaskInboxPage.tsx`.
   24 of the 25 calls pass no locale argument (`.toLocaleString()`,
   `.toLocaleDateString()`, `.toLocaleTimeString()`), so they resolve to
   whatever locale the JS runtime's default is (in a browser, the OS/browser
   language setting) — this is what "displayed in the user's browser locale"
   in the constraint above actually means in code: an emergent property of
   calling the unparameterised `Intl` default, not a configured policy. One
-  call, `src/pages/admin/UsersPage.tsx:352`, hardcodes
+  call, `web/src/pages/admin/UsersPage.tsx`, hardcodes
   `.toLocaleDateString('en-US')` — the one place in the codebase where a
   locale literal appears — which makes that one row format as US-style
   regardless of the viewer's own browser locale, inconsistent with every

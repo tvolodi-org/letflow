@@ -12,7 +12,7 @@ Both editions decide access the same way (D1 to D5); no socket sits on the acces
 
 Stage 0 (`docs/design/roles-stage0-slices.md`) keeps the nine compiled roles and, in the forms the slice list prescribes, changes
 no access answer: S0-1 is exact as compiled; S0-2, S0-3 and S0-4 are exact only with explicit `false` clauses above the admin
-catch-alls (`authorization.ex:1895` PLATFORM_ADMIN, `:1902` TENANT_ADMIN holds every tenant-scope permission), because compiled
+catch-alls (`lib/letflow/api/authorization.ex` PLATFORM_ADMIN TENANT_ADMIN holds every tenant-scope permission), because compiled
 plainly S0-2 would let a scoped TENANT_ADMIN grant count for task work in every tenant and S0-3/S0-4 would let a platform-tenant
 platform admin pass; S0-5 changes an answer and follows its security ruling (`docs/design/storekeeper-task-visibility-ruling.md`, T-1850).
 **REVIEWER sign-off:** the T-1849 gate passed and PR #4381 merged; that PR body carries no Gates block (read with `gh api .../pulls/4381`),
@@ -47,11 +47,11 @@ list of asset permissions per tenant (0084 D1).
 
 What the code does today (V): every route asks one question, "does one of the caller's roles allow permission P"
 (`Authorization.evaluate_access/2`, `role_allows?/2`, `role_allows?/3`). What is closed is the list of nine role atoms (`@roles`,
-`authorization.ex:474`) and the compiled mapping role to permissions (`core_role_allows?/2` clauses from `authorization.ex:1895`).
+`lib/letflow/api/authorization.ex`) and the compiled mapping role to permissions (`core_role_allows?/2` clauses from `lib/letflow/api/authorization.ex`).
 About a dozen sites outside that table still ask a role name directly (listed with file and line in
 `docs/design/roles-stage0-slices.md`). The golden matrix (`priv/permission_matrix/effective.golden`) has 9 roles, 87 permissions,
 783 rows. A user gets a built-in role today by being a member of the group that a `tenant_role` row of kind `:platform_role` binds to
-that role (`Identity` reads at `identity.ex:1374`, `:1509`; members through `POST /groups/:id/members`, `GroupsManage`, V).
+that role (`Identity` reads at `identity.ex`; members through `POST /groups/:id/members`, `GroupsManage`, V).
 
 ## Decisions
 
@@ -154,7 +154,7 @@ for en, ru, kk; charter `docs/roles.md`). Reason: D1 forbids a name **deciding**
 administrator reads when assigning users, and renaming it would break the UAT roster and every user's screen for no gain. Checked (V):
 `roleLabels.ts` only maps a role id to a display name and description; `docs/roles.md` describes what each role holds; the one
 web use of a name, `isCandidate` in `web/src/auth/access/access.ts`, picks the link shown on the "no access" page (display, stage 5 of
-the slice list), and the server decides access by permission; `ledger_registration.ex:405` (`check_auditor_or_candidate`) is a
+the slice list), and the server decides access by permission; `lib/letflow/modules/ledger_registration.ex` (`check_auditor_or_candidate`) is a
 registration lint over manifest template keys, not a request-time decision (stage 2 turns it into a row flag). No neutral renaming is
 needed; the rows are shipped and documented as templates.
 

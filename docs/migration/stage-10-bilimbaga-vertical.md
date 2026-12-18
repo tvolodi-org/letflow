@@ -487,12 +487,12 @@ finding, not a quiet edit").
   chain (`REQ-330`'s five) never authorized.' That was a correct scope
   decision for `REQ-335`, not a defect. Frontend —
   `web/src/pages/exam/ExamSessionPage.tsx`'s mount effect calls
-  `startSession` unconditionally (`:112-127`) with no branch that loads an
+  `startSession` unconditionally () with no branch that loads an
   existing session, and the result phase is set at exactly two sites, both
-  inside the live flow (`:226` anti-cheat forced submit, `:253`
+  inside the live flow ( anti-cheat forced submit
   `handleSubmit`). `examApi.getSessionState` exists
-  (`web/src/api/exam.ts:96`) but no component calls it.
-  `web/src/router.tsx:82-83` serves only `exam` and `exam/:examId/session` —
+  (`web/src/api/exam.ts`) but no component calls it.
+  `web/src/router.tsx` serves only `exam` and `exam/:examId/session` —
   no result-by-id route, no results-list. Consequence: a seeded submitted
   session is unreachable from every rendered screen, so it can be asserted
   on over raw HTTP and nowhere else. This is what makes BilimBaga's
@@ -501,7 +501,7 @@ finding, not a quiet edit").
   reachable, and is explicitly forbidden from adding a route to make a spec
   pass. Compounding it, `Letflow.Exam.Scoring` forces `grading_pending` /
   `passed: nil` whenever a session contains any `short_text` question
-  (`scoring.ex:255-257`), so a one-question-per-type fixture can never
+  (`lib/letflow/modules/exam/scoring.ex`), so a one-question-per-type fixture can never
   exercise the `exam-result-score` branch at all; `REQ-345` therefore seeds
   a second, short-text-free exam specifically to make that branch reachable.
   Deciding whether Letflow should route `GetSessionResult`, a results-list,
@@ -699,7 +699,7 @@ the question deserved asking rather than waving through. It fails rule 1's
 generic-statement test anyway: the component's own state machine
 (`loading`/`not_found`/`pending`/`score_unavailable`) and its terminal render
 branch are keyed to `ExamSubmissionOutcome`'s exam-specific shape
-(`status: grading_pending`, `passed`, the `scoring.ex:255-257` forcing rule)
+(`status: grading_pending`, `passed`, the `lib/letflow/modules/exam/scoring.ex` forcing rule)
 and to `session.status`'s exam-specific vocabulary
 (`in_progress`/`submitted`/`auto_submitted`/`grading_pending`) — the same
 vocabulary `ExamSessionPage.tsx`'s and `ExamListPage.tsx`'s own rows above
@@ -735,11 +735,11 @@ attempted, not stubbed, not xfailed. This is not a partial implementation of
 that criterion; it is the criterion's complete absence, and FRONTEND-DEV's own
 PR body states so explicitly rather than claiming otherwise. The cause is
 real and code-verified: `Letflow.Exam.Session`'s private `session_view/1`
-(`lib/letflow/exam/session.ex:1151-1160`) maps only
+(`lib/letflow/exam/session.ex`) maps only
 `id/exam_id/candidate_id/status/seed/started_at/expires_at` out of the
 session record into `GET /exam-sessions/:id`'s response, never `score_pct` or
 `passed` — even though `submit_session`'s own `outcome_from_session/1`
-helper (`session.ex:1087-1098`) proves both fields are already persisted on
+helper (`lib/letflow/modules/exam/session.ex`) proves both fields are already persisted on
 the record by the time a session reaches `submitted`/`auto_submitted`.
 Fabricating them client-side is correctly refused.
 
@@ -857,7 +857,7 @@ than the moduledoc states in one place, laid out here:
   `:session_not_passed` is not a data-shape decision a definition could
   express even in principle — it is a decision about what message a
   candidate is honestly owed, reached by reasoning about a queue that does
-  not exist in this codebase (`lib/letflow/exam/scoring.ex:255-257`'s
+  not exist in this codebase (`lib/letflow/exam/scoring.ex`'s
   forcing rule, `lib/letflow/routers/exam_sessions.ex`'s own scope fence).
   That is application logic, not record structure, by construction — no
   amount of expressive constraint syntax turns "which of two honest
@@ -1010,7 +1010,7 @@ left unattributed.
 
 ### 1. RELEASE-VALIDATOR's independent re-run (real `npx playwright test`, not citing `REQ-346`/`REQ-347`/`REQ-349`'s own reports)
 
-Re-ran `web/tests/e2e/{categories,tags,question-bank,exam-lifecycle,employee-portal,exam-taking,exam-result}.e2e.spec.ts` directly, multiple times, against this checkout's own already-running instance (Letflow on `:4000`, Keycloak on `:8093`, Postgres on `:5462`). First attempts surfaced two of RELEASE-VALIDATOR's own environment mistakes, root-caused and corrected before treating any run as authoritative:
+Re-ran `web/tests/e2e/{categories,tags,question-bank,exam-lifecycle,employee-portal,exam-taking,exam-result}.e2e.spec.ts` directly, multiple times, against this checkout's own already-running instance (Letflow on , Keycloak on , Postgres on ). First attempts surfaced two of RELEASE-VALIDATOR's own environment mistakes, root-caused and corrected before treating any run as authoritative:
 
 - Setting `VITE_API_BASE_URL` to an absolute cross-origin URL made the SPA bypass Vite's same-origin dev proxy, triggering a real browser CORS-preflight rejection on the `x-bpm-user-id` header (`Access to fetch ... has been blocked by CORS policy`) — an artifact of the invocation, not a product defect. Corrected by leaving `VITE_API_BASE_URL` unset (`web/.env.local`'s own default).
 - `lib/letflow/exam/session.ex`'s `check_attempts_exhausted/2` counts ALL historical finished sessions for a (user, exam) pair, including soft-deleted ones (no `deleted:false` filter) — repeated local runs against this one persistent dev database exhausted `admin-user`'s attempts against both `REQ-345` fixture exams (the only test identity these specs can use — no `CANDIDATE` Keycloak user is provisioned). Restored via a real `PUT /api/v1/entities/records/exam/:id` (full `field_values`, `max_attempts` only) — not a database bypass. Confirmed via `.github/workflows/ci.yml` that a real CI run always starts from a fresh `ecto.create`/`ecto.migrate` database, so this is a local-repeated-validation artifact, not a CI-relevant defect.
@@ -1021,8 +1021,8 @@ A clean run once both were corrected:
 Running 34 tests using 1 worker
 ...
   2 flaky
-    [chromium] › exam-lifecycle.e2e.spec.ts:199:3 › ... "draft" status text
-    [chromium] › exam-lifecycle.e2e.spec.ts:223:3 › ... all exam rows have an Edit action
+    [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... "draft" status text
+    [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... all exam rows have an Edit action
   32 passed (36.6s)
 PW_EXIT=0
 ```
@@ -1049,9 +1049,9 @@ Dispatched separately (not RELEASE-VALIDATOR reporting under a second hat). Its 
 
 ```
 1 failed
-  [chromium] › exam-lifecycle.e2e.spec.ts:211:3 › ... "archived" status text
+  [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... "archived" status text
 1 flaky
-  [chromium] › exam-lifecycle.e2e.spec.ts:223:3 › ... all exam rows have an Edit action
+  [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... all exam rows have an Edit action
 32 passed (47.8s)
 ```
 

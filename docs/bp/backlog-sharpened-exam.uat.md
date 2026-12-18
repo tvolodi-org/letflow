@@ -43,7 +43,7 @@ Setup (the scenario creates its own data; the same shape as BP-EXAM-03 step s1):
 | Step | Actor | Does | Expect | Save | Says |
 |---|---|---|---|---|---|
 | A0 | admin | create the exam as a draft through the authoring route (as BP-EXAM-03 s1) | 201, `$.record_id` exists | `exam_id` | A disposable exam exists for this run only. |
-| A0b | admin | make the exam startable: PUT the full exam record through the authoring route (`PUT /authoring/:entity_type/:record_id`, router.ex:266) with `status` `active` and no availability window (leave `available_from` and `available_until` empty, or set them around now at run time) | 200; a read shows `status` active | | The exam is open for sitting. `Session.create_txn` (session.ex:433-436) checks assignment, then `check_exam_status` (only `active` passes; draft answers `exam_not_active`), then `check_availability_window`. Whether an active exam also needs questions to start is UNVERIFIED: read the start path and BP-EXAM-04 before writing; if questions are needed, add the authoring steps first, else mark A5, E-2 and A9 BLOCKED-by-environment. |
+| A0b | admin | make the exam startable: PUT the full exam record through the authoring route (`PUT /authoring/:entity_type/:record_id`, router.ex) with `status` `active` and no availability window (leave `available_from` and `available_until` empty, or set them around now at run time) | 200; a read shows `status` active | | The exam is open for sitting. `Session.create_txn` (lib/letflow/modules/exam/session.ex) checks assignment, then `check_exam_status` (only `active` passes; draft answers `exam_not_active`), then `check_availability_window`. Whether an active exam also needs questions to start is UNVERIFIED: read the start path and BP-EXAM-04 before writing; if questions are needed, add the authoring steps first, else mark A5, E-2 and A9 BLOCKED-by-environment. |
 | A1 | admin | read the candidate's own id from the answer of a read the candidate can make (the sessions "mine" or the profile read; confirm the route when writing) | 200 | `candidate_id` | The assignment is aimed at the one candidate the roster has. |
 
 Happy path:
@@ -100,7 +100,7 @@ The scenario says so in its description and accepts 409, and does not claim a re
 ## T-3789 (E2) — assign-exam screen (ready after E1)
 
 Requirements it proves (input NOTE FOR T-3789, acceptance a to d). Screen: a panel inside the exam builder, no new nav item.
-Gap named by the input page: `BilimBagaAdminPage.tsx` shows the note `entities.admin.landing.examAssignmentGap` (testid `bilimbaga-exam-assignment-gap-note`) and the same text exists in en, ru and kk at `entitiesMessages.ts:265,447,629`.
+Gap named by the input page: `BilimBagaAdminPage.tsx` shows the note `entities.admin.landing.examAssignmentGap` (testid `bilimbaga-exam-assignment-gap-note`) and the same text exists in en, ru and kk at `web/src/i18n/entitiesMessages.ts`.
 Check on a business label: a text check uses only a label that exists in the catalog; the labels of the new panel do not exist yet, so the steps below say "the label from the panel's own message key" and the runner author looks it up after E2 merges. No label is named here.
 
 Steps (browser script, written by the runner author; one `present` per visible element, each with its own says):
@@ -148,4 +148,4 @@ and S3 and the user branch of R6 stay on the API (E1) only. Check `web/src` for 
 
 - Number the new files after `git fetch` and a grep of `origin/main` and open branches for the next `BP-EXAM-` id; a process file must also be in a chain (`check_catalog`).
 - Checks not done: no `check_catalog.py`, no `check_processes.py`, no dry run (D-194).
-- Source revision of the cited lines: the worktree merge of `origin/main` on 4 Dec 2026. Lines `router.ex:262-272`, `session.ex` `check_assigned`, `BilimBagaAdminPage.tsx:77` were opened for this page.
+- Source revision of the cited lines: the worktree merge of `origin/main` on 4 Dec 2026. Lines `router.ex`, `session.ex` `check_assigned`, `web/src/modules/exam/BilimBagaAdminPage.tsx` were opened for this page.

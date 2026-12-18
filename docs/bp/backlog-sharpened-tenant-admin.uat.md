@@ -23,7 +23,7 @@ Common facts, re-read in the code on main (not copied from the page):
   `qoimeks-qa2-storekeeper` (STOREKEEPER); `anonymous` for the no-credential step. A second tenant for the cross-tenant case:
   take the one named in `test/uat/processes/BP-MASTER-12-other-tenant-uniform-404.json` (`dry_run`), do not invent one.
 - Permissions: `NumberSequencesManage` and `NotificationTemplatesManage` are held by TENANT_ADMIN and PLATFORM_ADMIN
-  (`priv/permission_matrix/effective.golden:301` for the first on PLATFORM_ADMIN; other roles are `false`, for example
+  (`priv/permission_matrix/effective.golden` for the first on PLATFORM_ADMIN; other roles are `false`, for example
   lines 77, 189, 413, 525). STOREKEEPER is not in the golden's `true` rows for them: the writer greps the STOREKEEPER row
   before writing the 403 step (I did not open that line).
 - Core vs tenant for both: the refusal and the engine are core; who holds the permission is the tenant's role grant, so
@@ -36,8 +36,8 @@ Common facts, re-read in the code on main (not copied from the page):
 Behaviour (REQ ids: the writer takes them from `docs/bp/tenant-admin.json` BP-29; I did not open them here).
 Core: unique numbering (ISO 9001:2015 clause 7.5.3, identification of documented information; Directive 2006/112/EC
 art. 226 on a sequential unique number: both UNVERIFIED). Tenant: key, entity type, prefix, padding, period.
-API: POST and GET `/api/v1/number-sequences` (`lib/letflow/routers/number_sequences.ex:39,49`), body keys
-`key entity_type prefix padding period` (`:28`). There is NO update and NO delete route: a created definition stays.
+API: POST and GET `/api/v1/number-sequences` (`lib/letflow/routers/number_sequences.ex::POST /api/v1/number-sequences`), body keys
+`key entity_type prefix padding period` (). There is NO update and NO delete route: a created definition stays.
 
 Screen not yet on main (grep of `web/src` for `number-sequences` finds nothing, T-3930). So the browser steps below are
 **WAITING FOR the build task**; the API steps can be written now.
@@ -54,7 +54,7 @@ definition behind (residue) and add a `residue_allow` entry with the reason (REA
 | A3 | admin | Creates a definition: unique key, a numberable type, prefix, padding, period | 201; answer carries the five fields and an `id` (saved); `$.id` `present` |
 | A4 | admin | Reads the list again | 200; the new key is in the list; count is `n0` + 1 (compare only what this walk did) |
 | A5 | admin | Creates the same key again | refused as the engine refuses a duplicate: the writer reads `create_definition_audited` for the status and quotes it; if the code answers 422 with the changeset text `invalid number sequence definition` the step says so; if it is not refused, that is a defect against the uniqueness rule, not "current behaviour" |
-| A6 | admin | Creates a definition for a managed, append-only or unknown type | 422 `entity type cannot be numbered` (one text on purpose, `number_sequences.ex:97-103`); the three type cases answer identically (INV-5 style) |
+| A6 | admin | Creates a definition for a managed, append-only or unknown type | 422 `entity type cannot be numbered` (one text on purpose, `number_sequences.ex`); the three type cases answer identically (INV-5 style) |
 | A7 | admin | Creates a definition with an invalid padding or empty prefix per the changeset | 422 `invalid number sequence definition`; the writer reads the changeset for the real invalid values |
 | A8 | admin | Screen: opens the create form, enters a wrong type | the screen shows the same text from its catalogue key; the writer greps the i18n catalogue first (rule: no invented label) |
 | A9 | storekeeper | REFUSAL: reads the list | 403, standard body `insufficient permissions`; nothing returned |
@@ -106,9 +106,9 @@ T-3930), not a scenario matter.
 
 ## C. T-3821 slice 2: delivery log
 
-Behaviour. Route GET `/api/v1/notification-deliveries` (`lib/letflow/routers/notification_deliveries.ex:22`),
+Behaviour. Route GET `/api/v1/notification-deliveries` (`lib/letflow/routers/notification_deliveries.ex::GET /api/v1/notification-deliveries`),
 permission `NotificationTemplatesManage`, optional `?status=`, an invalid status answers 422 `status is invalid`
-(`:27`), rows carry `template_key locale recipient_user_id status reason trigger_ref inserted_at` (`:36-45`).
+(), rows carry `template_key locale recipient_user_id status reason trigger_ref inserted_at` ().
 Source for what the log keeps: GDPR art. 5(1)(c) data minimisation (UNVERIFIED); `reason` may carry an address, so the
 reader is the permission holder only.
 

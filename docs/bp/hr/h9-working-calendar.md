@@ -3,9 +3,9 @@
 Task T-4590, written 15 Dec 2026 by the business analyst (owner D-276: the HR build starts now, no questions to the owner; where a
 source cannot be read the BA decides and marks it UNVERIFIED, and the PM is told afterwards). **Design only: no code, no tenant, no
 module installed, nothing run on QA.** Place in the order of work: `hr-audit-2026-12.md` section 1.2, the row "Working calendar per
-country" (`docs/bp/hr/hr-audit-2026-12.md:72`, the row that ends "entry screen: no task yet") and section 2. Rules: `entities.md` 1.9
-(the working calendar bullet, `docs/bp/hr/entities.md:117`), 1.12 (the print form is a tenant template with a country default);
-`README.md` A-11 (`docs/bp/hr/README.md:127`: one company work schedule, the holidays and the transfers entered once a year by the
+country" (`docs/bp/hr/hr-audit-2026-12.md`, the row that ends "entry screen: no task yet") and section 2. Rules: `entities.md` 1.9
+(the working calendar bullet, `docs/bp/hr/entities.md`), 1.12 (the print form is a tenant template with a country default);
+`README.md` A-11 (`docs/bp/hr/README.md`: one company work schedule, the holidays and the transfers entered once a year by the
 Chief HR Officer); `first-slice.md` H6 (the timesheet derives the cells from the calendar); `controls.md` sections 3 to 5.
 
 **Code read on the trunk of 18 Dec 2026** (the trunk moved since the first draft of this page: the permissions and the route table of
@@ -26,7 +26,7 @@ it (D-277).
 | Part | Rule and source | Who |
 |---|---|---|
 | A. The calendar of a year | the company enters the public holidays and the transfers of working days of a year once a year; the country default is the starting point (A-11; `entities.md` 1.9) | Chief HR Officer |
-| B. The screen | ONE ListDetail: the list holds the days of the year, the panel holds the day (the card) and the create/edit forms; the shared month grid (`web/src/components/ui/CalendarGrid.tsx:42`) is the read-only month view of the same list | Chief HR Officer |
+| B. The screen | ONE ListDetail: the list holds the days of the year, the panel holds the day (the card) and the create/edit forms; the shared month grid (`web/src/components/ui/CalendarGrid.tsx`) is the read-only month view of the same list | Chief HR Officer |
 | C. The write actions | open a year (take the country's default over), create (a holiday, a shortened day, a day off moved, a weekend worked instead), edit, delete (a row of the company's own calendar), cancel (a row that stays, marked cancelled) | Chief HR Officer |
 | D. The print | the calendar of a year prints with the KZ default template `hr_working_calendar` (filled and empty), a tenant copy editable like every other template (D-268) | Chief HR Officer |
 
@@ -44,11 +44,11 @@ from the other.
 
 | | **`country_pack` (the country data pack)** | **`hr` (the HR module of the tenant)** |
 |---|---|---|
-| what it holds today | the table of the days of a country and a year: the public holidays and the transfers (`lib/letflow/country_pack/working_calendar.ex:76`), the four day kinds (`lib/letflow/country_pack/working_calendar.ex:68`), the file `priv/country_pack/KZ/working_calendar_2026.json` | the tenant's own HR rows: the employee card, the signers, the orders, the timesheet rows (`lib/letflow/modules/hr/`) |
-| who writes it | the platform build (the file is read at compile time, `lib/letflow/country_pack/working_calendar.ex:30-31`) | the Chief HR Officer, in his own company |
+| what it holds today | the table of the days of a country and a year: the public holidays and the transfers (`lib/letflow/country_pack/working_calendar.ex`), the four day kinds (`lib/letflow/country_pack/working_calendar.ex`), the file `priv/country_pack/KZ/working_calendar_2026.json` | the tenant's own HR rows: the employee card, the signers, the orders, the timesheet rows (`lib/letflow/modules/hr/`) |
+| who writes it | the platform build (the file is read at compile time, `lib/letflow/country_pack/working_calendar.ex`) | the Chief HR Officer, in his own company |
 | where the rows live | the platform's own files, the same for every tenant | the tenant's own schema (schema-per-tenant, INV-1) |
-| how it is read | a pure function of a country and a date (`working_day?/2` at `lib/letflow/country_pack/working_calendar.ex:85`) | the tenant's routes under `:HrAccess` |
-| the print | the country default templates (`priv/country_pack/KZ/pack.json:8`, the `print_forms` key) | the tenant's active copy of a template (`lib/letflow/documents/official_form_templates.ex:209`) |
+| how it is read | a pure function of a country and a date (`working_day?/2` at `lib/letflow/country_pack/working_calendar.ex`) | the tenant's routes under `:HrAccess` |
+| the print | the country default templates (`priv/country_pack/KZ/pack.json`, the `print_forms` key) | the tenant's active copy of a template (`lib/letflow/documents/official_form_templates.ex`) |
 
 **Verdict for the slice: the country pack is REUSED as the default and the source of the day kinds; the HR module is REUSED as the
 owner of the rows and of the screen; the pure functions of the country pack DEVIATE, because they read the platform's table only
@@ -58,24 +58,24 @@ and cannot see the tenant's rows (section 7).**
 
 | Need | What exists on origin/main (read) | Verdict |
 |---|---|---|
-| the four day kinds and their names | `public_holiday`, `day_off_moved`, `worked_instead`, `short_day` — the module doc `lib/letflow/country_pack/working_calendar.ex:11-14` ("a day off by law", "a weekday that is a day off because a holiday was transferred to it", "a weekend day that is a working day in exchange for a moved day off", "a working day shortened before a holiday"), the function `kinds/0` at `lib/letflow/country_pack/working_calendar.ex:68`, the atom table at `lib/letflow/country_pack/working_calendar.ex:21` | **Reused**: the same four kinds and the same names on the tenant's rows. A tenant does not get kinds of its own (the same rule as the kinds of time of the codes table, `docs/bp/hr/codes-table.md:47` (section 3)) |
-| the country default of a year | the file `priv/country_pack/KZ/working_calendar_2026.json:1` — 20 rows of 2026: **16 `public_holiday`, 4 `day_off_moved` and NO `worked_instead`**; its own `source` line marks it UNVERIFIED | **Reused as the default**: it is the starting point the officer copies into his own calendar (section 4, D2). Its four moved days off stand alone (D3) |
-| the "the tenant's own rows over a country default" pattern | the codes table of slice 5: the tenant table `time_codes` holds only the rows the tenant EDITED, the read merges them over the country default (`lib/letflow/time_codes/row.ex:12`, the migration `priv/repo/migrations/20261211010001_create_time_codes.exs:1`, the defaults `lib/letflow/time_codes/kinds.ex:54`) | **Reused for the shape** (the tenant table, the change-log line, the "reset to the default"), but **not for the merge rule**: this slice merges by the WHOLE YEAR, not per date (D1) |
-| the calendar read in the timesheet | `lib/letflow/modules/hr/timesheets.ex:770-771` (`calendar_kinds/2`, the country rows of a year as a date-to-kind map), `lib/letflow/modules/hr/timesheets.ex:688-694` (`calendar_cell/2`, the kind of a day), `lib/letflow/modules/hr/timesheets.ex:739` (`working_days_in_month/3` of the country), `lib/letflow/modules/hr/timesheets.ex:649` (`calendar_missing` when the country has no rows of the year) | **Deviates** (section 7): the map is built from the tenant's rows AND the fallback of the cell and the count of the working days read the tenant's rows too — that is nine call sites in three files, not one line |
-| the leave day count | `lib/letflow/country_pack/working_calendar.ex:146` (`leave_days/4`: the days of a span minus the `public_holiday` rows, or all the days when the setting `leave.public_holidays` is `counted`; the rule in the doc at `lib/letflow/country_pack/working_calendar.ex:129`); the call site `lib/letflow/modules/hr/leave.ex:280`; the setting itself is on main (`lib/letflow/identity/tenant_settings.ex:31`, the key in the allowed list at `lib/letflow/identity/tenant_settings.ex:44`) | **Deviates** (section 7): the excluded days come from the tenant's calendar; the rule, the setting and the three answers stay |
-| the ONE list + detail shell | `web/src/components/ui/listDetail/ListDetail.tsx:73`; the HR screen that uses it: `web/src/modules/hr/HrEmployeesPage.tsx:212` (the list of the cards and the card in the panel, one route per record) | **Reused**: the calendar screen is the same shell, the same rule 2a (one record in the pane of the list) |
-| the month grid | `web/src/components/ui/CalendarGrid.tsx:42` (read-only, one month, Monday first, `renderDay` per day; the moduledoc at `web/src/components/ui/CalendarGrid.tsx:1-3`: "the grid never writes and has no drag"; the month is `YYYY-MM`, `web/src/components/ui/CalendarGrid.tsx:9`); the screen that uses it: `web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85` (prev/next month, the server's date as "today") | **Reused**: the calendar screen shows the same month view; the grid writes nothing, so the day is opened in the panel |
-| the print of a form | the layout language `lib/letflow/documents/form_print.ex:71-75` (the block types `text`, `title`, `field`, `table`, `signature`, `proxy`, `boxed_pairs`, `annex_line`, `signature_table`, `page_break`), the message catalogue `priv/print_forms/messages.json:1`, the tenant's own copy (`lib/letflow/documents/official_form_templates.ex:209`), the HR templates already shipped (the list in `priv/country_pack/KZ/pack.json:8`) and the registry of the web (`web/src/modules/hr/hrPrintForms.ts:9`, the list of the module's forms; `hr_order_bonus` at `web/src/modules/hr/hrPrintForms.ts:36`) | **Reused** with one new KZ default template `hr_working_calendar` (section 6) |
-| the hours of a working day | the setting `timesheet.hours_per_day` of the HR module (`lib/letflow/modules/hr/settings.ex:69` the default "8", the reader at `lib/letflow/modules/hr/settings.ex:78`) | **Reused**: the company schedule's hours are this setting; H9 does not add a second one |
-| the permission and the route table of the module | `priv/modules/hr/access.json:6` (the permission `HrAccess`, kind `restricted`: no built-in role holds it; the tenant administrator grants it per role, BP-HR-02) and `priv/modules/hr/access.json:15` (the route table: every route with the permission that guards it) | **Reused**: the calendar's routes go into that file in the same change (section 3.5). This is NOT a permission change (D-277): the same `:HrAccess`, the same grant overlay |
+| the four day kinds and their names | `public_holiday`, `day_off_moved`, `worked_instead`, `short_day` — the module doc `lib/letflow/country_pack/working_calendar.ex` ("a day off by law", "a weekday that is a day off because a holiday was transferred to it", "a weekend day that is a working day in exchange for a moved day off", "a working day shortened before a holiday"), the function `kinds/0` at `lib/letflow/country_pack/working_calendar.ex`, the atom table at `lib/letflow/country_pack/working_calendar.ex` | **Reused**: the same four kinds and the same names on the tenant's rows. A tenant does not get kinds of its own (the same rule as the kinds of time of the codes table, `docs/bp/hr/codes-table.md` (section 3)) |
+| the country default of a year | the file `priv/country_pack/KZ/working_calendar_2026.json` — 20 rows of 2026: **16 `public_holiday`, 4 `day_off_moved` and NO `worked_instead`**; its own `source` line marks it UNVERIFIED | **Reused as the default**: it is the starting point the officer copies into his own calendar (section 4, D2). Its four moved days off stand alone (D3) |
+| the "the tenant's own rows over a country default" pattern | the codes table of slice 5: the tenant table `time_codes` holds only the rows the tenant EDITED, the read merges them over the country default (`lib/letflow/time_codes/row.ex`, the migration `priv/repo/migrations/20261211010001_create_time_codes.exs`, the defaults `lib/letflow/time_codes/kinds.ex`) | **Reused for the shape** (the tenant table, the change-log line, the "reset to the default"), but **not for the merge rule**: this slice merges by the WHOLE YEAR, not per date (D1) |
+| the calendar read in the timesheet | `lib/letflow/modules/hr/timesheets.ex` (`calendar_kinds/2`, the country rows of a year as a date-to-kind map), `lib/letflow/modules/hr/timesheets.ex` (`calendar_cell/2`, the kind of a day), `lib/letflow/modules/hr/timesheets.ex` (`working_days_in_month/3` of the country), `lib/letflow/modules/hr/timesheets.ex` (`calendar_missing` when the country has no rows of the year) | **Deviates** (section 7): the map is built from the tenant's rows AND the fallback of the cell and the count of the working days read the tenant's rows too — that is nine call sites in three files, not one line |
+| the leave day count | `lib/letflow/country_pack/working_calendar.ex` (`leave_days/4`: the days of a span minus the `public_holiday` rows, or all the days when the setting `leave.public_holidays` is `counted`; the rule in the doc at `lib/letflow/country_pack/working_calendar.ex`); the call site `lib/letflow/modules/hr/leave.ex`; the setting itself is on main (`lib/letflow/identity/tenant_settings.ex`, the key in the allowed list at `lib/letflow/identity/tenant_settings.ex`) | **Deviates** (section 7): the excluded days come from the tenant's calendar; the rule, the setting and the three answers stay |
+| the ONE list + detail shell | `web/src/components/ui/listDetail/ListDetail.tsx`; the HR screen that uses it: `web/src/modules/hr/HrEmployeesPage.tsx` (the list of the cards and the card in the panel, one route per record) | **Reused**: the calendar screen is the same shell, the same rule 2a (one record in the pane of the list) |
+| the month grid | `web/src/components/ui/CalendarGrid.tsx` (read-only, one month, Monday first, `renderDay` per day; the moduledoc at `web/src/components/ui/CalendarGrid.tsx`: "the grid never writes and has no drag"; the month is `YYYY-MM`, `web/src/components/ui/CalendarGrid.tsx`); the screen that uses it: `web/src/modules/maintenance/MaintenanceCalendarPage.tsx` (prev/next month, the server's date as "today") | **Reused**: the calendar screen shows the same month view; the grid writes nothing, so the day is opened in the panel |
+| the print of a form | the layout language `lib/letflow/documents/form_print.ex` (the block types `text`, `title`, `field`, `table`, `signature`, `proxy`, `boxed_pairs`, `annex_line`, `signature_table`, `page_break`), the message catalogue `priv/print_forms/messages.json`, the tenant's own copy (`lib/letflow/documents/official_form_templates.ex`), the HR templates already shipped (the list in `priv/country_pack/KZ/pack.json`) and the registry of the web (`web/src/modules/hr/hrPrintForms.ts`, the list of the module's forms; `hr_order_bonus` at `web/src/modules/hr/hrPrintForms.ts`) | **Reused** with one new KZ default template `hr_working_calendar` (section 6) |
+| the hours of a working day | the setting `timesheet.hours_per_day` of the HR module (`lib/letflow/modules/hr/settings.ex` the default "8", the reader at `lib/letflow/modules/hr/settings.ex`) | **Reused**: the company schedule's hours are this setting; H9 does not add a second one |
+| the permission and the route table of the module | `priv/modules/hr/access.json` (the permission `HrAccess`, kind `restricted`: no built-in role holds it; the tenant administrator grants it per role, BP-HR-02) and `priv/modules/hr/access.json` (the route table: every route with the permission that guards it) | **Reused**: the calendar's routes go into that file in the same change (section 3.5). This is NOT a permission change (D-277): the same `:HrAccess`, the same grant overlay |
 
 ### 2.3 What is NOT there (the gap this slice closes)
 
-The audit row 1.2 of `hr-audit-2026-12.md` ends with "**entry screen: no task yet**" (`docs/bp/hr/hr-audit-2026-12.md:72`). The platform
+The audit row 1.2 of `hr-audit-2026-12.md` ends with "**entry screen: no task yet**" (`docs/bp/hr/hr-audit-2026-12.md`). The platform
 today has the country table and the two read functions, but a company cannot enter its own calendar: the KZ pack has a file for 2026
 only, and the H5 design already names the consequence — "the working calendar of 2027 is not on the trunk (only
 `working_calendar_2026.json`); with the default `excluded`, every leave that touches 2027 is refused at approval until the yearly
-calendar is entered" (`docs/bp/hr/h5-vacation.md:159`). This slice is the screen that enters it.
+calendar is entered" (`docs/bp/hr/h5-vacation.md`). This slice is the screen that enters it.
 
 ## 3. The screen
 
@@ -83,7 +83,7 @@ calendar is entered" (`docs/bp/hr/h5-vacation.md:159`). This slice is the screen
 
 **The list pane holds the days of one year. The panel holds one day: its card, or the create form, or the edit form.** The route
 names what the panel holds (`admin/hr/calendar`, `admin/hr/calendar/day/:id`, `admin/hr/calendar/new`), exactly as the employee
-screen does (`web/src/modules/hr/hrRoutes.tsx:77` the `admin/hr` path, `web/src/modules/hr/hrRoutes.tsx:80`, `web/src/modules/hr/hrRoutes.tsx:88` and `web/src/modules/hr/hrRoutes.tsx:96` its three employee routes — one element
+screen does (`web/src/modules/hr/hrRoutes.tsx::admin/hr` the `admin/hr` path, `web/src/modules/hr/hrRoutes.tsx::employees -> HrEmployeesRoute`, `web/src/modules/hr/hrRoutes.tsx::employees/new -> HrEmployeesRoute` and `web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute` its three employee routes — one element
 for the three, so the screen stays mounted).
 
 Why the list is the DAYS and not the YEARS: the editable unit of a working calendar is a day (a holiday, a shortened day, a moved
@@ -95,16 +95,16 @@ pane is the day.
 
 The list (a table of the days of the year): date, kind, name, source, changed by and when. The rows are the days that are **not
 plain working days**: a public holiday, a day off moved, a weekend day worked instead, a shortened day. A plain Monday-to-Friday
-without a row is an ordinary working day and is not a row of the list (the platform's rule, `lib/letflow/country_pack/working_calendar.ex:16`).
+without a row is an ordinary working day and is not a row of the list (the platform's rule, `lib/letflow/country_pack/working_calendar.ex`).
 
 ### 3.2 The month grid (the reuse of the shared component)
 
 The list pane carries a second view of the same list: the **month grid** of the shared component (`CalendarGrid`), the year
 filter's year with a month inside it, prev/next month, the server's date as "today" — the pattern of the maintenance calendar
-(`web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85`). A click on a day opens that day in the panel, exactly as a click on a row of the table does.
+(`web/src/modules/maintenance/MaintenanceCalendarPage.tsx`). A click on a day opens that day in the panel, exactly as a click on a row of the table does.
 
 **Why the year GRID is not the shape of the screen.** The shared component renders **one month** (`month` is `YYYY-MM`,
-`web/src/components/ui/CalendarGrid.tsx:9`), is read-only ("the grid never writes and has no drag", `web/src/components/ui/CalendarGrid.tsx:1-3`) and its cells are given by
+`web/src/components/ui/CalendarGrid.tsx`), is read-only ("the grid never writes and has no drag", `web/src/components/ui/CalendarGrid.tsx`) and its cells are given by
 the caller. A year grid would therefore be twelve instances of the component in one pane: a pattern with no precedent on the trunk,
 and a grid in which the officer cannot type — while typing a holiday into a grid cell is exactly the act the business needs. The
 days list plus the card is the shape the platform already uses for master data, and the grid is added as the read-only view of the
@@ -124,13 +124,13 @@ The specification names one company work schedule: "5 days, 8 hours, Mon-Fri" (A
 H9 does not move them:
 
 - **the hours of a working day**: the tenant setting `timesheet.hours_per_day` of the HR module (default 8,
-  `lib/letflow/modules/hr/settings.ex:69`). It is shown in the header of the list ("Schedule: 5 days a week, 8 hours a day") and is
+  `lib/letflow/modules/hr/settings.ex`). It is shown in the header of the list ("Schedule: 5 days a week, 8 hours a day") and is
   edited where it is edited today.
-- **the five-day week**: the platform's rule (`lib/letflow/country_pack/working_calendar.ex:16`: a day is a working day when it is Monday to Friday unless a
+- **the five-day week**: the platform's rule (`lib/letflow/country_pack/working_calendar.ex`: a day is a working day when it is Monday to Friday unless a
   row makes it a day off).
 
 **Deviation flagged to the owner (D-253), not decided here.** The module doc says in so many words: "Tenant extra days and the
-6-day week are tenant customization and are not part of this module yet" (`lib/letflow/country_pack/working_calendar.ex:17-18`). A company that works six days
+6-day week are tenant customization and are not part of this module yet" (`lib/letflow/country_pack/working_calendar.ex`). A company that works six days
 a week cannot be expressed by the platform today, and expressing it means changing `working_day?/2` (a **core** function of the
 country pack) or adding a tenant setting the timesheet must read — a change of the timesheet's logic, which the owner put into the
 WORKFLOW slice. Options: (A) a tenant setting `work_schedule.workdays` read by the tenant-aware calendar reader (p3); (B) a core
@@ -157,14 +157,14 @@ decides; nothing of this is built in H9.
 | `GET /api/v1/modules/hr/working-calendar/print?year=&format=&lang=` | `:HrAccess` | 200 the printed calendar (`application/pdf` or `.docx`); 422 `invalid_format`, `invalid_lang`, `calendar_year_empty` |
 | `GET /api/v1/modules/hr/working-calendar/print-empty?year=&format=&lang=` | `:HrAccess` | 200 the EMPTY calendar of that year (the officer's blank copy); 422 `invalid_format`, `invalid_lang` |
 
-The permission is the existing `:HrAccess` of the Chief HR Officer (`priv/modules/hr/access.json:6`); **no new permission atom, no
-flag** (D-277). The module's router is mounted at `/api/v1/modules/hr` (`lib/letflow/modules/hr/router.ex:3`), and the nine routes
-of the calendar go into the module's route table (`priv/modules/hr/access.json:15`) in the same change, each with `:HrAccess` —
+The permission is the existing `:HrAccess` of the Chief HR Officer (`priv/modules/hr/access.json`); **no new permission atom, no
+flag** (D-277). The module's router is mounted at `/api/v1/modules/hr` (`lib/letflow/modules/hr/router.ex`), and the nine routes
+of the calendar go into the module's route table (`priv/modules/hr/access.json`) in the same change, each with `:HrAccess` —
 the file is the module's own declaration of its routes and their permission, so a route that is not in it is a route the module does
 not declare.
 
 The two print routes follow the pattern of the module: a filled print and an **empty print of its own route**
-(`GET /orders/print-empty`, `lib/letflow/modules/hr/router.ex:353`; `GET /timesheets/print-empty`, `lib/letflow/modules/hr/router.ex:492`). The empty print is
+(`GET /orders/print-empty`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty`; `GET /timesheets/print-empty`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/print-empty`). The empty print is
 never refused for an empty year — an empty calendar is exactly what the officer asks for; the refusal `calendar_year_empty` belongs
 to the FILLED print of a year with no days (section 6).
 
@@ -193,7 +193,7 @@ the build task (INV-10 has nothing to bind here: no route takes a tenant id).
 **D2. The year is opened (the country default is taken over) before any day is typed.**
 
 - The list of a year that the company has not opened shows the country's rows of that year (for 2026: the 20 rows of
-  `priv/country_pack/KZ/working_calendar_2026.json:1`), read-only, each marked "country default"; the button "take the country
+  `priv/country_pack/KZ/working_calendar_2026.json`), read-only, each marked "country default"; the button "take the country
   default" writes them as the company's own days and opens the year.
 - For a year the pack has no file for (2027 and later today), the list is empty and the screen says that the country has no default
   for that year; the same button opens the year ("open the company's calendar for 2027") and the officer enters the days (the year's
@@ -208,14 +208,14 @@ the build task (INV-10 has nothing to bind here: no route takes a tenant id).
 
 **D3. The four kinds; each of them may stand alone; a swap is one act with two dates.**
 
-- The kinds are the platform's four (`lib/letflow/country_pack/working_calendar.ex:11-14`,
-  `lib/letflow/country_pack/working_calendar.ex:21`): `public_holiday` (a day off by
+- The kinds are the platform's four (`lib/letflow/country_pack/working_calendar.ex`,
+  `lib/letflow/country_pack/working_calendar.ex`): `public_holiday` (a day off by
   law, also when it falls on a weekend), `day_off_moved` (a weekday that is a day off because a holiday was transferred to it),
   `worked_instead` (a weekend day that is a working day in exchange for a moved day off), `short_day` (a working day shortened
   before a holiday).
 - **Each kind may stand alone.** The KZ default of 2026 is the proof, and it is the reason the first draft of this page was wrong:
   that file holds 16 `public_holiday` rows and **4 `day_off_moved` rows and no `worked_instead` row at all**
-  (`priv/country_pack/KZ/working_calendar_2026.json:1`). Its four moved days off — 2026-03-09 "Day off moved from Sunday 8 March",
+  (`priv/country_pack/KZ/working_calendar_2026.json`). Its four moved days off — 2026-03-09 "Day off moved from Sunday 8 March",
   2026-05-11, 2026-08-31, 2026-10-26 — each name the weekend day the holiday came from, and no weekend day is worked instead in
   that file. A substitute day off therefore stands on its own: the day it comes from is in the NAME of the day, not in a link.
 - **A swap is one act with two dates.** When the decree also makes the weekend day a working day, the officer types both dates in
@@ -238,14 +238,14 @@ language.
 - **DELETE** removes the row (both rows of a swap) and the day returns to the plain weekday rule. It is refused with
   `calendar_day_in_use` when the year of the row has a **closed timesheet month**: the closed sheet was computed from that day and
   the company signed it (the timesheet close is on main: `POST /api/v1/modules/hr/timesheets/:year/:month/close`,
-  `lib/letflow/modules/hr/router.ex:471`). This is a **read** of the timesheet's state, not an effect on it. A cancelled row can be
+  `lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/close`). This is a **read** of the timesheet's state, not an effect on it. A cancelled row can be
   deleted as well; then only the change log keeps it.
 - **CANCEL** keeps the row with the state `cancelled` and the day returns to the plain weekday rule as well (the country default
   does **not** come back: the officer has said that this date is not a holiday, and the country default is only a starting point,
   D1). A cancelled row cannot be edited; to bring the day back the officer creates a new row (the change log keeps the history).
 - **Why two paths.** The platform's own rule for a document is the same shape: a draft order is deleted and an issued order is
-  cancelled and kept (`DELETE /orders/:id`, `lib/letflow/modules/hr/router.ex:405`, is refused for an order that is not a draft —
-  `lib/letflow/modules/hr/orders.ex:508-509`). The calendar is not a document and has no draft, but the two paths answer two real
+  cancelled and kept (`DELETE /orders/:id`, `lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id`, is refused for an order that is not a draft —
+  `lib/letflow/modules/hr/orders.ex`). The calendar is not a document and has no draft, but the two paths answer two real
   situations: "I typed it by mistake" (delete) and "the company decided this day is not a holiday" (cancel, and the fact stays in
   the record).
 
@@ -254,7 +254,7 @@ the default over (D2) and then edits the company's own rows. The `source` column
 
 **D7. The change log of a day.** Every write (take over, create, edit, cancel, delete) writes the normal change-log line (who, when,
 the row, the old and the new values), as every tenant configuration change does. The log of a day is read on the card; the pattern
-is the HR card's change log (`GET /employees/:id/history`, `lib/letflow/modules/hr/router.ex:260`).
+is the HR card's change log (`GET /employees/:id/history`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history`).
 
 **D8. The refusals.** A caller without `:HrAccess` gets the plain 404 (INV-5) on every route, and the id is no oracle. The reason
 codes of the writes are in section 5.4. Nothing is written when a write is refused.
@@ -269,7 +269,7 @@ of the HR permission), so the administrator does not see the calendar: the same 
 
 Two new tenant tables of the HR module, schema-per-tenant (`prefix()`), `tenant_id` kept inside each table (INV-1), registered in
 the manifest of `Letflow.TenantProvisioning` (both halves) — the pattern of the codes table
-(`priv/repo/migrations/20261211010001_create_time_codes.exs:1`).
+(`priv/repo/migrations/20261211010001_create_time_codes.exs`).
 
 **`hr_calendar_years` — the state of a year for the company** (the marker that makes D1 and D2 checkable; without it "the company
 has opened this year" would be indistinguishable from "the company has no rows this year", and a year the company emptied by
@@ -335,10 +335,10 @@ functions of the HR module, because the country pack's own functions take a coun
 ## 6. The print
 
 The calendar of a year prints with a **KZ default template** `hr_working_calendar`, one more HR template of the pack (the list of the
-shipped ones is in `priv/country_pack/KZ/pack.json:8`). It is a layout file under `priv/print_forms/` in the closed layout language
-(`lib/letflow/documents/form_print.ex:71-75`), with its labels in the message catalogue `priv/print_forms/messages.json:1` (`ru` and
+shipped ones is in `priv/country_pack/KZ/pack.json`). It is a layout file under `priv/print_forms/` in the closed layout language
+(`lib/letflow/documents/form_print.ex`), with its labels in the message catalogue `priv/print_forms/messages.json` (`ru` and
 `kk`), and it is listed in the print forms of the KZ pack and in the registry of the web
-(`web/src/modules/hr/hrPrintForms.ts:9`, where the HR templates of the module sit; a template that is not in that registry does not
+(`web/src/modules/hr/hrPrintForms.ts`, where the HR templates of the module sit; a template that is not in that registry does not
 reach the screen of the tenant administrator, so the new one is listed there in the same change).
 
 The sheet (one year):
@@ -347,17 +347,17 @@ The sheet (one year):
 - `table`: the **months table** — the rows are the 31 days of a month, the columns are the 12 months, and the cell carries the
   letter of the kind of that day (П = a public holiday, В = a day off, Р = a weekend worked instead, С = a shortened day), the
   weekdays carry no letter. The layout language has no calendar block, and the `table` block expresses a year of days exactly
-  (`table` with `rows` and `columns`, `lib/letflow/documents/form_print.ex:75`), so **no core change is needed for the grid of the print**;
+  (`table` with `rows` and `columns`, `lib/letflow/documents/form_print.ex`), so **no core change is needed for the grid of the print**;
 - `table`: the **register of the days** — the rows are the days of the year, the columns are the date, the kind and the name;
 - `signature_table`: "prepared by" and "approved by" (the signer of the process is the executor, the printed signer is the Director
   of the Company record — В8, `README.md`).
 
 Two prints, as every HR form has (A-4): the **filled** calendar of a year and the **empty** one (the empty one carries no date and
 no name: the officer's copy for the year). They are two routes (section 3.5), as the module already does it
-(`GET /orders/print-empty`, `lib/letflow/modules/hr/router.ex:353`). **The empty print is never refused for an empty year** — an
+(`GET /orders/print-empty`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty`). **The empty print is never refused for an empty year** — an
 empty calendar is exactly what the officer asks for; the refusal `calendar_year_empty` belongs to the FILLED print of a year with no
 days, where there is nothing to print. A tenant that edits its copy of the template prints from its copy
-(`lib/letflow/documents/official_form_templates.ex:209`); the default is never changed by the tenant (D-268).
+(`lib/letflow/documents/official_form_templates.ex`); the default is never changed by the tenant (D-268).
 
 The print writes the print log line, as every prefilled print does (`controls.md` section 5).
 
@@ -367,7 +367,7 @@ The print writes the print log line, as every prefilled print does (`controls.md
 the reader; the WORKFLOW slice (p3) switches the readers.
 
 **The switch is NOT one line per reader.** The country pack's readers take a **country** and read the platform's compile-time table
-(`lib/letflow/country_pack/working_calendar.ex:85`), so they cannot be handed the tenant's rows, and the HR module calls them in
+(`lib/letflow/country_pack/working_calendar.ex`), so they cannot be handed the tenant's rows, and the HR module calls them in
 **nine places in three files**. Every one of them is named here, so that p3 is built from this list and not from a hope. (The first
 draft of this page said "one line each" and "the rules that read the map do not change"; both claims are withdrawn — see 7.3.)
 
@@ -377,17 +377,17 @@ draft of this page said "one line each" and "the rules that read the map do not 
 
 - `effective_rows(prefix, year)` → the effective rows of the year for the tenant (section 5.2): the company's own days when the year
   is the company's own, the country's rows otherwise. It reads the tenant's schema (schema-per-tenant, INV-1) and the country pack.
-- `working_day?(rows, date)` → the tenant's twin of `WorkingCalendar.working_day?/2` (`lib/letflow/country_pack/working_calendar.ex:85`): a `worked_instead`
-  row → true; a `public_holiday` or a `day_off_moved` row → false; otherwise Monday to Friday (the same rule, `lib/letflow/country_pack/working_calendar.ex:89-91`).
-- `working_days_between(rows, from, to)` and `working_days_in_month(rows, year, month)` → the tenant's twins of `lib/letflow/country_pack/working_calendar.ex:97`
-  and `lib/letflow/country_pack/working_calendar.ex:107`.
-- `leave_days(rows_by_year, from, to, setting)` → the tenant's twin of `lib/letflow/country_pack/working_calendar.ex:146`: the same three answers
+- `working_day?(rows, date)` → the tenant's twin of `WorkingCalendar.working_day?/2` (`lib/letflow/country_pack/working_calendar.ex`): a `worked_instead`
+  row → true; a `public_holiday` or a `day_off_moved` row → false; otherwise Monday to Friday (the same rule, `lib/letflow/country_pack/working_calendar.ex`).
+- `working_days_between(rows, from, to)` and `working_days_in_month(rows, year, month)` → the tenant's twins of `lib/letflow/country_pack/working_calendar.ex`
+  and `lib/letflow/country_pack/working_calendar.ex`.
+- `leave_days(rows_by_year, from, to, setting)` → the tenant's twin of `lib/letflow/country_pack/working_calendar.ex`: the same three answers
   (`{:ok, %{days, excluded, setting}}`, `{:error, :calendar_missing}`, `{:error, :bad_span}`) and the same rule — only the
   `public_holiday` rows are excluded when the setting `leave.public_holidays` is `excluded`; the moved days off, the weekends, the
-  short days and the worked-instead days always count (the H5 decision D2, the doc at `lib/letflow/country_pack/working_calendar.ex:129`).
+  short days and the worked-instead days always count (the H5 decision D2, the doc at `lib/letflow/country_pack/working_calendar.ex`).
 
 Why a new module and not a change of the country pack: the country pack's functions are tenant-free by design (they take a country,
-not a tenant) and they answer for the platform's country info (`lib/letflow/country_pack.ex:141`, `lib/letflow/country_pack.ex:149`). The rows-aware twins are
+not a tenant) and they answer for the platform's country info (`lib/letflow/country_pack.ex`, `lib/letflow/country_pack.ex`). The rows-aware twins are
 tenant-aware, so they belong to the module that owns the tenant's rows. **The country pack's own functions are not touched** — that
 is the "Deviates" verdict of section 2.1.
 
@@ -395,15 +395,15 @@ is the "Deviates" verdict of section 2.1.
 
 | # | The call site | What it does today | What it becomes |
 |---|---|---|---|
-| 1 | `lib/letflow/modules/hr/timesheets.ex:613` (`cal = calendar_kinds(country, year)`) and `lib/letflow/modules/hr/timesheets.ex:770-771` (`calendar_kinds/2`, the country rows of the year as a date-to-kind map) | the map of the country's rows | the map of the effective rows |
-| 2 | `lib/letflow/modules/hr/timesheets.ex:688-694` (`calendar_cell/2`, the kind of a day with no correction and no order; the fallback at `lib/letflow/modules/hr/timesheets.ex:694`) | the map for the three kinds it knows (`public_holiday`, `day_off_moved`, `short_day`) and the country's `working_day?/2` for everything else | the map for the **four** kinds — a `worked_instead` row becomes "worked_day", as the country's own rule does (`lib/letflow/country_pack/working_calendar.ex:89`) — and the rows-aware `working_day?/2` for the rest |
-| 3 | `lib/letflow/modules/hr/timesheets.ex:739` (`working_days_in_month(ctx.country, year, month)`) | the working days of the month from the country | the rows-aware count: a tenant `worked_instead` Saturday counts, a tenant `public_holiday` on a weekday does not |
-| 4 | `lib/letflow/modules/hr/timesheets.ex:744` (the shortened days of the month: `Map.get(ctx.cal, &1) == :short_day and WorkingCalendar.working_day?(ctx.country, &1)`) | the country's `working_day?/2` | the rows-aware `working_day?/2` |
-| 5 | `lib/letflow/modules/hr/timesheets.ex:649` (`"calendar_missing" => not WorkingCalendar.covers?(country, year)`) | the warning "the country has no calendar of that year" | the warning "neither the company nor the country has a calendar of that year": the year is covered when the company has opened it, or, when it has not, when the country has rows |
-| 6 | `lib/letflow/modules/hr/leave.ex:280` (`WorkingCalendar.leave_days(country, from, to, setting)`) | the count of the leave days over the country | the rows-aware `leave_days` (7.1) |
-| 7 | `lib/letflow/modules/hr/leave.ex:282` (`covers?(country, &1)` — the year named in the `calendar_missing` error) | the first year the country does not cover | the first year that neither the company nor the country covers |
-| 8 | `lib/letflow/modules/hr/time_orders.ex:120` (`Enum.any?(dates, &WorkingCalendar.working_day?(country, &1))` — the weekend-work order) | the order is refused when a date is not a working day of the country | the rows-aware `working_day?`: a tenant `worked_instead` Saturday IS a working day, so the order is accepted |
-| 9 | the whole of the HR module's use of the country pack: the grep `WorkingCalendar\.` over `lib/` and `web/` on the trunk of 18 Dec 2026 returns exactly the eight call sites above, plus `lib/letflow/country_pack.ex:141` and `lib/letflow/country_pack.ex:149` (the platform's country info — they stay) | | the list above is the whole of it: nothing else in the HR module reads the calendar |
+| 1 | `lib/letflow/modules/hr/timesheets.ex` (`cal = calendar_kinds(country, year)`) and `lib/letflow/modules/hr/timesheets.ex` (`calendar_kinds/2`, the country rows of the year as a date-to-kind map) | the map of the country's rows | the map of the effective rows |
+| 2 | `lib/letflow/modules/hr/timesheets.ex` (`calendar_cell/2`, the kind of a day with no correction and no order; the fallback at `lib/letflow/modules/hr/timesheets.ex`) | the map for the three kinds it knows (`public_holiday`, `day_off_moved`, `short_day`) and the country's `working_day?/2` for everything else | the map for the **four** kinds — a `worked_instead` row becomes "worked_day", as the country's own rule does (`lib/letflow/country_pack/working_calendar.ex`) — and the rows-aware `working_day?/2` for the rest |
+| 3 | `lib/letflow/modules/hr/timesheets.ex` (`working_days_in_month(ctx.country, year, month)`) | the working days of the month from the country | the rows-aware count: a tenant `worked_instead` Saturday counts, a tenant `public_holiday` on a weekday does not |
+| 4 | `lib/letflow/modules/hr/timesheets.ex` (the shortened days of the month: `Map.get(ctx.cal, &1) == :short_day and WorkingCalendar.working_day?(ctx.country, &1)`) | the country's `working_day?/2` | the rows-aware `working_day?/2` |
+| 5 | `lib/letflow/modules/hr/timesheets.ex` (`"calendar_missing" => not WorkingCalendar.covers?(country, year)`) | the warning "the country has no calendar of that year" | the warning "neither the company nor the country has a calendar of that year": the year is covered when the company has opened it, or, when it has not, when the country has rows |
+| 6 | `lib/letflow/modules/hr/leave.ex` (`WorkingCalendar.leave_days(country, from, to, setting)`) | the count of the leave days over the country | the rows-aware `leave_days` (7.1) |
+| 7 | `lib/letflow/modules/hr/leave.ex` (`covers?(country, &1)` — the year named in the `calendar_missing` error) | the first year the country does not cover | the first year that neither the company nor the country covers |
+| 8 | `lib/letflow/modules/hr/time_orders.ex` (`Enum.any?(dates, &WorkingCalendar.working_day?(country, &1))` — the weekend-work order) | the order is refused when a date is not a working day of the country | the rows-aware `working_day?`: a tenant `worked_instead` Saturday IS a working day, so the order is accepted |
+| 9 | the whole of the HR module's use of the country pack: the grep `WorkingCalendar\.` over `lib/` and `web/` on the trunk of 18 Dec 2026 returns exactly the eight call sites above, plus `lib/letflow/country_pack.ex` and `lib/letflow/country_pack.ex` (the platform's country info — they stay) | | the list above is the whole of it: nothing else in the HR module reads the calendar |
 
 ### 7.3 What the switch DOES change (and what it does not)
 
@@ -414,7 +414,7 @@ is the "Deviates" verdict of section 2.1.
   change") was wrong and is withdrawn here.
 - **It does not change** the rules of the cell (the map of the kinds; a correction and an order win over the calendar), the states of
   the timesheet months, the closed months (the closed sheet keeps its snapshot — the cells are derived at read time,
-  `docs/bp/hr/h6-timesheet.md:106`), the leave order, the balance, and the rules of the leave count (only the rows change).
+  `docs/bp/hr/h6-timesheet.md`), the leave order, the balance, and the rules of the leave count (only the rows change).
 - The entity slice writes nothing into a timesheet, an order or a card.
 
 ### 7.4 What H9 delivers and what p3 does
@@ -423,7 +423,7 @@ is the "Deviates" verdict of section 2.1.
   `Letflow.Modules.Hr.WorkingCalendar` with its rows-aware functions (they are read-only helpers with their own tests; nothing calls
   them until p3 — the build task H9-1 says so in the same words).
 - **p3** delivers: the switch of the nine places of 7.2 (the eight calls of the country pack's functions and the builder of the map
-  at `lib/letflow/modules/hr/timesheets.ex:613`) and the WORKFLOW slice's approval of the calendar.
+  at `lib/letflow/modules/hr/timesheets.ex`) and the WORKFLOW slice's approval of the calendar.
 
 ## 8. Common practice and sources (D-251, D-252)
 
@@ -435,7 +435,7 @@ from the moment it is made.
 |---|---|---|---|
 | S1 | Labour Code of the Republic of Kazakhstan of 23 Nov 2015 (the date is quoted in the owner's example orders) | the employer's duty to keep a working calendar; the rule of the shortened day before a holiday | **UNVERIFIED**: the official text was not opened (adilet.zan.kz gave no article text to the BA's tools, `README.md` "Legal claims"); no article number is invented |
 | S3 | the owner's sample timesheet workbook (outside every repository, read in place on 10 Dec 2026 by the H6 design, nothing copied) — it carries a holidays sheet and colours the weekends and the holidays of every month | the calendar is entered per year; the sheet reads the calendar; the day kinds of the print | *verified from the example* (the example contains the sheet; it does not prove the rule is in force) |
-| S9 | the KZ country pack's own file `priv/country_pack/KZ/working_calendar_2026.json:1` (the `source` line of the file) | the four kinds and their names; the shape of a day's row (date, kind, name); the fact that a substitute day off stands alone (four of them, no `worked_instead`) | the file marks itself **UNVERIFIED** ("not the official government decree") |
+| S9 | the KZ country pack's own file `priv/country_pack/KZ/working_calendar_2026.json` (the `source` line of the file) | the four kinds and their names; the shape of a day's row (date, kind, name); the fact that a substitute day off stands alone (four of them, no `worked_instead`) | the file marks itself **UNVERIFIED** ("not the official government decree") |
 | S10 | ISO/IEC 27001:2022, Annex A control 5.33 (protection of records): **clause text UNVERIFIED, not opened** | the change log of a row; a cancelled row is kept | UNVERIFIED |
 | S11 | ISO 9001:2015, clause 7.5 (documented information): **clause text UNVERIFIED, not opened** | the calendar of a year is a documented information of the company; the change log of it | UNVERIFIED |
 
@@ -444,10 +444,10 @@ from the moment it is made.
 - The working calendar of a year is entered once, by one role (the person who keeps the personnel records), and the months of the
   year are worked from it (S3: the sample's holidays sheet).
 - The day kinds are a closed list (a holiday, a day off moved, a weekend worked instead, a shortened day): the platform's four
-  (`lib/letflow/country_pack/working_calendar.ex:21`).
+  (`lib/letflow/country_pack/working_calendar.ex`).
 - A moved day off is one decision. When the decree also makes the weekend day a working day, the decision has two halves and the two
   halves move together; a substitute day off may stand alone (the KZ default of 2026 records four of them — 2026-03-09, 2026-05-11,
-  2026-08-31, 2026-10-26 — and no weekend worked instead, `priv/country_pack/KZ/working_calendar_2026.json:1`).
+  2026-08-31, 2026-10-26 — and no weekend worked instead, `priv/country_pack/KZ/working_calendar_2026.json`).
 - A correction of a calendar row is logged, and a closed month is not recomputed (S10, S11, UNVERIFIED).
 
 ### TENANT CUSTOMIZATION (what a tenant may change; all upgrade-safe)
@@ -528,7 +528,7 @@ the nine call sites of section 7.2).
    switch. The switch is nine call sites, not one line per reader (section 7.2).
 3. **The KZ default of 2027 and later**: the pack has a file for 2026 only. The screen shows that the country has no default for
    those years; the officer opens the year and enters the company's own days. A new country file is a new file in the pack (the
-   country pack's own rule, `lib/letflow/country_pack/working_calendar.ex:30-31`), not a change of this slice.
+   country pack's own rule, `lib/letflow/country_pack/working_calendar.ex`), not a change of this slice.
 4. **The legal claims** (section 8): the Labour Code articles on the working calendar and the ISO clauses (S10, S11) are UNVERIFIED; a
    person with access to the texts checks them before a printed sheet names an article. The printed sheet of this slice names no
    article (it is a calendar, not an order), so nothing waits on that.

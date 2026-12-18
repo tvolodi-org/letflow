@@ -34,8 +34,8 @@ real criteria, before that design can specify concrete module signatures.
 than any other criterion once the call sites were inspected (see the design doc's §a).
 Of the 26 `.toLocale*()` call sites being converted, most are **not** inline inside a
 component's JSX render — they are plain, module-scope helper functions defined
-*before* the component that uses them (e.g. `TokensPage.tsx:46`'s `formatDate`,
-`InstanceDetailPage.tsx:44`'s `formatDateTime`, `WebhookSubscriptionDetailPanel.tsx:27`'s
+*before* the component that uses them (e.g. `web/src/pages/admin/TokensPage.tsx`'s `formatDate`,
+`web/src/pages/instances/InstanceDetailPage.tsx`'s `formatDateTime`, `web/src/components/webhooks/WebhookSubscriptionDetailPanel.tsx`'s
 `formatTimestamp`, all of `timelineUtils.ts`). A hook-only API (`useIntl()`,
 `react-i18next`'s `useTranslation()`) cannot be called from a plain function — it would
 require refactoring every one of those helpers to take a `locale`/`intl` parameter

@@ -13,7 +13,7 @@ for them this page gives only the runner gap and the part of the acceptance that
 
 <!-- Scope: qoimeks-qa2 (the one roster tenant that can carry the maintenance module); the same outline runs as an ExUnit test on the local fixtures.
 Actors: actor-qoimeks-qa2-admin (login qoimeks-qa2-admin, TENANT_ADMIN) and anonymous; live login is UNVERIFIED, a precondition of a future run.
-Host and screens: no screen is used; the routes are checked in source (lib/letflow/modules/maintenance/router.ex:179 and authorized_router.ex:195-207). No host contacted under D-194.
+Host and screens: no screen is used; the routes are checked in source (lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/orders and lib/letflow/api/authorized_router.ex). No host contacted under D-194.
 Data: none; no seed count is asserted. A real order id is read at run time only if a "known path, wrong verb" step needs one.
 Executable: the API steps are expressible in the runner; the ExUnit form (the real acceptance of the row) is a test file, not a scenario. The blocker below applies to the runner form.
 Dry run: not run; D-194 forbids it. -->
@@ -32,7 +32,7 @@ one for a tenant that has the module; today none has it (see the blocker), so th
 
 ## BLOCKER for every runner form of this page (not a gap of this page)
 
-The module sits behind the release flag `:maintenance_enabled`: false in `config/config.exs:201`, true only in `config/test.exs:314`.
+The module sits behind the release flag `:maintenance_enabled`: false in `config/config.exs`, true only in `config/test.exs`.
 `SEC-MAINTENANCE-05` carries `dry_run.blocked_by: module-not-installed-on-active-tenant` for exactly this reason: on QA every module
 route answers 404 whether the path exists or not. For the unknown-path refusal this makes the runner form **useless as proof**:
 a 404 from "module off" and a 404 from the catch-all are the same answer. Therefore the acceptance of T-3766 is the ExUnit file
@@ -41,8 +41,8 @@ a 404 from "module off" and a 404 from the catch-all are the same answer. Theref
 
 ## T-3766 (M-1) READY: refusal of an unmatched route under the maintenance mount
 
-Process: platform security check of the catch-all `authz_unmatched(:ordinary)` (`lib/letflow/modules/maintenance/router.ex:179`,
-macro `lib/letflow/api/authorized_router.ex:195-207`, marker `:UnmatchedRoute`, answer `Letflow.Api.Response.not_found`).
+Process: platform security check of the catch-all `authz_unmatched(:ordinary)` (`lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/orders`,
+macro `lib/letflow/api/authorized_router.ex`, marker `:UnmatchedRoute`, answer `Letflow.Api.Response.not_found`).
 Not a business process with a human in it: it is a function-level refusal, so the proof is a test, and the scenario is a thin
 witness of the same behaviour (rule of thumb: no human, no process). Status of any resulting file: `planned` until the flag is on.
 
@@ -66,7 +66,7 @@ Empty case: a tenant that has no maintenance data gets the same 404 as one that 
 Maximum case: a very long unknown segment (fixed in the test, below the router's own path limit, which is UNVERIFIED here) is refused 404 without a crash (INV-8); in the runner this is one more step s7 with a long literal path.
 
 ExUnit acceptance that decides the row (file `test/letflow/modules/maintenance/unmatched_test.exs`, new; helpers `req/4`, `mnt/4`
-at `orders_router_test.exs:76-90`; `async: false`, Sandbox `:auto`):
+at `test/letflow/modules/maintenance/orders_router_test.exs`; `async: false`, Sandbox `:auto`):
 - U1 = s1-s3 (unknown path, same body as another module, no data in the body);
 - U2 = s4 (wrong verb; the expected status is read from the macro output on the first run);
 - U3 = s5-s6 (no credential gives 401, not 404);
@@ -84,7 +84,7 @@ Verdict of the input: the row is wrong on "depends: none, API only" and must be 
 - Refusal cases: the BP-20 list above; no permission atom exists (credential-only mount), so the step names "no atom: credential-only mount".
   Four-eyes: not applicable. Other tenant: the import goes to the platform company only (state it in the scenario).
 - Empty case: an export with no reports answers 200 with an empty group list (`present` on the list key, says: the list may be empty).
-  Maximum case: an import body above 45,000,000 bytes is refused (cap in `lib/letflow/routers/maintenance_owner_list_v1.ex:33`); a body of that size cannot
+  Maximum case: an import body above 45,000,000 bytes is refused (cap in `lib/letflow/routers/maintenance_owner_list_v1.ex::POST /maintenance/v1/owner-list/import`); a body of that size cannot
   be a literal in a JSON file: a **runner gap** (generated body).
 - Cleanup: an imported item is persistent in the platform company; no undo route is read on this page: mark the scenario re-run tolerant.
 - What is writable today: only the BP-20 half "no token / wrong token" (needs no secret).
@@ -92,11 +92,11 @@ Verdict of the input: the row is wrong on "depends: none, API only" and must be 
 ## T-3817 (M-4) NOT READY: browser step for BP-09 and BP-10
 
 Acceptance outline for the step kind, as a scenario would use it: admin opens the orders list screen (route list in
-`web/src/modules/maintenance/maintenanceRoutes.tsx:19-27`); the step checks a `data-testid` or a catalog label that exists in `web/src`
+`web/src/modules/maintenance/maintenanceRoutes.tsx`); the step checks a `data-testid` or a catalog label that exists in `web/src`
 (look up before writing; none is named here); a user without the guard permission sees the refusal screen, not the data; the module flag off
 gives the not-found screen. Every `present` or text check carries a `says`.
 Empty case: the orders list of a tenant with no orders renders its empty state; maximum case: a list longer than one page shows the paging control (labels to be looked up).
-Runner gaps: (1) no browser step kind (dispatcher `scripts/uat/runner.py:3902-4023` has none); (2) NOT RUN, never PASS, when the browser is not configured;
+Runner gaps: (1) no browser step kind (dispatcher `scripts/uat/runner.py` has none); (2) NOT RUN, never PASS, when the browser is not configured;
 (3) screenshot or DOM evidence storage. Prerequisite not named by the row: QA tenant with the maintenance flag on. M-3 is not described anywhere in the input and is UNVERIFIED.
 Ordering: `after` must link T-3817 and T-3818 (same file `runner.py`).
 
@@ -111,7 +111,7 @@ Prerequisite: the maintenance flag on in the QA tenant; the technician's form is
 
 ## Runner gaps in one list
 
-1. Per-step bearer for the export and import credentials of M-2 (`BEARER_ENV_RE` allows only `UAT_QA_PROVISIONER_*` on a `platform_route` step, `scripts/uat/runner.py:4062-4064`, `1942-1954`).
+1. Per-step bearer for the export and import credentials of M-2 (`BEARER_ENV_RE` allows only `UAT_QA_PROVISIONER_*` on a `platform_route` step, `scripts/uat/runner.py`, `1942-1954`).
 2. Browser step kind (M-4, M-5), with NOT RUN when absent, and a PWA viewport.
 3. Generated oversize body for the 45,000,000-byte import cap (M-2) and a long-path literal is allowed only by hand (M-1 s7).
 4. Comparison of two answers (M-1 s3: body of s1 equals body of s2 minus `trace_id`): the runner can save values and assert them one by one; a "whole body equal" step is UNVERIFIED as present, so s3 is written as saved fields compared by value.
@@ -120,7 +120,7 @@ Prerequisite: the maintenance flag on in the QA tenant; the technician's form is
 
 ## Checks done for this page
 
-Every `file:line` cited here was read at `origin/main` through `git show`/`git grep` while writing, including `router.ex:179`,
-`authorized_router.ex:195-207`, `SEC-MAINTENANCE-05`'s `blocked_by` and the README matcher paragraph. Lines of the input page that this page repeats
+Every `file:line` cited here was read at `origin/main` through `git show`/`git grep` while writing, including `router.ex`,
+`lib/letflow/api/authorized_router.ex`, `SEC-MAINTENANCE-05`'s `blocked_by` and the README matcher paragraph. Lines of the input page that this page repeats
 without re-reading (`runtime.exs` hashes, `report_export_auth.ex`, `maintenanceRoutes.tsx`, `runner.py` dispatcher) are quoted as the input gives them; the ones
 the input marks UNVERIFIED stay UNVERIFIED here.

@@ -19,10 +19,10 @@ time — is inserted unconditionally, with no schema check, even when a schema i
 registered for it and the value violates it.
 
 PROVENANCE (historical, not current decision authority):
-R-Co's `mergeVariables` (`instance.zig:2389-2430`) does not do this: Phase 1 iterates
+R-Co's `mergeVariables` (`instance.zig`) does not do this: Phase 1 iterates
 every key of `output_variables` and checks `schema_map.get(key)` unconditionally, with no
 comparison against `current_vars` at all. Collision detection (`current_vars.get(key)` at
-`:2432`) is a separate, later check whose only job is deciding whether to emit a
+) is a separate, later check whose only job is deciding whether to emit a
 `VARIABLE_OVERWRITTEN` event. In R-Co, a brand-new key with a registered schema is
 validated and can be rejected.
 
@@ -41,7 +41,7 @@ new-key inserts still produce no event.
 PROVENANCE (historical, not current decision authority):
 **The current behavior was never a considered choice.** ISS-0077's own provenance trace
 (and this record's own re-verification, both source trees read directly — R-Co
-`instance.zig:2389-2430`/`:2432`, Letflow `variable_merge.ex:196-207` as it stood before
+`instance.zig`, Letflow `lib/letflow/engine/variable_merge.ex` as it stood before
 this change) shows the overwrite-only rule was an unverified claim in REQ-049's design
 doc, written when no R-Co source tree was reachable, that got propagated as fact through
 three later briefings and then implemented and shipped. `req049-variable-merge.md` §3.1

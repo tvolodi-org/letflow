@@ -94,7 +94,7 @@ reason; a caller without the permission (403).
 
 **Permissions (existing stock atoms, no new one):** read `StockRead`; create, edit, delete a draft, register `StockPost`;
 cancel `StockReverse`. The storekeeper and the tenant administrator hold all three
-(`lib/letflow/modules/stock/stock.ex:475`). Reads and writes follow the minimums routes: tenant-wide callers
+(`lib/letflow/modules/stock/stock.ex`). Reads and writes follow the minimums routes: tenant-wide callers
 (`lib/letflow/modules/stock/minimums.ex`, moduledoc), so an org-scoped reader gets "not available to you". BA decision,
 UAT assumption, to be confirmed by the process owner.
 
@@ -116,22 +116,22 @@ UAT assumption, to be confirmed by the process owner.
 ## 6. Expiry warning
 
 - **Settings** (two new keys in `Letflow.Identity.TenantSettings` `@allowed_keys`,
-  `lib/letflow/identity/tenant_settings.ex:44`):
+  `lib/letflow/identity/tenant_settings.ex`):
   - `stock.conclusion_warning_days`: whole number 1 to 365; absent = 30 (O-6).
   - `stock.conclusion_warning_user_ids`: list of at most 20 user ids; absent or empty = **nobody is warned**. This is the
     off state; there is no flag.
   Set on a card "Conclusion warnings" of the company settings page (`TenantSettingsManage`), with a user picker. Shape is
-  validated in `Tenant.settings_changeset/2` (`lib/letflow/identity/tenant.ex:369`); the `GET` answer adds both keys.
-  `lib/letflow/tenant_config_bundle.ex:109` exports all settings, so the build slice **leaves the user ids out** of the
+  validated in `Tenant.settings_changeset/2` (`lib/letflow/identity/tenant.ex`); the `GET` answer adds both keys.
+  `lib/letflow/tenant_config_bundle.ex` exports all settings, so the build slice **leaves the user ids out** of the
   company configuration bundle (they mean nothing in another company).
 - **Job:** a per-tenant sweep of the scheduler poller, shaped like the asset expiry reminder
-  (`lib/letflow/modules/assets/reminders.ex:68`, `lib/letflow/scheduler/poller.ex:587`), only for a tenant with stock
+  (`lib/letflow/modules/assets/reminders.ex`, `lib/letflow/scheduler/poller.ex`), only for a tenant with stock
   installed: every **registered** conclusion whose end date lies between today and today plus N days (UTC dates, as the
   asset reminder) gets **one mail per recipient**. The duplicate guard is a `trigger_ref` derived from conclusion id, end
-  date and user id (`reminders.ex:136` derives it from two of these). A cancelled or already expired conclusion sends
+  date and user id (`lib/letflow/modules/assets/reminders.ex` derives it from two of these). A cancelled or already expired conclusion sends
   nothing. A recipient without an e-mail, or a failed send, is logged in the delivery log and not repeated (as the asset
   reminder).
-- **Channel:** the existing `Letflow.Notifications.deliver/7` (`lib/letflow/notifications.ex:238`) with a new template key
+- **Channel:** the existing `Letflow.Notifications.deliver/7` (`lib/letflow/notifications.ex`) with a new template key
   `stock_conclusion_expiry` in `lib/letflow/notification_templates/registry.ex` (placeholders: conclusion name, kind,
   ТН ВЭД code, end date, tenant name; en, ru, kk texts; a company may override the wording on the existing notification
   templates screen). No second mail path.
@@ -141,13 +141,13 @@ UAT assumption, to be confirmed by the process owner.
 
 | Problem | Existing piece | Verdict |
 |---|---|---|
-| Register on one screen | `ListDetail` on catalog items (`web/src/modules/catalog_items/items/ItemsPage.tsx:181`), maintenance orders (`web/src/modules/maintenance/MaintenanceOrdersPage.tsx:219`), HR orders (`web/src/modules/hr/HrOrdersPage.tsx`) | **Reused** |
-| Draft, registered, cancelled with a reason | stock documents (`/documents/:id/cancel` in `lib/letflow/modules/stock/stock.ex` route policies), HR orders states (`HrOrdersPage.tsx:44`) | **Reused:** the states and the reason. **Deviates because** no versioned document and no numbering: the number is the authority's and nothing is posted |
-| Stock master data with its own routes, tenant-wide | minimums (`lib/letflow/modules/stock/router.ex:436`) | **Reused:** route shape, permissions. **Deviates because** an entity type instead of a plain table: the record has lines and needs a history tab |
-| Item picker | catalog item records (`lib/letflow/modules/catalog_items/catalog_items.ex:104`), stock item search of the document forms | **Reused** |
-| Expiry before an end date | assets reminder and lead days (`lib/letflow/modules/assets/settings.ex:60`, `reminders.ex`) | **Reused:** sweep, delivery log, template registry. **Deviates because** the flag `:asset_notifications_enabled` (`config/config.exs:233`) is not copied (owner: no flag) and the days sit with the recipients in tenant settings, not in the module setting `expiry_reminder_lead_days` (the order puts the recipients in tenant settings, and one feature keeps its two values in one place; stock has no settings screen) |
-| Settings card | company name and time zone card (`web/src/pages/admin/CompanyNameTimezone.tsx`), `lib/letflow/routers/tenant_settings.ex:147` | **Reused** |
-| Users to warn | `GET /users` (`lib/letflow/routers/identity.ex:219`, `UsersManage`, held by the tenant administrator) | **Reused** |
+| Register on one screen | `ListDetail` on catalog items (`web/src/modules/catalog_items/items/ItemsPage.tsx`), maintenance orders (`web/src/modules/maintenance/MaintenanceOrdersPage.tsx`), HR orders (`web/src/modules/hr/HrOrdersPage.tsx`) | **Reused** |
+| Draft, registered, cancelled with a reason | stock documents (`/documents/:id/cancel` in `lib/letflow/modules/stock/stock.ex` route policies), HR orders states (`web/src/modules/hr/HrOrdersPage.tsx`) | **Reused:** the states and the reason. **Deviates because** no versioned document and no numbering: the number is the authority's and nothing is posted |
+| Stock master data with its own routes, tenant-wide | minimums (`lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/stock-workbook/imports/:id/cancel`) | **Reused:** route shape, permissions. **Deviates because** an entity type instead of a plain table: the record has lines and needs a history tab |
+| Item picker | catalog item records (`lib/letflow/modules/catalog_items/catalog_items.ex`), stock item search of the document forms | **Reused** |
+| Expiry before an end date | assets reminder and lead days (`lib/letflow/modules/assets/settings.ex`, `reminders.ex`) | **Reused:** sweep, delivery log, template registry. **Deviates because** the flag `:asset_notifications_enabled` (`config/config.exs`) is not copied (owner: no flag) and the days sit with the recipients in tenant settings, not in the module setting `expiry_reminder_lead_days` (the order puts the recipients in tenant settings, and one feature keeps its two values in one place; stock has no settings screen) |
+| Settings card | company name and time zone card (`web/src/pages/admin/CompanyNameTimezone.tsx`), `lib/letflow/routers/tenant_settings.ex::POST /api/v1/tenant/settings/country-pack/load` | **Reused** |
+| Users to warn | `GET /users` (`lib/letflow/routers/identity.ex::GET /api/v1/identity/users`, `UsersManage`, held by the tenant administrator) | **Reused** |
 
 Item field for a customs code: `priv/modules/catalog_items/entity_definitions/catalog_item.json` has **none** (fields:
 code, name, unit, kind, active, external reference, tracking, default place, density, mass, volume). The `codes` module
