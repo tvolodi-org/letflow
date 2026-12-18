@@ -34,12 +34,27 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 const LIST = '/api/v1/modules/hr/orders'
 const SETTINGS = '/api/v1/tenant/settings'
 
+/** The writes of orders: the org lookups of the picker also use `post`, so the order calls are filtered. */
+const orderPosts = () => clientMock.post.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/modules/hr/orders'))
+const EMPLOYEES = '/api/v1/modules/hr/employees'
+const CARD_C1 = { record_id: 'c-1', surname: 'Invented', name: 'Employee', personnel_number: '000001', iin: '900101300123' }
+
+/** The officer searches the employee of line `index` by personnel number and picks the match. */
+async function pickEmployee(index = 0, text = '000001'): Promise<void> {
+  fireEvent.change(document.querySelector(`[name="hr-order-employee-${index}"]`) as HTMLInputElement, {
+    target: { value: text },
+  })
+  fireEvent.click(screen.getByTestId(`hr-order-employee-${index}-search`))
+  fireEvent.click(await screen.findByTestId(`hr-order-employee-${index}-opt-0`))
+}
+
 process.env.TZ = 'UTC'
 
 /** The fake server of the screens: the register, one order and the settings of the tenant. */
 function fakeServer(items: unknown[] = [], one: unknown = {}) {
   clientMock.get.mockImplementation(async (path: string) => {
     if (path === LIST) return { items, truncated: false }
+    if (path === EMPLOYEES) return { items: [CARD_C1], next_cursor: null }
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone: 'Asia/Almaty' }
     if (path.startsWith(`${LIST}/`)) return one
     return {}
@@ -110,11 +125,11 @@ describe('H6-6 the three order forms of the working time', () => {
     fireEvent.change(screen.getByLabelText('Hours of the next date'), { target: { value: '4' } })
     fireEvent.click(screen.getByLabelText('The consent of the employee is obtained'))
     fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'UAT: the order of the head' } })
-    fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
+    await pickEmployee()
 
     fireEvent.click(screen.getByTestId('hr-order-save'))
-    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
-    const [path, body] = clientMock.post.mock.calls[0]
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    const [path, body] = orderPosts()[0]
     expect(path).toBe(LIST)
     expect(body).toMatchObject({
       kind: 'weekend_work',
@@ -151,11 +166,11 @@ describe('H6-6 the three order forms of the working time', () => {
     fireEvent.change(screen.getByLabelText('The consent of the employee (the basis of the order)'), {
       target: { value: 'UAT: consent of the employee' },
     })
-    fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
+    await pickEmployee()
 
     fireEvent.click(screen.getByTestId('hr-order-save'))
-    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
-    const [, body] = clientMock.post.mock.calls[0]
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    const [, body] = orderPosts()[0]
     expect(body).toMatchObject({
       kind: 'overtime',
       employees: ['c-1'],
@@ -181,7 +196,7 @@ describe('H6-6 the three order forms of the working time', () => {
     fireEvent.change(await screen.findByLabelText('Date of the work'), { target: { value: '2026-12-05' } })
     fireEvent.click(screen.getByTestId('hr-order-save'))
     expect(await screen.findByText('Write the consent of the employee: it is the basis of the order.')).toBeInTheDocument()
-    expect(clientMock.post).not.toHaveBeenCalled()
+    expect(orderPosts()).toHaveLength(0)
   })
 
   it('names the empty date of an overtime order under its field, without a request', async () => {
@@ -193,7 +208,7 @@ describe('H6-6 the three order forms of the working time', () => {
     })
     fireEvent.click(screen.getByTestId('hr-order-save'))
     expect(await screen.findAllByText('Write the date.')).toHaveLength(1)
-    expect(clientMock.post).not.toHaveBeenCalled()
+    expect(orderPosts()).toHaveLength(0)
   })
 
   it('names the empty start and end of a trip under their fields, without a request', async () => {
@@ -205,7 +220,7 @@ describe('H6-6 the three order forms of the working time', () => {
     expect(await screen.findAllByText('Write the date.')).toHaveLength(2)
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-07' } })
     expect(screen.getAllByText('Write the date.')).toHaveLength(1)
-    expect(clientMock.post).not.toHaveBeenCalled()
+    expect(orderPosts()).toHaveLength(0)
   })
 
   it('says one calendar day for a trip of one day', async () => {
@@ -227,11 +242,11 @@ describe('H6-6 the three order forms of the working time', () => {
     // both ends are counted: the trip of four days
     expect(await screen.findByText('The trip lasts 4 calendar days.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Basis'), { target: { value: 'UAT: the order of the head' } })
-    fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
+    await pickEmployee()
 
     fireEvent.click(screen.getByTestId('hr-order-save'))
-    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
-    const [, body] = clientMock.post.mock.calls[0]
+    await waitFor(() => expect(orderPosts()).toHaveLength(1))
+    const [, body] = orderPosts()[0]
     expect(body).toMatchObject({
       kind: 'business_trip',
       employees: ['c-1'],
@@ -244,14 +259,14 @@ describe('H6-6 the three order forms of the working time', () => {
     renderPage('/admin/hr/orders')
     await startDraft('weekend_work')
     fireEvent.change(await screen.findByLabelText('Basis'), { target: { value: 'UAT: the order of the head' } })
-    fireEvent.change(screen.getByLabelText('Employee card id'), { target: { value: 'c-1' } })
+    await pickEmployee()
     fireEvent.click(screen.getByTestId('hr-order-add-line'))
     await startDraft('overtime')
     expect(
       await screen.findByLabelText('The consent of the employee (the basis of the order)'),
     ).toHaveValue('')
-    expect(screen.getAllByLabelText('Employee card id')).toHaveLength(1)
-    expect(screen.getByLabelText('Employee card id')).toHaveValue('')
+    expect(document.querySelectorAll('[name^="hr-order-employee-"]')).toHaveLength(1)
+    expect(document.querySelector('[name="hr-order-employee-0"]')).toHaveValue('')
   })
 
   it('starts the same kind again empty: the destination of the last draft is not carried over', async () => {
@@ -283,7 +298,7 @@ describe('H6-6 the three order forms of the working time', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('The consent of the employee (the basis of the order)')).toHaveValue(''),
     )
-    expect(screen.getByLabelText('Employee card id')).toHaveValue('')
+    expect(document.querySelector('[name="hr-order-employee-0"]')).toHaveValue('')
     expect(screen.getByLabelText('Hours')).toHaveValue('')
   })
 

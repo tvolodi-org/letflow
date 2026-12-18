@@ -28,6 +28,14 @@
   },
   "steps": [
     {
+      "id": "U0",
+      "actor": "hr_officer",
+      "says": "Read the card of the invented employee: the picker of the order searches the cards by the personnel number, so the run needs that number and not the id of the card.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 },
+      "save": { "employee_personnel_number": "$.personnel_number" }
+    },
+    {
       "id": "U1",
       "actor": "hr_officer",
       "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run.",
@@ -63,7 +71,7 @@
     {
       "id": "U4",
       "actor": "hr_officer",
-      "says": "Write the day, the hours with two decimals, the coefficient of the payment, the consent of the employee and the employee.",
+      "says": "Write the day, the hours with two decimals, the coefficient of the payment, the consent of the employee and the employee. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         {
           "fill": {
@@ -71,9 +79,11 @@
             "Количество часов": "2.50",
             "Коэффициент оплаты": "1.5",
             "Согласие работника (основание приказа)": "UAT: согласие работника от 01.12.2026 ${run_id}",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "screenshot": "overtime-filled" }
       ]
     },
@@ -110,7 +120,7 @@
     {
       "id": "U7",
       "actor": "hr_officer",
-      "says": "An order without the consent of the employee is refused under the field of the consent, and nothing is saved.",
+      "says": "An order without the consent of the employee is refused under the field of the consent, and nothing is saved. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Сверхурочная работа" },
@@ -118,9 +128,11 @@
           "fill": {
             "Дата работы": "${overtime_date}",
             "Количество часов": "2.50",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "click": "Сохранить черновик" },
         { "expect_readable_refusal": "Согласие работника (основание приказа)" },
         { "screenshot": "overtime-refused" }
@@ -129,7 +141,7 @@
     {
       "id": "U8",
       "actor": "hr_officer",
-      "says": "Hours that are not a number the server accepts are refused with a readable sentence.",
+      "says": "Hours that are not a number the server accepts are refused with a readable sentence. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Сверхурочная работа" },
@@ -138,9 +150,11 @@
             "Дата работы": "${overtime_date}",
             "Количество часов": "30",
             "Согласие работника (основание приказа)": "UAT: согласие работника",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "click": "Сохранить черновик" },
         { "expect_text": "Часы должны быть больше нуля и не больше 24, с точкой и не более двух знаков." }
       ]

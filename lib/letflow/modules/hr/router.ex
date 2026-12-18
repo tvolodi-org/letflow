@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Permission | Ok |
   |---|---|---|
-  | `GET /employees` (query `surname`, `iin`, `code`, `archived=true` to include archived cards, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
+  | `GET /employees` (query `surname`, `iin`, `code` (exact), `surname_prefix` (the start of the surname, for the picker of the employee, SR-15), `archived=true` to include archived cards, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
   | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
   | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
   | `PATCH /employees/:id` (the changed card fields) | `:HrAccess` | 200 card; 404 unknown id; 422 `card_read_only`, `field_invalid`, `field_not_allowed` |

@@ -21,6 +21,10 @@ defmodule Letflow.Modules.Hr.Cards do
 
   The tenant is the `prefix` only (INV-1); the actor comes from the server-resolved principal.
   `list/2` filters by exact `surname`, `iin` or `code` (personnel number) and pages by record id.
+  The read of the employee picker (QA report SR-15) needs the surname as a PREFIX, so `list/2`
+  reads `surname_prefix` too: the start of the surname, never the whole of it (the list page keeps
+  the exact `surname`). The filter is a read of the same route, with the same permission and the
+  same tenant scope: it shows no card of another tenant and no card the exact filter hides.
   The request carries no idempotency key: the unique personnel number is what stops a repeated
   create (`:code_taken`-style refusal of the org employee).
 
@@ -124,8 +128,10 @@ defmodule Letflow.Modules.Hr.Cards do
   end
 
   @doc """
-  One page of cards: `params` may carry `surname`, `iin`, `code` (exact), `limit` and `cursor`
-  (a card record id). Archived cards (T-4742) are left out unless `archived` is `"true"`. Returns `{:ok, %{"items" => [...], "next_cursor" => id | nil}}`.
+  One page of cards: `params` may carry `surname`, `iin`, `code` (exact), `surname_prefix` (the
+  start of the surname), `limit` and `cursor` (a card record id). Archived cards (T-4742) are
+  left out unless `archived` is `"true"`.
+  Returns `{:ok, %{"items" => [...], "next_cursor" => id | nil}}`.
   """
   @spec list(String.t(), map()) :: {:ok, map()} | {:error, :invalid_filter}
   def list(prefix, params) when is_binary(prefix) and is_map(params) do
@@ -855,21 +861,28 @@ defmodule Letflow.Modules.Hr.Cards do
     end
   end
 
+  # The filters of the list: {field, value, mode}. `:exact` matches the whole value, `:prefix`
+  # matches its start (the picker of the employee searches a surname by its prefix, SR-15).
+  # The parameter of the prefix is `surname_prefix`; the field it filters is the `surname`.
   defp filters(prefix, params) do
-    exact = for k <- ~w(surname iin), v = Map.get(params, k), do: {k, v}
+    exact = for k <- ~w(surname iin), v = Map.get(params, k), do: {k, v, :exact}
+
+    surname_prefix = Map.get(params, "surname_prefix")
+    starts = if is_nil(surname_prefix), do: [], else: [{"surname", surname_prefix, :prefix}]
+    given = exact ++ starts
 
     cond do
-      Enum.any?(exact, fn {_, v} -> not is_binary(v) end) ->
+      Enum.any?(given, fn {_, v, _} -> not is_binary(v) end) ->
         {:error, :invalid_filter}
 
       not is_nil(Map.get(params, "code")) and not is_binary(Map.get(params, "code")) ->
         {:error, :invalid_filter}
 
       is_binary(Map.get(params, "code")) ->
-        {:ok, exact ++ [{"org_employee_id", employee_id_by_code(prefix, params["code"])}]}
+        {:ok, given ++ [{"org_employee_id", employee_id_by_code(prefix, params["code"]), :exact}]}
 
       true ->
-        {:ok, exact}
+        {:ok, given}
     end
   end
 
@@ -905,9 +918,19 @@ defmodule Letflow.Modules.Hr.Cards do
             where: fragment("coalesce(?->>'archived', 'false') <> 'true'", r.field_values)
           )
 
-    Enum.reduce(filters, base, fn {key, value}, q ->
-      value = if is_nil(value), do: "", else: to_string(value)
-      from(r in q, where: fragment("?->>? = ?", r.field_values, ^key, ^value))
+    Enum.reduce(filters, base, fn
+      {_key, "", :prefix}, q ->
+        # a blank prefix filters nothing out (it is no filter at all)
+        q
+
+      {key, value, :prefix}, q ->
+        value = if is_nil(value), do: "", else: to_string(value)
+
+        from(r in q, where: fragment("starts_with(?->>?, ?)", r.field_values, ^key, ^value))
+
+      {key, value, _exact}, q ->
+        value = if is_nil(value), do: "", else: to_string(value)
+        from(r in q, where: fragment("?->>? = ?", r.field_values, ^key, ^value))
     end)
   end
 

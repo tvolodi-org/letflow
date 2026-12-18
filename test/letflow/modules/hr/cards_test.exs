@@ -272,6 +272,52 @@ defmodule Letflow.Modules.Hr.CardsTest do
     end
   end
 
+  test "C-6b: the surname prefix filter matches the start of the surname (the picker of the employee, SR-15)",
+       ctx do
+    for {surname, n} <- [{"Ivanov", 1}, {"Ivanova", 2}, {"Petrov", 3}] do
+      a = attrs(ctx, %{"surname" => surname, "iin" => String.pad_leading("#{n}", 12, "0")})
+      conn = as_officer(ctx, :post, "/employees", a)
+      assert conn.status == 201, conn.resp_body
+    end
+
+    surnames = fn params ->
+      json(as_officer(ctx, :get, "/employees", params))["items"]
+      |> Enum.map(& &1["surname"])
+      |> Enum.sort()
+    end
+
+    # the start of a surname finds every card that carries it
+    assert surnames.(%{"surname_prefix" => "Ivan"}) == ["Ivanov", "Ivanova"]
+    # a longer start narrows the list to the cards that carry it
+    assert surnames.(%{"surname_prefix" => "Ivanova"}) == ["Ivanova"]
+    assert surnames.(%{"surname_prefix" => "Pet"}) == ["Petrov"]
+    # a start no card carries finds nothing
+    assert surnames.(%{"surname_prefix" => "Smi"}) == []
+    # the exact filter of the list page is unchanged: it still matches the whole surname only
+    assert surnames.(%{"surname" => "Ivanov"}) == ["Ivanov"]
+    assert surnames.(%{"surname" => "Ivan"}) == []
+    # a blank prefix is no filter at all
+    assert length(json(as_officer(ctx, :get, "/employees", %{"surname_prefix" => ""}))["items"]) ==
+             3
+
+    # another tenant never reaches a card of this one through the prefix either (INV-10)
+    other = user!(ctx.b.schema_name)
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
+
+    assert json(
+             hr(
+               ctx.b,
+               :get,
+               "/employees",
+               ["TASK_WORKER"],
+               %{"surname_prefix" => "Ivan"},
+               other.id
+             )
+           )[
+             "items"
+           ] == []
+  end
+
   test "C-7: no HrAccess is 403; an unknown id is 404", ctx do
     id = json(as_officer(ctx, :post, "/employees", attrs(ctx)))["record_id"]
 
