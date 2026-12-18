@@ -21,6 +21,7 @@ defmodule Letflow.Modules.Maintenance.SettingsTest do
 
   alias Letflow.Audit.Entry
   alias Letflow.Identity.User
+  alias Letflow.ModuleConnCase, as: M
   alias Letflow.Modules.Catalog
   alias Letflow.Modules.Installs
   alias Letflow.Modules.Maintenance.Settings
@@ -75,8 +76,6 @@ defmodule Letflow.Modules.Maintenance.SettingsTest do
     |> then(&Letflow.Router.call(&1, Letflow.Router.init([])))
   end
 
-  defp json(conn), do: Jason.decode!(conn.resp_body)
-
   defp stored_mode(schema) do
     [settings] =
       Repo.all(
@@ -102,7 +101,7 @@ defmodule Letflow.Modules.Maintenance.SettingsTest do
       conn = req(:put, @module_base <> "/settings", ctx.tok, %{"combine_mode" => "add_up"})
 
       assert conn.status == 200
-      assert json(conn) == %{"combine_mode" => "add_up"}
+      assert M.json(conn) == %{"combine_mode" => "add_up"}
       assert stored_mode(ctx.schema) == "add_up"
 
       assert [entry] = audit_rows(ctx.schema)
@@ -139,7 +138,7 @@ defmodule Letflow.Modules.Maintenance.SettingsTest do
         req(:put, @generic_base <> "/maintenance/settings", ctx.tok, %{"combine_mode" => "absorb"})
 
       assert conn.status == 422
-      assert json(conn)["detail"] =~ "combine_mode"
+      assert M.json(conn)["detail"] =~ "combine_mode"
 
       assert stored_mode(ctx.schema) == "add_up"
       assert [_one] = audit_rows(ctx.schema)
@@ -153,7 +152,7 @@ defmodule Letflow.Modules.Maintenance.SettingsTest do
         req(:put, @generic_base <> "/maintenance/settings", ctx.tok, %{"plan_horizon_days" => 40})
 
       assert conn.status == 200
-      assert json(conn)["settings"]["plan_horizon_days"] == 40
+      assert M.json(conn)["settings"]["plan_horizon_days"] == 40
 
       # the owned key keeps its stored value: the generic route cannot reset it
       assert stored_mode(ctx.schema) == "add_up"
