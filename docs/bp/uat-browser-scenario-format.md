@@ -26,8 +26,8 @@ trunk had left behind (the trunk re-pointed the same lines in 653aa0340):
   web/src/pages/tasks/tenantDataHints.ts and the texts in web/src/pages/tasks/taskMessages.ts (the button the robot
   clicks `complete`: en 135, ru 212, kk 289; the success text `done.other`: en 137, ru 214, kk 291; the generic
   failure `errGeneric`: en 163, ru 240, kk 317; the action labels `actions`: en 136, ru 213, kk 290), the field
-  titles in lib/letflow/platform_processes/definition_v4.ex:47-53;
-- the menu: web/src/components/layout/AppShell.tsx:97 (`Tenants`), the entry label `Register tenant` of
+  titles in lib/letflow/platform_processes/definition_v4.ex;
+- the menu: web/src/components/layout/AppShell.tsx (`Tenants`), the entry label `Register tenant` of
   definition_v4.ex (`@entry`, en; ru and kk are in the same block);
 - the verbs of this page: web/tests/e2e/uat-browser/format.ts (`VERBS`, the list the guard test reads) and
   web/tests/e2e/uat-browser/driver.ts (`playVerb/7`, the driver that plays them).
@@ -72,8 +72,8 @@ catalogue. The verb never fails and never waits: it records what is on the scree
 the fields of the page are filled and BEFORE the button of the page is pressed (the page changes after the press).
 
 Note on `select`: today the registration form draws Tenant type and Invitation language as plain text boxes, even
-though the definition lists their allowed values (TaskDetail.tsx:349-360 renders every non-boolean, non-number field
-as a text input; the lists `test|production` and `ru|kk|en` are in definition_v4.ex:52-53). So a scenario of today
+though the definition lists their allowed values (web/src/pages/tasks/TaskDetail.tsx renders every non-boolean, non-number field
+as a text input; the lists `test|production` and `ru|kk|en` are in lib/letflow/platform_processes/definition_v4.ex). So a scenario of today
 uses `fill` for them; `select` is for a screen that has a real drop-down. This is also a finding for the form owner.
 
 Note on `expect_value_shape` (T-4485): it names the element by its TEST ID, because a secret has no visible text of its
@@ -90,9 +90,9 @@ API step of a screen that opens the month before today names that month in its p
 ## 3. Rules
 
 1. FIND BY WHAT THE USER SEES. A field is found by its visible label, a button or link by its visible text, in the
-   language the scenario names. A required field shows a trailing " *" (TaskDetail.tsx:345); the robot ignores it.
+   language the scenario names. A required field shows a trailing " *" (web/src/pages/tasks/TaskDetail.tsx); the robot ignores it.
    A button of the page may carry a COUNT BADGE after its label ("All Tasks 50" -- the count is a badge inside the
-   button, TaskInboxPage.tsx:155); the user calls the button by its label, so the robot tolerates the badge. The
+   button, web/src/pages/tasks/TaskInboxPage.tsx); the user calls the button by its label, so the robot tolerates the badge. The
    EXACT text always wins (the menu entry "My Tasks" is never the filter button "My Tasks 35"), and a menu entry
    carries no badge.
    A test id is allowed only when the text is not unique on the screen, and the step says why in `says`.
@@ -149,12 +149,12 @@ throwaway `uat-tmp-<id>`, generated), `hostname_suffix` (default `letflow.qa.biz
 - cleanup: deactivate, then purge, both must answer 200 (a purge answer other than 200 FAILS).
 
 Facts checked against the REAL screen (these were UNVERIFIED in the first version of this page):
-- The success text `Task completed` is `done.other` (taskMessages.ts:137): `TaskDetail.tsx:doComplete` uses
+- The success text `Task completed` is `done.other` (web/src/pages/tasks/taskMessages.ts): `TaskDetail.tsx:doComplete` uses
   `m.done[kind] ?? m.done['other']`, and the kind of the `tenant_data` node is not post/approve/reverse, so it is `other`.
-  The button text is `Complete` (taskMessages.ts:135).
+  The button text is `Complete` (web/src/pages/tasks/taskMessages.ts).
 - The refusal lands UNDER THE FIELD, not as a toast: `tenantDataRefusal` (tenantDataHints.ts) returns {field, text}, which
   TaskDetail passes to `Field error=`; `Field` ties it to the input with `aria-describedby`, which is where the driver's
-  `expect_readable_refusal` looks. A reserved slug reads `This id is reserved. Choose another one.` (taskMessages.ts:183).
+  `expect_readable_refusal` looks. A reserved slug reads `This id is reserved. Choose another one.` (web/src/pages/tasks/taskMessages.ts).
 - The administrator address is on gmail.com and its domain is NOT opened on the mail allow-list first: the notice may be
   refused as a warning and the registration still ends COMPLETED (T-4343, T-4347 variant of the Playwright spec).
 - Row timing: the row is read by U5 after U4 saw the realm bound, so it is there at once; the poll stays as a safety net. The
@@ -225,10 +225,10 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 - Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). Name: `<BP-ID>-<name>.json`, one process row
   per file, the same `bp_entry` rule as the API files.
 - DONE (T-4279): the leg takes a scenario file or a blank-separated list of them (`UAT_BROWSER_SCENARIO_FILE`,
-  uat_browser.sh:101-107 (the variable in the header) and 202-207 (the code that reads it)), runs the generic driver
+  uat_browser.sh (the variable in the header) and 202-207 (the code that reads it)), runs the generic driver
   spec on each one (one run per file, its own log directory, its own
   verdict line `<scenario>/<file stem>`, its own p1 task on a red), and keeps the per-step pictures in the run
-  directory. Without that variable the leg takes ONE named Playwright spec (`UAT_BROWSER_SPEC`, uat_browser.sh:190),
+  directory. Without that variable the leg takes ONE named Playwright spec (`UAT_BROWSER_SPEC`, uat_browser.sh),
   as before. It stays QA only and never retries.
 
 ## 7. The column `browser_scenario`

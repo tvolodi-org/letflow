@@ -256,7 +256,7 @@ what you looked at; never in `business_description` or `verdict_note`.
 **Forbidden example:**
 
 > "Gateway authority-routing has no edge with is_default true; no_default_route in validate output
-> for definition 8c1f, see graph.ex:762."
+> for definition 8c1f, see lib/letflow/definitions/graph.ex."
 
 **Correct example** (checklist B1, answer NO: the approval has no distinct_from):
 

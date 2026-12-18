@@ -85,7 +85,7 @@ The file is a JSON list. One entry per business process, written in the user's w
       "forms": ["admin/stock/documents/new"],
       "functions": ["stock.post_document"],
       "route": "POST /api/v1/modules/stock/documents",
-      "code_refs": ["lib/letflow/modules/stock/router.ex:120"],
+      "code_refs": ["lib/letflow/modules/stock/router.ex"],
       "result": "a draft receipt with a document id"
     }
   ],
@@ -168,7 +168,7 @@ file as one row of a Markdown table with exactly these columns, none empty:
 ```
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|
-| Letflow.Modules.Stock.Handlers.post_kind_change_out | lib/letflow/modules/stock/stock.ex:574 | posts the out leg of a kind change | REQ-NNN, git log -S ... | needed by the kind-change flow | give a process |
+| Letflow.Modules.Stock.Handlers.post_kind_change_out | lib/letflow/modules/stock/stock.ex::stock.post_document | posts the out leg of a kind change | REQ-NNN, git log -S ... | needed by the kind-change flow | give a process |
 ```
 
 - `history`: the requirement or the `git log -S` result the function came from.

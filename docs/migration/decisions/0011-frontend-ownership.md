@@ -72,7 +72,7 @@ and rationale: [`../../../web/README.md`](../../../web/README.md).
 
 Four changes were made on arrival and no others: package name `bpm-web` →
 `letflow-web`, `index.html` title, the `AppShell` sidebar brand, and the
-`vite.config.ts` dev-proxy default from `:8080` (Zig) to `:4000` (Plug/Bandit).
+`vite.config.ts` dev-proxy default from  (Zig) to  (Plug/Bandit).
 Everything else is byte-identical, deliberately: a faithful copy gives the later
 reconciliation an honest baseline to diff against.
 

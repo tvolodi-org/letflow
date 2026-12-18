@@ -492,7 +492,7 @@ finding, not a quiet edit").
   inside the live flow (`:226` anti-cheat forced submit, `:253`
   `handleSubmit`). `examApi.getSessionState` exists
   (`web/src/api/exam.ts`, line 96 of that file, which the product no longer carries) but no component calls it.
-  `web/src/router.tsx:82-83` serves only `exam` and `exam/:examId/session` —
+  `web/src/router.tsx` serves only `exam` and `exam/:examId/session` —
   no result-by-id route, no results-list. Consequence: a seeded submitted
   session is unreachable from every rendered screen, so it can be asserted
   on over raw HTTP and nowhere else. This is what makes BilimBaga's
@@ -501,7 +501,7 @@ finding, not a quiet edit").
   reachable, and is explicitly forbidden from adding a route to make a spec
   pass. Compounding it, `Letflow.Exam.Scoring` forces `grading_pending` /
   `passed: nil` whenever a session contains any `short_text` question
-  (`scoring.ex:255-257`), so a one-question-per-type fixture can never
+  (`lib/letflow/modules/exam/scoring.ex`), so a one-question-per-type fixture can never
   exercise the `exam-result-score` branch at all; `REQ-345` therefore seeds
   a second, short-text-free exam specifically to make that branch reachable.
   Deciding whether Letflow should route `GetSessionResult`, a results-list,
@@ -699,7 +699,7 @@ the question deserved asking rather than waving through. It fails rule 1's
 generic-statement test anyway: the component's own state machine
 (`loading`/`not_found`/`pending`/`score_unavailable`) and its terminal render
 branch are keyed to `ExamSubmissionOutcome`'s exam-specific shape
-(`status: grading_pending`, `passed`, the `scoring.ex:255-257` forcing rule)
+(`status: grading_pending`, `passed`, the `lib/letflow/modules/exam/scoring.ex` forcing rule)
 and to `session.status`'s exam-specific vocabulary
 (`in_progress`/`submitted`/`auto_submitted`/`grading_pending`) — the same
 vocabulary `ExamSessionPage.tsx`'s and `ExamListPage.tsx`'s own rows above
@@ -739,7 +739,7 @@ real and code-verified: `Letflow.Exam.Session`'s private `session_view/1`
 `id/exam_id/candidate_id/status/seed/started_at/expires_at` out of the
 session record into `GET /exam-sessions/:id`'s response, never `score_pct` or
 `passed` — even though `submit_session`'s own `outcome_from_session/1`
-helper (`session.ex:1087-1098`) proves both fields are already persisted on
+helper (`lib/letflow/modules/exam/session.ex`) proves both fields are already persisted on
 the record by the time a session reaches `submitted`/`auto_submitted`.
 Fabricating them client-side is correctly refused.
 
@@ -1021,8 +1021,8 @@ A clean run once both were corrected:
 Running 34 tests using 1 worker
 ...
   2 flaky
-    [chromium] › exam-lifecycle.e2e.spec.ts:199:3 › ... "draft" status text
-    [chromium] › exam-lifecycle.e2e.spec.ts:223:3 › ... all exam rows have an Edit action
+    [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... "draft" status text
+    [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... all exam rows have an Edit action
   32 passed (36.6s)
 PW_EXIT=0
 ```
@@ -1049,9 +1049,9 @@ Dispatched separately (not RELEASE-VALIDATOR reporting under a second hat). Its 
 
 ```
 1 failed
-  [chromium] › exam-lifecycle.e2e.spec.ts:211:3 › ... "archived" status text
+  [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... "archived" status text
 1 flaky
-  [chromium] › exam-lifecycle.e2e.spec.ts:223:3 › ... all exam rows have an Edit action
+  [chromium] › web/tests/e2e/exam-lifecycle.e2e.spec.ts › ... all exam rows have an Edit action
 32 passed (47.8s)
 ```
 

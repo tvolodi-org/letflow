@@ -103,7 +103,7 @@ before any answer below was written — not assumed from the requirement text:
   `unique_constraint(:name, name: :entity_definitions_tenant_name_shape_idx)`,
   backing a **`(tenant_id, name, logical_shape_version)`** composite unique
   index (confirmed in
-  `priv/repo/migrations/20260906000001_create_entity_definitions.exs:60-68`),
+  `priv/repo/migrations/20260906000001_create_entity_definitions.exs`),
   plus a second, unrelated `unique_constraint(:status, name:
   :entity_definitions_tenant_name_active_idx)` for the partial
   at-most-one-active-per-name index (ISS-0519 fix). **The relevant
@@ -262,18 +262,18 @@ codebase.** It is an optional attribute,
 `attributes["form_schema"]`, on a `:HUMAN_TASK` node's `attributes` map,
 inside a process definition's `graph` — validated at definition time by
 `Letflow.Definitions.Graph`'s CHK-20
-(`lib/letflow/definitions/graph.ex:852-870`), which delegates to
+(`lib/letflow/definitions/graph.ex`), which delegates to
 `Letflow.Definitions.FormSchemaExpressions.validate_node_form_schema/2`
-(`lib/letflow/definitions/form_schema_expressions.ex:62-80`, confirmed in
+(`lib/letflow/definitions/form_schema_expressions.ex`, confirmed in
 full — it reads `Map.get(attributes, "form_schema")`, nothing else), and
 resolved at task-activation time by `Letflow.Engine.TaskActivation` "from
 the node's `form_schema` attribute in the version-pinned [definition]"
-(`lib/letflow/routers/tasks.ex:97`, moduledoc).
+(`lib/letflow/routers/tasks.ex`, moduledoc).
 
-`SolutionPack.pack_definition/1` (`solution_pack.ex:377-385`) already embeds
+`SolutionPack.pack_definition/1` (`lib/letflow/definitions/solution_pack.ex`) already embeds
 `definition.graph` **verbatim** into the packed definition's `graph` field —
 it does not walk the graph's node list or filter any node's `attributes`.
-`parse_definition/1` (`solution_pack.ex:454-468`) round-trips an arbitrary
+`parse_definition/1` (`lib/letflow/definitions/solution_pack.ex`) round-trips an arbitrary
 `graph` map on the install side the same way, via `fetch_object/2`, which
 accepts and passes through any map value unchanged.
 
@@ -359,7 +359,7 @@ DDL identifier safety.
 
 ## Consequences
 
-- **`pack_document` `@type` (solution_pack.ex:186-195) gains a new
+- **`pack_document` `@type` (lib/letflow/definitions/solution_pack.ex) gains a new
   `entity_definitions: [packed_entity_definition()]` key**, with its own
   `@typedoc`, distinct from `packed_definition`/`packed_variable_schema` —
   built by REQ-304. See the companion design doc,

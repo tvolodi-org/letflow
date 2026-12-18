@@ -66,7 +66,7 @@ none of them sets a field of H1 on its own: the fields come from the owner's doc
 | no deletion of a card (В9: no erase function) | nothing |
 
 **Deviation flagged (D-253):** the platform has no per-USER permission grant; its grant overlay is per ROLE
-(`lib/letflow/api/tenant_grants.ex:3`, `Authorization.grantable/0` at `lib/letflow/api/authorization.ex:2241`, which lists
+(`lib/letflow/api/tenant_grants.ex`, `Authorization.grantable/0` at `lib/letflow/api/authorization.ex`, which lists
 `TENANT_ADMIN: [:HrAccess]`). A role-wide grant gives HR to EVERY tenant administrator and cannot give it to the Chief Accountant
 who is not an administrator, so it cannot carry the owner's answer "he may grant it to himself or to others" (D-276 option A).
 H1 therefore adds a **per-user list of Chief HR Officers** in the module's own tenant row (section 3.2). Reason: a missing
@@ -85,18 +85,18 @@ not wired to a stored switch in H1. **For the PM:** this is a design decision ta
 | Chief HR Officer (any tenant user in the list) | `HrAccess` (added at the request edge for listed users only) | list, create and change employee cards; read their history; keep the Company signer |
 | Any other user, the tenant auditor included | none | nothing of HR |
 
-The permission names are on main: `ModulesManage` guards the install route (`lib/letflow/routers/tenant_modules.ex:64`);
+The permission names are on main: `ModulesManage` guards the install route (`lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules`);
 `RoleGrantsManage` guards the role grants of BP-TENANT-ADMIN-10 (`docs/bp/tenant-admin.json`, that entry's refusals); `HrAccess`
-is held by no built-in role (`lib/letflow/api/authorization.ex:159-164`, the moduledoc lines of T-4373).
+is held by no built-in role (`lib/letflow/api/authorization.ex`, the moduledoc lines of T-4373).
 
 ### 3.2 The Chief HR Officer list (decision of this design)
 
 - Stored in the `hr` module's tenant row (`tenant_modules.settings`, key `hr_officers`: a list of tenant user ids), the same place
-  the storekeeper grants live for `assets` (`lib/letflow/api/tenant_grants.ex:28-29`). An upgrade never writes it (the rule of
-  `tenant_grants.ex:13`). Empty after install: **nobody has HR until the administrator names someone.**
+  the storekeeper grants live for `assets` (`lib/letflow/api/tenant_grants.ex`). An upgrade never writes it (the rule of
+  `lib/letflow/api/tenant_grants.ex`). Empty after install: **nobody has HR until the administrator names someone.**
 - At the request edge a caller whose user id is in the list gets `:HrAccess` in the access context; a missing, uninstalled or
-  unreadable row reads as no grant (fail closed, as `tenant_grants.ex:10-11` does for the role overlay).
-- A user id that is not a user of the tenant is refused (as `create_employee` refuses `:user_not_found`, `lib/letflow/modules/org/org.ex:53-56`).
+  unreadable row reads as no grant (fail closed, as `lib/letflow/api/tenant_grants.ex` does for the role overlay).
+- A user id that is not a user of the tenant is refused (as `create_employee` refuses `:user_not_found`, `lib/letflow/modules/org/org.ex`).
 - Every add and remove writes one audit line: who, when, the user added or removed (no personal data).
 - Routes (planned, not on main): `GET /api/v1/modules/hr/officers`, `PUT /api/v1/modules/hr/officers` (whole list, with a
   reason), both `RoleGrantsManage`.
@@ -104,12 +104,12 @@ is held by no built-in role (`lib/letflow/api/authorization.ex:159-164`, the mod
 ### 3.3 Reads through generic routes
 
 The generic entity read routes are guarded by `EntitiesQuery` and the per-type layer `Letflow.Entities.TypeAccess`
-(`lib/letflow/entities/type_access.ex:1,27-32`: a type with an `entity_type_restrictions` row is hidden from every user without a
-`user_entity_type_grants` row; `authorized?/3` at `:76`), and the record history route reads through `RecordHistory.visible?/5`
-(`lib/letflow/entities/record_history.ex:11-19,62`), whose first check is `TypeAccess`. A tenant administrator holds
+(`lib/letflow/entities/type_access.ex`: a type with an `entity_type_restrictions` row is hidden from every user without a
+`user_entity_type_grants` row; `authorized?/3` at ), and the record history route reads through `RecordHistory.visible?/5`
+(`lib/letflow/entities/record_history.ex`), whose first check is `TypeAccess`. A tenant administrator holds
 `EntitiesQuery`, so **the install writes one restriction row per HR type and no grant rows**: the HR types are then invisible to
 every generic read, and HR data is read only through the HR routes that check `HrAccess`. Being in `manages_entity_types` alone
-stops generic WRITES (`entity_type_managed`, as the org module's moduledoc says at `lib/letflow/modules/org/org.ex:18-19`), not
+stops generic WRITES (`entity_type_managed`, as the org module's moduledoc says at `lib/letflow/modules/org/org.ex`), not
 reads; the build task B1 proves both with a test (a TENANT_ADMIN query and history call on an HR type get the same answer as an
 unknown type). This is the normal permission model applied to a new type, not field-level work.
 
@@ -136,7 +136,7 @@ statement of H3, not to H1.
 
 Rules (each a refusal that writes nothing):
 - IIN: exactly 12 ASCII digits when given. **UAT assumption, to be confirmed by the process owner** (no control digit; the same
-  rule as the company `bin` of the org module, `org.ex:31-33`).
+  rule as the company `bin` of the org module, `lib/letflow/modules/org/org.ex`).
 - Birth date not in the future; identity issue date not before the birth date.
 - One card per org employee (`org_employee_id` unique).
 - Same surname, name and patronymic as another card: a WARNING in the answer, not a refusal (A-31).
@@ -145,10 +145,10 @@ Rules (each a refusal that writes nothing):
 ### 4.3 The change log
 
 The card is a versioned record: every create and change is an event of the record, and the record history reads those events
-(`RecordHistory.events_page/5`, `lib/letflow/entities/record_history.ex:118`). The HR module serves that history at its own
+(`RecordHistory.events_page/5`, `lib/letflow/entities/record_history.ex`). The HR module serves that history at its own
 route (`GET /api/v1/modules/hr/employees/:id/history`, planned) to `HrAccess` holders, as rows of who, when, field, old value,
 new value (the old value is the previous event's value). The append-only AUDIT chain gets the fact and the changed field NAMES,
-never values, as the org module already does for the employee name (`lib/letflow/modules/org/masters.ex:431-447`): the chain
+never values, as the org module already does for the employee name (`lib/letflow/modules/org/masters.ex`): the chain
 cannot be erased, a card's history can be read by the HR role. No read log (D-277).
 
 ### 4.4 The Company signer
@@ -159,7 +159,7 @@ cannot be erased, a card's history can be read by the HR role. No read log (D-27
   a date").
 - A function `signer_on(prefix, legal_entity_id, date)` (planned) answers the signer of that date, or none. H2 and H3 print with it.
 - No fallback to the tenant settings `signatory_name` / `signatory_title`
-  (`lib/letflow/identity/tenant_settings.ex:40`): those are one signer with no date and serve the stock and asset forms;
+  (`lib/letflow/identity/tenant_settings.ex`): those are one signer with no date and serve the stock and asset forms;
   HR does not read them. A date with no signer prints an empty signature line (later slices).
 - The signer table is shown on the EXISTING legal-entity record, as its tab `Signers` (owner rule of 15 Dec 2026, the
   standard practice items 7 and 8): the Company signer is a SETTING of the company, so it has no screen and no entry of the
@@ -182,7 +182,7 @@ The Company signer is a dated setting of one record of another module, so the pl
 
 ## 5. Screens, routes and the nav
 
-All screens are under the module guard (`web/src/modules/registry.ts:26-36` lists the modules; a new entry `hrModuleDefinition`
+All screens are under the module guard (`web/src/modules/registry.ts` lists the modules; a new entry `hrModuleDefinition`
 is appended at the end). Labels below are the English texts of the build task; the ru and kk texts came with its catalogue. The
 screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), so these labels exist in `web/src` today.
 
@@ -193,7 +193,7 @@ screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), 
 | `admin/hr/employees/new` (create: the personnel number, the unit, the position, the required card fields) | - (from the list) | `HrAccess` | `POST /api/v1/modules/hr/employees` |
 | `admin/hr/employees/:id` (card, tabs "Card" and "History") | - (from the list) | `HrAccess` | `GET`, `PATCH /api/v1/modules/hr/employees/:id`, `GET .../:id/history` |
 | the tab `Signers` of the legal-company record (the periods of the company, "New signer from a date"; the Company signer is a setting of the company, so it has no screen and no entry of the menu of its own — owner rule of 15 Dec 2026) | "Signers" (the tab of the record) | `HrAccess` | `GET`, `POST /api/v1/modules/hr/signers` |
-| Install | (existing) the modules screen of the tenant administrator | `ModulesManage` | `POST /api/v1/tenant/modules` (`lib/letflow/routers/tenant_modules.ex:64`, mounted at `lib/letflow/plugs/api_pipeline.ex:248`, on main) |
+| Install | (existing) the modules screen of the tenant administrator | `ModulesManage` | `POST /api/v1/tenant/modules` (`lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules`, mounted at `lib/letflow/plugs/api_pipeline.ex`, on main) |
 
 The three routes are ONE screen (owner order of 14 Dec 2026, the rule 2a of the design system): the list of the cards is
 the ListDetail of the platform, the card and the create form are its detail pane. The route names what the pane holds:
@@ -209,7 +209,7 @@ The two routes of the employee cards are there: they open a pane of the list scr
 Answers: a caller without `HrAccess` gets 403 on the list routes and 404 on a card id, the same 404 as an unknown id (INV-5).
 
 The approval setting of the module (D-262, controls.md section 3) needs nothing in H1: the existing per-module approval route
-table accepts any INSTALLED module (`lib/letflow/approval/routes.ex:125,151-152`), so `hr` gets its row as soon as it is
+table accepts any INSTALLED module (`lib/letflow/approval/routes.ex`), so `hr` gets its row as soon as it is
 installed. H2 reads it.
 
 ## 6. Browser scenario outlines (D-275; one file per screen, written by the web build task)
