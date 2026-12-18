@@ -10,6 +10,7 @@ import type { ModuleDefinition } from '@/modules/types'
 import { orgMessages } from './orgMessages'
 import { orgRouteObjects } from './orgRoutes'
 import { ORG_EMPLOYEES_WRITE, ORG_STRUCTURE_WRITE } from './orgPermissions'
+import { orgNavLabels } from './orgNavLabels'
 
 function importLabels(entityType: string) {
   const id = `import.type.${entityType}`
@@ -25,6 +26,7 @@ export const orgModuleDefinition: ModuleDefinition = {
     { entityType: 'org_position', labels: importLabels('org_position'), permission: ORG_EMPLOYEES_WRITE },
     { entityType: 'org_employee', labels: importLabels('org_employee'), permission: ORG_EMPLOYEES_WRITE },
   ],
+  navLabels: orgNavLabels,
   navItems: [
     { to: '/admin/org/legal-entities', label: 'Legal companies', permission: ORG_STRUCTURE_WRITE },
     { to: '/admin/org/sites', label: 'Sites', permission: ORG_STRUCTURE_WRITE },

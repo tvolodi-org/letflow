@@ -14,7 +14,7 @@ defmodule Letflow.SecurityProbe.G01 do
       test-only / QA-only modules (`excluded_routes/0`, pinned by a test);
     * **roles** -- `Letflow.Api.Authorization.roles/0`;
     * **expected decision** -- the committed permission golden
-      `priv/permission_matrix/effective.golden` (role x permission), read
+      the golden files under `priv/permission_matrix/` (role x permission), read
       through `Letflow.Api.Authorization.required_permission/1` (policy key
       -> permission), the platform rule (a platform-scope permission, and any
       grant of `PLATFORM_ADMIN`, needs the configured platform tenant) and the
@@ -45,7 +45,8 @@ defmodule Letflow.SecurityProbe.G01 do
     * `:M1` -- a caller the oracle denies gets the canonical authorization
       denial (status, content type and body bytes, `trace_id` removed): the
       403 "insufficient permissions", or for a concealed policy key
-      (`Letflow.Plugs.Authorize`'s `@concealed_keys`, GH 2548, REQ-561) the
+      (`Letflow.Plugs.Authorize`'s `@concealed_keys`, GH 2548, REQ-561, or a
+      permission a module's `access.json` marks `concealed`, T-4645) the
       plain 404 of a missing resource;
     * `:M2` -- a denied request writes nothing (any schema of A, B, P or
       `public`), except the caller's own `api_tokens` row (`last_used_at`);
@@ -77,7 +78,9 @@ defmodule Letflow.SecurityProbe.G01 do
   alias Letflow.Repo
   alias Letflow.Support.RouteInventory
 
-  @golden_path "priv/permission_matrix/effective.golden"
+  # The golden is one file for the core and one per module (T-4670); the oracle reads them as
+  # text, not through `Letflow.Api.PermissionMatrix`, so it stays independent of that code.
+  @golden_glob "priv/permission_matrix/**/*.golden"
   @ratchet_path "test/fixtures/security_probes/g01/ratchet.txt"
   @missing_id "00000000-0000-4000-8000-0000000000a1"
   @placeholder "<ID>"
@@ -130,12 +133,10 @@ defmodule Letflow.SecurityProbe.G01 do
 
   @doc "The module ids the golden was generated for (its `# modules:` header)."
   def golden_modules do
-    [header] = golden_lines() |> Enum.filter(&String.starts_with?(&1, "# modules: "))
-
-    header
-    |> String.replace_prefix("# modules: ", "")
-    |> String.split(",", trim: true)
-    |> Enum.map(fn pair -> pair |> String.split("@") |> hd() end)
+    for "# modules: " <> value <- golden_lines(),
+        value != "-",
+        pair <- String.split(value, ",", trim: true),
+        do: pair |> String.split("@") |> hd()
   end
 
   @doc "The golden as a map `{role_string, permission_string} => boolean`."
@@ -148,7 +149,12 @@ defmodule Letflow.SecurityProbe.G01 do
     end)
   end
 
-  defp golden_lines, do: @golden_path |> File.read!() |> String.split(["\r\n", "\n"], trim: true)
+  defp golden_lines do
+    @golden_glob
+    |> Path.wildcard()
+    |> Enum.sort()
+    |> Enum.flat_map(&(&1 |> File.read!() |> String.split(["\r\n", "\n"], trim: true)))
+  end
 
   @doc """
   The oracle: `:allow` or `:deny` for a caller holding `role` (a string) in a
@@ -186,18 +192,32 @@ defmodule Letflow.SecurityProbe.G01 do
   end
 
   @authorize_path "lib/letflow/plugs/authorize.ex"
+  @access_glob "priv/modules/*/access.json"
 
   @doc """
   The policy keys `Letflow.Plugs.Authorize` denies with the plain 404 instead
-  of the 403 (its `@concealed_keys`), read from the plug's source so a key
-  added there is picked up without a change here.
+  of the 403: the core keys of its `@concealed_keys`, read from the plug's
+  source, and the permissions marked `"concealed": true` in the checked-in
+  `priv/modules/<id>/access.json` files (T-4645), read from the files and not
+  through `Letflow.Modules.Catalog`, so the oracle stays independent of the
+  code under test. A key added in either place is picked up without a change
+  here.
   """
   def concealed_keys do
     [_all, list] = Regex.run(~r/@concealed_keys\s+\[([^\]]*)\]/, File.read!(@authorize_path))
 
-    list
-    |> String.split(",", trim: true)
-    |> Enum.map(&(&1 |> String.trim() |> String.trim_leading(":") |> String.to_existing_atom()))
+    core =
+      list
+      |> String.split(",", trim: true)
+      |> Enum.map(&(&1 |> String.trim() |> String.trim_leading(":") |> String.to_existing_atom()))
+
+    declared =
+      for path <- @access_glob |> Path.wildcard() |> Enum.sort(),
+          %{"concealed" => true, "name" => name} <-
+            path |> File.read!() |> Jason.decode!() |> Map.fetch!("permissions"),
+          do: String.to_existing_atom(name)
+
+    core ++ declared
   end
 
   @doc "`path` with every `:param` / `*glob` segment replaced by `id`."

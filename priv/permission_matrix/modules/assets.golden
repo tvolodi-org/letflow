@@ -1,0 +1,98 @@
+# letflow effective permission matrix
+# format: 1
+# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
+# modules: assets@0.33.0
+# roles: 9
+# permissions: 9
+# rows: 81
+# columns: role permission allowed owner via
+AGENT_RUNNER AssetsApprove false module:assets -
+AGENT_RUNNER AssetsCardWrite false module:assets -
+AGENT_RUNNER AssetsCountOrder false module:assets -
+AGENT_RUNNER AssetsCountRecord false module:assets -
+AGENT_RUNNER AssetsPost false module:assets -
+AGENT_RUNNER AssetsRead false module:assets -
+AGENT_RUNNER AssetsReconcile false module:assets -
+AGENT_RUNNER AssetsReverse false module:assets -
+AGENT_RUNNER AssetsWithdraw false module:assets -
+CANDIDATE AssetsApprove false module:assets -
+CANDIDATE AssetsCardWrite false module:assets -
+CANDIDATE AssetsCountOrder false module:assets -
+CANDIDATE AssetsCountRecord false module:assets -
+CANDIDATE AssetsPost false module:assets -
+CANDIDATE AssetsRead false module:assets -
+CANDIDATE AssetsReconcile false module:assets -
+CANDIDATE AssetsReverse false module:assets -
+CANDIDATE AssetsWithdraw false module:assets -
+PLATFORM_ADMIN AssetsApprove true module:assets core
+PLATFORM_ADMIN AssetsCardWrite true module:assets core
+PLATFORM_ADMIN AssetsCountOrder true module:assets core
+PLATFORM_ADMIN AssetsCountRecord true module:assets core
+PLATFORM_ADMIN AssetsPost true module:assets core
+PLATFORM_ADMIN AssetsRead true module:assets core
+PLATFORM_ADMIN AssetsReconcile true module:assets core
+PLATFORM_ADMIN AssetsReverse true module:assets core
+PLATFORM_ADMIN AssetsWithdraw true module:assets core
+PROCESS_DESIGNER AssetsApprove false module:assets -
+PROCESS_DESIGNER AssetsCardWrite false module:assets -
+PROCESS_DESIGNER AssetsCountOrder false module:assets -
+PROCESS_DESIGNER AssetsCountRecord false module:assets -
+PROCESS_DESIGNER AssetsPost false module:assets -
+PROCESS_DESIGNER AssetsRead false module:assets -
+PROCESS_DESIGNER AssetsReconcile false module:assets -
+PROCESS_DESIGNER AssetsReverse false module:assets -
+PROCESS_DESIGNER AssetsWithdraw false module:assets -
+PROCESS_OPERATOR AssetsApprove false module:assets -
+PROCESS_OPERATOR AssetsCardWrite false module:assets -
+PROCESS_OPERATOR AssetsCountOrder false module:assets -
+PROCESS_OPERATOR AssetsCountRecord false module:assets -
+PROCESS_OPERATOR AssetsPost false module:assets -
+PROCESS_OPERATOR AssetsRead false module:assets -
+PROCESS_OPERATOR AssetsReconcile false module:assets -
+PROCESS_OPERATOR AssetsReverse false module:assets -
+PROCESS_OPERATOR AssetsWithdraw false module:assets -
+STOREKEEPER AssetsApprove false module:assets -
+STOREKEEPER AssetsCardWrite false module:assets -
+STOREKEEPER AssetsCountOrder false module:assets -
+STOREKEEPER AssetsCountRecord false module:assets -
+STOREKEEPER AssetsPost false module:assets -
+STOREKEEPER AssetsRead false module:assets -
+STOREKEEPER AssetsReconcile false module:assets -
+STOREKEEPER AssetsReverse false module:assets -
+STOREKEEPER AssetsWithdraw false module:assets -
+TASK_WORKER AssetsApprove false module:assets -
+TASK_WORKER AssetsCardWrite false module:assets -
+TASK_WORKER AssetsCountOrder false module:assets -
+TASK_WORKER AssetsCountRecord false module:assets -
+TASK_WORKER AssetsPost false module:assets -
+TASK_WORKER AssetsRead false module:assets -
+TASK_WORKER AssetsReconcile false module:assets -
+TASK_WORKER AssetsReverse false module:assets -
+TASK_WORKER AssetsWithdraw false module:assets -
+TENANT_ADMIN AssetsApprove true module:assets core
+TENANT_ADMIN AssetsCardWrite true module:assets core
+TENANT_ADMIN AssetsCountOrder true module:assets core
+TENANT_ADMIN AssetsCountRecord true module:assets core
+TENANT_ADMIN AssetsPost true module:assets core
+TENANT_ADMIN AssetsRead true module:assets core
+TENANT_ADMIN AssetsReconcile true module:assets core
+TENANT_ADMIN AssetsReverse true module:assets core
+TENANT_ADMIN AssetsWithdraw true module:assets core
+TENANT_AUDITOR AssetsApprove false module:assets -
+TENANT_AUDITOR AssetsCardWrite false module:assets -
+TENANT_AUDITOR AssetsCountOrder false module:assets -
+TENANT_AUDITOR AssetsCountRecord false module:assets -
+TENANT_AUDITOR AssetsPost false module:assets -
+TENANT_AUDITOR AssetsRead false module:assets -
+TENANT_AUDITOR AssetsReconcile false module:assets -
+TENANT_AUDITOR AssetsReverse false module:assets -
+TENANT_AUDITOR AssetsWithdraw false module:assets -
+# kind AssetsApprove=ordinary
+# kind AssetsCardWrite=ordinary
+# kind AssetsCountOrder=ordinary
+# kind AssetsCountRecord=ordinary
+# kind AssetsPost=ordinary
+# kind AssetsRead=ordinary
+# kind AssetsReconcile=ordinary
+# kind AssetsReverse=ordinary
+# kind AssetsWithdraw=ordinary

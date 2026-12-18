@@ -120,7 +120,13 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     # REQ-886 (G8): cancel or start the reversal of a workbook load.
     {:swb, "POST", "/stock-workbook/imports/:id/cancel", :cancel, :call},
     # NEW-STK-01a (T-4225): delete one minimum; inventory only here, the cross-tenant case is M18 in stock/minimums_test.exs.
-    {:min, "DELETE", "/minimums/:id", nil, :none}
+    {:min, "DELETE", "/minimums/:id", nil, :none},
+    # T-4599: the conclusion id routes; inventory only here, the cross-tenant cases are in stock/conclusions_test.exs.
+    {:conclusion, "GET", "/conclusions/:id", nil, :none},
+    {:conclusion, "PUT", "/conclusions/:id", nil, :none},
+    {:conclusion, "POST", "/conclusions/:id/register", nil, :none},
+    {:conclusion, "POST", "/conclusions/:id/cancel", nil, :none},
+    {:conclusion, "DELETE", "/conclusions/:id", nil, :none}
   ]
 
   setup do

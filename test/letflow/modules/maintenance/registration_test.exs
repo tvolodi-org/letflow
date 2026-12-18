@@ -177,7 +177,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
     assert {"POST", "/cards/:card_id/plan/move", :MaintenancePlanManage} in m.route_policies
   end
 
-  test "M-07: docs/roles.md has a maintenance section naming the three atoms and no role grant" do
+  test "M-07: docs/roles.md has a maintenance section and the module's atoms are listed in its matrix file" do
     text = File.read!("docs/roles.md")
 
     assert text =~
@@ -190,7 +190,7 @@ defmodule Letflow.Modules.Maintenance.RegistrationTest do
           "MaintenancePlanManage",
           "MaintenanceMeterReadingEnter"
         ],
-        do: assert(text =~ "`#{atom}`")
+        do: assert(File.read!("priv/permission_matrix/modules/maintenance.golden") =~ " #{atom} ")
 
     assert text =~ "It declares no `role_grants`"
   end

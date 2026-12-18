@@ -31,12 +31,13 @@ defmodule Letflow.Api.RouteScope do
     3. otherwise the fail-closed default `:tenant_wide` (`:default`).
 
   A default-sourced route is legal only when it is on the committed snapshot
-  (`test/fixtures/route_scope/tenant_wide_default_routes.txt`); the walk fails for one that
+  (`test/fixtures/route_scope/tenant_wide_default_routes/`, per module); the walk fails for one that
   is not (`:unclassified`) and for a snapshot line that is no longer default-sourced
   (`:stale_snapshot`). Runtime treats a default-sourced route exactly as `:tenant_wide`.
   """
 
   alias Letflow.Api.Authorization
+  alias Letflow.Modules.Catalog
 
   @type class ::
           :admin_plane
@@ -114,7 +115,8 @@ defmodule Letflow.Api.RouteScope do
   # PR 2c-ii (AC 19): the nine entity record write, history and attachment routes (REQ-516 S2
   # adds the record history read); PR 2d adds the five task routes. The walk fails a resolver
   # route that is not listed AND a listed route that is mounted with another class (a resolver
-  # silently dropped).
+  # silently dropped). This list holds the CORE routes only: a module lists its own resolver routes
+  # in its `access.json` (T-4680, `Catalog.resolver_route_lines/0`).
   @expected_resolver_routes [
     "DELETE /entities/records/:entity_type/:record_id EntitiesRecordsWrite",
     "DELETE /entities/records/:entity_type/:record_id/attachments/:attachment_id EntitiesAttachmentsManage",
@@ -131,20 +133,7 @@ defmodule Letflow.Api.RouteScope do
     "POST /tasks/:id/complete TasksComplete",
     "POST /tasks/:id/reassign TasksReassign",
     "POST /documents/:document_id/hold DocumentHold",
-    "POST /documents/:document_id/hold/release DocumentHold",
-    # REQ-831 and T-3459: the stock document write routes (resolver Letflow.Modules.Stock.Access.document_scope/1)
-    "DELETE /modules/stock/documents/:id StockPost",
-    "POST /modules/stock/documents StockPost",
-    "POST /modules/stock/documents/:id/cancel StockReverse",
-    "POST /modules/stock/documents/:id/check StockPost",
-    "POST /modules/stock/documents/:id/issue StockPost",
-    "POST /modules/stock/documents/:id/post StockPost",
-    "POST /modules/stock/documents/:id/reverse StockReverse",
-    "POST /modules/stock/documents/:id/withdraw StockWithdraw",
-    "POST /modules/stock/voice/documents/:id/post-confirm StockPost",
-    "POST /modules/stock/voice/documents/:id/post-direct StockPost",
-    "POST /modules/stock/voice/documents/:id/post-intent StockPost",
-    "PUT /modules/stock/documents/:id StockPost"
+    "POST /documents/:document_id/hold/release DocumentHold"
   ]
 
   # AC 19: every route of these routers is CLASSIFIED (declared or admin key table); a default-
@@ -292,6 +281,13 @@ defmodule Letflow.Api.RouteScope do
       key: :MyAccessRead,
       class: :self_service,
       ruling: "SEC-REQ-449-access"
+    },
+    # T-4630: the caller's own side menu (installed modules' records, filtered by own permissions).
+    %{
+      route: "GET /me/menu",
+      key: :MyAccessRead,
+      class: :self_service,
+      ruling: "SEC-T4630-menu-get"
     },
     %{
       route: "GET /me/preferences",
@@ -485,11 +481,12 @@ defmodule Letflow.Api.RouteScope do
             (r.class != :filter and snapshot_line(r) in @expected_filter_routes),
           do: {:unexpected_filter_route, r}
 
+    expected_resolvers = @expected_resolver_routes ++ Catalog.resolver_route_lines()
+
     unexpected_resolvers =
       for r <- routes,
-          (match?({:resolver, _}, r.class) and snapshot_line(r) not in @expected_resolver_routes) or
-            (not match?({:resolver, _}, r.class) and
-               snapshot_line(r) in @expected_resolver_routes),
+          (match?({:resolver, _}, r.class) and snapshot_line(r) not in expected_resolvers) or
+            (not match?({:resolver, _}, r.class) and snapshot_line(r) in expected_resolvers),
           do: {:unexpected_resolver_route, r}
 
     data_defaults =
@@ -500,12 +497,15 @@ defmodule Letflow.Api.RouteScope do
 
     self_service_errors = audit_self_service(routes, self_service_list)
 
-    # REQ-518 R-1 (SEC-518-R1) guard: the literal `:all` at the exam data-access sites is safe only
-    # while EVERY route mounted by the exam module (/modules/exam/...) is `:tenant_wide`; a scoped
-    # principal is then refused before exam code runs. The ruling lapses if this rule is removed.
+    # REQ-518 R-1 (SEC-518-R1) guard: every route of a module whose `access.json` says
+    # `"scope": "tenant_wide"` must be `:tenant_wide`; a scoped principal is then refused before the
+    # module's code runs. The exam module says so, because the literal `:all` at its data-access
+    # sites is safe only under this rule. The ruling lapses if this rule or that key is removed.
+    tenant_wide_modules = Catalog.tenant_wide_module_ids()
+
     exam_reclassified =
       for r <- routes,
-          exam_route?(r),
+          module_route?(r, tenant_wide_modules),
           r.class != :tenant_wide,
           do: {:exam_route_reclassified, r}
 
@@ -593,8 +593,10 @@ defmodule Letflow.Api.RouteScope do
   defp admin_by_permission?(key),
     do: Authorization.required_permission(key) == :UsersGroupsRolesManage
 
-  defp exam_route?(%{path: path}),
-    do: path == "/modules/exam" or String.starts_with?(path, "/modules/exam/")
+  defp module_route?(%{path: "/modules/" <> rest}, ids),
+    do: (rest |> String.split("/", parts: 2) |> hd()) in ids
+
+  defp module_route?(_route, _ids), do: false
 
   defp link_route?(%{method: "POST", path: path}),
     do: String.ends_with?(path, "/attachments/:attachment_id/link")

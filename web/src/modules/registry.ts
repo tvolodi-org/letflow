@@ -6,7 +6,7 @@
  *  module code itself never imports the guard (0039 D3).
  */
 import { createElement } from 'react'
-import type { InstalledModule, ModuleDefinition, ModuleImportType, ModuleNavItem, ModuleReportGroup } from './types'
+import type { InstalledModule, ModuleDefinition, ModuleImportType, ModuleNavItem, ModulePrintForms, ModuleReportGroup, ModuleWords } from './types'
 import { examModuleDefinition } from './exam/index'
 import { orgModuleDefinition } from './org/index'
 import { locationsModuleDefinition } from './locations/index'
@@ -17,7 +17,10 @@ import { assetsModuleDefinition } from './assets/index'
 import { maintenanceModuleDefinition } from './maintenance/index'
 import { procurementModuleDefinition } from './procurement/index'
 import { hrModuleDefinition } from './hr/index'
+import { hrRecordPanels } from './hr/recordPanels'
 import { ModuleGuard } from '@/components/routing/ModuleGuard'
+import { RecordPanelsProvider } from '@/components/routing/RecordPanelsProvider'
+import type { RecordPanelContribution } from './types'
 import type { RouteObject } from 'react-router-dom'
 
 export const REGISTERED_MODULES: ModuleDefinition[] = [
@@ -33,15 +36,56 @@ export const REGISTERED_MODULES: ModuleDefinition[] = [
   hrModuleDefinition,
 ]
 
+/** The panels that one module contributes to the record of another module (T-4411, the owner rule of
+ *  15 Dec 2026). The Company signer is a SETTING of the company, so its dated table is the tab `Signers`
+ *  of the legal-entity record and not a screen of its own.
+ *
+ *  The list travels to the screens through the provider below, NOT through an import: the registry imports
+ *  every module, so a module that imports the registry back closes a cycle and the registry's own body
+ *  then reads a module definition that is not built yet (every module route answers "no route matched").
+ *  A module reads the list with `useRecordPanels()` (`@/components/routing/RecordPanelsProvider`) and
+ *  never imports the contributing module: the org module shows a tab of the HR panel without importing a
+ *  line of the HR module. */
+export const RECORD_PANELS: RecordPanelContribution[] = [...hrRecordPanels]
+
 /** All registered module RouteObjects wrapped in ModuleGuard, for inclusion
  *  in the static router. Router.tsx spreads this array into the authenticated
  *  route's children. Each entry's guard checks installed_modules at render
- *  time; a module path for an uninstalled tenant renders NotFoundPage. */
+ *  time; a module path for an uninstalled tenant renders NotFoundPage.
+ *  The provider of the panels of a record (T-4411) sits around the guard, so the screens of every module
+ *  can show the tabs that other modules contribute to their records. */
 export const REGISTERED_MODULE_ROUTE_OBJECTS: RouteObject[] =
   REGISTERED_MODULES.map((mod) => ({
-    element: createElement(ModuleGuard, { moduleId: mod.id }),
+    element: createElement(RecordPanelsProvider, {
+      panels: RECORD_PANELS,
+      children: createElement(ModuleGuard, { moduleId: mod.id }),
+    }),
     children: mod.routeObjects,
   }))
+
+/** One catalogue per UI language from the words the modules declare under `field` (menu words, permission words).
+ *  Core screens read module words through this and never name a module. */
+export function mergeModuleWords(
+  definitions: readonly ModuleDefinition[],
+  field: 'navLabels' | 'permissionLabels' | 'permissionNotes',
+): ModuleWords {
+  const merged: ModuleWords = { en: {}, ru: {}, kk: {} }
+  for (const definition of definitions) {
+    const words = definition[field]
+    if (!words) continue
+    for (const locale of ['en', 'ru', 'kk'] as const) Object.assign(merged[locale], words[locale])
+  }
+  return merged
+}
+
+/** The modules that ship official print forms, in the order of their groups on the Official forms screen. */
+export function getModulesWithPrintForms(
+  definitions: readonly ModuleDefinition[] = REGISTERED_MODULES,
+): (ModuleDefinition & { printForms: ModulePrintForms })[] {
+  return definitions
+    .filter((d): d is ModuleDefinition & { printForms: ModulePrintForms } => d.printForms != null)
+    .sort((a, b) => a.printForms.order - b.printForms.order)
+}
 
 export function getInstalledModuleDefinitions(
   installedModules: InstalledModule[],

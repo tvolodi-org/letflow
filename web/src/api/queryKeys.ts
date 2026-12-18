@@ -256,26 +256,6 @@ export const queryKeys = {
     shares: (tenantId: string, moduleId: string) => [...queryKeys.modules.all(tenantId), 'shares', moduleId] as const,
   },
 
-  /** HR slice H1 (row W1): the Chief HR Officer list of the tenant. Tenant-scoped like every other group:
-   *  the tenant id leads the key and is only a cache part, never a request field. */
-  hr: {
-    all: (tenantId: string) => ['tenant', tenantId, 'hr'] as const,
-    officers: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'officers'] as const,
-    /** HR slice H1 (row W2): the employee cards of the tenant and the org options of the create form. */
-    employees: (tenantId: string, filter: string) => [...queryKeys.hr.all(tenantId), 'employees', filter] as const,
-    /** The prefix of every list of the employee cards: a change of a card invalidates the list whatever its
-     *  filter is (the key of a list carries the filter). */
-    employeesAll: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'employees'] as const,
-    employee: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'one', id] as const,
-    employeeHistory: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'employees', 'history', id] as const,
-    orgUnits: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-units'] as const,
-    orgPositions: (tenantId: string) => [...queryKeys.hr.all(tenantId), 'org-positions'] as const,
-    /** HR slice H2 (row W1): the order register and one order of it. */
-    orders: (tenantId: string, filters?: Record<string, string>) =>
-      [...queryKeys.hr.all(tenantId), 'orders', filters ?? {}] as const,
-    order: (tenantId: string, id: string) => [...queryKeys.hr.all(tenantId), 'orders', id] as const,
-  },
-
   /** HR slice 5 (T-4402): the tenant's table of the kinds of time (a tenant table, schema-per-tenant). */
   timeCodes: {
     all: (tenantId: string) => ['tenant', tenantId, 'time-codes'] as const,
@@ -288,20 +268,6 @@ export const queryKeys = {
      *  `useHelpContent` resolves. */
     resolved: (tenantId: string, screenId: string, processDefinitionId: string | null) =>
       [...queryKeys.help.all(tenantId), 'resolved', screenId, processDefinitionId] as const,
-  },
-
-  exam: {
-    all: (tenantId: string) => ['tenant', tenantId, 'exam'] as const,
-    session: (tenantId: string, sessionId: string) => [...queryKeys.exam.all(tenantId), 'session', sessionId] as const,
-    /** ExamListPage's own list key (REQ-338) — deliberately not
-     *  `queryKeys.entities.records(...)`: that group is REQ-336's own
-     *  addition and REQ-338 does not depend on REQ-336 (see
-     *  web/src/api/exam.ts's own moduledoc). */
-    list: (tenantId: string, filters?: { page_size?: number }) =>
-      [...queryKeys.exam.all(tenantId), 'list', filters ?? {}] as const,
-    /** ExamMyResultsPage's key (GH 3321): the caller's own finished sessions, per page. */
-    mine: (tenantId: string, filters?: { cursor?: string | null; page_size?: number }) =>
-      [...queryKeys.exam.all(tenantId), 'mine', filters ?? {}] as const,
   },
 
   /** REQ-375 §3.1 — platform migration rollout console. */
@@ -432,6 +398,8 @@ export const queryKeys = {
     /** REQ-406 — installed-module list is tenant-scoped because it exposes
      *  per-tenant business data, even though the route lives under /me. */
     modules: (tenantId: string) => ['tenant', tenantId, 'me', 'modules'] as const,
+    /** T-4630 — the side-menu records; under the modules key, so an install or uninstall refetches them too. */
+    menu: (tenantId: string) => ['tenant', tenantId, 'me', 'modules', 'menu'] as const,
     /** T-1391 — the user's preferences and the effective values; tenant-scoped (tenant defaults are tenant data). */
     preferences: (tenantId: string) => ['tenant', tenantId, 'me', 'preferences'] as const,
     /** T-2403 — the tenant's own app_name and timezone (GET /tenant/settings); tenant-scoped. */

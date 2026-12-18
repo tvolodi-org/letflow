@@ -101,28 +101,25 @@ defmodule Letflow.Modules.CatalogItems.RunbookTest do
     end
   end
 
-  test "B-06: the cited code lines still hold the symbol the limit names" do
+  test "B-06: the cited code names still exist in the files the limit names" do
     expect = [
-      {"lib/letflow/entities/records.ex", 2009, "check_write_authority"},
-      {"lib/letflow/entities/records.ex", 421, "create_record"},
-      {"lib/letflow/entities/records.ex", 1363, "reject_reserved_key"},
-      {"lib/letflow/entities/records.ex", 1306, "reject_reserved_attributes"},
-      {"lib/letflow/entities/records.ex", 366, "step_key_prefix"},
-      {"lib/letflow/routers/entities.ex", 567, "entity_type_managed"},
-      {"lib/letflow/entities/step_writes.ex", 845, "command_multi"},
-      {"lib/letflow/entities/handler_writes.ex", 670, "command_multi"}
+      {"lib/letflow/entities/records.ex", "check_write_authority"},
+      {"lib/letflow/entities/records.ex", "create_record"},
+      {"lib/letflow/entities/records.ex", "reject_reserved_key"},
+      {"lib/letflow/entities/records.ex", "reject_reserved_attributes"},
+      {"lib/letflow/entities/records.ex", "@step_key_prefix"},
+      {"lib/letflow/routers/entities.ex", "entity_type_managed"},
+      {"lib/letflow/entities/step_writes.ex", "command_multi"},
+      {"lib/letflow/entities/handler_writes.ex", "command_multi"}
     ]
 
     section = items() |> Enum.map_join("\n", &elem(&1, 1))
 
-    for {path, line_no, symbol} <- expect do
-      assert section =~ "#{path}:#{line_no}" or section =~ "line #{line_no}",
-             "catalog section no longer cites #{path}:#{line_no}"
+    for {path, name} <- expect do
+      assert section =~ "#{path}::#{name}", "catalog section no longer cites #{path}::#{name}"
 
-      line =
-        @root |> Path.join(path) |> File.read!() |> String.split("\n") |> Enum.at(line_no - 1)
-
-      assert line =~ symbol, "#{path}:#{line_no} no longer holds #{symbol}: #{inspect(line)}"
+      assert @root |> Path.join(path) |> File.read!() =~ name,
+             "#{path} no longer holds #{name}"
     end
   end
 

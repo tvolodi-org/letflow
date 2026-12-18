@@ -14,9 +14,9 @@ defmodule Letflow.Api.PhotosPermissionsTest do
   @atoms [:PhotosAdd, :PhotosDelete]
 
   test "A1 appended core atoms are tenant scope and never route-level" do
-    assert Enum.take(Authorization.core_permissions(), -6) ==
+    assert Enum.take(Authorization.core_permissions(), -5) ==
              @atoms ++
-               [:OutboundDestinationsManage, :ApprovalRoutesManage, :HrAccess, :TimeCodesManage]
+               [:OutboundDestinationsManage, :ApprovalRoutesManage, :TimeCodesManage]
 
     for permission <- @atoms do
       assert Authorization.permission_scope(permission) == :tenant

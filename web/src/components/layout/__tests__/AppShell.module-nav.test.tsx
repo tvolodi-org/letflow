@@ -32,6 +32,9 @@ vi.mock('@/modules/registry', () => ({
       : [],
   ),
   REGISTERED_MODULE_ROUTE_OBJECTS: [],
+  // T-4676: the menu catalogue merges in the words the registered modules declare; this fixture declares none.
+  REGISTERED_MODULES: [],
+  mergeModuleWords: () => ({ en: {}, ru: {}, kk: {} }),
 }))
 
 vi.mock('@tanstack/react-query', () => ({

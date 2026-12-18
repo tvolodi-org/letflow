@@ -3,7 +3,8 @@
 Written 10 Dec 2026 by the business analyst (task T-4378). **A design page: docs only, no code, nothing installed, no tenant
 created, nothing run on any host.** It is row 7 of [hr-audit-2026-12.md](hr-audit-2026-12.md) section 2 and the H2 row of
 [first-slice.md](first-slice.md). Read at the product trunk of 10 Dec 2026 (commit `d9a3ff8bc`); every `file:line` below was
-opened on it. Two designs it builds on are still open branches when this page is written, and are cited as such:
+opened on it. The `lib/letflow/number_sequences.ex` pointers of this page were re-read and re-pointed at commit `c2666f31e`
+(15 Dec 2026), the trunk this branch carries. Two designs it builds on are still open branches when this page is written, and are cited as such:
 - **H1** (T-4377, `docs/bp/hr/h1-module-shell.md`, planned, not yet on main): the module `hr`, the HR permission `HrAccess` for
   the users in the Chief HR Officer list, the employee card `hr_employee_card`, the Company signer `hr_company_signer` and its
   function `signer_on/3`, the `/api/v1/modules/hr/` route family, the HR types hidden from the generic read routes. This page
@@ -115,10 +116,10 @@ controls.md section 3) and three series across many kinds (Л/С serves both hir
 - approving the order CREATES its register row in the same transaction: the number is allocated by the existing records step,
   the register line and the number appear together, and a failed approval rolls both back (no gap from a failed approve);
 - cancelling calls `NumberSequences.cancel_number("hr_order_reg_<series>", register_row_id, actor_id, prefix)`
-  (`lib/letflow/number_sequences.ex:429`), which returns the number if it is the last of its (series, period) or logs a gap,
-  and refuses a second cancel (`:already_cancelled`). Its log is read by `list_gap_log/2` (`:530`).
-The three definitions are created by the module install (one write each, `create_definition/2`, `:101`) with the defaults above.
-**Prefix:** the definition needs a prefix (1 to 8 letters or digits, `:92`); B1 uses `HR`. The SYSTEM label of a number is then
+  (`lib/letflow/number_sequences.ex:500`), which returns the number if it is the last of its (series, period) or logs a gap,
+  and refuses a second cancel (`:already_cancelled`). Its log is read by `list_gap_log/2` (`:601`).
+The three definitions are created by the module install (one write each, `create_definition/2`, `:109`) with the defaults above.
+**Prefix:** the definition needs a prefix (1 to 8 letters or digits, `:95`); B1 uses `HR`. The SYSTEM label of a number is then
 `HR-2026-03-К` (year series) or `HR-21-Л/С` (period none) by `format/3` with P-3's suffix (branch `team/T-4374`); that label is
 what the register screen shows. The PRINTED number is "№ NN-<letters>" as in the examples (S3): the print template prints the
 plain number (`allocation.number`, padded) and the series letters, not the system label.

@@ -300,6 +300,20 @@ defmodule Letflow.Modules.Stock do
   (`StockApprove` stays withheld from STOREKEEPER); a rule ON, an API token, an older issued count or another user's
   count is never approved this way; a refusal of the approval cancels the issued count.
 
+  ## Import and export conclusions (T-4598 / BP-STOCK-01 slice S1; version 0.30.0)
+
+  Two more module-managed record types, `stock_conclusion` (header) and `stock_conclusion_item` (one catalog item
+  under a conclusion), shipped by `priv/modules/stock/pack.json` (design `docs/bp/stock/conclusions.md` section 4).
+  A conclusion is a plain register record of what the company may import or export (ТН ВЭД): it is NOT a versioned
+  document of `Letflow.Documents` and posts nothing (D-225: a register, not a ledger), so its state (draft,
+  registered, cancelled) lives on the record itself and the number is the authority's own, never generated here.
+  Both types are declared `:tenant_wide` in `scope_declarations`: a conclusion belongs to the company, not to an org
+  unit, so neither type carries an `org_unit_id` and no scope column (decision 0051 M4). The uniqueness of number
+  and conclusion date holds among the records that are NOT cancelled, which a table-level unique index cannot
+  express, so the type carries a plain index and the rule belongs to the write path of slice S2. No route, permission
+  or migration; an existing installation takes the two types through the module-upgrade path (the ensure step of
+  `Letflow.Modules.EnsureSeeds`).
+
   ## Slots and their order (append-only, rule 12)
 
   `sku, location, org_unit, responsible, lot`, all uuid text. `sku` is slot 1 because the sign rule
@@ -453,7 +467,7 @@ defmodule Letflow.Modules.Stock do
   @impl true
   defmanifest(
     id: "stock",
-    version: "0.29.0",
+    version: "0.30.0",
     # REQ-770: a step-less module that declares a window upgrades from any version in it (no data steps).
     min_upgradable_from: "0.10.0",
     depends_on: ["catalog_items", "codes", "locations", "org"],
@@ -560,7 +574,14 @@ defmodule Letflow.Modules.Stock do
       {"POST", "/voice/documents/:id/post-confirm", :StockPost},
       {"GET", "/minimums", :StockRead},
       {"PUT", "/minimums", :StockPost},
-      {"DELETE", "/minimums/:id", :StockPost}
+      {"DELETE", "/minimums/:id", :StockPost},
+      {"GET", "/conclusions", :StockRead},
+      {"GET", "/conclusions/:id", :StockRead},
+      {"POST", "/conclusions", :StockPost},
+      {"PUT", "/conclusions/:id", :StockPost},
+      {"POST", "/conclusions/:id/register", :StockPost},
+      {"POST", "/conclusions/:id/cancel", :StockReverse},
+      {"DELETE", "/conclusions/:id", :StockPost}
     ],
     manages_entity_types: [
       "stock_receipt",
@@ -588,7 +609,9 @@ defmodule Letflow.Modules.Stock do
       "stock_quick_count",
       "stock_quick_count_line",
       "stock_inspection",
-      "stock_inspection_line"
+      "stock_inspection_line",
+      "stock_conclusion",
+      "stock_conclusion_item"
     ],
     scope_declarations: %{
       "stock_receipt" => {:column, "org_unit_id"},
@@ -616,7 +639,11 @@ defmodule Letflow.Modules.Stock do
       "stock_quick_count" => {:column, "org_unit_id"},
       "stock_quick_count_line" => {:column, "org_unit_id"},
       "stock_inspection" => {:column, "org_unit_id"},
-      "stock_inspection_line" => {:column, "org_unit_id"}
+      "stock_inspection_line" => {:column, "org_unit_id"},
+      # T-4598 / BP-STOCK-01 slice S1: a conclusion belongs to the company, not to an org unit
+      # (decision 0051 M4), so the two types carry no scope column.
+      "stock_conclusion" => :tenant_wide,
+      "stock_conclusion_item" => :tenant_wide
     },
     write_handlers: [
       %Letflow.Modules.WriteHandlerSpec{
@@ -820,7 +847,87 @@ defmodule Letflow.Modules.Stock do
         },
         policy: {Letflow.Modules.Stock.LedgerPolicy, :declare}
       }
-    }
+    },
+    # T-4630: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "stock.warehouse",
+        order: 10,
+        label: %{"en" => "Warehouse", "ru" => "Склад", "kk" => "Қойма"}
+      },
+      %{
+        key: "stock.operations",
+        parent: "stock.warehouse",
+        order: 10,
+        label: %{"en" => "Operations", "ru" => "Операции", "kk" => "Операциялар"}
+      },
+      %{
+        key: "stock.reports",
+        parent: "stock.warehouse",
+        order: 20,
+        label: %{"en" => "Reports", "ru" => "Отчёты", "kk" => "Есептер"}
+      },
+      %{
+        key: "stock.documents",
+        parent: "stock.operations",
+        order: 10,
+        route: "/admin/stock/documents",
+        permission: :StockRead,
+        label: %{
+          "en" => "Stock documents",
+          "ru" => "Складские документы",
+          "kk" => "Қойма құжаттары"
+        }
+      },
+      %{
+        key: "stock.balances",
+        parent: "stock.reports",
+        order: 20,
+        route: "/admin/stock/balances",
+        permission: :StockRead,
+        label: %{"en" => "Balances", "ru" => "Остатки", "kk" => "Қалдықтар"}
+      },
+      %{
+        key: "stock.movements",
+        parent: "stock.reports",
+        order: 30,
+        route: "/admin/stock/movements",
+        permission: :StockRead,
+        label: %{"en" => "Movements", "ru" => "Движения", "kk" => "Қозғалыстар"}
+      },
+      %{
+        key: "stock.counts",
+        parent: "stock.operations",
+        order: 40,
+        route: "/admin/stock/counts",
+        permission: :StockRead,
+        label: %{"en" => "Counts", "ru" => "Инвентаризации", "kk" => "Түгендеулер"}
+      },
+      %{
+        key: "stock.low_stock",
+        parent: "stock.reports",
+        order: 50,
+        route: "/admin/stock/low-stock",
+        permission: :StockRead,
+        label: %{"en" => "Low stock", "ru" => "Ниже минимума", "kk" => "Минимумнан төмен"}
+      },
+      %{
+        key: "stock.conclusions",
+        parent: "stock.operations",
+        order: 60,
+        route: "/admin/stock/conclusions",
+        permission: :StockRead,
+        label: %{"en" => "Conclusions", "ru" => "Заключения", "kk" => "Қорытындылар"}
+      },
+      %{
+        key: "stock.quick_count",
+        parent: "stock.operations",
+        order: 70,
+        route: "/admin/stock/quick-count",
+        permission: :StockQuickCount,
+        label: %{"en" => "Quick count", "ru" => "Быстрый пересчёт", "kk" => "Жылдам санақ"}
+      }
+    ]
   )
 
   @impl true

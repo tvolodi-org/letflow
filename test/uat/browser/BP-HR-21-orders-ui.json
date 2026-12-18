@@ -5,7 +5,7 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H2, row W1 (BP-HR-21): the Chief HR Officer of the company makes a bonus order, approves it and reads it in the register. The employee is an invented card of the company (D-261): its id comes as an input of the run. The card routes are built (H1 B3: POST /api/v1/modules/hr/employees creates the card in one transaction with the org employee), but a card needs a personnel number and an active org unit of the company, which this run does not create either, and the card screen (H1 row W2) does not exist yet: the id of an invented card is an input of the run. Numbers are never hard-coded: the run reads the register of the К series and compares only the orders it made. The printing and the closing of the order are row B5 (not built): the walk stops at the approval.",
+  "description": "HR slice H2, row W1 (BP-HR-21): the Chief HR Officer of the company makes a bonus order, approves it and reads it in the register. The employee is an invented card of the company (D-261): its id comes as an input of the run. The card routes are built (H1 B3: POST /api/v1/modules/hr/employees creates the card in one transaction with the org employee), but a card needs a personnel number and an active org unit of the company, which this run does not create either, and the card screen (H1 row W2) does not exist yet: the id of an invented card is an input of the run. Numbers are never hard-coded: the run reads the register of the К series and compares only the orders it made. After the approval the walk prints the empty form of a kind from the register and the filled order from its card (PDF, Russian); the closing of the order has no button on the screen yet.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -51,6 +51,7 @@
       "says": "Open the form of a new order.",
       "ui": [
         { "click": "Новый приказ" },
+        { "click": "Премирование" },
         { "expect_visible": "Основание" },
         { "expect_visible": "ID карточки сотрудника" }
       ]
@@ -83,12 +84,27 @@
       ]
     },
     {
+      "id": "U6a",
+      "actor": "hr_officer",
+      "says": "Print the approved order from its card: the file is downloaded and the order becomes printed.",
+      "ui": [
+        { "click": { "id": "hr-order-print" } },
+        { "click": { "id": "hr-order-print-pdf-ru" } },
+        { "expect_text": "Напечатан" },
+        { "screenshot": "order-printed" }
+      ],
+      "wait_s": 60
+    },
+    {
       "id": "U7",
       "actor": "hr_officer",
       "says": "Open the register again: the order of the run is there with its state.",
       "ui": [
         { "open": "menu:Приказы" },
-        { "expect_row": "Премирование" }
+        { "expect_row": "Премирование" },
+        { "click": { "id": "hr-orders-print-empty" } },
+        { "click": { "id": "hr-orders-print-empty-bonus-pdf-ru" } },
+        { "expect_not_text": "Не удалось подготовить форму." }
       ],
       "wait_s": 60
     },
@@ -98,6 +114,7 @@
       "says": "A draft without a basis is refused with a readable sentence under the field.",
       "ui": [
         { "click": "Новый приказ" },
+        { "click": "Премирование" },
         { "click": "Сохранить черновик" },
         { "expect_readable_refusal": "Основание" }
       ]

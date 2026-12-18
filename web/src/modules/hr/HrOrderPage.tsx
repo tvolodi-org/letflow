@@ -8,12 +8,15 @@
  *  officer writes the reason and the basis of the cancellation, the server creates the cancelling
  *  draft). The order of a kind `cancellation` keeps the employees of the order it cancels: they are
  *  shown, never changed.
+ *
+ *  "Print" (format and language) gives the filled form of an approved or printed order; the server moves
+ *  the order to `printed`. When the order cannot be printed the button is disabled and says why.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
-import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
@@ -23,9 +26,17 @@ import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
-import { dayIsoInZone } from '@/i18n/format'
+import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
+import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
+import { EMPTY_LEAVE, LeaveFields, LeaveOrderEmployee, LeavePreviewLines, leaveAttrs, readLeaveValues, type LeaveValues } from './HrLeaveForms'
+import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
+import { DismissalOrderFields, todayIn } from './HrDismissal'
+import { dismissalBody, dismissalRefusalId, readDismissalValues } from './hrDismissal.api'
+import { HrPrintMenu } from './HrPrintMenu'
+import { printBlockedReason, printErrorId, type PrintFormat, type PrintLang } from './hrPrint'
 
 /** The states of an order (design 5.1) and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -45,19 +56,6 @@ interface Line {
 
 const EMPTY_LINE: Line = { employee_id: '', amount: '' }
 
-/** The day of the tenant, not the day of the server: between 00:00 and the offset of the zone of the
- *  tenant the UTC day is the day before, and the order of that day is refused by the server. The day of
- *  the browser is the fallback: a zone the browser does not know is no reason to refuse the screen. */
-function todayIn(timeZone?: string | null): string {
-  const browserDay = (): string => {
-    const now = new Date()
-    const pad = (n: number): string => String(n).padStart(2, '0')
-    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-  }
-  if (!timeZone) return browserDay()
-  return dayIsoInZone(new Date(), timeZone) || browserDay()
-}
-
 /** The refusal the server names in the problem detail; the code is its own word. */
 function refusalId(err: unknown): string {
   const e = err as { status?: number; details?: { detail?: string } } | null | undefined
@@ -69,21 +67,43 @@ function refusalId(err: unknown): string {
     'order_not_cancellable',
     'employees_invalid',
     'field_invalid',
+    // The three time kinds (HR slice H6, row H6-6): the body of the order of the working time.
+    'dates_required',
+    'date_is_working_day',
+    'hours_invalid',
+    'consent_required',
+    'period_invalid',
+    'destination_required',
   ]
   if (detail && known.includes(detail)) return `hr.order.refusal.${detail}`
-  return 'hr.order.refusal.failed'
+  const dismissalId = dismissalRefusalId(err)
+  if (dismissalId !== 'hr.dismissal.refusal.failed') return dismissalId
+  const leaveId = leaveRefusalId(err)
+  return leaveId === 'hr.leave.refusal.failed' ? 'hr.order.refusal.failed' : leaveId
 }
 
-export default function HrOrderPage({ orderId }: { orderId?: string }) {
+export default function HrOrderPage({
+  orderId,
+  kind,
+  prefillEmployee,
+}: {
+  orderId?: string
+  /** The kind of the new draft (HR slice H7, build row H7-3): the "New document" menu of the employee card
+   *  names it in the address of the draft form. The server is the guard of the kind. */
+  kind?: string
+  /** The card of the employee the draft starts with (HR slice H7, build row H7-3): the officer of the card
+   *  opens the draft of a bonus order with that employee already in the first line. */
+  prefillEmployee?: string
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const keys = useTenantScopedQueryKeys()
+  const keys = useHrQueryKeys()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const toast = useToast()
 
   const order = useQuery({
-    queryKey: keys.hr.order(orderId ?? 'new'),
+    queryKey: keys.order(orderId ?? 'new'),
     queryFn: () => hrApi.order(orderId as string),
     enabled: Boolean(orderId),
     retry: false,
@@ -95,6 +115,9 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
   const settings = useTenantSettings()
   const timezone = settings.data?.timezone ?? null
   const isNew = !orderId
+  /** The kind of a new draft: the one the "New document" menu of the employee card names in the address
+   *  (HR slice H7, build row H7-3) or the "New order" menu of the register; without one it is a bonus order. */
+  const newKind = kind ?? 'bonus'
   const [orderDate, setOrderDate] = useState(() => todayIn(null))
   const dateTouched = useRef(false)
   const [title, setTitle] = useState('')
@@ -102,8 +125,20 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
   const [legalBasis, setLegalBasis] = useState('')
   const [basis, setBasis] = useState('')
   const [reason, setReason] = useState('')
-  const [lines, setLines] = useState<Line[]>([{ ...EMPTY_LINE }])
+  const [lines, setLines] = useState<Line[]>([
+    // A draft that starts from the employee card carries that employee in the first line (HR slice H7,
+    // build row H7-3): the officer adds the other employees and the amounts.
+    { ...EMPTY_LINE, employee_id: isNew ? (prefillEmployee ?? '') : '' },
+  ])
   const [basisError, setBasisError] = useState<string | null>(null)
+  /** True after a save or an approval was tried: the form names its empty required dates. */
+  const [showMissingDates, setShowMissingDates] = useState(false)
+  /** The body of the three time kinds (HR slice H6, row H6-6): the fields of the kind of the order. */
+  const [timeBody, setTimeBody] = useState<TimeOrderBody>(() => readTimeBody(undefined))
+  /** The fields of a leave order (HR slice H5, row H5-6); the application it cites stays as loaded. */
+  const [leave, setLeave] = useState<LeaveValues>(EMPTY_LEAVE)
+  /** The typed fields of a dismissal order (HR slice H4, row H4-4); the type and the basis stay as loaded. */
+  const [dismissal, setDismissal] = useState(() => readDismissalValues(undefined))
   const [cancelling, setCancelling] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelBasis, setCancelBasis] = useState('')
@@ -128,16 +163,51 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
     setLines(
       Array.isArray(loadedLines) && loadedLines.length > 0
         ? loadedLines.map((l) => ({ employee_id: String(l.employee_id ?? ''), amount: String(l.amount ?? '') }))
-        : [{ ...EMPTY_LINE }],
+        : isTimeOrderKind(loaded.kind)
+          ? // The time kinds name their employees in the order itself, not in the lines of the body.
+            (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
+          : loaded.kind === 'leave' || loaded.kind === 'dismissal'
+            ? (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
+            : [{ ...EMPTY_LINE }],
     )
+    setTimeBody(readTimeBody(loaded.body))
+    setLeave(readLeaveValues(loaded.body))
+    setDismissal(readDismissalValues(loaded.body))
     setDirty(false)
   }, [loaded])
 
   const isDraft = isNew || loaded?.state === 'draft'
   const isCancellation = loaded?.kind === 'cancellation'
+  /** The kind of the order that is open: the one of the loaded order, the one of the new draft. */
+  const orderKind = loaded?.kind ?? newKind
+  /** One of the three kinds of the working time (HR slice H6, row H6-6): its own form and its own body. */
+  const isTimeKind = isTimeOrderKind(orderKind)
+  /** A leave order (HR slice H5, row H5-6): one employee, the fields of the leave as its body. */
+  const isLeave = orderKind === 'leave'
+  /** A dismissal order (HR slice H4, row H4-4): one employee, the last working day and the compensation. */
+  const isDismissal = orderKind === 'dismissal'
+  /** The kinds whose employee comes from the card that made the draft: shown, never edited. */
+  const fixedEmployee = isLeave || isDismissal
+  /** The overtime order: the consent of the employee is its basis. */
+  const isOvertime = orderKind === 'overtime'
+  /** The overtime order names one employee; the work on a day off names many. */
+  const oneEmployee = fixedEmployee || (isTimeKind && orderKind !== 'weekend_work')
   const employees = lines.map((l) => l.employee_id).filter((id) => id !== '')
 
-  const body = isCancellation ? { reason } : { reason, lines: lines.filter((l) => l.employee_id !== '') }
+  const body = isCancellation
+    ? { reason }
+    : isTimeKind
+      ? bodyOfKind(orderKind, timeBody)
+      : isLeave
+        ? // An empty pay month is sent as null: a missing key is filled from the application again.
+          {
+            application_id: loaded?.body?.application_id,
+            ...(leave.leave_type === 'annual_leave' ? { pay_month: null } : {}),
+            ...leaveAttrs(leave),
+          }
+        : isDismissal
+          ? dismissalBody(String(loaded?.body?.type ?? ''), loaded?.body ?? {}, dismissal)
+          : { reason, lines: lines.filter((l) => l.employee_id !== '') }
   const attrs = {
     order_date: orderDate,
     place,
@@ -150,29 +220,38 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
 
   const save = useMutation({
     mutationFn: () =>
-      isNew ? hrApi.createOrder({ kind: 'bonus', ...attrs }) : hrApi.updateOrder(orderId as string, attrs),
+      isNew ? hrApi.createOrder({ kind: newKind, ...attrs }) : hrApi.updateOrder(orderId as string, attrs),
     onSuccess: (saved: HrOrder) => {
       setDirty(false)
       toast.success(t('hr.order.saved'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       if (isNew) navigate(`/admin/hr/orders/${saved.record_id}`)
     },
   })
 
-  /** The basis is required (design 4.4): the screen refuses it under the field, without a request. */
+  /** What the screen refuses before a request, each under its field: a blank basis, an empty required date. */
+  const checkForm = (): boolean => {
+    const noBasis = basis.trim() === ''
+    setBasisError(
+      noBasis ? t(isOvertime ? 'hr.order.refusal.consent_required' : 'hr.order.refusal.basisRequired') : null,
+    )
+    const missingDate = isTimeOrderKind(orderKind) && hasMissingDate(orderKind, timeBody)
+    setShowMissingDates(missingDate)
+    return !noBasis && !missingDate
+  }
+
+  /** The basis is required (design 4.4): the screen refuses it under the field, without a request.
+   *  The basis of an overtime order is the consent of the employee (HR slice H6, row H6-6: the server
+   *  refuses a blank basis of that kind with `consent_required`). */
   const saveOrder = (): void => {
-    if (basis.trim() === '') {
-      setBasisError(t('hr.order.refusal.basisRequired'))
-      return
-    }
-    setBasisError(null)
+    if (!checkForm()) return
     save.mutate()
   }
 
   const remove = useMutation({
     mutationFn: () => hrApi.deleteOrder(orderId as string),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       navigate('/admin/hr/orders')
     },
   })
@@ -181,18 +260,14 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
     mutationFn: () => hrApi.approveOrder(orderId as string),
     onSuccess: () => {
       toast.success(t('hr.order.approved'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
     },
   })
 
   /** "Execute and approve" approves the order as the server holds it. The edits of the officer that were
    *  not saved yet are saved first, so that the approval never drops them. */
   const approveOrder = async (): Promise<void> => {
-    if (basis.trim() === '') {
-      setBasisError(t('hr.order.refusal.basisRequired'))
-      return
-    }
-    setBasisError(null)
+    if (!checkForm()) return
     try {
       if (dirty) await save.mutateAsync()
       await approve.mutateAsync()
@@ -205,10 +280,28 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
     mutationFn: () => hrApi.cancelOrder(orderId as string, { reason: cancelReason, basis: cancelBasis }),
     onSuccess: (created: HrOrder) => {
       toast.success(t('hr.order.cancelCreated'))
-      void queryClient.invalidateQueries({ queryKey: keys.hr.all() })
+      void queryClient.invalidateQueries({ queryKey: keys.all() })
       navigate(`/admin/hr/orders/${created.record_id}`)
     },
   })
+
+  const pdf = usePdfDownload(parseFilename)
+  /** The order whose print was refused: the refusal is not shown on another order the reader opens. */
+  const [printedId, setPrintedId] = useState<string | null>(null)
+  const printOrder = (of: HrOrder, format: PrintFormat, lang: PrintLang): void => {
+    setPrintedId(of.record_id)
+    void pdf.run(
+      `${of.record_id}-${format}-${lang}`,
+      async () => {
+        const file = await hrApi.printOrder(of.record_id, format, lang)
+        // the server has moved the order to `printed`
+        void queryClient.invalidateQueries({ queryKey: keys.all() })
+        return file
+      },
+      `${of.record_id}.${format}`,
+      printErrorId,
+    )
+  }
 
   const status = (order.error as { status?: number } | null | undefined)?.status
   const notFound = order.isError && status === 404
@@ -233,6 +326,17 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
         }
         actions={
           <>
+            {loaded && (
+              <HrPrintMenu
+                key={loaded.record_id}
+                label={t('hr.print.card')}
+                testId="hr-order-print"
+                groups={[{ id: 'filled' }]}
+                busy={pdf.busyKey !== null}
+                blockedReasonId={printBlockedReason(loaded.kind, loaded.state)}
+                onPick={(_group, format, lang) => printOrder(loaded, format, lang)}
+              />
+            )}
             {isDraft && !isNew && (
               <Button
                 variant="ghost"
@@ -261,9 +365,10 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
       <QueryStateBoundary state={rendererState} onRetry={() => void order.refetch()}>
         {notFound && <Banner tone="info">{t('hr.order.loadError')}</Banner>}
         {order.isError && !notFound && <Banner tone="danger">{t('hr.order.loadError')}</Banner>}
-        {save.isError && <Banner tone="danger">{t(refusalId(save.error))}</Banner>}
-        {approve.isError && <Banner tone="danger">{t(refusalId(approve.error))}</Banner>}
+        {save.isError && <Banner tone="danger">{t(refusalId(save.error), { year: leaveRefusalYear(save.error) })}</Banner>}
+        {approve.isError && <Banner tone="danger">{t(refusalId(approve.error), { year: leaveRefusalYear(approve.error) })}</Banner>}
         {cancel.isError && <Banner tone="danger">{t(refusalId(cancel.error))}</Banner>}
+        {pdf.error !== null && printedId === loaded?.record_id && <Banner tone="danger">{t(pdf.error)}</Banner>}
 
         <section className="lf-card">
           <div className="lf-card__body lf-form">
@@ -319,7 +424,11 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.basis')} error={basisError ?? undefined} width="m">
+            <Field
+              label={t(isOvertime ? 'hr.order.field.consentBasis' : 'hr.order.field.basis')}
+              error={basisError ?? undefined}
+              width="m"
+            >
               <input
                 id="hr-order-basis"
                 value={basis}
@@ -329,20 +438,77 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
                 }}
               />
             </Field>
-            <Field label={t('hr.order.field.reason')} width="m">
-              <input
-                id="hr-order-reason"
-                value={reason}
-                onChange={(e) => {
-                  setReason(e.target.value)
+            {!isTimeKind && !fixedEmployee && (
+              <Field label={t('hr.order.field.reason')} width="m">
+                <input
+                  id="hr-order-reason"
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value)
+                    setDirty(true)
+                  }}
+                />
+              </Field>
+            )}
+
+            {isTimeKind && (
+              <HrOrderForms
+                showMissingDates={showMissingDates}
+                kind={orderKind}
+                body={timeBody}
+                onChange={(next) => {
+                  setTimeBody(next)
                   setDirty(true)
                 }}
               />
-            </Field>
+            )}
+
+            {isLeave && loaded && (
+              <FormSection title={t('hr.leave.order.section')}>
+                <LeaveFields
+                  values={leave}
+                  disabled={!isDraft}
+                  onChange={(next) => {
+                    setLeave(next)
+                    setDirty(true)
+                  }}
+                />
+                {isDraft ? (
+                  <LeavePreviewLines preview={loaded} />
+                ) : (
+                  typeof loaded.body?.counted_days === 'number' && (
+                    <p data-testid="hr-leave-order-stored">
+                      {t('hr.leave.order.stored', {
+                        days: loaded.body.counted_days,
+                        holidays: Number(loaded.body?.excluded_holidays ?? 0),
+                      })}
+                    </p>
+                  )
+                )}
+              </FormSection>
+            )}
+
+            {isDismissal && loaded && (
+              <FormSection title={t(`hr.dismissal.type.${String(loaded.body?.type ?? 'agreement')}`)}>
+                <DismissalOrderFields
+                  values={dismissal}
+                  disabled={!isDraft}
+                  withReason={!loaded.body?.application_id && !loaded.body?.notice_id}
+                  onChange={(next) => {
+                    setDismissal(next)
+                    setDirty(true)
+                  }}
+                />
+              </FormSection>
+            )}
 
             {!isCancellation && (
               <FormSection title={t('hr.orders.column.employees')}>
-                {lines.map((line, index) => (
+                {lines.map((line, index) =>
+                  fixedEmployee && loaded ? (
+                    // before the loaded employees reach the lines the one line is empty: no card to read
+                    line.employee_id !== '' && <LeaveOrderEmployee key={line.employee_id} cardId={line.employee_id} />
+                  ) : (
                   <FormRow key={index}>
                     <Field label={t('hr.order.field.card')} width="m">
                       <input
@@ -354,43 +520,50 @@ export default function HrOrderPage({ orderId }: { orderId?: string }) {
                         }}
                       />
                     </Field>
-                    <Field label={t('hr.order.field.amount')} width="s">
-                      <input
-                        name={`hr-order-amount-${index}`}
-                        value={line.amount}
-                        onChange={(e) => {
-                          setLines(lines.map((l, i) => (i === index ? { ...l, amount: e.target.value } : l)))
+                    {!isTimeKind && !fixedEmployee && (
+                      <Field label={t('hr.order.field.amount')} width="s">
+                        <input
+                          name={`hr-order-amount-${index}`}
+                          value={line.amount}
+                          onChange={(e) => {
+                            setLines(lines.map((l, i) => (i === index ? { ...l, amount: e.target.value } : l)))
+                            setDirty(true)
+                          }}
+                        />
+                      </Field>
+                    )}
+                    {!oneEmployee && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setLines(lines.filter((_, i) => i !== index))
                           setDirty(true)
                         }}
-                      />
-                    </Field>
+                        data-testid={`hr-order-remove-line-${index}`}
+                      >
+                        <span aria-hidden="true">{t('hr.order.removeLine')}</span>
+                        <span className="sr-only">{t('hr.order.removeLineOf', { n: index + 1 })}</span>
+                      </Button>
+                    )}
+                  </FormRow>
+                  ),
+                )}
+                {!oneEmployee && (
+                  <div className="lf-btn-row">
                     <Button
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
                       onClick={() => {
-                        setLines(lines.filter((_, i) => i !== index))
+                        setLines([...lines, { ...EMPTY_LINE }])
                         setDirty(true)
                       }}
-                      data-testid={`hr-order-remove-line-${index}`}
+                      data-testid="hr-order-add-line"
                     >
-                      <span aria-hidden="true">{t('hr.order.removeLine')}</span>
-                      <span className="sr-only">{t('hr.order.removeLineOf', { n: index + 1 })}</span>
+                      {t('hr.order.addLine')}
                     </Button>
-                  </FormRow>
-                ))}
-                <div className="lf-btn-row">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setLines([...lines, { ...EMPTY_LINE }])
-                      setDirty(true)
-                    }}
-                    data-testid="hr-order-add-line"
-                  >
-                    {t('hr.order.addLine')}
-                  </Button>
-                </div>
+                  </div>
+                )}
               </FormSection>
             )}
 

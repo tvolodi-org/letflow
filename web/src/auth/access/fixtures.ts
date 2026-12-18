@@ -34,15 +34,7 @@ const platformAdmin: AccessInfo = {
     'EntitiesRecordsImport',
     'EntitiesRecordsWrite',
     'EntitiesRestrictionsManage',
-    'ExamAuthoringWrite',
-    'ExamCertificateIssue',
-    'ExamSessionRead',
-    'ExamSessionReportEvent',
-    'ExamSessionSave',
-    'ExamSessionStart',
-    'ExamSessionSubmit',
     'HelpRead',
-    'HrOfficersManage',
     'InstancesAdvanceTimer',
     'InstancesCancel',
     'InstancesRead',
@@ -169,12 +161,6 @@ const candidate: AccessInfo = {
   roles: ['CANDIDATE'],
   platform_tenant: false,
   permissions: [
-    'ExamCertificateIssue',
-    'ExamSessionRead',
-    'ExamSessionReportEvent',
-    'ExamSessionSave',
-    'ExamSessionStart',
-    'ExamSessionSubmit',
     'MyAccessRead',
     'MyModulesRead',
   ],
@@ -204,15 +190,7 @@ const tenantAdmin: AccessInfo = {
     'EntitiesRecordsImport',
     'EntitiesRecordsWrite',
     'EntitiesRestrictionsManage',
-    'ExamAuthoringWrite',
-    'ExamCertificateIssue',
-    'ExamSessionRead',
-    'ExamSessionReportEvent',
-    'ExamSessionSave',
-    'ExamSessionStart',
-    'ExamSessionSubmit',
     'HelpRead',
-    'HrOfficersManage',
     'InstancesAdvanceTimer',
     'InstancesCancel',
     'InstancesRead',
@@ -265,7 +243,6 @@ const storekeeper: AccessInfo = {
   roles: ['STOREKEEPER'],
   platform_tenant: false,
   permissions: [
-    'CodesRead',
     'EntitiesDefinitionsRead',
     'EntitiesQuery',
     'EntitiesRecordsImport',
@@ -273,19 +250,53 @@ const storekeeper: AccessInfo = {
     'MembershipsRead',
     'MyAccessRead',
     'MyModulesRead',
-    'StockCountOrder',
-    'StockCountRecord',
-    'StockPost',
-    'StockQuickCount',
-    'StockRead',
-    'StockReverse',
-    'StockWithdraw',
     'TasksComplete',
     'TasksRead',
   ],
 }
 
-export const ACCESS_FIXTURES = {
+/** What the modules add to the fixtures above: each module lists its own permissions per fixture in
+ *  `web/src/modules/<id>/accessFixtures.json`, found by name, so a new module adds no line to this file.
+ *  Test data only: nothing of the production bundle imports this file. */
+export type ModuleAccessFixtures = Partial<Record<AccessFixtureName, readonly string[]>>
+
+interface NodeBuiltins {
+  getBuiltinModule(id: 'fs'): {
+    readdirSync(path: URL): string[]
+    existsSync(path: URL): boolean
+    readFileSync(path: URL, encoding: 'utf8'): string
+  }
+}
+
+function loadModuleFixtures(): ModuleAccessFixtures[] {
+  try {
+    // Vite (vitest, the dev harness) replaces this call with the files themselves.
+    return Object.values(
+      import.meta.glob<ModuleAccessFixtures>('../../modules/*/accessFixtures.json', { eager: true, import: 'default' }),
+    )
+  } catch (error) {
+    // Playwright loads this file in plain Node (tests/e2e/helpers.ts), where there is no glob: read the same files.
+    const node = (globalThis as { process?: NodeBuiltins }).process
+    if (!node) throw error
+    const fs = node.getBuiltinModule('fs')
+    const root = new URL('../../modules/', import.meta.url)
+    return fs
+      .readdirSync(root)
+      .sort()
+      .map((id) => new URL(`${id}/accessFixtures.json`, root))
+      .filter((file) => fs.existsSync(file))
+      .map((file) => JSON.parse(fs.readFileSync(file, 'utf8')) as ModuleAccessFixtures)
+  }
+}
+
+const moduleFixtures = loadModuleFixtures()
+
+function withModulePermissions(name: AccessFixtureName, core: AccessInfo): AccessInfo {
+  const added = moduleFixtures.flatMap((file) => file[name] ?? [])
+  return added.length === 0 ? core : { ...core, permissions: [...core.permissions, ...added] }
+}
+
+const CORE_FIXTURES = {
   platformAdmin,
   designer,
   operator,
@@ -297,7 +308,11 @@ export const ACCESS_FIXTURES = {
   storekeeper,
 } as const satisfies Record<string, AccessInfo>
 
-export type AccessFixtureName = keyof typeof ACCESS_FIXTURES
+export type AccessFixtureName = keyof typeof CORE_FIXTURES
+
+export const ACCESS_FIXTURES = Object.fromEntries(
+  Object.entries(CORE_FIXTURES).map(([name, info]) => [name, withModulePermissions(name as AccessFixtureName, info)]),
+) as Record<AccessFixtureName, AccessInfo>
 
 /** `userId` stands for the caller's tenant user record id (`user_id` of GET /me/access). */
 export function accessState(name: AccessFixtureName, userId?: string): AccessState {

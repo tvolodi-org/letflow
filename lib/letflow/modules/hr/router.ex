@@ -5,8 +5,6 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Permission | Ok |
   |---|---|---|
-  | `GET /officers` | `:HrOfficersManage` | 200 `{"officers": [user id, ...]}` |
-  | `PUT /officers` (body `officers` list of user ids, `reason` text) | `:HrOfficersManage` | 200 `{"officers": [...]}` |
   | `GET /employees` (query `surname`, `iin`, `code`, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
   | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
   | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
@@ -26,6 +24,14 @@ defmodule Letflow.Modules.Hr.Router do
   |---|---|
   | `PUT /employees/:id/deductions` (body: the nine ticks and the date of the statement) | 200 the card; 404 for any id that is not a card of this tenant |
 
+  T-4437 (H3 B6) adds the print of the two card documents of the hiring (the application and the
+  tax-deduction statement), filled and empty:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /employees/:id/print` (query `form`, `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form; 404 for any id that is not a card of this tenant; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
+  | `GET /employees/print-empty` (query `form`, `format`, `lang`) | 200 the empty form of the card document; 422 `invalid_form`, `invalid_format`, `invalid_lang` |
+
   T-4425 (H2 B2) adds the draft order routes, all `:HrAccess` (the Chief HR Officer list):
 
   | Route | Ok |
@@ -38,7 +44,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   T-4426 (H2 B3): `POST /orders/:id/approve` (Execute and approve, mode one person) answers 200 with
   the order and its formatted `number`; 422 `order_not_draft`, `order_date_outside_period`,
-  `kind_not_postable`.
+  `kind_not_postable`, and for a `dismissal` order the refusals of its rules R1 to R6 (T-4452).
 
   T-4427 (H2 B4): `POST /orders/:id/cancel` (body `reason`, `basis`, optional `order_date`) creates
   the cancelling draft, 201; 422 `order_not_cancellable`. Approving that draft through
@@ -50,21 +56,33 @@ defmodule Letflow.Modules.Hr.Router do
   |---|---|
   | `POST /orders/:id/print` (query `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed form (`application/pdf` or the `.docx`); the state becomes `printed` and the number is fixed; 404 for any id that is not an order of this tenant; 422 `order_not_approved`, `print_not_available`, `invalid_format`, `invalid_lang` |
   | `POST /orders/:id/close` | 200 the order; the state becomes `closed`; 422 `order_not_printed` |
-  | `GET /orders/print-empty?kind=` (query `format`, `lang`) | 200 the empty form of the kind; 422 `unknown_order_kind`, `invalid_format`, `invalid_lang` |
+  | `GET /orders/print-empty?kind=` (query `format`, `lang`; `type` for the kind `dismissal`) | 200 the empty form of the kind; 422 `unknown_order_kind`, `invalid_format`, `invalid_lang` |
 
   The print of the filled order and the empty form use the KZ default templates of the kinds
-  (`hr_order_bonus`, `hr_order_cancel`); a `.docx` of a tenant that has an own active copy of the
-  template is filled from that copy (0089 S3), and a template that no longer passes the check is
-  refused (422 `form_template_outdated`), never replaced by the standard form.
+  (`hr_order_bonus`, `hr_order_cancel`, `hr_order_hire`); a `.docx` of a tenant that has an own
+  active copy of the template is filled from that copy (0089 S3), and a template that no longer
+  passes the check is refused (422 `form_template_outdated`), never replaced by the standard form.
+  The two card documents of the hiring have their own templates (`hr_app_hire`, `hr_tax_ded`) and
+  their own two print routes above.
+
+  T-4592 adds the print of the REGISTER of one series, all `:HrAccess`:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /orders/print-register?series=` (query `series` `ls`/`k`/`p`, `state`, `year`, `format` `pdf`/`docx`, `lang` `ru`/`kk`) | 200 the printed register (the filtered list of the orders of the series, one line per order: the number, the date, the kind and the employees; the KZ default template `hr_order_register`); 422 `field_invalid` (the series, the state or the year is not one the module knows), `invalid_format`, `invalid_lang` |
+
+  The register holds no IIN and no document number (`docs/bp/hr/controls.md` section 5, "Printed
+  registers"); a draft has no number yet, so its line carries none.
 
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
-  `field_not_allowed`, `order_not_draft`, `order_not_approved`, `order_not_printed`,
+  `field_not_allowed`, `dates_required`, `date_is_working_day`, `hours_invalid`, `consent_required`,
+  `period_invalid`, `destination_required` (T-4591, the body of the time kinds), `order_not_draft`, `order_not_approved`, `order_not_printed`,
   `print_not_available`, `card_read_only` (a dismissed card is read-only:
   `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
-  T-4443 (H7-2) adds the director's read, all `:HrOrdersSignRead` (the per-user list
-  `hr_order_signers`, or an officer; not the tenant administrator): `GET /orders-for-signature`
+  T-4443 (H7-2) adds the director's read, guarded by `:HrOrdersSignRead` (granted to a role
+  through the tenant overlay, never by an administrator's catch-all): `GET /orders-for-signature`
   (approved and printed orders, oldest first), `GET /orders-for-signature/:id` (the printed
   fields only) and `POST /orders-for-signature/:id/print` (the printed form; the state is NOT
   changed; one print log line). Every refusal answers the plain 404 (INV-5).
@@ -79,13 +97,56 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /hirings/:id` | 200 the hiring; 404 for any id that is not a hiring of this tenant |
   | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
   | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
+  | `POST /hirings/:id/cancel` (body `reason`, T-4587) | 200 the hiring, state `cancelled`, its draft documents deleted; 422 `field_invalid`, `hiring_not_open`, `hiring_order_approved` (`order_id`: cancel that order by a cancelling order) |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
-  `:HrOfficersManage` is the tenant administrator's; he is not an HR officer by that (design 3.1).
-  422 `invalid_officers`, `invalid_reason`; 404 `user_not_found` (a user of another tenant included)
-  and not installed. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
+  T-4451 (H4-1) adds the basis documents of a dismissal (`Letflow.Modules.Hr.DismissalDocuments`),
+  all `:HrAccess`; the dismissal order itself is `POST /orders` with kind `dismissal`:
+
+  | Route | Ok |
+  |---|---|
+  | `POST /dismissal-documents` (body `kind` `application`/`notice`, `employee_id`, ...) | 201 the draft; 422 `not_working`, `no_probation`, `already_passed`, `dismissal_open`, `employees_invalid`, `field_invalid`, `field_not_allowed` |
+  | `GET /dismissal-documents/:id` | 200 the document; 404 for any id that is not one of this tenant |
+  | `POST /dismissal-documents/:id/approve` | 200 the document, a notice with its `number`; 422 `document_not_draft`, `order_date_outside_period` |
+  | `DELETE /dismissal-documents/:id` | 204 (a draft); 422 `document_not_draft` |
+  | `POST /dismissal-documents/:id/cancel` | 200 the cancelled document; 422 `document_not_approved`, `dismissal_open` |
+
+  T-4457 (H5-2) adds the leave application (`Letflow.Modules.Hr.Leave`), all `:HrAccess`; the
+  leave order goes through the order routes above (kind `leave`):
+
+  | Route | Ok |
+  |---|---|
+  | `POST /leave-applications` | 201 a draft (or, with `not_needed_reason`, one marked not needed) |
+  | `GET /leave-applications/:id` | 200 it; 404 for any id that is not an application of this tenant |
+  | `PATCH /leave-applications/:id` | 200 the changed draft |
+  | `POST /leave-applications/:id/approve` | 200 the approved application with its count |
+  | `DELETE /leave-applications/:id` | 204 the draft is deleted; 422 `application_not_draft` |
+
+  T-4441 (H3 B10) adds the two registers of the hiring, all `:HrAccess`; they are read-only
+  reports (the rows are written by the approve event of their document, never by hand):
+
+  | Route | Ok |
+  |---|---|
+  | `GET /registers/contracts` (query `from`, `to` — the period of the contract date) | 200 `{"items": [...], "truncated": bool}`; 422 `field_invalid` |
+  | `GET /registers/assignments` (query `from`, `to` — the period the assignment overlaps) | 200 `{"items": [...], "truncated": bool}`; 422 `field_invalid` |
+
+  T-4458 (H5-3) adds the leave balance register of a card (`Letflow.Modules.Hr.LeaveMovements`),
+  all `:HrAccess`:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /employees/:id/leave-balance` (query `as_of`, `accrual=months`) | 200 `{"employee_card_id", "balance", "movements", "as_of", "earned", "recalculated_balance"}`; 404 for any id that is not a card of this tenant; 422 `field_invalid` |
+  | `POST /employees/:id/leave-balance/corrections` (body `days`, `reason`) | 201 the new movement; 422 `reason_required`, `reason_too_long`, `days_invalid`, `field_not_allowed` |
+
+  `balance` is the STORED balance (the sum of the movements of the register);
+  `recalculated_balance` adds the earned days, computed on read to `as_of` (T-4593).
+
+  `:HrOfficersManage` is gone with the Chief HR Officer list (T-4555, owner D-276 point 1,
+  14 Dec 2026): the HR module follows the normal model, so `:HrAccess` is granted to a ROLE
+  through the tenant overlay (`Letflow.Api.TenantGrants`), and every user who holds that role
+  gets the HR routes. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
   identifier and a `tenant_id` in the body is never read (INV-10). The HR routes of B3 to B5 check
-  `:HrAccess`, which a user holds only through this list (`Letflow.Api.HrOfficers`).
+  `:HrAccess`, which a user holds through a role that carries the grant.
   """
 
   use Letflow.Api.AuthorizedRouter
@@ -95,13 +156,19 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Hr.Cards
+  alias Letflow.Modules.Hr.CardPrint
+  alias Letflow.Modules.Hr.DismissalDocuments
   alias Letflow.Modules.Hr.HiringProcess
+  alias Letflow.Modules.Hr.Leave
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.RouterKit
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Orders
+  alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.Hr.SignatureOrders
   alias Letflow.Modules.Hr.Timesheets
+  alias Letflow.Modules.Hr.TimesheetPrint
   alias Letflow.Modules.Hr.Signers
 
   @not_found [
@@ -112,26 +179,9 @@ defmodule Letflow.Modules.Hr.Router do
     :legal_entity_not_found
   ]
 
-  authz_get "/officers", :HrOfficersManage do
-    Response.ok(conn, %{"officers" => Officers.list(prefix(conn))})
-  end
-
-  authz_put "/officers", :HrOfficersManage do
-    params = if is_map(conn.body_params), do: conn.body_params, else: %{}
-    actor = %{user_id: conn.assigns.auth_context.user_id, trace_id: conn.assigns[:trace_id]}
-
-    case Officers.put(prefix(conn), Map.get(params, "officers"), Map.get(params, "reason"), actor) do
-      {:ok, ids} -> Response.ok(conn, %{"officers" => ids})
-      {:error, :invalid_officers} -> Response.unprocessable(conn, "invalid_officers")
-      {:error, :invalid_reason} -> Response.unprocessable(conn, "invalid_reason")
-      {:error, :user_not_found} -> Response.not_found(conn)
-      {:error, :not_installed} -> Response.not_found(conn)
-      {:error, _server_fault} -> Response.internal_error(conn)
-    end
-  end
-
-  # T-4406 (B3): the employee card. `:HrAccess` is held only through the officer list; the
-  # tenant administrator is refused (403) and an unknown id is the same 404 as a foreign one.
+  # T-4406 (B3): the employee card. `:HrAccess` is held through a role that carries the grant
+  # (T-4555); the tenant administrator without that grant is refused (403) and an unknown id is
+  # the same 404 as a foreign one.
   authz_get "/employees", :HrAccess do
     params = Plug.Conn.fetch_query_params(conn).query_params
 
@@ -154,10 +204,40 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_get "/employees/print-empty", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CardPrint.empty_data(query["form"]),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, form <> "_empty")
+    else
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
   authz_get "/employees/:id", :HrAccess do
     case Cards.read(prefix(conn), conn.params["id"]) do
       {:ok, card} -> Response.ok(conn, card)
       {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # T-4437 (H3 B6): the print of a card document -- the hiring application and the tax-deduction
+  # statement. `form` names the KZ default layout, `format` is `pdf` (the default) or `docx`,
+  # `lang` is `ru` (the default) or `kk`. The state of the card is not touched. An id that is not
+  # a card of this tenant is the same 404 as an unknown one (INV-5).
+  authz_get "/employees/:id/print", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CardPrint.data(query["form"], prefix(conn), id, lang),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, form)
+    else
+      {:error, reason} -> print_error(conn, reason)
     end
   end
 
@@ -201,6 +281,29 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4458 (H5-3): the leave balance register of a card: the stored balance (the sum of the
+  # movements) and the movements themselves; T-4593 adds the earned days computed to `as_of` and
+  # the recalculated balance.
+  authz_get "/employees/:id/leave-balance", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    case LeaveMovements.read(prefix(conn), conn.params["id"], query) do
+      {:ok, balance} -> Response.ok(conn, balance)
+      {:error, :not_found} -> Response.not_found(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  # T-4458 (H5-3): a correction of the balance (R7): a reason and a signed number of days that is
+  # neither zero nor more than two decimals. A correction is never changed: a second one is a
+  # second movement of the register.
+  authz_post "/employees/:id/leave-balance/corrections", :HrAccess, scope: :tenant_wide do
+    case LeaveMovements.correct(prefix(conn), conn.params["id"], params(conn), opts(conn)) do
+      {:ok, movement} -> Response.created(conn, movement)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   # T-4408 (HR slice H1 B5): the Company signer with a date range (design 4.4). The periods of
   # one company never overlap; adding a signer from a date closes the open period the day
   # before, in one write. A company that is not one of this tenant is the same 404 as an unknown
@@ -239,7 +342,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   authz_post "/orders", :HrAccess, scope: :tenant_wide do
     case Orders.create(prefix(conn), params(conn), opts(conn)) do
-      {:ok, order} -> Response.created(conn, order)
+      {:ok, order} -> Response.created(conn, Leave.order_view(prefix(conn), order))
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -252,7 +355,7 @@ defmodule Letflow.Modules.Hr.Router do
 
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
-         {:ok, form, data} <- OrderPrint.empty_data(query["kind"]),
+         {:ok, form, data} <- OrderPrint.empty_data(query["kind"], query["type"]),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
       send_form(conn, bin, format, form <> "_empty")
     else
@@ -260,16 +363,41 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4592: the print of the REGISTER of one series -- the filtered list of the orders of the
+  # series (the tab of the screen), one line per order. The series is required (the register is
+  # one series); the state and the year are the filters of the screen. The KZ default template is
+  # `hr_order_register`, the wording is `priv/print_forms/messages.json`. The route is declared
+  # BEFORE `GET /orders/:id`, so the literal path is not read as an order id.
+  #
+  # The list of the server reads at most `Orders.list_cap/0` orders; the register says in its note
+  # when it holds only the first of them, so a cut register does not look like a complete one.
+  authz_get "/orders/print-register", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, series} <- print_series(query["series"]),
+         filters = register_filters(series, query),
+         {:ok, %{items: orders, truncated: truncated}} <- Orders.list(prefix(conn), filters),
+         {:ok, form, data} <-
+           OrderPrint.register_data(prefix(conn), orders, filters, lang, truncated),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, "register_" <> series)
+    else
+      {:error, reason} -> print_error(conn, reason)
+    end
+  end
+
   authz_get "/orders/:id", :HrAccess, scope: :tenant_wide do
     case Orders.get(prefix(conn), id) do
-      {:ok, order} -> Response.ok(conn, order)
+      {:ok, order} -> Response.ok(conn, Leave.order_view(prefix(conn), order))
       {:error, :not_found} -> Response.not_found(conn)
     end
   end
 
   authz_patch "/orders/:id", :HrAccess, scope: :tenant_wide do
     case Orders.update(prefix(conn), id, params(conn), opts(conn)) do
-      {:ok, order} -> Response.ok(conn, order)
+      {:ok, order} -> Response.ok(conn, Leave.order_view(prefix(conn), order))
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -356,6 +484,43 @@ defmodule Letflow.Modules.Hr.Router do
     with_month(conn, fn y, m -> Timesheets.history(prefix(conn), y, m) end, 200)
   end
 
+  # T-4415 (H6-5): the print of the month sheet and its EMPTY form (A-4). `format` is `pdf` (the
+  # default) or `docx`, `lang` is `ru` (the default) or `kk`. The sheet is printed as it stands:
+  # a closed month prints its frozen sheet. The EMPTY form holds the employees of the month and
+  # the empty cells (the sheet is filled by hand). The grid of the sheet is rendered by the
+  # platform, so the print reads the KZ default layout and not an own copy of the template.
+  authz_get "/timesheets/print-empty", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, year} <- print_year(query["year"]),
+         {:ok, month} <- print_month(query["month"]),
+         {:ok, form, data} <-
+           TimesheetPrint.empty_data(prefix(conn), year, month, lang, opts(conn)),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format) do
+      send_form(conn, bin, format, "hr_timesheet_empty")
+    else
+      {:error, reason} -> timesheet_print_error(conn, reason)
+    end
+  end
+
+  authz_get "/timesheets/:year/:month/print", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {y, ""} <- Integer.parse(String.slice(conn.params["year"] || "", 0, 6)),
+         {m, ""} <- Integer.parse(String.slice(conn.params["month"] || "", 0, 4)),
+         {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- TimesheetPrint.data(prefix(conn), y, m, lang, opts(conn)),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format) do
+      send_form(conn, bin, format, "hr_timesheet")
+    else
+      {:error, reason} -> timesheet_print_error(conn, reason)
+      _ -> Response.unprocessable(conn, "invalid_month")
+    end
+  end
+
   # T-4428 (H2 B5): the print of the FILLED order. The form is built first, so a print that
   # cannot be rendered leaves the order as it was; then the order becomes `printed` (the number
   # is fixed, design 5.1). `format` is `pdf` (the default) or `docx`, `lang` is `ru` (the default)
@@ -368,7 +533,7 @@ defmodule Letflow.Modules.Hr.Router do
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, order} <- Orders.get(prefix(conn), id),
          :ok <- Orders.printable(order),
-         {:ok, form, data} <- OrderPrint.data(prefix(conn), order),
+         {:ok, form, data} <- OrderPrint.data(prefix(conn), order, lang),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
          {:ok, _printed} <- Orders.print(prefix(conn), id, opts(conn)) do
       send_form(conn, bin, format, file_stem(data))
@@ -386,7 +551,8 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   # T-4443 (H7-2): the director's read of the orders waiting for signature (`:HrOrdersSignRead`,
-  # held through the per-user list `hr_order_signers` or by an officer). Every refusal, the missing
+  # granted to a role through the tenant overlay since T-4555; the per-user list
+  # `hr_order_signers` is gone). Every refusal, the missing
   # permission at the edge included, is the plain 404 of a record that does not exist (INV-5).
   authz_get "/orders-for-signature", :HrOrdersSignRead, scope: :tenant_wide do
     {:ok, %{items: items, truncated: truncated}} = SignatureOrders.list(prefix(conn))
@@ -394,9 +560,14 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   authz_get "/orders-for-signature/:id", :HrOrdersSignRead, scope: :tenant_wide do
-    case SignatureOrders.get(prefix(conn), id) do
-      {:ok, order} -> Response.ok(conn, order)
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, order} <- SignatureOrders.get(prefix(conn), id, lang) do
+      Response.ok(conn, order)
+    else
       {:error, :not_found} -> Response.not_found(conn)
+      {:error, {:invalid, reason}} -> Response.unprocessable(conn, reason)
       {:error, reason} -> order_error(conn, reason)
     end
   end
@@ -408,7 +579,7 @@ defmodule Letflow.Modules.Hr.Router do
 
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
-         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id),
+         {:ok, form, data, order} <- SignatureOrders.print(prefix(conn), id, lang),
          {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
          :ok <-
            SignatureOrders.log_print(
@@ -452,10 +623,113 @@ defmodule Letflow.Modules.Hr.Router do
     finish_step(conn, &HiringProcess.not_needed/5)
   end
 
+  authz_post "/hirings/:id/cancel", :HrAccess, scope: :tenant_wide do
+    user = conn.assigns.auth_context.user_id
+
+    case HiringProcess.cancel(prefix(conn), id, conn.body_params, user) do
+      {:ok, hiring} -> Response.ok(conn, hiring)
+      {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
   authz_post "/employees/:id/probation-passed", :HrAccess, scope: :tenant_wide do
     case Cards.mark_probation_passed(prefix(conn), id, conn.assigns.auth_context.user_id) do
       {:ok, card} -> Response.ok(conn, card)
       {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
+  # T-4451 (H4-1): the application and the notice of a dismissal.
+  authz_post "/dismissal-documents", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.create(prefix(conn), params(conn), conn.assigns.auth_context.user_id) do
+      {:ok, document} -> Response.created(conn, document)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  # T-4457 (H5-2): the leave application.
+  authz_post "/leave-applications", :HrAccess, scope: :tenant_wide do
+    case Leave.create(prefix(conn), params(conn), opts(conn)) do
+      {:ok, application} -> Response.created(conn, application)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_get "/dismissal-documents/:id", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.get(prefix(conn), id) do
+      {:ok, document} -> Response.ok(conn, document)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  authz_get "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
+    case Leave.get(prefix(conn), id) do
+      {:ok, application} -> Response.ok(conn, application)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  authz_post "/dismissal-documents/:id/approve", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.approve(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, document} -> Response.ok(conn, document)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_patch "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
+    case Leave.update(prefix(conn), id, params(conn), opts(conn)) do
+      {:ok, application} -> Response.ok(conn, application)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_delete "/dismissal-documents/:id", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.delete(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, _document} -> Response.no_content(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_delete "/leave-applications/:id", :HrAccess, scope: :tenant_wide do
+    case Leave.delete(prefix(conn), id, opts(conn)) do
+      :ok -> Response.no_content(conn)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_post "/dismissal-documents/:id/cancel", :HrAccess, scope: :tenant_wide do
+    case DismissalDocuments.cancel(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, document} -> Response.ok(conn, document)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  authz_post "/leave-applications/:id/approve", :HrAccess, scope: :tenant_wide do
+    case Leave.approve(prefix(conn), id, opts(conn)) do
+      {:ok, application} -> Response.ok(conn, application)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  # T-4441 (H3 B10): the two registers of the hiring (the contract register and the assignment
+  # register). Both are read-only reports; the filter is a period (`from`, `to`).
+  authz_get "/registers/contracts", :HrAccess, scope: :tenant_wide do
+    case Registers.contracts(prefix(conn), conn.query_params) do
+      {:ok, %{items: items, truncated: truncated}} ->
+        Response.ok(conn, %{"items" => items, "truncated" => truncated})
+
+      {:error, reason} ->
+        register_error(conn, reason)
+    end
+  end
+
+  authz_get "/registers/assignments", :HrAccess, scope: :tenant_wide do
+    case Registers.assignments(prefix(conn), conn.query_params) do
+      {:ok, %{items: items, truncated: truncated}} ->
+        Response.ok(conn, %{"items" => items, "truncated" => truncated})
+
+      {:error, reason} ->
+        register_error(conn, reason)
     end
   end
 
@@ -475,11 +749,17 @@ defmodule Letflow.Modules.Hr.Router do
   defp hiring_error(conn, :definition_not_active),
     do: Response.send_problem(conn, Letflow.Api.Error.conflict("definition_not_active"))
 
+  defp hiring_error(conn, {:hiring_order_approved, order_id}),
+    do: RouterKit.unprocessable(conn, "hiring_order_approved", %{"order_id" => order_id})
+
+  defp hiring_error(conn, :cancel_contention),
+    do: Response.send_problem(conn, Letflow.Api.Error.conflict("cancel_contention"))
+
   defp hiring_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")
 
   defp hiring_error(conn, reason)
-       when reason in ~w(step_not_current step_evidence_missing step_required already_hiring not_working no_probation already_passed)a,
+       when reason in ~w(step_not_current step_evidence_missing step_required already_hiring not_working no_probation already_passed hiring_not_open)a,
        do: Response.unprocessable(conn, Atom.to_string(reason))
 
   defp hiring_error(conn, _server_fault), do: Response.internal_error(conn)
@@ -558,8 +838,30 @@ defmodule Letflow.Modules.Hr.Router do
   defp order_error(conn, :print_not_available),
     do: Response.unprocessable(conn, "print_not_available")
 
+  defp order_error(conn, code)
+       when code in ~w(dates_required date_is_working_day hours_invalid consent_required period_invalid destination_required)a,
+       do: Response.unprocessable(conn, Atom.to_string(code))
+
   defp order_error(conn, :kind_not_postable),
     do: Response.unprocessable(conn, "kind_not_postable")
+
+  # T-4451 (H4-1): the refusals of a dismissal (rules R1 to R5) and of its basis documents.
+  defp order_error(conn, reason)
+       when reason in ~w(not_working no_probation already_passed probation_over date_before_assignment dismissal_open basis_missing document_not_draft document_not_approved)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
+
+  # T-4457 (H5-2): the refusals of a leave application and of its order.
+  defp order_error(conn, reason)
+       when reason in ~w(employee_not_working leave_dates_invalid leave_before_start leave_days_zero leave_overlap application_not_done application_not_draft)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
+
+  # T-4458 (H5-3): the refusals of a balance correction (R7).
+  defp order_error(conn, reason)
+       when reason in ~w(reason_required reason_too_long days_invalid)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
+
+  defp order_error(conn, {:calendar_missing, year}),
+    do: RouterKit.unprocessable(conn, "calendar_missing", %{"year" => year})
 
   defp order_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")
@@ -568,6 +870,10 @@ defmodule Letflow.Modules.Hr.Router do
     do: Response.unprocessable(conn, "field_not_allowed")
 
   defp order_error(conn, _server_fault), do: Response.internal_error(conn)
+
+  # T-4441 (H3 B10): the registers answer a bad filter with the plain 422 of the module.
+  defp register_error(conn, {:field_invalid, _key}),
+    do: Response.unprocessable(conn, "field_invalid")
 
   # -- the print of an order (T-4428, H2 B5) -----------------------------------------------------
 
@@ -579,6 +885,49 @@ defmodule Letflow.Modules.Hr.Router do
   defp print_lang(nil), do: {:ok, "ru"}
   defp print_lang(lang) when lang in ["ru", "kk"], do: {:ok, lang}
   defp print_lang(_), do: {:error, {:invalid, "invalid_lang"}}
+
+  # The series of the printed register: one of the series of the module. The register is one
+  # series, so the series is required; a bad one is refused like a bad filter of the list. The
+  # list of the series is the module's own (`OrderKinds.series/0`), so a series added there is
+  # printable without a change here.
+  defp print_series(series) when is_binary(series) do
+    if series in OrderKinds.series(),
+      do: {:ok, series},
+      else: {:error, {:field_invalid, "series"}}
+  end
+
+  defp print_series(_series), do: {:error, {:field_invalid, "series"}}
+
+  # The filters of the printed register: the series of the tab, and the state and the year of the
+  # screen when they are named.
+  defp register_filters(series, query) do
+    %{"series" => series}
+    |> put_filter("state", query["state"])
+    |> put_filter("year", query["year"])
+  end
+
+  defp put_filter(filters, _key, value) when value in [nil, ""], do: filters
+  defp put_filter(filters, key, value), do: Map.put(filters, key, value)
+
+  # The month of the EMPTY print: the query carries the year and the month (the day columns of
+  # the grid follow the month).
+  defp print_year(value) when is_binary(value) do
+    case Integer.parse(String.slice(value, 0, 6)) do
+      {year, ""} when year in 2000..2100 -> {:ok, year}
+      _ -> {:error, :invalid_month}
+    end
+  end
+
+  defp print_year(_value), do: {:error, :invalid_month}
+
+  defp print_month(value) when is_binary(value) do
+    case Integer.parse(String.slice(value, 0, 4)) do
+      {month, ""} when month in 1..12 -> {:ok, month}
+      _ -> {:error, :invalid_month}
+    end
+  end
+
+  defp print_month(_value), do: {:error, :invalid_month}
 
   defp print_type(:pdf), do: {"application/pdf", "pdf"}
 
@@ -609,6 +958,16 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp print_error(conn, {:invalid, reason}), do: Response.unprocessable(conn, reason)
 
+  defp print_error(conn, :invalid_form), do: Response.unprocessable(conn, "invalid_form")
+
+  defp print_error(conn, {:field_invalid, _key}),
+    do: Response.unprocessable(conn, "field_invalid")
+
+  # A series the module does not know: the register of it cannot be built. The list of the screen
+  # refuses it first, so this clause is the backstop of the print (INV-8: a typed answer, never a
+  # crash).
+  defp print_error(conn, :unknown_series), do: Response.unprocessable(conn, "field_invalid")
+
   defp print_error(conn, :unsupported_glyph),
     do: Response.unprocessable(conn, "print_unsupported_character")
 
@@ -623,6 +982,21 @@ defmodule Letflow.Modules.Hr.Router do
   # The refusals of the order itself (`:not_found`, `:order_not_approved`, `:unknown_order_kind`)
   # and anything else is a fault of the server.
   defp print_error(conn, reason), do: order_error(conn, reason)
+
+  # The refusals of the print of the month sheet (T-4415): the month, the format, the language and
+  # the render of the grid.
+  defp timesheet_print_error(conn, :invalid_month),
+    do: Response.unprocessable(conn, "invalid_month")
+
+  defp timesheet_print_error(conn, :unsupported_glyph),
+    do: Response.unprocessable(conn, "print_unsupported_character")
+
+  defp timesheet_print_error(conn, {:render_failed, rules}) do
+    Logger.error("hr timesheet print render failed: " <> Enum.map_join(rules, ",", &inspect/1))
+    Response.internal_error(conn)
+  end
+
+  defp timesheet_print_error(conn, reason), do: print_error(conn, reason)
 
   defp prefix(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
 end

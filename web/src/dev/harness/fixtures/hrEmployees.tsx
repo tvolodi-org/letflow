@@ -7,7 +7,10 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { dismissToast, getToastSnapshot, useToast } from '@/hooks/useToast'
+import { HrDismissalTab } from '@/modules/hr/HrDismissal'
+import { openDismissal } from '@/modules/hr/hrDismissal.api'
 import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
+import HrOrderPage from '@/modules/hr/HrOrderPage'
 import { HrIntlProvider } from '@/modules/hr/hrMessages'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -55,10 +58,28 @@ const LONG_CARD = {
 /** A dismissed card: read-only (design 4.2, В9). The screen says so and offers no change of the card. */
 const DISMISSED_CARD = { ...CARD, record_id: 'card-dismissed', personnel_number: '000004', status: 'dismissed' }
 
+/** A working card with a probation (HR slice H3, build row B9; BP-HR-33): the block of the probation on the
+ *  card offers the mark of the probation passed. Invented people only (D-261). */
+const PROBATION_CARD = {
+  ...CARD,
+  record_id: 'card-probation',
+  personnel_number: '000005',
+  probation_end_date: '2026-06-15',
+}
+
+/** The same card after the mark: the block says the probation passed and offers no button any more. */
+const PROBATION_PASSED_CARD = {
+  ...PROBATION_CARD,
+  record_id: 'card-probation-passed',
+  personnel_number: '000006',
+  probation_passed_date: '2026-06-15',
+  probation_passed_by: 'u-1',
+}
+
 /** Every card of the company, as the list of the cards shows it. The states that open a card in the pane of the
  *  list serve this list too: the pane of the list is on the screen beside the card, and a list that answers
  *  nothing would show a false "that employee card does not exist" on it. */
-const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD]
+const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD, PROBATION_CARD, PROBATION_PASSED_CARD]
 
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
@@ -76,6 +97,16 @@ const cardRoute: FixtureRoute = {
 const secondCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-2' && method === 'GET',
   reply: () => ({ status: 200, body: CARDS[1] }),
+}
+/** A card with a probation (B9): the block of the probation on the card. */
+const probationCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-probation' && method === 'GET',
+  reply: () => ({ status: 200, body: PROBATION_CARD }),
+}
+/** The same card after the mark of the probation (B9). */
+const probationPassedCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-probation-passed' && method === 'GET',
+  reply: () => ({ status: 200, body: PROBATION_PASSED_CARD }),
 }
 const longCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-long' && method === 'GET',
@@ -173,7 +204,92 @@ const page = (element: ReactElement): ReactElement => (
   </AuthContext.Provider>
 )
 
+/** A draft dismissal order of the invented employee (HR slice H4, build row H4-4). */
+const dismissalOrderRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/orders/order-dismissal' && method === 'GET',
+  reply: () => ({
+    status: 200,
+    body: {
+      record_id: 'order-dismissal',
+      kind: 'dismissal',
+      series: 'ls',
+      state: 'draft',
+      order_date: '2026-12-15',
+      basis: 'Invented application of the employee',
+      employees: ['card-1'],
+      body: { type: 'agreement', last_working_day: '2026-12-31', application_id: 'doc-1', compensation_days: 5, compensation_amount: '100000' },
+    },
+  }),
+}
+
 export const hrEmployeeScreens: HarnessScreen[] = [
+  {
+    // The tab "Dismissal" as the officer opens it: the type choice and the empty application (H4-4).
+    name: 'hr-dismissal-application',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="dismissal" />),
+  },
+  {
+    // A saved draft of the notice of a negative probation result: approve or delete.
+    name: 'hr-dismissal-notice-draft',
+    routes: [],
+    render: () =>
+      page(
+        <HrIntlProvider>
+          <HrDismissalTab
+            cardId="card-1"
+            initialType="probation_failed"
+            initialDocument={{ record_id: 'doc-2', kind: 'notice', state: 'draft', document_date: '2026-12-15' }}
+          />
+        </HrIntlProvider>,
+      ),
+  },
+  {
+    // The approved notice with its number: the fields of the draft order stand under it.
+    name: 'hr-dismissal-notice-approved',
+    routes: [],
+    render: () =>
+      page(
+        <HrIntlProvider>
+          <HrDismissalTab
+            cardId="card-1"
+            initialType="probation_failed"
+            initialDocument={{ record_id: 'doc-2', kind: 'notice', state: 'approved', document_date: '2026-12-15', number: '7' }}
+          />
+        </HrIntlProvider>,
+      ),
+  },
+  {
+    // The tab of a card that was left with a saved document, when the read of that document fails.
+    name: 'hr-dismissal-load-error',
+    routes: [
+      {
+        match: (path, method) => path === '/api/v1/modules/hr/dismissal-documents/doc-unreachable' && method === 'GET',
+        reply: () => ({ status: 503, body: {} }),
+      },
+    ],
+    render: () => {
+      openDismissal('harness-tenant', 'card-unreachable').set({ type: 'agreement', id: 'doc-unreachable' })
+      return page(
+        <HrIntlProvider>
+          <HrDismissalTab cardId="card-unreachable" />
+        </HrIntlProvider>,
+      )
+    },
+  },
+  {
+    // The draft dismissal order in the order screen.
+    name: 'hr-dismissal-order',
+    routes: [dismissalOrderRoute, cardRoute],
+    render: () =>
+      page(
+        <HrIntlProvider>
+          <HrOrderPage orderId="order-dismissal" />
+        </HrIntlProvider>,
+      ),
+  },
   {
     // The pane of a wide host opens the card of the first row of the list (the owner checklist: the first
     // item is selected on the first open), so the fixture serves the cards of the rows beside the list.
@@ -246,11 +362,44 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     render: () => page(<HrEmployeesPage employeeId="card-long" />),
   },
   {
+    // The Leave tab of a dismissed card: the balance is shown, no correction is offered.
+    name: 'hr-employee-card-dismissed-leave',
+    initialPath: '/admin/hr/employees/card-dismissed',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [
+      employeesRoute(ALL_CARDS),
+      dismissedCardRoute,
+      orgUnitRoute,
+      {
+        match: (path, method) => path === '/api/v1/modules/hr/employees/card-dismissed/leave-balance' && method === 'GET',
+        reply: () => ({ status: 200, body: { balance: '3', movements: [] } }),
+      },
+    ],
+    render: () => page(<HrEmployeesPage employeeId="card-dismissed" initialTab="leave" />),
+  },
+  {
     // A dismissed card is read-only: the screen says so and offers no change of the card.
     name: 'hr-employee-card-dismissed',
     initialPath: '/admin/hr/employees/card-dismissed',
     routePattern: '/admin/hr/employees/:id',
     routes: [employeesRoute(ALL_CARDS), dismissedCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-dismissed" />),
+  },
+  {
+    // A working employee with a probation: the block of the probation on the card offers the mark of the
+    // probation passed (B9, BP-HR-33).
+    name: 'hr-employee-card-probation',
+    initialPath: '/admin/hr/employees/card-probation',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), probationCardRoute, historyRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-probation" />),
+  },
+  {
+    // The same employee after the mark: the block says the probation passed and offers no button.
+    name: 'hr-employee-card-probation-passed',
+    initialPath: '/admin/hr/employees/card-probation-passed',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), probationPassedCardRoute, historyRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-probation-passed" />),
   },
 ]

@@ -10,6 +10,7 @@ import type { ModuleDefinition } from '@/modules/types'
 import { catalogItemsMessages } from './catalogItemsMessages'
 import { catalogItemsRouteObjects } from './catalogItemsRoutes'
 import { CATALOG_LOTS_WRITE, STOCK_READ_ATOM } from './catalogItemsPermissions'
+import { catalogItemsNavLabels } from './catalogItemsNavLabels'
 
 function importLabels(entityType: string) {
   const id = `import.type.${entityType}`
@@ -26,6 +27,7 @@ export const catalogItemsModuleDefinition: ModuleDefinition = {
     { entityType: 'catalog_counterparty', labels: importLabels('catalog_counterparty'), permission: CATALOG_LOTS_WRITE },
     { entityType: 'catalog_lot', labels: importLabels('catalog_lot'), permission: CATALOG_LOTS_WRITE },
   ],
+  navLabels: catalogItemsNavLabels,
   navItems: [
     { to: '/admin/catalog/items', label: 'Items', permission: STOCK_READ_ATOM },
     { to: '/admin/catalog/lots', label: 'Lots', permission: CATALOG_LOTS_WRITE },

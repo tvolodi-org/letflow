@@ -1,0 +1,38 @@
+# letflow effective permission matrix
+# format: 1
+# regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
+# modules: catalog_items@0.7.0
+# roles: 9
+# permissions: 3
+# rows: 27
+# columns: role permission allowed owner via
+AGENT_RUNNER CatalogConversionRead false module:catalog_items -
+AGENT_RUNNER CatalogLotQuality false module:catalog_items -
+AGENT_RUNNER CatalogLotsWrite false module:catalog_items -
+CANDIDATE CatalogConversionRead false module:catalog_items -
+CANDIDATE CatalogLotQuality false module:catalog_items -
+CANDIDATE CatalogLotsWrite false module:catalog_items -
+PLATFORM_ADMIN CatalogConversionRead true module:catalog_items core
+PLATFORM_ADMIN CatalogLotQuality true module:catalog_items core
+PLATFORM_ADMIN CatalogLotsWrite true module:catalog_items core
+PROCESS_DESIGNER CatalogConversionRead false module:catalog_items -
+PROCESS_DESIGNER CatalogLotQuality false module:catalog_items -
+PROCESS_DESIGNER CatalogLotsWrite false module:catalog_items -
+PROCESS_OPERATOR CatalogConversionRead false module:catalog_items -
+PROCESS_OPERATOR CatalogLotQuality false module:catalog_items -
+PROCESS_OPERATOR CatalogLotsWrite false module:catalog_items -
+STOREKEEPER CatalogConversionRead false module:catalog_items -
+STOREKEEPER CatalogLotQuality false module:catalog_items -
+STOREKEEPER CatalogLotsWrite false module:catalog_items -
+TASK_WORKER CatalogConversionRead false module:catalog_items -
+TASK_WORKER CatalogLotQuality false module:catalog_items -
+TASK_WORKER CatalogLotsWrite false module:catalog_items -
+TENANT_ADMIN CatalogConversionRead true module:catalog_items core
+TENANT_ADMIN CatalogLotQuality true module:catalog_items core
+TENANT_ADMIN CatalogLotsWrite true module:catalog_items core
+TENANT_AUDITOR CatalogConversionRead false module:catalog_items -
+TENANT_AUDITOR CatalogLotQuality false module:catalog_items -
+TENANT_AUDITOR CatalogLotsWrite false module:catalog_items -
+# kind CatalogConversionRead=ordinary
+# kind CatalogLotQuality=ordinary
+# kind CatalogLotsWrite=ordinary

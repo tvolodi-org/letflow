@@ -149,6 +149,39 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-first-use', { rows: [], props: { initialSelectedKey: 'da1' } }),
   // T-4544: an HR order form of the list (the print of a bonus order), the tenant's own copy of it.
   mkScreen('official-forms-hr-order', { props: { initialSelectedKey: 'hr_order_bonus' } }),
+  // T-4437: the hiring order of the list (one of the three hiring forms this task ships). The
+  // screen shows the code and the name of the form, so the shot carries the new names of the
+  // catalog of the screen.
+  mkScreen('official-forms-hr-hire', { props: { initialSelectedKey: 'hr_order_hire' } }),
+  // T-4592: the register of the HR order series (the printed list of the orders of one series),
+  // selected: the screen shows the code and the name of the form.
+  mkScreen('official-forms-hr-register', { props: { initialSelectedKey: 'hr_order_register' } }),
+  // T-4437 (the rework): the tax-deduction statement of the list, selected: its name in the
+  // catalog of the screen is the name of the employee's own statement.
+  mkScreen('official-forms-hr-tax', { props: { initialSelectedKey: 'hr_tax_ded' } }),
+  // T-4437 (the gui review): the hiring application of the list, selected. Its row stands below
+  // the fold of the list (the list is a scroll container), so the detail header is the place
+  // where a shot shows its code and its name.
+  mkScreen('official-forms-hr-app', { props: { initialSelectedKey: 'hr_app_hire' } }),
+  // T-4415: the month sheet (the print of the working-hours sheet), the month sheet of the list.
+  mkScreen('official-forms-hr-timesheet', { props: { initialSelectedKey: 'hr_timesheet' } }),
+  // T-4459: the leave order of the list (one of the two leave forms this task ships). The screen
+  // shows the code and the name of the form, so the shot carries the new names of the catalog of
+  // the screen.
+  mkScreen('official-forms-hr-leave', { props: { initialSelectedKey: 'hr_order_leave' } }),
+  // T-4453: one of the four dismissal forms, selected (the longest name and code of the four).
+  mkScreen('official-forms-hr-dismissal', { props: { initialSelectedKey: 'hr_order_dismissal_probation' } }),
+  // T-4438: the labour contract of the list, selected. Its row stands below the fold of the
+  // list too, so the detail header is the place where a shot shows its code and its name.
+  mkScreen('official-forms-hr-contract', { props: { initialSelectedKey: 'hr_contract' } }),
+  // T-4438: the personal sheet of the list, selected (the same reason).
+  mkScreen('official-forms-hr-pers-sheet', { props: { initialSelectedKey: 'hr_pers_sheet' } }),
+  // T-4591: the three time orders of the list (work on a day off, overtime and a business trip).
+  // The screen shows the code and the name of the selected form, so the shot carries the new
+  // names of the catalog of the screen.
+  mkScreen('official-forms-hr-weekend', { props: { initialSelectedKey: 'hr_order_weekend_work' } }),
+  mkScreen('official-forms-hr-overtime', { props: { initialSelectedKey: 'hr_order_overtime' } }),
+  mkScreen('official-forms-hr-trip', { props: { initialSelectedKey: 'hr_order_business_trip' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {

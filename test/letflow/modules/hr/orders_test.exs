@@ -21,7 +21,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   import Plug.Conn
   import Plug.Test
 
-  alias Letflow.Api.HrOfficers, as: Officers
+  alias Letflow.Api.TenantGrants
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -36,6 +36,12 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
   @install_opts Letflow.Routers.TenantModules.init([])
   @hr_opts HrRouter.init([])
+
+  # T-4555 (owner D-276 point 1): the HR access is a ROLE permission now. The officer holds TASK_WORKER,
+  # which the tenant administrator granted `:HrAccess` to; the tenant administrator himself holds no grant
+  # (the HR permission is not part of any catch-all).
+  @officer_roles ["TASK_WORKER"]
+  @other_roles ["TENANT_ADMIN"]
 
   setup do
     a = TenantFixture.provisioned_tenant!(slug_prefix: "t4425-a")
@@ -56,9 +62,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     end
 
     officer = user!(a.schema_name)
-    {:ok, _} = Officers.put(a.schema_name, [officer.id], "test", %{user_id: officer.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer.id})
+
     officer_b = user!(b.schema_name)
-    {:ok, _} = Officers.put(b.schema_name, [officer_b.id], "test", %{user_id: officer_b.id})
+
+    {:ok, _} =
+      TenantGrants.put_role(b.schema_name, :TASK_WORKER, ["HrAccess"], %{user_id: officer_b.id})
 
     {:ok,
      a: a,
@@ -169,12 +180,15 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     emp["record_id"]
   end
 
-  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}) do
+  defp hr_call(t, method, path, user_id, body \\ %{}, query \\ %{}),
+    do: hr_call_as(t, method, path, user_id, @officer_roles, body, query)
+
+  defp hr_call_as(t, method, path, user_id, roles, body \\ %{}, query \\ %{}) do
     conn(method, path)
     |> Map.put(:body_params, body)
     |> Map.put(:query_params, query)
     |> put_req_header("content-type", "application/json")
-    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: ["TENANT_ADMIN"]})
+    |> assign(:auth_context, %{user_id: user_id, tenant_id: t.tenant_id, roles: roles})
     |> assign(:scoped_opts, prefix: t.schema_name)
     |> assign(:trace_id, "t4425-trace")
     |> HrRouter.call(@hr_opts)
@@ -340,13 +354,13 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   test "R-7: no HrAccess is refused the same for a real and an unknown id", ctx do
     %{a: a, o: o, c1: c1, other: other} = ctx
     id = create!(a, o, [c1])["record_id"]
-    real = hr_call(a, :get, "/orders/#{id}", other)
-    unknown = hr_call(a, :get, "/orders/#{Ecto.UUID.generate()}", other)
+    real = hr_call_as(a, :get, "/orders/#{id}", other, @other_roles)
+    unknown = hr_call_as(a, :get, "/orders/#{Ecto.UUID.generate()}", other, @other_roles)
     assert real.status == unknown.status
     assert real.status == 403
-    assert hr_call(a, :get, "/orders", other).status == 403
-    assert hr_call(a, :post, "/orders", other, bonus([c1])).status == 403
-    assert hr_call(a, :delete, "/orders/#{id}", other).status == 403
+    assert hr_call_as(a, :get, "/orders", other, @other_roles).status == 403
+    assert hr_call_as(a, :post, "/orders", other, @other_roles, bonus([c1])).status == 403
+    assert hr_call_as(a, :delete, "/orders/#{id}", other, @other_roles).status == 403
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
   end
 
@@ -426,8 +440,11 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   test "H7-1e: INV-5 a caller without HrAccess gets the same refusal for any id", ctx do
     %{a: a, o: o, c1: c1, other: other} = ctx
     create!(a, o, [c1])
-    real = hr_call(a, :get, "/employees/#{c1}/documents", other)
-    unknown = hr_call(a, :get, "/employees/#{Ecto.UUID.generate()}/documents", other)
+    real = hr_call_as(a, :get, "/employees/#{c1}/documents", other, @other_roles)
+
+    unknown =
+      hr_call_as(a, :get, "/employees/#{Ecto.UUID.generate()}/documents", other, @other_roles)
+
     assert real.status == 403 and unknown.status == 403
     assert real.resp_body == unknown.resp_body
   end
@@ -451,8 +468,8 @@ defmodule Letflow.Modules.Hr.OrdersTest do
 
     conn = hr_call(a, :get, "/employees/#{c1}/documents", o)
     assert {conn.status, body_of(conn)["unlinked_kinds"]} == {200, []}
-    # the other keys of the settings row survive (the officer list lives there)
-    assert Officers.list(a.schema_name) == [o]
+    # the other keys of the settings row survive (the role grants live there)
+    assert TenantGrants.load(a.schema_name) == %{TASK_WORKER: [:HrAccess]}
   end
 
   # --- T-4426 (B3): execute and approve, mode one person ---------------------------------------
@@ -561,7 +578,7 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   test "B3-6: no HrAccess is 403, another tenant 404, unknown id 404", ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
     id = create!(a, o, [c1])["record_id"]
-    assert approve(a, other, id).status == 403
+    assert hr_call_as(a, :post, "/orders/#{id}/approve", other, @other_roles).status == 403
     assert approve(b, ob, id).status == 404
     assert approve(a, o, Ecto.UUID.generate()).status == 404
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "draft"
@@ -660,7 +677,12 @@ defmodule Letflow.Modules.Hr.OrdersTest do
   test "B4-7: access: no HrAccess 403, another tenant and unknown id 404", ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
     id = approved!(a, o, [c1])
-    assert cancel(a, other, id).status == 403
+
+    assert hr_call_as(a, :post, "/orders/#{id}/cancel", other, @other_roles, %{
+             "reason" => "Entered in error",
+             "basis" => "Memo 5"
+           }).status == 403
+
     assert cancel(b, ob, id).status == 404
     assert cancel(a, o, Ecto.UUID.generate()).status == 404
     assert body_of(hr_call(a, :get, "/orders/#{id}", o))["state"] == "approved"
@@ -785,13 +807,19 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     %{a: a, b: b, o: o, ob: ob, c1: c1, other: other} = ctx
     id = approved!(a, o, [c1])
 
-    assert print(a, other, id).status == 403
+    assert hr_call_as(a, :post, "/orders/#{id}/print", other, @other_roles, %{}, %{}).status ==
+             403
+
     assert print(b, ob, id).status == 404
     assert print(a, o, Ecto.UUID.generate()).status == 404
-    assert close(a, other, id).status == 403
+    assert hr_call_as(a, :post, "/orders/#{id}/close", other, @other_roles).status == 403
     assert close(b, ob, id).status == 404
     assert close(a, o, Ecto.UUID.generate()).status == 404
-    assert empty_form(a, other, %{"kind" => "bonus"}).status == 403
+
+    assert hr_call_as(a, :get, "/orders/print-empty", other, @other_roles, %{}, %{
+             "kind" => "bonus"
+           }).status == 403
+
     # The EMPTY form reads no tenant data: it is the platform template of the kind, so the
     # officer of another tenant gets the same form (a 404 would say the kind is unknown).
     assert empty_form(b, ob, %{"kind" => "bonus"}).status == 200

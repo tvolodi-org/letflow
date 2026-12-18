@@ -312,7 +312,7 @@
   "permission_sources": {
     "maintenance_routes": "lib/letflow/modules/maintenance/router.ex:50",
     "module_grants": "lib/letflow/modules/maintenance/maintenance.ex:95",
-    "storekeeper_core_tasks": "lib/letflow/api/authorization.ex:2353",
+    "storekeeper_core_tasks": "lib/letflow/api/authorization.ex:2458",
     "task_route": "lib/letflow/routers/tasks.ex:164"
   }
 }

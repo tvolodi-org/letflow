@@ -2787,6 +2787,169 @@
       "entity_definition_id": "90d68b14-3e26-d901-3bae-8df41d7ded1c",
       "logical_shape_version": "158f5ad15f8ff031368fad400283663f06bf46ed2e05ee6dec54a818eb6d4ed3",
       "name": "stock_posting_mark"
+    },
+    {
+      "definition_json": {
+        "description": "T-4598 / BP-STOCK-01 slice S1 (design docs/bp/stock/conclusions.md section 4). One conclusion of the customs authority (ТН ВЭД): a register of what the company may import or export. It is a plain register record, NOT a versioned document of Letflow.Documents: nothing is posted to a ledger and there is no approve event (D-225). state is draft, registered or cancelled and lives on the record; number and conclusion_date are the authority's own, never generated here. number is required text of 1 to 64 characters. name is filled by the server as '<number> от <dd.MM.yyyy>' and is never typed. kind is import or export. tnved_code is the customs nomenclature code of the conclusion: digits only (spaces dropped on input), 4 to 10, one code per conclusion (open point O-1, recommended answer). valid_from and valid_to are the validity of the document, both required; valid_to is not before valid_from; the derived validity (not yet valid, valid, ending, expired) is computed on read and never stored. The length of number, the digits of tnved_code and the order of the validity are write-path rules of the register API (slice S2), as is the uniqueness of number and conclusion_date among the records that are not cancelled: the pack format carries no length and no range key on a field, and a table-level unique index cannot exclude the cancelled rows, so the type carries a plain index and no unique constraint. A conclusion is registered with at least one item: the rows of the type stock_conclusion_item carry the catalog items under it, each item once. issued_by and note stay editable after registration (they are not part of the document). The type is tenant-wide: a conclusion belongs to the company, not to an org unit, so it has no org_unit_id and no scope column (decision 0051 M4). Written only by module stock (managed type): the generic record write routes refuse it.",
+        "display_name": "Stock import/export conclusion (header)",
+        "fields": [
+          {
+            "name": "number",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "conclusion_date",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "name",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "enum_values": [
+              "import",
+              "export"
+            ],
+            "name": "kind",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "tnved_code",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "valid_from",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "name": "valid_to",
+            "queried": true,
+            "required": true,
+            "type": "date"
+          },
+          {
+            "enum_values": [
+              "draft",
+              "registered",
+              "cancelled"
+            ],
+            "name": "state",
+            "queried": true,
+            "required": true,
+            "type": "enum"
+          },
+          {
+            "name": "issued_by",
+            "type": "string"
+          },
+          {
+            "name": "note",
+            "type": "string"
+          },
+          {
+            "name": "cancelled_at",
+            "type": "datetime"
+          },
+          {
+            "name": "cancel_reason",
+            "type": "string"
+          }
+        ],
+        "indexes": [
+          {
+            "fields": [
+              "number"
+            ],
+            "name": "idx_stock_conclusion_number"
+          },
+          {
+            "fields": [
+              "tnved_code"
+            ],
+            "name": "idx_stock_conclusion_tnved_code"
+          },
+          {
+            "fields": [
+              "valid_to"
+            ],
+            "name": "idx_stock_conclusion_valid_to"
+          },
+          {
+            "fields": [
+              "state",
+              "kind"
+            ],
+            "name": "idx_stock_conclusion_state_kind"
+          }
+        ],
+        "name": "stock_conclusion"
+      },
+      "display_name": "Stock import/export conclusion (header)",
+      "entity_definition_id": "4b699688-d043-c347-8cab-90cdd7ac9018",
+      "logical_shape_version": "cfa261666401d9f56ab08c9b1936129a815e9dd28fce69dc890ef1995500a69a",
+      "name": "stock_conclusion"
+    },
+    {
+      "definition_json": {
+        "description": "T-4598 / BP-STOCK-01 slice S1 (design docs/bp/stock/conclusions.md section 4). One item of one conclusion: a catalog item the conclusion covers. conclusion_id is the record_id of the stock_conclusion header (not the document id); the foreign_keys entry fk_stock_conclusion_item_conclusion_id promotes it to a uuid column with ON DELETE RESTRICT (inert on the soft-delete path). catalog_item_id is the record id of a module catalog_items item (another pack: no foreign key; the module checks that the item is active at registration). line_no is the position 1..n of the item under the conclusion. Each item is on a conclusion once and an item may be on many conclusions. The type is tenant-wide like its header (decision 0051 M4): it has no org_unit_id and no scope column. Written only by module stock (managed type): the generic record write routes refuse it.",
+        "display_name": "Stock import/export conclusion (line)",
+        "fields": [
+          {
+            "name": "conclusion_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "catalog_item_id",
+            "queried": true,
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "line_no",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "foreign_keys": [
+          {
+            "field": "conclusion_id",
+            "name": "fk_stock_conclusion_item_conclusion_id",
+            "references_entity": "stock_conclusion"
+          }
+        ],
+        "indexes": [
+          {
+            "fields": [
+              "conclusion_id"
+            ],
+            "name": "idx_stock_conclusion_item_conclusion_id"
+          },
+          {
+            "fields": [
+              "catalog_item_id"
+            ],
+            "name": "idx_stock_conclusion_item_catalog_item_id"
+          }
+        ],
+        "name": "stock_conclusion_item"
+      },
+      "display_name": "Stock import/export conclusion (line)",
+      "entity_definition_id": "f04ad9d5-357c-907e-8509-442466793fcb",
+      "logical_shape_version": "181756af425b210236e17ba62e28694fc086d2c835575f659997963750cf536b",
+      "name": "stock_conclusion_item"
     }
   ],
   "exported_at": "2026-10-19T00:00:00Z",

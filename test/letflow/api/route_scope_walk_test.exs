@@ -6,8 +6,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
   the route walk over EVERY route of EVERY mounted core and module router.
 
     * the real route table audits to `[]` against the committed snapshot
-      `test/fixtures/route_scope/tenant_wide_default_routes.txt`, and the snapshot is exactly the
-      set of default-sourced routes (the committed snapshot is the "listed in the PR body"
+      `test/fixtures/route_scope/tenant_wide_default_routes/` (a core file and one file per
+      module), and each file is exactly the set of its owner's default-sourced routes (the committed snapshot is the "listed in the PR body"
       artefact of the design);
     * each rule is proven live on the REAL table by seeding one violation (an unlisted route, a
       stale line, a reclassified link route, a `:filter` route), so a walk that silently stopped
@@ -77,6 +77,50 @@ defmodule Letflow.Api.RouteScopeWalkTest do
       end
     end
 
+    test "each owner's file holds exactly its own default-sourced routes, sorted", %{
+      routes: routes
+    } do
+      files = RouteInventory.read_snapshot_files()
+      lines = RouteInventory.default_snapshot_lines(routes)
+
+      assert RouteInventory.snapshot_file_errors(files, lines) == []
+      assert Map.has_key?(files, "core")
+      assert Map.has_key?(files, "stock")
+    end
+
+    test "a route missing from its module's file fails, also when its line is in another file",
+         %{routes: routes} do
+      files = RouteInventory.read_snapshot_files()
+      lines = RouteInventory.default_snapshot_lines(routes)
+      line = Enum.find(lines, &(RouteInventory.snapshot_owner(&1) == "hr"))
+      refute is_nil(line)
+
+      without = Map.update!(files, "hr", &List.delete(&1, line))
+
+      assert RouteInventory.snapshot_file_errors(without, lines) == [
+               {:missing, "hr.txt", line}
+             ]
+
+      misplaced = Map.update!(without, "core", &Enum.sort([line | &1]))
+
+      assert Enum.sort(RouteInventory.snapshot_file_errors(misplaced, lines)) ==
+               Enum.sort([{:missing, "hr.txt", line}, {:unexpected, "core.txt", line}])
+
+      assert Enum.sort(RouteInventory.snapshot_file_errors(Map.delete(files, "hr"), lines)) ==
+               lines
+               |> Enum.filter(&(RouteInventory.snapshot_owner(&1) == "hr"))
+               |> Enum.map(&{:missing, "hr.txt", &1})
+               |> Enum.sort()
+    end
+
+    test "an unsorted file fails", %{routes: routes} do
+      files = RouteInventory.read_snapshot_files()
+      lines = RouteInventory.default_snapshot_lines(routes)
+      reversed = Map.update!(files, "stock", &Enum.reverse/1)
+
+      assert RouteInventory.snapshot_file_errors(reversed, lines) == [{:unsorted, "stock.txt"}]
+    end
+
     test "every route is exactly one class; :filter and :self_service are exactly the committed REQ-518 2c-i-b routes",
          %{routes: routes} do
       for r <- routes do
@@ -115,6 +159,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  "GET /me",
                  "GET /me/access",
                  "GET /me/memberships",
+                 "GET /me/menu",
                  "GET /me/modules",
                  "GET /me/notifications",
                  "GET /me/preferences",
@@ -325,6 +370,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/memberships", :self_service},
                  {"GET", "/modules", :self_service},
                  {"GET", "/access", :self_service},
+                 # T-4630: the caller's own side menu
+                 {"GET", "/menu", :self_service},
                  # T-1389: the caller's own preferences (PUT is the first non-GET self_service route)
                  {"GET", "/preferences", :self_service},
                  {"PUT", "/preferences", :self_service},
@@ -367,6 +414,10 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/signers", :tenant_wide},
                  # T-4434: the tax-deduction ticks of the card (H3 B5), declared tenant-wide
                  {"PUT", "/employees/:id/deductions", :tenant_wide},
+                 # T-4437: the print of a card document and the empty form of a card print (H3 B6),
+                 # declared tenant-wide
+                 {"GET", "/employees/print-empty", :tenant_wide},
+                 {"GET", "/employees/:id/print", :tenant_wide},
                  # T-4426: Execute and approve (mode one person), tenant-wide
                  {"POST", "/orders/:id/approve", :tenant_wide},
                  # T-4427: cancel by a cancelling order, tenant-wide
@@ -378,10 +429,15 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/timesheets/:year/:month/close", :tenant_wide},
                  {"POST", "/timesheets/:year/:month/reopen", :tenant_wide},
                  {"GET", "/timesheets/:year/:month/history", :tenant_wide},
+                 # T-4415: the print of the month sheet and its empty form (H6-5), declared tenant-wide
+                 {"GET", "/timesheets/print-empty", :tenant_wide},
+                 {"GET", "/timesheets/:year/:month/print", :tenant_wide},
                  # T-4428: the print of an order, the empty form of a kind and the close, tenant-wide
                  {"POST", "/orders/:id/print", :tenant_wide},
                  {"GET", "/orders/print-empty", :tenant_wide},
                  {"POST", "/orders/:id/close", :tenant_wide},
+                 # T-4592: the printed register of one series, tenant-wide
+                 {"GET", "/orders/print-register", :tenant_wide},
                  # T-4443 (H7-2): the director's orders-for-signature read and print, tenant-wide
                  {"GET", "/orders-for-signature", :tenant_wide},
                  {"GET", "/orders-for-signature/:id", :tenant_wide},
@@ -392,7 +448,26 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/hirings/:id", :tenant_wide},
                  {"POST", "/hirings/:id/steps/:step/complete", :tenant_wide},
                  {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
+                 {"POST", "/hirings/:id/cancel", :tenant_wide},
                  {"POST", "/employees/:id/probation-passed", :tenant_wide},
+                 # T-4451 (H4-1): the basis documents of a dismissal
+                 {"POST", "/dismissal-documents", :tenant_wide},
+                 {"GET", "/dismissal-documents/:id", :tenant_wide},
+                 {"POST", "/dismissal-documents/:id/approve", :tenant_wide},
+                 {"DELETE", "/dismissal-documents/:id", :tenant_wide},
+                 {"POST", "/dismissal-documents/:id/cancel", :tenant_wide},
+                 # T-4457 (H5-2): the leave application routes, declared tenant-wide
+                 {"POST", "/leave-applications", :tenant_wide},
+                 {"GET", "/leave-applications/:id", :tenant_wide},
+                 {"PATCH", "/leave-applications/:id", :tenant_wide},
+                 {"POST", "/leave-applications/:id/approve", :tenant_wide},
+                 {"DELETE", "/leave-applications/:id", :tenant_wide},
+                 # T-4441 (H3 B10): the two reads of the registers of the hiring, both declared tenant-wide.
+                 {"GET", "/registers/contracts", :tenant_wide},
+                 {"GET", "/registers/assignments", :tenant_wide},
+                 # T-4458 (H5-3): the leave balance register of a card and its correction
+                 {"GET", "/employees/:id/leave-balance", :tenant_wide},
+                 {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

@@ -216,6 +216,14 @@ defmodule Letflow.Scheduler.Poller do
   `with_admission/3`, inline `try/rescue -> :ok`. It runs only while
   `Letflow.Modules.Catalog.asset_expiry_enabled?/0` (config `:asset_notifications_enabled`, default off)
   is true; a tenant without an active `assets` install is skipped inside `Reminders.sweep/1`.
+
+  ## T-4606 addition -- the stock conclusion expiry warning
+
+  A THIRTEENTH per-tenant sweep, `maybe_run_stock_conclusion_expiry_sweep/1`, same shape: one
+  `run_sweep/4`, `with_admission/3`, inline `try/rescue -> :ok`. There is NO flag (owner, D-277):
+  the off state is the company that named no recipient, and the sweep stops inside the tenant's
+  own schema before it reads the register. A tenant without an active `stock` install is skipped
+  inside `Letflow.Modules.Stock.ConclusionReminders.sweep/1`.
   """
 
   use GenServer
@@ -328,6 +336,7 @@ defmodule Letflow.Scheduler.Poller do
           maybe_run_deadline_sweep(schemas)
           maybe_run_scheduled_job_sweep(schemas)
           maybe_run_asset_expiry_sweep(schemas)
+          maybe_run_stock_conclusion_expiry_sweep(schemas)
 
           partition_maintenance_state =
             maybe_run_abandoned_start_sweep(schemas, partition_maintenance_state)
@@ -596,6 +605,24 @@ defmodule Letflow.Scheduler.Poller do
         end)
       end)
     end
+  end
+
+  # T-4606 (BP-STOCK-58, slice S9 of `docs/bp/stock/conclusions.md` section 6): the warning before
+  # a customs conclusion ends. There is NO flag (owner, D-277): the off state is the company that
+  # named no recipient, and the sweep stops inside the tenant's own schema before it reads the
+  # register. A tenant without an active `stock` install is skipped inside
+  # `Letflow.Modules.Stock.ConclusionReminders.sweep/1`. The shape of
+  # maybe_run_asset_expiry_sweep/1 above.
+  defp maybe_run_stock_conclusion_expiry_sweep(schemas) do
+    run_sweep(schemas, :stock_conclusion_expiry_sweep, sweep_concurrency(), fn schema_name ->
+      with_admission(schema_name, :stock_conclusion_expiry_sweep, fn ->
+        try do
+          Letflow.Modules.Catalog.stock_conclusion_expiry_sweep(schema_name)
+        rescue
+          _ -> :ok
+        end
+      end)
+    end)
   end
 
   # T-3303 (START-6, P6): the sweep of abandoned empty starts -- an instance whose FIRST task is

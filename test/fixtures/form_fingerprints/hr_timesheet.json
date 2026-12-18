@@ -1,0 +1,14 @@
+{
+ "form": "hr_timesheet",
+ "annex": null,
+ "fingerprint_version": 1,
+ "page": {"height": 11906, "orientation": "landscape", "width": 16838},
+ "margins": {"bottom": 850, "left": 567, "right": 567, "top": 850},
+ "tables": [
+  {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [50.0, 50.0]},
+  {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [50.0, 50.0]},
+  {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [11.8, 88.2]},
+  {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [50.0, 50.0]},
+  {"columns": 2, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [50.0, 50.0]}
+ ]
+}

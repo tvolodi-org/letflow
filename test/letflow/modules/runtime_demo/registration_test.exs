@@ -46,7 +46,7 @@ defmodule Letflow.Modules.RuntimeDemo.RegistrationTest do
   end
 
   test "R4: the production golden stays the production matrix (no runtime_demo row)" do
-    golden = File.read!("priv/permission_matrix/effective.golden")
+    golden = Letflow.GoldenRows.text()
     refute golden =~ "runtime_demo"
     refute golden =~ "RuntimeDemoRead"
   end

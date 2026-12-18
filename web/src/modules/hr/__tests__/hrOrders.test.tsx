@@ -20,7 +20,17 @@ expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-hr' }, isAuthenticated: true }),
 }))
-const clientMock = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
+const clientMock = vi.hoisted(() => ({
+  get: vi.fn(),
+  put: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  delete: vi.fn(),
+  postFile: vi.fn(),
+  getBlob: vi.fn(),
+}))
+const saveBlobMock = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/saveBlob', () => ({ saveBlob: saveBlobMock }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const LIST = '/api/v1/modules/hr/orders'
@@ -69,6 +79,12 @@ function fakeServer(
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone }
     return {}
   })
+  clientMock.getBlob.mockResolvedValue({
+    blob: new Blob(['pdf']),
+    contentType: 'application/pdf',
+    contentDisposition: null,
+    headers: new Headers(),
+  })
   clientMock.post.mockResolvedValue(one)
   clientMock.patch.mockResolvedValue(one)
   clientMock.delete.mockResolvedValue(undefined)
@@ -96,9 +112,15 @@ function Routes() {
 
 beforeEach(() => {
   clientMock.get.mockReset()
+  clientMock.getBlob.mockReset()
   clientMock.post.mockReset()
   clientMock.patch.mockReset()
   clientMock.delete.mockReset()
+  // jsdom has no object URLs: the download of the printed register needs one
+  URL.createObjectURL = vi.fn(() => 'blob:x')
+  clientMock.postFile.mockReset()
+  clientMock.getBlob.mockReset()
+  saveBlobMock.mockReset()
 })
 afterEach(() => cleanup())
 
@@ -112,6 +134,15 @@ describe('W1 the order register', () => {
     // the employees are shown as a count, never as a card id
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.queryByText('c-1')).not.toBeInTheDocument()
+  })
+
+  it('names the kind of every row, never the key of the kind', async () => {
+    fakeServer([{ ...ORDER, record_id: 'o-9', kind: 'leave' }])
+    renderPage('/admin/hr/orders')
+    // the wording of the kind comes from the catalog of the module: a leave order reads "Leave",
+    // never the key of its kind
+    expect(await screen.findByText('Leave')).toBeInTheDocument()
+    expect(screen.queryByText('hr.orders.kind.leave')).not.toBeInTheDocument()
   })
 
   it('asks the server for the series of the open tab and filters by state', async () => {
@@ -149,12 +180,52 @@ describe('W1 the order register', () => {
     expect(screen.getByTestId('registry-details')).toContainElement(record)
   })
 
+  it('prints the register of the series that is open, with the filters of the screen', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    // the filters of the screen are the filters of the printed register: the state and the year
+    // the officer has chosen, and the series of the tab that is open
+    const stateSelect = document.querySelector('select[name="hr-orders-filter-state"]')!
+    const yearSelect = document.querySelector('select[name="hr-orders-filter-year"]')! as HTMLSelectElement
+    const year = Array.from(yearSelect.options)
+      .map((o) => o.value)
+      .filter(Boolean)[0]!
+    fireEvent.change(stateSelect, { target: { value: 'approved' } })
+    fireEvent.change(yearSelect, { target: { value: year } })
+    fireEvent.click(screen.getByTestId('hr-orders-print-register'))
+    await waitFor(() => expect(clientMock.getBlob).toHaveBeenCalledTimes(1))
+    const [path, params] = clientMock.getBlob.mock.calls[0]
+    expect(path).toBe(`${LIST}/print-register`)
+    expect(params).toMatchObject({ series: 'k', state: 'approved', year, lang: 'ru' })
+  })
+
   it('opens the new draft in the detail pane of the register', async () => {
     fakeServer()
     renderPage('/admin/hr/orders')
     await screen.findByText('HR-2026-03-К')
+    // the menu of the register names the kind of the draft (HR slice H6, row H6-6: the bonus and the
+    // three kinds of the working time)
     fireEvent.click(screen.getByTestId('hr-orders-new'))
+    fireEvent.click(await screen.findByTestId('hr-orders-new-bonus'))
     expect(await screen.findByLabelText('Basis')).toBeInTheDocument()
+  })
+
+  it('offers no action of the header when the server refuses the list', async () => {
+    // The rule 3 of the design system (a no-permission state hides the action) and the owner checklist 13
+    // (no dead button): the officer without the HR permission cannot read the orders, so the print of the
+    // register, the empty forms and the new order are not offered next to the refusal of the server —
+    // they would only fail on it. The same shape as the hirings screen (HrHiringsPage).
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === LIST) throw problem(403, 'forbidden')
+      return {}
+    })
+    renderPage('/admin/hr/orders')
+    expect(await screen.findByTestId('permission-denied')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-orders-print-register')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-print-empty')).toBeNull()
+    expect(screen.queryByTestId('hr-orders-new')).toBeNull()
+    expect(screen.queryByTestId('page-header-actions')).toBeNull()
   })
 })
 
@@ -306,5 +377,133 @@ describe('W1 the order screen', () => {
     const en = Object.keys(hrMessages.en).sort()
     expect(Object.keys(hrMessages.ru).sort()).toEqual(en)
     expect(Object.keys(hrMessages.kk).sort()).toEqual(en)
+  })
+})
+
+/** BP-HR-21: the print of the filled and of the empty form through the print routes of the module. */
+describe('the print of the orders', () => {
+  const PDF = { blob: new Blob(['%PDF']), contentType: 'application/pdf', contentDisposition: 'attachment; filename="03.pdf"' }
+
+  it('prints an approved order in the chosen format and language and saves the file of the server', async () => {
+    fakeServer()
+    clientMock.postFile.mockResolvedValue(PDF)
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByText('HR-2026-03-К', { selector: '[data-testid="hr-order-number"]' })
+    fireEvent.click(screen.getByTestId('hr-order-print'))
+    fireEvent.click(screen.getByTestId('hr-order-print-docx-kk'))
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(PDF.blob, '03.pdf'))
+    expect(clientMock.postFile).toHaveBeenCalledWith(`${LIST}/o-1/print?format=docx&lang=kk`, {})
+    // the server moved the order to `printed`: the screen reads it again
+    await waitFor(() =>
+      expect(clientMock.get.mock.calls.filter(([path]) => path === `${LIST}/o-1`).length).toBeGreaterThan(1),
+    )
+  })
+
+  it('prints an approved hiring order', async () => {
+    const hiring = { ...ORDER, kind: 'hiring', series: 'ls' }
+    fakeServer([hiring], hiring)
+    clientMock.postFile.mockResolvedValue(PDF)
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByText('HR-2026-03-К', { selector: '[data-testid="hr-order-number"]' })
+    expect(screen.getByTestId('hr-order-kind')).toHaveTextContent('Hiring')
+    fireEvent.click(screen.getByTestId('hr-order-print'))
+    fireEvent.click(screen.getByTestId('hr-order-print-pdf-ru'))
+    await waitFor(() => expect(clientMock.postFile).toHaveBeenCalledWith(`${LIST}/o-1/print?format=pdf&lang=ru`, {}))
+  })
+
+  it('shows the refusal of the server', async () => {
+    fakeServer()
+    clientMock.postFile.mockRejectedValue(problem(422, 'form_template_outdated'))
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByText('HR-2026-03-К', { selector: '[data-testid="hr-order-number"]' })
+    fireEvent.click(screen.getByTestId('hr-order-print'))
+    fireEvent.click(screen.getByTestId('hr-order-print-pdf-ru'))
+    expect(await screen.findByText('The print template is out of date.')).toBeInTheDocument()
+    expect(saveBlobMock).not.toHaveBeenCalled()
+  })
+
+  it('prints an approved leave order', async () => {
+    const leave = { ...ORDER, kind: 'leave' }
+    fakeServer([leave], leave)
+    clientMock.postFile.mockResolvedValue(PDF)
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByText('HR-2026-03-К', { selector: '[data-testid="hr-order-number"]' })
+    expect(screen.getByTestId('hr-order-print')).toBeEnabled()
+    fireEvent.click(screen.getByTestId('hr-order-print'))
+    fireEvent.click(screen.getByTestId('hr-order-print-pdf-ru'))
+    await waitFor(() => expect(clientMock.postFile).toHaveBeenCalledWith(`${LIST}/o-1/print?format=pdf&lang=ru`, {}))
+  })
+
+  it.each(['draft', 'approved'])('names the employee of a %s leave order by name and personnel number, not by card id', async (state) => {
+    const leave = { ...ORDER, kind: 'leave', state, employees: ['c-1'] }
+    fakeServer([leave], leave)
+    const serve = clientMock.get.getMockImplementation()
+    clientMock.get.mockImplementation(async (path: string, ...rest: unknown[]) =>
+      path === '/api/v1/modules/hr/employees/c-1'
+        ? { record_id: 'c-1', surname: 'Invented', name: 'Employee', personnel_number: '000001' }
+        : serve?.(path, ...rest),
+    )
+    renderPage('/admin/hr/orders/o-1')
+    const employee = await screen.findByTestId('hr-leave-order-employee')
+    expect(employee).toHaveTextContent('Invented Employee')
+    expect(employee).toHaveTextContent('000001')
+    expect(screen.queryByDisplayValue('c-1')).not.toBeInTheDocument()
+    expect(screen.queryByText('Employee card id')).not.toBeInTheDocument()
+    if (state !== 'draft') return
+    // the card id is still what the draft sends back
+    fireEvent.click(screen.getByTestId('hr-order-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalled())
+    expect(clientMock.patch.mock.calls[0][1]).toMatchObject({ employees: ['c-1'] })
+  })
+
+  it.each([
+    // A kind without a print form: the button is disabled with the reason, never an error (`leave`
+    // has a form and is tested above). `other` is a kind the server does not know: the same answer.
+    ['a kind without a print form', { ...ORDER, kind: 'kind_without_form' }, 'No print form for this kind.'],
+    ['an unknown kind', { ...ORDER, kind: 'other' }, 'No print form for this kind.'],
+    ['a draft', DRAFT, 'The order can be printed after it is approved.'],
+    ['a closed order', { ...ORDER, state: 'closed' }, 'A closed or cancelled order is not printed.'],
+    ['a draft dismissal order', { ...DRAFT, kind: 'dismissal', series: 'ls' }, 'The order can be printed after it is approved.'],
+  ])('disables the print of %s and says why', async (_name, order, reason) => {
+    fakeServer([order], order)
+    renderPage('/admin/hr/orders/o-1')
+    expect(await screen.findByTestId('hr-order-print-reason')).toHaveTextContent(reason)
+    expect(screen.getByTestId('hr-order-print')).toBeDisabled()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it.each(['agreement', 'probation_failed'])('prints the empty dismissal form of the type %s', async (type) => {
+    fakeServer()
+    clientMock.getBlob.mockResolvedValue({ ...PDF, contentDisposition: null })
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    // the server has one template per type: an entry without a type would only be refused
+    expect(screen.queryByTestId('hr-orders-print-empty-dismissal-pdf-ru')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId(`hr-orders-print-empty-dismissal-${type}-pdf-ru`))
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(PDF.blob, `dismissal_${type}_empty.pdf`))
+    expect(clientMock.getBlob).toHaveBeenCalledWith(`${LIST}/print-empty`, {
+      kind: 'dismissal',
+      type,
+      format: 'pdf',
+      lang: 'ru',
+    })
+  })
+
+  it('prints the empty form of a kind from the register', async () => {
+    fakeServer()
+    clientMock.getBlob.mockResolvedValue({ ...PDF, contentDisposition: null })
+    renderPage('/admin/hr/orders')
+    await screen.findByText('HR-2026-03-К')
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty'))
+    expect(screen.getByTestId('hr-orders-print-empty-hiring-pdf-ru')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('hr-orders-print-empty-cancellation-pdf-kk'))
+    await waitFor(() => expect(saveBlobMock).toHaveBeenCalledWith(PDF.blob, 'cancellation_empty.pdf'))
+    expect(clientMock.getBlob).toHaveBeenCalledWith(`${LIST}/print-empty`, {
+      kind: 'cancellation',
+      format: 'pdf',
+      lang: 'kk',
+    })
+    expect(clientMock.postFile).not.toHaveBeenCalled()
   })
 })

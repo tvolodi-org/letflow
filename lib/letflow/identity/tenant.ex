@@ -364,6 +364,12 @@ defmodule Letflow.Identity.Tenant do
     * `ui.document_layout_default` (T-1390) — one of the values of the user
       preference `ui.document_layout` (`"row"`, `"tabs"`), or `nil` to clear it
       (read as `"row"`).
+    * `stock.conclusion_warning_days` (T-4605, slice S8 of
+      `docs/bp/stock/conclusions.md`) — a whole number of days from 1 to 365, or
+      `nil` to clear it (absent reads as 30).
+    * `stock.conclusion_warning_user_ids` (T-4605, slice S8) — a list of at
+      most 20 user ids of this company (UUIDs, no repeats), or `nil` to clear it
+      (absent or empty = nobody is warned).
   """
   @spec settings_changeset(t :: %__MODULE__{}, attrs :: map()) :: Ecto.Changeset.t()
   def settings_changeset(tenant, attrs) do
@@ -389,6 +395,8 @@ defmodule Letflow.Identity.Tenant do
     |> validate_leave_public_holidays(settings)
     |> validate_module_upgrade_window(settings)
     |> validate_outbound_caps(settings)
+    |> validate_conclusion_warning_days(settings)
+    |> validate_conclusion_warning_user_ids(settings)
   end
 
   defp validate_settings_value(:settings, _nil_or_other), do: []
@@ -508,6 +516,61 @@ defmodule Letflow.Identity.Tenant do
         end
     end
   end
+
+  # T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): how many days before the end
+  # of a customs conclusion the warning goes out. nil clears the key (absent reads as 30).
+  defp validate_conclusion_warning_days(errors, %{"stock.conclusion_warning_days" => nil}),
+    do: errors
+
+  defp validate_conclusion_warning_days(errors, %{"stock.conclusion_warning_days" => v}) do
+    if is_integer(v) and v in 1..365 do
+      errors
+    else
+      [{:settings, "stock.conclusion_warning_days must be a whole number from 1 to 365"} | errors]
+    end
+  end
+
+  defp validate_conclusion_warning_days(errors, _settings), do: errors
+
+  # T-4605 (slice S8): the users of the company that are warned. nil or an empty list clears the
+  # key (absent or empty = nobody is warned). A user id is a UUID: the bound is checked on the
+  # BYTES first, so a long string never reaches the parser (SF-01).
+  defp validate_conclusion_warning_user_ids(
+         errors,
+         %{"stock.conclusion_warning_user_ids" => nil}
+       ),
+       do: errors
+
+  defp validate_conclusion_warning_user_ids(errors, %{"stock.conclusion_warning_user_ids" => v}) do
+    cond do
+      not is_list(v) ->
+        [{:settings, "stock.conclusion_warning_user_ids must be a list of user ids"} | errors]
+
+      length(v) > Letflow.Identity.TenantSettings.max_conclusion_warning_user_ids() ->
+        [
+          {:settings,
+           "stock.conclusion_warning_user_ids must hold at most #{Letflow.Identity.TenantSettings.max_conclusion_warning_user_ids()} user ids"}
+          | errors
+        ]
+
+      not Enum.all?(v, &conclusion_warning_user_id?/1) ->
+        [{:settings, "stock.conclusion_warning_user_ids must hold user ids (UUIDs)"} | errors]
+
+      Enum.uniq(v) != v ->
+        [{:settings, "stock.conclusion_warning_user_ids must not repeat a user id"} | errors]
+
+      true ->
+        errors
+    end
+  end
+
+  defp validate_conclusion_warning_user_ids(errors, _settings), do: errors
+
+  defp conclusion_warning_user_id?(id) when is_binary(id) and byte_size(id) == 36 do
+    match?({:ok, _}, Ecto.UUID.cast(id))
+  end
+
+  defp conclusion_warning_user_id?(_id), do: false
 
   @doc """
   The platform CEILING of the tenant's outbound send cap (T-2592, pilot gap G4):

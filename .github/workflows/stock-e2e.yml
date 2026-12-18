@@ -25,6 +25,10 @@ jobs:
     # T-1566: pinned; Playwright has no Chromium build for ubuntu-26.04 (what ubuntu-latest became), which ejected merge groups.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -39,8 +43,16 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          MG_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
+          # T-4665: skip only when this same tree already ran the click-through green in the PR's run.
+          if [ "$EVENT_NAME" = "merge_group" ]; then
+            REUSE=$(GITHUB_OUTPUT= python3 -I -B scripts/ci_merge_group_reuse.py --workflow stock-e2e.yml) || REUSE=""
+            echo "$REUSE"
+            if grep -qx 'reuse=true' <<<"$REUSE"; then echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          fi
           case "$EVENT_NAME" in
             schedule|workflow_dispatch|push) echo "run=true" >> "$GITHUB_OUTPUT"; echo "Event $EVENT_NAME: always run."; exit 0 ;;
             pull_request) RANGE="${PR_BASE_SHA}...${PR_HEAD_SHA}" ;;

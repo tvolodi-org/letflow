@@ -1,0 +1,42 @@
+{
+  "name": "hr_notice_register",
+  "display_name": "HR Notice Register",
+  "description": "T-4451 / HR slice H4 (design D3). One register line per approved employer's notice (D-225: a register, not a ledger). Bound to the number definition hr.notice at install; written only inside the approve transaction.",
+  "fields": [
+    {
+      "name": "document_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "employee_id",
+      "type": "string",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "notice_date",
+      "type": "date",
+      "required": true,
+      "queried": true
+    },
+    {
+      "name": "approved_by",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "approved_at",
+      "type": "datetime",
+      "required": true
+    }
+  ],
+  "foreign_keys": [
+    {
+      "name": "fk_hr_notice_register_document_id",
+      "field": "document_id",
+      "references_entity": "hr_dismissal_document"
+    }
+  ]
+}

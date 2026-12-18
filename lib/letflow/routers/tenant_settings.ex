@@ -86,7 +86,13 @@ defmodule Letflow.Routers.TenantSettings do
           "timezone" => TenantTimezone.of(tenant),
           "country" => CountryPack.country_of(settings),
           "leave.days_per_year" => effective_leave_days(settings),
-          "leave.public_holidays" => Map.get(settings, "leave.public_holidays", "excluded")
+          "leave.public_holidays" => Map.get(settings, "leave.public_holidays", "excluded"),
+          # T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): the two keys of the
+          # stock conclusion warning. The days read as 30 and the recipients as empty when the
+          # company set none, so the card, the "ending" pill and the mail agree.
+          "stock.conclusion_warning_days" => TenantSettings.conclusion_warning_days(settings),
+          "stock.conclusion_warning_user_ids" =>
+            TenantSettings.conclusion_warning_user_ids(settings)
         })
 
       {:error, :not_found} ->

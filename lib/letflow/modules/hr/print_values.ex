@@ -1,0 +1,226 @@
+defmodule Letflow.Modules.Hr.PrintValues do
+  @moduledoc """
+  T-4437 (HR slice H3, build task B6; design `docs/bp/hr/h3-hiring.md` section 6): the values the
+  printed forms of the hiring carry -- the helpers the two print mappers share
+  (`Letflow.Modules.Hr.OrderPrint` and `Letflow.Modules.Hr.CardPrint`), so a value is computed
+  once and both mappers print it the same way.
+
+  T-4438 (HR slice H3, build task B7) adds the salary of the contract to them: the labour
+  contract prints the salary the same way as the hiring order (the figures and the Russian
+  words of the SAME amount), so the helper lives here and not in one of the two mappers.
+
+  Nothing is invented: a value the platform does not hold prints blank. The WORDING of a form is
+  the template's text (the message catalog `priv/print_forms/messages.json`), so the tenant's own
+  copy carries it and this module only reads it.
+
+    * `full_name/1` -- the surname, the name and the patronymic of a card;
+    * `name_of/3` -- the name of a record (a position, a unit), blank when it is not held;
+    * `date_words/1` -- a date in Russian words ("02 февраля 2026 года"), the wording the
+      examples of the owner print (design section 6, "Russian words");
+    * `salary_text/1` -- the salary as the figures of a form, blank when it is not held;
+    * `salary_words/1` -- the salary in Russian words: the whole tenge in words and the tiyn in
+      digits, so the words and the figures state the SAME amount (T-4437, T-4438: the order
+      and the contract print the salary the same way);
+    * `word_of/2` -- the wording of a catalog key in the language of the print;
+    * `text/1` -- a text value, blank when it is not one.
+
+  T-4459 (HR slice H5, build task H5-4) adds the values of the two leave templates: the name of
+  a leave type in the wording of the template (`type_name/2`), the counted days in figures and in
+  Russian words (`days_text/1`, `days_words/1`) and the position and the unit of the employee of a
+  card (`position_of/2`, `unit_of/2`). The wording of a leave type is the template's text, so the
+  tenant's own copy carries it.
+  """
+
+  alias Letflow.Documents.FormPrint
+  alias Letflow.Modules.ReadApi
+  alias Letflow.Words
+
+  @doc "The full name of a card: the surname, the name and the patronymic."
+  @spec full_name(map()) :: String.t()
+  def full_name(card) do
+    [card["surname"], card["name"], card["patronymic"]]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.join(" ")
+  end
+
+  @doc "The name of a record of a type, or an empty text when the platform does not hold it."
+  @spec name_of(String.t(), term(), String.t()) :: String.t()
+  def name_of(prefix, id, type) when is_binary(prefix) and is_binary(id) do
+    case ReadApi.lookup(prefix, id, [type]) do
+      {:ok, record} -> text(record["name"])
+      _ -> ""
+    end
+  end
+
+  def name_of(_prefix, _id, _type), do: ""
+
+  @doc """
+  The date of a form in Russian words ("02 февраля 2026 года"), blank when the value is not a
+  date.
+  """
+  @spec date_words(term()) :: String.t()
+  def date_words(value) when is_binary(value) do
+    case Date.from_iso8601(value) do
+      {:ok, day} ->
+        # `date_in_words/1` answers `{:ok, _}` for every date (its error branch is for a value
+        # that is not a date), so the word is the second element of the answer.
+        elem(Words.date_in_words(day), 1)
+
+      _ ->
+        ""
+    end
+  end
+
+  def date_words(_value), do: ""
+
+  @doc """
+  The salary as the FIGURES of a form: the stored amount as a plain text.
+
+  The store keeps the amount as it was written (a JSON number, a decimal or a text amount), so
+  every form of it is printed.
+  """
+  @spec salary_text(term()) :: String.t()
+  def salary_text(%Decimal{} = value), do: Decimal.to_string(value, :normal)
+  def salary_text(value) when is_binary(value), do: value
+  def salary_text(value) when is_integer(value), do: Integer.to_string(value)
+
+  def salary_text(value) when is_float(value),
+    do: Decimal.to_string(Decimal.from_float(value), :normal)
+
+  def salary_text(_value), do: ""
+
+  @doc """
+  The salary in Russian words: the whole tenge in words and the tiyn (a hundredth of a tenge) in
+  digits, so the words and the figures state the SAME amount.
+
+  A fraction of a tenge cannot be stated in words, so it is refused and the words stay blank:
+  nothing is invented and no amount is rounded. The tenge is truncated, never rounded up, and
+  the tiyn that was cut off is printed after it -- `Letflow.Words.amount_in_words/1` refuses a
+  fraction of a tenge.
+  """
+  @spec salary_words(term()) :: String.t()
+  def salary_words(value) do
+    case decimal(value) do
+      nil ->
+        ""
+
+      amount ->
+        case whole_and_tiyn(amount) do
+          {:ok, whole, tiyn} ->
+            case Words.amount_in_words(whole) do
+              {:ok, words} -> words_with_tiyn(words, tiyn)
+              {:error, _} -> ""
+            end
+
+          :error ->
+            ""
+        end
+    end
+  end
+
+  # The amount as its whole tenge and its tiyn (a hundredth of a tenge). An amount finer than a
+  # tiyn cannot be stated in words, so it is refused and the words stay blank.
+  defp whole_and_tiyn(amount) do
+    hundredths = Decimal.mult(amount, 100)
+
+    if Decimal.integer?(hundredths) do
+      tiyn = rem(Decimal.to_integer(hundredths), 100)
+      {:ok, div(Decimal.to_integer(hundredths), 100), tiyn}
+    else
+      :error
+    end
+  end
+
+  # The words of the amount: the whole tenge in words and the tiyn in digits. A whole amount has
+  # no tiyn, so it carries the words of the tenge alone.
+  defp words_with_tiyn(words, 0), do: words
+
+  defp words_with_tiyn(words, tiyn) do
+    words <> " тенге " <> String.pad_leading(Integer.to_string(tiyn), 2, "0") <> " тиын"
+  end
+
+  defp decimal(%Decimal{} = value), do: value
+  defp decimal(value) when is_integer(value), do: Decimal.new(value)
+  defp decimal(value) when is_float(value), do: Decimal.from_float(value)
+
+  defp decimal(value) when is_binary(value) do
+    case Decimal.parse(value) do
+      {decimal, ""} -> decimal
+      _ -> nil
+    end
+  end
+
+  defp decimal(_value), do: nil
+
+  @doc "The wording of a catalog key in the language of the print (`ru` or `kk`)."
+  @spec word_of(String.t(), String.t()) :: String.t()
+  def word_of(key, lang) do
+    case FormPrint.catalog()[key] do
+      %{"ru" => ru, "kk" => kk} -> if lang == "kk", do: kk, else: ru
+      _ -> ""
+    end
+  end
+
+  @doc "A text value, or an empty text when it is not one."
+  @spec text(term()) :: String.t()
+  def text(value) when is_binary(value), do: value
+  def text(_value), do: ""
+
+  @doc """
+  The name of a leave type in the wording of the template (`ru` or `kk`): the three types of the
+  leave slice (`annual_leave`, `unpaid_leave`, `study_leave`). An unknown type prints blank: the
+  platform states no name it does not hold.
+  """
+  @spec type_name(term(), String.t()) :: String.t()
+  def type_name("annual_leave", lang), do: word_of("hr_leave.type_annual", lang)
+  def type_name("unpaid_leave", lang), do: word_of("hr_leave.type_unpaid", lang)
+  def type_name("study_leave", lang), do: word_of("hr_leave.type_study", lang)
+  def type_name(_type, _lang), do: ""
+
+  @doc """
+  Whether a filled leave print leaves out the leave-pay clause (`hide_if` of the two layouts):
+  true for the two types that are not annual paid leave. No type (the empty print) keeps it.
+  """
+  @spec no_pay_clause?(term()) :: boolean()
+  def no_pay_clause?(type), do: type in ["unpaid_leave", "study_leave"]
+
+  @doc "The counted days of a leave as a plain text; blank when the platform holds no count."
+  @spec days_text(term()) :: String.t()
+  def days_text(days) when is_integer(days), do: Integer.to_string(days)
+  def days_text(_days), do: ""
+
+  @doc """
+  The counted days of a leave in Russian words ("одиннадцать"). The word of the unit ("дней") is
+  the text of the template, so the tenant's own copy carries it; the words of the number are the
+  same words an amount uses.
+  """
+  @spec days_words(term()) :: String.t()
+  def days_words(days) when is_integer(days) do
+    case Words.amount_in_words(days) do
+      {:ok, words} -> words
+      {:error, _} -> ""
+    end
+  end
+
+  def days_words(_days), do: ""
+
+  @doc "The position of the employee of a card; blank when the platform holds none."
+  @spec position_of(String.t(), map()) :: String.t()
+  def position_of(prefix, card) when is_binary(prefix) and is_map(card) do
+    with {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], ["org_employee"]) do
+      name_of(prefix, employee["position_id"], "org_position")
+    else
+      _ -> ""
+    end
+  end
+
+  @doc "The unit of the employee of a card; blank when the platform holds none."
+  @spec unit_of(String.t(), map()) :: String.t()
+  def unit_of(prefix, card) when is_binary(prefix) and is_map(card) do
+    with {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], ["org_employee"]) do
+      name_of(prefix, employee["org_unit_id"], "org_unit")
+    else
+      _ -> ""
+    end
+  end
+end

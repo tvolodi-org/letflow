@@ -17,6 +17,20 @@ The repository moved to `tvolodi-org/letflow` on 2026-10-14 (T-0165). The old
 3. GitHub runs the same checks on a temporary `gh-readonly-queue/main/...` branch
    and squash-merges the pull request when they pass.
 
+## Reuse of a green pull-request run (T-4665)
+
+A `merge_group` run skips its heavy legs (backend static + shards, and the frontend, mobile,
+UAT-tooling and stock e2e legs that passed in the pull request's own run) only when the git
+tree of the merge-group commit equals the tree of the pull request head, the group base is
+an ancestor of that head, `ci-main-red` is not set, and the latest `pull_request` run for
+that head is green on its first attempt and younger than 24 h. In every other case, and on
+any API error, the full run goes. The rules are in `scripts/ci_merge_group_reuse.py`.
+
+Every merge-group run says which way it went in the summary of job "Merge-group reuse
+decision": `merge_group reuse: tree <hash> green run <id>` or `merge_group reuse: none
+(<reason>)` (stock e2e prints the same line in the log of its "Decide" step). The push run
+on `main` and the nightly Extended CI are unchanged.
+
 ## Emergency
 
 If the queue itself is broken, a repository admin can disable the ruleset

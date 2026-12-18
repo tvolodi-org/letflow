@@ -31,7 +31,7 @@ marked UNVERIFIED.
 | The country pack's own note that "a leave that spans a public holiday" changes an algorithm and was left out until a tenant needs it | `lib/letflow/country_pack.ex:58-60` | this slice is that moment: the algorithm is in core code, the choice is a tenant setting |
 | One-action approval on a route stage (executor = approver, two log facts) | `lib/letflow/approval/stage.ex:184-187` (`one_action_fact!`) | "Execute and approve" in `one person` mode |
 | The versioned documents service: draft, issue with a number, cancel | `lib/letflow/documents.ex:299` (`create_draft`), `:576` (`issue`), `:1035` (`cancel`) | the application and the order are documents of this service |
-| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex:429` (`cancel_number`) | the К series of the order |
+| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex:500` (`cancel_number`) | the К series of the order |
 | The tenant copy of a country default print form | `lib/letflow/documents/official_form_templates.ex:77` (`copy_default`), `:209` (`active_for_print`) | the two print forms of this slice |
 
 **What H5 needs from the earlier HR slices (PLANNED, not on the trunk).** H1: the HR module shell, the employee card with the

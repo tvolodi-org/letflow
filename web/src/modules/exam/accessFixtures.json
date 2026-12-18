@@ -1,0 +1,28 @@
+{
+  "platformAdmin": [
+    "ExamAuthoringWrite",
+    "ExamCertificateIssue",
+    "ExamSessionRead",
+    "ExamSessionReportEvent",
+    "ExamSessionSave",
+    "ExamSessionStart",
+    "ExamSessionSubmit"
+  ],
+  "tenantAdmin": [
+    "ExamAuthoringWrite",
+    "ExamCertificateIssue",
+    "ExamSessionRead",
+    "ExamSessionReportEvent",
+    "ExamSessionSave",
+    "ExamSessionStart",
+    "ExamSessionSubmit"
+  ],
+  "candidate": [
+    "ExamCertificateIssue",
+    "ExamSessionRead",
+    "ExamSessionReportEvent",
+    "ExamSessionSave",
+    "ExamSessionStart",
+    "ExamSessionSubmit"
+  ]
+}

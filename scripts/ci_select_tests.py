@@ -274,6 +274,7 @@ ROUTE_INVENTORY_TESTS = [
     "test/letflow/api/route_scope_resolver_test.exs",
     "test/letflow/api/route_scope_on_flip_blocker_test.exs",
     "test/letflow/api/route_scope_exam_guard_test.exs",
+    "test/letflow/api/route_scope_module_rows_test.exs",
     # T-3034: the admission counters of the node. One file reads the public
     # liveness route (the aggregate figures), the other the platform-scope
     # route (the per-tenant rows): a route change can break either, and the

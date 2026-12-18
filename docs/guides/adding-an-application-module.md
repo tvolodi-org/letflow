@@ -69,7 +69,7 @@ Rather than hand-writing `def manifest/0`, import and call the
 `defmanifest/1` macro (`Letflow.Modules.Module.defmanifest/1`), which both
 generates `manifest/0` and raises a `CompileError` at compile time if any
 `role_grants` atom is missing from `permissions`. `Letflow.Modules.Exam`
-(`lib/letflow/modules/exam/exam.ex:20-76`) is the worked example:
+(`lib/letflow/modules/exam/exam.ex::defmanifest`) is the worked example:
 
 ```elixir
 defmodule Letflow.Modules.Exam do
@@ -116,7 +116,7 @@ a replacement for the `@callback` contract.
 ## 3. Manifest fields, permissions, role_grants, route_policies, and the Catalog fallback
 
 The manifest map shape (`t:Letflow.Modules.Module.manifest/0`,
-`lib/letflow/modules/module.ex:63-73`):
+`lib/letflow/modules/module.ex::manifest`):
 
 | Field | Shape | Meaning |
 |---|---|---|
@@ -135,7 +135,7 @@ The manifest map shape (`t:Letflow.Modules.Module.manifest/0`,
 A module **declares its own permission atoms and grants them only to
 existing platform roles** — it cannot create a role and cannot grant a core
 permission (checked by `Letflow.Modules.Catalog.validate/1`,
-`lib/letflow/modules/catalog.ex:130-169`, whose six rules are
+`lib/letflow/modules/catalog.ex::validate`, whose six rules are
 `{:unknown_role, _}`, `{:ungranted_permission_declared, _}`,
 `{:core_permission_collision, _}`, `{:unknown_dependency, _}`,
 `{:duplicate_module_id, _}`, `{:undeclared_route_permission, _}`).
@@ -143,17 +143,17 @@ permission (checked by `Letflow.Modules.Catalog.validate/1`,
 Two fallback points in `lib/letflow/api/authorization.ex` are how core code
 picks up a module's permissions and grants without ever naming the module:
 
-- `Letflow.Api.Authorization.permissions/0` (`authorization.ex:448`) —
+- `Letflow.Api.Authorization.permissions/0` (`lib/letflow/api/authorization.ex::permissions`) —
   `core_permissions() ++ Letflow.Modules.Catalog.permissions()`.
-- `Letflow.Api.Authorization.role_allows?/2` (`authorization.ex:1106-1108`) —
+- `Letflow.Api.Authorization.role_allows?/2` (`lib/letflow/api/authorization.ex::role_allows?`) —
   `core_role_allows?(role, permission) or permission in Letflow.Modules.Catalog.role_grants(role)`.
   This is the **last** `role_allows?/2` clause; `:PLATFORM_ADMIN`'s existing
-  catch-all (`authorization.ex:1113`) and every other core per-role clause
+  catch-all (`lib/letflow/api/authorization.ex::core_role_allows?`) and every other core per-role clause
   are checked first, and the Catalog fallback only fires once none of them
   matched.
 
 A module's own HTTP routes resolve their required permission through a third
-fallback, `endpoint_policy_key/2`'s Catalog clause (`authorization.ex:883-895`,
+fallback, `endpoint_policy_key/2`'s Catalog clause (`lib/letflow/api/authorization.ex::module_route_permission`,
 `module_route_permission/3`), which matches the request's method and
 sub-path against the module's own `route_policies` list.
 
@@ -170,13 +170,13 @@ module without it keeps its hash. No production module opts in yet.
 ## 4. Router mounting and the 404 gate
 
 `Letflow.Plugs.ApiPipeline` mounts `Letflow.Routers.Modules` at `/modules`
-(full path `/api/v1/modules/<module_id>/<rest...>`, `lib/letflow/plugs/api_pipeline.ex:166`),
+(full path `/api/v1/modules/<module_id>/<rest...>`, `lib/letflow/plugs/api_pipeline.ex::Letflow.Routers.Modules`),
 a **plain `Plug`**, not `Letflow.Api.AuthorizedRouter` — see
 `lib/letflow/routers/modules.ex`'s own moduledoc for why the authorization
 check must come from the module's own `router/0`, not this dispatcher.
 
-`Letflow.Routers.Modules.call/2` (`lib/letflow/routers/modules.ex:81-90`)
-looks up `module_id` in the path, and `resolve/2` (`modules.ex:127-145`)
+`Letflow.Routers.Modules.call/2` (`lib/letflow/routers/modules.ex::call`)
+looks up `module_id` in the path, and `resolve/2` (`lib/letflow/routers/modules.ex::resolve`)
 decides in this order:
 
 1. `Letflow.Modules.Installs.installed?/2` — a real DB round trip, computed
@@ -206,7 +206,7 @@ The manifest's `:pack` field is a path **relative to `priv/`**
 `Path.join(Application.app_dir(:letflow, "priv"), pack_path)`
 (`lib/letflow/modules/installs.ex`'s `read_pack_document/1`).
 
-`Letflow.Modules.Installs.install/3` (`lib/letflow/modules/installs.ex:70-84`)
+`Letflow.Modules.Installs.install/3` (`lib/letflow/modules/installs.ex::install`)
 does all of this inside **one** `Repo.transaction/1`:
 
 1. reject an unknown module id, an already-installed module, or a module
@@ -219,7 +219,7 @@ does all of this inside **one** `Repo.transaction/1`:
 
 Any step failing rolls back every write, pack install included.
 
-> **BREAKING (PR #2539, GH #2531).** `POST /api/v1/tenant/modules` and `POST /api/v1/tenant/solutions` now REQUIRE a non-blank `rationale` in the body; a missing or blank one is 422 `rationale is required` and nothing is installed (`lib/letflow/routers/tenant_modules.ex:66-76`, `lib/letflow/routers/tenant_solutions.ex:44-51`). A solution install applies ONE rationale to each of its modules. Internal, non-HTTP callers of `Installs.install/3` pass a fixed, reviewed constant (`lib/letflow/modules/installs.ex:31-35`, `fetch_rationale/1` at `:267`). `on_install/3` receives `ctx`, a `%Letflow.Modules.InstallContext{actor_id: installer_user_id, rationale: text, tenant_prefix: prefix, pack_entity_definition_ids: ...}` struct (`lib/letflow/modules/install_context.ex`; the callback contract is `lib/letflow/modules/module.ex:33-40`). A module whose `on_install/3` calls `Letflow.Modules.EntityActivation.activate_and_promote/3` activates and promotes its own pack's entity definitions (`entity_activation.ex:61-67`; activation is not automatic: a module that does not call the helper gets none). If a same-name definition already exists in the tenant, active or not, the install fails with `{:entity_name_conflict, name}` and rolls back (`entity_activation.ex:98-100`; section 5a).
+> **BREAKING (PR #2539, GH #2531).** `POST /api/v1/tenant/modules` and `POST /api/v1/tenant/solutions` now REQUIRE a non-blank `rationale` in the body; a missing or blank one is 422 `rationale is required` and nothing is installed (`lib/letflow/routers/tenant_modules.ex::handle_install`, `lib/letflow/routers/tenant_solutions.ex::handle_install`). A solution install applies ONE rationale to each of its modules. Internal, non-HTTP callers of `Installs.install/3` pass a fixed, reviewed constant (`lib/letflow/modules/installs.ex::fetch_rationale`). `on_install/3` receives `ctx`, a `%Letflow.Modules.InstallContext{actor_id: installer_user_id, rationale: text, tenant_prefix: prefix, pack_entity_definition_ids: ...}` struct (`lib/letflow/modules/install_context.ex`; the callback contract is `lib/letflow/modules/module.ex::on_install`). A module whose `on_install/3` calls `Letflow.Modules.EntityActivation.activate_and_promote/3` activates and promotes its own pack's entity definitions (`lib/letflow/modules/entity_activation.ex::activate_and_promote`; activation is not automatic: a module that does not call the helper gets none). If a same-name definition already exists in the tenant, active or not, the install fails with `{:entity_name_conflict, name}` and rolls back (`lib/letflow/modules/entity_activation.ex::entity_name_conflict`; section 5a).
 
 **The install rationale is required (decision 0052 D3, breaking).** `install/3`
 takes `opts[:rationale]`: a non-blank string, the installer's own justification.
@@ -232,7 +232,7 @@ rationale for every module of the solution); a missing or blank value is 422
 constant naming its cause (for example `mix letflow.seed.exam_fixtures`:
 `"seed: exam fixtures (mix letflow.seed.exam_fixtures)"`). This applies to every
 module, including ones that only export `on_install/2`.
-`Letflow.Modules.Exam.on_install/2` (`lib/letflow/modules/exam/exam.ex:97-120`)
+`Letflow.Modules.Exam.on_install/2` (`lib/letflow/modules/exam/exam.ex::on_install`)
 is the worked example: it seeds four `entity_field_restrictions` rows,
 idempotently (`on_conflict: :nothing`), so calling it twice against the same
 tenant schema is a safe no-op.
@@ -398,13 +398,13 @@ script-bound (R5); this section is the contract a handler is written against.
 ## 6. Registration: `config/config.exs`, `config/test.exs`, and `catalog_test.exs`
 
 `Letflow.Modules.Catalog` reads its module list once, at compile time, via
-`Application.compile_env(:letflow, :modules, [])` (`lib/letflow/modules/catalog.ex:57`).
+`Application.compile_env(:letflow, :modules, [])` (`lib/letflow/modules/catalog.ex::@modules`).
 Registering a new module means editing **both** config files, plus the test
 that pins their contents:
 
 - `config/config.exs` (`config :letflow, :modules`) — `[Letflow.Modules.Exam, Letflow.Modules.Org, Letflow.Modules.CatalogItems, Letflow.Modules.Procurement, Letflow.Modules.Locations]`
   — the real, production module list. Add your entry module here.
-- `config/test.exs:294` — `config :letflow, :modules, [...]` — the test-env
+- `config/test.exs::modules` — `config :letflow, :modules, [...]` — the test-env
   list, currently `[Letflow.Modules.Exam, Letflow.Modules.Org, Letflow.Modules.CatalogItems, Letflow.Modules.Procurement, Letflow.Modules.Locations,
   Letflow.Modules.Fixture, Letflow.Modules.FixtureDependent,
   Letflow.Modules.FixtureFailingInstall, ...]` (more fixtures follow;
@@ -430,8 +430,14 @@ this out by name.
 
 ## 6a. The effective-permission golden file (GH #2586 / REQ-498)
 
-`priv/permission_matrix/effective.golden` is the committed effective
-permission matrix: one line per role x permission atom
+The files under `priv/permission_matrix/` are the committed effective
+permission matrix: `core.golden` for the core permissions and one
+`modules/<id>.golden` for each module's permissions, its version and the kinds
+of its permissions, so a change to one module rewrites only that module's file.
+`--write` writes all of them and `--check` reads all of them as one matrix. A
+module's permissions are listed there, not by hand in `docs/roles.md`. New rows
+of a module's process map go to the module's own map `docs/bp/<module>.json`,
+not to `docs/bp/platform.json`. The matrix has one line per role x permission atom
 (`Authorization.roles/0` x `Authorization.permissions/0`) with `allowed`,
 the atom's `owner` (`core` or `module:<id>`) and `via` (`core` when the row
 is true without any manifest `role_grants`, `grant` when only a manifest's
@@ -536,7 +542,7 @@ rules below regardless).
 `config :letflow, :modules_uninstall_enabled` (`Installs.uninstall_enabled?/0`) is false, the default.
 
 `PUT /api/v1/tenant/modules/:module_id/settings` (`authz_put "/:module_id/settings"`,
-`lib/letflow/routers/tenant_modules.ex:44-46`, gated by `:ModulesManage`)
+`lib/letflow/routers/tenant_modules.ex::handle_put_settings`, gated by `:ModulesManage`)
 delegates to `Letflow.Modules.Installs.put_settings/3`
 (`lib/letflow/modules/installs.ex`), which:
 

@@ -160,12 +160,6 @@ defmodule Letflow.Api.Authorization do
     `PUT|DELETE /time-codes/:kind`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
     Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
     tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
-  * `:HrAccess` (T-4373, HR build slice 1 P-1, D-276 option A) — the Chief HR Officer permission for HR
-    data and HR routes. Route-level since T-4374 only on `PUT /number-sequences/:key/counter` (the personnel counter edit); the other HR routes follow.
-    Tenant scope; held by NO built-in role: explicit `false` clauses keep both TENANT_ADMIN and
-    PLATFORM_ADMIN out of their catch-alls (the second carve-out after `:TasksWorkInScope`), so a tenant
-    administrator has no HR access by default. He may grant it to himself: `grantable/0` lists it under
-    `TENANT_ADMIN`, so the per-tenant overlay (`role_allows?/3`, `has_permission_in_scope?/4`) can add it.
   * `:OfficialFormTemplatesManage` (T-2003, decision 0089 D5) — route-level on the nine routes
     under `/documents/official-form-templates`; TENANT_ADMIN by the derived tenant-scope rule,
     PLATFORM_ADMIN by the catch-all (no false clause, unlike `:ApprovalRulesManage`); not in
@@ -449,7 +443,6 @@ defmodule Letflow.Api.Authorization do
           | :PhotosDelete
           | :OutboundDestinationsManage
           | :ApprovalRoutesManage
-          | :HrAccess
           | :TimeCodesManage
 
   @type access_decision_kind :: :Allow | :Deny403 | :AllowWithRowFilter
@@ -672,8 +665,6 @@ defmodule Letflow.Api.Authorization do
     :OutboundDestinationsManage,
     # T-4219 approval route (BP-PLATFORM-39, D-253): set who and how many approve per module. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
     :ApprovalRoutesManage,
-    # T-4373 (HR build slice 1, P-1, D-276 option A): the Chief HR Officer permission. Tenant scope; held by no built-in role (explicit false clauses for TENANT_ADMIN and PLATFORM_ADMIN); the tenant administrator may grant it through the overlay (`grantable/0`).
-    :HrAccess,
     # HR build slice 5 B2 (T-4401, D-276): the tenant's time-code table. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
     :TimeCodesManage
   ]
@@ -703,7 +694,7 @@ defmodule Letflow.Api.Authorization do
   def roles, do: @roles
 
   @doc """
-  All seventy-four core `Permission` values — R-Co's fourteen, plus REQ-075's
+  All seventy-three core `Permission` values — R-Co's fourteen, plus REQ-075's
   `:TenantsManage`, plus REQ-076's `:RolesManage`, plus REQ-212's
   `:AttachmentsManage`/`:AttachmentsRead`, plus ISS-0389's
   `:InstancesAdvanceTimer`, plus REQ-309's four entity-subsystem permissions
@@ -756,8 +747,7 @@ defmodule Letflow.Api.Authorization do
   (card photo gallery writes, read in-handler by `Letflow.Modules.Assets.CardPhotos`), plus
   T-2597's `:OutboundDestinationsManage` (the per-tenant outbound allow-list under
   `/outbound-destinations`; TENANT_ADMIN and PLATFORM_ADMIN, never a PROCESS_DESIGNER), plus
-  T-4373's `:HrAccess` (the Chief HR Officer permission, held by no built-in role, grantable to
-  TENANT_ADMIN through the overlay), plus T-4401's `:TimeCodesManage` (the tenant's time-code table
+  T-4401's `:TimeCodesManage` (the tenant's time-code table
   under `/time-codes`, TENANT_ADMIN only).
   Each has exactly one scope, see `permission_scope/1`.
 
@@ -818,14 +808,13 @@ defmodule Letflow.Api.Authorization do
     database-resolved tenant is the configured platform tenant.
     """
     @enforce_keys [:user_id, :roles]
-    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}, user_grants: []]
+    defstruct [:user_id, :roles, platform_tenant?: false, role_overlay: %{}]
 
     @type t :: %__MODULE__{
             user_id: String.t(),
             roles: [Letflow.Api.Authorization.role()],
             platform_tenant?: boolean(),
-            role_overlay: Letflow.Api.Authorization.role_overlay(),
-            user_grants: [atom()]
+            role_overlay: Letflow.Api.Authorization.role_overlay_input()
           }
   end
 
@@ -1623,62 +1612,9 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("POST", "/number-sequences"), do: :NumberSequencesManage
   def endpoint_policy_key("GET", "/number-sequences"), do: :NumberSequencesManage
   # T-4374 (HR build slice 3, P-3): the counter edit is the HR officer's, not the administrator's.
+  # A core route that asks for a permission of module hr; the module's own routes are declared in
+  # `priv/modules/hr/access.json` (T-4646) and resolved by the module route fallback below.
   def endpoint_policy_key("PUT", "/number-sequences/:key/counter"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/employees"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id"), do: :HrAccess
-  # T-4407 (HR B4): the change of a card and its change log are the HR officer's.
-  def endpoint_policy_key("PATCH", "/modules/hr/employees/:id"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id/history"), do: :HrAccess
-  # T-4434 (HR H3 B5): the tax-deduction ticks of the card are the HR officer's, like the card
-  # itself. The module manifest cannot carry this key: a `route_policies` entry may only name a
-  # permission of the module's own (catalog rule: `{:undeclared_route_permission, permission}`),
-  # and `:HrAccess` is a core permission.
-  def endpoint_policy_key("PUT", "/modules/hr/employees/:id/deductions"), do: :HrAccess
-  # T-4425 (HR B2): the draft order routes of module hr are the HR officer's.
-  def endpoint_policy_key("GET", "/modules/hr/orders"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders"), do: :HrAccess
-  # T-4428 (HR B5): the print of an order, the empty form of a kind and the mark after the paper
-  # signature are the HR officer's, like the order itself. The LITERAL path of the empty form
-  # stands BEFORE the `:id` clause, so "print-empty" is not read as an order id.
-  def endpoint_policy_key("GET", "/modules/hr/orders/print-empty"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/print"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/close"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/orders/:id"), do: :HrAccess
-  def endpoint_policy_key("PATCH", "/modules/hr/orders/:id"), do: :HrAccess
-  def endpoint_policy_key("DELETE", "/modules/hr/orders/:id"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/employees/:id/documents"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/approve"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/orders/:id/cancel"), do: :HrAccess
-  # T-4413 (HR H6-2): the month sheet routes are the HR officer's.
-  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/corrections"),
-    do: :HrAccess
-
-  def endpoint_policy_key("DELETE", "/modules/hr/timesheets/:year/:month/corrections/:id"),
-    do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/close"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/timesheets/:year/:month/reopen"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/timesheets/:year/:month/history"), do: :HrAccess
-
-  # T-4436 (H3 B3): the hiring process and the "probation passed" mark.
-  def endpoint_policy_key("GET", "/modules/hr/hirings"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/hirings"), do: :HrAccess
-  def endpoint_policy_key("GET", "/modules/hr/hirings/:id"), do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/complete"),
-    do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/hirings/:id/steps/:step/not-needed"),
-    do: :HrAccess
-
-  def endpoint_policy_key("POST", "/modules/hr/employees/:id/probation-passed"), do: :HrAccess
-
-  # T-4408 (HR H1 B5): the Company signer with a date range is the HR officer's, like the card.
-  def endpoint_policy_key("GET", "/modules/hr/signers"), do: :HrAccess
-  def endpoint_policy_key("POST", "/modules/hr/signers"), do: :HrAccess
   # REQ-561 (GH #3194): tenant scheduled jobs, one key for all six routes.
   def endpoint_policy_key("GET", "/scheduled-jobs"), do: :ScheduledJobsManage
   def endpoint_policy_key("GET", "/scheduled-jobs/:id"), do: :ScheduledJobsManage
@@ -1759,6 +1695,9 @@ defmodule Letflow.Api.Authorization do
   # /api/v1/me/access). See this module's moduledoc "MyAccessRead" section.
   def endpoint_policy_key("GET", "/me/access"), do: :MyAccessRead
 
+  # T-4630: the caller's own side menu (the installed modules' menu records); same permission.
+  def endpoint_policy_key("GET", "/me/menu"), do: :MyAccessRead
+
   # T-2195: the bare GET /me answers the same as /me/access (it was :Unknown, hence a 403 for every role).
   def endpoint_policy_key("GET", "/me"), do: :MyAccessRead
 
@@ -1798,10 +1737,10 @@ defmodule Letflow.Api.Authorization do
 
   # REQ-401 §4 — the Catalog-module route fallback. Every module route is
   # mounted at `/modules/<id>/<rest>` (relative to `/api/v1`, same convention
-  # every clause above uses). Resolves to the permission atom the module's
-  # own manifest `route_policies` declares for `(method, "/" <> rest)`, or
-  # `:Unknown` if the module id is unregistered or no route_policies entry
-  # matches — see `module_route_permission/3` below. Inserted immediately
+  # every clause above uses). Resolves to the permission atom the module declares
+  # for `(method, "/" <> rest)` in its manifest's `route_policies` or in the
+  # `routes` of its `access.json` (T-4646, D-286), or `:Unknown` if the id is
+  # unregistered or no route matches (`module_route_permission/3`). Inserted immediately
   # before the final catch-all; every clause above keeps its exact position
   # and body, so no existing (method, path) pair's result changes.
   def endpoint_policy_key(method, "/modules/" <> rest) do
@@ -1820,7 +1759,8 @@ defmodule Letflow.Api.Authorization do
         :Unknown
 
       {:ok, entry_module} ->
-        entry_module.manifest().route_policies
+        entry_module.manifest()
+        |> Letflow.Modules.Catalog.route_policies_of()
         |> Enum.find(fn {route_method, path_pattern, _permission} ->
           route_method == method and path_pattern == sub_path
         end)
@@ -1882,8 +1822,7 @@ defmodule Letflow.Api.Authorization do
         # ISS-0993 rule 3: a platform-scope permission is denied unless the
         # caller is a PLATFORM_ADMIN of the platform tenant; evaluated before
         # the role matrix so the PLATFORM_ADMIN catch-all cannot bypass it.
-        if not has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) and
-             not user_granted?(ctx, required) do
+        if not has_permission_in_scope?(roles, required, ctx.platform_tenant?, ctx.role_overlay) do
           %AccessDecision{kind: :Deny403, task_scope: nil}
         else
           if endpoint == :TasksList and not reads_all_tasks?(roles, ctx.platform_tenant?) do
@@ -2045,7 +1984,6 @@ defmodule Letflow.Api.Authorization do
   def required_permission(:OutboundDestinationsManage), do: :OutboundDestinationsManage
   def required_permission(:ApprovalRulesManage), do: :ApprovalRulesManage
   def required_permission(:ApprovalRoutesManage), do: :ApprovalRoutesManage
-  def required_permission(:HrAccess), do: :HrAccess
   def required_permission(:TimeCodesManage), do: :TimeCodesManage
   def required_permission(:LedgerSettingsManage), do: :LedgerSettingsManage
   def required_permission(:NotificationTemplatesManage), do: :NotificationTemplatesManage
@@ -2142,7 +2080,12 @@ defmodule Letflow.Api.Authorization do
   value, like `platform_tenant?`. `%{}` is the baseline matrix. The overlay is sanitised against
   `grantable/0` and is only consulted for tenant-scope permissions.
   """
-  @spec has_permission_in_scope?([role()], permission() | atom(), boolean(), role_overlay()) ::
+  @spec has_permission_in_scope?(
+          [role()],
+          permission() | atom(),
+          boolean(),
+          role_overlay_input()
+        ) ::
           boolean()
   def has_permission_in_scope?(roles, permission, platform_tenant?, overlay) do
     case permission_scope(permission) do
@@ -2220,27 +2163,45 @@ defmodule Letflow.Api.Authorization do
   @typedoc "Per-tenant add-only grants: role => granted permission atoms (closed by `grantable/0`)."
   @type role_overlay :: %{optional(role()) => [atom()]}
 
+  @typedoc """
+  What a decision takes as overlay: the map itself, or the request's lazy reader of it
+  (`Letflow.Api.TenantGrants.lazy_for/3`), called with the permission asked about.
+  """
+  @type role_overlay_input :: role_overlay() | (atom() -> role_overlay())
+
+  # The roles a company may give a permission to. No platform role, no agent, no candidate.
+  @grantable_roles [
+    :TENANT_ADMIN,
+    :TENANT_AUDITOR,
+    :STOREKEEPER,
+    :PROCESS_DESIGNER,
+    :PROCESS_OPERATOR,
+    :TASK_WORKER
+  ]
+
+  # The grants the core lists by role (T-1570, D-097).
+  @core_grantable %{STOREKEEPER: [:AssetsRead, :AssetsPost]}
+
   @doc """
-  The closed set of grants a tenant may switch on (T-1570, D-097): STOREKEEPER may read and post
-  assets; T-4373 (D-276): TENANT_ADMIN may be granted `:HrAccess` (the stored switch for it comes with the HR module). AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite stay administrator-only. This constant,
-  not stored data, decides what can ever be granted.
+  The closed set of grants a tenant may switch on: STOREKEEPER may read and post assets (T-1570,
+  D-097), and every permission a registered module declares as `restricted` in its `access.json`
+  (T-4645, D-286) may be given to EVERY tenant-assignable role (T-4555, owner D-276 point 1: the
+  tenant administrator gives a ROLE a permission and every user who holds that role gets it; this
+  is how the two HR permissions are held). AssetsApprove, AssetsReverse, AssetsReconcile and
+  AssetsCardWrite stay administrator-only. Compiled code and compiled module files, not stored
+  data, decide what can ever be granted; a stored atom outside the set is dropped
+  (`sanitize_overlay/1`) and a PUT of one is refused.
   """
   @spec grantable() :: %{role() => [atom()]}
-  def grantable, do: %{STOREKEEPER: [:AssetsRead, :AssetsPost], TENANT_ADMIN: [:HrAccess]}
+  def grantable do
+    restricted = Letflow.Modules.Catalog.restricted_permissions() -- @permissions
 
-  @doc """
-  T-4405 (HR B2, D-276): the permissions a single USER may hold through a tenant list, closed
-  here: only `:HrAccess` (the Chief HR Officer list, `Letflow.Api.HrOfficers`).
-  """
-  @spec user_grantable() :: [atom()]
-  def user_grantable, do: [:HrAccess, :HrOrdersSignRead]
-
-  # A per-user grant counts for a tenant-scope permission only, never on the platform tenant's
-  # platform-scope keys, and only for an atom of `user_grantable/0` (fail closed on a bad value).
-  defp user_granted?(%AccessContext{user_grants: grants}, permission) when is_list(grants),
-    do: permission in user_grantable() and permission in grants
-
-  defp user_granted?(_ctx, _permission), do: false
+    for role <- @grantable_roles,
+        permissions = Map.get(@core_grantable, role, []) ++ restricted,
+        permissions != [],
+        into: %{},
+        do: {role, permissions}
+  end
 
   @doc "Intersects any map with `grantable/0`; unknown roles, atoms and shapes are dropped (fail closed)."
   @spec sanitize_overlay(term()) :: role_overlay()
@@ -2259,12 +2220,21 @@ defmodule Letflow.Api.Authorization do
 
   def sanitize_overlay(_), do: %{}
 
-  @doc "`role_allows?/2` plus the tenant's overlay (pure; `%{}` equals `role_allows?/2`)."
+  defp restricted?(permission),
+    do:
+      Letflow.Modules.Catalog.restricted_permission?(permission) and
+        permission not in @permissions
+
+  @doc "`role_allows?/2` plus the tenant's overlay (`%{}` equals `role_allows?/2`). A lazy overlay (T-4613) is called only when the baseline refuses and `grantable/0` could grant the pair."
   @spec role_allows?(role(), permission() | atom(), term()) :: boolean()
   def role_allows?(role, permission, overlay) do
     role_allows?(role, permission) or
-      permission in Map.get(sanitize_overlay(overlay), role, [])
+      (permission in Map.get(grantable(), role, []) and
+         permission in Map.get(sanitize_overlay(overlay_for(overlay, permission)), role, []))
   end
+
+  defp overlay_for(fun, permission) when is_function(fun, 1), do: fun.(permission)
+  defp overlay_for(overlay, _permission), do: overlay
 
   @spec core_role_allows?(role(), permission()) :: boolean()
   defp core_role_allows?(role, permission)
@@ -2272,14 +2242,6 @@ defmodule Letflow.Api.Authorization do
   # Roles stage 0 S0-2, ruling 1 (docs/design/roles-stage0-security-rulings.md): scoped task
   # work is TASK_WORKER's alone; the first exception to this catch-all.
   defp core_role_allows?(:PLATFORM_ADMIN, :TasksWorkInScope), do: false
-
-  # T-4373 (P-1, D-276): HR data is not part of any administrator's catch-all; the tenant
-  # administrator grants it explicitly (overlay, `grantable/0`).
-  defp core_role_allows?(:PLATFORM_ADMIN, :HrAccess), do: false
-
-  # H7-2 (D2): the director's read of HR orders is a module permission held through a per-user
-  # list only; no administrator's catch-all carries it.
-  defp core_role_allows?(:PLATFORM_ADMIN, :HrOrdersSignRead), do: false
 
   # Roles stage 0 S0-3, ruling 2 (docs/design/roles-stage0-security-rulings.md): the two admin-only
   # switches stay refused to a platform-tenant PLATFORM_ADMIN without TENANT_ADMIN.
@@ -2300,14 +2262,13 @@ defmodule Letflow.Api.Authorization do
   # Roles stage 0 S0-4, ruling 2 (docs/design/roles-stage0-security-rulings.md): taking a routed task
   # away stays refused to a platform-tenant PLATFORM_ADMIN outside the routing role or group.
   defp core_role_allows?(:PLATFORM_ADMIN, :TasksReassignRouted), do: false
-  defp core_role_allows?(:PLATFORM_ADMIN, _permission), do: true
+  # T-4645 (D-286): the meaning of the kind `restricted`. A module permission of that kind is in
+  # neither administrator's catch-all; only an explicit grant to a role (overlay, `grantable/0`)
+  # gives it. A core permission is never restricted by a module's file.
+  defp core_role_allows?(:PLATFORM_ADMIN, permission), do: not restricted?(permission)
 
   # Roles stage 0 S0-2, ruling 1: a scoped TENANT_ADMIN grant never counts for task work.
   defp core_role_allows?(:TENANT_ADMIN, :TasksWorkInScope), do: false
-
-  # T-4373 (P-1, D-276): no HR access by default; only an explicit grant (overlay) adds it.
-  defp core_role_allows?(:TENANT_ADMIN, :HrAccess), do: false
-  defp core_role_allows?(:TENANT_ADMIN, :HrOrdersSignRead), do: false
 
   # REQ-447 (design req447-tenant-admin-role.md section 3.1): TENANT_ADMIN holds
   # exactly the tenant-scope permissions (except the explicit false clause above). permission_scope/1 classifies every
@@ -2315,7 +2276,7 @@ defmodule Letflow.Api.Authorization do
   # :platform, so this clause fails closed and never grants a platform-scope
   # permission. Catalog permissions are tenant scope and are covered here.
   defp core_role_allows?(:TENANT_ADMIN, permission),
-    do: permission_scope(permission) == :tenant
+    do: permission_scope(permission) == :tenant and not restricted?(permission)
 
   defp core_role_allows?(:PROCESS_DESIGNER, permission),
     do:

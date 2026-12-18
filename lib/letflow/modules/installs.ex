@@ -481,18 +481,30 @@ defmodule Letflow.Modules.Installs do
   @spec gate_state(module_id :: String.t(), opts()) ::
           :not_installed | {:installed, version :: String.t() | nil}
   def gate_state(module_id, opts) do
+    {state, _settings} = gate_row(module_id, opts)
+    state
+  end
+
+  @doc """
+  `gate_state/2` with the settings of the same active row (`nil` when not installed), in the same
+  single query, so that a later step of the request (the role overlay, T-4613) need not read the
+  row again.
+  """
+  @spec gate_row(module_id :: String.t(), opts()) ::
+          {:not_installed | {:installed, version :: String.t() | nil}, settings :: map() | nil}
+  def gate_row(module_id, opts) do
     prefix = Keyword.fetch!(opts, :prefix)
 
     query =
       from(m in TenantModule,
         where: m.module_id == ^module_id and m.status == :active,
-        select: m.version,
+        select: {m.version, m.settings},
         limit: 1
       )
 
     case Repo.all(query, prefix: prefix) do
-      [] -> :not_installed
-      [version | _] -> {:installed, version}
+      [] -> {:not_installed, nil}
+      [{version, settings} | _] -> {{:installed, version}, settings}
     end
   end
 

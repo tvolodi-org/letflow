@@ -37,7 +37,35 @@ const DRAFT = {
 }
 /** The draft without a basis: the screen refuses the save under the field, without a request. */
 const DRAFT_NO_BASIS = { ...DRAFT, record_id: 'o-3', basis: '' }
-const ORDERS = [ORDER, DRAFT]
+/** The draft of a business trip without its dates: the screen names each empty date under its field. */
+const DRAFT_NO_DATES = {
+  ...DRAFT,
+  record_id: 'o-4',
+  kind: 'business_trip',
+  series: 'p',
+  body: { destination: 'Astana' },
+}
+/** The draft of an overtime over 2 hours on one day: the form warns and still lets the officer save. */
+const DRAFT_LONG_OVERTIME = {
+  ...DRAFT,
+  record_id: 'o-5',
+  kind: 'overtime',
+  body: { date: '2026-12-07', hours: '3.50', pay_multiplier: '1.5' },
+}
+/** An invented leave order of the К series: its kind column reads the wording of the catalog
+ *  ("Leave" / "Отпуск" / "Демалыс"), never the key of the kind. */
+const LEAVE = {
+  record_id: 'o-6',
+  kind: 'leave',
+  series: 'k',
+  state: 'approved',
+  order_date: '2026-11-30',
+  basis: 'Plan of the leave',
+  body: {},
+  employees: ['c-3'],
+  number: 'HR-2026-04-К',
+}
+const ORDERS = [ORDER, DRAFT, LEAVE]
 
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
@@ -57,7 +85,7 @@ const orderRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
   reply: (_state, path) => ({
     status: 200,
-    body: [...ORDERS, DRAFT_NO_BASIS].find((o) => path.endsWith(o.record_id)) ?? ORDER,
+    body: [...ORDERS, DRAFT_NO_BASIS, DRAFT_NO_DATES, DRAFT_LONG_OVERTIME].find((o) => path.endsWith(o.record_id)) ?? ORDER,
   }),
 }
 /** The list of the register that the server never answers: the screen shows the skeleton of the loading. */
@@ -76,6 +104,16 @@ const failingListRoute = (status: number): FixtureRoute => ({
 const deniedOrderRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
   reply: () => ({ status: 403, body: { title: 'Fixture refusal', status: 403, detail: 'employees_invalid' } }),
+}
+/** The print the server refuses: the banner of the order says why. */
+const refusedPrintRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/o-1/print') && method === 'POST',
+  reply: () => ({ status: 422, body: { title: 'Fixture refusal', status: 422, detail: 'form_template_outdated' } }),
+}
+/** The empty form the server refuses: the banner of the register says why. */
+const refusedEmptyRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/print-empty') && method === 'GET',
+  reply: () => ({ status: 422, body: { title: 'Fixture refusal', status: 422, detail: 'form_template_outdated' } }),
 }
 /** The zone of the tenant: the date of a new order is today in this zone. */
 const settingsRoute: FixtureRoute = {
@@ -117,11 +155,30 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
   return children
 }
 
+/** The three drafts of the working time (HR slice H6, row H6-6): the address names the kind of the draft,
+ *  so the form of that kind opens in the detail pane of the register. Invented data only (D-261). */
+const timeDraft = (kind: string): HarnessScreen => ({
+  name: `hr-order-${kind.replace('_', '-')}`,
+  initialPath: `/orders/new?kind=${kind}`,
+  routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+  render: () => page(<HrOrdersPage newOrder />),
+})
+
 export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-orders',
     routes: [listRoute(ORDERS), orderRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-orders-new-menu',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
   },
   {
     name: 'hr-orders-empty',
@@ -183,4 +240,62 @@ export const hrOrdersScreens: HarnessScreen[] = [
         </ClickTestIds>,
       ),
   },
+  {
+    name: 'hr-order-missing-dates',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-save']}>
+          <HrOrdersPage orderId="o-4" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-order-overtime-warning',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () => page(<HrOrdersPage orderId="o-5" />),
+  },
+  {
+    name: 'hr-order-print-menu',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-print']}>
+          <HrOrdersPage orderId="o-1" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-order-print-refused',
+    routes: [listRoute(ORDERS), refusedPrintRoute, orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-print', 'hr-order-print-pdf-ru']}>
+          <HrOrdersPage orderId="o-1" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-orders-print-empty',
+    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-print-empty']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-orders-print-empty-refused',
+    routes: [listRoute(ORDERS), refusedEmptyRoute, orderRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-print-empty', 'hr-orders-print-empty-bonus-pdf-ru']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  timeDraft('weekend_work'),
+  timeDraft('overtime'),
+  timeDraft('business_trip'),
 ]

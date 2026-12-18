@@ -6,6 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { ExamIntlProvider } from '@/modules/exam/ExamIntlProvider'
 import { ExamAssignmentsPanel } from '@/modules/exam/ExamAssignmentsPanel'
+import ExamListPage from '@/modules/exam/ExamListPage'
+import ExamMyResultsPage from '@/modules/exam/ExamMyResultsPage'
+import type { ReactNode } from 'react'
 import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
@@ -95,4 +98,29 @@ function screen(name: string, withDriver: boolean): HarnessScreen {
   }
 }
 
-export const examAssignmentsScreens: HarnessScreen[] = [screen('exam-assign', false), screen('exam-assign-pick', true)]
+/** T-4676: the two exam pages that read with the module's own query keys, so a capture shows them loading through those keys. */
+function pageScreen(name: string, path: string, body: unknown, page: ReactNode): HarnessScreen {
+  return {
+    name,
+    routes: [{ match: (p, method) => method === 'GET' && p.split('?')[0] === path, reply: () => ({ status: 200, body }) }],
+    render: () => (
+      <AuthContext.Provider value={AUTH}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <main className="lf-content">{page}</main>
+        </QueryClientProvider>
+      </AuthContext.Provider>
+    ),
+  }
+}
+
+export const examAssignmentsScreens: HarnessScreen[] = [
+  screen('exam-assign', false),
+  screen('exam-assign-pick', true),
+  pageScreen(
+    'exam-list-keys',
+    '/api/v1/modules/exam/exam-sessions/available',
+    { items: [{ record_id: EXAM, field_values: { title: { en: 'Fire safety', ru: 'Пожарная безопасность', kk: 'Өрт қауіпсіздігі' } } }], next_cursor: null },
+    <ExamListPage />,
+  ),
+  pageScreen('exam-my-results-keys', '/api/v1/modules/exam/exam-sessions/mine', { items: [], next_cursor: null }, <ExamMyResultsPage />),
+]

@@ -159,7 +159,7 @@ defmodule Letflow.Modules.Procurement.RouterTest do
   end
 
   test "A1: a role without the Decide atom gets 403 and a non-requester admin gets 201", ctx do
-    golden = File.read!("priv/permission_matrix/effective.golden")
+    golden = Letflow.GoldenRows.text()
 
     for role <- ~w(TASK_WORKER PROCESS_OPERATOR) do
       assert golden =~ ~r/^#{role} ProcurementRequestDecide false module:procurement /m

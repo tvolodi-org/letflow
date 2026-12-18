@@ -148,7 +148,8 @@ defmodule Letflow.CiDocsOnlyTest do
     # T-2645: +1 for security_advisories_test.exs (reads docs/security-advisories.md)
     # T-2707: +1 for qa_platform_step_runner_env_test.exs (reads docs/runbooks/qa-platform-step-runner.md
     # and docs/platform-steps.md)
-    assert length(files) < 88, "docs test list grew to #{length(files)} files"
+    # T-4673: +1 for docs/name_citations_test.exs (reads docs/guides/, docs/roles.md and other cited pages)
+    assert length(files) < 89, "docs test list grew to #{length(files)} files"
     refute "test/letflow/engine_test.exs" in files
     # T-1404: 79 files still ran 575 s on main; these DB suites (80 s each) only cite a docs
     # path in a moduledoc or a comment and must stay out

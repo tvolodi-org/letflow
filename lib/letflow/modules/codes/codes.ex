@@ -130,6 +130,16 @@ defmodule Letflow.Modules.Codes do
     import_functions: [
       %{entity_type: "code_tag", function: :import_code_tag},
       %{entity_type: "code_assignment", function: :import_code_assignment}
+    ],
+    # T-4634: the module's side-menu items, answered by GET /api/v1/me/menu (docs/bp/platform-side-menu.md).
+    menu: [
+      %{
+        key: "codes.codes",
+        order: 10,
+        route: "/admin/codes",
+        permission: :CodesWrite,
+        label: %{"en" => "Codes", "ru" => "Коды", "kk" => "Кодтар"}
+      }
     ]
   )
 

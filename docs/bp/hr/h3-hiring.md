@@ -1,9 +1,28 @@
 # HR design H3: hiring in 5 steps, probation, registers, Russian templates (HR build slice 8)
 
 Written 10 Dec 2026 by the business analyst (task T-4379, owner handoff D-276: "the HR build starts now"; scope change D-277).
-**A design page, documentation only:** no code, no tenant, no module install. Code pointers are read on the product trunk at
-commit `d9a3ff8bc` (10 Dec 2026). The owner asked for NO questions on details (D-276): where a source cannot be read, this page
+**A design page, documentation only:** no code, no tenant, no module install.
+**Row B9 (T-4440, 15 Dec 2026):** the contract form, the tax-deduction ticks and the probation block are BUILT
+(the screens of the hiring panel and of the employee card, the two browser scenarios of the rows). The pointer
+of `lib/letflow/modules/hr/hiring.ex` of this page was re-read and re-pointed at commit `00a2f8bcd` (15 Dec
+2026), the trunk this branch carries, and every other pointer was re-read at the same commit. Code pointers are read on the product trunk at
+commit `d9a3ff8bc` (10 Dec 2026); the `lib/letflow/number_sequences.ex` pointer of this page was re-read and re-pointed at commit
+`c2666f31e` (15 Dec 2026), the trunk this branch carries. The pointers of `lib/letflow/api/authorization.ex` and
+`lib/letflow/modules/hr/router.ex` were re-read and re-pointed again at commit `db328dd61` (15 Dec 2026), the trunk this
+branch carries after the merge of T-4457 (the leave module moved the lines of the router). EVERY pointer of this page was read
+again at commit `00a2f8bcd` (15 Dec 2026), the trunk this branch carries after the merge of the two print-template commits
+(T-5739, T-5740), and all of them hold at it. The pointers that the merge of the trunk moved were re-read and re-pointed
+again at commit `23df6cfa1` (15 Dec 2026), the trunk this branch carries after the merge of T-4555 (the HR access became
+a role permission, the Chief HR Officer list is gone): the pointer of `lib/letflow/api/authorization.ex` (the rule of the
+P-1 row of section 1 changed with it), the pointer of `lib/letflow/modules/hr/router.ex` and the pointer of
+`lib/letflow/modules/hr/hr.ex` of the map. The owner asked for NO questions on details (D-276): where a source cannot be read, this page
 decides by the specification pages and the owner's sample documents and marks the point **UNVERIFIED**; the PM is told afterwards.
+
+**Amended by build task B10 (T-4441, 15 Dec 2026):** the addresses of the two registers (section 7) are the real
+SPA paths of the HR module (`/admin/hr/registers/contracts` and `/admin/hr/registers/assignments`), the filter of the
+assignment register is a period (`from`, `to`), the print row of section 7 says where the print buttons hang, and the
+deviations of section 7 name the shape of the two registers (a table, not a list with a record beside it). The code
+pointers of this page were re-read at commit `23df6cfa1` (15 Dec 2026), the trunk this branch carries.
 
 **Sources read.** `docs/bp/hr/` (README V4, entities, processes, controls, first-slice, uat-outlines), `docs/bp/hr/hr-audit-2026-12.md`
 (section 1.1 hiring, section 2 row 8), `docs/bp/uat-browser-scenario-format.md`, `docs/bp/README.md` (entry schema), and the code
@@ -19,7 +38,7 @@ work of this slice.
 
 | Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
 |---|---|---|
-| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to him (`lib/letflow/api/authorization.ex:2154` `grantable`, `:2213`) | merged (#5642) |
+| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to a ROLE of the company (`lib/letflow/api/authorization.ex:2262` `grantable`; T-4555, owner D-276 point 1: every tenant-assignable role may carry it, and there is no per-user list of officers any more) | merged (#5642) |
 | One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
 | P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
 | Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |
@@ -57,7 +76,7 @@ approved by X). With `by process roles` (later) the same step goes to the approv
 |---|---|---|---|---|---|
 | 0 | start | Hirings list, button "New hiring" | start one hiring process (definition `hr_hiring` in the HR pack); several may be open | - | a hiring process, step 1 open |
 | 1 | **Hiring application** | employee card (new, from H1) + application form | create the candidate (status `candidate`) with surname, name, patronymic, gender; same-name warning (A-31); personnel number from the one counter (A-29: the org employee `code`, `priv/modules/org/entity_definitions/org_employee.json`); application date and wished start date and position; print filled or empty | none | candidate card; application kept or printed |
-| 2 | **Labour contract** | contract form | contract number from the contract series (a number sequence with period `none`, `lib/letflow/number_sequences.ex:251` `period_for`, `:329` `allocate`), padded with leading zeros the same way everywhere (A-5; the sample shows two digits: padding 2, TENANT setting); kind open-ended / fixed-term (end date only for fixed-term); position and unit from the org structure (A-2); work place (text); start date; salary typed once (tenge, digits; A-6); probation (section 5); print | **contract register** row (not a ledger) | contract approved, number given |
+| 2 | **Labour contract** | contract form | contract number from the contract series (a number sequence with period `none`, `lib/letflow/number_sequences.ex:279` `period_for`, `:361` `allocate`), padded with leading zeros the same way everywhere (A-5; the sample shows two digits: padding 2, TENANT setting); kind open-ended / fixed-term (end date only for fixed-term); position and unit from the org structure (A-2); work place (text); start date; salary typed once (tenge, digits; A-6); probation (section 5); print | **contract register** row (not a ledger) | contract approved, number given |
 | 3 | **Hiring order** (series Л/С) | H2's order form, kind `hiring` | refuses to start without an approved contract of this process; takes position, unit, start date, salary, probation from the contract (read-only on the order); the next Л/С number at approval (H2, P-3); basis line "labour contract No N of D" generated; legal line "article 34", as quoted in the example, **UNVERIFIED** (S1) | **assignment register** row (not a ledger): employee, unit, position, from = start date, to empty, the order; the employee status becomes `working` | order approved, number given, assignment open |
 | 4 | **Tax-deduction statement** | ticks form on the card (nine lines) | the nine deduction kinds of the form (S2, annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102, as printed on the example; in force: **UNVERIFIED**) stored on the card as nine yes/no fields plus the date of the statement (**V3, В11, D-267**: stored); print filled (boxes ticked from the card) or empty | none (card data, change log) | ticks on the card; statement printed |
 | 5 | **Personal sheet** | H1's employee card data form | the personal-sheet fields (entities.md 1.2), IIN and document number as ordinary fields (D-277); print filled or empty | none (card data, change log) | card complete; process closed |
@@ -65,6 +84,14 @@ approved by X). With `by process roles` (later) the same step goes to the approv
 **After each step** the screen offers the next step with one button (A-27). **Any step can be marked "not needed"** with a
 typed reason (A-3), except step 3 (the hiring order is the legal act of hiring; a hiring without it is not a hiring: BA decision,
 UAT assumption, to be confirmed by the process owner). The process is closed when every step is done or marked not needed.
+
+**A hiring that will not happen is cancelled** (T-4587, built): `POST /api/v1/modules/hr/hirings/:id/cancel` with a
+required reason, while the candidate has no approved hiring order. The hiring becomes `cancelled` (closed, kept in the list) with
+who, when and why; the DRAFT application, contract and hiring order of the candidate are deleted, approved documents stay. Once
+a hiring order is approved the cancel is refused (422 `hiring_order_approved`, with the id of the order): the cancelling order of
+H2 is the way, and after it an unfinished hiring can be cancelled. On the screen the action is the button "Cancel the hiring" in
+the pane of the hiring, with the reason in the field it opens; the panel of a cancelled hiring says who cancelled it, when and
+why, and the browser scenario `BP-HR-31-hiring-ui.json` walks the path.
 
 **Who runs it (D-169).** The process is a BPM definition of the HR pack (`hr_hiring`: five user tasks in order, each completed by
 the step's document approval or the "not needed" action), so the map counts it as "definition". Recommended over hard-coded routes
@@ -166,23 +193,65 @@ for an actor that does not exist.
 
 | Screen (planned route) | What it shows | Browser scenario (planned file) | Outline (business words) |
 |---|---|---|---|
-| Hirings list `/hr/hirings` | open and closed hiring processes, button "New hiring" | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after |
-| Hiring process `/hr/hirings/:id` | the 5 steps, their state, "next step" button, "not needed" with reason | `BP-HR-31-hiring-ui.json` | walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal |
-| Application form (step 1) | candidate name fields, gender, position, unit, wished start | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
-| Contract form (step 2) | section 4 fields, probation | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; "Execute and approve"; the contract number shown follows the last one of the contract register read at the start |
+| Hirings (ListDetail) `/admin/hr/hirings` | ONE screen: the list of the open and closed hiring processes on the left (button "New hiring"), the hiring that is open in the pane on the right — its 5 steps with their state, the "next step" button, "not needed" with reason and "Cancel the hiring" with its reason; the address names the open hiring (`/admin/hr/hirings/:id`) | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after; walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal; cancel the hiring with a reason and read its state |
+| Application form (step 1) | candidate name fields, gender, position, unit, wished start — INSIDE the pane of the hiring, not a page of its own | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
+| Contract form (step 2) | section 4 fields, probation — INSIDE the pane of the hiring, not a page of its own (B9, T-4440) | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; the contract is saved and the step is done; the contract number and the register row come with the approval task (a later row) |
 | Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
-| Tax-deduction ticks (step 4) | nine ticks, date | `BP-HR-33-card-hiring-ui.json` | tick two lines; print filled; the change log shows the two ticks |
-| Card: probation block and "probation passed" | probation end, mark | `BP-HR-33-card-hiring-ui.json` | set the mark; the mark button disappears; the change log has it |
-| Contract register `/hr/registers/contracts` | rows | `BP-HR-34-registers-ui.json` | the contract of this run is a row |
-| Assignment register `/hr/registers/assignments` | rows, filter by date | `BP-HR-34-registers-ui.json` | the assignment of this run is a row with an empty "to" |
-| Print (every form, filled and empty) | the docx | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
+| Tax-deduction ticks (step 4) | nine ticks, date — the form is on the CARD (the data lives there) and in the pane of the hiring (B9, T-4440) | `BP-HR-33-card-hiring-ui.json` | tick two lines; the statement is written on the card; the change log shows the two ticks |
+| Card: probation block and "probation passed" | probation end, mark — in the pane of the employee card (B9, T-4440) | `BP-HR-33-card-hiring-ui.json` | the mark is offered only to a working employee with a probation; set the mark; the mark button disappears; the change log has it |
+| Contract register `/admin/hr/registers/contracts` | rows | `BP-HR-34-registers-ui.json` | the contract of this run is a row (not asserted until the posting of a contract into the register is built) |
+| Assignment register `/admin/hr/registers/assignments` | rows, filter by period (`from`, `to`) | `BP-HR-34-registers-ui.json` | the assignment of this run is a row with an empty "to" |
+| Print (every form, filled and empty) | the docx: the FILLED form of the four documents of the card hangs on the card, the EMPTY form of the four hangs on the list of the cards; the hiring order prints from its card and its empty form from the register of the orders | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
+
+**Known limits of the contract form as built (B9, T-4440).**
+1. The form stores the contract with the state `approved` and there is **no approval event** behind it: no contract number is
+   allocated and no row of `hr_contract_register` is written. The task for the approval of a contract is **not queued**; when it
+   is, it must also cover the contracts already stored as `approved` without a number.
+2. A contract is linked to the card (`employee_id`), not to a hiring. `contract_of/2` of `lib/letflow/modules/hr/hiring.ex` picks
+   the newest contract of the card and a save rewrites it in place, so a second hiring of the same card (after a cancelled order)
+   rewrites the contract the cancelled order cites by `contract_id`. Scoping it needs a hiring link on the contract; not built here.
 
 **One refusal step per group** (the scenario style rule): a user without `:HrAccess` (and the tenant administrator without the
 grant) opens the hirings list and a hiring process: refused, identical answers, nothing changed.
+A REFUSED screen shows NO action of the header (the rule 3 of the design system: a no-permission state hides the action; owner
+checklist 13: no dead button): the button "New hiring" is gone next to the refusal of the server, because it could only fail
+there. `web/src/modules/hr/HrHiringsPage.tsx` passes `actions` only while the list is not refused.
 **Cleanup**: drafts are discarded; an approved hiring order is cancelled by a cancelling order of H2 (the assignment row is
 reversed, the Л/С number stays used or returns only if it is the last of its series, В2); after the cancel the card of the run's
 candidate returns to `candidate` (BA decision for B2); the employees of the run carry invented names only. A Л/С number
 used by a run cannot be returned if a later order exists: the scenario header says so (no way back for that number).
+
+### What the platform already has for this
+
+The hiring screens are ONE screen on the shell the platform already has (the rule 2a of the design system, the master-detail
+verdict D-136: a record is read and written in the pane of the list, never on a page of its own). This section names what is
+REUSED and what DEVIATES, with the file that carries it.
+
+**REUSED**
+
+| What | File | Why it is reused |
+|---|---|---|
+| The shell of the list and the record (the divider, the pane of the list, the pane of the record, the back button under 900 px, the Escape key) | `web/src/components/ui/listDetail/ListDetail.tsx` | the one shell of the platform for a list with a record next to it; the divider, the remembered size of the pane and the narrow-host rule come with it |
+| The list + the record as ONE screen, with the address naming the record | `web/src/modules/hr/HrEmployeesPage.tsx` (the employee cards, build row W2) and `web/src/modules/hr/hrRoutes.tsx` (one route element `HrEmployeesRoute` for the three addresses) | the pattern the owner named for the hirings: every address of the screen renders ONE element, so the screen stays mounted when the address changes (the list, its columns and its rows survive a click on a row) |
+| The panel keyed by the record it shows | `web/src/modules/hr/HrEmployeesPage.tsx` (`key={picked}`) | an unsaved form never carries into the next record; the hirings panel carries the key of the hiring the same way |
+| The Escape key guarded while a form holds something unsent | `web/src/modules/hr/HrEmployeesPage.tsx` (`escapeCloses={!formDirty}`, the card reports it through `onDirtyChange`) | the same rule: a close would drop what the officer wrote |
+| The register of the module with its filters in the pane of the list | `web/src/modules/hr/HrOrdersPage.tsx` + `web/src/modules/hr/HrOrderPage.tsx` (build row W1 of H2) | the sibling screen of the same module: the filters and the table live in the pane of the list, the order in the pane of the record |
+| The table, the page header, the states (the skeleton, the empty state, the banner with the retry, the refusal), the pill of the state, the fields of the form, the notice of a truncated list | `web/src/components/ui/DataTable.tsx`, `PageHeader.tsx`, `QueryStateBoundary.tsx`, `StatusPill.tsx`, `Field.tsx`, `Select.tsx`, `FormSection.tsx`, `DetailHeader.tsx`, `TruncatedNotice.tsx` | the shared components of the design system; a screen of the module that hand-rolled a table or a form would break the rules of the system |
+| A document list with a record in the pane, outside HR | `web/src/modules/stock/documents/` and `web/src/modules/assets/AssetCardsPage.tsx` | the second module to compare with (the rule 2a is a rule of the platform, not of the HR module): the rows carry the number and the name of the document, the record opens in the pane |
+| The fields of a form: the text field, the picker, the date field, the box of a tick, the section and the row of a form | `web/src/components/ui/Field.tsx`, `Select.tsx`, `DateField.tsx`, `Checkbox.tsx`, `FormSection.tsx` | the contract form, the form of the statement and the block of the probation use the shared controls of the design system (the dates are the calendar field of the platform, not a plain text box: rule 10) |
+| A form that writes on the card of an employee | `web/src/modules/hr/HrEmployeeForm.tsx` (the personal sheet of H1) and `web/src/modules/hr/HrEmployeeCardPage.tsx` (its panel) | the same card panel carries the other forms of the card (the statement of the tax deductions and the probation): one card, one panel, one place to read the card |
+
+**DEVIATES**
+
+| What | Why it deviates |
+|---|---|
+| The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:543`, `view/1`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
+| The list of the hirings filters and sorts in the BROWSER, not on the server | the route `GET /api/v1/modules/hr/hirings` takes no filter and no sort (`lib/letflow/modules/hr/router.ex:479`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a server-side filter would be a backend change of another row. The list therefore narrows the rows the server sent to one state (open, closed, cancelled, error) with the `Select` of the pane of the list (`web/src/modules/hr/HrHiringsPage.tsx`, the `tools` of the `ListDetail`), and the header of the column "Started" reverses the order in the browser (the shared `DataTable` in its uncontrolled mode, the way the assets, codes and items screens do it). The notice of a truncated list stays under the table, so the officer still sees that only the first 200 hirings were read. |
+| The panel of a hiring shows the steps and the form of the OPEN step only | the form of the OPEN step only: the contract (step 2) and the ticks (step 4) are in the SAME panel (build row B9, T-4440), not pages of their own. The hiring order (step 3) and the personal sheet (step 5) have no form yet: their steps are completed with the button of the panel, and the server refuses the step whose evidence is missing. |
+| No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
+| The salary and the length of the probation are typed as digits, not picked from a list | the salary is a decimal of the contract (an amount in tenge, A-6) and the probation a whole number of months with no upper limit (design 5: the limit of the law was not read): a picker would have to carry every amount the officer may type |
+| The form of the contract checks the rules of the save before the server is asked | the rules live on the server (`Letflow.Modules.Hr.ContractRules`, B1) and the server refuses the same rules; the screen checks them too, so the officer sees the field that is wrong before the write. The check of the screen is not the rule of the platform (the server is) |
+| The two registers are TABLES, not a list with a record beside it | a row of the contract register is a number, a date, an employee, a kind and a state; a row of the assignment register is an employee, a unit, a position and two dates. A row is written by the approve event of its document and is never written by hand, so there is nothing to open and nothing to edit beside it: the screen keeps the grid of the design system (the owner order of 15 Dec 2026: a screen with no list+record shape keeps its shape and says so) |
 
 ## 8. Process-map rows (BP docs)
 
@@ -218,8 +287,8 @@ Order top to bottom. "Needs" names what must be MERGED first (a task that only w
 | B6 | feat(hr): print templates 1: hiring order, application, tax-deduction statement (ru, KZ default, filled and empty) | three layouts, message keys, the KZ pack list, the empty-print mode if missing, tests | B2, B4, B5 | M (about 8 files) |
 | B7 | feat(hr): print templates 2: the labour contract and the personal sheet (ru, KZ default) | two layouts, message keys (the contract is the longest text), pack list, tests; BP-HR-35 | B6, B1 | M (about 6 files; split the contract alone if its text passes 500 lines) |
 | B8 | feat(hr): screens: Hirings list, hiring process view, application form, with browser scenario `BP-HR-31-hiring-ui.json` and the shot matrix | web pages under the HR module, route registration, i18n keys, the scenario file | B3 | M (about 10 files) |
-| B9 | feat(hr): screens: contract form, ticks form, probation block, with `BP-HR-32-contract-ui.json` and `BP-HR-33-card-hiring-ui.json` | web pages, i18n keys, two scenario files | B8, B5 | M (about 10 files) |
-| B10 | feat(hr): screens: contract and assignment registers, print buttons, with `BP-HR-34-registers-ui.json` and `BP-HR-35-hiring-print-ui.json` | web pages, i18n keys, two scenario files; BP-HR-34 | B9, B7 | M (about 8 files) |
+| B9 | feat(hr): screens: contract form, ticks form, probation block, with `BP-HR-32-contract-ui.json` and `BP-HR-33-card-hiring-ui.json` — BUILT (T-4440, 15 Dec 2026: the screens are in the panel of the hiring and on the card of the employee; the contract is written by the server with the rules of B1) | web pages, i18n keys, two scenario files | B8, B5 | M (about 10 files) |
+| B10 | feat(hr): screens: contract and assignment registers, print buttons, with `BP-HR-34-registers-ui.json` and `BP-HR-35-hiring-print-ui.json` | web pages, i18n keys, two scenario files, the two read routes of the registers (`lib/letflow/modules/hr/registers.ex`); BP-HR-34 | B9, B7 | M (about 8 files) |
 
 Every build task runs on a test tenant of the suite; none creates a tenant or installs the module on a host (D-276). The browser
 scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
@@ -247,3 +316,10 @@ scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
    made reusable for HR documents of other kinds).
 2. The `hr` area is not in the map's `AREAS` table; H1 adds it. Until then the rows of section 8 live on this page.
 3. The browser scenarios need a Chief HR Officer login on sss-co in the actor roster: a precondition for the H1 environment task.
+4. **The "wished start" of section 7 has no place on the server yet** (found while building B8). The evidence of the `application`
+   step is the candidate card and the body of the completion carries nothing but `employee_id`
+   (`lib/letflow/modules/hr/hiring_process.ex:122`, the clause of the `application` step of `complete/5`), and the card carries no date of its own but the birth date and the
+   date of the identity document (`lib/letflow/modules/hr/cards.ex:77`). The kind `hr_hiring_application` carries `wished_start_date`
+   (`priv/modules/hr/pack.json`), but no route writes it: B1 built the kind, not the route. The form of step 1 therefore
+   collects the candidate's names, gender, personnel number, unit and position; the "wished start" rides with the route
+   that writes the application document, which is a backend task of its own.

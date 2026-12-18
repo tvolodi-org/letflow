@@ -2,7 +2,7 @@ defmodule Letflow.Modules.Procurement.RegistrationTest do
   @moduledoc """
   GH #3162 / REQ-544 part 1, criterion 10 (registration half) and criterion 11 (no core change)
   (spec: state/tasks/T-0745/design.md, tests T-R1..T-R3, T-NC1, T-M1): the `procurement` manifest,
-  its golden rows, its `docs/roles.md` entry, and a source scan of the module's own files.
+  its golden rows, its matrix file, and a source scan of the module's own files.
 
   Reads files only; no database. `async: true`.
   """
@@ -35,7 +35,7 @@ defmodule Letflow.Modules.Procurement.RegistrationTest do
   end
 
   test "T-R2: the golden holds the four atoms for the two admin roles only" do
-    golden = File.read!("priv/permission_matrix/effective.golden")
+    golden = Letflow.GoldenRows.text()
     assert golden =~ ~r/^# modules: .*procurement@0\.1\.0/m
 
     for atom <- @atoms,
@@ -47,7 +47,7 @@ defmodule Letflow.Modules.Procurement.RegistrationTest do
   end
 
   test "LE-14: exactly TENANT_ADMIN holds ProcurementLineRecord among the tenant roles" do
-    golden = File.read!("priv/permission_matrix/effective.golden")
+    golden = Letflow.GoldenRows.text()
     manifest = Procurement.manifest()
 
     assert :ProcurementLineRecord in manifest.permissions
@@ -65,16 +65,16 @@ defmodule Letflow.Modules.Procurement.RegistrationTest do
     assert File.read!("lib/letflow/modules/procurement/procurement.ex") =~ "TENANT_ADMIN"
   end
 
-  test "T-R3: docs/roles.md names the atoms outside the fenced matrix" do
+  test "T-R3: the atoms are listed in the module's matrix file, not in the fenced matrix of docs/roles.md" do
     doc = File.read!("docs/roles.md")
     # the fenced matrix is the one block that starts after the "## Matrix" heading
-    [before_fence, rest] =
+    [_before_fence, rest] =
       String.split(doc, "\npermission                      PLATFORM_ADMIN", parts: 2)
 
     [matrix | _] = String.split(rest, "```", parts: 2)
 
     for atom <- @atoms do
-      assert before_fence =~ Atom.to_string(atom)
+      assert File.read!("priv/permission_matrix/modules/procurement.golden") =~ " #{atom} "
       refute matrix =~ Atom.to_string(atom)
     end
   end
@@ -99,7 +99,7 @@ defmodule Letflow.Modules.Procurement.RegistrationTest do
     @attachment_writer "lib/letflow/modules/procurement/attachments.ex"
 
     test "the module does not touch the engine or write document tables itself" do
-      assert @files != []
+      refute Enum.empty?(@files)
 
       for file <- @files do
         source = File.read!(file)

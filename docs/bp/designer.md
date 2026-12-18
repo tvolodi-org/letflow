@@ -802,7 +802,7 @@ A designer looks up the services the tenant may use as service tasks in a proces
 
 ## BP-DESIGNER-24 -- SECURITY: permission matrix of the designer area, role by role
 
-Each write route of the area is refused with 403 to a role that does not hold its permission (storekeeper, task worker, auditor, operator where only the designer or administrator may), and answered to the holder. The matrix is `priv/permission_matrix/effective.golden`; holders: DefinitionsWrite [PLATFORM_ADMIN, PROCESS_DESIGNER, TENANT_ADMIN]; ScriptsWrite [PLATFORM_ADMIN, PROCESS_DESIGNER, TENANT_ADMIN]; ScriptsPublish [PLATFORM_ADMIN, TENANT_ADMIN]; DlqOperate [PLATFORM_ADMIN, PROCESS_OPERATOR, TENANT_ADMIN]; WebhooksManage [PLATFORM_ADMIN, PROCESS_OPERATOR, TENANT_ADMIN]; EntitiesDefinitionsWrite [PLATFORM_ADMIN, PROCESS_DESIGNER, TENANT_ADMIN]; PromotionsManage [PLATFORM_ADMIN, TENANT_ADMIN].
+Each write route of the area is refused with 403 to a role that does not hold its permission (storekeeper, task worker, auditor, operator where only the designer or administrator may), and answered to the holder. The matrix is `priv/permission_matrix/core.golden`; holders: DefinitionsWrite [PLATFORM_ADMIN, PROCESS_DESIGNER, TENANT_ADMIN]; ScriptsWrite [PLATFORM_ADMIN, PROCESS_DESIGNER, TENANT_ADMIN]; ScriptsPublish [PLATFORM_ADMIN, TENANT_ADMIN]; DlqOperate [PLATFORM_ADMIN, PROCESS_OPERATOR, TENANT_ADMIN]; WebhooksManage [PLATFORM_ADMIN, PROCESS_OPERATOR, TENANT_ADMIN]; EntitiesDefinitionsWrite [PLATFORM_ADMIN, PROCESS_DESIGNER, TENANT_ADMIN]; PromotionsManage [PLATFORM_ADMIN, TENANT_ADMIN].
 
 **Actors and their permissions.**
 

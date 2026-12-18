@@ -13,7 +13,8 @@ import VerifyCertificatePage from '@/pages/VerifyCertificatePage'
 import CodesPage, { type CodesInitial } from '@/modules/codes/CodesPage'
 import { topbarLanguage } from './topbarFixtures'
 import { roleLabelsScreens } from './roleLabelsFixtures'
-import { storekeeperGrantScreens } from './storekeeperGrantFixtures'
+import { roleGrantScreens } from './roleGrantFixtures'
+import { hrNavScreens } from './fixtures/hrNav'
 import { groupsT1610Screens } from './fixtures/groupsT1610'
 import { catalogItemsScreens } from './fixtures/catalogItems'
 import { recordCodesScreens } from './fixtures/recordCodes'
@@ -26,6 +27,7 @@ import { quickCountScreens } from './fixtures/quickCountScreens'
 import { quickCountDocumentScreens } from './fixtures/quickCountDocumentScreens'
 import { workbookImportScreens } from './fixtures/workbookImportScreens'
 import { lowStockScreens } from './fixtures/lowStockScreens'
+import { conclusionScreens } from './fixtures/conclusionScreens'
 import { tokensT2187Screens } from './fixtures/tokensT2187'
 import { companyNotFoundScreens } from './fixtures/companyNotFound'
 import { locationsScreens, locationsDataRoutes } from './fixtures/locations'
@@ -52,6 +54,7 @@ import { editTenantPageScreens } from './fixtures/editTenantPage'
 import { tenantsFirstAdminScreens } from './fixtures/tenantsFirstAdmin'
 import { layoutBaseScreens } from './fixtures/layoutBase'
 import { officialFormsScreens } from './fixtures/officialForms'
+import { hrScreens } from './fixtures/hr'
 import { stockSheetZ7Screens } from './fixtures/stockSheetZ7'
 import { printMenuT2020Screens } from './fixtures/printMenuT2020'
 import { docsShellT2020Screens } from './fixtures/docsShellT2020'
@@ -89,6 +92,7 @@ import { examAssignmentsScreens } from './fixtures/examAssignments'
 import { scheduledJobsScreens } from './fixtures/scheduledJobs'
 import { stockBalancesLayoutScreens } from './fixtures/stockBalancesLayout'
 import { stockBalancesShellScreens } from './fixtures/stockBalancesShell'
+import { sideMenuDataScreens } from './fixtures/sideMenuData'
 import { stockJournalScreens } from './fixtures/stockJournal'
 import { stockJournalLayoutScreens } from './fixtures/stockJournalLayout'
 import { stockDocumentsScreens } from './fixtures/stockDocuments'
@@ -160,12 +164,16 @@ import { starterAssigneeScreens } from './fixtures/starterAssignee'
 import { startFormScreens } from './fixtures/startForm'
 import { taskStarterCancelScreens } from './fixtures/taskStarterCancel'
 import { taskTenantDataHintsScreens } from './fixtures/taskTenantDataHints'
-import { hrScreens } from './fixtures/hr'
 import { hrEmployeeScreens } from './fixtures/hrEmployees'
+import { hrCardDocumentScreens } from './fixtures/hrCardDocuments'
 import { hrOrdersScreens } from './fixtures/hrOrders'
+import { hrRegistersScreens } from './fixtures/hrRegisters'
+import { hrHiringsScreens } from './fixtures/hrHirings'
 import { timeCodesScreens } from './fixtures/timeCodes'
 import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
+import { hrTimesheetScreens } from './fixtures/hrTimesheet'
+import { hrLeaveScreens } from './fixtures/hrLeave'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -434,6 +442,7 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...stockBalanceHistoryScreens,
     ...stockBalancesLayoutScreens,
     ...stockBalancesShellScreens,
+    ...sideMenuDataScreens,
     ...stockJournalScreens,
     ...stockJournalLayoutScreens,
     ...stockDocumentsScreens,
@@ -452,7 +461,8 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...metricsScreens,
     ...auditLogScreens,
     ...roleLabelsScreens,
-    ...storekeeperGrantScreens,
+    ...roleGrantScreens,
+    ...hrNavScreens,
     ...groupsT1610Screens,
     ...taskInboxScreens,
     ...taskInboxAssetsScreens,
@@ -527,13 +537,19 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...taskTenantDataHintsScreens,
     ...approvalRoutesScreens,
     ...lowStockScreens,
-    ...hrScreens,
     ...hrEmployeeScreens,
+    ...hrCardDocumentScreens,
     ...timeCodesScreens,
     ...hrOrdersScreens,
+    ...hrHiringsScreens,
+    ...hrRegistersScreens,
     ...tenantsPageScreens,
     ...moduleInstallScreens,
     ...tenantsFirstAdminScreens,
     ...moduleNotInstalledScreens([...orgListScreens, orgUnits, catalogItemsLotsCreate, ...assetsScreens, ...locationsScreens]),
+    ...hrTimesheetScreens,
+    ...hrLeaveScreens,
+    ...conclusionScreens,
+    ...hrScreens,
   ].map(s => [s.name, s]),
 )

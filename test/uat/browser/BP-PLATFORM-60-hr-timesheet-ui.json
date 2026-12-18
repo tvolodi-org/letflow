@@ -1,0 +1,329 @@
+{
+  "id": "BP-PLATFORM-60-hr-timesheet-ui",
+  "bp_entry": "BP-PLATFORM-60",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "description": "HR slice H6, row H6-4 (BP-PLATFORM-60; design docs/bp/hr/h6-timesheet.md sections 4.1 and 6). The Chief HR Officer opens the month timesheet of the month before today, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history of the month. The acting user must hold the HR permission (HrAccess), and the file gives it to him: the tenant administrator grants the HR permission to a ROLE -- the normal model (owner D-276 point 1, 14 Dec 2026: there is no parallel list of HR officers any more, BP-HR-02), and the run grants it to the Tenant administrator role of the company, which the acting user holds, and puts the grants of that role back in its cleanup. No built-in role carries the HR permission by itself (D-276). The employee of the run is invented (D-261): the card of the API step, cleaned by the dismissal of the cleanup. The screen opens the month before today, because a month is closed after its last day (design D8); the picker of the screen changes it. The last step opens the print menu of the screen; the file it would download comes from the print route of the row H6-5 (the KZ default template), so no step downloads it. BLOCKED by the environment: the HR acceptance tenant sss-co and its tenant administrator account do not exist yet (design section 6), so the first nightly verdict of this file is the one that settles it. The month the screen opens is the one before the day of the run; the cells are read through the test id of the cell (the text of a cell is the code of the day and repeats over the rows), never a date of the calendar written here. The labels of the steps are the Russian texts of the HR module's own catalogue (web/src/modules/hr/hrMessages.ts).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "Read the permissions the roles of the company carry: the Tenant administrator role of the acceptance company carries none before the run (no built-in role holds the HR permission, owner D-276 point 1), and the cleanup switches its list back off.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenant/role-grants"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "Give the role Tenant administrator of this company the HR permission: the HR access follows the role (owner D-276 point 1), so the HR menu and the HR data answer the user who holds it.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "TENANT_ADMIN",
+          "permissions": ["HrAccess"]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "Create the employee of this run in the company: an invented person, never a real one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "surname": "Employeea",
+          "name": "Uat",
+          "gender": "male",
+          "status": "working"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "card_id": "$.record_id"
+      }
+    },
+    {
+      "id": "U4",
+      "actor": "tenant_admin",
+      "says": "Open the Timesheet entry of the menu: the sheet of the month before today.",
+      "ui": [
+        {
+          "open": "menu:Табель"
+        },
+        {
+          "expect_visible": "Год"
+        },
+        {
+          "expect_visible": "Месяц"
+        },
+        {
+          "expect_row": "Employeea"
+        },
+        {
+          "record_text": "the timesheet of the month"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "tenant_admin",
+      "says": "Open the first computed working day of the employee of this run: the text of a cell is the code of the day and repeats over the rows, and the row and the date depend on the company and the month, so the cell is named by the card of the run and its ordinal among the working days.",
+      "ui": [
+        {
+          "click": {
+            "id": "hr-timesheet-workday-${card_id}-1"
+          }
+        },
+        {
+          "expect_visible": "Вид времени"
+        },
+        {
+          "expect_visible": "Причина"
+        },
+        {
+          "screenshot": "the-cell-dialog"
+        }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "Correct the cell to a sick leave with a reason and save it.",
+      "ui": [
+        {
+          "select": {
+            "Вид времени": "Больничный"
+          }
+        },
+        {
+          "fill": {
+            "Причина": "UAT: исправление ячейки"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-timesheet-cell-dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Исправление сохранено."
+        }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "Close the month: the sheet is frozen with the codes of today.",
+      "ui": [
+        {
+          "click": "Закрыть месяц"
+        },
+        {
+          "click": {
+            "id": "hr-timesheet-close-dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Месяц закрыт."
+        }
+      ]
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "Try to correct another working day of the closed month (the first day that is still computed, after the correction of U6): the change is refused with a readable sentence.",
+      "ui": [
+        {
+          "click": {
+            "id": "hr-timesheet-workday-${card_id}-1"
+          }
+        },
+        {
+          "select": {
+            "Вид времени": "Больничный"
+          }
+        },
+        {
+          "fill": {
+            "Причина": "UAT: правка в закрытом месяце"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-timesheet-cell-dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Месяц закрыт. Сначала переоткройте его с причиной."
+        },
+        {
+          "click": {
+            "id": "hr-timesheet-cell-dialog-cancel"
+          }
+        }
+      ]
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "Reopen the month without a reason: the screen refuses and names the field.",
+      "ui": [
+        {
+          "click": "Переоткрыть месяц"
+        },
+        {
+          "click": {
+            "id": "hr-timesheet-reopen-dialog-confirm"
+          }
+        },
+        {
+          "expect_readable_refusal": "Причина"
+        }
+      ]
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "Reopen the month with a reason: the month is open again and the reason stays in its history.",
+      "ui": [
+        {
+          "fill": {
+            "Причина": "UAT: переоткрытие месяца"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-timesheet-reopen-dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Месяц снова открыт."
+        }
+      ]
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "Open the history of the month: the close and the reopen with the reason are there.",
+      "ui": [
+        {
+          "click": "История"
+        },
+        {
+          "expect_text": "Месяц закрыт."
+        },
+        {
+          "expect_text": "Месяц переоткрыт."
+        },
+        {
+          "expect_text": "UAT: переоткрытие месяца"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "Open the print menu of the month: the filled sheet and the empty form are offered, as PDF or Word.",
+      "ui": [
+        { "click": "Печать" },
+        { "expect_visible": "Табель за месяц" },
+        { "expect_visible": "Пустой бланк" },
+        { "expect_visible": "PDF на русском" }
+      ]
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "Close the month of the run again, so that the cleanup reopens a closed month: the same reopen is what gives the month back when a run stops between the close of U7 and the reopen of U10.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/timesheets/${previous_month_year}/${previous_month}/close",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c0",
+      "actor": "tenant_admin",
+      "says": "Reopen the month of the run, whatever step the run stopped at, so that the next run finds it open. It runs before the HR permission is taken back. A run that stopped while the month was open is answered month_not_closed: that line is logged after the first red of the run, which stays the verdict.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/timesheets/${previous_month_year}/${previous_month}/reopen",
+        "body": {
+          "reason": "UAT: переоткрытие после прогона"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "Dismiss the employee of this run: the platform has no delete route for a card, and a dismissed card has no row in the month. The correction of the run stays in the time register of this employee; the next run of the file replaces it (a second correction of the same cell replaces the first).",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/hr/employees/${card_id}",
+        "body": {
+          "status": "dismissed"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "tenant_admin",
+      "says": "The permissions of the Tenant administrator role are switched back off (the empty list it carried before the run), so nobody keeps a right the run gave.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": {
+          "role": "TENANT_ADMIN",
+          "permissions": []
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

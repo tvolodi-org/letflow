@@ -485,7 +485,7 @@ defmodule Letflow.Modules.Exam.SnapshotRestrictionsTest do
 
   describe "T-29 golden" do
     test "golden and role_allows?/2 agree: CANDIDATE has no EntitiesQuery, EntitiesAggregate or EntitiesRecordsExport" do
-      golden = File.read!(Path.join(File.cwd!(), "priv/permission_matrix/effective.golden"))
+      golden = Letflow.GoldenRows.text()
 
       rows =
         for line <- String.split(golden, "\n"),

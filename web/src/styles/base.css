@@ -23,11 +23,63 @@ samp {
   border-color: var(--line-strong);
 }
 
-/* The shell's <nav> wraps the nav groups; it must not break the sidenav's flex gap between
-   brand, groups and footer (components.css lays those out as direct children). */
+/* T-4635: the collapse button is pinned at the top of the side menu and the shell's <nav> (the list of groups) takes the
+   remaining height and scrolls. The aside keeps its own overflow for a window too short for header, list minimum and
+   footer; the button is sticky for that case. The inline padding keeps the current-page dot and focus rings unclipped. */
 .lf-sidenav > nav {
-  display: contents;
+  position: relative; /* contains the rail's visually hidden (absolute) labels; without it they make the aside scroll */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  flex: 1 1 0;
+  min-height: calc(var(--space-6) * 4);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--on-night-muted) transparent;
+  align-self: stretch;
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
 }
+/* T-4633: the pinned header row: company name, and at its right end the collapse button (under 900 px "Close menu"). In the
+   rail the button is the first icon. Sticky for the window too short for header, list minimum and footer. */
+.lf-sidenav > .lf-sidenav__head { position: sticky; top: 0; z-index: var(--z-sticky); flex-shrink: 0; display: flex; align-items: flex-start; gap: var(--space-2); align-self: stretch; background: var(--night); }
+.lf-sidenav__head > .lf-sidenav__brand { flex: 1; min-width: 0; padding-right: 0; overflow-wrap: anywhere; }
+.lf-sidenav__head > .lf-sidenav__toggle, .lf-sidenav__close { flex-shrink: 0; width: 36px; min-height: var(--row-h-compact); justify-content: center; padding: 0; }
+.lf-sidenav__close { display: flex; align-items: center; border: 0; border-radius: var(--radius-md); background: none; color: var(--on-night-muted); cursor: pointer; }
+.lf-sidenav__close:hover { color: var(--on-night); background: var(--night-hover); }
+.lf-sidenav__close:focus-visible, .lf-sidenav__head > .lf-sidenav__toggle:focus-visible { outline-color: var(--focus); }
+.lf-app[data-nav="collapsed"] .lf-sidenav > .lf-sidenav__head { flex-direction: column; align-items: stretch; gap: 0; }
+.lf-app[data-nav="collapsed"] .lf-sidenav__head > .lf-sidenav__brand { flex: none; padding: 0; }
+.lf-app[data-nav="collapsed"] .lf-sidenav__head > .lf-sidenav__toggle { order: -1; width: 100%; }
+
+/* T-4631: the groups of the side menu (NavTree). A group row is as tall as a link row, its chevron takes the place of a
+   link's icon, long names wrap, and each level is indented under its group. The icon rail draws no groups. */
+.lf-sidenav__node { display: grid; gap: 2px; min-width: 0; }
+.lf-sidenav__branch { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 36px; padding: 6px var(--space-3); border: 0; border-radius: var(--radius-md); background: none; color: var(--on-night-muted); font: 500 14px/18px var(--font-sans); text-align: left; cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast); }
+.lf-sidenav__branch:hover, .lf-sidenav__branch[aria-expanded="true"] { color: var(--on-night); }
+.lf-sidenav__branch:hover { background: var(--night-hover); }
+.lf-sidenav__branch:focus-visible { outline-color: var(--focus); }
+.lf-sidenav__branch > span { min-width: 0; overflow-wrap: anywhere; }
+.lf-sidenav__branch .lf-icon { flex-shrink: 0; transition: transform var(--dur-fast) var(--ease-out); }
+.lf-sidenav__branch[aria-expanded="false"] .lf-icon { transform: rotate(-90deg); }
+.lf-sidenav__children { display: grid; gap: 2px; min-width: 0; padding-left: var(--space-3); }
+.lf-sidenav__children[hidden] { display: none; }
+
+/* T-4632: the search field over the side menu. Company name, collapse button and field are the pinned header and the
+   footer is pinned at the bottom: none of them shrinks, so the <nav> between them is the part that scrolls. */
+.lf-sidenav > .lf-sidenav__search, .lf-sidenav > .lf-sidenav__foot { flex-shrink: 0; }
+.lf-sidenav__search { position: relative; /* contains the absolute status text */ align-self: stretch; }
+.lf-sidenav__search-field { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--night-hover); border-radius: var(--radius-md); background: var(--night-hover); color: var(--on-night-muted); cursor: text; }
+.lf-sidenav__search-field:focus-within { border-color: var(--focus); }
+.lf-sidenav__search-field .lf-icon { flex-shrink: 0; }
+.lf-sidenav__search-field input { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0; outline: none; background: none; color: var(--on-night); font: 500 14px/18px var(--font-sans); }
+.lf-sidenav__search-field input::placeholder { color: var(--on-night-muted); opacity: 1; }
+.lf-sidenav__search-open { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 36px; padding: 6px 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--on-night-muted); cursor: pointer; }
+.lf-sidenav__search-open:hover { color: var(--on-night); background: var(--night-hover); }
+.lf-sidenav__search-open:focus-visible { outline-color: var(--focus); }
+.lf-sidenav__group[hidden] { display: none; }
+.lf-sidenav__empty { margin: 0; padding: 0 var(--space-3); color: var(--on-night-muted); font: var(--type-caption); }
+@media (max-width: 900px) { .lf-sidenav__search-field input { font-size: 16px; } }
 
 /* The scrim is a centring grid whose implicit track would size to the dialog's own width
    (520px) and so never shrink on a phone; a bounded track caps the dialog at the viewport. */
@@ -272,6 +324,12 @@ samp {
 /* T-1570: the storekeeper asset-grant card on Users and groups (token spacing, no inline style). */
 .lf-grant-card { padding: var(--space-4); display: grid; gap: var(--space-3); }
 .lf-grant-card__body { display: grid; gap: var(--space-3); justify-items: start; }
+/* T-4555: the named group of the permission boxes of the card (the label and the boxes under it). */
+.lf-grant-card__permissions { display: grid; gap: var(--space-2); justify-items: start; }
+/* T-4555 (owner question of 15 Dec 2026): the plain line under the HR box of the card -- the grant is per
+ * role, and every holder of the role gets it. */
+.lf-grant-card__permission { display: grid; gap: var(--space-1); justify-items: start; }
+.lf-grant-card__note { margin: 0; color: var(--ink-muted); }
 
 /* T-1560: static help page (HelpTopicView): readable blocks, refusal titles apart from their explanation. */
 .lf-help { max-width: 48rem; }

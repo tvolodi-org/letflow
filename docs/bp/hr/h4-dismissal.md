@@ -23,7 +23,7 @@ analyst could not read is marked UNVERIFIED.
 | The HR permission "Chief HR Officer" (P-1, option A) | `lib/letflow/api/authorization.ex:159` (`:HrAccess`, held by no built-in role, grantable by the tenant administrator), `:1974` | every H4 route and screen asks for it |
 | One-action approval on a route stage (executor = approver, two log facts) | `lib/letflow/approval/stage.ex:184-187` (`one_action_fact!`), `:269-274` | "Execute and approve" in `one person` mode |
 | The versioned documents service: draft, issue with a number, cancel | `lib/letflow/documents.ex:299` (`create_draft`), `:576` (`issue`), `:1035` (`cancel`) | the application, the notice and the order are documents of this service |
-| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex:429` (`cancel_number`), `lib/letflow/number_sequences/gap_log.ex:12` | the Л/С series of the order; the notice series |
+| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex:500` (`cancel_number`), `lib/letflow/number_sequences/gap_log.ex:12` | the Л/С series of the order; the notice series |
 | The tenant copy of a country default print form | `lib/letflow/documents/official_form_templates.ex:77` (`copy_default`), `:209` (`active_for_print`) | the four print forms of this slice |
 | The org employee record with an `active` flag | `priv/modules/org/entity_definitions/org_employee.json:35` | set off at dismissal (decision D4 below) |
 

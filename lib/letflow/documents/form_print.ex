@@ -3,7 +3,7 @@ defmodule Letflow.Documents.FormPrint do
   T-1416 (phase E, E5b): the print engine for official forms, ru and kk, `.docx` and `.pdf`.
 
   A form is DATA: a layout file under `priv/print_forms/<form>.json` (closed schema "form layout
-  v1": block types `text`, `title`, `field`, `table`, `signature`, `proxy`,
+  v1": block types `text`, `title`, `field`, `table`, `grid`, `signature`, `proxy`,
   `boxed_pairs`, `annex_line`, `signature_table`, `page_break`) and the message
   catalog `priv/print_forms/messages.json` (`key -> {ru, kk, kk_status}`). The layout holds no
   wording, only catalog keys; it reproduces the arrangement of an official form as our own data,
@@ -71,14 +71,15 @@ defmodule Letflow.Documents.FormPrint do
   @block_keys %{
     "text" => ["type", "label"],
     "title" => ["type", "label"],
-    "field" => ["type", "label", "key"],
+    "field" => ["type", "label", "key", "hide_if"],
     "table" => ["type", "rows", "totals", "columns"],
     "signature" => ["type", "label", "key", "parts", "stamp"],
     "signature_table" => ["type", "label", "key", "parts", "stamp"],
     "boxed_pairs" => ["type", "cells"],
     "annex_line" => ["type", "label"],
     "page_break" => ["type"],
-    "proxy" => ["type", "label"]
+    "proxy" => ["type", "label"],
+    "grid" => ["type", "grid_rows", "grid_columns", "grid_days", "grid_totals"]
   }
   @parts ["position", "signature", "name"]
   @layout_keys ["form_layout_version", "form", "annex", "page", "blocks"]
@@ -189,7 +190,10 @@ defmodule Letflow.Documents.FormPrint do
 
   defp block(_, _, path), do: {:error, {:unknown_block_type, path}}
 
-  defp block_rules("field", b, _c, path), do: check(is_binary(b["key"]), :bad_key, path)
+  defp block_rules("field", b, _c, path) do
+    with :ok <- check(is_binary(b["key"]), :bad_key, path),
+         do: check(is_nil(b["hide_if"]) or is_binary(b["hide_if"]), :bad_hide_if, path)
+  end
 
   defp block_rules(type, b, c, path) when type in ["signature", "signature_table"] do
     with :ok <- check(is_binary(b["key"]), :bad_key, path),
@@ -233,6 +237,25 @@ defmodule Letflow.Documents.FormPrint do
          :ok <- check(is_binary(b["rows"]), :bad_rows, path),
          :ok <- column_rules(cols, c, path) do
       totals_rules(b["totals"], c, path)
+    end
+  end
+
+  # The GRID block (T-4415, HR slice H6 build task H6-5): the timesheet grid of the KZ default
+  # template. Its columns are DATA, not layout: the day columns of a month are 28 to 31 and the
+  # kinds counted in the totals are the tenant's, so the layout names the four data keys and the
+  # data carries the columns. The block is a core change of the print module (the layout schema of
+  # a table is static and holds at most #{@max_columns} columns, so the sheet could not be rendered
+  # without it).
+  #
+  # The four keys carry the `grid_` prefix on purpose: the names of a block are the vocabulary of
+  # the layout schema ("columns" of a table are its column specs, "rows" its row data key), and a
+  # grid must not be read as a table by the scans that walk the blocks of a layout.
+  defp block_rules("grid", b, _c, path) do
+    with :ok <- check(is_binary(b["grid_rows"]), :bad_rows, path),
+         :ok <- check(is_binary(b["grid_columns"]), :bad_columns, path),
+         :ok <- check(is_binary(b["grid_days"]), :bad_days, path),
+         :ok <- check(is_binary(b["grid_totals"]), :bad_columns, path) do
+      :ok
     end
   end
 
@@ -309,6 +332,7 @@ defmodule Letflow.Documents.FormPrint do
   defp totals_rules(_, _, p), do: {:error, {:bad_totals, p}}
 
   defp labels(%{"type" => "table"}, _catalog, _path), do: :ok
+  defp labels(%{"type" => "grid"}, _catalog, _path), do: :ok
   defp labels(%{"type" => "page_break"}, _catalog, _path), do: :ok
   defp labels(%{"type" => "boxed_pairs"}, _catalog, _path), do: :ok
   defp labels(%{"label" => _} = b, catalog, path), do: label_present(b["label"], catalog, path)
@@ -342,26 +366,36 @@ defmodule Letflow.Documents.FormPrint do
   @doc """
   The document model both renderers read: a list of `{:text, s}`, `{:title, s}`, `{:field, label,
   value}` (value `""` = blank line), `{:signature, label, value_parts, captions}`, `{:proxy, s}`,
-  `{:table, %{columns, rows, total}}` and, last, `{:notice, s}` when a kk draft label was used.
+  `{:table, %{columns, rows, total}}`, `{:grid, %{columns, rows}}` and, last, `{:notice, s}` when a
+  kk draft label was used.
   Title blocks resolve to `{:boxed_pairs, [{label, value}]}`, `{:annex_line, text}` and
   `{:signature_table, label, values, captions, stamp}` (the legacy signature also has `stamp`).
   """
   @spec resolve(map(), map(), String.t(), map()) :: [tuple()]
   def resolve(layout, data, lang, catalog) when lang in @langs do
-    items = Enum.map(layout["blocks"], &item(&1, data, lang, catalog))
+    items = Enum.map(visible(layout, data), &item(&1, data, lang, catalog))
 
     if lang == "kk" and Enum.any?(layout["blocks"], &draft?(&1, catalog)),
       do: items ++ [{:notice, text(catalog, "draft_notice", lang)}],
       else: items
   end
 
+  # A field block with `hide_if` is left out, label and all, when the data holds `true` under
+  # that key (a clause that applies to some documents of the form only). Missing data keeps it,
+  # so the empty print shows the whole form.
+  defp visible(layout, data),
+    do: Enum.reject(layout["blocks"], &(is_binary(&1["hide_if"]) and data[&1["hide_if"]] == true))
+
   @doc "Clean field values, repeated rows, totals and draft notice shared with company templates."
   @spec template_data(map(), map(), String.t(), map()) :: map()
   def template_data(layout, data, lang, catalog) when lang in @langs do
     model = resolve(layout, data, lang, catalog)
+    shown = visible(layout, data)
+    # a hidden field still fills its placeholder of a company template, with a blank
+    hidden = Map.new(layout["blocks"] -- shown, &{&1["key"], ""})
 
     fields =
-      Enum.zip(layout["blocks"], model)
+      Enum.zip(shown, model)
       |> Enum.flat_map(fn
         {%{"type" => "field", "key" => k}, {:field, _, v}} ->
           [{k, v}]
@@ -377,6 +411,7 @@ defmodule Letflow.Documents.FormPrint do
           []
       end)
       |> Map.new()
+      |> Map.merge(hidden)
 
     %{
       fields: fields,
@@ -447,9 +482,83 @@ defmodule Letflow.Documents.FormPrint do
      %{columns: columns, rows: rows, total: total(b["totals"], b["columns"], rows, lang, c)}}
   end
 
-  defp clean_row(row, columns),
-    do:
-      Map.new(columns, fn col -> {col["key"], number(clean(row[col["key"]]), col["decimals"])} end)
+  # The GRID block (T-4415): the columns of the grid are data. `columns` holds the leading columns
+  # (the row number, the name, the position), `days` the day columns of the month (the day number
+  # and the weekday) and `totals_columns` the trailing ones (the days and the hours of the row, one
+  # column per kind counted in the totals). Every column carries a CATALOG key for its wording;
+  # the day number is data (the day of the month), the weekday is a label.
+  #
+  # The header of a grid has two levels: the first line carries the caption of the column (or the
+  # number of the day), the second the weekday of a day column. The columns that span both lines
+  # carry an empty second line, so every column of the grid has a header of the same depth.
+  defp item(%{"type" => "grid"} = b, d, lang, c) do
+    columns = grid_columns(d, b, lang, c)
+
+    rows =
+      d[b["grid_rows"]]
+      |> List.wrap()
+      |> Enum.filter(&is_map/1)
+      |> Enum.map(&clean_grid_row(&1, columns))
+
+    {:grid, %{columns: columns, rows: rows}}
+  end
+
+  defp grid_columns(d, b, lang, c) do
+    leading = grid_specs(d[b["grid_columns"]])
+    days = grid_specs(d[b["grid_days"]])
+    trailing = grid_specs(d[b["grid_totals"]])
+
+    columns =
+      Enum.map(leading, &grid_column(&1, :plain, lang, c)) ++
+        Enum.map(days, &grid_column(&1, :day, lang, c)) ++
+        Enum.map(trailing, &grid_column(&1, :plain, lang, c))
+
+    Enum.with_index(columns, 1) |> Enum.map(fn {col, i} -> %{col | no: i} end)
+  end
+
+  defp grid_specs(list) when is_list(list), do: Enum.filter(list, &is_map/1)
+  defp grid_specs(_other), do: []
+
+  # The day column: the number of the day over the weekday. The plain column: its caption over an
+  # empty line (the caption spans both lines of the header).
+  defp grid_column(spec, :day, lang, c) do
+    %{
+      key: spec["key"],
+      no: 0,
+      label: grid_text(c, spec["weekday"], lang),
+      group: nil,
+      groups: [clean(spec["no"])],
+      span: false,
+      width: spec["width"]
+    }
+  end
+
+  defp grid_column(spec, _kind, lang, c) do
+    %{
+      key: spec["key"],
+      no: 0,
+      label: "",
+      group: nil,
+      groups: [grid_text(c, spec["label"], lang)],
+      span: false,
+      width: spec["width"]
+    }
+  end
+
+  # The wording of a column comes from the catalog; a key the catalog does not hold prints blank
+  # (INV-8: no raise on a tenant's data).
+  defp grid_text(c, key, lang) when is_binary(key) do
+    case Map.get(c, key) do
+      %{"ru" => ru, "kk" => kk} -> Map.get(%{"ru" => ru, "kk" => kk}, lang, "")
+      _ -> ""
+    end
+  end
+
+  defp grid_text(_c, _key, _lang), do: ""
+
+  defp clean_grid_row(row, columns) do
+    Map.new(columns, fn col -> {col.key, clean(row[col.key])} end)
+  end
 
   @doc """
   Prints a plain decimal text the way a form shows it: the stored texts carry nine decimals
@@ -679,4 +788,8 @@ defmodule Letflow.Documents.FormPrint do
       :error -> layout(form)
     end
   end
+
+  defp clean_row(row, columns),
+    do:
+      Map.new(columns, fn col -> {col["key"], number(clean(row[col["key"]]), col["decimals"])} end)
 end
