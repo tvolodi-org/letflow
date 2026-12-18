@@ -1,7 +1,8 @@
 /** HrEmployeePicker — chooses the employee card of an order line (HR slice H2, QA report SR-15).
  *
- *  The officer types a personnel number (exact), a surname (the list's own surname match) or an IIN (12 digits,
- *  exact) and presses Enter or "Search"; the matches come from the EXISTING list of the module
+ *  The officer types a personnel number (exact), the start of a surname (the prefix match of the list route,
+ *  SR-15) or an IIN (12 digits, exact) and presses Enter or "Search"; the matches come from the EXISTING list of
+ *  the module
  *  (`hrEmployeesApi.list`, the same permission and tenant scope as the list page), and the officer picks one with
  *  the mouse or the arrow keys and Enter. The line keeps the card id; the screen shows "surname name, personnel
  *  no., position" and NEVER the IIN (the register shows none, design 6): the typed IIN is cleared on the pick and
@@ -16,12 +17,12 @@ import { hrEmployeesApi, hrRefusal, type HrCard, type HrEmployeeFilter } from '.
 import { useHrQueryKeys } from './hrQueryKeys'
 
 /** Which filter of the list a typed value means: 12 digits are an IIN, anything else is tried as a personnel
- *  number and as a surname. */
+ *  number (exact) and as the start of a surname (the prefix, SR-15). */
 export function pickerFilters(text: string): HrEmployeeFilter[] {
   const v = text.trim()
   if (v === '') return []
   if (/^\d{12}$/.test(v)) return [{ iin: v }]
-  return [{ code: v }, { surname: v }]
+  return [{ code: v }, { surname_prefix: v }]
 }
 
 async function searchCards(text: string): Promise<HrCard[]> {

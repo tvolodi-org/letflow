@@ -46,9 +46,9 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('pickerFilters', () => {
-  it('reads 12 digits as an IIN, other text as a personnel number and a surname, blank as nothing', () => {
+  it('reads 12 digits as an IIN, other text as a personnel number and the start of a surname, blank as nothing', () => {
     expect(pickerFilters('900101300123')).toEqual([{ iin: '900101300123' }])
-    expect(pickerFilters(' Invented ')).toEqual([{ code: 'Invented' }, { surname: 'Invented' }])
+    expect(pickerFilters(' Invented ')).toEqual([{ code: 'Invented' }, { surname_prefix: 'Invented' }])
     expect(pickerFilters('  ')).toEqual([])
   })
 })
@@ -84,7 +84,7 @@ describe('HrEmployeePicker', () => {
   it('picks with the arrow keys and Enter', async () => {
     clientMock.get.mockImplementation(async (path: string, q?: Record<string, string>) => {
       if (path === `${LIST}/c-2`) return CARD2
-      return q?.surname ? { items: [CARD, CARD2], next_cursor: null } : { items: [], next_cursor: null }
+      return q?.surname_prefix ? { items: [CARD, CARD2], next_cursor: null } : { items: [], next_cursor: null }
     })
     renderPicker()
     type('Invented')
@@ -95,6 +95,14 @@ describe('HrEmployeePicker', () => {
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(screen.getByTestId('p-chosen')).toHaveTextContent('Invented Second'))
+  })
+
+  it('asks the server for the start of a surname, so that a surname is found by its prefix', async () => {
+    clientMock.get.mockResolvedValue({ items: [], next_cursor: null })
+    renderPicker()
+    type('Inv')
+    fireEvent.click(screen.getByTestId('p-search'))
+    await waitFor(() => expect(clientMock.get).toHaveBeenCalledWith(LIST, expect.objectContaining({ surname_prefix: 'Inv' })))
   })
 
   it('clears the pick so that another employee can be chosen', async () => {
