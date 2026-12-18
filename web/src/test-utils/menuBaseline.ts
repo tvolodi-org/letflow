@@ -2,7 +2,9 @@
  *  their own `navItems` before the lists were deleted (the shell now draws a module's items from `GET /me/menu`, the
  *  `:menu` of the module's manifest). This is the BASELINE the tests compare with: the same addresses, permissions and
  *  order as `@today` of `test/letflow/modules/menu_manifests_test.exs` (the Elixir side checks the manifests against it).
- *  Test support only: nothing in `src` outside the tests imports it. */
+ *  Test support only: the tests and the dev-only screen harness (`web/src/dev/harness/fixtures/hrNav.tsx`, absent from
+ *  the production build) import it; the app code does not. `test/letflow/modules/menu_manifests_test.exs` compares this
+ *  table with `@today` there, so a drift between the two is a red. */
 export interface BaselineItem {
   to: string
   label: string

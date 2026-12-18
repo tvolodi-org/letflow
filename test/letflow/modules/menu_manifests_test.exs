@@ -221,4 +221,39 @@ defmodule Letflow.Modules.MenuManifestsTest do
       assert Menu.for_caller(["hr"], []) == %{"modules" => ["hr"], "groups" => [], "items" => []}
     end
   end
+
+  describe "the web baseline" do
+    test "web/src/test-utils/menuBaseline.ts holds the same routes and permissions as @today, per module" do
+      web =
+        "web/src/test-utils/menuBaseline.ts"
+        |> File.read!()
+        |> String.split("\n")
+        |> Enum.reduce({nil, %{}}, fn line, {current, acc} ->
+          module = Regex.run(~r/^  (\w+): \[/, line)
+          entry = Regex.run(~r/to: '([^']+)'.*?permission: '(\w+)'/, line)
+          current = if module, do: Enum.at(module, 1), else: current
+
+          case entry do
+            [_, route, permission] when current != nil ->
+              {current,
+               Map.update(
+                 acc,
+                 current,
+                 [{route, String.to_atom(permission)}],
+                 &[{route, String.to_atom(permission)} | &1]
+               )}
+
+            _ ->
+              {current, acc}
+          end
+        end)
+        |> elem(1)
+
+      assert Map.keys(web) |> Enum.sort() == Map.keys(@today) |> Enum.sort()
+
+      for {id, expected} <- @today do
+        assert Enum.sort(web[id]) == Enum.sort(expected), id
+      end
+    end
+  end
 end

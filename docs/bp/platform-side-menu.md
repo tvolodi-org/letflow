@@ -33,7 +33,7 @@ There are three sources. The web shell joins them in the browser.
 | Source | What it gives | Where |
 |---|---|---|
 | The platform's own items | 35 items, each with address, group, English label and permission | `web/src/components/layout/AppShell.tsx` |
-| The modules' items | 36 items in 10 modules, each with address, English label and permission | `navItems` in `web/src/modules/<module>/index.ts` (for example `web/src/modules/stock/index.ts`); the list of modules is `web/src/modules/registry.ts` |
+| The modules' items | 37 items in 10 modules, each with address, English label and permission | until T-4711 `navItems` in `web/src/modules/<module>/index.ts`; now the `:menu` of each module's manifest (T-4711 deleted the web lists); the list of modules is `web/src/modules/registry.ts` |
 | Processes a person can start | one item per active process definition that declares a menu entry and that this person may start | the server answers `GET /api/v1/definitions/startable` (`lib/letflow/routers/definitions.ex::GET /api/v1/definitions/startable`, `lib/letflow/definitions/startable.ex`); the shell turns the answer into items at `web/src/components/layout/startableNav.ts` |
 
 So one part of the menu is already data from the server: the start items of processes. The rest is code.
