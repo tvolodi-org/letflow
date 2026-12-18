@@ -28,8 +28,7 @@
         "functions": [],
         "route": [],
         "code_refs": [
-          "web/src/router.tsx:130",
-          "web/src/router.tsx:131"
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the editor opens an empty draft"
       },
@@ -39,7 +38,7 @@
         "functions": [],
         "route": "POST /api/v1/definitions",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:256"
+          "lib/letflow/routers/definitions.ex"
         ],
         "result": "a draft with a name, version and graph (201, status draft)"
       },
@@ -49,7 +48,7 @@
         "functions": [],
         "route": "POST /api/v1/definitions/:id/validate",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:333"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/:id"
         ],
         "result": "the graph is checked without saving; findings are listed (200 valid, 422 findings)"
       },
@@ -64,9 +63,9 @@
           "PATCH /api/v1/definitions/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:284",
-          "lib/letflow/routers/definitions.ex:288",
-          "web/src/router.tsx:132"
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/deprecate",
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/archive",
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the draft is replaced (PUT) or partly changed (PATCH); a non-draft is refused with 409"
       },
@@ -83,11 +82,10 @@
           "GET /api/v1/definitions/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:322",
-          "lib/letflow/routers/definitions.ex:302",
-          "lib/letflow/routers/definitions.ex:310",
-          "lib/letflow/routers/definitions.ex:318",
-          "web/src/router.tsx:130"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/delta",
+          "lib/letflow/routers/definitions.ex::DELETE /api/v1/definitions/:id",
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/search",
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the draft is found in the list, by search, by delta and by id"
       },
@@ -97,7 +95,7 @@
         "functions": [],
         "route": "DELETE /api/v1/definitions/:id",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:292"
+          "lib/letflow/routers/definitions.ex::PUT /api/v1/definitions/:id"
         ],
         "result": "a draft is deleted for good (204); only a draft can be hard-deleted"
       }
@@ -149,9 +147,9 @@
           "GET /api/v1/definitions/active/:name"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:266",
-          "lib/letflow/routers/definitions.ex:298",
-          "web/src/router.tsx:132"
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions",
+          "lib/letflow/routers/definitions.ex::DELETE /api/v1/definitions/:id",
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the draft becomes ACTIVE; an already ACTIVE version answers 200 unchanged, a deprecated or archived one 409; a bad graph or an unusable service 422"
       },
@@ -161,7 +159,7 @@
         "functions": [],
         "route": "POST /api/v1/definitions/:id/reactivate",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:272"
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/activate"
         ],
         "result": "an active version flagged needs_reactivation is re-activated in place; the caller becomes the signed activator"
       },
@@ -174,8 +172,8 @@
           "POST /api/v1/definitions/:id/archive"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:276",
-          "lib/letflow/routers/definitions.ex:280"
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/activate",
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/reactivate"
         ],
         "result": "the version is deprecated (new instances refused, running ones continue) and then archived"
       }
@@ -221,8 +219,8 @@
         "functions": [],
         "route": "GET /api/v1/definitions/:id/export",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:314",
-          "web/src/router.tsx:132"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/search",
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the export file of one definition"
       },
@@ -232,7 +230,7 @@
         "functions": [],
         "route": "POST /api/v1/definitions/import",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:252"
+          "lib/letflow/routers/definitions.ex"
         ],
         "result": "the file becomes a new draft; an unknown schema version gets 422"
       },
@@ -244,8 +242,8 @@
         "functions": [],
         "route": "POST /api/v1/definitions/:process_key/rollback",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:344",
-          "web/src/router.tsx:134"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions",
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the process key points again at an earlier version"
       }
@@ -293,9 +291,10 @@
           "POST /api/v1/promotions"
         ],
         "code_refs": [
-          "lib/letflow/routers/promotions.ex:224",
-          "lib/letflow/routers/promotions.ex:220",
-          "web/src/router.tsx:138"
+          "lib/letflow/routers/promotions.ex::POST /api/v1/promotions/plan",
+          "lib/letflow/routers/promotions.ex::POST /api/v1/promotions",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "a promotion plan and a promotion record"
       },
@@ -312,11 +311,11 @@
           "POST /api/v1/promotions/:id/reject"
         ],
         "code_refs": [
-          "lib/letflow/routers/promotions.ex:239",
-          "lib/letflow/routers/promotions.ex:255",
-          "lib/letflow/routers/promotions.ex:243",
-          "lib/letflow/routers/promotions.ex:247",
-          "web/src/router.tsx:133"
+          "lib/letflow/routers/promotions.ex::GET /api/v1/promotions/:id/context",
+          "lib/letflow/routers/promotions.ex::POST /api/v1/promotions/:review_id/run-assertions",
+          "lib/letflow/routers/promotions.ex::POST /api/v1/promotions/:id/approve",
+          "lib/letflow/routers/promotions.ex::POST /api/v1/promotions/:id/reject",
+          "web/src/router.tsx::/login -> LoginRoute"
         ],
         "result": "the context, assertions, approval or rejection"
       },
@@ -326,7 +325,7 @@
         "functions": [],
         "route": "POST /api/v1/promotions/:id/apply",
         "code_refs": [
-          "lib/letflow/routers/promotions.ex:251"
+          "lib/letflow/routers/promotions.ex::POST /api/v1/promotions/:id/apply"
         ],
         "result": "an approved promotion is applied to the target"
       },
@@ -340,9 +339,9 @@
           "GET /api/v1/promotions/platform-events"
         ],
         "code_refs": [
-          "lib/letflow/routers/promotions.ex:264",
-          "lib/letflow/routers/promotions.ex:235",
-          "lib/letflow/routers/promotions.ex:231"
+          "lib/letflow/routers/promotions.ex::GET /api/v1/promotions",
+          "lib/letflow/routers/promotions.ex::GET /api/v1/promotions/:id",
+          "lib/letflow/routers/promotions.ex::GET /api/v1/promotions/platform-events"
         ],
         "result": "the list, one promotion and the platform events are read only"
       }
@@ -391,9 +390,28 @@
           "POST /api/v1/solution-packs/install"
         ],
         "code_refs": [
-          "lib/letflow/routers/solution_packs.ex:196",
-          "lib/letflow/routers/solution_packs.ex:200",
-          "web/src/router.tsx:182"
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/export",
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/install",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/ledger-settings -> LedgerSettingsPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "a pack is exported and installed"
       },
@@ -408,9 +426,28 @@
           "POST /api/v1/solution-packs/:pack_id/update-apply"
         ],
         "code_refs": [
-          "lib/letflow/routers/solution_packs.ex:213",
-          "lib/letflow/routers/solution_packs.ex:217",
-          "web/src/router.tsx:183"
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/:pack_id/update-review",
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/:pack_id/update-apply",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/ledger-settings -> LedgerSettingsPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "the update plan is read and applied; an override conflict also needs SolutionOverridesManage"
       },
@@ -428,12 +465,32 @@
           "POST /api/v1/solution-packs/:pack_id/overrides/:override_id/retire"
         ],
         "code_refs": [
-          "lib/letflow/routers/solution_packs.ex:224",
-          "lib/letflow/routers/solution_packs.ex:228",
-          "lib/letflow/routers/solution_packs.ex:232",
-          "lib/letflow/routers/solution_packs.ex:241",
-          "lib/letflow/routers/solution_packs.ex:236",
-          "web/src/router.tsx:186"
+          "lib/letflow/routers/solution_packs.ex::GET /api/v1/solution-packs/:pack_id/overrides",
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/:pack_id/overrides",
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/:pack_id/overrides/:override_id/versions",
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/:pack_id/overrides/:override_id/activate",
+          "lib/letflow/routers/solution_packs.ex::POST /api/v1/solution-packs/:pack_id/overrides/:override_id/retire",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/import -> MasterDataImportPage",
+          "web/src/router.tsx::admin/module-lifecycle -> ModuleLifecycleRoute",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "tenant overrides are listed, created, versioned, activated and retired"
       }
@@ -476,7 +533,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/definitions",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:323"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/definitions"
         ],
         "result": "a draft entity definition (201); a managed type name is refused"
       },
@@ -486,7 +543,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/definitions/:name/activate",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:319"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/definitions/:name/activate"
         ],
         "result": "the definition is activated with a rationale"
       },
@@ -501,10 +558,10 @@
           "GET /api/v1/entities/definitions/active/:name"
         ],
         "code_refs": [
-          "lib/letflow/routers/entities.ex:346",
-          "lib/letflow/routers/entities.ex:342",
-          "lib/letflow/routers/entities.ex:338",
-          "lib/letflow/routers/entities.ex:334"
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/definitions",
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/definitions/:id",
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/definitions/by-name/:name",
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/definitions/active/:name"
         ],
         "result": "definitions are read by id, by name, the active one and the list"
       },
@@ -518,9 +575,9 @@
           "DELETE /api/v1/entity-type-extensions/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/entity_type_extensions.ex:32",
-          "lib/letflow/routers/entity_type_extensions.ex:41",
-          "lib/letflow/routers/entity_type_extensions.ex:54"
+          "lib/letflow/routers/entity_type_extensions.ex::POST /api/v1/entity-type-extensions",
+          "lib/letflow/routers/entity_type_extensions.ex::GET /api/v1/entity-type-extensions",
+          "lib/letflow/routers/entity_type_extensions.ex::DELETE /api/v1/entity-type-extensions/:id"
         ],
         "result": "x_ extension fields are added, listed and retired on a module-owned type"
       }
@@ -568,9 +625,9 @@
           "DELETE /api/v1/entities/records/:entity_type/:record_id"
         ],
         "code_refs": [
-          "lib/letflow/routers/entities.ex:360",
-          "lib/letflow/routers/entities.ex:366",
-          "lib/letflow/routers/entities.ex:372"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type",
+          "lib/letflow/routers/entities.ex::PUT /api/v1/entities/records/:entity_type/:record_id",
+          "lib/letflow/routers/entities.ex::DELETE /api/v1/entities/records/:entity_type/:record_id"
         ],
         "result": "a record is created, updated, deleted"
       },
@@ -585,9 +642,33 @@
           "POST /api/v1/entities/query/aggregate"
         ],
         "code_refs": [
-          "lib/letflow/routers/entities.ex:420",
-          "lib/letflow/routers/entities.ex:433",
-          "web/src/router.tsx:197"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/query",
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/query/aggregate",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/import -> MasterDataImportPage",
+          "web/src/router.tsx::admin/module-lifecycle -> ModuleLifecycleRoute",
+          "web/src/router.tsx::admin/metrics -> MetricsPage",
+          "web/src/router.tsx::admin/onboarding/new -> RegisterTenantRoute",
+          "web/src/router.tsx::admin/onboarding/:onboardingId/progress -> OnboardingProgressPage",
+          "web/src/router.tsx::admin/onboarding/:onboardingId/result -> OnboardingResultPage",
+          "web/src/router.tsx::admin/tenants -> TenantsPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "records are queried and aggregated (restricted fields hidden)"
       },
@@ -600,8 +681,34 @@
         "functions": [],
         "route": [],
         "code_refs": [
-          "web/src/router.tsx:200",
-          "web/src/router.tsx:209"
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/import -> MasterDataImportPage",
+          "web/src/router.tsx::help/:topic -> CoreHelpPage",
+          "web/src/router.tsx::admin/metrics -> MetricsPage",
+          "web/src/router.tsx::admin/onboarding/new -> RegisterTenantRoute",
+          "web/src/router.tsx::admin/onboarding/:onboardingId/progress -> OnboardingProgressPage",
+          "web/src/router.tsx::admin/onboarding/:onboardingId/result -> OnboardingResultPage",
+          "web/src/router.tsx::admin/tenants -> TenantsPage",
+          "web/src/router.tsx::admin/module-rollouts -> ModuleRolloutsPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage",
+          "web/src/router.tsx::admin/problem-reports -> ProblemReportsPage",
+          "web/src/router.tsx::admin/platform-migrations -> PlatformMigrationConsolePage"
         ],
         "result": "reports are built over the entity type"
       },
@@ -616,10 +723,10 @@
           "DELETE /api/v1/entities/records/:entity_type/:record_id/attachments/:attachment_id"
         ],
         "code_refs": [
-          "lib/letflow/routers/entities.ex:447",
-          "lib/letflow/routers/entities.ex:457",
-          "lib/letflow/routers/entities.ex:467",
-          "lib/letflow/routers/entities.ex:490"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/:record_id/attachments",
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/records/:entity_type/:record_id/attachments",
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/records/:entity_type/:record_id/attachments/:attachment_id",
+          "lib/letflow/routers/entities.ex::DELETE /api/v1/entities/records/:entity_type/:record_id/attachments/:attachment_id"
         ],
         "result": "files are attached, listed, read and removed"
       },
@@ -629,7 +736,7 @@
         "functions": [],
         "route": "GET /api/v1/entities/records/:entity_type/:record_id/history",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:480"
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/records/:entity_type/:record_id/history"
         ],
         "result": "the change history of one record"
       }
@@ -673,7 +780,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/records/:entity_type/export",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:515"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/export"
         ],
         "result": "an export file of a record type"
       },
@@ -683,7 +790,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:387"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/import"
         ],
         "result": "records are imported atomically from a file"
       },
@@ -693,7 +800,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/restrictions/import",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:404"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/restrictions/import"
         ],
         "result": "field restrictions are loaded"
       }
@@ -742,9 +849,33 @@
           "GET /api/v1/entity-views/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/entity_views.ex:41",
-          "lib/letflow/routers/entity_views.ex:45",
-          "web/src/router.tsx:197"
+          "lib/letflow/routers/entity_views.ex::GET /api/v1/entity-views",
+          "lib/letflow/routers/entity_views.ex::GET /api/v1/entity-views/:id",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/import -> MasterDataImportPage",
+          "web/src/router.tsx::admin/module-lifecycle -> ModuleLifecycleRoute",
+          "web/src/router.tsx::admin/metrics -> MetricsPage",
+          "web/src/router.tsx::admin/onboarding/new -> RegisterTenantRoute",
+          "web/src/router.tsx::admin/onboarding/:onboardingId/progress -> OnboardingProgressPage",
+          "web/src/router.tsx::admin/onboarding/:onboardingId/result -> OnboardingResultPage",
+          "web/src/router.tsx::admin/tenants -> TenantsPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "views are listed and opened"
       },
@@ -758,9 +889,9 @@
           "DELETE /api/v1/entity-views/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/entity_views.ex:49",
-          "lib/letflow/routers/entity_views.ex:53",
-          "lib/letflow/routers/entity_views.ex:63"
+          "lib/letflow/routers/entity_views.ex::POST /api/v1/entity-views",
+          "lib/letflow/routers/entity_views.ex::PUT /api/v1/entity-views/:id",
+          "lib/letflow/routers/entity_views.ex::DELETE /api/v1/entity-views/:id"
         ],
         "result": "a view is created, changed, deleted"
       }
@@ -803,7 +934,7 @@
         "functions": [],
         "route": "GET /api/v1/entity-type-hooks",
         "code_refs": [
-          "lib/letflow/routers/entity_type_hooks.ex:38"
+          "lib/letflow/routers/entity_type_hooks.ex::GET /api/v1/entity-type-hooks"
         ],
         "result": "the bindings are listed"
       },
@@ -818,9 +949,9 @@
           "DELETE /api/v1/entity-type-hooks/:entity_type"
         ],
         "code_refs": [
-          "lib/letflow/routers/entity_type_hooks.ex:43",
-          "lib/letflow/routers/entity_type_hooks.ex:56",
-          "lib/letflow/scripts/entity_write.ex:1"
+          "lib/letflow/routers/entity_type_hooks.ex::PUT /api/v1/entity-type-hooks/:entity_type",
+          "lib/letflow/routers/entity_type_hooks.ex::DELETE /api/v1/entity-type-hooks/:entity_type",
+          "lib/letflow/scripts/entity_write.ex::Letflow.Scripts.EntityWrite"
         ],
         "result": "a script is bound to a type and removed"
       },
@@ -830,7 +961,7 @@
         "functions": [],
         "route": "POST /api/v1/entity-type-hooks/:entity_type/dry-run",
         "code_refs": [
-          "lib/letflow/routers/entity_type_hooks.ex:63"
+          "lib/letflow/routers/entity_type_hooks.ex::POST /api/v1/entity-type-hooks/:entity_type/dry-run"
         ],
         "result": "a dry run on sample input"
       }
@@ -874,7 +1005,7 @@
         "functions": [],
         "route": "GET /api/v1/record-trigger-bindings",
         "code_refs": [
-          "lib/letflow/routers/record_trigger_bindings.ex:42"
+          "lib/letflow/routers/record_trigger_bindings.ex::GET /api/v1/record-trigger-bindings"
         ],
         "result": "the bindings are listed"
       },
@@ -887,8 +1018,8 @@
           "DELETE /api/v1/record-trigger-bindings/:entity_type/:event"
         ],
         "code_refs": [
-          "lib/letflow/routers/record_trigger_bindings.ex:47",
-          "lib/letflow/routers/record_trigger_bindings.ex:60"
+          "lib/letflow/routers/record_trigger_bindings.ex::PUT /api/v1/record-trigger-bindings/:entity_type/:event",
+          "lib/letflow/routers/record_trigger_bindings.ex::DELETE /api/v1/record-trigger-bindings/:entity_type/:event"
         ],
         "result": "a binding is set or removed"
       }
@@ -935,8 +1066,8 @@
           "GET /api/v1/script-rules/:key/versions/:version"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_rules.ex:62",
-          "lib/letflow/routers/script_rules.ex:66"
+          "lib/letflow/routers/script_rules.ex::GET /api/v1/script-rules",
+          "lib/letflow/routers/script_rules.ex::GET /api/v1/script-rules/:key/versions/:version"
         ],
         "result": "scripts and versions are listed and read"
       },
@@ -954,12 +1085,12 @@
           "DELETE /api/v1/script-rules/:key/versions/:version"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_rules.ex:90",
-          "lib/letflow/routers/script_rules.ex:97",
-          "lib/letflow/routers/script_rules.ex:111",
-          "lib/letflow/scripts/validation.ex:1",
-          "lib/letflow/scripts/hash.ex:1",
-          "lib/letflow/scripts/script_rule.ex:1"
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/versions",
+          "lib/letflow/routers/script_rules.ex::PUT /api/v1/script-rules/:key/versions/:version",
+          "lib/letflow/routers/script_rules.ex::DELETE /api/v1/script-rules/:key/versions/:version",
+          "lib/letflow/scripts/validation.ex::Letflow.Scripts.Validation",
+          "lib/letflow/scripts/hash.ex::Letflow.Scripts.Hash",
+          "lib/letflow/scripts/script_rule.ex::Letflow.Scripts.ScriptRule"
         ],
         "result": "a draft version is created, changed, deleted"
       },
@@ -975,10 +1106,10 @@
           "POST /api/v1/script-rules/:key/form-validation-dry-run"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_rules.ex:175",
-          "lib/letflow/routers/script_rules.ex:193",
-          "lib/letflow/scripts/runtime.ex:1",
-          "lib/letflow/scripts/form_validation.ex:1"
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/dry-run",
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/form-validation-dry-run",
+          "lib/letflow/scripts/runtime.ex::Letflow.Scripts.Runtime",
+          "lib/letflow/scripts/form_validation.ex::Letflow.Scripts.FormValidation"
         ],
         "result": "a dry run and a form-validation dry run on sample input"
       },
@@ -995,11 +1126,11 @@
           "POST /api/v1/script-rules/:key/versions/:version/confirm"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_rules.ex:118",
-          "lib/letflow/routers/script_rules.ex:133",
-          "lib/letflow/routers/script_rules.ex:147",
-          "lib/letflow/routers/script_rules.ex:161",
-          "lib/letflow/scripts/hmac_secret.ex:1"
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/versions/:version/publish",
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/versions/:version/retire",
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/versions/:version/revoke",
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/versions/:version/confirm",
+          "lib/letflow/scripts/hmac_secret.ex::Letflow.Scripts.HmacSecret"
         ],
         "result": "a version is published, retired, revoked, confirmed"
       },
@@ -1009,7 +1140,7 @@
         "functions": [],
         "route": "GET /api/v1/script-rules/:key/versions/:version/audit",
         "code_refs": [
-          "lib/letflow/routers/script_rules.ex:74"
+          "lib/letflow/routers/script_rules.ex::GET /api/v1/script-rules/:key/versions/:version/audit"
         ],
         "result": "the audit of a version"
       }
@@ -1056,9 +1187,9 @@
           "GET /api/v1/script-policy/readable-masters"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_policy.ex:42",
-          "lib/letflow/routers/script_policy.ex:76",
-          "lib/letflow/routers/script_policy.ex:85"
+          "lib/letflow/routers/script_policy.ex::GET /api/v1/script-policy",
+          "lib/letflow/routers/script_policy.ex::GET /api/v1/script-policy/pending-review",
+          "lib/letflow/routers/script_policy.ex::GET /api/v1/script-policy/readable-masters"
         ],
         "result": "the policy, the scripts waiting for review and the readable types are read"
       },
@@ -1074,10 +1205,10 @@
           "PUT /api/v1/script-policy/sod"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_policy.ex:50",
-          "lib/letflow/routers/script_policy.ex:63",
-          "lib/letflow/scripts/policy.ex:1",
-          "lib/letflow/scripts/script_policy.ex:1"
+          "lib/letflow/routers/script_policy.ex::PUT /api/v1/script-policy/kill-switch",
+          "lib/letflow/routers/script_policy.ex::PUT /api/v1/script-policy/sod",
+          "lib/letflow/scripts/policy.ex::Letflow.Scripts.Policy",
+          "lib/letflow/scripts/script_policy.ex::Letflow.Scripts.ScriptPolicy"
         ],
         "result": "kill switch and separation of duties are set"
       },
@@ -1092,9 +1223,9 @@
           "POST /api/v1/script-policy/readable-masters/:entity_type/clear"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_policy.ex:90",
-          "lib/letflow/routers/script_policy.ex:103",
-          "lib/letflow/scripts/readable_master.ex:1"
+          "lib/letflow/routers/script_policy.ex::PUT /api/v1/script-policy/readable-masters/:entity_type",
+          "lib/letflow/routers/script_policy.ex::POST /api/v1/script-policy/readable-masters/:entity_type/clear",
+          "lib/letflow/scripts/readable_master.ex::Letflow.Scripts.ReadableMaster"
         ],
         "result": "a type is made readable by scripts or cleared"
       }
@@ -1140,7 +1271,7 @@
         "functions": [],
         "route": "GET /api/v1/definitions/startable",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:323"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/startable"
         ],
         "result": "the menu entries the caller may start (name, label, group); a definition the caller may not start is absent, and a caller who may start nothing gets an empty list"
       },
@@ -1150,7 +1281,7 @@
         "functions": [],
         "route": "POST /api/v1/instances",
         "code_refs": [
-          "lib/letflow/routers/instances.ex:416"
+          "lib/letflow/routers/instances.ex"
         ],
         "result": "an instance starts (201); initial variables cannot overwrite engine-owned targets"
       },
@@ -1169,13 +1300,12 @@
           "GET /api/v1/instances/:id/pins"
         ],
         "code_refs": [
-          "lib/letflow/routers/instances.ex:488",
-          "lib/letflow/routers/instances.ex:484",
-          "lib/letflow/routers/instances.ex:424",
-          "lib/letflow/routers/instances.ex:428",
-          "lib/letflow/routers/instances.ex:432",
-          "web/src/router.tsx:139",
-          "web/src/router.tsx:140"
+          "lib/letflow/routers/instances.ex::DELETE /api/v1/instances/:id/attachments/:attachment_id",
+          "lib/letflow/routers/instances.ex",
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/rebind-pins",
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/cancel",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the board, detail, history, timeline and pins"
       },
@@ -1190,10 +1320,7 @@
           "POST /api/v1/instances/:id/advance-timer"
         ],
         "code_refs": [
-          "lib/letflow/routers/instances.ex:399",
-          "lib/letflow/routers/instances.ex:405",
-          "lib/letflow/routers/instances.ex:395",
-          "lib/letflow/routers/instances.ex:412"
+          "lib/letflow/routers/instances.ex"
         ],
         "result": "cancel, rebuild, re-pin, advance a timer"
       }
@@ -1239,8 +1366,8 @@
           "DELETE /api/v1/instances/:id/attachments/:attachment_id"
         ],
         "code_refs": [
-          "lib/letflow/routers/instances.ex:439",
-          "lib/letflow/routers/instances.ex:451"
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/reconstruct",
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances"
         ],
         "result": "a file is uploaded and removed"
       },
@@ -1256,10 +1383,11 @@
           "GET /api/v1/instances/storage-usage"
         ],
         "code_refs": [
-          "lib/letflow/routers/instances.ex:443",
-          "lib/letflow/routers/instances.ex:447",
-          "lib/letflow/routers/instances.ex:480",
-          "web/src/router.tsx:141"
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/reconstruct",
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/advance-timer",
+          "lib/letflow/routers/instances.ex::GET /api/v1/instances/:id/attachments/:attachment_id",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the list, one file, the viewer page and storage use"
       },
@@ -1272,8 +1400,7 @@
           "GET /api/v1/instances/:id/attachments/:attachment_id/link-content"
         ],
         "code_refs": [
-          "lib/letflow/routers/instances.ex:465",
-          "lib/letflow/routers/instances.ex:469"
+          "lib/letflow/routers/instances.ex::GET /api/v1/instances/:id/pins"
         ],
         "result": "a link is issued and read"
       }
@@ -1323,10 +1450,10 @@
           "GET /api/v1/tasks/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/tasks.ex:147",
-          "lib/letflow/routers/tasks.ex:151",
-          "lib/letflow/routers/tasks.ex:155",
-          "web/src/router.tsx:142"
+          "lib/letflow/routers/tasks.ex",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/inbox",
+          "web/src/router.tsx::/login -> LoginRoute",
+          "web/src/router.tsx::/verify/:handle -> VerifyCertificatePage"
         ],
         "result": "the inbox, the task list and one task"
       },
@@ -1339,8 +1466,8 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "lib/letflow/routers/tasks.ex:163",
-          "lib/letflow/routers/tasks.ex:159"
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/:id",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "a task is claimed and completed; the completion body cannot overwrite write targets"
       },
@@ -1353,8 +1480,8 @@
           "POST /api/v1/tasks/:id/reassign"
         ],
         "code_refs": [
-          "lib/letflow/routers/tasks.ex:167",
-          "lib/letflow/routers/tasks.ex:171"
+          "lib/letflow/routers/tasks.ex::POST /api/v1/tasks/:id/complete",
+          "lib/letflow/routers/tasks.ex::POST /api/v1/tasks/:id/claim"
         ],
         "result": "a task is assigned or reassigned (a role-routed task needs the role or TasksReassignRouted)"
       }
@@ -1398,9 +1525,29 @@
           "GET /api/v1/dlq/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/dlq.ex:91",
-          "lib/letflow/routers/dlq.ex:95",
-          "web/src/router.tsx:194"
+          "lib/letflow/routers/dlq.ex",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/import -> MasterDataImportPage",
+          "web/src/router.tsx::admin/module-lifecycle -> ModuleLifecycleRoute",
+          "web/src/router.tsx::admin/metrics -> MetricsPage",
+          "web/src/router.tsx::admin/onboarding/new -> RegisterTenantRoute",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "the queue and one entry"
       },
@@ -1413,8 +1560,7 @@
           "POST /api/v1/dlq/:id/discard"
         ],
         "code_refs": [
-          "lib/letflow/routers/dlq.ex:99",
-          "lib/letflow/routers/dlq.ex:103"
+          "lib/letflow/routers/dlq.ex"
         ],
         "result": "retry or discard"
       }
@@ -1457,9 +1603,31 @@
           "GET /api/v1/webhooks/subscriptions/:id/deliveries"
         ],
         "code_refs": [
-          "lib/letflow/routers/webhooks.ex:127",
-          "lib/letflow/routers/webhooks.ex:143",
-          "web/src/router.tsx:195"
+          "lib/letflow/routers/webhooks.ex::GET /api/v1/webhooks/subscriptions",
+          "lib/letflow/routers/webhooks.ex::GET /api/v1/webhooks/subscriptions/:id/deliveries",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::me/settings -> MySettingsPage",
+          "web/src/router.tsx::admin/currencies -> CurrenciesPage",
+          "web/src/router.tsx::admin/import -> MasterDataImportPage",
+          "web/src/router.tsx::admin/module-lifecycle -> ModuleLifecycleRoute",
+          "web/src/router.tsx::admin/metrics -> MetricsPage",
+          "web/src/router.tsx::admin/onboarding/new -> RegisterTenantRoute",
+          "web/src/router.tsx::admin/onboarding/:onboardingId/progress -> OnboardingProgressPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "the list and the delivery log"
       },
@@ -1473,9 +1641,9 @@
           "DELETE /api/v1/webhooks/subscriptions/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/webhooks.ex:131",
-          "lib/letflow/routers/webhooks.ex:135",
-          "lib/letflow/routers/webhooks.ex:139"
+          "lib/letflow/routers/webhooks.ex::POST /api/v1/webhooks/subscriptions",
+          "lib/letflow/routers/webhooks.ex::PATCH /api/v1/webhooks/subscriptions/:id",
+          "lib/letflow/routers/webhooks.ex::DELETE /api/v1/webhooks/subscriptions/:id"
         ],
         "result": "a subscription is created, changed, deleted"
       }
@@ -1522,12 +1690,28 @@
           "DELETE /api/v1/integration-mappings/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/integration_mappings.ex:24",
-          "lib/letflow/routers/integration_mappings.ex:31",
-          "lib/letflow/routers/integration_mappings.ex:36",
-          "lib/letflow/routers/integration_mappings.ex:43",
-          "lib/letflow/routers/integration_mappings.ex:55",
-          "web/src/router.tsx:171"
+          "lib/letflow/routers/integration_mappings.ex::POST /api/v1/integration-mappings",
+          "lib/letflow/routers/integration_mappings.ex::GET /api/v1/integration-mappings",
+          "lib/letflow/routers/integration_mappings.ex::GET /api/v1/integration-mappings/:id",
+          "lib/letflow/routers/integration_mappings.ex::PUT /api/v1/integration-mappings/:id",
+          "lib/letflow/routers/integration_mappings.ex::DELETE /api/v1/integration-mappings/:id",
+          "web/src/router.tsx::admin/users -> UsersPage",
+          "web/src/router.tsx::admin/users/import -> UsersImportPage",
+          "web/src/router.tsx::admin/users/:userId -> UserDetailPage",
+          "web/src/router.tsx::admin/groups -> GroupsPage",
+          "web/src/router.tsx::admin/tokens -> TokensPage",
+          "web/src/router.tsx::admin/audit -> AuditLogPage",
+          "web/src/router.tsx::admin/appearance -> AppearanceSettingsPage",
+          "web/src/router.tsx::platform-dashboard -> PlatformDashboardPage",
+          "web/src/router.tsx::definitions -> DefinitionListPage",
+          "web/src/router.tsx::definitions/new -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id -> DefinitionEditorPage",
+          "web/src/router.tsx::definitions/:id/promotions/:reviewId -> PromotionReviewPage",
+          "web/src/router.tsx::promotions -> PromotionReviewListPage",
+          "web/src/router.tsx::instances -> InstanceBoardPage",
+          "web/src/router.tsx::instances/:id -> InstanceDetailPage",
+          "web/src/router.tsx::instances/:id/attachments/:attachmentId -> AttachmentViewerPage",
+          "web/src/router.tsx::tasks -> TaskInboxPage"
         ],
         "result": "a mapping is created, listed, read, changed, deleted"
       }
@@ -1571,12 +1755,12 @@
           "GET /api/v1/scheduled-jobs/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/scheduled_jobs.ex:66",
-          "lib/letflow/routers/scheduled_jobs.ex:75",
-          "lib/letflow/routers/scheduled_jobs.ex:89",
-          "lib/letflow/routers/scheduled_jobs.ex:100",
-          "lib/letflow/routers/scheduled_jobs.ex:57",
-          "lib/letflow/routers/scheduled_jobs.ex:62"
+          "lib/letflow/routers/scheduled_jobs.ex::POST /api/v1/scheduled-jobs",
+          "lib/letflow/routers/scheduled_jobs.ex::PATCH /api/v1/scheduled-jobs/:id",
+          "lib/letflow/routers/scheduled_jobs.ex::POST /api/v1/scheduled-jobs/:id/enable",
+          "lib/letflow/routers/scheduled_jobs.ex::POST /api/v1/scheduled-jobs/:id/disable",
+          "lib/letflow/routers/scheduled_jobs.ex::GET /api/v1/scheduled-jobs",
+          "lib/letflow/routers/scheduled_jobs.ex::GET /api/v1/scheduled-jobs/:id"
         ],
         "result": "a job is created, edited, enabled, disabled, listed"
       }
@@ -1630,9 +1814,9 @@
           "POST /api/v1/documents/:document_id/hold/release"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:68",
-          "lib/letflow/routers/documents.ex:72",
-          "lib/letflow/routers/documents.ex:77"
+          "lib/letflow/routers/documents.ex",
+          "lib/letflow/routers/documents.ex::PUT /api/v1/documents/types/:key/retention",
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/:document_id/hold"
         ],
         "result": "retention of a document type and a hold on one document"
       },
@@ -1648,11 +1832,11 @@
           "POST /api/v1/documents/print-overrides/:id/retire"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:82",
-          "lib/letflow/routers/documents.ex:86",
-          "lib/letflow/routers/documents.ex:90",
-          "lib/letflow/routers/documents.ex:94",
-          "lib/letflow/routers/documents.ex:99"
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/:document_id/hold/release",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/print-overrides",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/print-overrides/:id",
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/print-overrides",
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/print-overrides/:id/activate"
         ],
         "result": "print overrides: list, read, create, activate, retire"
       },
@@ -1672,15 +1856,15 @@
           "POST /api/v1/documents/official-form-templates/:id/rollback"
         ],
         "code_refs": [
-          "lib/letflow/routers/documents.ex:103",
-          "lib/letflow/routers/documents.ex:108",
-          "lib/letflow/routers/documents.ex:113",
-          "lib/letflow/routers/documents.ex:117",
-          "lib/letflow/routers/documents.ex:122",
-          "lib/letflow/routers/documents.ex:127",
-          "lib/letflow/routers/documents.ex:131",
-          "lib/letflow/routers/documents.ex:136",
-          "lib/letflow/routers/documents.ex:141"
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/print-overrides/:id/retire",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/official-form-templates",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/official-form-templates/starter/:form",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/official-form-templates/fields/:form",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/official-form-templates/:id",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/official-form-templates/:id/download",
+          "lib/letflow/routers/documents.ex::GET /api/v1/documents/official-form-templates/:id/preview",
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/official-form-templates",
+          "lib/letflow/routers/documents.ex::POST /api/v1/documents/official-form-templates/defaults/:form/copy"
         ],
         "result": "company official-form templates: list, starter, read, download, preview, create, activate, retire, roll back"
       }
@@ -1719,7 +1903,7 @@
         "functions": [],
         "route": "POST /api/v1/public-read-handles",
         "code_refs": [
-          "lib/letflow/routers/public_read_handles.ex:35"
+          "lib/letflow/routers/public_read_handles.ex::POST /api/v1/public-read-handles"
         ],
         "result": "a handle is issued"
       },
@@ -1729,7 +1913,7 @@
         "functions": [],
         "route": "GET /api/public/:kind/:handle",
         "code_refs": [
-          "lib/letflow/routers/public_read.ex:59"
+          "lib/letflow/routers/public_read.ex::GET /api/public/:kind/:handle"
         ],
         "result": "the public projection (no login; no store, no referrer, no index; rate limited)"
       }
@@ -1748,7 +1932,7 @@
     ],
     "scenario": "test/uat/processes/BP-DESIGNER-22.json",
     "status": "partial",
-    "gaps": "Stays partial (re-checked at origin/main 3 Dec 2026): the scenario plays only the refusal (test/uat/processes/BP-DESIGNER-22.json:21). DELIVERED since: the runner has an anonymous actor that sends no Authorization header (scripts/uat/runner.py:95, :1289; used by BP-PLATFORM-15 and BP-PLATFORM-12), so a public step needs no new step kind. STILL MISSING: (1) a handle revoke route: lib/letflow/routers/public_read_handles.ex has only the issue route (authz_post, :35); revoked_at is read at lib/letflow/public_read.ex:157 and stored (public_read/handle.ex:29) but no route sets it, so the issued handle cannot be undone by cleanup; WAITING FOR a revoke-route task (none verified on the board). (2) The only registered kind is 'certificate' (config/config.exs:15), a record of the exam module, so a walk needs an exam certificate fixture the tenant does not seed. Nothing run on QA (D-194)."
+    "gaps": "Stays partial (re-checked at origin/main 3 Dec 2026): the scenario plays only the refusal (test/uat/processes/BP-DESIGNER-22.json). DELIVERED since: the runner has an anonymous actor that sends no Authorization header (scripts/uat/runner.py, :1289; used by BP-PLATFORM-15 and BP-PLATFORM-12), so a public step needs no new step kind. STILL MISSING: (1) a handle revoke route: lib/letflow/routers/public_read_handles.ex has only the issue route (authz_post, :35); revoked_at is read at lib/letflow/public_read.ex and stored (lib/letflow/public_read/handle.ex) but no route sets it, so the issued handle cannot be undone by cleanup; WAITING FOR a revoke-route task (none verified on the board). (2) The only registered kind is 'certificate' (config/config.exs), a record of the exam module, so a walk needs an exam certificate fixture the tenant does not seed. Nothing run on QA (D-194)."
   },
   {
     "id": "BP-DESIGNER-23",
@@ -1769,8 +1953,8 @@
         "functions": [],
         "route": "GET /api/v1/services",
         "code_refs": [
-          "lib/letflow/routers/services.ex:96",
-          "lib/letflow/service_catalog.ex:692"
+          "lib/letflow/routers/services.ex::GET /api/v1/services",
+          "lib/letflow/service_catalog.ex"
         ],
         "result": "the services usable by the tenant"
       }
@@ -1818,13 +2002,13 @@
           "POST /api/v1/promotions"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:256",
-          "lib/letflow/routers/entities.ex:323",
-          "lib/letflow/routers/script_rules.ex:90",
-          "lib/letflow/routers/script_policy.ex:50",
-          "lib/letflow/routers/webhooks.ex:131",
-          "lib/letflow/routers/dlq.ex:99",
-          "lib/letflow/routers/promotions.ex:220"
+          "lib/letflow/routers/definitions.ex",
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/definitions",
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/versions",
+          "lib/letflow/routers/script_policy.ex::PUT /api/v1/script-policy/kill-switch",
+          "lib/letflow/routers/webhooks.ex::POST /api/v1/webhooks/subscriptions",
+          "lib/letflow/routers/dlq.ex",
+          "lib/letflow/routers/promotions.ex::POST /api/v1/promotions"
         ],
         "result": "403 on create definition, create entity type, create script version, set kill switch, subscribe webhook, retry a dead letter, create a promotion; nothing changed"
       }
@@ -1868,13 +2052,13 @@
           "GET /api/v1/scheduled-jobs/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:318",
-          "lib/letflow/routers/entities.ex:342",
-          "lib/letflow/routers/instances.ex:484",
-          "lib/letflow/routers/tasks.ex:155",
-          "lib/letflow/routers/promotions.ex:235",
-          "lib/letflow/routers/integration_mappings.ex:36",
-          "lib/letflow/routers/scheduled_jobs.ex:62"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/delta",
+          "lib/letflow/routers/entities.ex::GET /api/v1/entities/definitions/:id",
+          "lib/letflow/routers/instances.ex::DELETE /api/v1/instances/:id/attachments/:attachment_id",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/inbox",
+          "lib/letflow/routers/promotions.ex::GET /api/v1/promotions/:id",
+          "lib/letflow/routers/integration_mappings.ex::GET /api/v1/integration-mappings/:id",
+          "lib/letflow/routers/scheduled_jobs.ex::GET /api/v1/scheduled-jobs/:id"
         ],
         "result": "the same 404 bytes for a foreign id and an absent id on every id route (covered by the Elixir tests)"
       }
@@ -1911,9 +2095,9 @@
           "DELETE /api/v1/definitions/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:318",
-          "lib/letflow/routers/definitions.ex:266",
-          "lib/letflow/routers/definitions.ex:292"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/delta",
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions",
+          "lib/letflow/routers/definitions.ex::PUT /api/v1/definitions/:id"
         ],
         "result": "404 on read, activate and delete of an unknown definition id"
       },
@@ -1923,7 +2107,7 @@
         "functions": [],
         "route": "GET /api/public/:kind/:handle",
         "code_refs": [
-          "lib/letflow/routers/public_read.ex:59"
+          "lib/letflow/routers/public_read.ex::GET /api/public/:kind/:handle"
         ],
         "result": "404 on a public read with an unknown kind and handle (not in the runner scenario: no public route in the static check)"
       }
@@ -1963,7 +2147,7 @@
         "functions": [],
         "route": "POST /api/v1/instances",
         "code_refs": [
-          "lib/letflow/routers/instances.ex:416"
+          "lib/letflow/routers/instances.ex"
         ],
         "result": "404, nothing started (a module-write definition cannot be started publicly)"
       },
@@ -1973,7 +2157,7 @@
         "functions": [],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/routers/tasks.ex:159"
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "422 output_refused for a crafted body, nothing written"
       }
@@ -2011,8 +2195,8 @@
           "GET /api/v1/tasks/inbox"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:322",
-          "lib/letflow/routers/tasks.ex:147"
+          "lib/letflow/routers/definitions.ex::GET /api/v1/definitions/delta",
+          "lib/letflow/routers/tasks.ex"
         ],
         "result": "401 on every route of the area without a valid token"
       }
@@ -2050,7 +2234,7 @@
         "functions": [],
         "route": "POST /api/v1/instances/:id/attachments",
         "code_refs": [
-          "lib/letflow/routers/instances.ex:439"
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/reconstruct"
         ],
         "result": "415 for a declared content type outside the allowlist, 413 over the size ceiling; nothing stored (the type is the caller-declared one, not sniffed)"
       },
@@ -2060,7 +2244,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/records/:entity_type/:record_id/attachments",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:447"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/:record_id/attachments"
         ],
         "result": "413 over the size ceiling, nothing stored"
       },
@@ -2070,7 +2254,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:387"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/import"
         ],
         "result": "a malformed import file writes nothing"
       }
@@ -2111,8 +2295,8 @@
           "PATCH /api/v1/webhooks/subscriptions/:id"
         ],
         "code_refs": [
-          "lib/letflow/routers/webhooks.ex:131",
-          "lib/letflow/routers/webhooks.ex:135"
+          "lib/letflow/routers/webhooks.ex::POST /api/v1/webhooks/subscriptions",
+          "lib/letflow/routers/webhooks.ex::PATCH /api/v1/webhooks/subscriptions/:id"
         ],
         "result": "an unsafe URL is refused"
       },
@@ -2122,7 +2306,7 @@
         "functions": [],
         "route": "POST /api/v1/public-read-handles",
         "code_refs": [
-          "lib/letflow/routers/public_read_handles.ex:35"
+          "lib/letflow/routers/public_read_handles.ex::POST /api/v1/public-read-handles"
         ],
         "result": "a handle for a kind that is not registered is refused"
       }
@@ -2165,8 +2349,8 @@
           "PUT /api/v1/script-policy/sod"
         ],
         "code_refs": [
-          "lib/letflow/routers/script_rules.ex:161",
-          "lib/letflow/routers/script_policy.ex:63"
+          "lib/letflow/routers/script_rules.ex::POST /api/v1/script-rules/:key/versions/:version/confirm",
+          "lib/letflow/routers/script_policy.ex::PUT /api/v1/script-policy/sod"
         ],
         "result": "the author's own confirmation is refused"
       },
@@ -2176,7 +2360,7 @@
         "functions": [],
         "route": "POST /api/v1/definitions/:id/reactivate",
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:272"
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/activate"
         ],
         "result": "the activator is recorded; a lost-authority activation needs re-activation"
       },
@@ -2194,12 +2378,12 @@
           "POST /api/v1/definitions/:id/archive"
         ],
         "code_refs": [
-          "lib/letflow/routers/definitions.ex:284",
-          "lib/letflow/routers/definitions.ex:292",
-          "lib/letflow/routers/definitions.ex:276",
-          "lib/letflow/routers/definitions.ex:280",
-          "lib/letflow/definitions.ex:3910",
-          "lib/letflow/routers/definitions.ex:1364"
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/deprecate",
+          "lib/letflow/routers/definitions.ex::PUT /api/v1/definitions/:id",
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/activate",
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:id/reactivate",
+          "lib/letflow/definitions.ex",
+          "lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:process_key/rollback"
         ],
         "result": "each change of an active module-owned definition by the tenant is refused 409 and the definition stays as it was"
       }
@@ -2212,7 +2396,7 @@
     ],
     "scenario": "test/uat/processes/SEC-DESIGNER-07.json",
     "status": "implemented",
-    "security_status": "partial: SEC-DESIGNER-07 walks the module-owned protection of an active shipped definition: the replace is refused 409 by the not-draft rule (definitions.ex:2149-2157, routers/definitions.ex:942-943); delete, deprecate and archive are refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex:3910 and :3951-3952, routers/definitions.ex:1356-1393; delete of an active row goes through deprecate, routers/definitions.ex:1095-1096). Update of a stamped draft (definitions.ex:2125, :2154-2155) and hard delete (definitions.ex:2200-2224) carry the same owner rule and are not walked (a tenant has no module-owned draft to try them on). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant)"
+    "security_status": "partial: SEC-DESIGNER-07 walks the module-owned protection of an active shipped definition: the replace is refused 409 by the not-draft rule (definitions.ex, lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:process_key/rollback); delete, deprecate and archive are refused 409 'a module-owned definition cannot be changed by a tenant' (definitions.ex and :3951-3952, lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:process_key/rollback; delete of an active row goes through deprecate, lib/letflow/routers/definitions.ex::POST /api/v1/definitions/:process_key/rollback). Update of a stamped draft (definitions.ex, :2154-2155) and hard delete (definitions.ex) carry the same owner rule and are not walked (a tenant has no module-owned draft to try them on). The script separation-of-duties half stays planned (it changes a tenant switch on the shared QA tenant)"
   },
   {
     "id": "BP-DESIGNER-32",
@@ -2235,8 +2419,8 @@
         ],
         "route": "PUT /api/v1/script-policy/kill-switch",
         "code_refs": [
-          "lib/letflow/routers/script_policy.ex:50",
-          "lib/letflow/scripts/runtime.ex:1"
+          "lib/letflow/routers/script_policy.ex::PUT /api/v1/script-policy/kill-switch",
+          "lib/letflow/scripts/runtime.ex::Letflow.Scripts.Runtime"
         ],
         "result": "the kill switch stops script runs"
       }
@@ -2272,7 +2456,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/definitions",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:323"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/definitions"
         ],
         "result": "a definition with a managed name is refused"
       }
@@ -2316,7 +2500,7 @@
           "POST /api/v1/definitions/:id/activate"
         ],
         "code_refs": [
-          "lib/letflow/definitions.ex:505"
+          "lib/letflow/definitions.ex"
         ],
         "result": "a parent and a child definition are saved and activated"
       },
@@ -2332,8 +2516,8 @@
           "GET /api/v1/instances/:id/timeline"
         ],
         "code_refs": [
-          "lib/letflow/routers/instances.ex:428",
-          "lib/letflow/routers/instances.ex:440"
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/rebind-pins",
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances/:id/reconstruct"
         ],
         "result": "the parent starts the child with the filtered input, merges its output and completes; a child failure or a missing child shows on the parent"
       }
@@ -2354,7 +2538,7 @@
     "scenario": "test/uat/processes/BP-DESIGNER-34-sub-process-proof.json",
     "uat": "runner scenario BP-DESIGNER-34 (engine smoke, pilot list); a proof experiment, not a business process of a tenant",
     "status": "implemented",
-    "gap": "Re-checked 3 Dec 2026: code (lib/letflow/engine/sub_process.ex prepare_child_activation), test (scripts/uat/tests/test_bp_designer_34.py) and the scenario (test/uat/processes/BP-DESIGNER-34-sub-process-proof.json, pilot list test/uat/pilot-scenarios.txt:11) exist; the positional-read defect of step A2s was fixed (positional_ok at the scenario :107, #5196); engine smokes of 1 Dec 2026 PASS (state/uat-runs/smoke-T-3496-bpm-default-BP-DESIGNER-34, smoke-T-3533-bpm-default-BP-DESIGNER-34: steps pass, cleanup pass, residue pass, 0 blocked). Not part of this scenario: the overhead measurement of the owner's technical question. READY.",
+    "gap": "Re-checked 3 Dec 2026: code (lib/letflow/engine/sub_process.ex prepare_child_activation), test (scripts/uat/tests/test_bp_designer_34.py) and the scenario (test/uat/processes/BP-DESIGNER-34-sub-process-proof.json, pilot list test/uat/pilot-scenarios.txt) exist; the positional-read defect of step A2s was fixed (positional_ok at the scenario :107, #5196); engine smokes of 1 Dec 2026 PASS (state/uat-runs/smoke-T-3496-bpm-default-BP-DESIGNER-34, smoke-T-3533-bpm-default-BP-DESIGNER-34: steps pass, cleanup pass, residue pass, 0 blocked). Not part of this scenario: the overhead measurement of the owner's technical question. READY.",
     "executed_by": "n/a"
   }
 ]

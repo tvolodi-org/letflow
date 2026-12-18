@@ -15,7 +15,7 @@ Make Letflow's own React SPA (`web/`) work against Letflow's Elixir API, and
 retire the Zig backend.
 
 1. **Point it at Letflow.** API base URL, auth-token wiring, and CORS. The
-   dev-proxy default already targets `:4000`; nothing else is wired.
+   dev-proxy default already targets ; nothing else is wired.
 2. **Close the contract gaps.** This is where undocumented behaviour that the
    earlier stages' route-by-route port missed actually surfaces — a missing
    field, a different pagination cursor, a status code the UI branches on. Gaps

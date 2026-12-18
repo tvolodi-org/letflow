@@ -8,9 +8,9 @@ Rule D-251/D-252 as in the task. Checks: (1) sources, (2) CORE/TENANT split, (3)
 
 | Task | Page verdict | Reviewer verdict | Why |
 |---|---|---|---|
-| T-3775 BP-STOCK-07 | NEEDS A CHANGE | AGREE | `BP-STOCK-07.json` is on main, in `rc-stock-documents.json:10`; the map entry is `implemented`. |
+| T-3775 BP-STOCK-07 | NEEDS A CHANGE | AGREE | `BP-STOCK-07.json` is on main, in `test/uat/chains/rc-stock-documents.json`; the map entry is `implemented`. |
 | T-3776 BP-STOCK-11 | READY | DISAGREE: NEEDS A CHANGE | the file EXISTS on main (see 3.1); correction 2 of the page is wrong. |
-| T-3777 BP-STOCK-18 | NEEDS A CHANGE | AGREE | file is on main, chain `rc-bp-stock-assets.json:31`; no `BP-ASSETS-07` file (the page's check holds). |
+| T-3777 BP-STOCK-18 | NEEDS A CHANGE | AGREE | file is on main, chain `test/uat/chains/rc-bp-stock-assets.json`; no `BP-ASSETS-07` file (the page's check holds). |
 | T-3808 BP-STOCK-22..25 | READY | DISAGREE: NEEDS A CHANGE | 23 and 25 are already covered by SEC-STOCK-13 / -14 (see 3.2); only 22 and 24 remain. |
 | T-3778 BP-STOCK-46b | READY | DISAGREE: NEEDS A CHANGE | the scenario file exists (see 3.3); the task is an amendment, not a new file. |
 | T-3809 STOCK-55 | NEEDS A CHANGE | AGREE, with three wrong file paths (see 3.4) | |
@@ -31,7 +31,7 @@ The rule used by the siblings (assets, mes, procurement, platform): CORE = what 
 1. T-3809 (this page) is the only item that follows the rule fully (three options a/b/c and a recommendation). Good; the mes page does the same for its shared `ui/` change.
 2. T-3775: names the tenant part as "the approval rule `stock_opening/approve` and the process definition". The page does not say where that rule is stored (a tenant setting, or the pack?). Siblings (assets A3, maintenance) give a `file:line` for the customization point; the task here should, or say "not located". Not checked in this review beyond the scenario's own text: UNVERIFIED.
 3. T-3776: the CORE is called "the printed documents render from the issued version; language and form are request values", and `lang`/`form` are listed as TENANT. A request parameter is not tenant customization (the caller chooses it per call). Corrected text: "Core: the issued version, the kinds, the forms inv10/inv18. Tenant: the company docx template, the commission names. Per call (neither core nor tenant): `lang`, `form`, `format`."
-4. T-3808: "Core: refusals are fixed. Tenant: the shared-access setting (on/off), the voice provider." Consistent with tenant-admin B-rows. But "the voice provider" is not shown by a `file:line`; siblings give one for each tenant point. Mark it UNVERIFIED or cite (candidates: `lib/letflow/routers/shared_stock_access.ex` `post "/voice"` at :98 and the voice route at `stock/router.ex:765`; the setting that picks the provider was not read here).
+4. T-3808: "Core: refusals are fixed. Tenant: the shared-access setting (on/off), the voice provider." Consistent with tenant-admin B-rows. But "the voice provider" is not shown by a `file:line`; siblings give one for each tenant point. Mark it UNVERIFIED or cite (candidates: `lib/letflow/routers/shared_stock_access.ex` `post "/voice"` at :98 and the voice route at `lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/documents/:id/post`; the setting that picks the provider was not read here).
 5. T-3778: puts "whether the type exists (`stock_inspection`)" and "the role that inspects (StockInspect)" under TENANT. The existence of the document type is a PACK fact (installed with the module version), not a tenant choice; the page itself says the 409 `definition_not_active` appears "on a pack installed before it". Corrected: "Core: the document kind and its shape. Tenant: who holds `StockInspect` (a role grant). Pack/version: whether the type exists on this tenant."
 No page uses the word CORE for something a tenant may change, apart from points 3 and 5 above.
 
@@ -41,30 +41,30 @@ Read for every place in the page. OK = the cited line says what is claimed.
 
 | Place cited | Result |
 |---|---|
-| `stock/router.ex:1009` paperwork route | OK (`authz_get "/counts/:id/paperwork/:kind", :StockRead`) |
-| `router.ex:1027` print route | OK |
-| `router.ex:113` docs table | OK (REQ-736 line, `form=inv18`/`inv10`) |
-| `router.ex:450` `/stock-workbook/check` | OK; the error atoms are at :444-446 and :477-479 |
-| `router.ex:763` "`POST /voice/draft`" | MOVED: :763 is a comment line; the route is `router.ex:765` (`/voice/transcribe` :771, `/voice/draft-text` :778 OK) |
-| `router.ex:1167-1168` 413 `audio_too_large` | :1167 is `voice_problem(413)` and says "request refused"; the code `audio_too_large` was not read on that line. Reword: "`voice_problem/1` at :1167 maps 413". |
-| `router.ex:696` `POST /inspections` | OK (`:StockInspect`) |
-| `router.ex:41` / "table line 46-47" | :41 is the docs row of `POST /inspections`: the page calls it "the docs table, not the check" (correct) |
-| `stock.ex:675` `post_kind_change_out`; `stock.ex:190-192` | OK |
-| `ledger_policy/declare.ex:59` | OK (`def declare(command, _registration)`) |
-| `documents/opening_checks.ex:26` | OK (`check_all`), but it is "check all" for an opening: the page's claim "check of a non-opening" is about the route, not this function. Not a place error. |
-| `documents.ex:371` `inspection/3`; `:362` | OK; the refusal codes sit at `documents.ex:434`, `:491`, `:494` |
-| `inspection_shape.ex:33` | line is `@quantity_max_bytes 25`: OK as a shape file, not a rule. |
-| `checks.ex:156` `inspection/2`; `lines_incomplete` at :180 | OK |
-| `stock_workbook.ex:198` `default_location_id` | OK |
-| `old_app_reads.ex:18` | OK (moduledoc line about `location_id`) |
-| `routers/shared_stock_access.ex:85` `/catalog`, `:98` `/voice`, `:102` `/balances`, `:110` `/movements` | OK as route lines (the file also has `GET /codes/lookup` and `GET /movements`: the "six calls" of item 24 are NOT six distinct routes; count them in the route table before writing the file, as the page already says) |
-| `shared_stock_access.ex:74` "rate limit `AuthAttemptLimit`" | MOVED: :74 is `require Logger`; the plug is `shared_stock_access.ex:79` (`plug(AuthAttemptLimit, mode: :failures)`), `plug(:authenticate)` :80, `authenticate/2` :149 |
-| `web/src/components/ui/Select.tsx:26` native select | OK |
-| `LinesEditor.tsx:175`, `:180` | MOVED (path): the file is `web/src/modules/stock/documents/LinesEditor.tsx`; the lines :175 (place) and :180 (responsible) are right there |
-| `DocumentForm.tsx:266,301,315,327,343,366` | path MOVED: `web/src/modules/stock/documents/DocumentForm.tsx`; every line is a `<Select` |
+| `lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/counts/:id/cancel` paperwork route | OK (`authz_get "/counts/:id/paperwork/:kind", :StockRead`) |
+| `router.ex` print route | OK |
+| `router.ex` docs table | OK (REQ-736 line, `form=inv18`/`inv10`) |
+| `router.ex` `/stock-workbook/check` | OK; the error atoms are at :444-446 and :477-479 |
+| `router.ex` "`POST /voice/draft`" | MOVED: :763 is a comment line; the route is `router.ex` (`/voice/transcribe` :771, `/voice/draft-text` :778 OK) |
+| `router.ex` 413 `audio_too_large` | :1167 is `voice_problem(413)` and says "request refused"; the code `audio_too_large` was not read on that line. Reword: "`voice_problem/1` at :1167 maps 413". |
+| `router.ex` `POST /inspections` | OK (`:StockInspect`) |
+| `router.ex` / "table line 46-47" | :41 is the docs row of `POST /inspections`: the page calls it "the docs table, not the check" (correct) |
+| `lib/letflow/modules/stock/stock.ex::stock.reverse_document` `post_kind_change_out`; `lib/letflow/modules/stock/stock.ex` | OK |
+| `ledger_policy/declare.ex` | OK (`def declare(command, _registration)`) |
+| `documents/opening_checks.ex` | OK (`check_all`), but it is "check all" for an opening: the page's claim "check of a non-opening" is about the route, not this function. Not a place error. |
+| `documents.ex` `inspection/3`;  | OK; the refusal codes sit at `documents.ex` |
+| `lib/letflow/modules/stock/documents/inspection_shape.ex` | line is `@quantity_max_bytes 25`: OK as a shape file, not a rule. |
+| `checks.ex` `inspection/2`; `lines_incomplete` at :180 | OK |
+| `lib/letflow/modules/stock/stock_workbook.ex` `default_location_id` | OK |
+| `lib/letflow/modules/stock/old_app_reads.ex` | OK (moduledoc line about `location_id`) |
+| `lib/letflow/routers/shared_stock_access.ex::GET /qoimeks/:tenant_slug/catalog` `/catalog` `/voice` `/balances` `/movements` | OK as route lines (the file also has `GET /codes/lookup` and `GET /movements`: the "six calls" of item 24 are NOT six distinct routes; count them in the route table before writing the file, as the page already says) |
+| `shared_stock_access.ex` "rate limit `AuthAttemptLimit`" | MOVED: :74 is `require Logger`; the plug is `shared_stock_access.ex` (`plug(AuthAttemptLimit, mode: :failures)`), `plug(:authenticate)` :80, `authenticate/2` :149 |
+| `web/src/components/ui/Select.tsx` native select | OK |
+| `web/src/modules/stock/documents/LinesEditor.tsx` | MOVED (path): the file is `web/src/modules/stock/documents/LinesEditor.tsx`; the lines :175 (place) and :180 (responsible) are right there |
+| `DocumentForm.tsx` | path MOVED: `web/src/modules/stock/documents/DocumentForm.tsx`; every line is a `<Select` |
 | `grep default_location web/src/modules/stock` finds nothing | HOLDS (grep over `web/src` finds it only in `catalog_items` and the harness fixture) |
 
-Moved or wrong: `router.ex:763` (now :765), `shared_stock_access.ex:74` (now :79), the three web paths (`documents/` missing). The cited lines of the page that are at 5390s-era merges are otherwise stable.
+Moved or wrong: `router.ex` (now :765), `shared_stock_access.ex` (now :79), the three web paths (`documents/` missing). The cited lines of the page that are at 5390s-era merges are otherwise stable.
 
 ### 3.1 BP-STOCK-11 (T-3776): the file exists
 `git ls-tree origin/main` lists `test/uat/processes/BP-STOCK-11.json`, added by "Runner scenario: count paperwork and Inv-10 / Inv-18 print (#5391)". Its description: a read-only walk "checks download availability, not the contents or headers"; status `planned` in the file, `implemented` in `docs/bp/stock.json` with `scenario` set. So page "Correction 2" (the map entry has `scenario: null`, no file) is FALSE, and the verdict READY is wrong.
@@ -76,7 +76,7 @@ Corrected text for the note: "VERDICT: NEEDS A CHANGE OF THE ROW. `BP-STOCK-11.j
 Corrected text: "VERDICT: NEEDS A CHANGE OF THE ROW. Only 22 and 24 (the shared-access pair) are open; 23 and 25 are delivered by SEC-STOCK-13 and -14: verify them against the acceptance, do not re-write. The 'runner needs a file-body step' pitfall applies to nothing that remains (22/24 send no file)."
 
 ### 3.3 BP-STOCK-46b (T-3778)
-`test/uat/processes/BP-STOCK-46-inspection-document.json` is on main (#5395); `stock.json` entry `BP-STOCK-46` is `partial` with that file as `scenario`. The page's closing sentence "set `scenario` and re-run `bp_doc.py stock`" is already done. Corrected: "VERDICT: NEEDS A CHANGE OF THE ROW: the file exists; the task is to compare its steps with acceptance (1)-(4) and the refusals and add only the missing (the entry stays `partial` until they are there)." The refusal codes `receipt_not_found`, `receipt_not_issued`, `receipt_already_inspected`, `lines_incomplete` are in the code (3. above); `damaged_exceeds_received` and the 422 status were not read in this review: UNVERIFIED, read `checks.ex:151-180` before the file asserts them.
+`test/uat/processes/BP-STOCK-46-inspection-document.json` is on main (#5395); `stock.json` entry `BP-STOCK-46` is `partial` with that file as `scenario`. The page's closing sentence "set `scenario` and re-run `bp_doc.py stock`" is already done. Corrected: "VERDICT: NEEDS A CHANGE OF THE ROW: the file exists; the task is to compare its steps with acceptance (1)-(4) and the refusals and add only the missing (the entry stays `partial` until they are there)." The refusal codes `receipt_not_found`, `receipt_not_issued`, `receipt_already_inspected`, `lines_incomplete` are in the code (3. above); `damaged_exceeds_received` and the 422 status were not read in this review: UNVERIFIED, read `checks.ex` before the file asserts them.
 
 ### 3.4 T-3809
 Add the paths from section 3; the two points (shared `Select` is native, no default place in the web) stand. Size: agree that ~450 is low for option (a).

@@ -2,14 +2,14 @@
 
 Status: WAITING FOR a developer task that adds an assignment route (and a withdraw route for cleanup). Checked on
 main 2 Dec 2026: `lib/letflow/modules/exam/router.ex` has no assignment route; `Letflow.Modules.Exam.Authoring.create_assignment/2`
-(`lib/letflow/modules/exam/authoring.ex:131`) is called only by the mix seed task (`docs/bp/orphans-exam.md`).
+(`lib/letflow/modules/exam/authoring.ex`) is called only by the mix seed task (`docs/bp/orphans-exam.md`).
 The runner files `test/uat/processes/BP-EXAM-03..06-*.json` play only the paths that need no assignment (refusals, empty lists).
 Nothing here was run; the runner or a person plays it later. Tenant: bilimbaga (the tenant with the exam module).
 Actors: admin = actor-bilimbaga-admin (TENANT_ADMIN), candidate = actor-bilimbaga-candidate (CANDIDATE; credential alias actor-candidate-user) from `test/fixtures/uat/actors.yaml`.
 
 ## Why a person (or a seed) is needed
 
-A candidate can start an exam only with an `exam_assignment` record (`Session.check_assigned`, `session.ex:923`; fails closed).
+A candidate can start an exam only with an `exam_assignment` record (`Session.check_assigned`, `lib/letflow/modules/exam/session.ex`; fails closed).
 Until a route writes it, the assignment must be created by an operator with the seed task, outside the runner (a real person
 with access to the QA host). A short-text answer also needs a real examiner decision, and a passed session and an issued
 certificate have no undo, so the walk below needs a disposable exam and ideally a disposable candidate.

@@ -48,7 +48,7 @@ refused 422; maximum case: quantity above the balance is refused (read the check
 before fixing the reason text; if the code accepts it, that is a DEFECT against the double-entry rule, open a defect
 task, do not write "current behaviour" as expected).
 Customization to name in the header: who holds the post task (the tenant role label), the approval rule of the
-`assets_*` definitions. The reason list is in code (`documents/shape.ex:41`): a tenant that needs another reason has
+`assets_*` definitions. The reason list is in code (`documents/shape.ex`): a tenant that needs another reason has
 no switch today; flagged for the owner on the input page, NOT blocking.
 
 ## Outline 2: BP-ASSETS-09 reverse (acceptance)
@@ -63,8 +63,8 @@ posted through My Tasks).
 | s7 | admin | `reverse` with a reason | 200, STARTS the reversal task only |
 | s8 | admin | `wait_task` step `reverse`, claim, complete | 200; the second administrator is not needed (no four-eyes on reversal) |
 | s9 | admin | read the document | reversed; the placement is back (movements show the negating entry) |
-| s10 | admin | `reverse` the same document again | 409 (`document_reversed`, `posting.ex:453` per the input page) |
-| extra | admin | reverse a draft that was never posted | refused 409 `document_not_posted` (`posting.ex:521`), one step, own `says` |
+| s10 | admin | `reverse` the same document again | 409 (`document_reversed`, `posting.ex` per the input page) |
+| extra | admin | reverse a draft that was never posted | refused 409 `document_not_posted` (`posting.ex`), one step, own `says` |
 
 Edge cases: no credential on `reverse`: 401 and the document unchanged; other tenant: 404 (SEC-ASSETS-05). Cleanup:
 retire the card; one inactive card named with `${run_id}` stays as history (stated in the description, as the file
@@ -92,7 +92,7 @@ or a setting undo the runner can do; today only a re-run-tolerant read: see gap 
 `count_scope_overlaps` (a second order over the same places while the first exists: one create, one refusal);
 empty case: an order with no places in scope refused 422; maximum case: scope larger than the freeze limit
 (`count_freeze_limit_minutes`) is read from the setting, never hard-coded.
-Signer: the signer is NOT the administrator (`count_signer.ex:9-10`, no bypass, deliberate and core); the tenant
+Signer: the signer is NOT the administrator (`lib/letflow/modules/assets/count_signer.ex`, no bypass, deliberate and core); the tenant
 customizes it with `count_signer_role` (default `accountant`). Do not give admin that role to make a step pass.
 
 ## Skeletons (not READY: keep `blocked_by`, counted BLOCKED, never red)
@@ -102,17 +102,17 @@ customizes it with `count_signer_role` (default `accountant`). Do not give admin
   assert once unblocked: `signer_role_not_configured`, `signer_role_not_held` for admin and for storekeeper, decision
   before close. The existing file's steps w1-w4 carry the marker; do not lift it here.
 - 08 opening with a second approver: the walk is on main, but the row's premise (a hand-built opening) is refused
-  `org_unit_mismatch` (`opening_checks.ex:103`) for cards made by `POST /cards`; the proof needs an xlsx import
+  `org_unit_mismatch` (`opening_checks.ex`) for cards made by `POST /cards`; the proof needs an xlsx import
   step (R2). Acceptance when unblocked: the administrator who issued cannot complete the approve task (403,
-  `distinct_from: ["submit"]`, `pack.json:443`); `admin2` can; balance read afterwards. The file already asserts the
+  `distinct_from: ["submit"]`, `pack.json`); `admin2` can; balance read afterwards. The file already asserts the
   refusal (s16 403) and the second approver (s19): check s13-s14 against the org-unit rule before it is called green.
 
 ## Runner gaps (what the runner cannot express today)
 
 | Id | Gap | Evidence | Effect |
 |---|---|---|---|
-| R1 | no "now plus hours" built-in (`${now_utc}` only); an order cannot be opened inside its planned window | `scripts/uat/README.md:401`, list of built-ins near line 95 | 11b/12 blocked |
-| R2 | no file upload body (xlsx) step | input page A5 pitfall (i); `planned/assets-scenarios-index.md:25` | 08 cannot be driven end to end |
+| R1 | no "now plus hours" built-in (`${now_utc}` only); an order cannot be opened inside its planned window | `scripts/uat/README.md`, list of built-ins near line 95 | 11b/12 blocked |
+| R2 | no file upload body (xlsx) step | input page A5 pitfall (i); `test/uat/processes/planned/assets-scenarios-index.md` | 08 cannot be driven end to end |
 | R3 | no step that flips a tenant setting (`count_enabled`) and undoes it | input page A6 pitfall (iii) | the 404-when-off case stays a precondition note |
 | R4 | no per-step Authorization of a SECOND tenant inside one tenant's walk | walk uses the dedicated SEC files | cross-tenant case is a reference, not a step |
 

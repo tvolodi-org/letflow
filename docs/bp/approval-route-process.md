@@ -13,16 +13,16 @@ This is a core change (D-253): the owner sees it. DOCS ONLY: no code, no test, n
 Both rows are `planned` (no code, so no code_refs). The functions are PLANNED names, to be confirmed by the build task:
 `Letflow.Approval.Routes.put_route`, `start_stage`, `decide`, `advance`, `migrate_module`; permission `ApprovalRoutesManage`
 (TENANT_ADMIN only, like `ApprovalRulesManage`); settings route `PUT /approval-routes/:module`. The existing function
-`Letflow.NumberSequences.allocate` (lib/letflow/number_sequences.ex:302) is used unchanged: the document takes its number only
+`Letflow.NumberSequences.allocate` (lib/letflow/number_sequences.ex) is used unchanged: the document takes its number only
 after the last stage approved (HR rule A-26), and a stopped route takes none.
 
 ## What the platform has today (read on main, 7 Dec 2026)
 
-- `HUMAN_TASK` addressed to a role: lib/letflow/definitions/graph.ex:1207 (CHK-09 block).
-- "A different person": `distinct_from`, lib/letflow/engine/separation_of_duties.ex:3.
-- The four-eyes switch per process step: lib/letflow/approval_rules.ex; routes lib/letflow/routers/approval_rules.ex:32 and :38.
-- The approval step (gateway): lib/letflow/engine/approval_step.ex:84 (`four_eyes_required`), :92 (`self_approval`), :128 (`evidence`).
-- `RowApproval`: lib/letflow/row_approval.ex:30, two hard-coded approvers, no caller. Not a base.
+- `HUMAN_TASK` addressed to a role: lib/letflow/definitions/graph.ex (CHK-09 block).
+- "A different person": `distinct_from`, lib/letflow/engine/separation_of_duties.ex.
+- The four-eyes switch per process step: lib/letflow/approval_rules.ex; routes lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules and :38.
+- The approval step (gateway): lib/letflow/engine/approval_step.ex (`four_eyes_required`), :92 (`self_approval`), :128 (`evidence`).
+- `RowApproval`: lib/letflow/row_approval.ex, two hard-coded approvers, no caller. Not a base.
 - Missing: a route or stage object, "how many", "N of M", a setting per module.
 
 ## The held tasks (one line each)

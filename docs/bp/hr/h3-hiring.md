@@ -38,7 +38,7 @@ work of this slice.
 
 | Needs (earlier slice) | What H3 uses from it | State on trunk `d9a3ff8bc` |
 |---|---|---|
-| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to a ROLE of the company (`lib/letflow/api/authorization.ex:2262` `grantable`; T-4555, owner D-276 point 1: every tenant-assignable role may carry it, and there is no per-user list of officers any more) | merged (#5642) |
+| P-1 (slice 1) | the permission `:HrAccess` (Chief HR Officer); out of the tenant administrator's catch-all, grantable to a ROLE of the company (`lib/letflow/api/authorization.ex` `grantable`; T-4555, owner D-276 point 1: every tenant-assignable role may carry it, and there is no per-user list of officers any more) | merged (#5642) |
 | One-action approval (audit section 2, row 2) | "Execute and approve" as ONE button with TWO log facts when the module setting `approval` = one person | not on trunk; for ORDERS it is planned as H2 build task B3 ("execute and approve (mode one person)", [h2-order-engine.md](h2-order-engine.md) section 10); for the other H3 documents (application, contract) no task seen (finding 1) |
 | P-3 (slice 3, T-4374) | the number suffix ("NN-Л/С") and the Л/С counter edited by the HR role with an audit line | in progress (T-4374, step checks), not merged |
 | Codes table (slice 5, T-4376) | nothing directly; hiring writes no timesheet record | design in progress |
@@ -76,7 +76,7 @@ approved by X). With `by process roles` (later) the same step goes to the approv
 |---|---|---|---|---|---|
 | 0 | start | Hirings list, button "New hiring" | start one hiring process (definition `hr_hiring` in the HR pack); several may be open | - | a hiring process, step 1 open |
 | 1 | **Hiring application** | employee card (new, from H1) + application form | create the candidate (status `candidate`) with surname, name, patronymic, gender; same-name warning (A-31); personnel number from the one counter (A-29: the org employee `code`, `priv/modules/org/entity_definitions/org_employee.json`); application date and wished start date and position; print filled or empty | none | candidate card; application kept or printed |
-| 2 | **Labour contract** | contract form | contract number from the contract series (a number sequence with period `none`, `lib/letflow/number_sequences.ex:279` `period_for`, `:361` `allocate`), padded with leading zeros the same way everywhere (A-5; the sample shows two digits: padding 2, TENANT setting); kind open-ended / fixed-term (end date only for fixed-term); position and unit from the org structure (A-2); work place (text); start date; salary typed once (tenge, digits; A-6); probation (section 5); print | **contract register** row (not a ledger) | contract approved, number given |
+| 2 | **Labour contract** | contract form | contract number from the contract series (a number sequence with period `none`, `lib/letflow/number_sequences.ex` `period_for` `allocate`), padded with leading zeros the same way everywhere (A-5; the sample shows two digits: padding 2, TENANT setting); kind open-ended / fixed-term (end date only for fixed-term); position and unit from the org structure (A-2); work place (text); start date; salary typed once (tenge, digits; A-6); probation (section 5); print | **contract register** row (not a ledger) | contract approved, number given |
 | 3 | **Hiring order** (series Л/С) | H2's order form, kind `hiring` | refuses to start without an approved contract of this process; takes position, unit, start date, salary, probation from the contract (read-only on the order); the next Л/С number at approval (H2, P-3); basis line "labour contract No N of D" generated; legal line "article 34", as quoted in the example, **UNVERIFIED** (S1) | **assignment register** row (not a ledger): employee, unit, position, from = start date, to empty, the order; the employee status becomes `working` | order approved, number given, assignment open |
 | 4 | **Tax-deduction statement** | ticks form on the card (nine lines) | the nine deduction kinds of the form (S2, annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102, as printed on the example; in force: **UNVERIFIED**) stored on the card as nine yes/no fields plus the date of the statement (**V3, В11, D-267**: stored); print filled (boxes ticked from the card) or empty | none (card data, change log) | ticks on the card; statement printed |
 | 5 | **Personal sheet** | H1's employee card data form | the personal-sheet fields (entities.md 1.2), IIN and document number as ordinary fields (D-277); print filled or empty | none (card data, change log) | card complete; process closed |
@@ -144,12 +144,12 @@ of H2 reverses them (processes.md 2.6).
 ## 6. Print templates: Russian, tenant-editable, KZ default (D-268 item 5)
 
 Mechanism on trunk (reused, not changed in kind): a form is a layout file `priv/print_forms/<form>.json` with closed block types
-(`lib/letflow/documents/form_print.ex:72-81`: text, title, field, table, signature, signature_table, boxed_pairs, annex_line,
+(`lib/letflow/documents/form_print.ex`: text, title, field, table, signature, signature_table, boxed_pairs, annex_line,
 page_break, proxy) and texts in `priv/print_forms/messages.json` (ru, kk); the country lists its defaults
-(`priv/country_pack/KZ/pack.json`, key `print_forms`, read by `lib/letflow/country_pack.ex:133` `print_forms`); a tenant copies the
-default (`lib/letflow/documents/official_form_templates.ex:77` `copy_default`), edits its copy on the admin screen
-`admin/official-forms` (`web/src/router.tsx:178`), and printing takes the active copy (`:209` `active_for_print`, `:241`
-`print_docx`); the field picker reads `lib/letflow/documents/form_template/fields.ex:19` `catalog`.
+(`priv/country_pack/KZ/pack.json`, key `print_forms`, read by `lib/letflow/country_pack.ex` `print_forms`); a tenant copies the
+default (`lib/letflow/documents/official_form_templates.ex` `copy_default`), edits its copy on the admin screen
+`admin/official-forms` (`web/src/router.tsx::admin/official-forms -> OfficialFormTemplatesPage`), and printing takes the active copy ( `active_for_print`
+`print_docx`); the field picker reads `lib/letflow/documents/form_template/fields.ex` `catalog`.
 
 | Form id (planned) | Document | Layout from the example (kinds of blocks only) | Fields |
 |---|---|---|---|
@@ -168,8 +168,8 @@ Rules:
 - **The officer's approval of our templates (A-25) is NOT asked** (D-276): **UNVERIFIED**. The templates ship as the KZ default;
   the tenant edits its copy.
 - **Kazakh** templates: later (README scope). Each new message key still needs a `kk` value (catalog shape `key -> {ru, kk, kk_status}`,
-  `lib/letflow/documents/form_print.ex:8`); B6 and B7 ship a draft `kk` text with `kk_status` = `machine_draft`, the value the
-  module already recognises (`form_print.ex:584`), so the Kazakh copy is visibly unchecked until the officer's examples come.
+  `lib/letflow/documents/form_print.ex`); B6 and B7 ship a draft `kk` text with `kk_status` = `machine_draft`, the value the
+  module already recognises (`lib/letflow/documents/form_print.ex`), so the Kazakh copy is visibly unchecked until the officer's examples come.
 - CORE: the tax-deduction statement is a fixed state form (S2); the order and contract follow the Labour Code (S1). TENANT: every
   text of the templates, the padding of the contract number, the incoming number of applications.
 
@@ -245,8 +245,8 @@ REUSED and what DEVIATES, with the file that carries it.
 
 | What | Why it deviates |
 |---|---|
-| The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex:543`, `view/1`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
-| The list of the hirings filters and sorts in the BROWSER, not on the server | the route `GET /api/v1/modules/hr/hirings` takes no filter and no sort (`lib/letflow/modules/hr/router.ex:479`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a server-side filter would be a backend change of another row. The list therefore narrows the rows the server sent to one state (open, closed, cancelled, error) with the `Select` of the pane of the list (`web/src/modules/hr/HrHiringsPage.tsx`, the `tools` of the `ListDetail`), and the header of the column "Started" reverses the order in the browser (the shared `DataTable` in its uncontrolled mode, the way the assets, codes and items screens do it). The notice of a truncated list stays under the table, so the officer still sees that only the first 200 hirings were read. |
+| The list of the hirings has NO search field | the server's list of a hiring carries no name, no personnel number and no IIN of the candidate — only the id of the hiring, its state, its steps and the date it started (`lib/letflow/modules/hr/hiring_process.ex`, `view/1`) — and the design says the list shows no name of a person (the candidate is bound at the first step and its card lives on the employee screen). The employee list searches by the personnel number, the surname and the IIN (`web/src/modules/hr/HrEmployeesPage.tsx`); a search here would match nothing (a dead control, owner checklist 13). It comes with the row that gives the list the candidate's name. |
+| The list of the hirings filters and sorts in the BROWSER, not on the server | the route `GET /api/v1/modules/hr/hirings` takes no filter and no sort (`lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/reopen`); build row B8 is a WEB row (web pages, routes, i18n keys, the scenario file), so a server-side filter would be a backend change of another row. The list therefore narrows the rows the server sent to one state (open, closed, cancelled, error) with the `Select` of the pane of the list (`web/src/modules/hr/HrHiringsPage.tsx`, the `tools` of the `ListDetail`), and the header of the column "Started" reverses the order in the browser (the shared `DataTable` in its uncontrolled mode, the way the assets, codes and items screens do it). The notice of a truncated list stays under the table, so the officer still sees that only the first 200 hirings were read. |
 | The panel of a hiring shows the steps and the form of the OPEN step only | the form of the OPEN step only: the contract (step 2) and the ticks (step 4) are in the SAME panel (build row B9, T-4440), not pages of their own. The hiring order (step 3) and the personal sheet (step 5) have no form yet: their steps are completed with the button of the panel, and the server refuses the step whose evidence is missing. |
 | No masking, no encryption at rest, no reveal action, no read log of the personal data | postponed by the owner (D-277, 10 Dec 2026): not part of this process |
 | The salary and the length of the probation are typed as digits, not picked from a list | the salary is a decimal of the contract (an amount in tenge, A-6) and the probation a whole number of months with no upper limit (design 5: the limit of the law was not read): a picker would have to carry every amount the officer may type |
@@ -318,8 +318,8 @@ scenarios' first nightly verdict goes to the PM (D-275) once sss-co exists.
 3. The browser scenarios need a Chief HR Officer login on sss-co in the actor roster: a precondition for the H1 environment task.
 4. **The "wished start" of section 7 has no place on the server yet** (found while building B8). The evidence of the `application`
    step is the candidate card and the body of the completion carries nothing but `employee_id`
-   (`lib/letflow/modules/hr/hiring_process.ex:122`, the clause of the `application` step of `complete/5`), and the card carries no date of its own but the birth date and the
-   date of the identity document (`lib/letflow/modules/hr/cards.ex:77`). The kind `hr_hiring_application` carries `wished_start_date`
+   (`lib/letflow/modules/hr/hiring_process.ex`, the clause of the `application` step of `complete/5`), and the card carries no date of its own but the birth date and the
+   date of the identity document (`lib/letflow/modules/hr/cards.ex`). The kind `hr_hiring_application` carries `wished_start_date`
    (`priv/modules/hr/pack.json`), but no route writes it: B1 built the kind, not the route. The form of step 1 therefore
    collects the candidate's names, gender, personnel number, unit and position; the "wished start" rides with the route
    that writes the application document, which is a backend task of its own.

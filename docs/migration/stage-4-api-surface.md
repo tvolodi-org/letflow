@@ -494,7 +494,7 @@ PROVENANCE (historical, not current decision authority):
   specifically — a single-`(group_id, user_id)` handler — and no acceptance
   criterion here asks for bulk removal. R-Co's live bodyless `DELETE
   /groups/:id/members` route does something else entirely (an inline
-  bulk-remove-ALL-members loop, `main.zig:1400-1430`, that silently swallows
+  bulk-remove-ALL-members loop, `main.zig`, that silently swallows
   per-member errors via `catch {}`) — that is a materially worse operation to
   port as-is: a single caller error or race deletes every membership row in
   the group with no per-row feedback, which is the opposite of the
@@ -512,7 +512,7 @@ PROVENANCE (historical, not current decision authority):
 PROVENANCE (historical, not current decision authority):
 - **OQ-3 (§3.5/§10) — PASS, uniform `:GroupsManage` policy is correct; no code
   change requested.** `handleListGroupMembers`'s `PLATFORM_ADMIN`-exclusive
-  gate (`identity.zig:533`) is itself dead code in R-Co — `grep -n
+  gate (`identity.zig`) is itself dead code in R-Co — `grep -n
   "handleListGroupMembers(" src/main.zig` (already run at Step 1b) has zero
   route-table hits, so this gate carries no live operational precedent to
   preserve; it was never actually enforced against real traffic in R-Co
@@ -529,7 +529,7 @@ PROVENANCE (historical, not current decision authority):
   R-Co's unrouted code.
 - **Idiomatic Ecto, no crutch.** `delete_group/2`'s `not exists/1`-guarded
   `Repo.delete_all/2` and `list_group_members/3`'s `join`+cursor query
-  (`identity.ex:435-449`, `:479-505`) are both plain `Ecto.Query` pipelines —
+  (`identity.ex`) are both plain `Ecto.Query` pipelines —
   no raw SQL, no hand-rolled state machine standing in for a query. Confirmed
   `delete_group/2`'s single `prefix:` option propagates to both the outer
   query and the `not exists/1` subquery (re-derived independently of
@@ -602,7 +602,7 @@ recommendation), the shipped `lib/letflow/plugs/tenant_status.ex`, and
   established, no new role introduced. No record addresses tenant-status
   gating scope, so there is nothing to silently re-decide.
 - **No migration needed, confirmed by direct read.** `lib/letflow/identity/
-  tenant.ex:56`: `field(:status, Ecto.Enum, values: [:active, :migrating],
+  lib/letflow/identity/tenant.ex`: `field(:status, Ecto.Enum, values: [:active, :migrating],
   default: :active)` — a plain `:string` column
   (`priv/repo/migrations/20260816000001_create_tenants.exs`, no native
   Postgres enum type, no DB `CHECK` constraint). Adding `:inactive` to the

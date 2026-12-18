@@ -26,7 +26,7 @@ Status: input for a decision (T-4150). Nothing here is built. No code or test ch
 
 | Run | Cause commit | Failing test file (test) | Guard kind | Map selects it today? |
 |---|---|---|---|---|
-| 2 Dec 22:43 | 157cf5ccc runner scenarios for the designer processes (#5346; its push run 46956047501 was green; repaired by bb644ef6b) | `scripts/uat_tooling_test.exs:27` (the corpus guard of `scripts/uat/tests/test_runner.py:608`: BP-DESIGNER-13-script-policy.json step s1 uses `present` at kill_switch_on and does not say so) | shipped-scenario corpus check (a text check over the data files `test/uat/processes/*.json`) | no: 231 of 1871 test files related to 13 changed files; "fixture test/uat/processes/BP-DESIGNER-02-lifecycle.json is read by no test we can find"; plan 197 lines, deferred 34, `uat_tooling` in neither |
+| 2 Dec 22:43 | 157cf5ccc runner scenarios for the designer processes (#5346; its push run 46956047501 was green; repaired by bb644ef6b) | `test/scripts/uat_tooling_test.exs` (the corpus guard of `scripts/uat/tests/test_runner.py`: BP-DESIGNER-13-script-policy.json step s1 uses `present` at kill_switch_on and does not say so) | shipped-scenario corpus check (a text check over the data files `test/uat/processes/*.json`) | no: 231 of 1871 test files related to 13 changed files; "fixture test/uat/processes/BP-DESIGNER-02-lifecycle.json is read by no test we can find"; plan 197 lines, deferred 34, `uat_tooling` in neither |
 | 4 Dec | cb8b9215c PILOT-SUB-3 (stock pack gets the parent definition `stock_receive_inspect`) | `modules/stock/posting_registration_test.exs` (B-REG-2: pack ships ten definitions) | shipped-process check (count of shipped definitions) | yes (reserved/selected) |
 | 4 Dec | same | `production_tenant_onboarding_runbook_test.exs` (R9: runbook rules = shipped four-eyes steps) | runbook table | yes |
 | 4 Dec | same | `modules/fresh_tenant_shipped_active_test.exs` (FT-1: every shipped process ACTIVE) | shipped-process check | yes |
@@ -72,7 +72,7 @@ names the changed file, and none is reached by a textual reference chain from it
 5. **Other / concurrency** (UpgradeHttpTest I4): a runtime property of the pack upgrade; the
    map cannot know it. Possibly a flake: it failed once in 4 runs, same file passes otherwise.
 
-6. **Corpus check over data files** (UatToolingTest, the guard of `test_runner.py:608`). The
+6. **Corpus check over data files** (UatToolingTest, the guard of `scripts/uat/tests/test_runner.py`). The
    changed files are scenario JSON under `test/uat/processes/`; the test reads them as text.
    The map has no edge from a data file to the test that scans the directory ("read by no
    test we can find"), so the test is deferred however small the diff is.

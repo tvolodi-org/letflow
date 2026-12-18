@@ -160,7 +160,7 @@ so a filter never sees a partial column
 
 **Backfill runs as a replay through
 `Letflow.Entities.Record.Projector.rebuild_projection/2`**
-(`lib/letflow/entities/record/projector.ex:181`, scoped with
+(`lib/letflow/entities/record/projector.ex`, scoped with
 `entity_type: <the promoted type>` per its own `opts` argument, `prefix:`
 the tenant's schema) — not as one inline `UPDATE ... SET`. Three reasons,
 not just "replay is the existing mechanism":
@@ -203,14 +203,14 @@ machine's ordering:
    replays existing (pre-promotion) records into the new column. Reads
    during this window are unaffected — `query_eligible` is still `false`,
    so `Letflow.Entities.Query.Allowlist`'s per-tenant, per-entity-type
-   builder — `typed_columns/0` (`lib/letflow/entities/query/allowlist.ex:62-63`;
+   builder — `typed_columns/0` (`lib/letflow/entities/query/allowlist.ex`;
    0023's Consequences section: "`typed_columns/0` becomes
    per-entity-type") — continues to report this attribute as a `:json_field`
    entry for this tenant, and `Letflow.Entities.Query.Compiler`'s
-   `build_filter_dynamic/2` (`lib/letflow/entities/query/compiler.ex:172`)
+   `build_filter_dynamic/2` (`lib/letflow/entities/query/compiler.ex`)
    dispatches it through the `:json_field` clause — reading `field_values`,
    which dual-write has kept current for every row, old and new, throughout
-   this window. The `:typed_column` clause (`compiler.ex:163`) is never
+   this window. The `:typed_column` clause (`lib/letflow/entities/query/compiler.ex`) is never
    reached for this attribute in this tenant until step 3.
 3. `backfilled` → `active`: a verification step (row-count parity between
    non-null values in the new column and live, non-deleted records of that
@@ -338,7 +338,7 @@ independently remembered in two places — the failure shape
   `upsert_record_latest/3`'s existing two clauses (0023's Consequences
   section), not a new clause shape. Implemented by REQ-296 onward.
 - **`Letflow.Entities.Query.Allowlist`'s per-entity-type `typed_columns/0`
-  builder (`lib/letflow/entities/query/allowlist.ex:62-63`; REQ-299's scope)
+  builder (`lib/letflow/entities/query/allowlist.ex`; REQ-299's scope)
   must additionally consult
   `ColumnPromotion.query_eligible` per tenant** before reporting an
   attribute as a `:typed_column` entry — an added precondition on top of

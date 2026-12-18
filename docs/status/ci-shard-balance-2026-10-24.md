@@ -175,7 +175,7 @@ This is a push run on main (sha 4ab907c2b, created 17:15:31Z), not a pull_reques
 the set. Shard 2/4 (job 120935257235) failed on **a test, not on time**: its wall was 713 s
 (17:18:00Z to 17:29:53Z), in line with the other shards (829, 678 and 536 s), and the phase was 627 s.
 The log shows `combined: 3818 tests, 0 properties, 1 failures` and the single failure
-`test/scripts/test_parallel_shard_test.exs:281` ("shard 3 of 3 with N=4 runs global partitions 9..12
+`test/scripts/test_parallel_shard_test.exs` ("shard 3 of 3 with N=4 runs global partitions 9..12
 of 12", `test_parallel.sh did not finish within 120000 ms`). That test starts `test_parallel.sh` itself
 with a 120 s limit, so it is sensitive to load on a shard that is running 4 partitions; it is a
 flaky-under-load candidate, not a rebalance effect.
@@ -185,7 +185,7 @@ flaky-under-load candidate, not a rebalance effect.
 Criterion (c) stays open: 4 of 5 consecutive runs are within 10 %, one run is +49.1 %. A further
 rebalance of `test/shard_manifest.txt` using the shard logs of run 40115295981 (shard 3/4 `--slowest`
 block against the other three), or a repeat of the five-run measurement once enough new runs exist,
-is the next step. The `test_parallel_shard_test.exs:281` timeout is a separate CI-health item.
+is the next step. The `test/scripts/test_parallel_shard_test.exs` timeout is a separate CI-health item.
 
 ## Measurement after #3135 (shard-3 test load fix), T-0431
 
@@ -225,7 +225,7 @@ shard is the heavy group's top, not a single runaway.
 - **40130206638, outlier shard 2/4 (921 s, phase 845 s, partitions 5..8).** Dominated by
   `test/letflow/modules/exam/exam_sessions_test.exs` (`Letflow.Modules.Exam.RouterTest`, 133.7 s in
   partition 5), `test/letflow/modules/exam/exam_authoring_test.exs` (43.0 s), the single test
-  `test/letflow/audit_test.exs:371` (42.2 s), `exam_stamped_tenant_test.exs` (18.0 s),
+  `test/letflow/audit_test.exs` (42.2 s), `exam_stamped_tenant_test.exs` (18.0 s),
   `catalog_items/install_test.exs` (16.9 s) and `engine/module_write_failure_codes_test.exs` (17.7 s).
   Light shard 4/4 had a phase of 450 s.
 - **40133321565, outlier shard 3/4 (921 s, phase 839 s, partitions 9..12).** All four partitions
@@ -277,12 +277,12 @@ are within 10 % (40132243112, 40134414792, 40136715557, 40137958545), 3 are not 
 ### Outliers and dominating files
 
 - **40130206638 and 40133321565:** see the T-0431 section (shard 2/4 dominated by `exam_sessions_test.exs`,
-  `exam_authoring_test.exs` and `audit_test.exs:371`; shard 3/4 heavy as a whole).
+  `exam_authoring_test.exs` and `test/letflow/audit_test.exs`; shard 3/4 heavy as a whole).
 - **40137149046, outlier shard 2/4 (885 s, phase 809 s, partitions 5..8, job 121001024565):** the same
-  slice as the 40130206638 outlier. Partition 5's slowest test is again `test/letflow/audit_test.exs:371`
+  slice as the 40130206638 outlier. Partition 5's slowest test is again `test/letflow/audit_test.exs`
   (37.5 s), followed by `test/letflow/modules/exam/exam_sessions_test.exs` (tests at lines 634, 614 and 829,
   5.1, 5.1 and 3.6 s). The light shards were s1 (581 s) and s4 (645 s; phase 573 s, job 121001024566, whose
-  slowest tests are 6.3 s `sandbox_pool_test.exs:1216` and 5.2 s `letflow.lint_handoffs_test.exs:379`, so no
+  slowest tests are 6.3 s `test/letflow/sandbox_pool_test.exs` and 5.2 s `test/mix/tasks/letflow.lint_handoffs_test.exs`, so no
   single heavy file).
 - The logs of 40137149046 also list "unlisted file" lines (test files absent from `test/shard_manifest.txt`,
   for example `engine/reactivation_*_test.exs`, `routers/entities_size_cap_test.exs` in shard 2/4, and

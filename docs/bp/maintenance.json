@@ -26,10 +26,10 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:51",
-          "lib/letflow/modules/maintenance/requests.ex:75",
-          "lib/letflow/modules/maintenance/access.ex:25",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:22"
+          "lib/letflow/modules/maintenance/router.ex",
+          "lib/letflow/modules/maintenance/requests.ex",
+          "lib/letflow/modules/maintenance/access.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance"
         ],
         "result": "201 with the request view: WR number, status new, the asset card's number and name, the card's org unit copied"
       }
@@ -89,8 +89,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests/:id/photos",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:109",
-          "lib/letflow/modules/maintenance/photos.ex:52"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests",
+          "lib/letflow/modules/maintenance/photos.ex"
         ],
         "result": "201 with the photo view (id, position, caption, thumbnail flag, time), 200 on a replay of the same content; the request view shows photo_count"
       },
@@ -102,8 +102,8 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests/:id/photos",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:113",
-          "lib/letflow/modules/maintenance/photos.ex:44"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests",
+          "lib/letflow/modules/maintenance/photos.ex"
         ],
         "result": "200 with the photos of the request"
       },
@@ -118,9 +118,8 @@
           "GET /api/v1/modules/maintenance/requests/:id/photos/:photo_id/thumbnail"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:117",
-          "lib/letflow/modules/maintenance/router.ex:121",
-          "lib/letflow/modules/maintenance/photos.ex:88"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests/:id",
+          "lib/letflow/modules/maintenance/photos.ex"
         ],
         "result": "200 with the stored bytes, stored content type, nosniff, inline, private cache"
       }
@@ -176,9 +175,9 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:70",
-          "lib/letflow/modules/maintenance/requests.ex:195",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:21"
+          "lib/letflow/modules/maintenance/router.ex",
+          "lib/letflow/modules/maintenance/requests.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance"
         ],
         "result": "200 with rows and next_cursor"
       },
@@ -192,9 +191,9 @@
         ],
         "route": "GET /api/v1/modules/maintenance/requests/:id",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:85",
-          "lib/letflow/modules/maintenance/requests.ex:219",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:23"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/requests",
+          "lib/letflow/modules/maintenance/requests.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage"
         ],
         "result": "200 with the request view (status, order reference, photo_count)"
       },
@@ -206,8 +205,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests/:id/reject",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:91",
-          "lib/letflow/modules/maintenance/requests.ex:317"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/requests",
+          "lib/letflow/modules/maintenance/requests.ex"
         ],
         "result": "200 with status rejected and the reason; audited"
       }
@@ -262,9 +261,9 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:126",
-          "lib/letflow/modules/maintenance/orders.ex:87",
-          "priv/modules/maintenance/pack.json:60"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/requests/:id/reject",
+          "lib/letflow/modules/maintenance/orders.ex",
+          "priv/modules/maintenance/pack.json::maintenance_work_order/maintenance_work"
         ],
         "result": "201 with the order view: WO number, status open (in_work with an assignee), request reference; the request is now ordered"
       }
@@ -320,9 +319,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:159",
-          "lib/letflow/modules/maintenance/orders.ex:411",
-          "lib/letflow/modules/maintenance/orders.ex:423"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders",
+          "lib/letflow/modules/maintenance/orders.ex"
         ],
         "result": "200 with the order view, status in_work and the assignee; audit entry maintenance_work_order.assigned"
       }
@@ -379,12 +377,12 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/maintenance/access.json:6",
-          "priv/modules/maintenance/pack.json:60",
-          "lib/letflow/modules/maintenance/handlers.ex:49",
-          "lib/letflow/routers/tasks.ex:147",
-          "lib/letflow/routers/tasks.ex:163",
-          "lib/letflow/routers/tasks.ex:159"
+          "priv/modules/maintenance/access.json",
+          "priv/modules/maintenance/pack.json::maintenance_work_order/maintenance_work",
+          "lib/letflow/modules/maintenance/handlers.ex",
+          "lib/letflow/routers/tasks.ex",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/:id",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "the task completes; the order shows work_done, done_by, done_at and status done"
       }
@@ -443,12 +441,12 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/maintenance.ex:123",
-          "priv/modules/maintenance/pack.json:78",
-          "lib/letflow/modules/maintenance/handlers.ex:68",
-          "lib/letflow/routers/tasks.ex:147",
-          "lib/letflow/routers/tasks.ex:163",
-          "lib/letflow/routers/tasks.ex:159"
+          "lib/letflow/modules/maintenance/maintenance.ex",
+          "priv/modules/maintenance/pack.json::maintenance_work_order/record_done",
+          "lib/letflow/modules/maintenance/handlers.ex",
+          "lib/letflow/routers/tasks.ex",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/:id",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "the order shows closed_by, closed_at and status closed"
       }
@@ -499,8 +497,8 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:138",
-          "lib/letflow/modules/maintenance/orders.ex:477"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/requests/:id/reject",
+          "lib/letflow/modules/maintenance/orders.ex"
         ],
         "result": "200 with rows and next_cursor"
       },
@@ -512,8 +510,8 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders/:id",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:153",
-          "lib/letflow/modules/maintenance/orders.ex:465"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests/:id/photos/:photo_id/thumbnail",
+          "lib/letflow/modules/maintenance/orders.ex"
         ],
         "result": "200 with the order view, the five done/close fields null until set"
       }
@@ -543,7 +541,7 @@
     "id": "BP-MAINTENANCE-09",
     "area": "maintenance",
     "title": "Web screens for work requests",
-    "description": "Report a problem from the new-request form, the request list and the request page (REQ-898, GH 4802). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the three screens (web/src/modules/maintenance/maintenanceRoutes.tsx:21-23, guards MaintenanceRead and MaintenanceRequestCreate); up to five photos on the form (MaintenanceRequestFormPage.tsx:3-5, MAX_PHOTOS imported at :27) and photo thumbnails on the request page (MaintenancePhotoImage.tsx, MaintenanceRequestDetail.tsx:12); the Reject action with a reason (MaintenanceRequestsPage.tsx:63-65, MaintenanceRequestDetail.tsx:21,58); the asset-card entry 'Report a problem' (web/src/modules/assets/maintenanceCardAction.ts:1-2). Web tests: web/src/modules/maintenance/__tests__/maintenanceRequests.test.tsx, maintenanceRequestForm.test.tsx, maintenanceGuard.test.tsx. The API half is BP-MAINTENANCE-01..03 (photo routes: lib/letflow/modules/maintenance/router.ex:13-15, test/letflow/modules/maintenance/request_photos_router_test.exs). READY: code and component tests. The older note that photos, the card entry and Reject were not mapped is obsolete.",
+    "description": "Report a problem from the new-request form, the request list and the request page (REQ-898, GH 4802). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the three screens (web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance, guards MaintenanceRead and MaintenanceRequestCreate); up to five photos on the form (web/src/modules/maintenance/MaintenanceRequestFormPage.tsx, MAX_PHOTOS imported at :27) and photo thumbnails on the request page (MaintenancePhotoImage.tsx, web/src/modules/maintenance/MaintenanceRequestDetail.tsx); the Reject action with a reason (web/src/modules/maintenance/MaintenanceRequestsPage.tsx, web/src/modules/maintenance/MaintenanceRequestDetail.tsx); the asset-card entry 'Report a problem' (web/src/modules/assets/maintenanceCardAction.ts). Web tests: web/src/modules/maintenance/__tests__/maintenanceRequests.test.tsx, maintenanceRequestForm.test.tsx, maintenanceGuard.test.tsx. The API half is BP-MAINTENANCE-01..03 (photo routes: lib/letflow/modules/maintenance/router.ex, test/letflow/modules/maintenance/request_photos_router_test.exs). READY: code and component tests. The older note that photos, the card entry and Reject were not mapped is obsolete.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -562,8 +560,8 @@
         ],
         "route": "web: admin/maintenance/requests/new",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:19",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:22"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance"
         ],
         "result": "the new-request screen opens for a holder of MaintenanceRequestCreate (RequirePermission); a tenant without the module gets the not-found page"
       },
@@ -575,7 +573,7 @@
         ],
         "route": "web: admin/maintenance/requests",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:21"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance"
         ],
         "result": "the request list screen opens for a holder of MaintenanceRead"
       },
@@ -587,7 +585,7 @@
         ],
         "route": "web: admin/maintenance/requests/:id",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:23"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage"
         ],
         "result": "the same page opens with one request selected, for a holder of MaintenanceRead"
       }
@@ -603,13 +601,13 @@
     "status": "partial",
     "automation": "planned",
     "automation_note": "No runner scenario: the release flag is false on QA and production; the runner has a browser step for these screens (T-3827) but no scenario uses it yet.",
-    "gap": "No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the maintenance release flag is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; the default driver scripts/uat/browser_driver.py opens the screen in headless Chromium through the Python package `playwright`, the actor's session put into sessionStorage before the page scripts run, then reads data-testid values and the visible text; tests with a fake driver and a fake Playwright in scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet, and the run host needs the `playwright` package and a Chromium, else the step is refused as driver_missing; not yet run against QA. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision), and a scenario file that uses the step. The API half is played by BP-MAINTENANCE-01..03 once the flag is on."
+    "gap": "No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): (1) the maintenance release flag is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module (release decision, owner PM); (2) the runner now has a `browser` step for module screens (scripts/uat/runner.py `_browser_step`, BROWSER_SCREENS; the default driver scripts/uat/browser_driver.py opens the screen in headless Chromium through the Python package `playwright`, the actor's session put into sessionStorage before the page scripts run, then reads data-testid values and the visible text; tests with a fake driver and a fake Playwright in scripts/uat/tests/test_browser_step.py, T-3827, M-4); no scenario uses it yet, and the run host needs the `playwright` package and a Chromium, else the step is refused as driver_missing; not yet run against QA. WAITING FOR: the flag turned on for a QA tenant (M-3, owner decision), and a scenario file that uses the step. The API half is played by BP-MAINTENANCE-01..03 once the flag is on."
   },
   {
     "id": "BP-MAINTENANCE-10",
     "area": "maintenance",
     "title": "Web screens for work orders and My work orders",
-    "description": "The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person, built on the task inbox (REQ-899, GH 4801). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screens exist in web/src/modules/maintenance/maintenanceRoutes.tsx:25-27 (orders, orders/new, orders/:id) and :31 (maintenance/my-orders, guard TasksRead); the order form takes asset_card_id (MaintenanceOrderFormPage.tsx:96,170-182); the list filters by status and asset card (MaintenanceOrdersPage.tsx:77); web tests: __tests__/maintenanceOrders.test.tsx, myMaintenanceOrders.test.tsx. The register entry REQ-899 still carries status: pending (docs/requirements.yaml:58091); its status is flipped by another process, not by this map. The API half is BP-MAINTENANCE-04..08. The phone screens are BP-MAINTENANCE-11.",
+    "description": "The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person, built on the task inbox (REQ-899, GH 4801). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screens exist in web/src/modules/maintenance/maintenanceRoutes.tsx::requests/:id -> MaintenanceRequestsPage (orders, orders/new, orders/:id) and :31 (maintenance/my-orders, guard TasksRead); the order form takes asset_card_id (web/src/modules/maintenance/MaintenanceOrderFormPage.tsx); the list filters by status and asset card (web/src/modules/maintenance/MaintenanceOrdersPage.tsx); web tests: __tests__/maintenanceOrders.test.tsx, myMaintenanceOrders.test.tsx. The register entry REQ-899 still carries status: pending (docs/requirements.yaml); its status is flipped by another process, not by this map. The API half is BP-MAINTENANCE-04..08. The phone screens are BP-MAINTENANCE-11.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -634,7 +632,9 @@
         ],
         "route": "web: admin/maintenance/orders",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:25"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/:id -> MaintenanceRequestsPage"
         ],
         "result": "the order list opens for a holder of MaintenanceRead, filtered by status and asset card; a tenant without the module gets the not-found page"
       },
@@ -648,7 +648,9 @@
         ],
         "route": "web: admin/maintenance/orders/new",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:26"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/:id -> MaintenanceRequestsPage"
         ],
         "result": "the new-order form opens for a holder of MaintenanceOrderManage; one save creates the order, an optional assignee is sent with it"
       },
@@ -662,7 +664,9 @@
         ],
         "route": "web: admin/maintenance/orders/:id",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:27"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage"
         ],
         "result": "the same page opens with one order selected in the detail pane; Assign opens the user picker (MaintenanceOrderManage)"
       },
@@ -676,7 +680,10 @@
         ],
         "route": "web: maintenance/my-orders",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:31"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::calendar -> MaintenanceCalendarPage"
         ],
         "result": "the signed-in user sees the orders addressed to them from the task inbox; needs TasksRead only, no maintenance permission"
       }
@@ -693,7 +700,7 @@
     "requirement": "REQ-899",
     "automation": "planned",
     "automation_note": "No runner scenario: the release flag is false on QA and production; the runner has a browser step for these screens (T-3827) but no scenario uses it yet.",
-    "gap": "No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): the maintenance release flag is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); the runner now has a `browser` step that opens the order list, the order page, the new-order form and My work orders (screens maintenance_orders, maintenance_order, maintenance_order_new, maintenance_my_orders; scripts/uat/runner.py `_browser_step`; tests scripts/uat/tests/test_browser_step.py, T-3827, M-4). WAITING FOR: the flag on for a QA tenant (M-3, owner decision), and a scenario file that uses the step."
+    "gap": "No code gap left in the screens; the row stays partial only because it cannot be played on QA (re-checked 2026-12-02 on origin/main 1d45fc4f2): the maintenance release flag is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module (owner PM); the runner now has a `browser` step that opens the order list, the order page, the new-order form and My work orders (screens maintenance_orders, maintenance_order, maintenance_order_new, maintenance_my_orders; scripts/uat/runner.py `_browser_step`; tests scripts/uat/tests/test_browser_step.py, T-3827, M-4). WAITING FOR: the flag on for a QA tenant (M-3, owner decision), and a scenario file that uses the step."
   },
   {
     "id": "BP-MAINTENANCE-11",
@@ -720,8 +727,8 @@
         ],
         "route": "mobile: /maintenance/my-orders",
         "code_refs": [
-          "apps/mobile/lib/features/maintenance/maintenance_routes.dart:9",
-          "apps/mobile/lib/features/maintenance/work_orders_controller.dart:93"
+          "apps/mobile/lib/features/maintenance/maintenance_routes.dart",
+          "apps/mobile/lib/features/maintenance/work_orders_controller.dart"
         ],
         "result": "the technician's open work orders are listed and one opens the generic task screen"
       }
@@ -736,7 +743,7 @@
     "scenario": null,
     "status": "partial",
     "requirement": "REQ-900",
-    "gap": "DELIVERED (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screen apps/mobile/lib/features/maintenance/work_orders_screen.dart, the route kMaintenanceOrdersPath = '/maintenance/my-orders' (maintenance_routes.dart:5), the inbox read of /api/v1/tasks/inbox (work_orders_controller.dart:93) and the widget test apps/mobile/test/features/maintenance/work_orders_test.dart exist. The row stays partial because no runner scenario plays it: (1) the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module (owner PM); (2) the JSON runner's phone/PWA step is DELIVERED (T-3818, M-5: a `browser` step with `device: phone`, a 390 px touch viewport, screen maintenance_my_orders), but no scenario uses it yet. WAITING FOR: the flag (M-3, owner) and the scenario. The technician completion itself is BP-MAINTENANCE-06.",
+    "gap": "DELIVERED (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screen apps/mobile/lib/features/maintenance/work_orders_screen.dart, the route kMaintenanceOrdersPath = '/maintenance/my-orders' (apps/mobile/lib/features/maintenance/maintenance_routes.dart), the inbox read of /api/v1/tasks/inbox (apps/mobile/lib/features/maintenance/work_orders_controller.dart) and the widget test apps/mobile/test/features/maintenance/work_orders_test.dart exist. The row stays partial because no runner scenario plays it: (1) the release flag :maintenance_enabled is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module (owner PM); (2) the JSON runner's phone/PWA step is DELIVERED (T-3818, M-5: a `browser` step with `device: phone`, a 390 px touch viewport, screen maintenance_my_orders), but no scenario uses it yet. WAITING FOR: the flag (M-3, owner) and the scenario. The technician completion itself is BP-MAINTENANCE-06.",
     "automation": "planned",
     "automation_note": "No runner scenario: the release flag is false on QA; the runner's phone step (browser, device phone) exists."
   },
@@ -764,8 +771,8 @@
         ],
         "route": "GET /maintenance/v1/problem-reports",
         "code_refs": [
-          "lib/letflow/routers/maintenance_v1.ex:34",
-          "lib/letflow/plugs/report_export_auth.ex:40"
+          "lib/letflow/routers/maintenance_v1.ex::GET /maintenance/v1/problem-reports",
+          "lib/letflow/plugs/report_export_auth.ex"
         ],
         "result": "200 with reports after the cursor and next_after"
       },
@@ -778,7 +785,7 @@
         ],
         "route": "GET /maintenance/v1/error-groups",
         "code_refs": [
-          "lib/letflow/routers/maintenance_v1.ex:64"
+          "lib/letflow/routers/maintenance_v1.ex::GET /maintenance/v1/error-groups"
         ],
         "result": "200 with groups newest first, each with a company count"
       }
@@ -802,8 +809,8 @@
     "tests": [
       "test/letflow/maintenance_v1_test.exs M1..M7, X3, X4, EC-12, EC-13"
     ],
-    "gap": "No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
-    "automation_note": "WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
+    "gap": "No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (scripts/uat/runner.py) and the config check at scripts/uat/runner.py. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
+    "automation_note": "WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (scripts/uat/runner.py) and the config check at scripts/uat/runner.py. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
     "automation": "planned"
   },
   {
@@ -830,8 +837,8 @@
         ],
         "route": "POST /maintenance/v1/owner-list/import",
         "code_refs": [
-          "lib/letflow/routers/maintenance_owner_list_v1.ex:33",
-          "lib/letflow/problem_reports/review.ex:506"
+          "lib/letflow/routers/maintenance_owner_list_v1.ex::POST /maintenance/v1/owner-list/import",
+          "lib/letflow/problem_reports/review.ex"
         ],
         "result": "200 with imported and skipped lists; a second run skips them"
       }
@@ -854,8 +861,8 @@
     "tests": [
       "test/letflow/routers/maintenance_owner_list_v1_test.exs IMP1..IMP7"
     ],
-    "gap": "No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
-    "automation_note": "WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
+    "gap": "No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (scripts/uat/runner.py) and the config check at scripts/uat/runner.py. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
+    "automation_note": "WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (scripts/uat/runner.py) and the config check at scripts/uat/runner.py. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
     "automation": "planned"
   },
   {
@@ -889,10 +896,9 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/modules/maintenance/handlers.ex:49",
-          "lib/letflow/modules/maintenance/handlers.ex:85",
-          "priv/modules/maintenance/access.json:6",
-          "lib/letflow/routers/tasks.ex:159"
+          "lib/letflow/modules/maintenance/handlers.ex",
+          "priv/modules/maintenance/access.json",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "refused with invalid arguments; the other order unchanged; the task still pending"
       },
@@ -905,9 +911,9 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/modules/maintenance/handlers.ex:68",
-          "lib/letflow/modules/maintenance/maintenance.ex:123",
-          "lib/letflow/routers/tasks.ex:159"
+          "lib/letflow/modules/maintenance/handlers.ex",
+          "lib/letflow/modules/maintenance/maintenance.ex",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "refused the same way; no closed_by or closed_at written to the other order"
       },
@@ -919,8 +925,8 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "priv/modules/maintenance/pack.json:60",
-          "lib/letflow/routers/tasks.ex:159"
+          "priv/modules/maintenance/pack.json::maintenance_work_order/maintenance_work",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks"
         ],
         "result": "work text empty, over 2000 characters or over the byte cap: refused before any write"
       }
@@ -976,12 +982,11 @@
           "POST /api/v1/modules/maintenance/orders/:id/assign"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:85",
-          "lib/letflow/modules/maintenance/router.ex:91",
-          "lib/letflow/modules/maintenance/router.ex:153",
-          "lib/letflow/modules/maintenance/router.ex:159",
-          "lib/letflow/modules/maintenance/access.ex:25",
-          "lib/letflow/modules/maintenance/router.ex:203"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/requests",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests/:id/photos/:photo_id/thumbnail",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders",
+          "lib/letflow/modules/maintenance/access.ex",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders/:id/assign"
         ],
         "result": "404 on every call, same body as an unknown id; tenant B's records unchanged"
       },
@@ -998,10 +1003,9 @@
           "POST /api/v1/modules/maintenance/requests/:id/photos"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:109",
-          "lib/letflow/modules/maintenance/router.ex:113",
-          "lib/letflow/modules/maintenance/router.ex:117",
-          "lib/letflow/modules/maintenance/photos.ex:111"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests/:id",
+          "lib/letflow/modules/maintenance/photos.ex"
         ],
         "result": "404 for tenant B's request, and for another request's photo id"
       }
@@ -1064,9 +1068,9 @@
           "GET /api/v1/modules/maintenance/orders/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/maintenance.ex:98",
-          "lib/letflow/modules/maintenance/access.ex:19",
-          "lib/letflow/modules/maintenance/router.ex:51"
+          "lib/letflow/modules/maintenance/maintenance.ex",
+          "lib/letflow/modules/maintenance/access.ex",
+          "lib/letflow/modules/maintenance/router.ex"
         ],
         "result": "403 on each route, nothing changed"
       },
@@ -1081,8 +1085,7 @@
           "GET /api/v1/modules/maintenance/requests/:id/photos"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:109",
-          "lib/letflow/modules/maintenance/router.ex:113"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/requests"
         ],
         "result": "403 on the upload and on the list"
       }
@@ -1137,9 +1140,9 @@
           "POST /api/v1/modules/maintenance/orders"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/access.ex:25",
-          "lib/letflow/modules/maintenance/router.ex:203",
-          "lib/letflow/modules/maintenance/router.ex:70"
+          "lib/letflow/modules/maintenance/access.ex",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders/:id/assign",
+          "lib/letflow/modules/maintenance/router.ex"
         ],
         "result": "404 on reads by id and writes; 200 with rows [] on the list"
       },
@@ -1151,8 +1154,8 @@
         ],
         "route": "GET /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:138",
-          "lib/letflow/modules/maintenance/flag.ex:17"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/requests/:id/reject",
+          "lib/letflow/modules/maintenance/flag.ex"
         ],
         "result": "404, nothing written on a write call"
       },
@@ -1164,7 +1167,7 @@
         ],
         "route": "any /api/v1 route, e.g. GET /api/v1/modules/maintenance/requests",
         "code_refs": [
-          "lib/letflow/plugs/auth_pipeline.ex:115"
+          "lib/letflow/plugs/auth_pipeline.ex"
         ],
         "result": "401, halted, no row written; wrong-tenant realm refused before provisioning. Expired token and unknown host: planned, not asserted by a test"
       }
@@ -1217,9 +1220,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/requests/:id/photos",
         "code_refs": [
-          "lib/letflow/modules/maintenance/photos.ex:52",
-          "lib/letflow/modules/maintenance/photos.ex:166",
-          "lib/letflow/attachments.ex:210"
+          "lib/letflow/modules/maintenance/photos.ex",
+          "lib/letflow/attachments.ex"
         ],
         "result": "422 with a fixed reason and field (original_required, field_invalid, caption_invalid, photo_too_large, owner_cap_reached, image reasons), 409 storage_quota_exceeded, 429 upload_rate_exceeded, 503 scan_unavailable; the photo list is unchanged"
       }
@@ -1272,9 +1274,9 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "priv/modules/maintenance/pack.json:60",
-          "lib/letflow/routers/tasks.ex:159",
-          "lib/letflow/engine.ex:3022"
+          "priv/modules/maintenance/pack.json::maintenance_work_order/maintenance_work",
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks",
+          "lib/letflow/engine.ex"
         ],
         "result": "refused; the order stays in_work"
       },
@@ -1286,8 +1288,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:159",
-          "lib/letflow/modules/maintenance/orders.ex:411"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders",
+          "lib/letflow/modules/maintenance/orders.ex"
         ],
         "result": "409 order_not_assignable on a closed order"
       }
@@ -1339,10 +1341,9 @@
           "POST /maintenance/v1/owner-list/import"
         ],
         "code_refs": [
-          "lib/letflow/plugs/report_export_auth.ex:40",
-          "lib/letflow/plugs/report_export_auth.ex:60",
-          "lib/letflow/routers/maintenance_v1.ex:34",
-          "lib/letflow/routers/maintenance_owner_list_v1.ex:33"
+          "lib/letflow/plugs/report_export_auth.ex",
+          "lib/letflow/routers/maintenance_v1.ex::GET /maintenance/v1/problem-reports",
+          "lib/letflow/routers/maintenance_owner_list_v1.ex::POST /maintenance/v1/owner-list/import"
         ],
         "result": "401 with the one fixed body, nothing read, nothing written"
       },
@@ -1354,8 +1355,7 @@
         ],
         "route": "POST /maintenance/v1/owner-list/import",
         "code_refs": [
-          "lib/letflow/routers/maintenance_owner_list_v1.ex:33",
-          "lib/letflow/routers/maintenance_owner_list_v1.ex:48"
+          "lib/letflow/routers/maintenance_owner_list_v1.ex::POST /maintenance/v1/owner-list/import"
         ],
         "result": "415 for a non-JSON body, 413 above 45 MB, 422 naming item and path without the value"
       }
@@ -1379,14 +1379,14 @@
     ],
     "security": true,
     "automation": "planned",
-    "automation_note": "WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
-    "gap": "No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py:926, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (runner.py:1950-1957) and the config check at runner.py:4062. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it."
+    "automation_note": "WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (scripts/uat/runner.py) and the config check at scripts/uat/runner.py. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it.",
+    "gap": "No runner scenario by a runner gap: WHAT THE RUNNER NEEDS to play it (T-3791, 3 Dec 2026; no scenario file is written until it merges; nothing was probed on QA): (1) scripts/uat/check_processes.py check_path (lines 528-544): accept a path under /maintenance/v1/ on a step flagged for it (a new flag value or a second flag next to platform_route), checked against lib/letflow/routers/maintenance_v1.ex and lib/letflow/routers/maintenance_owner_list_v1.ex (the Routes loader at line 126 reads only the pipeline routers today). (2) a second bearer_env family: BEARER_ENV_RE (scripts/uat/runner.py, duplicated in check_processes.py) allows only UAT_QA_PROVISIONER_*; add UAT_QA_PM_EXPORT (hash LETFLOW_PROBLEM_REPORT_EXPORT_SHA256) and UAT_QA_OWNER_LIST (hash LETFLOW_OWNER_LIST_SHA256), each only on its own mount, with the existing secret masking (scripts/uat/runner.py) and the config check at scripts/uat/runner.py. (3) the refusal steps of BP-MAINTENANCE-20 as listed cases: no credential, wrong bearer, empty bearer, and a company administrator's OIDC token, each on export, error-groups and import (nine 401 steps), plus the export token sent to the import. SIZE of that runner task: about 170 lines in 6 files: check_processes.py ~25, runner.py ~25, scripts/uat/tests ~90 (extend test_platform_route.py and test_check_processes.py), scripts/uat/README.md ~8, .env.uat example ~4; test weight medium; scripts/uat/ is a smoke path. Before the scenarios: confirm on QA that both hashes are set and differ. After it: three files test/uat/processes/BP-MAINTENANCE-12/13/20.json, registered in test/uat/chains/rc-sec-maintenance.json (about 220 lines in all), every step with the matcher present carrying a says that names it."
   },
   {
     "id": "BP-MAINTENANCE-21",
     "area": "maintenance",
     "title": "Security: inputs that do not exist in this area (recorded, not applicable)",
-    "description": "The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex:180 (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.",
+    "description": "The operator asked for voice, webhook and old-address inputs. The maintenance module has none: no voice route, no inbound webhook, no shared-access (old address) route, and the module is only on the new API path. The only outward notice is the task_assigned mail and bell, produced by the core task reassign. Recorded here so a later slice that adds one (the phone app, REQ-900) must add its own security process. Why it stays partial (re-checked 2026-12-02 on origin/main 1d45fc4f2): the entry records absent inputs, so it has nothing to walk; its one positive claim (a path outside the twelve routes is refused as unmatched) is declared at lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/orders (authz_unmatched(:ordinary)) but still has no test (grep -rn unmatched test/letflow/modules/maintenance is empty), and the release flag :maintenance_enabled is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module. Needed first: a QA tenant with the module on, a technician login, and an ExUnit test of the unmatched path.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1407,8 +1407,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:159",
-          "lib/letflow/modules/maintenance/router.ex:180"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/orders"
         ],
         "result": "the only unmatched-route behaviour: authz_unmatched(:ordinary) refuses a path that is not one of the twelve routes (declared by the router; no maintenance test asserts it)"
       }
@@ -1424,8 +1424,8 @@
     "tests": [],
     "security": true,
     "automation": "planned",
-    "automation_note": "No runner scenario, by a runner gap (T-2564, D-170): check_processes.py check_path refuses a step whose method and path match no route of the router files (check_processes.py:380), and this process is exactly the claim that paths and methods outside the twelve routes (voice, webhook, shared access, PATCH, PUT or DELETE on an order) are answered 404. Runner task: an explicit `unmatched_probe` step marker that exempts the route check, then write the probes. Also needs the module installed on a QA tenant and the missing ExUnit test of the unmatched path.",
-    "gap": "Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex:180) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs:201 (true only in config/test.exs:314), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py:512 refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works."
+    "automation_note": "No runner scenario, by a runner gap (T-2564, D-170): check_processes.py check_path refuses a step whose method and path match no route of the router files (scripts/uat/check_processes.py), and this process is exactly the claim that paths and methods outside the twelve routes (voice, webhook, shared access, PATCH, PUT or DELETE on an order) are answered 404. Runner task: an explicit `unmatched_probe` step marker that exempts the route check, then write the probes. Also needs the module installed on a QA tenant and the missing ExUnit test of the unmatched path.",
+    "gap": "Nothing to walk today (re-checked 2026-12-02 on origin/main 1d45fc4f2, unchanged): the unmatched refusal (router.ex) has no ExUnit test (grep -rn unmatched test/letflow/modules/maintenance is empty); the release flag :maintenance_enabled is false in config/config.exs (true only in config/test.exs), so QA answers 404 for the module; the runner has no unmatched_probe marker (check_path at scripts/uat/check_processes.py refuses unknown routes). WAITING FOR: an ExUnit test, the flag on for a QA tenant, and a runner marker. Not probed to see if it works."
   },
   {
     "id": "BP-MAINTENANCE-22",
@@ -1453,9 +1453,9 @@
         ],
         "route": "POST /api/v1/instances",
         "code_refs": [
-          "lib/letflow/engine.ex:935",
-          "lib/letflow/modules/maintenance/orders.ex:326",
-          "lib/letflow/routers/instances.ex:53"
+          "lib/letflow/engine.ex",
+          "lib/letflow/modules/maintenance/orders.ex",
+          "lib/letflow/routers/instances.ex"
         ],
         "result": "404 as for an unknown definition; no instance, no order"
       }
@@ -1505,11 +1505,10 @@
           "POST /api/v1/modules/maintenance/requests/:id/reject"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/requests.ex:77",
-          "lib/letflow/modules/maintenance/requests.ex:174",
-          "lib/letflow/modules/router_kit.ex:73",
-          "lib/letflow/modules/maintenance/router.ex:51",
-          "lib/letflow/modules/maintenance/router.ex:135"
+          "lib/letflow/modules/maintenance/requests.ex",
+          "lib/letflow/modules/router_kit.ex",
+          "lib/letflow/modules/maintenance/router.ex",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/requests/:id/reject"
         ],
         "result": "replay = same record; reuse = 409; malformed = 422 with the reason; nothing extra written"
       }
@@ -1535,7 +1534,7 @@
     "id": "BP-MAINTENANCE-24",
     "area": "maintenance",
     "title": "Equipment class and its period plan (class record, work types with periods, card link, order fields) - M-6",
-    "description": "A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Client 1 take the plan from their class, so one change fixes all of them (D-244 point 3); one item may carry an exception (its own period or 'excluded'). The plan template is a list of WORK TYPES, each with its own PERIOD (for example a check every month, a lubrication every 3 months, an overhaul every 12 months) and a checklist text (owner requirement D-269). The card gets one optional link to its class, the work order gets three optional fields (type corrective or preventive, plan, planned date). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule (D-223): a planner decides, so it is a business process; deriving the plan items of a class is a function. HOME OF THE CLASS (open owner question 2 of docs/backlog-candidates-master.md, which also offers it as M-21: ONE deliverable, queue it once): this page RECOMMENDS the maintenance module, because the class carries work types and periods and maintenance already depends on assets (maintenance.ex:90 region; the assets card knows nothing about maintenance, assets_card.json:8 kind is only fixed, low_value or intangible); the link card to class is then kept by maintenance (a link table keyed by card id), not as a column of the assets card. OPEN POINT: the owner confirms maintenance or assets. Reading of today: no class, no plan, no meter, no type on the order (the order has no status field; Orders.create at orders.ex:87 takes asset_card_id, description, urgency, request_id, assignee_user_id).",
+    "description": "A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once, and hangs ONE plan template on it; the 1000 items of Client 1 take the plan from their class, so one change fixes all of them (D-244 point 3); one item may carry an exception (its own period or 'excluded'). The plan template is a list of WORK TYPES, each with its own PERIOD (for example a check every month, a lubrication every 3 months, an overhaul every 12 months) and a checklist text (owner requirement D-269). The card gets one optional link to its class, the work order gets three optional fields (type corrective or preventive, plan, planned date). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Side of the rule (D-223): a planner decides, so it is a business process; deriving the plan items of a class is a function. HOME OF THE CLASS (open owner question 2 of docs/backlog-candidates-master.md, which also offers it as M-21: ONE deliverable, queue it once): this page RECOMMENDS the maintenance module, because the class carries work types and periods and maintenance already depends on assets (lib/letflow/modules/maintenance/maintenance.ex region; the assets card knows nothing about maintenance, priv/modules/assets/entity_definitions/assets_card.json kind is only fixed, low_value or intangible); the link card to class is then kept by maintenance (a link table keyed by card id), not as a column of the assets card. OPEN POINT: the owner confirms maintenance or assets. Reading of today: no class, no plan, no meter, no type on the order (the order has no status field; Orders.create at orders.ex takes asset_card_id, description, urgency, request_id, assignee_user_id).",
     "actors": [
       {
         "role": "TENANT_ADMIN (planner)",
@@ -1543,8 +1542,8 @@
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex), the build task of this row bumps it",
       "the tenant's assets module has active cards (about 1000 for Client 1)",
       "the PM's word on the first slice is given (D-244)"
     ],
@@ -1561,10 +1560,9 @@
           "PUT /api/v1/modules/maintenance/classes/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:199",
-          "lib/letflow/modules/maintenance/router.ex:232",
-          "lib/letflow/modules/maintenance/classes.ex:55",
-          "lib/letflow/modules/maintenance/classes.ex:76"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders/:id/assign",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes",
+          "lib/letflow/modules/maintenance/classes.ex"
         ],
         "result": "a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422"
       },
@@ -1580,10 +1578,9 @@
           "GET /api/v1/modules/maintenance/classes/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:211",
-          "lib/letflow/modules/maintenance/router.ex:226",
-          "lib/letflow/modules/maintenance/classes.ex:112",
-          "lib/letflow/modules/maintenance/classes.ex:105"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders/:id/assign",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes",
+          "lib/letflow/modules/maintenance/classes.ex"
         ],
         "result": "200 with the classes sorted by code, or one class with the number of linked cards"
       },
@@ -1595,8 +1592,8 @@
         ],
         "route": "PUT /api/v1/modules/maintenance/cards/:card_id/class",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:244",
-          "lib/letflow/modules/maintenance/classes.ex:187"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes/:id",
+          "lib/letflow/modules/maintenance/classes.ex"
         ],
         "result": "the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks"
       },
@@ -1609,9 +1606,9 @@
         ],
         "route": "GET /api/v1/modules/maintenance/cards/:card_id/plan",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:256",
-          "lib/letflow/modules/maintenance/classes.ex:278",
-          "lib/letflow/modules/maintenance/combine.ex:50"
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/classes/:id",
+          "lib/letflow/modules/maintenance/classes.ex",
+          "lib/letflow/modules/maintenance/combine.ex"
         ],
         "result": "the effective works of the card and the due dates combined by the company mode (derived on read, not stored; stored plan items are M-7)"
       },
@@ -1625,7 +1622,7 @@
         ],
         "route": "POST /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/orders.ex:190"
+          "lib/letflow/modules/maintenance/orders.ex"
         ],
         "result": "the order carries type (corrective default, preventive), planned_date and plan_id (null; written by the later sweep)"
       }
@@ -1662,7 +1659,7 @@
     "id": "BP-MAINTENANCE-25",
     "area": "maintenance",
     "title": "Company setting: how work of different periods combine on one date (ABSORB or ADD UP) - D-269",
-    "description": "A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (maintenance.ex:127 holds the `settings_schema` with `combine_mode`).",
+    "description": "A tenant administrator sets, for the company, how two works of a plan fall together when their due dates coincide: ABSORB (the work with the LONGER period includes the shorter one: ONE visit on the common date, one order) or ADD UP (both are done: one order per work). BOTH modes must be selectable by configuration (owner D-269, 7 Dec 2026). Example: a monthly check and a quarterly lubrication meet every third month; ABSORB makes one order for the lubrication whose checklist includes the check, ADD UP makes two orders. The setting is read by the sweep (BP-MAINTENANCE-27) and by the plan preview. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Default: this page proposes ABSORB as the default of a new tenant (one visit per date is the usual practice of grouping tasks; UAT assumption, to be confirmed by the process owner). OPEN POINT for the owner: under ADD UP, are the two works two orders (this page's recommendation: one order per work type, so the unique due key, the caps and the closing of each stay per work) or one order with two checklists. A change of the mode applies to dates not yet generated; orders already made keep their shape. Where it lives: a module setting of maintenance (lib/letflow/modules/maintenance/maintenance.ex holds the `settings_schema` with `combine_mode`).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1670,8 +1667,8 @@
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it"
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex), the build task of this row bumps it"
     ],
     "tasks": [
       {
@@ -1682,9 +1679,9 @@
         ],
         "route": "PUT /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:269",
-          "lib/letflow/modules/maintenance/settings.ex:42",
-          "lib/letflow/modules/maintenance/maintenance.ex:114"
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/settings.ex",
+          "lib/letflow/modules/maintenance/maintenance.ex"
         ],
         "result": "the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid"
       },
@@ -1696,8 +1693,8 @@
         ],
         "route": "GET /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:263",
-          "lib/letflow/modules/maintenance/settings.ex:30"
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/settings.ex"
         ],
         "result": "200 with combine_mode (absorb when unset)"
       }
@@ -1751,8 +1748,8 @@
           "PUT /api/v1/modules/maintenance/classes/:id/plan (body: status active, paused or ended)"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/plans.ex:852",
-          "lib/letflow/modules/maintenance/router.ex:270"
+          "lib/letflow/modules/maintenance/plans.ex",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/classes/:id/plan"
         ],
         "result": "a paused plan makes no order; resume makes none for the paused dates; an ended plan is never deleted, cannot be resumed (409 plan_ended) and its open orders finish; a changed period applies to dates not yet generated"
       },
@@ -1768,9 +1765,9 @@
           "POST /api/v1/modules/maintenance/plans/run"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/plans.ex:69",
-          "lib/letflow/modules/maintenance/combine.ex:112",
-          "lib/letflow/modules/maintenance/router.ex:282"
+          "lib/letflow/modules/maintenance/plans.ex",
+          "lib/letflow/modules/maintenance/combine.ex",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/plans/run"
         ],
         "result": "one preventive order per due period inside the horizon (key = hash of card, class, lead work, date), caps per class and per run, the combine mode of BP-MAINTENANCE-25, the last past period only after a long stop with ONE maintenance_plan.periods_skipped audit row; the answer counts made, existing, waiting, skipped periods and failed entries"
       }
@@ -1803,7 +1800,7 @@
     "id": "BP-MAINTENANCE-27",
     "area": "maintenance",
     "title": "Daily sweep: the system makes the due orders (scheduled start path) - M-7 C",
-    "description": "Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mode of BP-MAINTENANCE-25 where two works share a date, takes the oldest next_due first and then round-robin over classes (so a big class cannot starve others), respects the caps, and makes the orders of BP-MAINTENANCE-26 as the explicit actor 'system' with the tenant schema prefix only (INV-1). Side of the rule (D-223): machine-only main path, so it is a function, listed as a process row because it needs an audit trail and a SECURITY REVIEW (a scheduled start path with no human caller); when it fails or skips it must tell a person (the plan history row; an alarm is an open point). Pattern to follow, not to reuse as is: the tenant scheduled jobs (lib/letflow/scheduler/scheduled_job_sweep.ex:77, called from the Poller at lib/letflow/scheduler/poller.ex:565, flag read fresh each tick) and the record deadline sweep (lib/letflow/scheduler/record_deadline_sweep.ex:161). A scheduled job per asset is NOT used (hundreds of jobs, TENANT_ADMIN-only, creator authority). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Security points the review checks: no cross-tenant read or write; the system actor has no more than Orders.create; an exception in one tenant stops that tenant's run only; two nodes in parallel make no duplicate (unique key, not a check).",
+    "description": "Once a day per tenant, at a night hour, the system runs the sweep: it reads the plan items due inside the horizon, applies the combine mode of BP-MAINTENANCE-25 where two works share a date, takes the oldest next_due first and then round-robin over classes (so a big class cannot starve others), respects the caps, and makes the orders of BP-MAINTENANCE-26 as the explicit actor 'system' with the tenant schema prefix only (INV-1). Side of the rule (D-223): machine-only main path, so it is a function, listed as a process row because it needs an audit trail and a SECURITY REVIEW (a scheduled start path with no human caller); when it fails or skips it must tell a person (the plan history row; an alarm is an open point). Pattern to follow, not to reuse as is: the tenant scheduled jobs (lib/letflow/scheduler/scheduled_job_sweep.ex, called from the Poller at lib/letflow/scheduler/poller.ex, flag read fresh each tick) and the record deadline sweep (lib/letflow/scheduler/record_deadline_sweep.ex). A scheduled job per asset is NOT used (hundreds of jobs, TENANT_ADMIN-only, creator authority). Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Security points the review checks: no cross-tenant read or write; the system actor has no more than Orders.create; an exception in one tenant stops that tenant's run only; two nodes in parallel make no duplicate (unique key, not a check).",
     "actors": [
       {
         "role": "system (the Poller tick; audit actor named 'system')",
@@ -1811,7 +1808,7 @@
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
       "module maintenance is installed for the tenant; version 0.8.0 (no bump in M-7 C)",
       "BP-MAINTENANCE-26 data exists (a class plan with a linked card)",
       "the sweep flag is on (off by default)"
@@ -1829,11 +1826,11 @@
         ],
         "route": [],
         "code_refs": [
-          "lib/letflow/scheduler/maintenance_plan_sweep.ex:85",
-          "lib/letflow/scheduler/poller.ex:627",
-          "lib/letflow/modules/maintenance/plans.ex:69",
-          "lib/letflow/modules/maintenance/orders.ex:88",
-          "lib/letflow/modules/maintenance/flag.ex:17"
+          "lib/letflow/scheduler/maintenance_plan_sweep.ex",
+          "lib/letflow/scheduler/poller.ex",
+          "lib/letflow/modules/maintenance/plans.ex",
+          "lib/letflow/modules/maintenance/orders.ex",
+          "lib/letflow/modules/maintenance/flag.ex"
         ],
         "result": "about 25 orders a day for the first client (cap 100 allows 4x); an audit row per run with the counts made, skipped, over cap; ABSORB makes one order for the longer work, ADD UP one per work"
       }
@@ -1871,7 +1868,7 @@
     "id": "BP-MAINTENANCE-28",
     "area": "maintenance",
     "title": "Meter readings by hand on the phone (technician) - M-8",
-    "description": "A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: no meter and no reading exist (docs/cmms-state-and-preventive-schedule.md section 2, re-read: apps/mobile/lib/features/maintenance/ holds work_orders_screen.dart, work_orders_controller.dart, maintenance_routes.dart only). A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, maintenance.ex:96).",
+    "description": "A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: no meter and no reading exist (docs/cmms-state-and-preventive-schedule.md section 2, re-read: apps/mobile/lib/features/maintenance/ holds work_orders_screen.dart, work_orders_controller.dart, maintenance_routes.dart only). A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, lib/letflow/modules/maintenance/maintenance.ex).",
     "actors": [
       {
         "role": "technician (a user holding TASK_WORKER plus the two atoms)",
@@ -1883,7 +1880,7 @@
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
       "module maintenance is installed for the tenant; version 0.9.0 carries the meters (lib/letflow/modules/maintenance/maintenance.ex)",
       "a meter exists for the item (set up by the planner)",
       "the technician user holds the two atoms: TODAY only TENANT_ADMIN and PLATFORM_ADMIN hold MaintenanceMeterReadingEnter (no role grant; decision D open)"
@@ -1903,9 +1900,9 @@
           "GET /api/v1/modules/maintenance/cards/:card_id/meters"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/meters.ex:127",
-          "lib/letflow/modules/maintenance/router.ex:363",
-          "priv/modules/maintenance/access.json:6"
+          "lib/letflow/modules/maintenance/meters.ex",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
+          "priv/modules/maintenance/access.json"
         ],
         "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
       },
@@ -1917,8 +1914,8 @@
         ],
         "route": "POST /api/v1/modules/maintenance/meters",
         "code_refs": [
-          "lib/letflow/modules/maintenance/meters.ex:56",
-          "lib/letflow/modules/maintenance/router.ex:345"
+          "lib/letflow/modules/maintenance/meters.ex",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings"
         ],
         "result": "201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created"
       }
@@ -1960,7 +1957,7 @@
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
       "BP-MAINTENANCE-26 exists: a plan item with a next due date; optionally an order for that date",
       "module maintenance 0.10.0 is installed for the tenant"
     ],
@@ -1977,10 +1974,13 @@
         ],
         "route": "POST /api/v1/modules/maintenance/cards/:card_id/plan/move",
         "code_refs": [
-          "lib/letflow/modules/maintenance/plans.ex:513",
-          "lib/letflow/modules/maintenance/orders.ex:678",
-          "lib/letflow/modules/maintenance/router.ex:313",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:32"
+          "lib/letflow/modules/maintenance/plans.ex",
+          "lib/letflow/modules/maintenance/orders.ex",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/cards/:card_id/plan/move",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::plan/:cardId -> MaintenancePlanPage"
         ],
         "result": "200 with the move view; this date only unless scope series; the existing order re-dated, or the next order made on the new date; one audit row maintenance_plan.due_moved"
       }
@@ -2028,8 +2028,8 @@
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex), the build task of this row bumps it",
       "BP-MAINTENANCE-26 made planned orders",
       "BP-MAINTENANCE-24..29 are built (the plan engine and the planned dates)"
     ],
@@ -2037,7 +2037,7 @@
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "admin/maintenance/calendar (month grid; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx:30; page web/src/modules/maintenance/MaintenanceCalendarPage.tsx:36)"
+          "admin/maintenance/calendar (month grid; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::calendar -> MaintenanceCalendarPage; page web/src/modules/maintenance/MaintenanceCalendarPage.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Orders.list/2 with the planned-date and plan filters",
@@ -2048,12 +2048,15 @@
           "GET /api/v1/modules/maintenance/plans/due"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex:170",
-          "lib/letflow/modules/maintenance/router.ex:298",
-          "lib/letflow/modules/maintenance/plans.ex:1027",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx:30",
-          "web/src/components/ui/DateField.tsx:76",
-          "web/src/components/ui/CalendarGrid.tsx:42"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/orders",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/plans/due",
+          "lib/letflow/modules/maintenance/plans.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::calendar -> MaintenanceCalendarPage",
+          "web/src/components/ui/DateField.tsx",
+          "web/src/components/ui/CalendarGrid.tsx"
         ],
         "result": "orders and next due dates in a month or week grid; click opens the order; no write is possible from the view"
       }
@@ -2094,8 +2097,8 @@
       }
     ],
     "preconditions": [
-      "the release flag `:maintenance_enabled` is on (false in config/config.exs:201; OFF on QA and production today; M-3 asks for a per-tenant flag)",
-      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex:90), the build task of this row bumps it",
+      "the release flag `:maintenance_enabled` is on (false in config/config.exs; OFF on QA and production today; M-3 asks for a per-tenant flag)",
+      "module maintenance is installed for the tenant; version on main is 0.6.0 (lib/letflow/modules/maintenance/maintenance.ex), the build task of this row bumps it",
       "the chain BP-MAINTENANCE-24..30 is built"
     ],
     "tasks": [
@@ -2110,8 +2113,8 @@
           "every planned route of BP-MAINTENANCE-24..30"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/access.ex:1",
-          "lib/letflow/modules/maintenance/maintenance.ex:96"
+          "lib/letflow/modules/maintenance/access.ex",
+          "lib/letflow/modules/maintenance/maintenance.ex"
         ],
         "result": "403 or the not-found answer, identical for an unknown and a forbidden record; nothing changed"
       }

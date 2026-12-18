@@ -16,9 +16,9 @@ it is listed below as an extra and not counted in the push window.
 | Test | File | Count | Run / job | Failure | Status |
 |---|---|---|---|---|---|
 | `C3-a/b/c create per kind > write off: reason code, text required for other, exact body` | `web/src/modules/stock/__tests__/DocumentForm.oneSide.test.tsx` | 3 | 42912905618 (130168013478), 42920238113 (130193124279), 42935335935 (130244015231) | `Unable to find an element by [data-testid="document-form"]`, thrown by `form()` | already fixed on main before this sweep: a42871bae (#4205) moved the `form()` assertion before the final `save()`; a successful save navigates away. No failure in runs after it. |
-| `Letflow.SignupProvisioningTest` "P1 verify over the real router starts the step ..." | `test/letflow/signup_provisioning_test.exs:82` | 1 | 42979214619 attempt 1 (130385518098) | `assert await_mail() == :ok` got `:timeout` | fixed here (test helper) |
-| `Letflow.IdentityTest` "returns {:error, :expired} for a token whose expires_at has already passed" | `test/letflow/identity_test.exs:1095` | 1 | 42844384750 attempt 1 (129927966531, shard 2/8), head c9d1f6200 | the test minted the token with `expires_at` = now + 1 s (line 1098 of c9d1f6200); on a slow shard `create_token/3` saw it already in the past and returned `{:error, :expires_at_in_past}` (MatchError at the setup line) | already fixed on main by 688833da2 (T-1646, #4176: margin 1 s to 3600 s); this change goes further (see below) |
-| `Letflow.Routers.EntitiesImportXlsxTest` "R4c: a row error is reported on its line while the other rows are written" | `test/letflow/routers/entities_import_xlsx_test.exs:178` | 1 (schedule run) | 42981773906 (130393723614, shard 3/8) | `refute conn.resp_body =~ "abc"` matched a random record id `f23c99fa-abc2-...` in the body | fixed here (test) |
+| `Letflow.SignupProvisioningTest` "P1 verify over the real router starts the step ..." | `test/letflow/signup_provisioning_test.exs` | 1 | 42979214619 attempt 1 (130385518098) | `assert await_mail() == :ok` got `:timeout` | fixed here (test helper) |
+| `Letflow.IdentityTest` "returns {:error, :expired} for a token whose expires_at has already passed" | `test/letflow/identity_test.exs` | 1 | 42844384750 attempt 1 (129927966531, shard 2/8), head c9d1f6200 | the test minted the token with `expires_at` = now + 1 s (line 1098 of c9d1f6200); on a slow shard `create_token/3` saw it already in the past and returned `{:error, :expires_at_in_past}` (MatchError at the setup line) | already fixed on main by 688833da2 (T-1646, #4176: margin 1 s to 3600 s); this change goes further (see below) |
+| `Letflow.Routers.EntitiesImportXlsxTest` "R4c: a row error is reported on its line while the other rows are written" | `test/letflow/routers/entities_import_xlsx_test.exs` | 1 (schedule run) | 42981773906 (130393723614, shard 3/8) | `refute conn.resp_body =~ "abc"` matched a random record id `f23c99fa-abc2-...` in the body | fixed here (test) |
 
 The top 3 by count are tied after the first row (all 1), so this change fixes the one with count 3
 (already fixed on main, nothing to add) and the three singletons named in the task.
@@ -51,7 +51,7 @@ The retries of 42920238113 and 42912905618 were also the DocumentForm test.
 
 ## Round 2 (T-1743): tests that "fail only on the shards"
 
-Trigger: run 43001782266, Backend shard 2/8, `test/letflow/engine/cancel_lock_timeout_test.exs:392`
+Trigger: run 43001782266, Backend shard 2/8, `test/letflow/engine/cancel_lock_timeout_test.exs`
 (T6, "set_config is the first statement after BEGIN"). Merge-group cycle lost on [main-fix] PR #4262.
 
 **Finding: not cross-test interference.** The task text suspected an interleaved statement from another
