@@ -19,7 +19,6 @@
  *  2026): it is the tab `Signers` of the legal-entity record of the org module
  *  (`web/src/modules/hr/recordPanels.tsx`), gated on the same HR access. */
 import type { ModuleDefinition } from '@/modules/types'
-import { HR_ACCESS } from './hrPermissions'
 import { hrRouteObjects } from './hrRoutes'
 import { hrNavLabels } from './hrNavLabels'
 import { hrPermissionLabels, hrPermissionNotes } from './hrPermissionWords'
@@ -33,11 +32,4 @@ export const hrModuleDefinition: ModuleDefinition = {
   permissionNotes: hrPermissionNotes,
   printForms: hrPrintForms,
   navLabels: hrNavLabels,
-  navItems: [
-    { to: '/admin/hr/employees', label: 'Employees (HR)', permission: HR_ACCESS },
-    { to: '/admin/hr/orders', label: 'Orders', permission: HR_ACCESS },
-    { to: '/hr/timesheets', label: 'Timesheet', permission: HR_ACCESS },
-    { to: '/admin/hr/hirings', label: 'Hirings', permission: HR_ACCESS },
-    { to: '/admin/hr/registers/contracts', label: 'Registers (HR)', permission: HR_ACCESS },
-  ],
 }

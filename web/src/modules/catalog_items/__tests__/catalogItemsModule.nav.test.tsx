@@ -8,12 +8,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { UserSession } from '@/types/api'
 import type { AccessState } from '@/auth/access/types'
 import { withAtom, withoutAtom } from './catalogItemsTestKit'
+import { MENU_BASELINE, getWithMenu } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 
 vi.mock('@/auth/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useInstalledModules', () => ({ useInstalledModules: vi.fn() }))
-const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn(async () => ({ items: [] })) }))
+const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn((url?: unknown) => getWithMenu(url)) }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const session: UserSession = {
@@ -71,7 +72,7 @@ describe('M1 definition', () => {
     const { REGISTERED_MODULES } = await import('@/modules/registry')
     expect(REGISTERED_MODULES.map((m) => m.id)).toContain('catalog_items')
     expect(catalogItemsModuleDefinition.id).toBe('catalog_items')
-    expect(catalogItemsModuleDefinition.navItems.map((n) => [n.label, n.to, n.permission])).toEqual([
+    expect(MENU_BASELINE.catalog_items.map((n) => [n.label, n.to, n.permission])).toEqual([
       ['Items', '/admin/catalog/items', 'StockRead'],
       ['Lots', '/admin/catalog/lots', 'CatalogLotsWrite'],
     ])

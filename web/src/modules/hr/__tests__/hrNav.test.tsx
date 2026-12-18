@@ -8,10 +8,9 @@
 import { describe, expect, it } from 'vitest'
 import { NAV_GROUPS } from '@/components/layout/AppShell'
 import { visibleNavGroups } from '@/components/layout/navVisibility'
-import { getInstalledModuleNavItems } from '@/modules/registry'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 import { HR_ACCESS } from '@/modules/hr/hrPermissions'
 
-const HR_INSTALLED = [{ module_id: 'hr', version: '1.0.0' }]
 const HR_ORDERS = '/admin/hr/orders'
 const HR_EMPLOYEES = '/admin/hr/employees'
 
@@ -21,7 +20,7 @@ function navTargets(permissions: string[]): string[] {
   const groups = visibleNavGroups({
     groups: NAV_GROUPS,
     items: [],
-    moduleItems: getInstalledModuleNavItems(HR_INSTALLED),
+    moduleItems: MENU_BASELINE.hr,
     can,
     isPlatformTenant: false,
     importTypeCount: 0,
@@ -43,7 +42,7 @@ describe('the HR menu entry follows the HR permission', () => {
   // reads is `GET /me/access`, and the server answers it from the tenant's grant overlay
   // (`Letflow.Api.TenantGrants`), so the grant of the role reaches the menu.
   it('shows both entries of the HR module for a caller whose role carries the HR permission', () => {
-    const entries = getInstalledModuleNavItems(HR_INSTALLED).map((i) => i.to)
+    const entries = MENU_BASELINE.hr.map((i) => i.to)
 
     expect(entries).toEqual(expect.arrayContaining([HR_EMPLOYEES, HR_ORDERS]))
 

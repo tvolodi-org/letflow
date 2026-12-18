@@ -17,15 +17,15 @@ expect.extend(jestDomMatchers)
 
 // Test-only fixture module definition (was previously in production REGISTERED_MODULES;
 // removed from registry.ts by ISS-0836, kept here as test-only data).
-const SAMPLE_FIXTURE_NAV_ITEM = { to: '/sample', label: 'Sample', permission: 'ExamSessionStart' }
+// T-4711: a module's items come from the server's menu answer (the `:menu` of its manifest), so the fixture answers it.
+const word = (t: string) => ({ en: t, ru: t, kk: t })
+const SAMPLE_MENU = {
+  modules: ['sample'],
+  groups: [],
+  items: [{ key: 'sample.sample', module: 'sample', order: 10, route: '/sample', permission: 'ExamSessionStart', label: word('Sample') }],
+}
 
 vi.mock('@/modules/registry', () => ({
-  getInstalledModuleNavItems: vi.fn(
-    (installed: InstalledModule[]) =>
-      installed.some((m) => m.module_id === 'sample')
-        ? [SAMPLE_FIXTURE_NAV_ITEM]
-        : [],
-  ),
   getImportTypesFor: vi.fn((installed: InstalledModule[], can: (p: string) => boolean) =>
     installed.some((m) => m.module_id === 'sample')
       ? [{ entityType: 'sample_thing', permission: 'ExamSessionStart', labels: { en: 'Things', ru: 'Things', kk: 'Things' } }].filter((t) => can(t.permission))
@@ -33,12 +33,12 @@ vi.mock('@/modules/registry', () => ({
   ),
   REGISTERED_MODULE_ROUTE_OBJECTS: [],
   // T-4676: the menu catalogue merges in the words the registered modules declare; this fixture declares none.
-  REGISTERED_MODULES: [],
+  REGISTERED_MODULES: [{ id: 'sample' }],
   mergeModuleWords: () => ({ en: {}, ru: {}, kk: {} }),
 }))
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: vi.fn(() => ({ data: undefined })),
+  useQuery: vi.fn((opts?: { queryKey?: readonly unknown[] }) => ({ data: opts?.queryKey?.includes('menu') ? SAMPLE_MENU : undefined })),
 }))
 
 vi.mock('@/auth/AuthContext', () => ({

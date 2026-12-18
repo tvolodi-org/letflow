@@ -1,0 +1,89 @@
+/** T-4711 (module independence, follow-up 3 of 4): the menu items of every module as the web modules listed them in
+ *  their own `navItems` before the lists were deleted (the shell now draws a module's items from `GET /me/menu`, the
+ *  `:menu` of the module's manifest). This is the BASELINE the tests compare with: the same addresses, permissions and
+ *  order as `@today` of `test/letflow/modules/menu_manifests_test.exs` (the Elixir side checks the manifests against it).
+ *  Test support only: nothing in `src` outside the tests imports it. */
+export interface BaselineItem {
+  to: string
+  label: string
+  permission: string
+}
+
+export const MENU_BASELINE: Record<string, BaselineItem[]> = {
+  exam: [
+    { to: '/exam', label: 'Exams', permission: 'ExamSessionStart' },
+    { to: '/admin/questions', label: 'Question Bank', permission: 'EntitiesRecordsWrite' },
+    { to: '/exam/grading', label: 'Grading', permission: 'ExamGradingRead' },
+    { to: '/admin/bilimbaga/exam-builder', label: 'Exam builder', permission: 'ExamAuthoringWrite' },
+  ],
+  org: [
+    { to: '/admin/org/legal-entities', label: 'Legal companies', permission: 'OrgStructureWrite' },
+    { to: '/admin/org/sites', label: 'Sites', permission: 'OrgStructureWrite' },
+    { to: '/admin/org/units', label: 'Org units', permission: 'OrgStructureWrite' },
+    { to: '/admin/org/positions', label: 'Positions', permission: 'OrgEmployeesWrite' },
+    { to: '/admin/org/employees', label: 'Employees', permission: 'OrgEmployeesWrite' },
+  ],
+  locations: [
+    { to: '/admin/locations', label: 'Locations', permission: 'LocationsWrite' },
+    { to: '/admin/locations/links', label: 'Location links', permission: 'LocationsWrite' },
+  ],
+  codes: [{ to: '/admin/codes', label: 'Codes', permission: 'CodesWrite' }],
+  catalog_items: [
+    { to: '/admin/catalog/items', label: 'Items', permission: 'StockRead' },
+    { to: '/admin/catalog/lots', label: 'Lots', permission: 'CatalogLotsWrite' },
+  ],
+  stock: [
+    { to: '/admin/stock/documents', label: 'Stock documents', permission: 'StockRead' },
+    { to: '/admin/stock/balances', label: 'Balances', permission: 'StockRead' },
+    { to: '/admin/stock/movements', label: 'Movements', permission: 'StockRead' },
+    { to: '/admin/stock/counts', label: 'Counts', permission: 'StockRead' },
+    { to: '/admin/stock/low-stock', label: 'Low stock', permission: 'StockRead' },
+    { to: '/admin/stock/conclusions', label: 'Conclusions', permission: 'StockRead' },
+    { to: '/admin/stock/quick-count', label: 'Quick count', permission: 'StockQuickCount' },
+  ],
+  assets: [
+    { to: '/admin/assets/cards', label: 'Asset cards', permission: 'AssetsCardWrite' },
+    { to: '/admin/assets/documents', label: 'Asset documents', permission: 'AssetsRead' },
+    { to: '/admin/assets/balances', label: 'Asset balances', permission: 'AssetsRead' },
+    { to: '/admin/assets/movements', label: 'Asset movements', permission: 'AssetsRead' },
+    { to: '/admin/assets/counts', label: 'Asset counts', permission: 'AssetsRead' },
+    { to: '/admin/assets/settings', label: 'Asset settings', permission: 'ModulesManage' },
+  ],
+  maintenance: [
+    { to: '/admin/maintenance/requests', label: 'Maintenance requests', permission: 'MaintenanceRead' },
+    { to: '/admin/maintenance/orders', label: 'Maintenance orders', permission: 'MaintenanceRead' },
+    { to: '/admin/maintenance/calendar', label: 'Maintenance calendar', permission: 'MaintenanceRead' },
+    { to: '/maintenance/my-orders', label: 'My maintenance orders', permission: 'TasksRead' },
+  ],
+  procurement: [{ to: '/admin/procurement/requests', label: 'Purchase requests', permission: 'ProcurementRequestRead' }],
+  hr: [
+    { to: '/admin/hr/employees', label: 'Employees (HR)', permission: 'HrAccess' },
+    { to: '/admin/hr/orders', label: 'Orders', permission: 'HrAccess' },
+    { to: '/hr/timesheets', label: 'Timesheet', permission: 'HrAccess' },
+    { to: '/admin/hr/hirings', label: 'Hirings', permission: 'HrAccess' },
+    { to: '/admin/hr/registers/contracts', label: 'Registers (HR)', permission: 'HrAccess' },
+  ],
+}
+
+/** Every module's items, flat, in the registry order of the modules (the order the shell always had). */
+export const ALL_BASELINE_ITEMS: BaselineItem[] = Object.values(MENU_BASELINE).flat()
+
+/** The answer of `GET /api/v1/me/menu` for a person who holds every permission, built from the baseline (flat: no
+ *  groups). The shell filters the items by the permissions of the test's access state, as before. */
+export const MENU_ANSWER_ALL = {
+  modules: Object.keys(MENU_BASELINE),
+  groups: [],
+  items: Object.entries(MENU_BASELINE).flatMap(([module, items]) =>
+    items.map((n, i) => ({
+      key: `${module}.item_${i}`,
+      module,
+      order: (i + 1) * 10,
+      route: n.to,
+      permission: n.permission,
+      label: { en: n.label, ru: n.label, kk: n.label },
+    })),
+  ),
+}
+
+/** For a test's `client.get` mock: the menu answer for the menu route, an empty page for the rest. */
+export const getWithMenu = async (url: unknown) => (String(url).includes('/me/menu') ? MENU_ANSWER_ALL : { items: [] })

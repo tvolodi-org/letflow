@@ -22,9 +22,7 @@
  *    admin/questions, admin/questions/new, admin/questions/:recordId/edit (REQ-612)
  */
 import type { ModuleDefinition } from '@/modules/types'
-import { P } from '@/auth/access/types'
 import { examRouteObjects } from './examRoutes'
-import { EXAM_AUTHORING_WRITE } from './bilimbagaWrites'
 import { examNavLabels } from './examNavLabels'
 
 export const examModuleDefinition: ModuleDefinition = {
@@ -32,10 +30,4 @@ export const examModuleDefinition: ModuleDefinition = {
   depends_on: [],
   routeObjects: examRouteObjects,
   navLabels: examNavLabels,
-  navItems: [
-    { to: '/exam', label: 'Exams', permission: 'ExamSessionStart' },
-    { to: '/admin/questions', label: 'Question Bank', permission: P.EntitiesRecordsWrite },
-    { to: '/exam/grading', label: 'Grading', permission: 'ExamGradingRead' },
-    { to: '/admin/bilimbaga/exam-builder', label: 'Exam builder', permission: EXAM_AUTHORING_WRITE },
-  ],
 }

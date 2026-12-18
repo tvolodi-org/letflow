@@ -10,7 +10,8 @@ defmodule Letflow.Modules.MenuManifestsTest do
   alias Letflow.Modules.Catalog
   alias Letflow.Modules.Menu
 
-  # Address and permission of every item as the web modules listed them before the move, in order.
+  # Address and permission of every item as the web modules listed them before the move, in order
+  # (T-4711: the same table is `web/src/test-utils/menuBaseline.ts`).
   @today %{
     "assets" => [
       {"/admin/assets/cards", :AssetsCardWrite},
@@ -55,7 +56,17 @@ defmodule Letflow.Modules.MenuManifestsTest do
       {"/admin/locations/links", :LocationsWrite}
     ],
     "codes" => [{"/admin/codes", :CodesWrite}],
-    "procurement" => [{"/admin/procurement/requests", :ProcurementRequestRead}]
+    "procurement" => [{"/admin/procurement/requests", :ProcurementRequestRead}],
+    # T-4711: stock joins the baseline, so every module with a menu is checked here (the web lists are deleted).
+    "stock" => [
+      {"/admin/stock/documents", :StockRead},
+      {"/admin/stock/balances", :StockRead},
+      {"/admin/stock/movements", :StockRead},
+      {"/admin/stock/counts", :StockRead},
+      {"/admin/stock/low-stock", :StockRead},
+      {"/admin/stock/conclusions", :StockRead},
+      {"/admin/stock/quick-count", :StockQuickCount}
+    ]
   }
 
   defp manifest(id), do: Enum.find(Catalog.all_manifests(), &(&1.id == id))
@@ -96,7 +107,8 @@ defmodule Letflow.Modules.MenuManifestsTest do
              "catalog_items" => ["Catalog"],
              "locations" => ["Locations"],
              "codes" => [],
-             "procurement" => []
+             "procurement" => [],
+             "stock" => ["Warehouse"]
            }
   end
 
@@ -175,6 +187,23 @@ defmodule Letflow.Modules.MenuManifestsTest do
   end
 
   describe "the answer" do
+    for {id, expected} <- @today do
+      test "#{id}: a person holding every permission of the module sees today's items, in order" do
+        permissions = unquote(Macro.escape(expected)) |> Enum.map(&Atom.to_string(elem(&1, 1)))
+        answer = Menu.for_caller([unquote(id)], permissions)
+
+        routes = answer["items"] |> Enum.sort_by(& &1["order"]) |> Enum.map(& &1["route"])
+        assert routes == unquote(Macro.escape(expected)) |> Enum.map(&elem(&1, 0))
+      end
+
+      test "#{id}: a person holding one permission sees exactly the items of it" do
+        for {permission, entries} <- Enum.group_by(unquote(Macro.escape(expected)), &elem(&1, 1)) do
+          answer = Menu.for_caller([unquote(id)], [Atom.to_string(permission)])
+          assert Enum.sort(Enum.map(answer["items"], & &1["route"])) == Enum.sort(Enum.map(entries, &elem(&1, 0)))
+        end
+      end
+    end
+
     test "a person with HrAccess gets the HR groups and the five items" do
       answer = Menu.for_caller(["org", "hr"], ["HrAccess"])
 

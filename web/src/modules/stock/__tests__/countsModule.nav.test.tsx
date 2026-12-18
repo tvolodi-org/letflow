@@ -8,12 +8,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { UserSession } from '@/types/api'
 import type { AccessState } from '@/auth/access/types'
 import { withAtom, withoutAtom } from './stockTestKit'
+import { MENU_ANSWER_ALL, MENU_BASELINE } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 
 vi.mock('@/auth/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useInstalledModules', () => ({ useInstalledModules: vi.fn() }))
-const clientMock = vi.hoisted(() => ({ post: vi.fn(), put: vi.fn(), patch: vi.fn(), get: vi.fn(async () => ({ rows: [], next_cursor: null })) }))
+const clientMock = vi.hoisted(() => ({ post: vi.fn(), put: vi.fn(), patch: vi.fn(), get: vi.fn(async (url?: unknown) => (String(url).includes('/me/menu') ? MENU_ANSWER_ALL : { rows: [], next_cursor: null })) }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const session: UserSession = {
@@ -61,7 +62,7 @@ describe('N1 definition', () => {
   it('has both count routes and the Counts nav item on StockRead', async () => {
     const { stockModuleDefinition } = await import('../index')
     expect(stockModuleDefinition.routeObjects.map((r) => r.path)).toEqual(expect.arrayContaining(['admin/stock/counts', 'admin/stock/counts/:id']))
-    expect(stockModuleDefinition.navItems.filter((n) => n.label === 'Counts').map((n) => [n.to, n.permission])).toEqual([['/admin/stock/counts', 'StockRead']])
+    expect(MENU_BASELINE.stock.filter((n) => n.label === 'Counts').map((n) => [n.to, n.permission])).toEqual([['/admin/stock/counts', 'StockRead']])
   })
 })
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** T-4630 (slice 1 of docs/bp/platform-side-menu.md): the shell takes a moved module's menu items from
- *  GET /api/v1/me/menu and keeps today's lists while the answer is missing or failed. */
+ *  GET /api/v1/me/menu. T-4711: the web keeps no list of its own for a module: while the answer is missing or failed,
+ *  and for a module the answer does not name, no module item is drawn (the core entries stay). */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, cleanup, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -8,6 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import type { MenuResponse } from '@/api/me'
 import type { AccessFixtureName } from '@/auth/access/fixtures'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 
@@ -119,17 +121,15 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     expect(await screen.findByRole('link', { name: 'Сервердегі қалдықтар' })).toBeInTheDocument()
   })
 
-  it('a module the answer does not name keeps its own items, in the registry order', async () => {
+  it('a module the answer does not name has no entry (the web keeps no list of its own)', async () => {
     getMenu.mockResolvedValue(ANSWER)
-    const { orgModuleDefinition } = await import('@/modules/org/index')
-    const orgPermission = orgModuleDefinition.navItems[0].permission
-    await renderShell('tenantAdmin', ['StockRead', 'StockQuickCount', orgPermission])
+    const orgItems = MENU_BASELINE.org
+    await renderShell('tenantAdmin', ['StockRead', 'StockQuickCount', ...orgItems.map((n) => n.permission)])
     await screen.findByRole('link', { name: 'Documents from server' })
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
-    const orgShown = orgModuleDefinition.navItems.filter((n) => n.permission === orgPermission).map((n) => n.to)
-    expect(orgShown.length).toBeGreaterThan(0)
-    for (const to of orgShown) expect(hrefs.indexOf(to)).toBeGreaterThanOrEqual(0)
-    expect(Math.max(...orgShown.map((to) => hrefs.indexOf(to)))).toBeLessThan(hrefs.indexOf('/admin/stock/documents'))
+    expect(orgItems.length).toBeGreaterThan(0)
+    for (const { to } of orgItems) expect(hrefs).not.toContain(to)
+    expect(hrefs).toContain('/instances')
   })
 
   it('a named module with no visible item shows none, not its own list', async () => {
@@ -183,19 +183,11 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     expect(document.querySelectorAll('a[href*="/screen-"]')).toHaveLength(0)
   })
 
-  it('with a failed answer the menu is exactly today’s', async () => {
+  it('with a failed answer no module item is drawn and the core entries stay', async () => {
     getMenu.mockRejectedValue(new Error('boom'))
     const client = await renderShell()
     await vi.waitFor(() => expect(client.getQueryState(['tenant', 'tid', 'me', 'modules', 'menu'])?.status).toBe('error'))
-    await screen.findByRole('link', { name: 'Stock documents' })
-    expect(stockLinks()).toEqual([
-      '/admin/stock/documents Stock documents',
-      '/admin/stock/balances Balances',
-      '/admin/stock/movements Movements',
-      '/admin/stock/counts Counts',
-      '/admin/stock/low-stock Low stock',
-      '/admin/stock/conclusions Conclusions',
-      '/admin/stock/quick-count Quick count',
-    ])
+    await screen.findByRole('link', { name: 'Instances' })
+    expect(stockLinks()).toEqual([])
   })
 })
