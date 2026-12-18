@@ -1,0 +1,77 @@
+{
+  "id": "BP-HR-21",
+  "area": "hr",
+  "title": "Make, approve and print a personnel order",
+  "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "register: New order",
+        "order form"
+      ],
+      "functions": [
+        "kind registry validation",
+        "NumberSequences.allocate/6 through the records step",
+        "kind post/3",
+        "active_for_print/3",
+        "signer_on/3"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/orders",
+        "PATCH /api/v1/modules/hr/orders/:id",
+        "DELETE /api/v1/modules/hr/orders/:id",
+        "POST /api/v1/modules/hr/orders/:id/approve",
+        "POST /api/v1/modules/hr/orders/:id/print",
+        "POST /api/v1/modules/hr/orders/:id/close",
+        "GET /api/v1/modules/hr/orders/print-empty"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/signers",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty",
+        "lib/letflow/modules/hr/router.ex::PATCH /api/v1/modules/hr/orders/:id",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/documents",
+        "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
+        "lib/letflow/modules/hr/orders.ex",
+        "lib/letflow/modules/hr/order_print.ex",
+        "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
+        "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
+        "web/src/modules/hr/hrRoutes.tsx::orders/:id -> HrOrderRoute",
+        "web/src/modules/hr/HrOrderPage.tsx"
+      ],
+      "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "kind",
+    "employee",
+    "fields of the kind"
+  ],
+  "outputs": [
+    "the numbered order",
+    "register line",
+    "two history facts"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
+    "a tenant administrator whose role carries no HR permission opening hr/orders by address gets the not-found page; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser outline: test/uat/browser/BP-HR-21-orders-ui.json (written by task W1, D-275); refusal step inside it. Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+  "status": "partial",
+  "browser_scenario": "yes: test/uat/browser/BP-HR-21-orders-ui.json"
+}

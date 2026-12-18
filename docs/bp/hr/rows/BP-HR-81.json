@@ -1,0 +1,74 @@
+{
+  "id": "BP-HR-81",
+  "area": "hr",
+  "title": "Make a transfer order (an employee to another unit or position)",
+  "description": "The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until \"Execute and approve\" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. PLANNED: the order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23); the kind `transfer`, its fields and its data checks are the build task H8-1, the form in the panel of the one orders screen is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
+    "the employee exists as a card of the company and works (BP-HR-03)",
+    "the new unit and the new position exist in the org structure of the company and are active (the org module)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "register: New order, the kind transfer",
+        "the transfer form in the panel of the one orders ListDetail (admin/hr/orders/new?kind=transfer)"
+      ],
+      "functions": [
+        "the kind registry row of the transfer (OrderKinds)",
+        "the data checks of the kind (the body check of the order)",
+        "the kind post/3 (re-runs the placement check at the approval; writes nothing in this slice)",
+        "the register row of the series (the number at the approval, NumberSequences.number_for/3)"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/orders",
+        "PATCH /api/v1/modules/hr/orders/:id",
+        "DELETE /api/v1/modules/hr/orders/:id",
+        "POST /api/v1/modules/hr/orders/:id/approve"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
+        "lib/letflow/modules/hr/router.ex::PATCH /api/v1/modules/hr/orders/:id",
+        "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
+        "lib/letflow/modules/hr/order_kinds.ex",
+        "lib/letflow/modules/hr/orders.ex",
+        "web/src/modules/hr/HrOrdersPage.tsx",
+        "web/src/modules/hr/HrOrderPage.tsx"
+      ],
+      "result": "planned (H8-1, H8-2): the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3)"
+    }
+  ],
+  "inputs": [
+    "the employee (the card id)",
+    "the new unit",
+    "the new position",
+    "the date the move begins",
+    "the ground (basis)"
+  ],
+  "outputs": [
+    "the numbered transfer order",
+    "a line in the К register",
+    "two history facts"
+  ],
+  "refusals": [
+    "a caller whose role does not carry HrAccess gets 403 on every route of the orders (the list and an order id alike); nothing changes",
+    "the employee is not a working card of the company: 422 employees_invalid",
+    "the new unit is unknown: 404 unit_not_found; the new unit is retired: 422 unit_inactive",
+    "the new position is unknown: 404 position_not_found; the new position is retired: 422 position_inactive; the new position is not in the new unit: 422 position_not_in_unit",
+    "the transfer changes nothing (the same unit and the same position as today): 422 transfer_no_change",
+    "the date of the move is not a date, or the ground is empty: 422 field_invalid",
+    "an edit of an order that is not a draft: 422 order_not_draft"
+  ],
+  "scenario": null,
+  "uat": "browser outline: test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2); the numbers are read at the start of the run, never hard-coded. BLOCKED-by-environment: the tenant sss-co does not exist yet and the Chief HR Officer login is not in the actor roster. Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
+  "status": "planned"
+}
