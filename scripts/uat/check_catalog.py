@@ -156,8 +156,15 @@ def named_items(items: list[dict], path: str, name: str) -> list[dict]:
     return list(hits.values())
 
 
-def check_ref(root: Path, ref: str, allow_name: bool = True) -> str | None:
-    """None when `path:line` (or, if allowed, `path::NAME`) resolves, else the reason."""
+def check_ref(root: Path, ref: str, allow_name: bool = True, allow_file: bool = False) -> str | None:
+    """None when `path:line` (or, if allowed, `path::NAME` or the bare file path) resolves, else the reason."""
+    if allow_file and isinstance(ref, str) and ref and ":" not in ref and not ref.startswith("/") and " " not in ref:
+        full = (root / ref).resolve()
+        try:
+            full.relative_to(root)
+        except ValueError:
+            return f"code_ref {ref!r} leaves the repository"
+        return None if full.is_file() else f"code_ref {ref!r}: file does not exist"
     named = NAME_REF_RE.match(ref) if allow_name and isinstance(ref, str) else None
     m = named or (REF_RE.match(ref) if isinstance(ref, str) else None)
     if not m or (not named and "::" in ref):
@@ -300,7 +307,7 @@ def validate_entry(root: Path, fname: str, area: str, e, errors: list[str]) -> N
             if status in ("implemented", "partial") and "code_refs" in t and not refs:
                 errors.append(f"ERROR {tw}: an {status} process names code_refs (file:line)")
             for ref in refs:
-                problem = check_ref(root, ref)
+                problem = check_ref(root, ref, allow_file=True)
                 if problem:
                     errors.append(f"ERROR {tw}: {problem}")
 
@@ -355,12 +362,20 @@ def parse_orphans(root: Path, area: str, errors: list[str]) -> list[dict]:
                 f"ERROR {fname}: orphan {row['function']}: proposed action must be one of {', '.join(ACTIONS)}"
             )
         ref = row["file:line"].strip("` ")
-        problem = check_ref(root, ref, allow_name=False)
+        named = NAME_REF_RE.match(ref)
+        if not named and ":" not in ref:
+            errors.append(f"ERROR {fname}: orphan {row['function']}: {ref!r} must be path::NAME (or path:line)")
+            continue
+        problem = check_ref(root, ref, allow_name=True)
         if problem:
             errors.append(f"ERROR {fname}: orphan {row['function']}: {problem}")
             continue
-        m = REF_RE.match(ref)
-        row["_path"], row["_line"] = m.group(1), int(m.group(2))
+        if named:
+            row["_path"] = named.group(1)
+            row["_line"] = named_items(inventory_items(root), named.group(1), named.group(2))[0]["line"]
+        else:
+            m = REF_RE.match(ref)
+            row["_path"], row["_line"] = m.group(1), int(m.group(2))
         rows.append(row)
     return rows
 
@@ -527,6 +542,42 @@ def check_platform_chain(root: Path, errors: list[str]) -> None:
             )
 
 
+LINE_CITATION_RE = re.compile(
+    r"(?<![A-Za-z0-9_./:-])(?P<path>[A-Za-z0-9_.][A-Za-z0-9_./-]*\.[A-Za-z][A-Za-z0-9]{0,9}):(?P<line>\d+)(?![\dA-Za-z_])")
+# the doc trees the product_citations check reads: docs/**, the agent role pages, the markdown pages of the root
+LINE_CITATION_TREES = ("docs", ".claude/agents")
+LINE_CITATION_SKIP = ("docs/issues/",)
+
+
+def line_citation_errors(root: Path) -> list[str]:
+    """A `path:LINE` code citation in a doc page (T-4703): refused everywhere, not only in a converted map area.
+
+    A line moves with every edit above it, so the page breaks on the next change of the file. Write
+    `path::NAME` where the sentence claims a symbol (the full path and the name of the item), or the
+    file path alone where it claims none."""
+    errors: list[str] = []
+    files: list[Path] = [p for p in root.glob("*.md")]
+    for tree in LINE_CITATION_TREES:
+        base = root / tree
+        if base.is_dir():
+            files += list(base.rglob("*.md")) + (list(base.rglob("*.json")) if tree == "docs" else [])
+    for f in sorted(files):
+        rel = f.relative_to(root).as_posix()
+        if rel.startswith(LINE_CITATION_SKIP):
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            for m in LINE_CITATION_RE.finditer(line):
+                if "/" not in m.group("path") and m.group("path").lower().rsplit(".", 1)[-1] in ("com", "org", "net", "io"):
+                    continue
+                errors.append(f"ERROR {rel}:{i}: {m.group(0)} is a path:LINE citation; write path::NAME "
+                              f"(the full path and the name of the item) or the file path alone")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("areas", nargs="*", help="area names, or `all` (default: areas that have a file)")
@@ -568,6 +619,8 @@ def main(argv: list[str] | None = None) -> int:
                     errors.append(f"ERROR docs/bp/{a}.json: id {eid} is already used in {ids[eid]}")
                 ids[eid] = f"docs/bp/{a}.json"
     check_chain_coverage(root, errors)
+    if not args.areas:
+        errors += line_citation_errors(root)
     check_platform_chain(root, errors)
     every_entry = [e for es in all_entries.values() for e in es]
     for a in areas:

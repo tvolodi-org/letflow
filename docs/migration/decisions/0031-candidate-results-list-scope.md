@@ -110,7 +110,7 @@ exists. `priv/packs/bilimbaga/entity_definitions/session.json` declares
 enum values: `in_progress`, `submitted`, `auto_submitted`,
 `grading_pending`), with an index `idx_session_user_exam_status` over
 `(user_id, exam_id, status)`. `Letflow.Exam.Session`'s own private
-`query_all/3` helper (`lib/letflow/exam/session.ex:1130`) already compiles
+`query_all/3` helper (`lib/letflow/exam/session.ex`) already compiles
 exactly this shape of filtered read through
 `Letflow.Entities.Query.Compiler`. So "sessions belonging to the calling
 candidate, filtered by status" needs no new query capability.

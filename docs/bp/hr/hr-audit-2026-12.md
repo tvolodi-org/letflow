@@ -9,7 +9,7 @@ on QA for HR.
 file name kept.
 
 **What was read.** The HR specification on the product trunk, `docs/bp/hr/` (seven pages). The owner calls it "v2"; on trunk it is
-**V4** (7 Dec 2026, owner decision D-268, `docs/bp/hr/README.md:1`). It was read against the code, screens, process definitions
+**V4** (7 Dec 2026, owner decision D-268, `docs/bp/hr/README.md`). It was read against the code, screens, process definitions
 and process map of the product trunk at commit `087ae1c0b` (10 Dec 2026). Every "done" or "partly" cell names a file and line on
 that commit. The `lib/letflow/number_sequences.ex` cells below were re-read and re-pointed at commit `c2666f31e` (15 Dec 2026), the
 trunk this branch carries.
@@ -39,7 +39,7 @@ as `docs/bp/hr/README.md` (section "Legal claims") says. This audit did not chan
 ## 0. In one paragraph
 
 **No HR module exists.** There is no HR code in `lib/`, no HR screen in `web/src`, and no HR process definition. HR is not in the
-compiled module list (`config/config.exs:72-83`) or the web module list (`web/src/modules/registry.ts:22-32`). Since 7 Dec, the team
+compiled module list (`config/config.exs`) or the web module list (`web/src/modules/registry.ts`). Since 7 Dec, the team
 has built several **shared platform parts the HR slices will reuse**: the per-module approval route (one stage), the gap rule for
 cancelled numbers, the year of a number in the tenant's time zone, the country data pack (working calendar, leave minimum, default
 print forms), and the print-template editor. What is still missing for HR: every HR-specific part (employee card data, orders,
@@ -58,7 +58,7 @@ Legend: **DONE** = built, with the place. **PARTLY** = built in part, the missin
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Employee record with a personnel number | the org module's employee record: personnel number `code`, unit, position, optional login (`priv/modules/org/entity_definitions/org_employee.json:4`); screen Employees (`web/src/modules/org/orgRoutes.tsx:30`) | the record has only code, full name, unit, position, login, active and an import key (fields in `org_employee.json`); no surname, name and patronymic as separate fields, no gender, no personal-sheet data | personal-sheet data (README A-7, A-30), the same-name warning (A-31), the "working / dismissed" status | no task yet |
+| Employee record with a personnel number | the org module's employee record: personnel number `code`, unit, position, optional login (`priv/modules/org/entity_definitions/org_employee.json`); screen Employees (`web/src/modules/org/orgRoutes.tsx::employees -> EmployeesPage`) | the record has only code, full name, unit, position, login, active and an import key (fields in `org_employee.json`); no surname, name and patronymic as separate fields, no gender, no personal-sheet data | personal-sheet data (README A-7, A-30), the same-name warning (A-31), the "working / dismissed" status | no task yet |
 | Five steps: application, labour contract, hiring order, tax-deduction statement, personal sheet | - | - | all five forms, the process, "next step with one button", "my open processes" | no task yet |
 | Probation fields, "probation passed" mark | - | - | all of it | no task yet |
 | Assignment record and contract register | - | - | both registers | no task yet |
@@ -69,21 +69,21 @@ Legend: **DONE** = built, with the place. **PARTLY** = built in part, the missin
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Working calendar per country (holidays, transferred days) | table and functions: `lib/letflow/country_pack/working_calendar.ex:85` (`working_day?`), `:107` (`working_days_in_month`); KZ 2026 seed (the file `working_calendar_2026.json` of the KZ pack folder, marked UNVERIFIED in its own `source` line) | the seed is not yet checked against the official calendar (README "Still open" 2); no screen where the Chief HR Officer enters next year's calendar | entering the calendar for 2027 and later years | T-4217 (done, BP-PLATFORM-34); entry screen: no task yet |
+| Working calendar per country (holidays, transferred days) | table and functions: `lib/letflow/country_pack/working_calendar.ex` (`working_day?`) (`working_days_in_month`); KZ 2026 seed (the file `working_calendar_2026.json` of the KZ pack folder, marked UNVERIFIED in its own `source` line) | the seed is not yet checked against the official calendar (README "Still open" 2); no screen where the Chief HR Officer enters next year's calendar | entering the calendar for 2027 and later years | T-4217 (done, BP-PLATFORM-34); entry screen: no task yet |
 | Month sheet derived from approved orders, correct a day, close, reopen with a reason | - | - | all of it | no task yet |
 | Weekend or holiday work, overtime, business trip orders | - | - | all three | no task yet |
-| Rounding of hours as a tenant setting (В7) | - | - | the setting (not among the allowed tenant setting keys, `lib/letflow/identity/tenant_settings.ex:39`) | no task yet |
+| Rounding of hours as a tenant setting (В7) | - | - | the setting (not among the allowed tenant setting keys, `lib/letflow/identity/tenant_settings.ex`) | no task yet |
 | Print for signature, with the legend of the codes | print-template mechanism (1.8) | - | the timesheet template | no task yet |
 
 ### 1.3 Vacation (`processes.md` 2.3; slice H5)
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Legal minimum of leave days per country; a tenant may raise it, never go below (D-267) | pack value `leave_minimums` (`priv/country_pack/KZ/pack.json`, 24 calendar days, marked UNVERIFIED in its `source`), read by `lib/letflow/country_pack.ex:122` (`leave_minimum`); tenant setting `leave.days_per_year` (`lib/letflow/identity/tenant_settings.ex:39`), shown by `lib/letflow/routers/tenant_settings.ex:88`, checked at `:98` | the 24 days are SECONDARY-READ (README "Legal claims") | - | T-4218 (done, BP-PLATFORM-35/36/37) |
+| Legal minimum of leave days per country; a tenant may raise it, never go below (D-267) | pack value `leave_minimums` (`priv/country_pack/KZ/pack.json`, 24 calendar days, marked UNVERIFIED in its `source`), read by `lib/letflow/country_pack.ex` (`leave_minimum`); tenant setting `leave.days_per_year` (`lib/letflow/identity/tenant_settings.ex`), shown by `lib/letflow/routers/tenant_settings.ex::POST /api/v1/tenant/settings/country-pack/load`, checked at  | the 24 days are SECONDARY-READ (README "Legal claims") | - | T-4218 (done, BP-PLATFORM-35/36/37) |
 | Leave application and leave order, three leave types | - | - | both documents, the types | no task yet |
 | Vacation balance on the card (accrual per month, taken, correction, return on cancel) | - | - | the balance and its movements | no task yet |
 | Overlap warning between employees (A-18) | - | - | the warning | no task yet |
-| Whether holidays inside a leave are excluded | - | - | **not settled by the owner** (README "Still open" 4); `lib/letflow/country_pack.ex:59` names this case as the first one that would change an algorithm | owner question Q2 below |
+| Whether holidays inside a leave are excluded | - | - | **not settled by the owner** (README "Still open" 4); `lib/letflow/country_pack.ex` names this case as the first one that would change an algorithm | owner question Q2 below |
 
 ### 1.4 Dismissal (`processes.md` 2.4; slice H4)
 
@@ -97,20 +97,20 @@ Legend: **DONE** = built, with the place. **PARTLY** = built in part, the missin
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| A bonus order on the employee card, several employees, typed amounts, free-text basis; a "Documents" tab on the card | a generic versioned-documents service: draft, issue with numbering, cancel (`lib/letflow/documents.ex:299` `create_draft`, `:576` `issue`) | the service is there for a module to reuse; no HR document type is registered | the HR document type, the card tab, the "New document" button | no task yet |
+| A bonus order on the employee card, several employees, typed amounts, free-text basis; a "Documents" tab on the card | a generic versioned-documents service: draft, issue with numbering, cancel (`lib/letflow/documents.ex` `create_draft` `issue`) | the service is there for a module to reuse; no HR document type is registered | the HR document type, the card tab, the "New document" button | no task yet |
 
 ### 1.6 Approval per module (D-262 item 9, D-265 owner note 1)
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Approval is a setting PER MODULE: one person, or by process roles | per-module route table, 0 to 5 stages, "who" and "how many" (`lib/letflow/approval/routes.ex:4-6`, save at `:125`); admin screen `admin/approval-routes` (`web/src/router.tsx:181`) | the run time walks ONE stage only: a saved route of several stages fails closed (`lib/letflow/approval/stage.ex:81-83`); return to an earlier stage is open question Q4 (`docs/bp/approval-route-analysis.md:183`, listed in `docs/bp/approval-route-process.md:44`) | run time of several stages ("slice 2B") | T-4219, T-4220, T-4303, T-4304 (done); slice 2B: no task yet |
-| When the executor is also the approver, ONE action and TWO logged facts | the route stores a `one_action` option (`lib/letflow/approval/routes.ex:195`); the older per-step four-eyes switch records a self-approval when four-eyes is off (`lib/letflow/platform_functions/approval_family.ex:8`) | **the run time does not read `one_action`**: a route stage refuses a decision by the person who started the instance (`lib/letflow/approval/stage.ex:255`, `:approval_route_starter`); so the HR start mode (the Chief HR Officer does both) works today only without a route, through the four-eyes switch | one-action self-approval on a route stage, with two log facts | no task yet (the T-4304 title says "one-action self-approval", but the code read above refuses it: **finding**) |
+| Approval is a setting PER MODULE: one person, or by process roles | per-module route table, 0 to 5 stages, "who" and "how many" (`lib/letflow/approval/routes.ex`, save at ); admin screen `admin/approval-routes` (`web/src/router.tsx::admin/approval-rules -> ApprovalRulesPage`) | the run time walks ONE stage only: a saved route of several stages fails closed (`lib/letflow/approval/stage.ex`); return to an earlier stage is open question Q4 (`docs/bp/approval-route-analysis.md`, listed in `docs/bp/approval-route-process.md`) | run time of several stages ("slice 2B") | T-4219, T-4220, T-4303, T-4304 (done); slice 2B: no task yet |
+| When the executor is also the approver, ONE action and TWO logged facts | the route stores a `one_action` option (`lib/letflow/approval/routes.ex`); the older per-step four-eyes switch records a self-approval when four-eyes is off (`lib/letflow/platform_functions/approval_family.ex`) | **the run time does not read `one_action`**: a route stage refuses a decision by the person who started the instance (`lib/letflow/approval/stage.ex`, `:approval_route_starter`); so the HR start mode (the Chief HR Officer does both) works today only without a route, through the four-eyes switch | one-action self-approval on a route stage, with two log facts | no task yet (the T-4304 title says "one-action self-approval", but the code read above refuses it: **finding**) |
 
 ### 1.7 Codes table (kind of time to the tenant's own code, D-268 item 4)
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Fixed system kinds of time; each tenant sets kind -> code with a legend; every screen and print goes through it | - | the working calendar has its own day kinds (`lib/letflow/country_pack/working_calendar.ex:68`, `kinds/0`: public holiday and transfers only), not the kinds of time of an employee | the kinds of time, the per-tenant table, its settings screen, the check "a kind with no code is flagged at month close" | design: `docs/bp/hr/codes-table.md` (T-4376, BP-PLATFORM-51/52, build tasks B1..B4) |
+| Fixed system kinds of time; each tenant sets kind -> code with a legend; every screen and print goes through it | - | the working calendar has its own day kinds (`lib/letflow/country_pack/working_calendar.ex`, `kinds/0`: public holiday and transfers only), not the kinds of time of an employee | the kinds of time, the per-tenant table, its settings screen, the check "a kind with no code is flagged at month close" | design: `docs/bp/hr/codes-table.md` (T-4376, BP-PLATFORM-51/52, build tasks B1..B4) |
 
 Note: the existing `codes` module (`lib/letflow/modules/codes/`) is about item labels and barcodes, not timesheet codes. It is not
 this table.
@@ -119,23 +119,23 @@ this table.
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Templates each tenant edits; a default per country | copy a country default (`lib/letflow/documents/official_form_templates.ex:77` `copy_default`), print the tenant's active copy (`:209` `active_for_print`), field picker (`lib/letflow/documents/form_template/fields.ex:19` `catalog`); admin screen `admin/official-forms` (`web/src/router.tsx:178`) | the KZ pack lists only stock and asset forms (its `print_forms` key); print overrides know only ru, kk and a default (`lib/letflow/documents/print_overrides.ex:55`) | the HR templates (Russian first; Kazakh later, README scope) and HR fields in the picker | T-4218, T-4254, T-4258 (done, BP-PLATFORM-38/41/42); HR templates: no task yet |
-| Printed signer = Director from the Company record, with a date range (В8, A-9) | tenant settings `signatory_name`, `signatory_title` (`lib/letflow/identity/tenant_settings.ex:39`) | one signer, no date range | the date range | no task yet |
+| Templates each tenant edits; a default per country | copy a country default (`lib/letflow/documents/official_form_templates.ex` `copy_default`), print the tenant's active copy ( `active_for_print`), field picker (`lib/letflow/documents/form_template/fields.ex` `catalog`); admin screen `admin/official-forms` (`web/src/router.tsx::admin/official-forms -> OfficialFormTemplatesPage`) | the KZ pack lists only stock and asset forms (its `print_forms` key); print overrides know only ru, kk and a default (`lib/letflow/documents/print_overrides.ex`) | the HR templates (Russian first; Kazakh later, README scope) and HR fields in the picker | T-4218, T-4254, T-4258 (done, BP-PLATFORM-38/41/42); HR templates: no task yet |
+| Printed signer = Director from the Company record, with a date range (В8, A-9) | tenant settings `signatory_name`, `signatory_title` (`lib/letflow/identity/tenant_settings.ex`) | one signer, no date range | the date range | no task yet |
 
 ### 1.9 Order numbering (D-262 item 4, D-267 В2)
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Series per order kind; П and К restart each year, Л/С never | number sequences with period `year` or `none` (`lib/letflow/number_sequences.ex:279-286`); admin screen `admin/number-sequences` (`web/src/router.tsx:183`) | - | - | T-4216 (done, BP-PLATFORM-33: the year follows the tenant time zone) |
-| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex:500`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex:12`) | - | - | T-4215 (done, BP-PLATFORM-32) |
-| Prefix AND suffix (for example "NN-K") | prefix and an optional suffix written after the number (`lib/letflow/number_sequences.ex:311`, column `suffix`, T-4374) | - | the suffix in the web create form | T-4374 (done, API level) |
-| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | `PUT /number-sequences/:key/counter` for `HrAccess` with an audit line (who, series, old, new, reason) (`lib/letflow/routers/number_sequences.ex:61`, `lib/letflow/number_sequences.ex:654`, T-4374) | no stored grant gives `HrAccess` to anyone yet (it comes with the HR module), so no caller can use the route today | the grant store; the edit screen with its browser scenario | T-4374 (done, API level); grant store and screen: queued as the remainder |
+| Series per order kind; П and К restart each year, Л/С never | number sequences with period `year` or `none` (`lib/letflow/number_sequences.ex`); admin screen `admin/number-sequences` (`web/src/router.tsx::admin/ledger-settings -> LedgerSettingsPage`) | - | - | T-4216 (done, BP-PLATFORM-33: the year follows the tenant time zone) |
+| A cancelled order's number returns only if it is the last of its series, else a logged gap; a log line either way | `cancel_number` (`lib/letflow/number_sequences.ex`), log table `number_sequence_gap_log` (`lib/letflow/number_sequences/gap_log.ex`) | - | - | T-4215 (done, BP-PLATFORM-32) |
+| Prefix AND suffix (for example "NN-K") | prefix and an optional suffix written after the number (`lib/letflow/number_sequences.ex`, column `suffix`, T-4374) | - | the suffix in the web create form | T-4374 (done, API level) |
+| The Chief HR Officer sets the Л/С counter (last used 20), with an audit line | `PUT /number-sequences/:key/counter` for `HrAccess` with an audit line (who, series, old, new, reason) (`lib/letflow/routers/number_sequences.ex::PUT /api/v1/number-sequences/:key/counter`, `lib/letflow/number_sequences.ex`, T-4374) | no stored grant gives `HrAccess` to anyone yet (it comes with the HR module), so no caller can use the route today | the grant store; the edit screen with its browser scenario | T-4374 (done, API level); grant store and screen: queued as the remainder |
 
 ### 1.10 The three design checks before H1 (`first-slice.md`, Step 0)
 
 | Check | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| P-1: the tenant administrator does NOT get the Chief HR Officer permission | the carve-out pattern exists for one permission: `TasksWorkInScope` (`lib/letflow/api/authorization.ex:136-140`, rule stated at `:685`) | - | an HR permission and its carve-out from the tenant administrator's catch-all (a core change, README gap 1) | no task yet |
+| P-1: the tenant administrator does NOT get the Chief HR Officer permission | the carve-out pattern exists for one permission: `TasksWorkInScope` (`lib/letflow/api/authorization.ex`, rule stated at ) | - | an HR permission and its carve-out from the tenant administrator's catch-all (a core change, README gap 1) | no task yet |
 | P-2: POSTPONED by the owner (D-277, 10 Dec 2026); the IIN and document number are ordinary fields | - | - | - | not queued |
 | P-3: editable numbering counter with an audit line | see 1.9 | see 1.9 | see 1.9 | T-4374 (API level) |
 

@@ -21,9 +21,9 @@
         "functions": [],
         "route": "POST /api/v1/tenant/modules",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:63",
-          "lib/letflow/routers/tenant_modules.ex:333",
-          "lib/letflow/modules/mes_core/mes_core.ex:21"
+          "lib/letflow/routers/tenant_modules.ex",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "lib/letflow/modules/mes_core/mes_core.ex"
         ],
         "result": "the module record mes_core 0.5.0 is created in the company (201) with the recipe, work order, batch record, deviation, signature, QC sample and QC result types; the company gets no new screen, route or permission"
       }
@@ -42,9 +42,9 @@
     ],
     "scenario": null,
     "status": "partial",
-    "partial_reason": "Not scripted because it cannot be undone on a shared QA company: installing mes_core succeeds (201) and creates a module record, and the uninstall route is switched off in this product (config/config.exs:198 modules_uninstall_enabled=false, no environment overrides it; installs.ex:160), so the runner's cleanup cannot restore the start state. Also the install route POST /api/v1/tenant/modules is at the root of a two-part route prefix that check_processes.py cannot match. It becomes scriptable when the uninstall flag is on in the QA release, or when a disposable tenant is available. Covered meanwhile by test/letflow/modules/mes_core/install_test.exs.",
-    "gap": "WHY PARTIAL (no runner scenario, T-2969): a walkthrough must restore the start state, and it cannot. Installing mes_core succeeds (201) and creates a module record; the uninstall route is switched off (config/config.exs:198 modules_uninstall_enabled=false, installs.ex), so cleanup is impossible on a shared QA company. The install route POST /api/v1/tenant/modules is also at the root of a two-part prefix that check_processes.py cannot match. Owner: operator (turn the uninstall flag on in the QA release) or PM (provide a disposable tenant); then a scenario can be written. Re-checked 3 Dec 2026 against origin/main (T-3734): still partial, nothing new is delivered (mes_core 0.1.0 at lib/letflow/modules/mes_core/mes_core.ex:22, permissions: [] at :25, no routes or handlers; the flag is still false at config/config.exs:198). Covered meanwhile by test/letflow/modules/mes_core/install_test.exs. The refusal side (storekeeper, seven sibling routes) is walked in SEC-MES-03.",
-    "note": "COMMON PRACTICE AND SOURCES (area): the area follows the manufacturing-operations model of ISA-95 / IEC 62264 (what a MES does and which objects it exchanges with the ERP) and, for recipes, equipment and batch procedure, ISA-88 / IEC 61512; lot genealogy and records follow ISO 9001 documented-information practice (clause 7.5) and traceability (clause 8.5.2). Sources: (1) ANSI/ISA-95 = IEC 62264 series, parts and editions UNVERIFIED (catalogue check needed; docs/design/mes/06-market-and-standards-scan.md section 5 says the same); (2) ANSI/ISA-88 = IEC 61512 batch control, edition UNVERIFIED (same file, section 6); (3) ISO 9001 clause numbers quoted from memory, UNVERIFIED. Today mes_core 0.5.0 has the recipe, work order (number WO-year-6 digits, status flow draft-released-in_progress-completed or cancelled) and batch record types and their writers (lib/letflow/modules/mes_core/recipes.ex, work_orders.ex; deviation with signature (signer, time, meaning text) in deviations.ex, ISO 9001 8.7 and 21 CFR Part 11.50, the meaning text is the customization point; ISA-95 production order, ISA-88 batch record; the number prefix is the customization point) but still no permissions and no routes (lib/letflow/modules/mes_core/mes_core.ex: permissions: [], route_policies: []), so most MES functions the books describe exist only as a plan; the comparison is docs/design/mes/13-phase1-plan.md. || CORE / TENANT CUSTOMIZATION: CORE = install of a module with a written reason and dependency check (module management as in the platform, lib/letflow/routers/tenant_modules.ex:63). TENANT may change: which company installs it (its own administrator's act). mes_core has settings_schema: nil (mes_core.ex:26), so a tenant cannot change any module setting today. Cannot: uninstall (flag modules_uninstall_enabled=false, config/config.exs:198). Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner."
+    "partial_reason": "Not scripted because it cannot be undone on a shared QA company: installing mes_core succeeds (201) and creates a module record, and the uninstall route is switched off in this product (config/config.exs modules_uninstall_enabled=false, no environment overrides it; lib/letflow/modules/installs.ex), so the runner's cleanup cannot restore the start state. Also the install route POST /api/v1/tenant/modules is at the root of a two-part route prefix that check_processes.py cannot match. It becomes scriptable when the uninstall flag is on in the QA release, or when a disposable tenant is available. Covered meanwhile by test/letflow/modules/mes_core/install_test.exs.",
+    "gap": "WHY PARTIAL (no runner scenario, T-2969): a walkthrough must restore the start state, and it cannot. Installing mes_core succeeds (201) and creates a module record; the uninstall route is switched off (config/config.exs modules_uninstall_enabled=false, installs.ex), so cleanup is impossible on a shared QA company. The install route POST /api/v1/tenant/modules is also at the root of a two-part prefix that check_processes.py cannot match. Owner: operator (turn the uninstall flag on in the QA release) or PM (provide a disposable tenant); then a scenario can be written. Re-checked 3 Dec 2026 against origin/main (T-3734): still partial, nothing new is delivered (mes_core 0.1.0 at lib/letflow/modules/mes_core/mes_core.ex, permissions: [] at :25, no routes or handlers; the flag is still false at config/config.exs). Covered meanwhile by test/letflow/modules/mes_core/install_test.exs. The refusal side (storekeeper, seven sibling routes) is walked in SEC-MES-03.",
+    "note": "COMMON PRACTICE AND SOURCES (area): the area follows the manufacturing-operations model of ISA-95 / IEC 62264 (what a MES does and which objects it exchanges with the ERP) and, for recipes, equipment and batch procedure, ISA-88 / IEC 61512; lot genealogy and records follow ISO 9001 documented-information practice (clause 7.5) and traceability (clause 8.5.2). Sources: (1) ANSI/ISA-95 = IEC 62264 series, parts and editions UNVERIFIED (catalogue check needed; docs/design/mes/06-market-and-standards-scan.md section 5 says the same); (2) ANSI/ISA-88 = IEC 61512 batch control, edition UNVERIFIED (same file, section 6); (3) ISO 9001 clause numbers quoted from memory, UNVERIFIED. Today mes_core 0.5.0 has the recipe, work order (number WO-year-6 digits, status flow draft-released-in_progress-completed or cancelled) and batch record types and their writers (lib/letflow/modules/mes_core/recipes.ex, work_orders.ex; deviation with signature (signer, time, meaning text) in deviations.ex, ISO 9001 8.7 and 21 CFR Part 11.50, the meaning text is the customization point; ISA-95 production order, ISA-88 batch record; the number prefix is the customization point) but still no permissions and no routes (lib/letflow/modules/mes_core/mes_core.ex: permissions: [], route_policies: []), so most MES functions the books describe exist only as a plan; the comparison is docs/design/mes/13-phase1-plan.md. || CORE / TENANT CUSTOMIZATION: CORE = install of a module with a written reason and dependency check (module management as in the platform, lib/letflow/routers/tenant_modules.ex). TENANT may change: which company installs it (its own administrator's act). mes_core has settings_schema: nil (lib/letflow/modules/mes_core/mes_core.ex), so a tenant cannot change any module setting today. Cannot: uninstall (flag modules_uninstall_enabled=false, config/config.exs). Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner."
   },
   {
     "id": "BP-MES-02",
@@ -67,9 +67,9 @@
         "functions": [],
         "route": "POST /api/v1/tenant/modules",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:355",
-          "lib/letflow/modules/installs.ex:395",
-          "test/letflow/modules/mes_core/install_test.exs:40"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "lib/letflow/modules/installs.ex",
+          "test/letflow/modules/mes_core/install_test.exs"
         ],
         "result": "B's administrator gets 422 missing dependency and mes_core is not installed in B"
       },
@@ -79,8 +79,8 @@
         "functions": [],
         "route": "POST /api/v1/tenant/modules",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:344",
-          "test/letflow/modules/mes_core/install_test.exs:47"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "test/letflow/modules/mes_core/install_test.exs"
         ],
         "result": "after A installs mes_core, B still has no mes_core record"
       }
@@ -93,13 +93,13 @@
     ],
     "scenario": null,
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = dependency check (catalog_items, locations, org, stock: mes_core.ex:23) and per-company isolation of the install (schema-per-tenant). TENANT may change nothing here; it is a security rule, not a business rule. Not customizable by design."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = dependency check (catalog_items, locations, org, stock: lib/letflow/modules/mes_core/mes_core.ex) and per-company isolation of the install (schema-per-tenant). TENANT may change nothing here; it is a security rule, not a business rule. Not customizable by design."
   },
   {
     "id": "BP-MES-03",
     "area": "mes",
     "title": "Security: who may install or remove the module (permission matrix of the module-management routes)",
-    "description": "Negative process (D-170). The module-management routes (install, settings, uninstall, reactivate, upgrade, rollback, ensure-seeds) need ModulesManage. mes_core adds no permission and no role grant, so the matrix for it is the core matrix: only TENANT_ADMIN (in its company) and PLATFORM_ADMIN hold ModulesManage; every other role, a missing credential and a wrong credential are refused. Scope of the script: the seven routes under a module id are refused for the storekeeper at API level. The install request on the module list itself (POST /api/v1/tenant/modules, tenant_modules.ex:63) carries the same permission and is covered by BP-MES-01's refusals and the permission matrix, but the static check cannot match a route at the root of the two-part prefix, so it is not a script step. A missing or wrong credential (401) is not scripted: the runner has no per-step credential.",
+    "description": "Negative process (D-170). The module-management routes (install, settings, uninstall, reactivate, upgrade, rollback, ensure-seeds) need ModulesManage. mes_core adds no permission and no role grant, so the matrix for it is the core matrix: only TENANT_ADMIN (in its company) and PLATFORM_ADMIN hold ModulesManage; every other role, a missing credential and a wrong credential are refused. Scope of the script: the seven routes under a module id are refused for the storekeeper at API level. The install request on the module list itself (POST /api/v1/tenant/modules, lib/letflow/routers/tenant_modules.ex) carries the same permission and is covered by BP-MES-01's refusals and the permission matrix, but the static check cannot match a route at the root of the two-part prefix, so it is not a script step. A missing or wrong credential (401) is not scripted: the runner has no per-step credential.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -120,17 +120,16 @@
         "functions": [],
         "route": "PUT /api/v1/tenant/modules/:module_id/settings; POST /api/v1/tenant/modules/:module_id/{uninstall,reactivate,upgrade/plan,upgrade,rollback,ensure-seeds}",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:63",
-          "lib/letflow/routers/tenant_modules.ex:67",
-          "lib/letflow/routers/tenant_modules.ex:71",
-          "lib/letflow/routers/tenant_modules.ex:75",
-          "lib/letflow/routers/tenant_modules.ex:79",
-          "lib/letflow/routers/tenant_modules.ex:83",
-          "lib/letflow/routers/tenant_modules.ex:87",
-          "lib/letflow/routers/tenant_modules.ex:91",
-          "priv/permission_matrix/core.golden:414",
-          "priv/permission_matrix/core.golden:560",
-          "test/uat/processes/SEC-MES-03-module-management-per-role.json:1"
+          "lib/letflow/routers/tenant_modules.ex",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules",
+          "lib/letflow/routers/tenant_modules.ex::GET /api/v1/tenant/modules/:module_id/settings",
+          "lib/letflow/routers/tenant_modules.ex::PUT /api/v1/tenant/modules/:module_id/settings",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/uninstall",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/reactivate",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/upgrade/plan",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/upgrade",
+          "priv/permission_matrix/core.golden",
+          "test/uat/processes/SEC-MES-03-module-management-per-role.json"
         ],
         "result": "the storekeeper (no ModulesManage, core.golden line 414) gets 403 Forbidden 'insufficient permissions' on each of the seven requests, with one identical body; nothing changes. The administrator's passing side (core.golden line 560) is not scripted: see the note on status"
       }
@@ -143,7 +142,7 @@
     ],
     "scenario": "test/uat/processes/SEC-MES-03-module-management-per-role.json",
     "status": "implemented",
-    "note": "CORE / TENANT CUSTOMIZATION: CORE = module management needs ModulesManage (lib/letflow/routers/tenant_modules.ex:67-79 authz routes); mes_core adds no permission or role grant (mes_core.ex:25-26). TENANT may today grant the permission only through the tenant's role set as the platform allows; a MES-specific role matrix is planned (docs/design/mes/13-phase1-plan.md, task M10), not on main. Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner."
+    "note": "CORE / TENANT CUSTOMIZATION: CORE = module management needs ModulesManage (lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules authz routes); mes_core adds no permission or role grant (lib/letflow/modules/mes_core/mes_core.ex). TENANT may today grant the permission only through the tenant's role set as the platform allows; a MES-specific role matrix is planned (docs/design/mes/13-phase1-plan.md, task M10), not on main. Three options for a deviation that cannot live in a tenant: (a) a customization point, (b) a module setting, (c) a core change; flagged for the owner."
   },
   {
     "id": "BP-MES-04",
@@ -172,7 +171,7 @@
     "status": "planned",
     "requirement": "none yet: MES plan tasks M2..M11 in docs/design/mes/13-phase1-plan.md have no REQ entry in docs/requirements.yaml",
     "gap": "WHY PLANNED (no runner scenario, T-2969): mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps on main, so there is nothing to refuse and a scenario would only assert a 404. Owner: whoever delivers MES plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md); each of them adds its negative walkthrough with the thing it tests. The one MES path that exists today, module management per role, is walked in SEC-MES-03. No REQ entry exists for M2..M11 yet (PM to queue the requirement). Re-checked 3 Dec 2026 against origin/main (T-3734): still planned, only M1 is merged (commit 553a44261, #4364); lib/letflow/modules/mes_core holds the single file mes_core.ex with no routes, handlers or permissions, and docs/requirements.yaml has no MES entry (WAITING FOR M2..M11).",
-    "note": "CORE / TENANT CUSTOMIZATION: nothing exists on main to customize (no routes, handlers, permissions, settings: mes_core.ex:25-30). Planned CORE (ISA-95 / ISA-88 shape, UNVERIFIED editions): production order, lot genealogy, hold and release by lot status, posting to the stock ledger. Planned TENANT side: recipes, steps, hold rules and units per item (docs/design/mes/12-core-decisions-for-owner.md rows 6 and 7 are open owner decisions). The three options apply to each open row of that file; they are flagged for the owner, not decided here."
+    "note": "CORE / TENANT CUSTOMIZATION: nothing exists on main to customize (no routes, handlers, permissions, settings: lib/letflow/modules/mes_core/mes_core.ex). Planned CORE (ISA-95 / ISA-88 shape, UNVERIFIED editions): production order, lot genealogy, hold and release by lot status, posting to the stock ledger. Planned TENANT side: recipes, steps, hold rules and units per item (docs/design/mes/12-core-decisions-for-owner.md rows 6 and 7 are open owner decisions). The three options apply to each open row of that file; they are flagged for the owner, not decided here."
   },
   {
     "id": "BP-MES-05",
@@ -195,9 +194,9 @@
         "functions": [],
         "route": "POST /api/v1/tenant/modules/:module_id/upgrade/plan",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:79",
-          "lib/letflow/routers/tenant_modules.ex:185",
-          "lib/letflow/modules/upgrade_plan.ex:68"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/uninstall",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "lib/letflow/modules/upgrade_plan.ex"
         ],
         "result": "404 not found with the zero-detail body; nothing journaled"
       },
@@ -207,9 +206,9 @@
         "functions": [],
         "route": "POST /api/v1/tenant/modules/:module_id/ensure-seeds",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:91",
-          "lib/letflow/routers/tenant_modules.ex:250",
-          "lib/letflow/modules/installs.ex:672"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/upgrade",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "lib/letflow/modules/installs.ex"
         ],
         "result": "404 not found, the same title and detail as the plan route; nothing seeded"
       }
@@ -251,8 +250,8 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/modules/stock/stock.ex:639",
-          "lib/letflow/modules/stock/handlers.ex:171"
+          "lib/letflow/modules/stock/stock.ex::stock.post_kind_change_out",
+          "lib/letflow/modules/stock/handlers.ex"
         ],
         "result": "one ledger entry with cause batch_consume (negative leg at from) or batch_produce (positive leg at to) carrying the batch reference, and one stock_posting_mark; a bad reference, a wrong side or an insufficient balance is refused and nothing is written"
       }
@@ -306,8 +305,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/modules/mes_core/qc.ex:32",
-          "lib/letflow/modules/mes_core/qc.ex:52"
+          "lib/letflow/modules/mes_core/qc.ex"
         ],
         "result": "an open sample numbered from 1 per batch record, and result lines numbered from 1 per sample with in_limits computed"
       },
@@ -319,7 +317,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/modules/mes_core/qc.ex:89"
+          "lib/letflow/modules/mes_core/qc.ex"
         ],
         "result": "the sample becomes released, held or rejected with the deciding user, time and note stored"
       }
@@ -373,7 +371,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/modules/mes_core/batch_report.ex:35"
+          "lib/letflow/modules/mes_core/batch_report.ex"
         ],
         "result": "the report map of one batch record of the tenant; an unknown or another tenant's batch is batch_not_found; an empty QC section means no sample was drawn, not a pass"
       }
@@ -415,10 +413,10 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots/:id/quality",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:51",
-          "lib/letflow/modules/catalog_items/lots.ex:108",
-          "test/letflow/modules/catalog_items/lot_writers_test.exs:363",
-          "test/letflow/modules/catalog_items/router_test.exs:123"
+          "lib/letflow/modules/catalog_items/router.ex::POST /api/v1/modules/catalog_items/lots/:id/quality",
+          "lib/letflow/modules/catalog_items/lots.ex",
+          "test/letflow/modules/catalog_items/lot_writers_test.exs",
+          "test/letflow/modules/catalog_items/router_test.exs"
         ],
         "result": "the lot carries the new quality_status and one catalog_lot.quality_changed audit entry is written"
       }
@@ -477,11 +475,11 @@
         ],
         "route": "PUT /api/v1/tenant/modules/stock/settings",
         "code_refs": [
-          "lib/letflow/routers/tenant_modules.ex:67",
-          "lib/letflow/routers/tenant_modules.ex:398",
-          "lib/letflow/modules/stock/stock.ex:480"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules",
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "lib/letflow/modules/stock/stock.ex"
         ],
-        "result": "with the key absent or false the lot rule is skipped for every posting; with true it is applied. Today the schema refuses any key but count_freeze_limit_minutes (additionalProperties false at stock.ex:496), so the switch is the first thing the build adds. A role without ModulesManage gets 403; a non-boolean value is refused by the schema (422)."
+        "result": "with the key absent or false the lot rule is skipped for every posting; with true it is applied. Today the schema refuses any key but count_freeze_limit_minutes (additionalProperties false at lib/letflow/modules/stock/stock.ex), so the switch is the first thing the build adds. A role without ModulesManage gets 403; a non-boolean value is refused by the schema (422)."
       },
       {
         "actor": "STOREKEEPER",
@@ -493,10 +491,7 @@
         ],
         "route": "POST /api/v1/modules/stock/documents (start the issue, hand-over or transfer document; posting is not done yet)",
         "code_refs": [
-          "lib/letflow/modules/stock/stock.ex:707",
-          "lib/letflow/modules/stock/stock.ex:709",
-          "lib/letflow/modules/stock/stock.ex:710",
-          "lib/letflow/modules/stock/stock.ex:714"
+          "lib/letflow/modules/stock/stock.ex::stock.prepare_writeoff"
         ],
         "result": "the document is saved and the posting task is addressed to the administrator role; nothing is checked against the lot yet (the guard runs at completion, inside the posting transaction)"
       },
@@ -514,14 +509,13 @@
         ],
         "route": "POST /api/v1/tasks/:id/complete",
         "code_refs": [
-          "lib/letflow/routers/tasks.ex:164",
-          "lib/letflow/ledger/handler_post.ex:291",
-          "lib/letflow/modules/stock/freeze_guard.ex:61",
-          "lib/letflow/modules/stock/stock.ex:728",
-          "lib/letflow/ledger/codes.ex:24",
-          "lib/letflow/engine.ex:11212",
-          "lib/letflow/engine.ex:11335",
-          "lib/letflow/modules/stock/posting_guard.ex:41"
+          "lib/letflow/routers/tasks.ex::GET /api/v1/tasks/:id",
+          "lib/letflow/ledger/handler_post.ex",
+          "lib/letflow/modules/stock/freeze_guard.ex::Letflow.Modules.Stock.FreezeGuard.check",
+          "lib/letflow/modules/stock/stock.ex::stock.prepare_writeoff",
+          "lib/letflow/ledger/codes.ex",
+          "lib/letflow/engine.ex",
+          "lib/letflow/modules/stock/posting_guard.ex::Letflow.Modules.Stock.PostingGuard.check"
         ],
         "result": "order of the rules: (1) the count freeze (and the quick-count hold) decides first; a frozen place is refused and the lot rule is not read. (2) Only if the freeze lets it pass and lot_hold_enabled is true: for the causes issue, hand_over, batch_consume (the consume of MES-S1) and kind_change_out every balance key with a lot slot is read; a lot whose status is quarantine or rejected refuses the posting with the label lot-quarantine or lot-rejected; for the cause transfer the posting is refused only when the to-side place carries customer_location true. (3) The refusal is HTTP 409 posting_held, details held_by = the label; nothing is written; the audit entry ledger.posting_held is written. A lot of another company is never read (the read is by tenant prefix only). A missing column or a failed read fails closed: the posting is refused with the guard failure, nothing posted."
       },
@@ -535,8 +529,8 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots/:id/quality",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:51",
-          "lib/letflow/modules/catalog_items/lots.ex:108"
+          "lib/letflow/modules/catalog_items/router.ex::POST /api/v1/modules/catalog_items/lots/:id/quality",
+          "lib/letflow/modules/catalog_items/lots.ex"
         ],
         "result": "the lot is released; the same posting task completed again is no longer held by the lot rule and posts. Reversals and receipts of a held lot, and a transfer between two own places, were never held."
       }
@@ -565,8 +559,8 @@
     "gap": "UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-10.json on a throwaway tenant after this build reaches QA (its expectations must come from a real run). The web, mobile and old-app clients have no own message for posting_held with a lot-* label and show their generic error (follow-up web + mobile task). Owner to confirm: (D2) a lot with no stored status counts as released, which differs from the plan text \"null = held\"; (D5) the held list issue, hand_over, kind_change_out, batch_consume and a transfer to a customer place (D-269 starting list). Decided in the build: the freeze keeps the wire code location_frozen (alias kept) and the lot rule answers posting_held through an unaliased guard answer; the guard summary gained in_keys; the quality writer takes the exclusive stock hold.",
     "note": "COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming outputs: identify and segregate so it is not delivered or used unintentionally) and 8.6 (release only after the planned checks); EU GMP Part I chapter 5 (quarantine status, a batch is not used or shipped until released); ISA-95 (material lot with a quality status). Clause wording is UNVERIFIED (quoted from memory, not opened). CORE / TENANT CUSTOMIZATION: CORE = the guard order (freeze first, then the lot rule), the held states (quarantine, rejected), the five movements of the starting list, the 409 refusal, the audit entry. TENANT: the switch lot_hold_enabled (upgrade-safe module setting), who holds CatalogLotQuality, and the customer_location marker of each place. Any other list of held movements is a core change, flagged. WALKTHROUGH SCRIPT: not written. The route, the setting key and the refusal code do not exist on main, so no request body or answer can be confirmed from the code (rule: do not guess); the build task delivers test/uat/processes/BP-MES-10.json (steps: switch the setting off, post a quarantined lot's issue: passes; switch on, post: 409; transfer to marked and to unmarked place; release the lot, post: passes; cleanup: switch the setting off, restore the balance) and the status moves to implemented only then. STOCK LANE: the build edits stock.ex, freeze_guard.ex (or a new posting_guard.ex) and handler_post.ex and moves route-count and golden pins, so it waits for every open stock-lane task that touches stock.ex or the posting path, first of all the low-stock task T-4225 (named by the PM; its state was not read), and runs alone in the lane.",
     "code_refs": [
-      "lib/letflow/ledger/handler_post.ex:1",
-      "lib/letflow/modules/stock/stock.ex:456"
+      "lib/letflow/ledger/handler_post.ex",
+      "lib/letflow/modules/stock/stock.ex"
     ]
   }
 ]

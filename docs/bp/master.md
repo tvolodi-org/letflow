@@ -523,7 +523,7 @@ The generic import loads master data from files. Only a holder of EntitiesRecord
 **Refusals.**
 
 - the STOREKEEPER importing catalog_item: 403
-- more than 200 records: 413 before any row validation (for a file import, a type the caller cannot see answers 404 first, record_import.ex:325)
+- more than 200 records: 413 before any row validation (for a file import, a type the caller cannot see answers 404 first, lib/letflow/routers/entities/record_import.ex)
 - xlsx_unreadable, xlsx_too_large, csv_malformed, csv_unknown_header: 422 with the reason
 
 **Runner scenario.**
@@ -570,7 +570,7 @@ A scan of an unknown code, or of a code assigned to a record type whose scope is
 
 **Gaps.**
 
-- WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test. REFRESH 2026-12-03 (origin/main): unchanged. The fail-closed branch is in lib/letflow/modules/codes/router.ex:198 (only :tenant_wide answers 200) and the declaration-less case is pinned by test/letflow/modules/codes/resolve_router_test.exs:222 (N3); the three code types are all :tenant_wide (codes.ex:125-128), so no QA record can reach the scoped branch. The row stays partial: WAITING FOR a tenant with a non-tenant-wide target type, which a walkthrough must not declare.
+- WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test. REFRESH 2026-12-03 (origin/main): unchanged. The fail-closed branch is in lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/value (only :tenant_wide answers 200) and the declaration-less case is pinned by test/letflow/modules/codes/resolve_router_test.exs (N3); the three code types are all :tenant_wide (codes.ex), so no QA record can reach the scoped branch. The row stays partial: WAITING FOR a tenant with a non-tenant-wide target type, which a walkthrough must not declare.
 
 ## BP-MASTER-17 -- Security: the master data modules have no process to start or complete
 

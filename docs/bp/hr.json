@@ -3,7 +3,7 @@
     "id": "BP-HR-01",
     "area": "hr",
     "title": "Install the HR module in a company",
-    "description": "The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex:19-28). After install nobody holds the HR permission: no role carries the grant yet (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex:151-152); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs:72-83 lists the compiled modules; web/src/modules/registry.ts:23-34). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex). After install nobody holds the HR permission: no role carries the grant yet (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs lists the compiled modules; web/src/modules/registry.ts). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -28,8 +28,8 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules",
-          "lib/letflow/plugs/api_pipeline.ex:248",
-          "lib/letflow/modules/org/org.ex:150"
+          "lib/letflow/plugs/api_pipeline.ex",
+          "lib/letflow/modules/org/org.ex"
         ],
         "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet",
         "inputs": [],
@@ -84,11 +84,11 @@
           "PUT /api/v1/tenant/role-grants"
         ],
         "code_refs": [
-          "lib/letflow/api/authorization.ex:2196",
-          "lib/letflow/api/tenant_grants.ex:158",
-          "web/src/pages/admin/RolePermissionsCard.tsx:21",
+          "lib/letflow/api/authorization.ex",
+          "lib/letflow/api/tenant_grants.ex",
+          "web/src/pages/admin/RolePermissionsCard.tsx",
           "lib/letflow/routers/tenant_role_grants.ex::PUT /api/v1/tenant/role-grants",
-          "web/src/modules/hr/hrPermissions.ts:8"
+          "web/src/modules/hr/hrPermissions.ts"
         ],
         "result": "every user who holds the role holds HrAccess in this tenant only; one audit line per change",
         "inputs": [],
@@ -121,7 +121,7 @@
     "id": "BP-HR-03",
     "area": "hr",
     "title": "Keep the HR card of an employee and read its change history",
-    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex:118) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex:433). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission follows the role (T-4555, D-276): the request edge gives it to every user whose role carries the grant, and GET /me/access reports it, so the menu entry of the list shows for those users; a caller without it gets 403 on the list and the same 404 as for an unknown card on a card. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission follows the role (T-4555, D-276): the request edge gives it to every user whose role carries the grant, and GET /me/access reports it, so the menu entry of the list shows for those users; a caller without it gets 403 on the list and the same 404 as for an unknown card on a card. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -149,14 +149,12 @@
           "POST /api/v1/modules/hr/employees"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:64",
-          "lib/letflow/modules/org/org.ex:325",
-          "lib/letflow/modules/hr/cards.ex:128",
+          "web/src/modules/hr/hrRoutes.tsx",
+          "lib/letflow/modules/org/org.ex",
+          "lib/letflow/modules/hr/cards.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
-          "web/src/modules/hr/HrEmployeesPage.tsx:64",
-          "web/src/modules/hr/HrEmployeeCreatePage.tsx:44",
-          "web/src/modules/hr/hrRoutes.tsx:67",
-          "web/src/modules/hr/hrRoutes.tsx:75",
+          "web/src/modules/hr/HrEmployeesPage.tsx",
+          "web/src/modules/hr/HrEmployeeCreatePage.tsx",
           "web/src/modules/hr/hrRoutes.tsx::admin/hr"
         ],
         "result": "built: the org employee and its card exist in one write; the list row shows the personnel number, short name, unit, position and status",
@@ -180,17 +178,15 @@
           "GET /api/v1/modules/hr/employees/:id/history"
         ],
         "code_refs": [
-          "web/src/modules/hr/hrRoutes.tsx:64",
-          "lib/letflow/entities/record_history.ex:118",
-          "lib/letflow/modules/org/masters.ex:433",
-          "lib/letflow/modules/hr/cards.ex:172",
-          "lib/letflow/modules/hr/cards.ex:214",
+          "web/src/modules/hr/hrRoutes.tsx",
+          "lib/letflow/entities/record_history.ex",
+          "lib/letflow/modules/org/masters.ex",
+          "lib/letflow/modules/hr/cards.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/print-empty",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:131",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:124",
-          "web/src/modules/hr/index.ts:26",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx",
+          "web/src/modules/hr/index.ts",
           "web/src/modules/hr/hrRoutes.tsx::employees -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::employees/new -> HrEmployeesRoute"
         ],
@@ -228,7 +224,7 @@
     "id": "BP-HR-04",
     "area": "hr",
     "title": "Keep the company signer with a date range",
-    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex:40: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the screen is planned (task W3). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the screen is planned (task W3). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -255,10 +251,8 @@
           "POST /api/v1/modules/hr/signers"
         ],
         "code_refs": [
-          "lib/letflow/identity/tenant_settings.ex:40",
-          "lib/letflow/modules/hr/signers.ex:87",
-          "lib/letflow/modules/hr/signers.ex:105",
-          "lib/letflow/modules/hr/signers.ex:159",
+          "lib/letflow/identity/tenant_settings.ex",
+          "lib/letflow/modules/hr/signers.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/print",
           "lib/letflow/modules/hr/router.ex::PATCH /api/v1/modules/hr/employees/:id"
         ],
@@ -331,15 +325,12 @@
           "lib/letflow/modules/hr/router.ex::PATCH /api/v1/modules/hr/orders/:id",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/documents",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
-          "lib/letflow/modules/hr/orders.ex:55",
-          "lib/letflow/modules/hr/orders.ex:104",
-          "lib/letflow/modules/hr/orders.ex:142",
-          "lib/letflow/modules/hr/orders.ex:167",
-          "lib/letflow/modules/hr/order_print.ex:120",
+          "lib/letflow/modules/hr/orders.ex",
+          "lib/letflow/modules/hr/order_print.ex",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
           "web/src/modules/hr/hrRoutes.tsx::orders/:id -> HrOrderRoute",
-          "web/src/modules/hr/HrOrderPage.tsx:85"
+          "web/src/modules/hr/HrOrderPage.tsx"
         ],
         "result": "built (draft create, edit, delete, print of the filled and the empty form, close): the order is numbered at the approval, the print fixes the number and the close follows the paper signature; planned: the close button of the screen and the walk",
         "inputs": [],
@@ -398,8 +389,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty",
-          "lib/letflow/modules/hr/orders.ex:192",
-          "lib/letflow/modules/hr/orders.ex:221"
+          "lib/letflow/modules/hr/orders.ex"
         ],
         "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk",
         "inputs": [],
@@ -460,19 +450,15 @@
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/signers",
-          "lib/letflow/modules/hr/orders.ex:370",
-          "lib/letflow/modules/hr/orders.ex:354",
+          "lib/letflow/modules/hr/orders.ex",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
-          "web/src/modules/hr/HrOrdersPage.tsx:57",
+          "web/src/modules/hr/HrOrdersPage.tsx",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
-          "lib/letflow/modules/hr/orders.ex:372",
-          "lib/letflow/modules/hr/orders.ex:356",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-register",
           "web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage",
-          "web/src/modules/hr/HrOrdersPage.tsx:163",
-          "lib/letflow/modules/hr/order_print.ex:154",
-          "priv/print_forms/hr_order_register.json:9"
+          "lib/letflow/modules/hr/order_print.ex",
+          "priv/print_forms/hr_order_register.json"
         ],
         "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number)",
         "inputs": [],
@@ -701,23 +687,17 @@
           "POST /api/v1/modules/hr/hirings/:id/cancel"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/hiring_process.ex:74",
-          "lib/letflow/modules/hr/hiring_process.ex:149",
-          "lib/letflow/modules/hr/hiring_process.ex:155",
-          "lib/letflow/modules/hr/hiring_process.ex:194",
+          "lib/letflow/modules/hr/hiring_process.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/hirings",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/hirings/:id",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings/:id/steps/:step/complete",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings/:id/steps/:step/not-needed",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/hirings/:id/cancel",
-          "lib/letflow/modules/hr/hiring_process.ex:111",
-          "priv/modules/hr/generate_pack.exs:205",
-          "web/src/modules/hr/HrHiringsPage.tsx:1",
-          "web/src/modules/hr/HrHiringPage.tsx:1",
-          "web/src/modules/hr/hr.api.ts:1",
-          "web/src/modules/hr/HrHiringPage.tsx:509",
-          "web/src/modules/hr/hr.api.ts:175",
+          "priv/modules/hr/generate_pack.exs",
+          "web/src/modules/hr/HrHiringsPage.tsx",
+          "web/src/modules/hr/HrHiringPage.tsx",
+          "web/src/modules/hr/hr.api.ts",
           "web/src/modules/hr/hrRoutes.tsx::orders/new -> HrOrdersPage",
           "web/src/modules/hr/hrRoutes.tsx::hirings -> HrHiringsRoute",
           "web/src/modules/hr/hrRoutes.tsx::hirings/:id -> HrHiringsRoute"
@@ -787,10 +767,10 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/contract_rules.ex::Letflow.Modules.Hr.ContractRules.check",
-          "web/src/modules/hr/HrHiringPage.tsx:359",
-          "lib/letflow/modules/hr/hr.ex:194",
-          "priv/modules/hr/entity_definitions/hr_contract.json:1",
-          "priv/modules/hr/entity_definitions/hr_contract_register.json:1"
+          "web/src/modules/hr/HrHiringPage.tsx",
+          "lib/letflow/modules/hr/hr.ex",
+          "priv/modules/hr/entity_definitions/hr_contract.json",
+          "priv/modules/hr/entity_definitions/hr_contract_register.json"
         ],
         "result": "built (B9): the contract of the card is written and the step of the hiring is done with it; planned: the contract number and the register row (the approval of the contract is a later build task)",
         "inputs": [],
@@ -848,12 +828,11 @@
           "POST /api/v1/modules/hr/employees/:id/probation-passed"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/cards.ex:307",
-          "web/src/modules/hr/HrDeductionsForm.tsx:71",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:129",
-          "priv/modules/hr/entity_definitions/hr_employee_card.json:105",
+          "lib/letflow/modules/hr/cards.ex",
+          "web/src/modules/hr/HrDeductionsForm.tsx",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx",
+          "priv/modules/hr/entity_definitions/hr_employee_card.json",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
-          "lib/letflow/modules/hr/cards.ex:233",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/probation-passed"
         ],
         "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log",
@@ -912,13 +891,12 @@
           "GET /api/v1/modules/hr/registers/assignments"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/registers.ex:57",
-          "lib/letflow/modules/hr/registers.ex:88",
+          "lib/letflow/modules/hr/registers.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/contracts",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments",
-          "priv/modules/hr/access.json:68",
-          "web/src/modules/hr/HrRegistersPage.tsx:51",
-          "web/src/modules/hr/hr.api.ts:203",
+          "priv/modules/hr/access.json",
+          "web/src/modules/hr/HrRegistersPage.tsx",
+          "web/src/modules/hr/hr.api.ts",
           "web/src/modules/hr/hrRoutes.tsx::registers/contracts -> HrRegistersPage",
           "web/src/modules/hr/hrRoutes.tsx::registers/assignments -> HrRegistersPage"
         ],
@@ -981,21 +959,19 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/order_print.ex:110",
-          "lib/letflow/modules/hr/order_print.ex:422",
-          "lib/letflow/modules/hr/card_print.ex:100",
+          "lib/letflow/modules/hr/order_print.ex",
+          "lib/letflow/modules/hr/card_print.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/history",
-          "lib/letflow/words.ex:128",
-          "priv/print_forms/hr_order_hire.json:1",
-          "priv/print_forms/hr_app_hire.json:1",
-          "priv/print_forms/hr_tax_ded.json:1",
-          "lib/letflow/modules/hr/card_print.ex:364",
-          "priv/print_forms/hr_contract.json:1",
-          "priv/print_forms/hr_pers_sheet.json:1",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:427",
-          "web/src/modules/hr/HrEmployeesPage.tsx:190",
-          "web/src/modules/hr/hrPrint.ts:30"
+          "lib/letflow/words.ex",
+          "priv/print_forms/hr_order_hire.json",
+          "priv/print_forms/hr_app_hire.json",
+          "priv/print_forms/hr_tax_ded.json",
+          "priv/print_forms/hr_contract.json",
+          "priv/print_forms/hr_pers_sheet.json",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx",
+          "web/src/modules/hr/HrEmployeesPage.tsx",
+          "web/src/modules/hr/hrPrint.ts"
         ],
         "result": "built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built",
         "inputs": [],
@@ -1058,10 +1034,7 @@
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents/:id/approve",
           "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/dismissal-documents/:id",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/dismissal-documents/:id/cancel",
-          "lib/letflow/modules/hr/dismissal_documents.ex:47",
-          "lib/letflow/modules/hr/dismissal_documents.ex:93",
-          "lib/letflow/modules/hr/dismissal_documents.ex:117",
-          "lib/letflow/modules/hr/dismissal_documents.ex:137"
+          "lib/letflow/modules/hr/dismissal_documents.ex"
         ],
         "result": "an approved application, or an approved notice with its number"
       },
@@ -1078,7 +1051,7 @@
           "POST /api/v1/modules/hr/orders"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/dismissal.ex:54"
+          "lib/letflow/modules/hr/dismissal.ex"
         ],
         "result": "a draft dismissal order; its approval dismisses the employee (H4-2) and its cancelling order restores them"
       }
@@ -1143,9 +1116,7 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/leave.ex:49",
-          "lib/letflow/modules/hr/leave.ex:125",
-          "lib/letflow/modules/hr/leave.ex:143"
+          "lib/letflow/modules/hr/leave.ex"
         ],
         "result": "built (API only): a numbered K order that carries its counted days",
         "inputs": [],
@@ -1175,10 +1146,8 @@
     "status": "partial",
     "executed_by": "direct",
     "code_refs": [
-      "lib/letflow/modules/hr/leave.ex:51",
-      "lib/letflow/modules/hr/leave.ex:128",
-      "lib/letflow/modules/hr/leave.ex:148",
-      "lib/letflow/modules/hr/leave_movements.ex:100"
+      "lib/letflow/modules/hr/leave.ex",
+      "lib/letflow/modules/hr/leave_movements.ex"
     ]
   },
   {
@@ -1211,8 +1180,7 @@
           "POST /api/v1/modules/hr/employees/:id/leave-balance/corrections"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/leave_movements.ex:49",
-          "lib/letflow/modules/hr/leave_movements.ex:74",
+          "lib/letflow/modules/hr/leave_movements.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/leave-balance"
         ],
         "result": "the stored balance and its movements; a correction movement stored"
@@ -1238,10 +1206,8 @@
     "status": "partial",
     "executed_by": "direct",
     "code_refs": [
-      "lib/letflow/modules/hr/leave_movements.ex:49",
-      "lib/letflow/modules/hr/leave_movements.ex:74",
-      "lib/letflow/modules/hr/leave_movements.ex:131",
-      "lib/letflow/modules/hr/router.ex:265"
+      "lib/letflow/modules/hr/leave_movements.ex",
+      "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history"
     ],
     "browser_scenario": "yes: test/uat/browser/BP-HR-52-leave-ui.json"
   },
@@ -1279,15 +1245,13 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders",
-          "lib/letflow/modules/hr/orders.ex:404",
-          "lib/letflow/modules/hr/settings.ex:27",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:594",
-          "web/src/modules/hr/HrEmployeeCardPage.tsx:288",
-          "web/src/modules/hr/hrEmployees.api.ts:219",
-          "web/src/modules/hr/HrOrderPage.tsx:130",
-          "web/src/modules/hr/HrOrdersPage.tsx:66",
-          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
-          "lib/letflow/modules/hr/orders.ex:406"
+          "lib/letflow/modules/hr/orders.ex",
+          "lib/letflow/modules/hr/settings.ex",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx",
+          "web/src/modules/hr/hrEmployees.api.ts",
+          "web/src/modules/hr/HrOrderPage.tsx",
+          "web/src/modules/hr/HrOrdersPage.tsx",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "result": "built: the order is a row of the Documents tab of every employee it lists; the New document menu opens the draft form of the kind with that employee in the first line",
         "inputs": [],
@@ -1348,8 +1312,7 @@
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month",
-          "lib/letflow/modules/hr/signature_orders.ex:46",
-          "lib/letflow/modules/hr/signature_orders.ex:103",
+          "lib/letflow/modules/hr/signature_orders.ex",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/close"
         ],
@@ -1427,7 +1390,7 @@
     "id": "BP-HR-91",
     "area": "hr",
     "title": "See the working calendar of a year and the day in it",
-    "description": "The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9, planned). TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex:76 rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json:1, marked UNVERIFIED in its own source line), but no company can enter its own calendar (hr-audit-2026-12.md section 1.2: 'entry screen: no task yet'). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx:73), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx:212). The permission is the existing :HrAccess (priv/modules/hr/access.json:6); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).",
+    "description": "The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9, planned). TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json, marked UNVERIFIED in its own source line), but no company can enter its own calendar (hr-audit-2026-12.md section 1.2: 'entry screen: no task yet'). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx). The permission is the existing :HrAccess (priv/modules/hr/access.json); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -1456,13 +1419,12 @@
           "GET /api/v1/modules/hr/working-calendar/:id"
         ],
         "code_refs": [
-          "lib/letflow/country_pack/working_calendar.ex:68",
-          "lib/letflow/country_pack/working_calendar.ex:76",
-          "priv/country_pack/KZ/working_calendar_2026.json:1",
-          "priv/modules/hr/access.json:6",
-          "web/src/components/ui/CalendarGrid.tsx:42",
-          "web/src/components/ui/listDetail/ListDetail.tsx:73",
-          "web/src/modules/maintenance/MaintenanceCalendarPage.tsx:85"
+          "lib/letflow/country_pack/working_calendar.ex",
+          "priv/country_pack/KZ/working_calendar_2026.json",
+          "priv/modules/hr/access.json",
+          "web/src/components/ui/CalendarGrid.tsx",
+          "web/src/components/ui/listDetail/ListDetail.tsx",
+          "web/src/modules/maintenance/MaintenanceCalendarPage.tsx"
         ],
         "result": "the days of the year and the day that is open"
       },
@@ -1479,8 +1441,8 @@
           "POST /api/v1/modules/hr/working-calendar/:year/take-over"
         ],
         "code_refs": [
-          "lib/letflow/country_pack/working_calendar.ex:76",
-          "priv/modules/hr/access.json:15"
+          "lib/letflow/country_pack/working_calendar.ex",
+          "priv/modules/hr/access.json"
         ],
         "result": "the year is the company's own; the country's rows of that year are the company's own days; the second take-over of the same year is refused (calendar_year_taken)"
       }
@@ -1533,8 +1495,8 @@
           "POST /api/v1/modules/hr/working-calendar"
         ],
         "code_refs": [
-          "lib/letflow/country_pack/working_calendar.ex:21",
-          "priv/modules/hr/access.json:15"
+          "lib/letflow/country_pack/working_calendar.ex",
+          "priv/modules/hr/access.json"
         ],
         "result": "the company's own row of that day"
       }
@@ -1563,7 +1525,7 @@
     "id": "BP-HR-93",
     "area": "hr",
     "title": "Move a day off to another date (a swap of a working day)",
-    "description": "The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex:21) and EACH of them may stand alone: a substitute day off (the kind day_off_moved, a weekday that is a day off because a holiday was transferred to it) is one row, and the day it comes from is in the NAME of the day -- the KZ default of 2026 records four such rows (2026-03-09, 2026-05-11, 2026-08-31, 2026-10-26) and no worked_instead row at all (priv/country_pack/KZ/working_calendar_2026.json:1). A SWAP, the decree that also makes the weekend day a working day, is ONE act with TWO dates: the officer types the weekday that becomes a day off (day_off_moved) and the weekend day that is worked instead (worked_instead), and the system writes the two rows and links them, so the card of one half names the other. Editing a swap moves both dates together; deleting or cancelling one half does both (HR slice H9, planned). CORE: a moved day off is one decision; when it has two halves, they move together. TENANT CUSTOMIZATION: the dates and the name of the transfer. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D3) and 5.",
+    "description": "The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH of them may stand alone: a substitute day off (the kind day_off_moved, a weekday that is a day off because a holiday was transferred to it) is one row, and the day it comes from is in the NAME of the day -- the KZ default of 2026 records four such rows (2026-03-09, 2026-05-11, 2026-08-31, 2026-10-26) and no worked_instead row at all (priv/country_pack/KZ/working_calendar_2026.json). A SWAP, the decree that also makes the weekend day a working day, is ONE act with TWO dates: the officer types the weekday that becomes a day off (day_off_moved) and the weekend day that is worked instead (worked_instead), and the system writes the two rows and links them, so the card of one half names the other. Editing a swap moves both dates together; deleting or cancelling one half does both (HR slice H9, planned). CORE: a moved day off is one decision; when it has two halves, they move together. TENANT CUSTOMIZATION: the dates and the name of the transfer. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D3) and 5.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -1587,11 +1549,8 @@
           "POST /api/v1/modules/hr/working-calendar"
         ],
         "code_refs": [
-          "lib/letflow/country_pack/working_calendar.ex:11",
-          "lib/letflow/country_pack/working_calendar.ex:12",
-          "lib/letflow/country_pack/working_calendar.ex:13",
-          "lib/letflow/country_pack/working_calendar.ex:21",
-          "priv/country_pack/KZ/working_calendar_2026.json:1"
+          "lib/letflow/country_pack/working_calendar.ex",
+          "priv/country_pack/KZ/working_calendar_2026.json"
         ],
         "result": "the two linked rows of the swap, or the one row of a substitute day off"
       }
@@ -1619,7 +1578,7 @@
     "id": "BP-HR-94",
     "area": "hr",
     "title": "Correct, cancel or delete a day of the working calendar",
-    "description": "The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the row stays, its state becomes cancelled, and the change log keeps the fact), or deletes a row of the company's own calendar (the day returns to the plain weekday rule). THE CALENDAR HAS NO DRAFT: a day the officer typed is in effect from the moment it is saved (the table has two states, active and cancelled), so 'delete a draft' means 'delete a row of the company's own calendar'. The delete is refused when the year of the row has a closed timesheet month (calendar_day_in_use), because the closed sheet was computed from that day; the cancel stays available and keeps the row. The platform's own rule for an order is the same shape (a draft order is deleted, an issued order is cancelled and kept: lib/letflow/modules/hr/router.ex:405, lib/letflow/modules/hr/orders.ex:508). The country's rows are read-only: the officer takes the default over first (BP-HR-91). CORE: a correction of a calendar row is logged and a closed month is not recomputed. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D5) and 5.",
+    "description": "The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the row stays, its state becomes cancelled, and the change log keeps the fact), or deletes a row of the company's own calendar (the day returns to the plain weekday rule). THE CALENDAR HAS NO DRAFT: a day the officer typed is in effect from the moment it is saved (the table has two states, active and cancelled), so 'delete a draft' means 'delete a row of the company's own calendar'. The delete is refused when the year of the row has a closed timesheet month (calendar_day_in_use), because the closed sheet was computed from that day; the cancel stays available and keeps the row. The platform's own rule for an order is the same shape (a draft order is deleted, an issued order is cancelled and kept: lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id, lib/letflow/modules/hr/orders.ex). The country's rows are read-only: the officer takes the default over first (BP-HR-91). CORE: a correction of a calendar row is logged and a closed month is not recomputed. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D5) and 5.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -1646,10 +1605,10 @@
           "DELETE /api/v1/modules/hr/working-calendar/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:405",
-          "lib/letflow/modules/hr/orders.ex:508",
-          "lib/letflow/modules/hr/router.ex:471",
-          "priv/modules/hr/access.json:15"
+          "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id",
+          "lib/letflow/modules/hr/orders.ex",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/close",
+          "priv/modules/hr/access.json"
         ],
         "result": "the day is corrected, kept as cancelled, or removed"
       }
@@ -1678,7 +1637,7 @@
     "id": "BP-HR-95",
     "area": "hr",
     "title": "Print the working calendar of a year",
-    "description": "The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter of the kind of every day) and the register of the days. The print is filled or empty, and the empty print has its own route (the pattern of the module: GET /orders/print-empty, lib/letflow/modules/hr/router.ex:353). The empty print is never refused for an empty year -- an empty calendar is what the officer asks for; the refusal calendar_year_empty belongs to the FILLED print of a year with no days. The template is a KZ default of the pack (priv/country_pack/KZ/pack.json:8) written in the closed layout language (lib/letflow/documents/form_print.ex:71), and a tenant prints from its own copy when it has one (lib/letflow/documents/official_form_templates.ex:209). CORE: the calendar of a year is printed as one sheet. TENANT CUSTOMIZATION: the tenant's own copy of the template. Design: docs/bp/hr/h9-working-calendar.md section 6.",
+    "description": "The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter of the kind of every day) and the register of the days. The print is filled or empty, and the empty print has its own route (the pattern of the module: GET /orders/print-empty, lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty). The empty print is never refused for an empty year -- an empty calendar is what the officer asks for; the refusal calendar_year_empty belongs to the FILLED print of a year with no days. The template is a KZ default of the pack (priv/country_pack/KZ/pack.json) written in the closed layout language (lib/letflow/documents/form_print.ex), and a tenant prints from its own copy when it has one (lib/letflow/documents/official_form_templates.ex). CORE: the calendar of a year is printed as one sheet. TENANT CUSTOMIZATION: the tenant's own copy of the template. Design: docs/bp/hr/h9-working-calendar.md section 6.",
     "actors": [
       {
         "role": "Chief HR Officer",
@@ -1704,11 +1663,10 @@
           "GET /api/v1/modules/hr/working-calendar/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/documents/form_print.ex:71",
-          "lib/letflow/documents/form_print.ex:75",
-          "lib/letflow/documents/official_form_templates.ex:209",
-          "priv/country_pack/KZ/pack.json:8",
-          "priv/modules/hr/access.json:15"
+          "lib/letflow/documents/form_print.ex",
+          "lib/letflow/documents/official_form_templates.ex",
+          "priv/country_pack/KZ/pack.json",
+          "priv/modules/hr/access.json"
         ],
         "result": "the printed calendar of the year, filled or empty"
       }
@@ -1767,21 +1725,14 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:343",
-          "lib/letflow/modules/hr/router.ex:398",
-          "lib/letflow/modules/hr/router.ex:405",
-          "lib/letflow/modules/hr/router.ex:429",
-          "lib/letflow/modules/hr/order_kinds.ex:31",
-          "lib/letflow/modules/hr/order_kinds.ex:117",
-          "lib/letflow/modules/hr/orders.ex:57",
-          "lib/letflow/modules/hr/orders.ex:72",
-          "lib/letflow/modules/hr/orders.ex:89",
-          "lib/letflow/modules/hr/orders.ex:108",
-          "lib/letflow/modules/hr/orders.ex:597",
-          "lib/letflow/modules/hr/orders.ex:624",
-          "web/src/modules/hr/HrOrdersPage.tsx:48",
-          "web/src/modules/hr/HrOrderPage.tsx:197",
-          "web/src/modules/hr/HrOrderPage.tsx:223"
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
+          "lib/letflow/modules/hr/router.ex::PATCH /api/v1/modules/hr/orders/:id",
+          "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
+          "lib/letflow/modules/hr/order_kinds.ex",
+          "lib/letflow/modules/hr/orders.ex",
+          "web/src/modules/hr/HrOrdersPage.tsx",
+          "web/src/modules/hr/HrOrderPage.tsx"
         ],
         "result": "planned (H8-1, H8-2): the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3)"
       }
@@ -1844,18 +1795,12 @@
           "GET /api/v1/modules/hr/orders/print-empty"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:529",
-          "lib/letflow/modules/hr/router.ex:353",
-          "lib/letflow/modules/hr/order_print.ex:100",
-          "lib/letflow/modules/hr/order_print.ex:123",
-          "lib/letflow/modules/hr/order_print.ex:134",
-          "lib/letflow/modules/hr/order_print.ex:333",
-          "lib/letflow/modules/hr/order_print.ex:352",
-          "lib/letflow/modules/hr/order_print.ex:369",
-          "lib/letflow/documents/official_form_templates.ex:77",
-          "lib/letflow/documents/official_form_templates.ex:209",
-          "priv/country_pack/KZ/pack.json:8",
-          "web/src/modules/hr/hrPrintForms.ts:6"
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print",
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty",
+          "lib/letflow/modules/hr/order_print.ex",
+          "lib/letflow/documents/official_form_templates.ex",
+          "priv/country_pack/KZ/pack.json",
+          "web/src/modules/hr/hrPrintForms.ts"
         ],
         "result": "planned (H8-1, H8-2): the printed form in Russian (the KZ default of the kind) and the state `printed`; the empty form carries no employee data and no number"
       }
@@ -1912,12 +1857,10 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/router.ex:440",
-          "lib/letflow/modules/hr/router.ex:429",
-          "lib/letflow/modules/hr/orders.ex:196",
-          "lib/letflow/modules/hr/orders.ex:225",
-          "lib/letflow/modules/hr/order_kinds.ex:138",
-          "lib/letflow/modules/hr/order_kinds.ex:151"
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
+          "lib/letflow/modules/hr/orders.ex",
+          "lib/letflow/modules/hr/order_kinds.ex"
         ],
         "result": "planned (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
       }

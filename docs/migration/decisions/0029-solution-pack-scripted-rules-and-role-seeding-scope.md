@@ -88,68 +88,68 @@ main moves quickly:
 Full, verbatim output, run directly on this branch on 2026-09-12:
 
 ```
-lib/letflow/design/identity-schema.md:307:decide when it writes `upsert_role`'s group-existence check, since REQ-020 is where
-lib/letflow/design/identity-schema.md:342:| — | | | `inserted_at` only, no `updated_at` — REQ-015's description lists only `inserted_at` for this table, matching `transition_events`' precedent of `timestamps(updated_at: false)` for an insert-oriented table. Note: `tenant_role` is not append-only/event-sourced like `transition_events` (REQ-020's `upsert_role` does update the `group_id` binding), so this is a description-driven choice, not a Decision-C append-only classification — REQ-020 will need `Repo.update/1` or an upsert `on_conflict:` clause on `group_id`/`name` even without an `updated_at` column tracking it. **Open question, not silently resolved:** should `tenant_role` also get `updated_at`? REQ-015's description explicitly lists only `id, name, group_id, inserted_at` — this design follows that literally rather than adding a field the requirement didn't ask for, but flags it since REQ-020's upsert-by-name will change `group_id` without a timestamp recording when. If REQ-020 needs it, add `updated_at` there rather than assuming its absence is permanent. |
-lib/letflow/design/identity-schema.md:369:# src/identity/role_registry.zig's TenantRoleStore (list_roles, upsert_role),
-lib/letflow/design/identity-schema.md:492:consumer this schema's shape is built for (REQ-020 implements list_roles/upsert_role
-lib/letflow/design/identity-schema.md:509:- `upsert_role/2 :: (name :: String.t(), group_id :: Ecto.UUID.t()) :: {:ok, %TenantRole{}} | {:error, Ecto.Changeset.t()}`
-lib/letflow/design/identity-schema.md:576:   group lookups) to decide when it implements `upsert_role`'s group-existence check.
-lib/letflow/design/identity-schema.md:578:   follows that literally but flags that REQ-020's `upsert_role` will mutate
-lib/letflow/identity/role_registry.ex:5:  `upsert_role`) and `resolveRoleInTx` — see also
-lib/letflow/identity/role_registry.ex:50:  @spec upsert_role(name :: String.t(), group_id :: Ecto.UUID.t() | String.t()) ::
-lib/letflow/identity/role_registry.ex:52:  def upsert_role(name, group_id) do
-lib/letflow/identity/role_registry.ex:55:      do_upsert_role(name, normalized_group_id)
-lib/letflow/identity/role_registry.ex:83:  defp do_upsert_role(name, group_id) do
-lib/letflow/design/req020-role-registry.md:6:(`list_roles`, `upsert_role`, `resolve_role_in_tx`), the upsert transaction shape, the
-lib/letflow/design/req020-role-registry.md:35:  moduledoc states explicitly "REQ-020 owns `list_roles`/`upsert_role` and their
-lib/letflow/design/req020-role-registry.md:59:  REQ-020 to decide "when it implements `upsert_role`'s group-existence check" — resolved
-lib/letflow/design/req020-role-registry.md:66:  itself and the "REQ-020 owns list_roles/upsert_role" ownership statement.
-lib/letflow/design/req020-role-registry.md:99:**Decision: REQ-020's three functions (`list_roles`, `upsert_role`,
-lib/letflow/design/req020-role-registry.md:108:   `src/identity/role_registry.zig`'s `TenantRoleStore` (`list_roles`, `upsert_role`) and
-lib/letflow/design/req020-role-registry.md:154:| `lib/letflow/identity/role_registry.ex` | `Letflow.Identity.RoleRegistry` | `list_roles/0`, `upsert_role/2`, `resolve_role_in_tx/1` |
-lib/letflow/design/req020-role-registry.md:220:## 3. `upsert_role/2`
-lib/letflow/design/req020-role-registry.md:223:@spec upsert_role(name :: String.t(), group_id :: Ecto.UUID.t() | String.t()) ::
-lib/letflow/design/req020-role-registry.md:312:**Note — does `upsert_role/2` need the same insert-vs-update disambiguation dance
-lib/letflow/design/req020-role-registry.md:316:not ask `upsert_role/2` to report whether it created vs. updated — "upsert_role/2 called
-lib/letflow/design/req020-role-registry.md:331:defined here — REQ-020 owns `list_roles/upsert_role` and their validation logic" — this
-lib/letflow/design/req020-role-registry.md:335:passed a bare struct or a changeset, but a changeset gives `upsert_role/2` a clean place
-lib/letflow/design/req020-role-registry.md:356:- `validate_required/2`: both fields (defensive — `upsert_role/2`'s own pre-validation
-lib/letflow/design/req020-role-registry.md:359:  `upsert_role/2`'s own checks — consistent with this project's general preference for
-lib/letflow/design/req020-role-registry.md:366:  enforced by `upsert_role/2` itself *before* the changeset/transaction is ever reached
-lib/letflow/design/req020-role-registry.md:430:`upsert_role/2` calls `Ecto.UUID.cast(group_id)` as its second pre-validation step (after
-lib/letflow/design/req020-role-registry.md:445:`upsert_role/2`'s "no unhandled raise on external input" property hold, matching this
-lib/letflow/design/req020-role-registry.md:463:   `upsert_role/2` (§2, §3), which both leave a genuine connection-level failure
-lib/letflow/design/req020-role-registry.md:557:- No function in this design (`list_roles/0`, `upsert_role/2`, `resolve_role_in_tx/1`)
-lib/letflow/design/req020-role-registry.md:604:    have a unique index**, confirmed directly — this is the exact index `upsert_role/2`'s
-lib/letflow/design/req020-role-registry.md:617:    but `upsert_role/2`'s own explicit pre-check (§3.1 step a, `Repo.get(Group,
-lib/letflow/design/req020-role-registry.md:648:precedent), plus one function-specific strengthening.** `upsert_role/2` returns typed
-lib/letflow/design/req020-role-registry.md:656:paths of `upsert_role/2` do **not** add this same blanket rescue for a genuine
-lib/letflow/design/req020-role-registry.md:671:| "upsert_role/2 with a non-existent group_id returns an error tuple rather than inserting a dangling reference" | §3.1 step a: `Repo.get(Group, group_id)` inside the transaction, `Repo.rollback(:group_not_found)` on `nil` → `{:error, :group_not_found}`; §8's confirmation that the DB-level FK also defends this at the constraint layer, with the pre-check being what makes it a typed, non-raising error |
-lib/letflow/design/req020-role-registry.md:672:| "upsert_role/2 called twice with the same name and a different group_id updates the existing binding rather than creating a duplicate row" | §3.1 step b: `conflict_target: :name` + `on_conflict: [set: [group_id: group_id]]` against REQ-015's `unique_index(:tenant_role, [:name])` (confirmed in §8) — structurally prevents a duplicate `name` row, updates `group_id` in place |
-lib/letflow/design/req020-role-registry.md:704:4. **OQ-4 — should `upsert_role/2`'s changeset (§3.2) also declare
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:24:  `upsert_role/2`), `lib/letflow/api/authorization.ex`, `lib/letflow/api/response.ex`,
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:494:`POST /identity/roles` → `Letflow.Identity.RoleRegistry.upsert_role/2`.
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:533:`RoleRegistry.list_roles/0` and `upsert_role/2` take **no** `opts`/`:prefix` parameter —
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:609:`{:errors, field_errors}` → same problem-document path. `RoleRegistry.upsert_role(name,
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:618:  (defensive, matching `RoleRegistry.upsert_role/2`'s own doc — every named path above
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:769:One accepted, one rejected test, both through `RoleRegistry.upsert_role/2` (or the HTTP
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:774:  assert {:ok, %TenantRole{name: "CUSTOM_APPROVER"}} = RoleRegistry.upsert_role("CUSTOM_APPROVER", group.id)
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:778:  assert {:error, :invalid_role_name} = RoleRegistry.upsert_role("", group.id)
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:779:  assert {:error, :invalid_role_name} = RoleRegistry.upsert_role(String.duplicate("a", 129), group.id)
-lib/letflow/design/req076-identity-tokens-roles-onboarding.md:780:  assert {:error, :invalid_role_name} = RoleRegistry.upsert_role("bad\x01name", group.id)
-lib/letflow/design/req083-task-routes-read.md:384:   (`upsert_role/2` still owns every write to `tenant_role`; this function only ever
-lib/letflow/design/promotion_plan.md:86:  and nothing more: `list_roles/0`, `upsert_role/2`, `resolve_role_in_tx/1`. **There is
-lib/letflow/design/promotion_plan.md:617:`role_name -> group_id` binding registry (`list_roles/0`, `upsert_role/2`,
-lib/letflow/routers/identity.ex:35:  * POST   /roles                        -> Letflow.Identity.RoleRegistry.upsert_role/2 (REQ-076)
-lib/letflow/routers/identity.ex:54:  read). `Letflow.Identity.RoleRegistry.upsert_role/2` (REQ-020,
-lib/letflow/routers/identity.ex:208:    handle_upsert_role(conn)
-lib/letflow/routers/identity.ex:658:  @upsert_role_schema [
-lib/letflow/routers/identity.ex:663:  defp handle_upsert_role(conn) do
-lib/letflow/routers/identity.ex:664:    case Validation.validate(@upsert_role_schema, conn.body_params) do
-lib/letflow/routers/identity.ex:669:        case RoleRegistry.upsert_role(name, group_id) do
-lib/letflow/identity/tenant_role.ex:6:  `upsert_role`), which REQ-020 implements against this schema.
-lib/letflow/identity/tenant_role.ex:25:  enforced by `RoleRegistry.upsert_role/2` itself, before this changeset is ever built —
-lib/letflow/identity/tenant_role.ex:47:  `references(:groups, ...)`) — not a re-implementation of `RoleRegistry.upsert_role/2`'s
+lib/letflow/design/identity-schema.md:decide when it writes `upsert_role`'s group-existence check, since REQ-020 is where
+lib/letflow/design/identity-schema.md:| — | | | `inserted_at` only, no `updated_at` — REQ-015's description lists only `inserted_at` for this table, matching `transition_events`' precedent of `timestamps(updated_at: false)` for an insert-oriented table. Note: `tenant_role` is not append-only/event-sourced like `transition_events` (REQ-020's `upsert_role` does update the `group_id` binding), so this is a description-driven choice, not a Decision-C append-only classification — REQ-020 will need `Repo.update/1` or an upsert `on_conflict:` clause on `group_id`/`name` even without an `updated_at` column tracking it. **Open question, not silently resolved:** should `tenant_role` also get `updated_at`? REQ-015's description explicitly lists only `id, name, group_id, inserted_at` — this design follows that literally rather than adding a field the requirement didn't ask for, but flags it since REQ-020's upsert-by-name will change `group_id` without a timestamp recording when. If REQ-020 needs it, add `updated_at` there rather than assuming its absence is permanent. |
+lib/letflow/design/identity-schema.md:# src/identity/role_registry.zig's TenantRoleStore (list_roles, upsert_role),
+lib/letflow/design/identity-schema.md:consumer this schema's shape is built for (REQ-020 implements list_roles/upsert_role
+lib/letflow/design/identity-schema.md:- `upsert_role/2 :: (name :: String.t(), group_id :: Ecto.UUID.t()) :: {:ok, %TenantRole{}} | {:error, Ecto.Changeset.t()}`
+lib/letflow/design/identity-schema.md:   group lookups) to decide when it implements `upsert_role`'s group-existence check.
+lib/letflow/design/identity-schema.md:   follows that literally but flags that REQ-020's `upsert_role` will mutate
+lib/letflow/identity/role_registry.ex:  `upsert_role`) and `resolveRoleInTx` — see also
+lib/letflow/identity/role_registry.ex:  @spec upsert_role(name :: String.t(), group_id :: Ecto.UUID.t() | String.t()) ::
+lib/letflow/identity/role_registry.ex:  def upsert_role(name, group_id) do
+lib/letflow/identity/role_registry.ex:      do_upsert_role(name, normalized_group_id)
+lib/letflow/identity/role_registry.ex:  defp do_upsert_role(name, group_id) do
+lib/letflow/design/req020-role-registry.md:(`list_roles`, `upsert_role`, `resolve_role_in_tx`), the upsert transaction shape, the
+lib/letflow/design/req020-role-registry.md:  moduledoc states explicitly "REQ-020 owns `list_roles`/`upsert_role` and their
+lib/letflow/design/req020-role-registry.md:  REQ-020 to decide "when it implements `upsert_role`'s group-existence check" — resolved
+lib/letflow/design/req020-role-registry.md:  itself and the "REQ-020 owns list_roles/upsert_role" ownership statement.
+lib/letflow/design/req020-role-registry.md:**Decision: REQ-020's three functions (`list_roles`, `upsert_role`,
+lib/letflow/design/req020-role-registry.md:   `src/identity/role_registry.zig`'s `TenantRoleStore` (`list_roles`, `upsert_role`) and
+lib/letflow/design/req020-role-registry.md:| `lib/letflow/identity/role_registry.ex` | `Letflow.Identity.RoleRegistry` | `list_roles/0`, `upsert_role/2`, `resolve_role_in_tx/1` |
+lib/letflow/design/req020-role-registry.md:## 3. `upsert_role/2`
+lib/letflow/design/req020-role-registry.md:@spec upsert_role(name :: String.t(), group_id :: Ecto.UUID.t() | String.t()) ::
+lib/letflow/design/req020-role-registry.md:**Note — does `upsert_role/2` need the same insert-vs-update disambiguation dance
+lib/letflow/design/req020-role-registry.md:not ask `upsert_role/2` to report whether it created vs. updated — "upsert_role/2 called
+lib/letflow/design/req020-role-registry.md:defined here — REQ-020 owns `list_roles/upsert_role` and their validation logic" — this
+lib/letflow/design/req020-role-registry.md:passed a bare struct or a changeset, but a changeset gives `upsert_role/2` a clean place
+lib/letflow/design/req020-role-registry.md:- `validate_required/2`: both fields (defensive — `upsert_role/2`'s own pre-validation
+lib/letflow/design/req020-role-registry.md:  `upsert_role/2`'s own checks — consistent with this project's general preference for
+lib/letflow/design/req020-role-registry.md:  enforced by `upsert_role/2` itself *before* the changeset/transaction is ever reached
+lib/letflow/design/req020-role-registry.md:`upsert_role/2` calls `Ecto.UUID.cast(group_id)` as its second pre-validation step (after
+lib/letflow/design/req020-role-registry.md:`upsert_role/2`'s "no unhandled raise on external input" property hold, matching this
+lib/letflow/design/req020-role-registry.md:   `upsert_role/2` (§2, §3), which both leave a genuine connection-level failure
+lib/letflow/design/req020-role-registry.md:- No function in this design (`list_roles/0`, `upsert_role/2`, `resolve_role_in_tx/1`)
+lib/letflow/design/req020-role-registry.md:    have a unique index**, confirmed directly — this is the exact index `upsert_role/2`'s
+lib/letflow/design/req020-role-registry.md:    but `upsert_role/2`'s own explicit pre-check (§3.1 step a, `Repo.get(Group,
+lib/letflow/design/req020-role-registry.md:precedent), plus one function-specific strengthening.** `upsert_role/2` returns typed
+lib/letflow/design/req020-role-registry.md:paths of `upsert_role/2` do **not** add this same blanket rescue for a genuine
+lib/letflow/design/req020-role-registry.md:| "upsert_role/2 with a non-existent group_id returns an error tuple rather than inserting a dangling reference" | §3.1 step a: `Repo.get(Group, group_id)` inside the transaction, `Repo.rollback(:group_not_found)` on `nil` → `{:error, :group_not_found}`; §8's confirmation that the DB-level FK also defends this at the constraint layer, with the pre-check being what makes it a typed, non-raising error |
+lib/letflow/design/req020-role-registry.md:| "upsert_role/2 called twice with the same name and a different group_id updates the existing binding rather than creating a duplicate row" | §3.1 step b: `conflict_target: :name` + `on_conflict: [set: [group_id: group_id]]` against REQ-015's `unique_index(:tenant_role, [:name])` (confirmed in §8) — structurally prevents a duplicate `name` row, updates `group_id` in place |
+lib/letflow/design/req020-role-registry.md. **OQ-4 — should `upsert_role/2`'s changeset (§3.2) also declare
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:  `upsert_role/2`), `lib/letflow/api/authorization.ex`, `lib/letflow/api/response.ex`,
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:`POST /identity/roles` → `Letflow.Identity.RoleRegistry.upsert_role/2`.
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:`RoleRegistry.list_roles/0` and `upsert_role/2` take **no** `opts`/`:prefix` parameter —
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:`{:errors, field_errors}` → same problem-document path. `RoleRegistry.upsert_role(name,
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:  (defensive, matching `RoleRegistry.upsert_role/2`'s own doc — every named path above
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:One accepted, one rejected test, both through `RoleRegistry.upsert_role/2` (or the HTTP
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:  assert {:ok, %TenantRole{name: "CUSTOM_APPROVER"}} = RoleRegistry.upsert_role("CUSTOM_APPROVER", group.id)
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:  assert {:error, :invalid_role_name} = RoleRegistry.upsert_role("", group.id)
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:  assert {:error, :invalid_role_name} = RoleRegistry.upsert_role(String.duplicate("a", 129), group.id)
+lib/letflow/design/req076-identity-tokens-roles-onboarding.md:  assert {:error, :invalid_role_name} = RoleRegistry.upsert_role("bad\x01name", group.id)
+lib/letflow/design/req083-task-routes-read.md:   (`upsert_role/2` still owns every write to `tenant_role`; this function only ever
+lib/letflow/design/promotion_plan.md:  and nothing more: `list_roles/0`, `upsert_role/2`, `resolve_role_in_tx/1`. **There is
+lib/letflow/design/promotion_plan.md:`role_name -> group_id` binding registry (`list_roles/0`, `upsert_role/2`,
+lib/letflow/routers/identity.ex:  * POST   /roles                        -> Letflow.Identity.RoleRegistry.upsert_role/2 (REQ-076)
+lib/letflow/routers/identity.ex:  read). `Letflow.Identity.RoleRegistry.upsert_role/2` (REQ-020,
+lib/letflow/routers/identity.ex::GET /api/v1/identity/users/import-template:    handle_upsert_role(conn)
+lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants:  @upsert_role_schema [
+lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants:  defp handle_upsert_role(conn) do
+lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants:    case Validation.validate(@upsert_role_schema, conn.body_params) do
+lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants:        case RoleRegistry.upsert_role(name, group_id) do
+lib/letflow/identity/tenant_role.ex:  `upsert_role`), which REQ-020 implements against this schema.
+lib/letflow/identity/tenant_role.ex:  enforced by `RoleRegistry.upsert_role/2` itself, before this changeset is ever built —
+lib/letflow/identity/tenant_role.ex:  `references(:groups, ...)`) — not a re-implementation of `RoleRegistry.upsert_role/2`'s
 ```
 
 **`.md` hits dismissed in one line, as they are non-executing:** every hit
@@ -632,7 +632,7 @@ section states plainly "nothing in this codebase calls
 lib/` was re-run directly and confirms every hit outside
 `lua_script_audit.ex` itself is either `.ex` code that documents or
 consumes the *audit path's own contract* without calling it
-(`lib/letflow/engine/lua/manifest.ex:195`, `lib/letflow/engine/lua/platform.ex:240`,
+(`lib/letflow/engine/lua/manifest.ex`, `lib/letflow/engine/lua/platform.ex`,
 both prose/reference, not call sites) or `lib/letflow/design/*.md`
 prose — no executing call site exists anywhere in `lib/`. This
 matters for the FUTURE requirement §1 names, not for this one: if a

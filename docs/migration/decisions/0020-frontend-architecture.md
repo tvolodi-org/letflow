@@ -135,7 +135,7 @@ contradiction of the next paragraph, and for the rules that keep it safe.
    schema (all required fields present, no unknown fields, `outcome` shapes closed to
    the `ok`/`parse_failure`/`eval_failure` enum, no duplicate `id`s); independently
    re-derived the `lit:null` addendum's null-asymmetry semantic against
-   `test/letflow/engine/expr_test.exs:308-317` and confirmed `expr-040`
+   `test/letflow/engine/expr_test.exs` and confirmed `expr-040`
    (`amount < 100`, `amount => null` → `{:ok, nil}`) and the retagged `expr-039`
    (`amount + 1`, `amount => null` → `eval_failure`) reproduce it exactly; confirmed
    `test/letflow/engine/expr_conformance_corpus_test.exs` matches this document's
@@ -361,8 +361,8 @@ The frontend renderer is **already built**:
 `FieldFactory`. `fieldRegistry.ts` is an extension point — `FieldFactory` looks
 up `fieldRegistry.get(type)` and falls through to the built-in switch on a miss.
 
-The backend column is **already there and always empty**. `lib/letflow/engine/task.ex:70`
-declares `field(:form_schema, :map)`, and `lib/letflow/routers/tasks.ex:91-93`
+The backend column is **already there and always empty**. `lib/letflow/engine/task.ex`
+declares `field(:form_schema, :map)`, and `lib/letflow/routers/tasks.ex`
 states plainly:
 
 > `form_schema` is unpopulated (always `nil`) in this codebase today
@@ -440,7 +440,7 @@ half:
   the first time.
 
 That second case is the more delicate one, because the module's own INV-5
-argument is built on the keys *not* varying — `mobile_tenant_config.ex:64` states
+argument is built on the keys *not* varying — `lib/letflow/routers/mobile_tenant_config.ex` states
 that only one of the five fields varies by slug and *"the other four are
 byte-identical."* **This work makes that sentence false.** It must be rewritten
 in the same change that makes it false; leaving a now-untrue anti-enumeration

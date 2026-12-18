@@ -10,7 +10,7 @@ where it may run, what it may read and who may start the definition that carries
 Today the only path from a step of a definition to Letflow's own code is a `module_writes` line, and it needs the OWNER STAMP: the
 definition must be an unedited copy of a version an installed module shipped, with a matching manifest hash and an unchanged body.
 Any tenant-created, edited, imported, promoted or rolled-back copy has no stamp, so its handler lines are refused with
-`:module_write_stamp_missing` (`lib/letflow/definitions/module_writes.ex:33-35`).
+`:module_write_stamp_missing` (`lib/letflow/definitions/module_writes.ex`).
 
 The pilot needs the opposite: a definition the platform tenant draws and edits must be able to call a platform function ("create a
 tenant"), switched on by the person who holds the platform authority, not by code review of a shipped module.
@@ -322,7 +322,7 @@ route, the startable list, a scheduled job and every other caller get the answer
 nothing is written. For a module start the caller is not asked for the entry permissions of the definition's OWN steps:
 the activator's signed authority covers them. A child's requirements are still asked of the starter.
 
-**The `:420` fence and what stays refused for a tenant parent.** Neither fence of
+**The  fence and what stays refused for a tenant parent.** Neither fence of
 `lib/letflow/engine/sub_process.ex` is weakened:
 
 | Case | Answer | Where |

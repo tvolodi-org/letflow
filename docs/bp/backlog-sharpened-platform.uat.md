@@ -24,7 +24,7 @@ Technical bindings belong outside the business action, after the table. No new s
 `present` proves a key exists even if its value is empty or null; it never proves a number or a nonempty list.
 Every proposed use below explicitly explains this in says. Compare list entries by name, not catalogue position.
 
-Actors (from `test/fixtures/uat/actors.yaml:12`, `:149`, `:161`):
+Actors (from `test/fixtures/uat/actors.yaml`):
 
 | Alias | Roster actor and actual login | Tenant / role | Use |
 |---|---|---|---|
@@ -35,7 +35,7 @@ Actors (from `test/fixtures/uat/actors.yaml:12`, `:149`, `:161`):
 
 Live actor login is a precondition, not evidence supplied by this review. Local tests simulate these access states;
 they do not impersonate a live account. Do not grant a company user PLATFORM_ADMIN to make a step possible.
-Sources: `docs/roles.md:16` and `:53`; `lib/letflow/api/authorization.ex:2163` and `:2173`:
+Sources: `docs/roles.md`; `lib/letflow/api/authorization.ex`:
 the platform catch-all has explicit exceptions; TENANT_ADMIN's catch-all is tenant-scope only.
 Decision source opened: `docs/migration/decisions/0046-admin-scopes-and-role-charter.md`, D1–D5,
 separates platform authority from each company's administration; D9 defers cross-company support access.
@@ -52,12 +52,12 @@ the task: core follows established practice; prefer tenant customization, withou
 
 ## T-3802 — company administrator reads process performance
 
-Source acceptance: input NOTE T-3802 (a–e), `docs/bp/backlog-sharpened-platform.md:39`.
+Source acceptance: input NOTE T-3802 (a–e), `docs/bp/backlog-sharpened-platform.md`.
 Classification: a report screen and read function, not a routed business process. Core aggregates and renders;
 the user selects the period. No new production policy or working-calendar rule is decided here.
 Status: PLANNED / blocked for execution by the T-3801 contract and the new screen.
 Source search: `rg --files web/src` filtered for `process.*metric|metric.*process` found no matching file;
-`web/src/router.tsx:176` mounts the existing MetricsPage and is not evidence of the proposed report.
+`web/src/router.tsx::admin/print-templates -> PrintTemplatesPage` mounts the existing MetricsPage and is not evidence of the proposed report.
 Do not drive that existing page as if it were the new one. Bind the new route and permission from the merged build.
 
 Preconditions: provisioned logins above; new tenant-read permission proven from its merged grants; isolated local
@@ -83,15 +83,15 @@ Bindings and gaps: the input specifies period options 7 and 30 days, but no resp
 permission atom or maximum period/row cap is settled here. Resolve these from T-3801 before JSON is written;
 never invent an above-cap status for this page. The maximum case is BLOCKED until that boundary is specified
 (or the build explicitly documents no cap). The current runner has no browser step or local fixture injection
-(`scripts/uat/runner.py:97`); UI formatting, navigation, localization and loading need browser/component tests.
+(`scripts/uat/runner.py`); UI formatting, navigation, localization and loading need browser/component tests.
 API equality is expressible once the answer contract exists; percentile derivation from timestamps needs a local
 expected-data harness. Four-eyes: not applicable to a read; do not invent a self-approval refusal.
 Cleanup: read cases change nothing; discard local fixtures, restore the initial locale and period in the browser.
 
 ## T-3772 — platform administrator sees safe retirement feedback
 
-Source acceptance: input NOTE T-3772 (a–e), `docs/bp/backlog-sharpened-platform.md:59`, plus REQ-377
-(`docs/requirements.yaml:28060`) and `lib/letflow/design/req377-history-retirement-screen.md` (scope and async fanout).
+Source acceptance: input NOTE T-3772 (a–e), `docs/bp/backlog-sharpened-platform.md`, plus REQ-377
+(`docs/requirements.yaml`) and `lib/letflow/design/req377-history-retirement-screen.md` (scope and async fanout).
 Classification: administrator screen over a system maintenance job; no human approval sequence is introduced.
 Core retirement rules remain unchanged; no tenant customization is added by a test-only item.
 Status: local component-test outline; **never start a real retirement on shared QA**. The existing BP-PLATFORM-09
@@ -99,7 +99,7 @@ deliberately leaves start, no-eligible conflict and outcomes to backend tests be
 
 Preconditions: local rendered page with controlled access and hook answers, isolated query client and router.
 Capture the fixture's oldest eligible month, protected count, tenant count, retirement id and outcome rows at setup.
-Do not make up history in the acceptance environment. Screen binding: `web/src/router.tsx:211`.
+Do not make up history in the acceptance environment. Screen binding: `web/src/router.tsx::admin/platform-migrations -> PlatformMigrationConsolePage`.
 
 | Step / actor | Business action | Check and says |
 |---|---|---|
@@ -113,12 +113,12 @@ Do not make up history in the acceptance environment. Screen binding: `web/src/r
 | Status refusal / platform administrator | Open a saved retirement view while its local status read returns permission denied. | Permission-denied boundary, no outcome data. says: This run's details are unavailable to my current session. |
 | Maximum / platform administrator | Render all outcomes in the largest supported local fixture. | Every supplied row and count appears; no numeric cap is asserted. says: The screen accounts for every company outcome supplied by this run. |
 
-Proof bindings: summary fields and empty text `web/src/pages/admin/event-retention/EventRetentionPage.tsx:39`;
-disabled action `:213`; start errors `:190` and `:231`; refresh on completed or failed `:173`; redirect `:184`;
-outcome rows `:146`. `web/src/hooks/useEventRetention.ts:41` polls running status.
-Start conflict is the page's mutation error, **not** the status boundary: `web/src/utils/classifyError.ts:20`
+Proof bindings: summary fields and empty text `web/src/pages/admin/event-retention/EventRetentionPage.tsx`;
+disabled action ; start errors ; refresh on completed or failed ; redirect ;
+outcome rows . `web/src/hooks/useEventRetention.ts` polls running status.
+Start conflict is the page's mutation error, **not** the status boundary: `web/src/utils/classifyError.ts`
 maps status-read 401/403 to permission-denied and 409 to stale-version. Do not assert that the page displays "409".
-Server source: `lib/letflow/routers/event_retention.ex:97` (no eligible month), `:113` (nullable summary).
+Server source: `lib/letflow/routers/event_retention.ex::GET /api/v1/event-retention/retirements/:id` (no eligible month) (nullable summary).
 Four-eyes: no approval gate in this screen or start handler; do not expect a second administrator or self-refusal.
 Maximum gap: no numeric maximum is specified by the input; this is full-fixture coverage, not a capacity certification.
 Runner gaps: no browser rendering, hook mocking, query-invalidation spy or deterministic local status transition.
@@ -127,7 +127,7 @@ Cleanup: unmount, clear the local query client and mocks; local retirement answe
 
 ## T-3774 — a no-mail assertion cannot pass when observation is broken
 
-Source acceptance: input NOTE T-3774 (a–e), `docs/bp/backlog-sharpened-platform.md:69`.
+Source acceptance: input NOTE T-3774 (a–e), `docs/bp/backlog-sharpened-platform.md`.
 Classification: test-runner function, not a business process. Core observation stays in the runner;
 the tenant's outbound allow-list is the customization point exercised by the notification scenario.
 Status: assertion kind already implemented; sharpened acceptance still has mismatches listed below.
@@ -152,17 +152,17 @@ test machinery, not a new user permission. Record recipient, subject and observa
 Observer has no application authz route; the refusal rows exercise its integration setup, not a fabricated mail permission.
 Technical bindings: outbound list read and add use the existing GET and POST `/api/v1/outbound-destinations`;
 add body takes `channel` and the fixture's `destination`. Policy is `OutboundDestinationsManage`
-(`lib/letflow/routers/outbound_destinations.ex:34`, `:41`); tenant prefix comes from scoped options (`:102`).
-STOREKEEPER's core grants exclude that atom (`lib/letflow/api/authorization.ex:2353`); TENANT_ADMIN has it
+(`lib/letflow/routers/outbound_destinations.ex::GET /api/v1/outbound-destinations`); tenant prefix comes from scoped options ().
+STOREKEEPER's core grants exclude that atom (`lib/letflow/api/authorization.ex`); TENANT_ADMIN has it
 through its tenant-scope catch-all. The other-tenant read succeeds with own data; it is not a refusal request.
 Four-eyes: not applicable to mail observation; no extra approver is required by this item.
-Current implementation: `scripts/uat/runner.py:2766` watches the trap and errors on unreadable results;
-`:2798` returns the absence boolean; `:3998` validates the step. Tests exist at
-`scripts/uat/tests/test_wait_mail.py:304` (empty, unrelated, matching, unreadable and missing-subject cases).
-`scripts/uat/check_processes.py:434` checks recipient/subject but only validates a window **if supplied**.
-**Acceptance gap:** missing `within_s` is currently accepted and defaults to 5 seconds (`scripts/uat/runner.py:2781`).
+Current implementation: `scripts/uat/runner.py` watches the trap and errors on unreadable results;
+ returns the absence boolean;  validates the step. Tests exist at
+`scripts/uat/tests/test_wait_mail.py` (empty, unrelated, matching, unreadable and missing-subject cases).
+`scripts/uat/check_processes.py` checks recipient/subject but only validates a window **if supplied**.
+**Acceptance gap:** missing `within_s` is currently accepted and defaults to 5 seconds (`scripts/uat/runner.py`).
 Keep the required refusal above; do not rewrite acceptance to bless the default.
-**Integration gap:** BP-PLATFORM-24 C6 (`test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json:1026`)
+**Integration gap:** BP-PLATFORM-24 C6 (`test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json`)
 proves no mail after removing the mail node, not after disallowing its domain. B7 supplies the earlier positive
 control, but does not turn C6 into the required denied-domain case. Preserve both distinct expectations.
 **Maximum gap:** no finite upper observation-window limit is specified by this item; do not invent one.

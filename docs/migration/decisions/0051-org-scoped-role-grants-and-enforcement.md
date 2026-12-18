@@ -88,43 +88,43 @@ Current mechanism, verified on this branch (file:line):
 
 - Roles are resolved per request, and NOT only from the token. OIDC branch:
   `AuthPipeline.verify_local_account_state/2` calls `Identity.list_effective_role_names/2`, "one new,
-  uncached `Repo` round trip per authenticated OIDC request" (`lib/letflow/plugs/auth_pipeline.ex:369-401`,
-  query at `lib/letflow/identity.ex:833-846`, a join of `group_members` and `tenant_roles` with
+  uncached `Repo` round trip per authenticated OIDC request" (`lib/letflow/plugs/auth_pipeline.ex`,
+  query at `lib/letflow/identity.ex`, a join of `group_members` and `tenant_roles` with
   `kind == :platform_role`). The token's own role claims (`Oidc.ClaimMapping.resolve_roles/2`,
-  `lib/letflow/oidc/claim_mapping.ex:97,170`) feed the one-time JIT sync into `group_members`, not the
+  `lib/letflow/oidc/claim_mapping.ex`) feed the one-time JIT sync into `group_members`, not the
   per-request decision. API-token branch: roles come from the token row (`verify_api_token`,
-  `auth_pipeline.ex:153,235`), documented as a "single-uncached-query shape (AC1)" (`auth_pipeline.ex:378`).
+  `lib/letflow/plugs/auth_pipeline.ex`), documented as a "single-uncached-query shape (AC1)" (`lib/letflow/plugs/auth_pipeline.ex`).
 - The role strings become the closed atom set in `Authorization.effective_roles/2`
-  (`lib/letflow/api/authorization.ex:600-609`), called from `lib/letflow/plugs/authorize.ex:123`;
-  `roles/0` is at `authorization.ex:468`, `@roles` (8 members) at 394-403; unknown strings are dropped
+  (`lib/letflow/api/authorization.ex`), called from `lib/letflow/plugs/authorize.ex`;
+  `roles/0` is at `lib/letflow/api/authorization.ex`, `@roles` (8 members) at 394-403; unknown strings are dropped
   (`roles_from_strings/1`, 582-591).
-- `evaluate_access/2` takes only `(AccessContext, endpoint_policy_key)` (`authorization.ex:1120`); the
-  context has `user_id`, `roles`, `platform_tenant?` and no resource (`authorization.ex:543-559`). It
-  structurally cannot see a resource scope (INV-2 moduledoc, `authorization.ex:35-43`).
+- `evaluate_access/2` takes only `(AccessContext, endpoint_policy_key)` (`lib/letflow/api/authorization.ex`); the
+  context has `user_id`, `roles`, `platform_tenant?` and no resource (`lib/letflow/api/authorization.ex`). It
+  structurally cannot see a resource scope (INV-2 moduledoc, `lib/letflow/api/authorization.ex`).
 - An existing row-scope mechanism: `evaluate_access/2` can return `:AllowWithRowFilter`
-  (`authorization.ex:332`) carrying a `task_row_scope` (`:all | {:own_user_and_groups, user_id}`,
-  `authorization.ex:392`), set only for a task-worker-only caller on `:TasksList`
-  (`authorization.ex:1155-1168`). `Tasks.resolve_principal_scope/2` (`lib/letflow/tasks.ex:355`) reads
+  (`lib/letflow/api/authorization.ex`) carrying a `task_row_scope` (`:all | {:own_user_and_groups, user_id}`,
+  `lib/letflow/api/authorization.ex`), set only for a task-worker-only caller on `:TasksList`
+  (`lib/letflow/api/authorization.ex`). `Tasks.resolve_principal_scope/2` (`lib/letflow/tasks.ex`) reads
   the user's groups and role names fresh per call, no cache.
 - `tenant_memberships` (cross-tenant switcher links) are NOT FOUND in the request path:
-  read only by `GET /me/memberships` (`lib/letflow/identity/tenant_membership.ex:37`).
+  read only by `GET /me/memberships` (`lib/letflow/identity/tenant_membership.ex`).
 - Tenant filtering of entity queries is by Postgres schema prefix, not by a `tenant_id` column:
-  `Compiler.compile(request, prefix)` (`lib/letflow/entities/query/compiler.ex:155`), `Allowlist.load/2`
-  (159-162), `run_aggregate/2` executes with `Repo.all(query, prefix: prefix)` (`compiler.ex:699-701`);
-  the router calls them at `lib/letflow/routers/entities.ex:1722-1725` (query) and `1977` (aggregate).
+  `Compiler.compile(request, prefix)` (`lib/letflow/entities/query/compiler.ex`), `Allowlist.load/2`
+  (159-162), `run_aggregate/2` executes with `Repo.all(query, prefix: prefix)` (`lib/letflow/entities/query/compiler.ex`);
+  the router calls them at `lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/export` (query) and `1977` (aggregate).
   A scope filter has no existing hook: it would be a new predicate in both `compile/2`
-  (`compiler.ex:155-180`) and `compile_aggregate/2` (`compiler.ex:650-690`). `FieldGrants`
-  (`entities/query/field_grants.ex:84`) filters FIELDS per user, not rows.
+  (`lib/letflow/entities/query/compiler.ex`) and `compile_aggregate/2` (`lib/letflow/entities/query/compiler.ex`). `FieldGrants`
+  (`lib/letflow/entities/query/field_grants.ex`) filters FIELDS per user, not rows.
 - SoD: `Letflow.Engine.SeparationOfDuties` compares the actor with `tasks.completed_by` of the MOST
-  RECENT COMPLETED task of each node named in `distinct_from` (`separation_of_duties.ex:136-150`;
+  RECENT COMPLETED task of each node named in `distinct_from` (`lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check`;
   node attribute read at 152-155). `distinct_from` covers PRIOR COMPLETERS only, not the instance
-  STARTER (`actor_id` on the instance-started event, `lib/letflow/engine.ex:1656`; no starter field
-  in `lib/letflow/event_store/instance_projection.ex:137-175`). Refusal is a hard
-  `{:error, {:separation_of_duties, ids}}` (`separation_of_duties.ex:119`); no escalation path: NOT FOUND.
+  STARTER (`actor_id` on the instance-started event, `lib/letflow/engine.ex`; no starter field
+  in `lib/letflow/event_store/instance_projection.ex`). Refusal is a hard
+  `{:error, {:separation_of_duties, ids}}` (`lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check`); no escalation path: NOT FOUND.
 - Task candidacy: `Letflow.Tasks` checks group or role assignees at claim time
-  (`lib/letflow/tasks.ex:485,501,581,589`); no scope or `scope_node` on a task: NOT FOUND.
+  (`lib/letflow/tasks.ex`); no scope or `scope_node` on a task: NOT FOUND.
 - Route declaration: the `authz_*` macros take a literal policy key
-  (`lib/letflow/api/authorized_router.ex:108`) and `test/letflow/api/authorization_enforcement_test.exs`
+  (`lib/letflow/api/authorized_router.ex`) and `test/letflow/api/authorization_enforcement_test.exs`
   walks every route for a non-`:Unknown` key. No notion of "how this route finds its resource scope":
   NOT FOUND.
 - Audit of grants and tree changes: no grant table exists, so NOT FOUND; the 0050 tree has no audit yet.
@@ -154,7 +154,7 @@ node, or `:unresolvable`, is denied.
 
 **Effective scope of (user U, role R) (decided; formerly open point 5).** Roles reach a user only through
 groups today (`tenant_roles.group_id`; the per-request role query joins `group_members` and `tenant_roles`,
-`identity.ex:833-846`), so there is no "user holds role" fact except through a group. (1) R must be held by
+`identity.ex`), so there is no "user holds role" fact except through a group. (1) R must be held by
 U through some group G of U (the unchanged coarse check); otherwise DENY, and a `user` row for a role U does
 not hold through a group has no effect. (2) Applicable principals: U itself and every such G. (3) Within one
 principal: a `tenant_wide` row makes that principal tenant-wide (tenant-wide wins within a principal);
@@ -165,7 +165,7 @@ Resolution returns a tagged result (`:tenant_wide`, `{:nodes, ids}`, `:deny`), n
 
 **A `tenant_wide` row exists only by an explicit act (M3).** It is created or relied on only by the audited
 admin act `grant.made_tenant_wide` (or by the one-time backfill, audited as `scope.backfill_completed`). IdP
-claim sync (`sync_role_claims_from_token`, `identity.ex:877-900`): before enforcement it writes a `tenant_wide`
+claim sync (`sync_role_claims_from_token`, `identity.ex`): before enforcement it writes a `tenant_wide`
 row (legacy); after enforcement it writes NO row (the user is denied until an admin grants scope) and emits an
 audited "binding pending scope" event. Sync never adds or keeps `tenant_wide` for a user who holds scoped rows:
 adding such a user to a group whose applicable row is tenant-wide is suppressed and audited as
@@ -188,9 +188,9 @@ Fail-closed rules:
   the migration transaction. After it, every bound role has at least one row.
 * **Every binding write path creates its row in the same transaction.** Binding write paths found in
   the tree (each must be changed, listed so none is missed): `RoleRegistry.upsert_role`
-  (`lib/letflow/routers/identity.ex:929`, route `POST /roles` at `:239`); group member add/remove
-  (`identity.ex:206,214`); JIT/OIDC role-claim sync `Identity.sync_role_claims_from_token/3`
-  (`lib/letflow/identity.ex:877`); `lib/letflow/identity/role_backfill.ex`;
+  (`lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants`, route `POST /roles` at ); group member add/remove
+  (`identity.ex`); JIT/OIDC role-claim sync `Identity.sync_role_claims_from_token/3`
+  (`lib/letflow/identity.ex`); `lib/letflow/identity/role_backfill.ex`;
   `lib/letflow/identity/tenant_admin_migration.ex`; the pending administrator grant
   (`lib/letflow/identity/pending_admin_grants.ex`, 0048). While enforcement is OFF, a writer creates an explicit
   `tenant_wide` row in the SAME transaction as the binding (legacy behaviour preserved). In an enforced tenant
@@ -203,9 +203,9 @@ Fail-closed rules:
 * **API tokens (T11, M2). Tokens are tenant-wide, minted only by a tenant-wide admin, and bounded by their
   owner.** A token has no `role_scope_grants` row and the rule is explicit and tested ("a token principal is
   tenant-wide for its token roles; there is no scoped token"), not an absence-of-row inference. Roles of a
-  token come from the token row (`auth_pipeline.ex:153,235`), not from `group_members`. Verified minting
-  facts: `POST /tokens` is keyed `:TokensManage` (`routers/identity.ex:221-223`), `user_id` and `roles` both
-  come from the request body, and `Identity.create_token/3` (`identity.ex:1454-1478`) checks only that roles
+  token come from the token row (`lib/letflow/plugs/auth_pipeline.ex`), not from `group_members`. Verified minting
+  facts: `POST /tokens` is keyed `:TokensManage` (`lib/letflow/routers/identity.ex::GET /api/v1/identity/users`), `user_id` and `roles` both
+  come from the request body, and `Identity.create_token/3` (`identity.ex`) checks only that roles
   are in the closed issuable set and the PLATFORM_ADMIN rule, NOT the owner's roles or the minter's scope. So,
   unbounded, a token converts a scoped user's access into tenant-wide. Required:
   (a) minting requires a TENANT_ADMIN holding the role tenant-wide (D11); advisor-confirmed exception
@@ -243,7 +243,7 @@ CURRENT tree, never copied into the grant row, so moving a subtree changes acces
 
 The coarse role/permission check is unchanged (`evaluate_access/2`). The scope check is a DB lookup
 at request time. Nothing scope-related is cached in the token or a process. This matches the
-existing uncached per-request role lookup (`auth_pipeline.ex:369-381`).
+existing uncached per-request role lookup (`lib/letflow/plugs/auth_pipeline.ex`).
 
 Cost and query plan (required, SECURITY-REVIEWER and designer verify):
 
@@ -257,7 +257,7 @@ Cost and query plan (required, SECURITY-REVIEWER and designer verify):
   the `org` move action.
 * OIDC path: load the user's grants in the same `AuthPipeline` step as `list_effective_role_names/2`
   (a second query, or one joined query), memoised in `auth_context` for the request only. API-token
-  path: its documented single-uncached-query shape (`auth_pipeline.ex:378`, AC1) is preserved by
+  path: its documented single-uncached-query shape (`lib/letflow/plugs/auth_pipeline.ex`, AC1) is preserved by
   joining the token's principal grants into that same query; if that cannot be done the acceptance
   criterion must be re-stated explicitly, not silently broken. List requests compute the allowed
   node set once per request and apply it as one predicate (D6), not per row.
@@ -288,13 +288,13 @@ route with no single resource (list endpoints) declares a scope FILTER instead (
 Filter placement rules:
 
 * The scope set is a REQUIRED argument of `Compiler.compile` and `compile_aggregate`: no default arity
-  (today `compile/2` and `compile_aggregate/2`, `compiler.ex:152-155,649-652`, take `(request, prefix)`;
+  (today `compile/2` and `compile_aggregate/2`, `lib/letflow/entities/query/compiler.ex`, take `(request, prefix)`;
   the new argument is part of the contract, so a caller that forgets it does not compile).
 * The predicate is ANDed into the OUTERMOST `WHERE`, before `group_by`, `having`, `count`, `total` and
   cursor pagination, so every one of them sees only scoped rows. It is computed server side, never from
   the request. Never post-filter.
 * Export reuses the compiled query (the same `Allowlist.load` / `compile` / `Cursor.paginate` sequence,
-  `routers/entities.ex` export route at `:414`), so it inherits the filter.
+  `routers/entities.ex` export route at ), so it inherits the filter.
 * Every scope-aware entity type declares ONE promoted, indexed scope column. Masters declare
   `tenant_wide`. An entity type that declares neither is DENIED once enforcement is on. These declarations
   (scope column and `tenant_wide`) come from the owning module's code / manifest, NOT from tenant-editable
@@ -304,7 +304,7 @@ Filter placement rules:
   declarations (M4; mechanism and per-route test in 0050 D7). Otherwise a `PROCESS_DESIGNER` (holder of
   `:EntitiesDefinitionsWrite`) could supersede the type or declare `tenant_wide` as a self-service exemption.
 * Writes (M9): scope is checked on the OLD and NEW value for PATCH, bulk update, IMPORT (`:EntitiesRecordsImport`
-  routes, `entities.ex:293-314`) per row, and any module action that changes the scope column. A scoped caller
+  routes, `lib/letflow/routers/entities.ex`) per row, and any module action that changes the scope column. A scoped caller
   can never create a record with a scope node outside its subtree, nor with NULL scope (NULL is
   `:unresolvable`, not tenant-wide, except on types declared `tenant_wide`). Bulk update / import checks EVERY
   row, all-or-nothing, and returns one generic error for the batch (no per-row "out of scope" detail). The scope column is covered by field-level write rules (`FieldGrants` is
@@ -324,7 +324,7 @@ stays reserved for "right resource scope, wrong role". Equivalence rules:
   same query and return nothing. The allowed-node-set query runs unconditionally BEFORE it (also for a
   nonexistent id). For writes the scope check runs before body validation, including malformed bodies. The
   same shape applies to PATCH-by-id, DELETE, and the instance / task / attachment lookups (`Tasks.get_task`,
-  `tasks.ex:266`; `ensure_instance_exists`: NOT VERIFIED location). A query-count test (Ecto telemetry) between an
+  `tasks.ex`; `ensure_instance_exists`: NOT VERIFIED location). A query-count test (Ecto telemetry) between an
   out-of-scope and a nonexistent id for each scope-aware route is sufficient; no timing assertions.
 
 ### D8. Audit (Q9)
@@ -345,18 +345,18 @@ telemetry, NOT audited.
 **`tenant_admin.guard_refused` (supervisor ruling 2026-10-15).** One single refusal event is used by EVERY N1 zero-tenant-wide-admin refusal path, so no path invents its own name: the deactivation path (#2564) and the grant, unbind and rebind paths (#2533), plus the other N1 paths listed under "Security review pass 2". Metadata: `action` (which guarded action was refused, e.g. deactivate, grant, unbind, rebind), `actor`, `target_id`, `reason_code`, `counted_admins` (the active tenant-wide admin count the guard saw) and `trace_id`. It is written in its OWN transaction AFTER the guarded transaction has rolled back, because an audit row written inside the refused transaction would roll back with it (this is a deliberate exception to the same-transaction rule above, which applies to successful changes). Like the other D8 events it carries no token values and no IdP claim values.
 
 VERIFIED: the chain accepts new event types without a code change. The `action` is a free-form string
-(`lib/letflow/audit.ex:123` type `action: String.t()`, `lib/letflow/audit/entry.ex:30` `field(:action,
-:string)`, required but not enumerated at `entry.ex:44-52`); the table column is `:string, null: false`
-(`priv/repo/migrations/20260830020001_create_audit_entries_tenant_scoped.exs:50`) and no registry or
+(`lib/letflow/audit.ex` type `action: String.t()`, `lib/letflow/audit/entry.ex` `field(:action,
+:string)`, required but not enumerated at `entry.ex`); the table column is `:string, null: false`
+(`priv/repo/migrations/20260830020001_create_audit_entries_tenant_scoped.exs`) and no registry or
 check constraint on `action` was found there. `resource_id` is a string, so org-unit and grant ids fit
 (design REQ-195 §1.2).
 
 VERIFIED (GH #2669): every consumer of audit entries tolerates an action name it does not know.
-`Letflow.Audit.list_entries/1` (`lib/letflow/audit.ex:355`) has no `action` filter; it returns the entry
-unchanged. The `GET /api/v1/audit` route (`lib/letflow/routers/audit.ex:182`, `:316`) passes `action`
+`Letflow.Audit.list_entries/1` (`lib/letflow/audit.ex`) has no `action` filter; it returns the entry
+unchanged. The `GET /api/v1/audit` route (`lib/letflow/routers/audit.ex::GET /api/v1/audit`) passes `action`
 through as text and reads no `action` query parameter. The web audit view
-(`web/src/pages/admin/AuditLogPage.tsx:194`) renders `e.action` as plain text with no action-keyed lookup.
-Code that matches on action names (`lib/letflow/identity/role_revocations.ex:75`) matches a fixed list and
+(`web/src/pages/admin/AuditLogPage.tsx`) renders `e.action` as plain text with no action-keyed lookup.
+Code that matches on action names (`lib/letflow/identity/role_revocations.ex`) matches a fixed list and
 ignores the rest. No audit export exists on main. The test `test/letflow/routers/gh2669_unknown_audit_action_test.exs`
 writes `example_subject.tested` and shows `list_entries/1`, the `resource_type` filter and `GET /audit` return it
 without error. An `action` query parameter is silently ignored (200, unfiltered page), not rejected: that is a
@@ -376,14 +376,14 @@ kind `process_routing_role`). The closed role set is unchanged (0046 D10).
 
 VERIFIED that a `HUMAN_TASK` `role` attribute resolves custom tenant roles: `resolve_assignee/1` derives
 `assignee_type = "ROLE"` and `assignee_ref = attributes["role"]` for any role name
-(`lib/letflow/engine/task_activation.ex:142-162`); claim and completion check `ref in scope.role_names`
-(`lib/letflow/tasks.ex:496,586`); `resolve_principal_scope/2` builds `role_names` from every
-`tenant_role` row bound to the user's groups with NO `kind` filter (`tasks.ex:355-374`); definition-time
-role-binding checks accept a role of any kind (`lib/letflow/definitions/role_binding.ex:61-65`).
-`POST /roles` accepts `kind` `platform_role | process_routing_role` (`routers/identity.ex:919-927`);
-custom names need only `:RolesManage` (`identity.ex:239`), while built-in names need
-`:UsersGroupsRolesManage` (`identity.ex:910`). Note: the per-request API role lookup is filtered to
-`kind == :platform_role` (`lib/letflow/identity.ex:833-846`), so a routing role grants no API permission,
+(`lib/letflow/engine/task_activation.ex`); claim and completion check `ref in scope.role_names`
+(`lib/letflow/tasks.ex`); `resolve_principal_scope/2` builds `role_names` from every
+`tenant_role` row bound to the user's groups with NO `kind` filter (`tasks.ex`); definition-time
+role-binding checks accept a role of any kind (`lib/letflow/definitions/role_binding.ex`).
+`POST /roles` accepts `kind` `platform_role | process_routing_role` (`lib/letflow/routers/identity.ex::GET /api/v1/identity/pending-admin-grants`);
+custom names need only `:RolesManage` (`identity.ex`), while built-in names need
+`:UsersGroupsRolesManage` (`identity.ex`). Note: the per-request API role lookup is filtered to
+`kind == :platform_role` (`lib/letflow/identity.ex`), so a routing role grants no API permission,
 which is the intent. Not verified end to end: a running instance routed to a `POST /roles` role (the
 reads above are static).
 
@@ -406,7 +406,7 @@ group (`role.rebound`, D11).
 
 ### D10. Separation of duties escalates (architect; Q9 (d) rulings)
 
-When the approver equals the requester, the step must ESCALATE to the next level (the next approver: the escalation routing role under the F1 rule of D9, not a walk up the tree), and must never auto-approve. Today's rule only refuses (`separation_of_duties.ex:119`)
+When the approver equals the requester, the step must ESCALATE to the next level (the next approver: the escalation routing role under the F1 rule of D9, not a walk up the tree), and must never auto-approve. Today's rule only refuses (`lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check`)
 and covers prior completers, not the starter.
 
 * **Starter coverage (ACCEPTED, first consumer):** the process models a "submit-request" HUMAN_TASK
@@ -416,14 +416,14 @@ and covers prior completers, not the starter.
 * **Escalation (RULED):** a definition-level timer on the approval task, default 3 BUSINESS days (a
   tenant setting), routes to level 2 (`PR_APPROVER_L2`), NEVER auto-approves. Mechanism that exists:
   HUMAN_TASK attributes `escalation_timer_duration` + `escalation_role` (CHK-21, REQ-396,
-  `lib/letflow/definitions/graph.ex:437`; armed at `lib/letflow/engine.ex:799-830`; on firing
+  `lib/letflow/definitions/graph.ex`; armed at `lib/letflow/engine.ex`; on firing
   `Scheduler` calls `advance_after_escalation_timer_fired`, which cancels the original task and creates
-  a new task at the escalation target, `lib/letflow/scheduler.ex:307-309`); it never completes the
-  original task. GAPS: the duration is ISO-8601 converted to seconds (`engine.ex:808-815`), so calendar
+  a new task at the escalation target, `lib/letflow/scheduler.ex`); it never completes the
+  original task. GAPS: the duration is ISO-8601 converted to seconds (`lib/letflow/engine.ex`), so calendar
   time, not business days; a business-day calendar: NOT FOUND (`grep -i business_day lib`: no hits); a
   tenant setting supplying the default: NOT VERIFIED (no such setting read). The business-day default
   and the tenant setting therefore need a follow-up core/design change; until then the definition
-  author sets a fixed calendar duration. Also note `scheduler.ex:71-77` still says escalation timers are
+  author sets a fixed calendar duration. Also note `lib/letflow/scheduler.ex` still says escalation timers are
   deferred; the code above shows that text is stale.
 * **F2 (starter coverage in the engine and automatic escalation on self-approval)** comes AFTER slices
   1-2. Until F2, a refused self-approval is a hard error and the process must give a second approver
@@ -431,11 +431,11 @@ and covers prior completers, not the starter.
 
 ### D11. The admin plane is tenant-wide only (M1, M8; S1, S2, S10)
 
-A TENANT_ADMIN holds every tenant-scope permission (`authorization.ex:1385-1386`), so a TENANT_ADMIN restricted
+A TENANT_ADMIN holds every tenant-scope permission (`lib/letflow/api/authorization.ex`), so a TENANT_ADMIN restricted
 by a scoped grant would still pass the coarse check for every admin route. Rule: a scoped TENANT_ADMIN is allowed
 domain actions only, never admin-plane ones. These resolve with `resource_scope :tenant_wide`, i.e. allowed
 only to a principal holding the role tenant-wide: group member add/remove/list (route key `:GroupsManage`,
-`identity.ex:206,214`, mapped to `:UsersGroupsRolesManage` by `required_permission/1`, `authorization.ex:1217`),
+`identity.ex`, mapped to `:UsersGroupsRolesManage` by `required_permission/1`, `lib/letflow/api/authorization.ex`),
 `:UsersManage`, `:UsersGroupsRolesManage`, `:TokensManage` (`POST /tokens`), `:RolesManage` (`POST /roles`,
 including routing-role bind/rebind in an enforced tenant), pending admin grants, writes to `role_scope_grants`,
 `org_unit` / `org_unit_membership` writes, the enforcement flag (D12) and the consistency endpoint. The D5
@@ -489,8 +489,8 @@ the engine (`Letflow.Engine` is a plain transactional context, CLAUDE.md REQ-045
 - T3 Stale token vs revoked grant. Grants are read at request time (D3), never carried in the token.
   Test: revoke, next request is 404.
 - T4 Aggregate leakage via counts. Counts, totals, `group_by` buckets and pagination `total` must be
-  computed over scoped rows (INV-2). Also cursor pagination (`Cursor.paginate`, `entities.ex:1725`)
-  and export (`entities.ex:2179`): same filter.
+  computed over scoped rows (INV-2). Also cursor pagination (`Cursor.paginate`, `lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/export`)
+  and export (`lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/export`): same filter.
 - T5 Existence oracle. 404 body, headers and timing class must equal the nonexistent case (INV-5);
   list endpoints must omit, not placeholder.
 - T6 Unresolvable scope. A route whose scope cannot be derived (null node, deleted or retired node)
@@ -528,8 +528,8 @@ the engine (`Letflow.Engine` is a plain transactional context, CLAUDE.md REQ-045
   exhaustive).
 - T15 Bearer artefacts outliving revoked scope: signed links, attachment links and pagination cursors.
   The attachment link TTL is a fixed 300 s
-  (`lib/letflow/repository/attachment_links.ex:161`) and `verify` takes only `(token, tenant_id)`; the serving
-  route still runs the `:AttachmentsRead` pipeline (`attachment_links.ex:78-83`). DECIDED (M7): the residual is
+  (`lib/letflow/repository/attachment_links.ex`) and `verify` takes only `(token, tenant_id)`; the serving
+  route still runs the `:AttachmentsRead` pipeline (`lib/letflow/repository/attachment_links.ex`). DECIDED (M7): the residual is
   accepted with conditions: scope is checked at link ISSUE time as a full scoped lookup on the parent record;
   TTL <= 300 s; one attachment per link; issuing is audited with issuer and scope node; the residual is
   documented (a revoked user keeps access for at most 300 s through links already issued). The serving route

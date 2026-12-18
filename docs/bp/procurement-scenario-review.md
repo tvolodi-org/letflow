@@ -8,7 +8,7 @@ The core of the module follows the books; tenant customization is preferred. Two
 
 ## `says` rule
 
-`scripts/uat/tests/test_runner.py:607` requires a step that uses the matcher `present` to say so. The procurement files use no `present` at all (grep count 0 in all 12 files; they use `exists`/`absent` only in BP-10), so the rule holds and no step needed a fix.
+`scripts/uat/tests/test_runner.py` requires a step that uses the matcher `present` to say so. The procurement files use no `present` at all (grep count 0 in all 12 files; they use `exists`/`absent` only in BP-10), so the rule holds and no step needed a fix.
 
 ## Per process: what is covered and what is not
 
@@ -36,6 +36,6 @@ Gaps: G1 a step body generated at run time (201 lines, a 25 MiB file); G2 a step
 
 ## Changes made in the scenario files
 
-- BP-PROCUREMENT-01: step s9 (no line: 422 validation; `lines([])` returns `required`, `purchase_request.ex:147`), step s10 (anonymous: 401).
-- BP-PROCUREMENT-04: step s10 (reason of 501 characters: 422 validation; bound 500 at `line_events.ex:66`, `:554`), step s11 (storekeeper: 403).
+- BP-PROCUREMENT-01: step s9 (no line: 422 validation; `lines([])` returns `required`, `lib/letflow/modules/procurement/purchase_request.ex`), step s10 (anonymous: 401).
+- BP-PROCUREMENT-04: step s10 (reason of 501 characters: 422 validation; bound 500 at `line_events.ex`), step s11 (storekeeper: 403).
 Not verified by a run: the 422 code name for the over-long reason is read from the shared "validation" shape used by s9 of the same file.

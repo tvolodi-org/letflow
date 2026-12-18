@@ -94,44 +94,44 @@ A key name is not a value and is never redacted.
 Grep (worktree at main 6e2a61bf1): `grep -rn "restricted_opt_in_unsupported\|script_restricted_opt_in_unsupported\|restricted_inputs\|restricted_fields\|C10" test --include=*.exs`, restricted/C10 hits:
 
 ```
-test/letflow/definitions/script_bindings_activation_test.exs:4   ... 4.5, C8, C10, C11a
-test/letflow/definitions/script_bindings_activation_test.exs:247  test "restricted opt-in", ...
-test/letflow/definitions/script_bindings_activation_test.exs:249      manifest = Map.put(F.closed_manifest(), "restricted_inputs", ["amount"])
-test/letflow/definitions/script_bindings_activation_test.exs:256        :script_restricted_opt_in_unsupported
-test/letflow/definitions/script_bindings_activation_test.exs:268            "restricted_fields" => ["name"]
-test/letflow/definitions/script_bindings_activation_test.exs:274      assert {{:error, {:script_binding_invalid, "svc", :script_restricted_opt_in_unsupported}}, ...
-test/letflow/entities/script_reads_test.exs:384  test "a non-empty restricted_fields is refused by the port itself (no opt-in, C10)"
-test/letflow/scripts/runtime_test.exs:6-8        moduledoc: AC26a ... restricted_opt_in_unsupported ... (C10: no opt-in path)
-test/letflow/scripts/runtime_test.exs:82         test "opt-in backstop: restricted_fields inserted directly is rejected ..."
-test/letflow/scripts/runtime_test.exs:88,94,105  manifest with restricted_fields; {:rejected, :restricted_opt_in_unsupported}; outcome_detail
-test/letflow/scripts/runtime_test.exs:112-118    test "restricted_inputs is refused the same way" -> {:rejected, :restricted_opt_in_unsupported}
-test/letflow/scripts/runtime_test.exs:199-205    step order: "3b restricted opt-in wins over 3c check_reads" asserts :restricted_opt_in_unsupported
-test/letflow/scripts/policy_test.exs:424         "restricted_fields" => ["ssn"]  (check_reads opt-in = :ok; NOT C10, stays)
-test/letflow/scripts/scripts_reads_and_kill_switch_test.exs:252-278  AC11: publish needs EntitiesRestrictionsManage -> {:error, :restricted_inputs_not_allowed} (NOT C10, stays)
+test/letflow/definitions/script_bindings_activation_test.exs   ... 4.5, C8, C10, C11a
+test/letflow/definitions/script_bindings_activation_test.exs  test "restricted opt-in", ...
+test/letflow/definitions/script_bindings_activation_test.exs      manifest = Map.put(F.closed_manifest(), "restricted_inputs", ["amount"])
+test/letflow/definitions/script_bindings_activation_test.exs        :script_restricted_opt_in_unsupported
+test/letflow/definitions/script_bindings_activation_test.exs            "restricted_fields" => ["name"]
+test/letflow/definitions/script_bindings_activation_test.exs      assert {{:error, {:script_binding_invalid, "svc", :script_restricted_opt_in_unsupported}}, ...
+test/letflow/entities/script_reads_test.exs  test "a non-empty restricted_fields is refused by the port itself (no opt-in, C10)"
+test/letflow/scripts/runtime_test.exs        moduledoc: AC26a ... restricted_opt_in_unsupported ... (C10: no opt-in path)
+test/letflow/scripts/runtime_test.exs         test "opt-in backstop: restricted_fields inserted directly is rejected ..."
+test/letflow/scripts/runtime_test.exs  manifest with restricted_fields; {:rejected, :restricted_opt_in_unsupported}; outcome_detail
+test/letflow/scripts/runtime_test.exs    test "restricted_inputs is refused the same way" -> {:rejected, :restricted_opt_in_unsupported}
+test/letflow/scripts/runtime_test.exs    step order: "3b restricted opt-in wins over 3c check_reads" asserts :restricted_opt_in_unsupported
+test/letflow/scripts/policy_test.exs         "restricted_fields" => ["ssn"]  (check_reads opt-in = :ok; NOT C10, stays)
+test/letflow/scripts/scripts_reads_and_kill_switch_test.exs  AC11: publish needs EntitiesRestrictionsManage -> {:error, :restricted_inputs_not_allowed} (NOT C10, stays)
 ```
 
 Replace (the C10 pins):
-* `test/letflow/scripts/runtime_test.exs:82` "opt-in backstop: restricted_fields inserted directly is rejected and the port is never called" -> SR-OPT-1, SR-OPT-3.
-* `test/letflow/scripts/runtime_test.exs:112-118` "restricted_inputs is refused the same way" -> SR-OPT-1.
-* `test/letflow/scripts/runtime_test.exs:199-205` "3b restricted opt-in wins over 3c check_reads": after the lift 3b no longer refuses and the same manifest is refused by 3c (`nope` is not a type), so the test asserts the 3c refusal and keeps its step-order intent. The moduledoc at `runtime_test.exs:6-9` changes with it.
-* `test/letflow/definitions/script_bindings_activation_test.exs:247-274` "restricted opt-in" -> SR-OPT-4, SR-OPT-5.
-* `test/letflow/entities/script_reads_test.exs:384` "a non-empty restricted_fields is refused by the port itself (no opt-in, C10)" -> SR-OPT-1 (an opted-in pair is delivered), SR-OPT-3 (a pair not opted in is omitted).
+* `test/letflow/scripts/runtime_test.exs` "opt-in backstop: restricted_fields inserted directly is rejected and the port is never called" -> SR-OPT-1, SR-OPT-3.
+* `test/letflow/scripts/runtime_test.exs` "restricted_inputs is refused the same way" -> SR-OPT-1.
+* `test/letflow/scripts/runtime_test.exs` "3b restricted opt-in wins over 3c check_reads": after the lift 3b no longer refuses and the same manifest is refused by 3c (`nope` is not a type), so the test asserts the 3c refusal and keeps its step-order intent. The moduledoc at `test/letflow/scripts/runtime_test.exs` changes with it.
+* `test/letflow/definitions/script_bindings_activation_test.exs` "restricted opt-in" -> SR-OPT-4, SR-OPT-5.
+* `test/letflow/entities/script_reads_test.exs` "a non-empty restricted_fields is refused by the port itself (no opt-in, C10)" -> SR-OPT-1 (an opted-in pair is delivered), SR-OPT-3 (a pair not opted in is omitted).
 
-Keep (not C10): `policy_test.exs:424`, `scripts_reads_and_kill_switch_test.exs:252-278` (AC11 publish grant), `validation_reads_test.exs` (restricted subset rules). The implementing merge re-runs the grep above.
+Keep (not C10): `policy_test.exs`, `test/letflow/scripts/scripts_reads_and_kill_switch_test.exs` (AC11 publish grant), `validation_reads_test.exs` (restricted subset rules). The implementing merge re-runs the grep above.
 
 Tests that change with R8h (not C10 pins), grep `grep -rn "public_event_payload\|@variable_payload_keys" test`:
 
 ```
-test/letflow/engine/module_write_audit_test.exs:318:        Letflow.Api.Response.public_event_payload(
-test/letflow/engine/service_task_entity_writes_test.exs:917:      shaped = Response.public_event_payload(applied.event_type, payload(applied))
-test/letflow/engine/service_task_entity_writes_test.exs:934:      assert Response.public_event_payload(sys.event_type, payload(sys)) == %{}
-test/letflow/routers/routers_variables_helper_test.exs:5:  helper, `Letflow.Api.Response.public_variables/1` / `public_event_payload/2`.
-test/letflow/routers/routers_variables_helper_test.exs:12:      `Response.public_event_payload/2` (or the platform-event shaper
-test/letflow/routers/routers_variables_helper_test.exs:25:  the shaping function (`public_event_payload/2`) is an allowlist by event type and key. A new
-test/letflow/routers/routers_variables_helper_test.exs:66:    if call_to?(value, :public_event_payload, 2) or
-test/letflow/routers/routers_variables_helper_test.exs:141:        ~S|defp m(e), do: %{"payload" => Response.public_event_payload(e.event_type, e.payload)}|
-test/letflow/routers/routers_variables_helper_test.exs:154:    r = scan_source(~S|defp m(e), do: Response.public_event_payload(e.event_type, e.payload)|)
-test/letflow/routers/sys_variables_response_test.exs:423:  test "public_event_payload/2 tolerates a missing or malformed lines value" do
+test/letflow/engine/module_write_audit_test.exs:        Letflow.Api.Response.public_event_payload(
+test/letflow/engine/service_task_entity_writes_test.exs:      shaped = Response.public_event_payload(applied.event_type, payload(applied))
+test/letflow/engine/service_task_entity_writes_test.exs:      assert Response.public_event_payload(sys.event_type, payload(sys)) == %{}
+test/letflow/routers/routers_variables_helper_test.exs:  helper, `Letflow.Api.Response.public_variables/1` / `public_event_payload/2`.
+test/letflow/routers/routers_variables_helper_test.exs:      `Response.public_event_payload/2` (or the platform-event shaper
+test/letflow/routers/routers_variables_helper_test.exs:  the shaping function (`public_event_payload/2`) is an allowlist by event type and key. A new
+test/letflow/routers/routers_variables_helper_test.exs:    if call_to?(value, :public_event_payload, 2) or
+test/letflow/routers/routers_variables_helper_test.exs:        ~S|defp m(e), do: %{"payload" => Response.public_event_payload(e.event_type, e.payload)}|
+test/letflow/routers/routers_variables_helper_test.exs:    r = scan_source(~S|defp m(e), do: Response.public_event_payload(e.event_type, e.payload)|)
+test/letflow/routers/sys_variables_response_test.exs:  test "public_event_payload/2 tolerates a missing or malformed lines value" do
 ```
 
 `routers_variables_helper_test.exs` (arity pins and synthetic snippets) moves to the /3 arities; the four direct callers keep passing if /2 stays and move to /3 if it is removed. Event-type version pins for R8h-5: `test/letflow/tenant_provisioning/backfill_test.exs` (TASK_COMPLETED `schema_version: 3`) and `test/letflow/tenant_provisioning_script_events_test.exs` (`{"SCRIPT_TASK_COMPLETED", 1}`); the implementer reads the other files returned by `grep -rln "schema_version" test/ | xargs grep -ln "TASK_COMPLETED\|EXECUTION_ERROR\|SUB_PROCESS_COMPLETED\|INSTANCE_STARTED\|SCRIPT_TASK_COMPLETED"` for further pins (`test/reports/` and `test/specs/` are history, not pins).

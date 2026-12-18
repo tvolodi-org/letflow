@@ -46,9 +46,8 @@
         ],
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
-          "web/src/modules/assets/assetsRoutes.tsx:21",
-          "lib/letflow/modules/assets/router.ex:179",
-          "lib/letflow/modules/assets/router.ex:185"
+          "web/src/modules/assets/assetsRoutes.tsx",
+          "lib/letflow/modules/assets/router.ex"
         ],
         "result": "the card is created or changed (a managed type: generic record routes answer 403 entity_type_managed)"
       },
@@ -293,8 +292,8 @@
           "POST /api/v1/tasks/:id/complete"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:54",
-          "lib/letflow/modules/assets/assets.ex:360",
+          "priv/modules/assets/pack.json",
+          "lib/letflow/modules/assets/assets.ex",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -414,7 +413,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_change/post",
-          "lib/letflow/modules/assets/assets.ex:360",
+          "lib/letflow/modules/assets/assets.ex",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -535,7 +534,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_handover/post",
-          "lib/letflow/modules/assets/assets.ex:360",
+          "lib/letflow/modules/assets/assets.ex",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -654,7 +653,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_writeoff/post",
-          "lib/letflow/modules/assets/assets.ex:360",
+          "lib/letflow/modules/assets/assets.ex",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "the administrator claims and completes the task; the document is posted and the asset ledger entry is written"
@@ -895,7 +894,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_opening/approve",
-          "lib/letflow/modules/assets/assets.ex:360",
+          "lib/letflow/modules/assets/assets.ex",
           "lib/letflow/modules/assets/ledger_policy/declare.ex::Letflow.Modules.Assets.LedgerPolicy.declare"
         ],
         "result": "a second person completes approve; each card enters the register once, at its posting time"
@@ -956,7 +955,7 @@
         ],
         "code_refs": [
           "priv/modules/assets/pack.json::assets_reversal/reverse",
-          "lib/letflow/modules/assets/assets.ex:375"
+          "lib/letflow/modules/assets/assets.ex"
         ],
         "result": "the document reads reversed; the placement is removed from the register"
       }
@@ -1317,7 +1316,7 @@
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/reverse",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/cards/:id/lock",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/counts/:id",
-          "test/letflow/modules/asset_stock_isolation_test.exs:1"
+          "test/letflow/modules/asset_stock_isolation_test.exs"
         ],
         "result": "uniform 404 for every id route; the owner's token is not 404"
       }
@@ -1371,13 +1370,13 @@
           "POST /api/v1/modules/assets/counts"
         ],
         "code_refs": [
-          "lib/letflow/modules/assets/router.ex:179",
+          "lib/letflow/modules/assets/router.ex",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/reverse",
           "lib/letflow/modules/assets/router.ex::GET /api/v1/modules/assets/reconcile",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/counts",
-          "lib/letflow/api/authorization.ex:2458",
-          "test/letflow/modules/assets/storekeeper_assets_test.exs:1",
-          "test/letflow/modules/assets/assets_approve_tasks_test.exs:1"
+          "lib/letflow/api/authorization.ex",
+          "test/letflow/modules/assets/storekeeper_assets_test.exs",
+          "test/letflow/modules/assets/assets_approve_tasks_test.exs"
         ],
         "result": "403 for the storekeeper, including approval-access; the administrator can_approve; with the grant off, even GET /documents and POST /documents are refused"
       }
@@ -1418,8 +1417,8 @@
         "code_refs": [
           "web/src/modules/assets/assetsRoutes.tsx::cards -> AssetCardsPage",
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/cards/:id/photos",
-          "lib/letflow/modules/assets/card_photos.ex:308",
-          "test/letflow/modules/assets/card_photos_test.exs:1"
+          "lib/letflow/modules/assets/card_photos.ex",
+          "test/letflow/modules/assets/card_photos_test.exs"
         ],
         "result": "photo_type_not_allowed or photo_too_large (422); gallery unchanged"
       }
@@ -1462,10 +1461,10 @@
           "POST /api/v1/instances"
         ],
         "code_refs": [
-          "priv/modules/assets/pack.json:54",
-          "lib/letflow/modules/assets/assets.ex:360",
-          "lib/letflow/engine/write_targets.ex:14",
-          "test/letflow/engine/write_targets_test.exs:1"
+          "priv/modules/assets/pack.json",
+          "lib/letflow/modules/assets/assets.ex",
+          "lib/letflow/engine/write_targets.ex",
+          "test/letflow/engine/write_targets_test.exs"
         ],
         "result": "422 output_refused / refused as unknown definition; register unchanged"
       }
@@ -1575,7 +1574,7 @@
     "id": "BP-ASSETS-19",
     "area": "assets",
     "title": "The company administrator sets the six settings of the assets module on one screen",
-    "description": "A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeeper and every other role do not: priv/permission_matrix/core.golden, rows `ModulesManage`) opens one settings screen of the assets module and sets: the currency (3 letters), the expiry reminder lead time in days (1..3650; absent = no reminder), the count switch (off = the whole count area answers as a tenant without the module), the role that signs a count sheet (default accountant), the count freeze limit in minutes (1..5760; default 120) and the grants of the storekeeper (any of AssetsRead, AssetsPost; AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite are never grantable). The write path exists today (PUT /api/v1/tenant/modules/assets/settings answers 200 with the stored settings, 422 with the failed fields, 404 when the module is not installed) and replaces the WHOLE settings map, so the screen must read the stored values first and send every key back; the screen is web/src/modules/assets/settings/AssetsSettingsPage.tsx at /admin/assets/settings (nav item \"Asset settings\" for ModulesManage, ru/kk/en strings). TENANT SETTING, NOT A BUILD DECISION: whether expiry reminders are on or off for a company (for Client 1 too) is the value of expiry_reminder_lead_days that the company administrator sets here; the product ships no default (absent = no reminder, lib/letflow/modules/assets/assets.ex:182-183) and the build must not hard-code on or off. Owner rule D-269 (A9): whoever holds ModulesManage may use the screen. The screen reads the stored map through GET /api/v1/tenant/modules/assets/settings (ModulesManage, added by T-4249) and sends every key back, overwriting only what the user changed. Currency and storekeeper_grants each have a second owner (the currency directory PUT /currencies/:code, where the tenant currency wins over the module setting: lib/letflow/modules/assets/settings.ex:33-52; and PUT /tenant/role-grants, audited: lib/letflow/api/tenant_grants.ex:106), so the screen shows the effective currency and the grants read-only with a link to where they change. Practice followed: configuration of a module by the tenant administrator without a developer (tenant customization of a SaaS product), ISO 55000 asset register verification and EN 13306-style planned reminders as the reasons for the count and expiry settings; sources: ISO 55000:2014 clause 7.5 (information requirements, UNVERIFIED clause), IAS 16 (periodic physical verification of items, UNVERIFIED paragraph). CORE: the six keys of the closed settings schema. TENANT CUSTOMIZATION: every value of the six.",
+    "description": "A person who holds the permission to manage modules (ModulesManage; in the product TENANT_ADMIN and PLATFORM_ADMIN hold it, the storekeeper and every other role do not: priv/permission_matrix/core.golden, rows `ModulesManage`) opens one settings screen of the assets module and sets: the currency (3 letters), the expiry reminder lead time in days (1..3650; absent = no reminder), the count switch (off = the whole count area answers as a tenant without the module), the role that signs a count sheet (default accountant), the count freeze limit in minutes (1..5760; default 120) and the grants of the storekeeper (any of AssetsRead, AssetsPost; AssetsApprove, AssetsReverse, AssetsReconcile and AssetsCardWrite are never grantable). The write path exists today (PUT /api/v1/tenant/modules/assets/settings answers 200 with the stored settings, 422 with the failed fields, 404 when the module is not installed) and replaces the WHOLE settings map, so the screen must read the stored values first and send every key back; the screen is web/src/modules/assets/settings/AssetsSettingsPage.tsx at /admin/assets/settings (nav item \"Asset settings\" for ModulesManage, ru/kk/en strings). TENANT SETTING, NOT A BUILD DECISION: whether expiry reminders are on or off for a company (for Client 1 too) is the value of expiry_reminder_lead_days that the company administrator sets here; the product ships no default (absent = no reminder, lib/letflow/modules/assets/assets.ex) and the build must not hard-code on or off. Owner rule D-269 (A9): whoever holds ModulesManage may use the screen. The screen reads the stored map through GET /api/v1/tenant/modules/assets/settings (ModulesManage, added by T-4249) and sends every key back, overwriting only what the user changed. Currency and storekeeper_grants each have a second owner (the currency directory PUT /currencies/:code, where the tenant currency wins over the module setting: lib/letflow/modules/assets/settings.ex; and PUT /tenant/role-grants, audited: lib/letflow/api/tenant_grants.ex), so the screen shows the effective currency and the grants read-only with a link to where they change. Practice followed: configuration of a module by the tenant administrator without a developer (tenant customization of a SaaS product), ISO 55000 asset register verification and EN 13306-style planned reminders as the reasons for the count and expiry settings; sources: ISO 55000:2014 clause 7.5 (information requirements, UNVERIFIED clause), IAS 16 (periodic physical verification of items, UNVERIFIED paragraph). CORE: the six keys of the closed settings schema. TENANT CUSTOMIZATION: every value of the six.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -1623,13 +1622,12 @@
           "PUT /api/v1/tenant/modules/assets/settings"
         ],
         "code_refs": [
-          "lib/letflow/modules/assets/assets.ex:325",
+          "lib/letflow/modules/assets/assets.ex",
           "lib/letflow/routers/tenant_modules.ex::PUT /api/v1/tenant/modules/:module_id/settings",
-          "lib/letflow/routers/tenant_modules.ex:418",
-          "lib/letflow/modules/installs.ex:845",
-          "lib/letflow/modules/installs.ex:919",
-          "lib/letflow/api/authorization.ex:1595",
-          "web/src/modules/assets/settings/AssetsSettingsPage.tsx:67"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "lib/letflow/modules/installs.ex",
+          "lib/letflow/api/authorization.ex",
+          "web/src/modules/assets/settings/AssetsSettingsPage.tsx"
         ],
         "result": "the six settings are saved as one whole map; 200 with the stored settings, or 422 with the failed fields"
       },
@@ -1646,10 +1644,10 @@
         ],
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex::GET /api/v1/tenant/modules/:module_id/settings",
-          "lib/letflow/routers/tenant_modules.ex:406",
-          "lib/letflow/modules/installs.ex:133",
-          "lib/letflow/api/authorization.ex:1594",
-          "web/src/modules/assets/settings/assetsSettings.api.ts:24"
+          "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds",
+          "lib/letflow/modules/installs.ex",
+          "lib/letflow/api/authorization.ex",
+          "web/src/modules/assets/settings/assetsSettings.api.ts"
         ],
         "result": "the screen reads the stored map and sends every key back to the whole-map PUT"
       },
@@ -1666,13 +1664,9 @@
         ],
         "route": [],
         "code_refs": [
-          "lib/letflow/modules/assets/settings.ex:33",
-          "lib/letflow/modules/assets/settings.ex:60",
-          "lib/letflow/modules/assets/settings.ex:76",
-          "lib/letflow/modules/assets/settings.ex:82",
-          "lib/letflow/modules/assets/settings.ex:94",
-          "lib/letflow/api/tenant_grants.ex:58",
-          "lib/letflow/modules/assets/reminders.ex:70"
+          "lib/letflow/modules/assets/settings.ex",
+          "lib/letflow/api/tenant_grants.ex",
+          "lib/letflow/modules/assets/reminders.ex"
         ],
         "result": "the saved values take effect: the reminder runs only when the lead days are set, the count routes answer 404 while count_enabled is off, the signer role and freeze limit default to accountant and 120"
       }
@@ -1719,7 +1713,7 @@
         "route": "POST /api/v1/modules/assets/documents/:id/withdraw",
         "code_refs": [
           "lib/letflow/modules/assets/router.ex::POST /api/v1/modules/assets/documents/:id/withdraw",
-          "lib/letflow/modules/assets/documents/withdraw.ex:51"
+          "lib/letflow/modules/assets/documents/withdraw.ex"
         ],
         "result": "the pending posting request and the issued document are cancelled"
       }

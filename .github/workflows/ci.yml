@@ -1558,6 +1558,25 @@ jobs:
       - name: Run scripts/uat/tests
         run: python3 -I -B -m unittest discover -s scripts/uat/tests
 
+  # T-4714: the citations of EVERY doc page, read against the tree of the run (the merged tree
+  # on pull_request and on merge_group). A merge can change an artifact a page the branch never
+  # touched quotes (fb32a6f6 reached main with 7 such claims false: the 5th trunk red of the
+  # class), and the host check of the change lane reads only the pages of a diff. No postgres,
+  # no mix: seconds. Runs on every event with no path filter (a code change breaks a page as
+  # well as a doc change does). Known-stale claims of the trunk sit in
+  # scripts/doc_citations_baseline.json; only a claim outside it is red. It is a REQUIRED
+  # status context of the merge queue: the required list lives in the repository ruleset
+  # `main-queue` (repo settings), where the context `Doc citations (merged tree)` is added.
+  product_citations:
+    name: Doc citations (merged tree)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Check every doc citation against this tree
+        run: python3 -I -B scripts/doc_citations.py --root .
+
   backend:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
