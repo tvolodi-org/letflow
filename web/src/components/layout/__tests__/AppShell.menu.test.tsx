@@ -3,7 +3,7 @@
  *  GET /api/v1/me/menu. T-4711: the web keeps no list of its own for a module: while the answer is missing or failed,
  *  and for a module the answer does not name, no module item is drawn (the core entries stay). */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, cleanup, act } from '@testing-library/react'
+import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -188,6 +188,19 @@ describe('AppShell menu from the server', { timeout: 30_000 }, () => {
     const client = await renderShell()
     await vi.waitFor(() => expect(client.getQueryState(['tenant', 'tid', 'me', 'modules', 'menu'])?.status).toBe('error'))
     await screen.findByRole('link', { name: 'Instances' })
+    expect(stockLinks()).toEqual([])
+    // The load-error state says so and offers a retry that brings the items back.
+    expect(await screen.findByTestId('nav-module-menu-failed')).toBeInTheDocument()
+    getMenu.mockResolvedValue(ANSWER)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByRole('link', { name: 'Documents from server' })
+    expect(screen.queryByTestId('nav-module-menu-failed')).not.toBeInTheDocument()
+  })
+
+  it('while the answer is loading the shell says so', async () => {
+    getMenu.mockReturnValue(new Promise(() => {}))
+    await renderShell()
+    expect(await screen.findByTestId('nav-module-menu-loading')).toBeInTheDocument()
     expect(stockLinks()).toEqual([])
   })
 })

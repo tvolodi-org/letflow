@@ -46,9 +46,12 @@ function menuAnswer(held: boolean) {
   return { modules: ['hr'], groups: [], items }
 }
 
-function routesFor(held: boolean): FixtureRoute[] {
+function routesFor(held: boolean, failed = false): FixtureRoute[] {
   return [
-    { match: (path, method) => path === '/api/v1/me/menu' && method === 'GET', reply: () => ({ status: 200, body: menuAnswer(held) }) },
+    {
+      match: (path, method) => path === '/api/v1/me/menu' && method === 'GET',
+      reply: () => (failed ? { status: 500, body: { error: 'harness' } } : { status: 200, body: menuAnswer(held) }),
+    },
     ...routes,
   ]
 }
@@ -99,4 +102,6 @@ function page(access: AccessState): ReactElement {
 export const hrNavScreens: HarnessScreen[] = [
   { name: 'hr-nav-with', routes: routesFor(true), render: () => page(withHr) },
   { name: 'hr-nav-without', routes: routesFor(false), render: () => page(withoutHr) },
+  // T-4711: the answer of /me/menu failed: the shell says so and offers a retry.
+  { name: 'hr-nav-failed', routes: routesFor(true, true), render: () => page(withHr) },
 ]

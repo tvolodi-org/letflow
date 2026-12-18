@@ -226,8 +226,8 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const registerTenantIsServerDriven = hasRegisterTenantEntry(startable?.items)
   const navItems = NAV_ITEMS.filter((n) => !(registerTenantIsServerDriven && n.to === REGISTER_TENANT_NAV_ITEM))
 
-  // T-4630: modules that declare menu records get their items from the server; loading or failed: today's lists.
-  const { data: menu, isError: menuFailed } = useMenu()
+  // T-4630: modules that declare menu records get their items from the server; loading or failed: no module entry (T-4711), the shell says so below.
+  const { data: menu, isError: menuFailed, isPending: menuPending, refetch: refetchMenu } = useMenu()
   const moduleNavItems = moduleMenuItems(installedModules, menuFailed ? undefined : menu, uiLocale)
   const menuGroups = moduleMenuGroups(menuFailed ? undefined : menu, uiLocale)
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
@@ -333,6 +333,19 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
               />
             </div>
           ))}
+          {menuPending && installedModules.length > 0 && (
+            <p className="lf-sidenav__empty" role="status" aria-busy="true" data-testid="nav-module-menu-loading">
+              {navMessages[uiLocale].moduleMenu.loading}
+            </p>
+          )}
+          {menuFailed && (
+            <div className="lf-sidenav__empty" role="alert" data-testid="nav-module-menu-failed">
+              <p className="lf-sidenav__empty">{navMessages[uiLocale].moduleMenu.failed}</p>
+              <button type="button" className="lf-btn lf-btn--ghost lf-btn--sm" onClick={() => void refetchMenu()}>
+                {navMessages[uiLocale].moduleMenu.retry}
+              </button>
+            </div>
+          )}
           {searching && matchCount === 0 && (
             <p className="lf-sidenav__empty" data-testid="nav-search-empty">
               {navMessages[uiLocale].search.nothingFound}
