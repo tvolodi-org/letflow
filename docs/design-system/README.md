@@ -77,6 +77,13 @@ ratchet list is empty. The decision and the slice plan: [master-detail-verdict.m
   document screens, and the one "New" menu for many creation kinds (T-1953). The inventory is
   [`list-screen-layout-audit.md`](list-screen-layout-audit.md).
 
+## Consistency scan
+
+The owner's scan of 15 Dec 2026, verified read-only: the 'nv' items of the consistency scan — the stock
+count print, the exam certificate, the procurement and MES approval tables, and the search, filter, sort and
+empty state of the twelve named lists:
+[consistency-scan-2026-12-15.md](consistency-scan-2026-12-15.md).
+
 ## Owner review checklist
 
 Every finding the owner made in his reviews, each with the lesson added (a rule, a checklist line or a guard test),

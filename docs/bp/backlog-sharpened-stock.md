@@ -72,9 +72,9 @@ runner's token step).
 - Place: 22 `lib/letflow/routers/shared_stock_access.ex:102,110` (`GET /balances`, `POST /movements`;
   `plug :authenticate`, rate limit `AuthAttemptLimit` at :74); 24 `shared_stock_access.ex:85,98`
   (`/catalog`, `/voice` where only the `/api` form is served: the non-api form of `/voice` answers 404);
-  23 `lib/letflow/modules/stock/router.ex:450` (`POST /stock-workbook/check`: 2 MiB body 413, `xlsx_unreadable`,
-  `header_missing`, `workbook_too_large`) and `:763` (`POST /voice/draft`: 413 `audio_too_large`, 415
-  `audio_format`, router.ex:1167-1168); 25 `router.ex:778` (`/voice/draft-text`).
+  23 `lib/letflow/modules/stock/router.ex:566` (`POST /stock-workbook/check`: 2 MiB body 413, `xlsx_unreadable`,
+  `header_missing`, `workbook_too_large`) and `POST /voice/draft` at `lib/letflow/modules/stock/router.ex:894` (413 `audio_too_large`, 415
+  `audio_format`, lib/letflow/modules/stock/voice_service.ex:197); 25 `/voice/draft-text` at `lib/letflow/modules/stock/router.ex:907`.
 - Acceptance: (22) no token / wrong token / another tenant slug answer the same body and nothing is written;
   (23) a non-xlsx body 422 `xlsx_unreadable`, an oversize body 413, audio of a wrong type 415; (24) the old
   address without the `/api` form 404 on `/voice`, six calls of the old address each refused or answered as
@@ -119,7 +119,7 @@ VERDICT: NEEDS A CHANGE OF THE ROW (two points).
   `components/ui/` used only by stock (customization point: label template), (b) a module setting that turns it
   on, (c) change `Select` for all. Recommendation: (a). Size ~450 is low for (a) with the 3-language matrix.
 - Point 2: "item default place used": the field exists on the server (`catalog_item.default_location_id`,
-  `stock_workbook.ex:198`, `lib/letflow/modules/stock/old_app_reads.ex:18`) but `grep default_location web/src/modules/stock` finds
+  `stock_workbook.ex:202`, `lib/letflow/modules/stock/old_app_reads.ex:18`) but `grep default_location web/src/modules/stock` finds
   nothing, so the web has no source for it yet; the item must be read through the entity query first.
 - Place: drop-downs at `LinesEditor.tsx:175` (place), `:180` (responsible), `DocumentForm.tsx:266,301,315,327,343,366`.
 - Acceptance: typing a part of a code or a name narrows the list; keyboard selects; empty result shows a
