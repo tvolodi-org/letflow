@@ -246,6 +246,7 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
     platform_call_promotion_source_invalid
     platform_call_promotion_tenant_refused
     platform_call_provision_failed
+    platform_call_provisioner_busy
     platform_call_provisioner_not_configured
     platform_call_purge_failed
     platform_call_purge_not_eligible

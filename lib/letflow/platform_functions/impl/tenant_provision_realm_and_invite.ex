@@ -35,7 +35,8 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
   send: it is not in an output, the dispatch row, a log line or an error (INV-4, A1..A3). No branch
   logs the address, the realm or the hostname; every failure is a code of this module's closed set.
   A failing create shows its CAUSE class in the step log as the code: `platform_call_idp_unreachable`
-  (transport, timeout, TLS, 502/503/504, 429: retryable) versus the provisioner's own refusal,
+  (transport, timeout, TLS, bare 502/503/504, 429: retryable), `platform_call_provisioner_busy` (the
+  provisioner's own 503 with Retry-After or a creator-token refusal: retryable, T-4696) versus the provisioner's own refusal,
   by class: `platform_call_realm_create_unauthorized` (401/403), `platform_call_realm_create_demo_cap`,
   `platform_call_realm_create_refused` (any other 4xx), and `platform_call_realm_create_failed` (an
   unreadable answer or a raise); a realm that already exists is a replay and succeeds.
@@ -67,6 +68,7 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
           | :platform_call_realm_create_demo_cap
           | :platform_call_realm_create_refused
           | :platform_call_idp_unreachable
+          | :platform_call_provisioner_busy
           | :platform_call_invite_failed
 
   @doc "Runs the step over the resolved `inputs`."
@@ -113,12 +115,38 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
   # provisioner is its own answer with its own closed code (T-4361): 401/403 `_unauthorized`, the demo
   # cap `_demo_cap`, any other 4xx `_refused`; `:bad_response` and a raise stay `realm_create_failed`; a
   # realm-exists answer (409, 200) is a REPLAY and a success, it never gets here.
+  # T-4696: the provisioner's own 503 refusal (creator token over its limit, Retry-After) is its own
+  # closed code, retryable; the readable text is `busy_message/2`.
+  defp classify({:busy, _seconds}), do: :platform_call_provisioner_busy
   defp classify(:unavailable), do: :platform_call_idp_unreachable
   defp classify({:rate_limited, _delay}), do: :platform_call_idp_unreachable
   defp classify(:unauthorized), do: :platform_call_realm_create_unauthorized
   defp classify(:demo_cap_reached), do: :platform_call_realm_create_demo_cap
   defp classify(:invalid_request), do: :platform_call_realm_create_refused
   defp classify(_other), do: :platform_call_realm_create_failed
+
+  @doc """
+  The readable text of `:platform_call_provisioner_busy` in `en`, `ru` or `kk` (anything else is `en`).
+  `seconds` is the provisioner's Retry-After; a missing or non-positive value reads "a few minutes".
+  """
+  @spec busy_message(String.t() | nil, pos_integer() | nil) :: String.t()
+  def busy_message("ru", seconds) when is_integer(seconds) and seconds > 0,
+    do: "Служба регистрации занята; повторите через #{seconds} с."
+
+  def busy_message("ru", _seconds),
+    do: "Служба регистрации занята; повторите через несколько минут."
+
+  def busy_message("kk", seconds) when is_integer(seconds) and seconds > 0,
+    do: "Тіркеу қызметі бос емес; #{seconds} секундтан кейін қайталаңыз."
+
+  def busy_message("kk", _seconds),
+    do: "Тіркеу қызметі бос емес; бірнеше минуттан кейін қайталаңыз."
+
+  def busy_message(_language, seconds) when is_integer(seconds) and seconds > 0,
+    do: "The registration service is busy; try again in #{seconds} seconds."
+
+  def busy_message(_language, _seconds),
+    do: "The registration service is busy; try again in a few minutes."
 
   # The password is read from `realm` for this one call and is not returned.
   defp invite(request, realm) do
