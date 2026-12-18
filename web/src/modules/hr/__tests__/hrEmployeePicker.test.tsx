@@ -54,6 +54,13 @@ describe('pickerFilters', () => {
 })
 
 describe('HrEmployeePicker', () => {
+  it('names the search field by the label the officer reads, so a run that fills it by that label finds the input', () => {
+    renderPicker()
+    const field = screen.getByLabelText('Employee')
+    expect(field).toBe(document.querySelector('[name="p"]'))
+    expect(field).toHaveAttribute('role', 'combobox')
+  })
+
   it('searches, shows surname name, personnel number, never the IIN, and keeps the card id on pick', async () => {
     clientMock.get.mockImplementation(async (path: string, q?: Record<string, string>) =>
       path === `${LIST}/c-1`

@@ -110,6 +110,10 @@ export function HrEmployeePicker({
           <input
             name={name}
             role="combobox"
+            // The name of the control is the label the officer reads: the Field draws the label for the box of
+            // the picker (the search button and the list of the matches live in it), so the control names itself
+            // and a run that fills the field by the label the user sees finds the input and not the box.
+            aria-label={label}
             aria-expanded={applied !== ''}
             aria-controls={`${name}-list`}
             aria-activedescendant={active >= 0 ? `${name}-opt-${active}` : undefined}
