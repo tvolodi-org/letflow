@@ -44,8 +44,8 @@ defmodule Letflow.Modules.Module do
     must preserve existing rows and never delete or write tenant business data. Packed definitions
     and entity tables are handled by the shared ensure step, not by this hook.
 
-  `ensure_seeds/2`, `router/0`, `on_install/2` and `on_install/3` are declared `@optional_callbacks` — Elixir's
-  `@callback`/`@optional_callbacks` machinery auto-generates
+  `ensure_seeds/2`, `router/0`, `on_install/2`, `on_install/3` and `owned_setting_keys/0` are declared
+  `@optional_callbacks` — Elixir's `@callback`/`@optional_callbacks` machinery auto-generates
   `behaviour_info/1`, so no separate introspection function is written here.
   """
 
@@ -221,7 +221,20 @@ defmodule Letflow.Modules.Module do
   """
   @callback ensure_seeds(String.t(), map()) :: :ok | {:error, term()}
 
-  @optional_callbacks ensure_seeds: 2, router: 0, on_install: 2, on_install: 3
+  @doc """
+  The setting keys this module writes ITSELF, through its own setter (a setter that audits the
+  change). The generic module-settings route (`PUT /api/v1/tenant/modules/:module_id/settings`)
+  refuses those keys and keeps their stored value, so the module's own setter is their only
+  writer (owner rule 15 Dec 2026: one way to do a thing). A module with no such setter declares
+  none (the list is empty).
+  """
+  @callback owned_setting_keys() :: [String.t()]
+
+  @optional_callbacks ensure_seeds: 2,
+                      router: 0,
+                      on_install: 2,
+                      on_install: 3,
+                      owned_setting_keys: 0
 
   @doc """
   Compile-time manifest declaration macro — opt-in syntactic sugar that

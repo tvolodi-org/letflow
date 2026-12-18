@@ -14,7 +14,7 @@ defmodule Letflow.Routers.TenantModules do
   `PLATFORM_ADMIN`, per the roles matrix): `POST /` (full path `POST /api/v1/tenant/modules`),
   `PUT /:module_id/settings`, (T-4249, BP-ASSETS-19) `GET /:module_id/settings` (the stored settings map, so a
   screen can send every key back to the whole-map PUT), and (REQ-578) `POST /:module_id/uninstall` and
-  `POST /:module_id/reactivate`. (REQ-768) `POST /:module_id/upgrade/plan` is the read-only upgrade plan report
+  `POST /:module_id/reactivate`. A setting key the module writes ITSELF (its own audited setter; the module names those keys with `Letflow.Modules.Module`'s optional `owned_setting_keys/0`) is refused here with 422 and keeps its stored value, so the module's own setter stays the only writer of that setting (owner rule 15 Dec 2026: one way to do a thing); every other key of the map is written as before — the body replaces the whole map. (REQ-768) `POST /:module_id/upgrade/plan` is the read-only upgrade plan report
   (`Letflow.Modules.UpgradePlan`). (Rollback slice, decision 0055 D9) `POST /:module_id/rollback` returns the module to its previous applied version
   (`Letflow.ModuleUpgrade.Rollback`; body `rationale`, `target_version`, optional `dry_run`).
   (T-2217) `POST /:module_id/ensure-seeds` creates what an older install lacks (`Letflow.Modules.EnsureSeeds`; optional body `rationale`).
@@ -417,8 +417,42 @@ defmodule Letflow.Routers.TenantModules do
   @spec handle_put_settings(Plug.Conn.t(), String.t()) :: Plug.Conn.t()
   defp handle_put_settings(conn, module_id) when is_binary(module_id) do
     prefix = Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
-    settings = conn.body_params
 
+    case conn.body_params do
+      settings when is_map(settings) ->
+        put_settings(conn, module_id, settings, prefix)
+
+      _not_an_object ->
+        Response.unprocessable(conn, "the body must be a JSON object")
+    end
+  end
+
+  defp handle_put_settings(conn, _module_id) do
+    Response.not_found(conn)
+  end
+
+  # The keys the module writes ITSELF (through its own audited setter) are not writable here:
+  # this route refuses them and keeps their stored value, so the module's own setter stays the
+  # only writer of that setting (owner rule 15 Dec 2026: one way to do a thing). Every other
+  # key is written as before: the body replaces the whole settings map.
+  defp put_settings(conn, module_id, settings, prefix) do
+    owned = Letflow.Modules.Catalog.owned_setting_keys(module_id)
+
+    case Enum.find(Map.keys(settings), &(&1 in owned)) do
+      nil ->
+        write_settings(
+          conn,
+          module_id,
+          Map.merge(kept_owned(owned, prefix, module_id), settings),
+          prefix
+        )
+
+      key ->
+        Response.unprocessable(conn, "#{key}: the module writes this setting itself")
+    end
+  end
+
+  defp write_settings(conn, module_id, settings, prefix) do
     case Installs.put_settings(module_id, settings, prefix: prefix) do
       {:ok, tenant_module} ->
         Response.ok(conn, %{"settings" => tenant_module.settings})
@@ -431,8 +465,14 @@ defmodule Letflow.Routers.TenantModules do
     end
   end
 
-  defp handle_put_settings(conn, _module_id) do
-    Response.not_found(conn)
+  # The stored value of the keys the module owns, so that a write of the other keys cannot
+  # change them (the map is replaced as a whole; without this the owned key would be dropped
+  # and the setting would silently fall back to its default).
+  defp kept_owned(owned, prefix, module_id) do
+    case Enum.find(Installs.list_installed(prefix: prefix), &(&1.module_id == module_id)) do
+      nil -> %{}
+      row -> Map.take(row.settings || %{}, owned)
+    end
   end
 
   @spec format_validation_failures(term()) :: String.t()

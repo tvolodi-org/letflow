@@ -242,6 +242,16 @@ defmodule Letflow.Modules.Maintenance do
   @impl true
   def router, do: Letflow.Modules.Maintenance.Router
 
+  @doc """
+  The setting keys this module writes itself: `combine_mode` has its own audited setter
+  (`Letflow.Modules.Maintenance.Settings.put_combine_mode/3`), so the generic module-settings
+  route refuses that key and keeps its stored value (owner rule 15 Dec 2026: one way to do a
+  thing; the setter is the only writer).
+  """
+  @impl true
+  @spec owned_setting_keys() :: [String.t()]
+  def owned_setting_keys, do: Letflow.Modules.Maintenance.Settings.owned_setting_keys()
+
   @impl true
   def on_install(prefix, _settings, ctx) do
     with :ok <- EntityActivation.activate_and_promote(prefix, ctx, @types) do

@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 62 process(es): 38 implemented, 16 partial, 8 planned. Executed by: 59 direct, 0 definition, 3 n/a.
+The area `platform` has 62 process(es): 39 implemented, 15 partial, 8 planned. Executed by: 59 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -65,7 +65,7 @@ The area `platform` has 62 process(es): 38 implemented, 16 partial, 8 planned. E
 | BP-PLATFORM-55 | HR: grant an annual paid leave (application, order) and keep the vacation balance (design H5) | Design T-4381 (HR build slice 10 = H5, D-276; docs/bp/hr/h5-vacation.md), built by H5-1..H5-4 and H5-6 (see BP-HR-51, BP-HR-52); the brow... | Chief HR Officer | implemented | direct | no | no | see report |
 | BP-PLATFORM-56 | HR: correct an employee's vacation balance with a reason, including the opening balance (design H5) | Design T-4381 (H5; docs/bp/hr/h5-vacation.md section 3), built by H5-3 (T-4458) and the screens of H5-6 (T-4461), see BP-HR-52. | Chief HR Officer | implemented | direct | no | no | see report |
 | BP-PLATFORM-57 | Choose whether public holidays inside a leave are counted as leave days (company setting, default: not counted) | Design T-4381 (H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2), built by H5-1 (T-4456) and used by the leave screens of... | Tenant administrator | implemented | direct | no | no | see report |
-| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
+| BP-PLATFORM-60 | HR: fill, correct, close, reopen and print the month timesheet (design H6) | BUILT (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | implemented | direct | no | no | see report |
 | BP-PLATFORM-61 | HR: order for work on a day off or a holiday, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-62 | HR: overtime order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
 | BP-PLATFORM-63 | HR: business trip order, written to the timesheet (design H6) | DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). | Chief HR Officer | partial | direct | no | no | see report |
@@ -2247,7 +2247,7 @@ Design T-4381 (H5; owner answer 2 of D-276; docs/bp/hr/h5-vacation.md section 2)
 
 ## BP-PLATFORM-60 -- HR: fill, correct, close, reopen and print the month timesheet (design H6)
 
-BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the KZ default template built on the owner's sample layout (D-276, D-268); the grid of the sheet is rendered by the platform, so a tenant's own copy of the template is not used for it yet (T-4415). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen) and the print of the sheet (the KZ default template, the two print routes and the grid block of the print module, H6-5, T-4415) is built; the three orders (H6-3, H6-6) are not built.
+BUILT (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. The month sheet: one row per employee working in the month, one cell per day, computed from the working calendar and the approved HR orders; the officer corrects a cell with a reason, closes the month (frozen with the codes-table snapshot), reopens it only with a reason kept in its history, and prints it for the paper signatures from the KZ default template built on the owner's sample layout (D-276, D-268); the grid of the sheet is rendered by the platform, so a tenant's own copy of the template is not used for it yet (T-4415). A document form with a state, not a process (D-223 refinement 1). Masking and reveal are postponed by the owner (D-277). The month sheet itself is on main (H6-1 and H6-2, T-4412 and T-4413) and the web screen of it is built (H6-4, T-4414: the grid, the cell dialog, the close, the reopen, the history and the print menu, with the browser scenario of the screen) and the print of the sheet (the KZ default template, the two print routes and the grid block of the print module, H6-5, T-4415) is built. The three orders that write to the month sheet are rows BP-PLATFORM-61, -62 and -63; their effect on the sheet is not built, so the sheet shows no order rows yet. The browser scenario of this row is test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json (written by T-4414).
 
 **Actors and their permissions.**
 
@@ -2286,13 +2286,13 @@ BUILT IN PART (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
+- implementation: `implemented` (requirement: no REQ entry yet: the build tasks H6-1..H6-7 are listed in docs/bp/hr/h6-timesheet.md section 7)
 - UAT: browser scenario (D-275, written by task T-4414 as test/uat/browser/BP-PLATFORM-60-hr-timesheet-ui.json): the Chief HR Officer of the company opens the Timesheet entry of the menu, reads the cell of a day, corrects it to a sick leave with a reason, closes the month, is refused a change in the closed month, reopens it with a reason and reads the history. The last step opens the print menu; the print route and template are the row H6-5 and the three order forms are the row H6-6. BLOCKED by the environment: the HR acceptance tenant sss-co and its tenant administrator account do not exist yet (design section 6), and no built-in role holds the HR permission (D-276), so the run grants it the normal way (owner D-276 point 1: the HR permission is a permission of a ROLE, there is no parallel list of HR officers any more) -- it grants HrAccess to the Tenant administrator role of the company, which the acting user holds, and puts the grants of that role back in its cleanup. The first nightly verdict of this file settles it.
 - security: no
 
 ## BP-PLATFORM-61 -- HR: order for work on a day off or a holiday, written to the timesheet (design H6)
 
-DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind weekend_work of the order registry (series К), its checks of the body (a list of dates, each with hours; each date must be a day off or a holiday in the working calendar.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_weekend_work are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_weekend_work.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; a list of dates, each with hours; each date must be a day off or a holiday in the working calendar. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind weekend_work of the order registry (series К), its checks of the body (a list of dates, each with hours; each date must be a day off or a holiday in the working calendar.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_weekend_work are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_weekend_work.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build). BROWSER SCENARIO AND ORDER FORM BUILT (T-4448, H6-6): the form of the kind on the HR order screen (web/src/modules/hr/HrOrderForms.tsx) and the browser scenario test/uat/browser/BP-PLATFORM-61-hr-weekend-work-order-ui.json. The status stays partial: the effect at approval on the time register and the closed-month refusal at approval are NOT built (the task T-4447 was cancelled), so the month sheet shows no row of this order.
 
 **Actors and their permissions.**
 
@@ -2300,9 +2300,9 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `work-on-a-day-off order form: employees, dates with hours, basis (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+1. **Chief HR Officer**: screen `work-on-a-day-off order form: employees, dates with hours, basis (built, H6-6)`, call `POST /api/v1/modules/hr/orders`, function `Letflow.Documents.create_draft`
    Result: a draft order or a readable refusal
-2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one holiday_work row per date (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one holiday_work row per date (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
    Result: the numbered order; its rows in the month sheet
 3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature
@@ -2314,6 +2314,10 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 - hours not above 0 or above 24: hours_invalid
 - a day in a closed month at approval: timesheet_month_closed
 - a user without HrAccess gets the forbidden answer; nothing changes
+
+**Tests.**
+
+- `test/uat/browser/BP-PLATFORM-61-hr-weekend-work-order-ui.json`
 
 **Runner scenario.**
 
@@ -2327,7 +2331,7 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 ## BP-PLATFORM-62 -- HR: overtime order, written to the timesheet (design H6)
 
-DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind overtime of the order registry (series К), its checks of the body (one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED).), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_overtime are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_overtime.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series К; one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED). An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind overtime of the order registry (series К), its checks of the body (one date, hours with two decimals, the employee's consent typed as the basis; over 2 hours a day or 12 a month is a warning (limits UNVERIFIED).), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_overtime are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_overtime.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build). BROWSER SCENARIO AND ORDER FORM BUILT (T-4448, H6-6): the form of the kind on the HR order screen (web/src/modules/hr/HrOrderForms.tsx) and the browser scenario test/uat/browser/BP-PLATFORM-62-hr-overtime-order-ui.json. The status stays partial: the effect at approval on the time register and the closed-month refusal at approval are NOT built (the task T-4447 was cancelled), so the month sheet shows no row of this order.
 
 **Actors and their permissions.**
 
@@ -2335,9 +2339,9 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `overtime order form: employee, date, hours, consent (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+1. **Chief HR Officer**: screen `overtime order form: employee, date, hours, consent (built, H6-6)`, call `POST /api/v1/modules/hr/orders`, function `Letflow.Documents.create_draft`
    Result: a draft order or a readable refusal
-2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one overtime row (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one overtime row (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
    Result: the numbered order; its rows in the month sheet
 3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature
@@ -2348,6 +2352,10 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 - no consent text: consent_required
 - a day in a closed month at approval: timesheet_month_closed
 - a user without HrAccess gets the forbidden answer; nothing changes
+
+**Tests.**
+
+- `test/uat/browser/BP-PLATFORM-62-hr-overtime-order-ui.json`
 
 **Runner scenario.**
 
@@ -2361,7 +2369,7 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 ## BP-PLATFORM-63 -- HR: business trip order, written to the timesheet (design H6)
 
-DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind business_trip of the order registry (series П), its checks of the body (destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_business_trip are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_business_trip.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build), and the screen of the order (H6-6, T-4448).
+DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md). HR is a common module with no area of its own in the inventory, so its design rows sit in the platform map. Series П; destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days. An order kind of the H2 order engine; H6 adds its form, checks, the effect at approval on the time register (D-225: register, not ledger, written at the approve event) and its reversal by the cancelling order. A business process (approval, D-223). Masking and reveal are postponed by the owner (D-277). PARTLY BUILT (T-4591, H6-3, the entity half): the kind business_trip of the order registry (series П), its checks of the body (destination, purpose, from, to, the daily allowance rate typed (payroll is out); the system counts the calendar days.), the draft create, edit and delete, the cancelling order and the KZ default print template hr_order_business_trip are built (lib/letflow/modules/hr/time_orders.ex, lib/letflow/modules/hr/order_kinds.ex, lib/letflow/modules/hr/order_print.ex, priv/print_forms/hr_order_business_trip.json). NOT BUILT: the effect at approval on the time register and the closed-month refusal at approval (T-4447, the workflow half of the H6 build). BROWSER SCENARIO AND ORDER FORM BUILT (T-4448, H6-6): the form of the kind on the HR order screen (web/src/modules/hr/HrOrderForms.tsx) and the browser scenario test/uat/browser/BP-PLATFORM-63-hr-business-trip-order-ui.json. The status stays partial: the effect at approval on the time register and the closed-month refusal at approval are NOT built (the task T-4447 was cancelled), so the month sheet shows no row of this order.
 
 **Actors and their permissions.**
 
@@ -2369,9 +2377,9 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `business trip order form: employee, destination, purpose, from, to, allowance rate (planned, H6-6)`, call `planned HR order route (H2; path set by H1)`, function `Letflow.Documents.create_draft`
+1. **Chief HR Officer**: screen `business trip order form: employee, destination, purpose, from, to, allowance rate (built, H6-6)`, call `POST /api/v1/modules/hr/orders`, function `Letflow.Documents.create_draft`
    Result: a draft order or a readable refusal
-2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `planned HR order route (H2)`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one business_trip row per calendar day (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
+2. **Chief HR Officer**: screen `order approval (one-action self-approval of the HR start mode, H2)`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `Letflow.Documents.issue (number of the series at approval)`, `planned: one business_trip row per calendar day (Timesheets.record_order_days/3)`, `planned: the closed-month refusal at approval`
    Result: the numbered order; its rows in the month sheet
 3. **Chief HR Officer**: screen `order print (tenant copy of the KZ default template)`, call `existing official-form print path`, function `Letflow.Documents.OfficialFormTemplates.active_for_print`
    Result: the order printed for the paper signature
@@ -2382,6 +2390,10 @@ DESIGN ONLY (T-4382, HR build slice 11 = H6, D-276; docs/bp/hr/h6-timesheet.md).
 - no destination: destination_required
 - a day in a closed month at approval: timesheet_month_closed
 - a user without HrAccess gets the forbidden answer; nothing changes
+
+**Tests.**
+
+- `test/uat/browser/BP-PLATFORM-63-hr-business-trip-order-ui.json`
 
 **Runner scenario.**
 
@@ -2551,4 +2563,4 @@ DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change per
 ## Gaps of the area
 
 - 21 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66, BP-PLATFORM-67
-- 24 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-66, BP-PLATFORM-67
+- 23 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-66, BP-PLATFORM-67

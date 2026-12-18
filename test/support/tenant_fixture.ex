@@ -252,6 +252,7 @@ defmodule Letflow.TenantFixture do
     "stock_voice_setting",
     "tasks",
     "tenant_currencies",
+    "tenant_custom_roles",
     "tenant_logos",
     "tenant_module_upgrades",
     "tenant_modules",
