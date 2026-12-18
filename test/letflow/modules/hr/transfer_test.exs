@@ -218,7 +218,7 @@ defmodule Letflow.Modules.Hr.TransferTest do
 
   # The order of a transfer: the employee, the new unit, the new position and the date of the move.
   # `body` adds to (or replaces a key of) the body of the kind.
-  defp transfer(card, unit_id, position_id, body \\ %{}) do
+  defp transfer(card, unit_id, position_id, body) do
     %{
       "kind" => "transfer",
       "order_date" => today(),
