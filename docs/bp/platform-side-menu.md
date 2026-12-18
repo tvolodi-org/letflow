@@ -32,9 +32,9 @@ There are three sources. The web shell joins them in the browser.
 
 | Source | What it gives | Where |
 |---|---|---|
-| The platform's own items | 35 items, each with address, group, English label and permission | `web/src/components/layout/AppShell.tsx:57-116` |
-| The modules' items | 36 items in 10 modules, each with address, English label and permission | `navItems` in `web/src/modules/<module>/index.ts` (for example `web/src/modules/stock/index.ts:22-29`); the list of modules is `web/src/modules/registry.ts:26-37` |
-| Processes a person can start | one item per active process definition that declares a menu entry and that this person may start | the server answers `GET /api/v1/definitions/startable` (`lib/letflow/routers/definitions.ex:323`, `lib/letflow/definitions/startable.ex:43-48`); the shell turns the answer into items at `web/src/components/layout/startableNav.ts:57-65` |
+| The platform's own items | 35 items, each with address, group, English label and permission | `web/src/components/layout/AppShell.tsx` |
+| The modules' items | 36 items in 10 modules, each with address, English label and permission | `navItems` in `web/src/modules/<module>/index.ts` (for example `web/src/modules/stock/index.ts`); the list of modules is `web/src/modules/registry.ts` |
+| Processes a person can start | one item per active process definition that declares a menu entry and that this person may start | the server answers `GET /api/v1/definitions/startable` (`lib/letflow/routers/definitions.ex::GET /api/v1/definitions/startable`, `lib/letflow/definitions/startable.ex`); the shell turns the answer into items at `web/src/components/layout/startableNav.ts` |
 
 So one part of the menu is already data from the server: the start items of processes. The rest is code.
 There is no menu table in the database.
@@ -42,73 +42,73 @@ There is no menu table in the database.
 ### 1.2 Groups and order
 
 - There are **three groups**, fixed in code: Work, Company administration, Platform
-  (`web/src/components/layout/AppShell.tsx:51-55`). A group with no visible item is not drawn
-  (`web/src/components/layout/navVisibility.ts:48-50`).
-- A platform item names its group itself (`AppShell.tsx:58-115`).
+  (`web/src/components/layout/AppShell.tsx`). A group with no visible item is not drawn
+  (`web/src/components/layout/navVisibility.ts`).
+- A platform item names its group itself (`web/src/components/layout/AppShell.tsx`).
 - **A module item cannot choose a group.** Every module item is put into Work
-  (`navVisibility.ts:40`). Even "Asset settings" lands in Work (`web/src/modules/assets/index.ts:39`).
-- A process item names a group key; a key the shell does not know goes to Work (`startableNav.ts:42-45`).
+  (`web/src/components/layout/navVisibility.ts`). Even "Asset settings" lands in Work (`web/src/modules/assets/index.ts`).
+- A process item names a group key; a key the shell does not know goes to Work (`web/src/components/layout/startableNav.ts`).
 - There is no second level: no sub-group per module, no parent item.
-- **The developer sets the order.** Platform items: the order of the lines in `AppShell.tsx:57-116`. Then the process items, in
-  the order of the definition name (`startable.ex:39`, `AppShell.tsx:222`). Then the module items: modules in the order of
-  `registry.ts:26-37`, and inside a module in the order of its own list (`registry.ts:78`).
+- **The developer sets the order.** Platform items: the order of the lines in `web/src/components/layout/AppShell.tsx`. Then the process items, in
+  the order of the definition name (`lib/letflow/definitions/startable.ex`, `web/src/components/layout/AppShell.tsx`). Then the module items: modules in the order of
+  `web/src/modules/registry.ts`, and inside a module in the order of its own list (`web/src/modules/registry.ts`).
 - A company cannot change the order and cannot hide an item. A user cannot either; a user can only collapse the menu to icons
-  or change its width (`AppShell.tsx:144-173`).
+  or change its width (`web/src/components/layout/AppShell.tsx`).
 
 ### 1.3 Who sees what: the permission filter
 
 - The server tells the browser the permissions of the signed-in person (`GET /api/v1/me/access`,
-  `lib/letflow/routers/me.ex:126`).
+  `lib/letflow/routers/me.ex::GET /api/v1/me/memberships`).
 - **The filter runs in the browser.** An item is shown when the person holds its permission
-  (`navVisibility.ts:41-47`, called from `AppShell.tsx:220-227`).
-- Two extra rules are in the same place: a platform-only item needs the platform company (`navVisibility.ts:46`), and
-  "Import data" needs at least one type the person may import (`navVisibility.ts:45`, `AppShell.tsx:218`).
+  (`web/src/components/layout/navVisibility.ts`, called from `web/src/components/layout/AppShell.tsx`).
+- Two extra rules are in the same place: a platform-only item needs the platform company (`web/src/components/layout/navVisibility.ts`), and
+  "Import data" needs at least one type the person may import (`web/src/components/layout/navVisibility.ts`, `web/src/components/layout/AppShell.tsx`).
 - One item has a special rule: "Register Tenant" is hidden when the server offers the same thing as a process item
-  (`AppShell.tsx:214-215`).
-- While the permissions are loading, or if they cannot be read, no item with a permission is shown (`navVisibility.ts:3`).
-- The filter is presentation only. The pages and the server check the permission again (`web/src/router.tsx:180` for one page,
-  `lib/letflow/routers/approval_rules.ex:32` for its server route).
+  (`web/src/components/layout/AppShell.tsx`).
+- While the permissions are loading, or if they cannot be read, no item with a permission is shown (`web/src/components/layout/navVisibility.ts`).
+- The filter is presentation only. The pages and the server check the permission again (`web/src/router.tsx::admin/approval-rules -> ApprovalRulesPage` for one page,
+  `lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules` for its server route).
 
 ### 1.4 A module the company has not installed
 
 - **No. A company administrator does not see the items of a module that the company has not installed.**
-- The browser asks the server which modules are installed (`GET /api/v1/me/modules`, `web/src/hooks/useInstalledModules.ts:14-15`).
+- The browser asks the server which modules are installed (`GET /api/v1/me/modules`, `web/src/hooks/useInstalledModules.ts`).
 - The server reads the company's own table `tenant_modules` and returns only the rows with status `active`
-  (`lib/letflow/routers/me.ex:352-354`, `lib/letflow/modules/installs.ex:133-139`).
-- The shell takes the items of those modules only (`registry.ts:66-79`, `AppShell.tsx:217`).
-- Typing the address of such a page gives "not found" (`web/src/components/routing/ModuleGuard.tsx:27-28`).
+  (`lib/letflow/routers/me.ex::GET /api/v1/me/problem-reports`, `lib/letflow/modules/installs.ex`).
+- The shell takes the items of those modules only (`web/src/modules/registry.ts`, `web/src/components/layout/AppShell.tsx`).
+- Typing the address of such a page gives "not found" (`web/src/components/routing/ModuleGuard.tsx`).
 - An exception to notice: a platform item that belongs to a module's subject is not tied to the module. "Time codes" is an HR
-  subject, but it is a platform item with no module condition (`AppShell.tsx:91`), so an administrator with the permission sees
+  subject, but it is a platform item with no module condition (`web/src/components/layout/AppShell.tsx`), so an administrator with the permission sees
   it without the HR module.
 
 ### 1.5 Install and uninstall
 
 - **Install:** the new row in `tenant_modules` makes the module's items appear. The install page tells the browser to read the
-  list of modules again (`web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx:81`, `:122`). No menu record is written.
-- **Uninstall:** the row is kept and its status becomes `uninstalled` (`installs.ex:183-191`). The items disappear for the same
-  reason as in 1.4. Reactivating brings them back (`installs.ex:204`). Uninstall is switched off by default
-  (`installs.ex:159-160`).
+  list of modules again (`web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx`). No menu record is written.
+- **Uninstall:** the row is kept and its status becomes `uninstalled` (`lib/letflow/modules/installs.ex`). The items disappear for the same
+  reason as in 1.4. Reactivating brings them back (`lib/letflow/modules/installs.ex`). Uninstall is switched off by default
+  (`lib/letflow/modules/installs.ex`).
 - **A new menu item for an existing module needs a code change and a new release of the web application.** This is the main
   difference from what you expect.
 
 ### 1.6 Labels and languages
 
-- A module writes its label as an English word (`web/src/modules/types.ts:12`).
+- A module writes its label as an English word (`web/src/modules/types.ts`).
 - **The menu is translated anyway.** One file holds the words of every item in en, ru and kk, looked up by the item's address
-  (`web/src/components/layout/navMessages.ts:20-258`, used at `AppShell.tsx:248-250`). The group names are in the same file
-  (`navMessages.ts:22`, `:101`, `:180`).
-- An address with no line in that file is shown with the English word (`navMessages.ts:262`).
-- **One item has no line today:** "Exam builder" (`web/src/modules/exam/index.ts:37`). A Russian or Kazakh user sees it in English.
+  (`web/src/components/layout/navMessages.ts`, used at `web/src/components/layout/AppShell.tsx`). The group names are in the same file
+  (`web/src/components/layout/navMessages.ts`).
+- An address with no line in that file is shown with the English word (`web/src/components/layout/navMessages.ts`).
+- **One item has no line today:** "Exam builder" (`web/src/modules/exam/index.ts`). A Russian or Kazakh user sees it in English.
 - So a module's words are kept outside the module, in a platform file that must be edited for every new item.
-- Process items bring their own three labels from the definition (`lib/letflow/definitions/entry.ex:43`, `startableNav.ts:61`).
+- Process items bring their own three labels from the definition (`lib/letflow/definitions/entry.ex`, `web/src/components/layout/startableNav.ts`).
 
 ### 1.7 Icons
 
-- Icons are a third list, again by address (`web/src/components/layout/navIcons.tsx:10-41`).
-- An address with no icon shows the first letter of its label (`navIcons.tsx:47-55`).
-- All process items share one icon (`navIcons.tsx:46`).
+- Icons are a third list, again by address (`web/src/components/layout/navIcons.tsx`).
+- An address with no icon shows the first letter of its label (`web/src/components/layout/navIcons.tsx`).
+- All process items share one icon (`web/src/components/layout/navIcons.tsx`).
 - Today 9 of the 35 platform items and 35 of the 36 module items have no icon and show a letter. Three lines of the icon list
-  name addresses that are no longer in the menu (`/stock`, `/stock/journal`, `/assets`; `navIcons.tsx:38-40`).
+  name addresses that are no longer in the menu (`/stock`, `/stock/journal`, `/assets`; `web/src/components/layout/navIcons.tsx`).
 
 ### 1.8 Was the PM's reading right?
 
@@ -175,27 +175,27 @@ data migration in every company. See owner decision 1.
 Two existing registers were compared, item by item. A: the **module registry**, that is the manifests plus the company table
 `tenant_modules`. B: the **approval rules** register of the company administrator (the four-eyes switch).
 
-- What a module brings is declared in its manifest (`lib/letflow/modules/module.ex:137-160`, permissions and route rules today).
+- What a module brings is declared in its manifest (`lib/letflow/modules/module.ex`, permissions and route rules today).
   **Reused:** menu records become one more optional part of the manifest.
-- Whether a module is on for a company is one row in `tenant_modules` (`lib/letflow/modules/tenant_module.ex:28-39`,
-  `installs.ex:133-139`). **Reused:** the same row decides whether the module's items are in the menu. No second switch.
-- Install and uninstall write that row and nothing else is needed (`installs.ex:183`, `:395`). **Reused:** no menu rows are
+- Whether a module is on for a company is one row in `tenant_modules` (`lib/letflow/modules/tenant_module.ex`,
+  `lib/letflow/modules/installs.ex`). **Reused:** the same row decides whether the module's items are in the menu. No second switch.
+- Install and uninstall write that row and nothing else is needed (`lib/letflow/modules/installs.ex`). **Reused:** no menu rows are
   written or deleted at install or uninstall.
 - The approval rules keep **only the company's changes**: no row means the default, the table starts empty
-  (`priv/repo/migrations/20261115200001_create_approval_rule_settings.exs:3-6`, `:23-35`). **Reused:** the table of hidden and
+  (`priv/repo/migrations/20261115200001_create_approval_rule_settings.exs`). **Reused:** the table of hidden and
   moved items has the same shape.
 - The approval rules have one admin page as list and detail panel, with its own permission
-  (`web/src/pages/admin/approval-rules/ApprovalRulesPage.tsx:117`, `web/src/router.tsx:180`). **Reused:** the later "Menu" page of
+  (`web/src/pages/admin/approval-rules/ApprovalRulesPage.tsx`, `web/src/router.tsx::admin/approval-rules -> ApprovalRulesPage`). **Reused:** the later "Menu" page of
   the company administrator follows it.
-- The approval rules write an audit line for every change (`lib/letflow/approval_rules.ex:219`). **Reused:** hiding or moving an
+- The approval rules write an audit line for every change (`lib/letflow/approval_rules.ex::Letflow.ApprovalRules.put`). **Reused:** hiding or moving an
   item writes one too.
-- The approval rules demand a typed reason for a change, because they weaken a control (`lib/letflow/routers/approval_rules.ex:9`).
+- The approval rules demand a typed reason for a change, because they weaken a control (`lib/letflow/routers/approval_rules.ex`).
   **Deviates because** hiding a menu item weakens no control: access does not change. No reason is asked.
 - The module registry is read by the browser as a list of module ids only, and the browser knows the items itself
-  (`lib/letflow/routers/me.ex:352-356`, `registry.ts:74-79`). **Deviates because** that is the gap itself: with a register the
+  (`lib/letflow/routers/me.ex::GET /api/v1/me/problem-reports`, `web/src/modules/registry.ts`). **Deviates because** that is the gap itself: with a register the
   server must answer the items, not only the module ids.
 - Also already here: process menu entries with labels in three languages and a group, answered by the server per person
-  (`lib/letflow/definitions/entry.ex:10-14`, `startable.ex:43-58`). **Reused:** the same label shape and the same rule that an
+  (`lib/letflow/definitions/entry.ex`, `lib/letflow/definitions/startable.ex`). **Reused:** the same label shape and the same rule that an
   item the person may not use is absent from the answer.
 
 #### For the three additions of the owner
@@ -204,29 +204,29 @@ The same kind of problem was compared in other places of the product: the tree s
 **locations** module (hierarchy), the list screens with tools on `ListDetail` in **stock** and **assets** (narrowing a list by
 typing and filters), and the remembered pane layout of those same screens (collapse).
 
-- The application shell `AppShell` draws the menu, the drawer and the collapse button (`web/src/components/layout/AppShell.tsx:230-304`).
+- The application shell `AppShell` draws the menu, the drawer and the collapse button (`web/src/components/layout/AppShell.tsx`).
   **Reused:** the three additions are built into this shell. No second shell and no second menu.
-- A tree component exists, `TreeView`, used by the org and locations screens (`web/src/components/ui/TreeView.tsx:49`,
+- A tree component exists, `TreeView`, used by the org and locations screens (`web/src/components/ui/TreeView.tsx`,
   `web/src/modules/org/UnitsPage.tsx`, `web/src/modules/locations/LocationTreePage.tsx`). **Deviates because** it is a selection
-  tree: its rows are `div`s with `role="treeitem"` and an `onSelect` callback (`TreeView.tsx:141-160`). A menu item must stay a real
+  tree: its rows are `div`s with `role="treeitem"` and an `onSelect` callback (`web/src/components/ui/TreeView.tsx`). A menu item must stay a real
   link, so that "open in a new tab" and the current-page mark keep working. The menu uses nested lists of links with an
   open/close button on each group. From `TreeView` it takes the chevron icon and the indent by level.
-- Narrowing by typing exists on list screens, in the tools slot of `ListDetail` (`web/src/components/ui/listDetail/ListDetail.tsx:34`)
-  and in `FilterBar` (`web/src/components/ui/FilterBar.tsx:30`). **Reused:** the same input style and the same behaviour (narrows as
+- Narrowing by typing exists on list screens, in the tools slot of `ListDetail` (`web/src/components/ui/listDetail/ListDetail.tsx`)
+  and in `FilterBar` (`web/src/components/ui/FilterBar.tsx`). **Reused:** the same input style and the same behaviour (narrows as
   you type, a clear way back to the full list). **Deviates because** those components hold no matching logic for a tree, and
-  `FilterBar` holds no values at all (`FilterBar.tsx:3`). Keeping the parents of a match is a new pure function of about 70 lines.
-- There is no search over the menu today. `AppShell.tsx:243-268` draws the groups and links and nothing else. **New.**
-- A drawer for narrow screens exists: a menu button in the top bar (`web/src/components/ui/TopBar.tsx:28-40`), the drawer itself under
-  900 px (`web/src/styles/components.css:1043`), closing on Escape, on the dark background and on navigation
-  (`AppShell.tsx:185-194`, `:304`). **Reused:** unchanged. The search field and the tree sit inside it.
-- Collapse to a 64 px icon rail exists: the button (`AppShell.tsx:271-283`), the divider that also collapses (`AppShell.tsx:158-173`),
-  the width token (`web/src/styles/tokens.css:163`), the rail styles (`web/src/styles/components.css:845-857`) and its words in en, ru
-  and kk (`web/src/components/ui/layout/layoutMessages.ts:30`, `:46`, `:62`). **Reused:** all of it. Only the place of the button changes.
+  `FilterBar` holds no values at all (`web/src/components/ui/FilterBar.tsx`). Keeping the parents of a match is a new pure function of about 70 lines.
+- There is no search over the menu today. `web/src/components/layout/AppShell.tsx` draws the groups and links and nothing else. **New.**
+- A drawer for narrow screens exists: a menu button in the top bar (`web/src/components/ui/TopBar.tsx`), the drawer itself under
+  900 px (`web/src/styles/components.css`), closing on Escape, on the dark background and on navigation
+  (`web/src/components/layout/AppShell.tsx`). **Reused:** unchanged. The search field and the tree sit inside it.
+- Collapse to a 64 px icon rail exists: the button (`web/src/components/layout/AppShell.tsx`), the divider that also collapses (`web/src/components/layout/AppShell.tsx`),
+  the width token (`web/src/styles/tokens.css`), the rail styles (`web/src/styles/components.css`) and its words in en, ru
+  and kk (`web/src/components/ui/layout/layoutMessages.ts`). **Reused:** all of it. Only the place of the button changes.
 - The per-user preference store exists. Table `user_preferences`, one row per user and key, in the company's own schema
-  (`priv/repo/migrations/20261105600001_create_user_preferences.exs:24-37`), context `Letflow.UserPreferences`, routes
-  `GET` and `PUT /api/v1/me/preferences` (`lib/letflow/routers/me.ex:130-136`). The collapse state is already in it: key `ui.layout`,
-  field `shell.sidenav.collapsed` (`web/src/api/preferences.ts:19-21`, `web/src/components/ui/layout/splitEngine.ts:105-108`), with a
-  copy in the browser for when the server does not answer (`web/src/hooks/useLayoutPrefs.tsx:2-3`). The stock and assets screens
+  (`priv/repo/migrations/20261105600001_create_user_preferences.exs`), context `Letflow.UserPreferences`, routes
+  `GET` and `PUT /api/v1/me/preferences` (`lib/letflow/routers/me.ex::GET /api/v1/me/modules`). The collapse state is already in it: key `ui.layout`,
+  field `shell.sidenav.collapsed` (`web/src/api/preferences.ts`, `web/src/components/ui/layout/splitEngine.ts`), with a
+  copy in the browser for when the server does not answer (`web/src/hooks/useLayoutPrefs.tsx`). The stock and assets screens
   remember their collapsed panes in the same document. **Reused:** no new key, no new table, no new route.
 
 ### 2.5 Core and company customization
@@ -282,8 +282,8 @@ Hiding and reordering stay as decided in section 6. No new security and no featu
 
 ### 4.1 Requirement R1: menu hierarchy
 
-**As built.** One level only: three section headings with links under them (`AppShell.tsx:244-261`). An item has a `group`, one of
-three values, and no parent (`AppShell.tsx:51-55`). Every module item lands in Work (`navVisibility.ts:40`).
+**As built.** One level only: three section headings with links under them (`web/src/components/layout/AppShell.tsx`). An item has a `group`, one of
+three values, and no parent (`web/src/components/layout/AppShell.tsx`). Every module item lands in Work (`web/src/components/layout/navVisibility.ts`).
 
 **Required.**
 
@@ -310,7 +310,7 @@ Proposed tree for the first moved module, stock. The words are proposals for the
 | Warehouse / Склад / Қойма | Operations / Операции / Операциялар | Stock documents, Counts, Quick count |
 | | Reports / Отчёты / Есептер | Balances, Movements, Low stock |
 
-The owner's example, HR, when slice 5 moves it (its five items are in `web/src/modules/hr/index.ts:29`):
+The owner's example, HR, when slice 5 moves it (its five items are in `web/src/modules/hr/index.ts`):
 
 | Level 1 | Level 2 | Level 3 |
 |---|---|---|
@@ -321,12 +321,12 @@ The owner's example, HR, when slice 5 moves it (its five items are in `web/src/m
 There is no payroll screen today, only the timesheet. A payroll screen, when it is built, brings its own record into this sub-group.
 Until a second item is there, R1.7 draws Timesheet and Hirings directly under HR.
 
-**At 390 px.** The same tree inside the drawer. A group row is at least as tall as a link row (36 px, `components.css:265`). Long
+**At 390 px.** The same tree inside the drawer. A group row is at least as tall as a link row (36 px, `components.css`). Long
 names wrap to a second line. Nothing scrolls sideways. Opening a group does not close the drawer; opening a page does, as today.
 
 ### 4.2 Requirement R2: quick search with filter
 
-**As built.** Nothing. There is no input, no filter and no search function in the menu (`AppShell.tsx:233-303`).
+**As built.** Nothing. There is no input, no filter and no search function in the menu (`web/src/components/layout/AppShell.tsx`).
 
 **Required.**
 
@@ -341,7 +341,7 @@ names wrap to a second line. Nothing scrolls sideways. Opening a group does not 
 - R2.5 It searches only the items this person already has. It runs in the browser and sends no request.
 - R2.6 Keyboard: Tab reaches the field. Arrow Down goes from the field to the first shown link, Arrow Up and Arrow Down move between
   shown links. Enter in the field opens the first shown link. Escape clears a non-empty field and does nothing else; with an empty
-  field Escape does what it does today (it closes the drawer, `AppShell.tsx:189-193`). No global shortcut is added.
+  field Escape does what it does today (it closes the drawer, `web/src/components/layout/AppShell.tsx`). No global shortcut is added.
 - R2.7 A screen reader hears the number of results after the person stops typing.
 - R2.8 The text is cleared when a page is opened from the menu. It is not saved. After clearing, the tree is as it was before typing.
 - R2.9 In the icon rail there is no room for a field. The rail shows a search icon; pressing it expands the menu and puts the cursor
@@ -357,13 +357,13 @@ cursor by itself when the drawer opens, because the phone keyboard would cover t
 
 | Part | Today | Where |
 |---|---|---|
-| Collapse to an icon-only rail and back | Built, 64 px rail, links keep their names as tooltips | `AppShell.tsx:271-283`, `tokens.css:163`, `components.css:845-857` |
-| A second way to do it | The divider at the menu's edge, which also changes the width from 200 to 360 px | `AppShell.tsx:158-173` |
-| Remembered per user | Built. `user_preferences`, key `ui.layout`, field `shell.sidenav.collapsed`; "Reset layout" clears it | `splitEngine.ts:105-108`, `preferences.ts:19-21`, `AppShell.tsx:290-299` |
-| Words in en, ru, kk | Built | `layoutMessages.ts:30-31`, `:46-47`, `:62-63` |
-| **Where the button is** | **At the bottom, in the menu's footer, after all the links** | `AppShell.tsx:270-283` |
-| **Is it inside the scrolling part?** | **Yes.** The whole menu, the `aside` at `AppShell.tsx:233`, is the one scroll container (`height: 100vh; overflow-y: auto`). Company name, links and footer scroll together. When the links are taller than the window, the button is below the visible area | `components.css:259`, `:271`, `base.css:28-30` |
-| Under 900 px | No rail. The menu is a drawer and the button is hidden | `AppShell.tsx:174`, `components.css:857`, `:1042-1043` |
+| Collapse to an icon-only rail and back | Built, 64 px rail, links keep their names as tooltips | `web/src/components/layout/AppShell.tsx`, `tokens.css`, `components.css` |
+| A second way to do it | The divider at the menu's edge, which also changes the width from 200 to 360 px | `web/src/components/layout/AppShell.tsx` |
+| Remembered per user | Built. `user_preferences`, key `ui.layout`, field `shell.sidenav.collapsed`; "Reset layout" clears it | `web/src/components/ui/layout/splitEngine.ts`, `web/src/api/preferences.ts`, `web/src/components/layout/AppShell.tsx` |
+| Words in en, ru, kk | Built | `web/src/components/ui/layout/layoutMessages.ts` |
+| **Where the button is** | **At the bottom, in the menu's footer, after all the links** | `web/src/components/layout/AppShell.tsx` |
+| **Is it inside the scrolling part?** | **Yes.** The whole menu, the `aside` at `web/src/components/layout/AppShell.tsx`, is the one scroll container (`height: 100vh; overflow-y: auto`). Company name, links and footer scroll together. When the links are taller than the window, the button is below the visible area | `components.css`, `web/src/styles/base.css` |
+| Under 900 px | No rail. The menu is a drawer and the button is hidden | `web/src/components/layout/AppShell.tsx`, `components.css` |
 
 **Required.**
 
@@ -376,13 +376,13 @@ cursor by itself when the drawer opens, because the phone keyboard would cover t
   person never scrolls to reach it, in the full menu and in the icon rail, whatever the number of links and wherever the tree is scrolled to.
 - R3.5 Sign out, Reset layout, the theme switch and the person's name stay in the footer. The footer is outside the scrolling part too.
 
-**At 390 px** (and everywhere under 900 px, the breakpoint of the design system as built, `AppShell.tsx:37`). Per the design system
-the sidebar becomes a drawer on a phone (`docs/design-system/principles.md:73`). There is no rail: to collapse a drawer is to close it.
+**At 390 px** (and everywhere under 900 px, the breakpoint of the design system as built, `web/src/components/layout/AppShell.tsx`). Per the design system
+the sidebar becomes a drawer on a phone (`docs/design-system/principles.md`). There is no rail: to collapse a drawer is to close it.
 So the same place in the pinned header holds a "Close menu" button, with the words that already exist
-(`web/src/components/ui/uiMessages.ts:36`). Today the open drawer has no close button of its own: the collapse button is hidden
-there (`components.css:857`) and the drawer closes by the dark background, Escape or navigation. Those three keep working, and the
+(`web/src/components/ui/uiMessages.ts`). Today the open drawer has no close button of its own: the collapse button is hidden
+there (`components.css`) and the drawer closes by the dark background, Escape or navigation. Those three keep working, and the
 menu button in the top bar still opens the drawer. A collapsed state saved on a desktop does not affect the drawer: the drawer
-always shows full labels (`AppShell.tsx:174`).
+always shows full labels (`web/src/components/layout/AppShell.tsx`).
 
 ### 4.4 The pinned header: only the tree scrolls (owner's clarification, binds R2 and R3)
 
@@ -394,9 +394,9 @@ The menu has three parts, one under the other. The same three parts at 1440 px, 
 | Tree | the section headings, groups and links; with a search text, the matches and their parents | **Yes. This is the only scroll container** |
 | Footer | person's name and roles, Sign out, Reset layout, theme | No. Pinned at the bottom |
 
-How, in the existing files: the `aside` (`components.css:259`) stops scrolling and keeps its height and its column layout; the `nav`
-(`AppShell.tsx:243`) takes the remaining height and gets `overflow-y: auto`. Today the `nav` has `display: contents`
-(`base.css:28-30`); that rule is replaced. `components.css` is generated, so the new rules go into `base.css`.
+How, in the existing files: the `aside` (`components.css`) stops scrolling and keeps its height and its column layout; the `nav`
+(`web/src/components/layout/AppShell.tsx`) takes the remaining height and gets `overflow-y: auto`. Today the `nav` has `display: contents`
+(`web/src/styles/base.css`); that rule is replaced. `components.css` is generated, so the new rules go into `base.css`.
 
 **Is it a small fix today, before the five slices? Yes.** To get only "the collapse button is always visible at the top":
 
@@ -406,7 +406,7 @@ How, in the existing files: the `aside` (`components.css:259`) stops scrolling a
 | `web/src/styles/base.css` | new rule | `.lf-sidenav__toggle`: `position: sticky`, `top: 0`, a `z-index` and the menu's own background colour | about 6 lines |
 
 That is 2 files and about 20 lines. The existing tests find the button by its test id, not by its place
-(`web/src/components/layout/__tests__/AppShell.sidenav.test.tsx:67`). The fix does not include the search box, the split into three
+(`web/src/components/layout/__tests__/AppShell.sidenav.test.tsx`). The fix does not include the search box, the split into three
 parts or the "Close menu" button at 390 px: those are slices 3 and 4. **It is not built here and nothing is queued.** If it is taken
 first, slice 4 gets smaller by the same lines.
 
@@ -540,7 +540,7 @@ The nine other modules declare their records and groups, the same way stock did.
   process items (still flat); the renderer, the search and the collapse from slices 2 to 4.
 
 **After the five slices (named for scale, not queued):** move the platform's own items to records and delete the three lists in code
-(`AppShell.tsx:57-116`, the modules' `navItems`, `navMessages.ts` by address); then, when a pilot company asks, the company table and
+(`web/src/components/layout/AppShell.tsx`, the modules' `navItems`, `navMessages.ts` by address); then, when a pilot company asks, the company table and
 the admin page "Menu" (hide, reorder).
 
 ## 6. Owner decisions

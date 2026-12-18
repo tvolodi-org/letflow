@@ -87,7 +87,7 @@ The sleep-bound tests (names with "waits", "bounded", "timeout", "lock") sit in 
 
 ## 2. Repeated fixture and setup cost
 
-**Base.setUp** (`tests/test_engine.py:212-260`) runs for every test of every class derived from `Base`
+**Base.setUp** (`tests/test_engine.py`) runs for every test of every class derived from `Base`
 (`grep -c "^class .*(Base)\|(ShellWorkflowTests)\|(RetroMetricsTests)"` gives 190 classes; `grep -c "def setUp("` gives 137 in the file). Per test it: makes a temp dir, runs `git init` on a product, commits, copies
 the whole instance template (`shutil.copytree(instance_template(), ...)`), removes the copied product, runs `git clone`,
 rewrites `team.toml` and `goal.md`, commits the instance, builds an `Engine` and a store (a sqlite database), and starts mock patches. That is at least five git
@@ -104,14 +104,14 @@ setUp. The setUp could be measured exactly by running one file once with a timer
 |---|---|---|---:|
 | Product + clone built once per class, copied per test | `Base.setUp` lines 224-239 | build `src-product` and its clone in `setUpClass`, then `copytree` it per test (one copy instead of init+commit+clone+commit) | 0.2-0.3 s x 2,894 = 580-870 s of work (5-7 min wall on 2 shards). UNVERIFIED |
 | Pure-function classes using `Base` for no reason | e.g. `ExceptionsTests` (178 tests, median 0.76 s) | classes that only read the store need no git; use a store-only base | up to 178 x 0.4 = 70 s. UNVERIFIED |
-| `UatSmokeTests.setUp` (`tests/test_engine.py:26644` area: its own `mkdtemp`, `git init` of a product) | 175 tests, median 2.03 s | one product tree for the class, per-test `git worktree` or copy | 175 x ~1 s = ~175 s. UNVERIFIED |
+| `UatSmokeTests.setUp` (`tests/test_engine.py` area: its own `mkdtemp`, `git init` of a product) | 175 tests, median 2.03 s | one product tree for the class, per-test `git worktree` or copy | 175 x ~1 s = ~175 s. UNVERIFIED |
 | `test_uat_browser.ScriptTests` (52 tests, 126.5 s, two of them 13.1 s each) | | the two ~13 s tests wait out a real timeout: inject a short bound | ~20 s |
 | The three ~30 s tests of rows 1-3 above | `UatSmokeTests`, `ShardRunnerTests`, `SuiteEnvTests` | the bound they wait out is a parameter: pass a small value | ~90 s |
 
 ## 3. Near duplicates and clusters
 
 **Cluster A (certain, measured): inherited tests run twice.** `class PromiseAnchorTests(RetroMetricsTests)`
-(`tests/test_engine.py:47188`; `RetroMetricsTests` starts at line 5425). Python's unittest collects the
+(`tests/test_engine.py`; `RetroMetricsTests` starts at line 5425). Python's unittest collects the
 tests of the base class in the subclass too. In the durations file 75 test names appear under both classes
 (`PromiseAnchorTests` has 79 tests, 4 of its own). The second copy costs **325.6 s of work**
 (computed: for every method name present in two classes, the sum minus the maximum), i.e. **6.5 % of the whole
@@ -134,7 +134,7 @@ file. Proposed: one parametrised test over a table of (promise, window, expected
 verify that the assertions are equal without reading each body; **UNVERIFIED**: treat as a reading task for the owner's next step. Potential: 25 tests x ~9 s = ~225 s of the 499 s class, if the setup is shared per class.
 
 **No coverage or mutation tool exists in the lab.** `python3 -c "import coverage"` gives `ModuleNotFoundError`, and
-`grep -rn "coverage\|mutmut" project/scripts/*.sh engine/*.py` finds only the words "BP coverage" and a comment in `lf.sh:15` about deferred
+`grep -rn "coverage\|mutmut" project/scripts/*.sh engine/*.py` finds only the words "BP coverage" and a comment in `lf.sh` about deferred
 coverage (nothing runs a line-coverage tool). So no claim in this page is backed by line coverage, and
 "covers code" is by name matching only (section 4).
 

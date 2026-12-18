@@ -63,7 +63,7 @@ The area `tenant-admin` has 49 process(es): 38 implemented, 11 partial. Executed
 
 ## BP-TENANT-ADMIN-01 -- Sign in to the company's own address and map the person to the company
 
-CURRENT method (owner decision via the PM, 2026-11-21): the person opens the company's own address (https://<company>.letflow.qa.bizdala.com). The page asks the server which company the address belongs to, is redirected to that company's own sign-in realm, signs in there and returns to the company address; the server then maps the token to a user and the memberships of that company only. Path 1 browser; path 2 phone app (PWA/APK) with a STORED COMPANY CODE (not an address); path 3 e-mail-first lookup: NOT ENABLED (web build flag VITE_EMAIL_FIRST_LOGIN is off, web/.env.example:30, web/src/auth/emailFirstFlag.ts:13; server mount LetflowLoginDiscovery enabled only outside prod, config/config.exs:123, deploy/.env.example:37 LETFLOW_LOGIN_DISCOVERY_ENABLED empty; its security row is BP-PLATFORM-19); path 4 security cases. No new login features (name@company, company chooser) are in this entry: they are on the later list.
+CURRENT method (owner decision via the PM, 2026-11-21): the person opens the company's own address (https://<company>.letflow.qa.bizdala.com). The page asks the server which company the address belongs to, is redirected to that company's own sign-in realm, signs in there and returns to the company address; the server then maps the token to a user and the memberships of that company only. Path 1 browser; path 2 phone app (PWA/APK) with a STORED COMPANY CODE (not an address); path 3 e-mail-first lookup: NOT ENABLED (web build flag VITE_EMAIL_FIRST_LOGIN is off, web/.env.example, web/src/auth/emailFirstFlag.ts; server mount LetflowLoginDiscovery enabled only outside prod, config/config.exs, deploy/.env.example LETFLOW_LOGIN_DISCOVERY_ENABLED empty; its security row is BP-PLATFORM-19); path 4 security cases. No new login features (name@company, company chooser) are in this entry: they are on the later list.
 
 **Actors and their permissions.**
 
@@ -73,13 +73,13 @@ CURRENT method (owner decision via the PM, 2026-11-21): the person opens the com
 **Steps.**
 
 1. **any user (browser)**: screen `/login (only with the e-mail-first flag; otherwise no screen: ProtectedRoute redirects at once)`, call `GET /api/tenant-config`
-   Result: PATH 1a, host to company: with no company code known the page asks by host (?host=); a company code in the address (?realm=) or stored in the tab (sessionStorage bpm_realm_slug) wins. A known active company with a realm answers its own sign-in realm, client id, branding and type; an unknown host, the bare host and no parameter answer the same default body (200, never an error); the answer is not cached after a failed read (tenantConfig.ts:96).
+   Result: PATH 1a, host to company: with no company code known the page asks by host (?host=); a company code in the address (?realm=) or stored in the tab (sessionStorage bpm_realm_slug) wins. A known active company with a realm answers its own sign-in realm, client id, branding and type; an unknown host, the bare host and no parameter answer the same default body (200, never an error); the answer is not cached after a failed read (tenantConfig.ts).
 2. **any user (browser)**: call `GET /api/tenant-config?realm=&company_check=1`
    Result: PATH 1b, unknown company code: an explicit code that names no company never reaches the identity provider; the page shows the company-not-found screen (web/src/auth/CompanyNotFound.tsx) and forgets the code.
 3. **any user (browser)**.
    Result: PATH 1c, redirect: the page redirects to the company's realm (authority from the config) with the return address <company address>/auth/callback (the realm slug is embedded when a code was used, so the callback finds the realm).
 4. **any user (browser)**: screen `/auth/callback`
-   Result: PATH 1d, return: the callback exchanges the code (signinRedirectCallback), keeps the user in memory only (OidcManager.ts:32, InMemoryWebStorage) and opens the saved page of the company address.
+   Result: PATH 1d, return: the callback exchanges the code (signinRedirectCallback), keeps the user in memory only (web/src/auth/OidcManager.ts, InMemoryWebStorage) and opens the saved page of the company address.
 5. **any user (browser)**.
    Result: PATH 1e, session: the token is renewed 60 s before it expires (refresh token first, hidden frame as fallback); a failed renewal that the API client's 401 path cannot repair raises 'auth:session-expired': the session is cleared, a notice is kept and the person is sent to the same realm to sign in again. The session is not kept across a page reload (memory store).
 6. **any user**: call `GET /api/v1/me`, function `Letflow.Identity.resolve_tenant_by_realm/1`, `Letflow.Identity.verify_realm_ownership/2`
@@ -87,17 +87,17 @@ CURRENT method (owner decision via the PM, 2026-11-21): the person opens the com
 7. **any user**: call `GET /api/v1/me/memberships`
    Result: the person's memberships of this company are listed (this company only).
 8. **any user (phone app, PWA or APK)**: screen `company-code entry screen`, call `GET /api/mobile/tenant-config`
-   Result: PATH 2, phone app: the app is NOT given a company address. It sends one server (build-time LETFLOW_API_BASE_URL, api_client.dart:395) the COMPANY CODE the person typed (?slug=); a known company answers its realm (company_found true), an unknown code answers the default body with company_found false and the app stops (tenantNotFound). After sign-in through the native OIDC library the app stores a pointer {realm_url, slug} of the last active company (LastActiveTenantPointer, written by writeLastActiveTenant) and the refresh token under that code, and reopens into that company.
+   Result: PATH 2, phone app: the app is NOT given a company address. It sends one server (build-time LETFLOW_API_BASE_URL, apps/mobile/lib/api/api_client.dart) the COMPANY CODE the person typed (?slug=); a known company answers its realm (company_found true), an unknown code answers the default body with company_found false and the app stops (tenantNotFound). After sign-in through the native OIDC library the app stores a pointer {realm_url, slug} of the last active company (LastActiveTenantPointer, written by writeLastActiveTenant) and the refresh token under that code, and reopens into that company.
 9. **any user**: call `POST /api/login-discovery`
    Result: PATH 3, e-mail-first lookup: NOT ENABLED today (flags above). One line only; its uniform answers are the security row BP-PLATFORM-19.
 
 **Refusals.**
 
 - unknown host, bare host, no parameter, unknown company code: the same default 200 body, no error and no hint which part failed (anti-oracle; SEC-ID-01, BP-TENANT-ADMIN-42); the logo of an unknown code is the plain 404
-- no or malformed Authorization header: 401 'missing or malformed Authorization header'; wrong, expired or unsigned token, unknown realm: 401 'invalid or expired bearer token' (auth_pipeline.ex:213-225; BP-TENANT-ADMIN-37)
+- no or malformed Authorization header: 401 'missing or malformed Authorization header'; wrong, expired or unsigned token, unknown realm: 401 'invalid or expired bearer token' (lib/letflow/plugs/auth_pipeline.ex; BP-TENANT-ADMIN-37)
 - a token of another company's realm: the company of the request is the token's, so the person of company A at company B's address sees A's own data only; an id of company B read by A answers the plain 404 'the requested resource was not found', identical to an id that does not exist (SEC-ID-02, BP-TENANT-ADMIN-43; this entry's scenario steps s5-s7). The server does NOT refuse by host: no /api/v1 plug reads the Host header (grep tenant_by_hostname in lib: only tenant_config.ex)
-- a realm that is not bound to the token's company: 401 'token realm does not match tenant' (auth_pipeline.ex:228)
-- a deactivated company: 403 tenant_inactive (auth_pipeline.ex:213)
+- a realm that is not bound to the token's company: 401 'token realm does not match tenant' (lib/letflow/plugs/auth_pipeline.ex)
+- a deactivated company: 403 tenant_inactive (lib/letflow/plugs/auth_pipeline.ex)
 - no secret and no user existence in any answer: the public config carries only realm, client id, branding, type and env label (tenant_config.ex response allowlist); there is no per-user lookup in this process
 
 **Tests.**
@@ -702,11 +702,11 @@ The administrator installs a module or a solution (a set of modules, with a rati
 - blank rationale: 422 rationale is required, nothing installed (tenant_solutions.ex)
 - a tenant_id in the body is ignored
 - a role without ModulesManage gets 403
-- installing a module that is already installed: 409 'module already installed', nothing changes (lib/letflow/routers/tenant_modules.ex:353)
-- an unknown module name: 404 not found (lib/letflow/routers/tenant_modules.ex:350)
-- a module whose dependency is not installed: 422 'missing dependency: <id>' (lib/letflow/routers/tenant_modules.ex:356); not played by the scenario, no safe undo on a shared tenant
-- the rationale is checked first, before the already-installed check: a blank rationale on an installed module is 422 (lib/letflow/modules/installs.ex:398)
-- an upgrade whose plan_hash is not the current plan's, or when the module is up to date: 409 code plan_mismatch, nothing applied (lib/letflow/module_upgrade/apply.ex:253)
+- installing a module that is already installed: 409 'module already installed', nothing changes (lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds)
+- an unknown module name: 404 not found (lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds)
+- a module whose dependency is not installed: 422 'missing dependency: <id>' (lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds); not played by the scenario, no safe undo on a shared tenant
+- the rationale is checked first, before the already-installed check: a blank rationale on an installed module is 422 (lib/letflow/modules/installs.ex)
+- an upgrade whose plan_hash is not the current plan's, or when the module is up to date: 409 code plan_mismatch, nothing applied (lib/letflow/module_upgrade/apply.ex)
 
 **Runner scenario.**
 
@@ -732,9 +732,9 @@ The administrator reads the list of steps that carry the four-eyes rule and swit
 1. **TENANT_ADMIN**: screen `admin/approval-rules`, call `GET /api/v1/approval-rules`, function `Letflow.ApprovalRules.list`, `Letflow.Engine.ApprovalRuleSetting.read`, `Letflow.Engine.ApprovalRuleSetting.default_off`, `Letflow.Engine.ApprovalRuleSetting.effective`
    Result: steps with their current setting, including rows of steps no longer in an active definition, are listed
 2. **PROCESS_DESIGNER or TENANT_ADMIN**: function `Letflow.Engine.ApprovalRuleSetting.off_steps`
-   Result: when a definition is saved, the separate-person warning of a role binding is not shown for steps whose switch is OFF (lib/letflow/definitions/role_binding.ex:213, read-only use of the setting)
+   Result: when a definition is saved, the separate-person warning of a role binding is not shown for steps whose switch is OFF (lib/letflow/definitions/role_binding.ex, read-only use of the setting)
 3. **STOREKEEPER**: function `Letflow.ApprovalRules.four_eyes_off?`
-   Result: the stock quick count posts at once when the quick-count approve switch is OFF (lib/letflow/modules/stock/documents.ex:310 and old_app_writes.ex:262 ask four_eyes_off?)
+   Result: the stock quick count posts at once when the quick-count approve switch is OFF (lib/letflow/modules/stock/documents.ex and lib/letflow/modules/stock/old_app_writes.ex ask four_eyes_off?)
 4. **TENANT_ADMIN**: screen `admin/approval-rules`, call `PUT /api/v1/approval-rules/:definition_name/:node_id`, function `Letflow.ApprovalRules.put`
    Result: the switch is written after body, reason and step-existence checks; a PUT equal to the current value writes nothing
 
@@ -1189,7 +1189,7 @@ For every route of this area a caller of each role (TENANT_ADMIN, TENANT_AUDITOR
 
 **Gaps.**
 
-- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-34 -- SECURITY: Cross-tenant read and write refused: a token of company A against company B's ids
 
@@ -1233,7 +1233,7 @@ With a token of company A every id of company B (user, group, token, scope grant
 
 **Gaps.**
 
-- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-35 -- SECURITY: Privilege escalation and last-administrator guards
 
@@ -1319,7 +1319,7 @@ A token, a scoped administrator and a platform admin without TENANT_ADMIN each t
 
 **Gaps.**
 
-- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-37 -- SECURITY: Token and host lookup: wrong, expired, other-realm credential and unknown host
 
@@ -1528,7 +1528,7 @@ Bodies with unknown keys, a foreign tenant_id or crafted fields are refused or i
 
 **Gaps.**
 
-- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 
 ## BP-TENANT-ADMIN-42 -- SECURITY: Login lookup by host and company code: unknown host, bare host and unknown code answer the default
 
@@ -1658,7 +1658,7 @@ Runner script of part of BP-TENANT-ADMIN-33. The tenant administrator reads appr
 
 **Gaps.**
 
-- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py:190-203 Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
+- Refreshed 2026-12-02 (T-3691) against origin/main: status stays partial. the root-route limit still stands (scripts/uat/check_processes.py Routes.match unchanged: a route with no literal tail matches only behind its mount); status stays partial. Details: see gaps in docs/bp/tenant-admin.json.
 - refines BP-TENANT-ADMIN-33
 
 ## BP-TENANT-ADMIN-45 -- SECURITY: Shared stock access value lifecycle: create, use, rotate, revoke, refused after revoke, never in the status
@@ -1867,10 +1867,10 @@ The administrator defines named permission bundles from the closed list of grant
 
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|
-| GET /api/v1/notification-templates/catalogue | lib/letflow/routers/notification_templates.ex:60 | reads the compiled catalogue of the registered notification template keys and the placeholder allow-list of each | T-2600 (pilot gap G5b), commit c0b6d37ae, 2026-11-23 | the designer's notification-step editor reads it to offer the templates a service step may use; the tenant's own text stays behind the route of BP-TENANT-ADMIN-26, and no designer-area process of that editor exists yet | give a process |
-| GET /api/v1/outbound-destinations | lib/letflow/routers/outbound_destinations.ex:34 | lists the tenant allow-list of outbound channels and recipient domains | T-2597 (pilot gap G14), 2026-11-24 | deny-by-default guardrail: only the holder of OutboundDestinationsManage changes what a definition may send to; no process of the tenant-admin area drives it yet | give a process |
-| POST /api/v1/outbound-destinations | lib/letflow/routers/outbound_destinations.ex:41 | adds a channel or a recipient domain to the allow-list | T-2597 (pilot gap G14), 2026-11-24 | deny-by-default guardrail: only the holder of OutboundDestinationsManage changes what a definition may send to; no process of the tenant-admin area drives it yet | give a process |
-| DELETE /api/v1/outbound-destinations | lib/letflow/routers/outbound_destinations.ex:55 | removes an allow-list entry | T-2597 (pilot gap G14), 2026-11-24 | deny-by-default guardrail: only the holder of OutboundDestinationsManage changes what a definition may send to; no process of the tenant-admin area drives it yet | give a process |
+| GET /api/v1/notification-templates/catalogue | lib/letflow/routers/notification_templates.ex::GET /api/v1/notification-templates/catalogue | reads the compiled catalogue of the registered notification template keys and the placeholder allow-list of each | T-2600 (pilot gap G5b), commit c0b6d37ae, 2026-11-23 | the designer's notification-step editor reads it to offer the templates a service step may use; the tenant's own text stays behind the route of BP-TENANT-ADMIN-26, and no designer-area process of that editor exists yet | give a process |
+| GET /api/v1/outbound-destinations | lib/letflow/routers/outbound_destinations.ex::GET /api/v1/outbound-destinations | lists the tenant allow-list of outbound channels and recipient domains | T-2597 (pilot gap G14), 2026-11-24 | deny-by-default guardrail: only the holder of OutboundDestinationsManage changes what a definition may send to; no process of the tenant-admin area drives it yet | give a process |
+| POST /api/v1/outbound-destinations | lib/letflow/routers/outbound_destinations.ex::POST /api/v1/outbound-destinations | adds a channel or a recipient domain to the allow-list | T-2597 (pilot gap G14), 2026-11-24 | deny-by-default guardrail: only the holder of OutboundDestinationsManage changes what a definition may send to; no process of the tenant-admin area drives it yet | give a process |
+| DELETE /api/v1/outbound-destinations | lib/letflow/routers/outbound_destinations.ex::DELETE /api/v1/outbound-destinations | removes an allow-list entry | T-2597 (pilot gap G14), 2026-11-24 | deny-by-default guardrail: only the holder of OutboundDestinationsManage changes what a definition may send to; no process of the tenant-admin area drives it yet | give a process |
 
 ## Gaps of the area
 

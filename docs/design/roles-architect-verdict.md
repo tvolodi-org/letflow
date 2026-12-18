@@ -56,12 +56,12 @@ permissions. No code path knows the word.
    TENANT_ADMIN. Acceptable only as identification (condition 1); the guard must count holders of the protected
    `all_tenant_scope` row, not holders of a name.
 3. *Module grants per tenant.* T-1846 says the backfill copies the grants "of the modules installed in that tenant".
-   Today `Catalog.role_grants/1` is global (all compiled modules, no tenant filter; `catalog.ex:464`, V). For no behaviour
+   Today `Catalog.role_grants/1` is global (all compiled modules, no tenant filter; `catalog.ex`, V). For no behaviour
    change the backfill copies the global grants; module routes are fenced by the module guard anyway.
 4. *One site cannot be converted without a change, and it shows why names are dangerous.* `is_task_worker_only?/1`
    filters the task list only for a TASK_WORKER who holds none of five other named roles. STOREKEEPER (added later) is
    not one of the five and holds `TasksRead`, so a user who is only a storekeeper today sees **every task of the tenant**
-   in `GET /tasks`, while a task worker sees only their own (V: `authorization.ex:1553, 1567, 1605`; golden). No set of
+   in `GET /tasks`, while a task worker sees only their own (V: `lib/letflow/api/authorization.ex`; golden). No set of
    permissions can reproduce that exactly. The permission form ("without the see-all-tasks permission you see only your
    own and your groups' tasks") narrows the storekeeper. I treat today's behaviour as a probable defect; the security
    reviewer rules on it before stage 0 touches this site.
@@ -96,9 +96,9 @@ storekeeper task-list narrowing (point 4), which is ruled separately.
 | Tenant admin "every tenant-scope permission" | `core_role_allows?(:TENANT_ADMIN, p) -> permission_scope(p) == :tenant`; golden: TENANT_ADMIN true on 84 of 87, false on `ModuleRolloutsManage`, `PlatformServicesManage`, `TenantsManage` | Same: computed from scope metadata | Protected row with `grants = all_tenant_scope`; `permission_scope/1` unchanged, it is the fence |
 | Platform vs tenant scope | `permission_scope/1`: unknown atom is `:platform` (fails closed) | Not hard; already permission metadata | Keep exactly |
 | Role-agnostic permissions | `role_allows?(_role, :MyModulesRead | :MyAccessRead | :MyPreferencesSet) -> true`; `evaluate_access` allows `:MyAccessRead`, `:MetricsRead` for any caller | Not a role check at all | Keep as "every signed-in member" baseline |
-| Task engine routing | `resolve_principal_scope/2` reads `tenant_role` names of the caller's groups (both kinds); claim, complete and reassign compare `assignee_ref in role_names` (`tasks.ex:599, 689, 845`) | Not access; addressing (condition 4) | Stays as data. G: later, keep routing names and permission-role keys in separate namespaces so a rename of a permission role cannot re-route tasks |
-| Exam candidate | CANDIDATE holds exactly 9 permissions (6 exam + 3 role-agnostic, golden); exam router checks permissions (`exam/router.ex` moduledoc); web `isCandidate` reads the role name, for a link only (`web/src/auth/access/access.ts:26`) | Easy | Template "candidate"; web link asks `ExamSessionStart` instead |
-| Machine credentials | AGENT_RUNNER holds 5 permissions (golden); API tokens carry role names from `@issuable_token_roles` (`identity.ex:2658`), subset of issuer's roles (`check_roles_held`) | Moderate: tokens must carry role keys that are data | Token carries role keys, permissions re-read at request time (a role that loses a permission takes it from its tokens too); subset rule kept |
+| Task engine routing | `resolve_principal_scope/2` reads `tenant_role` names of the caller's groups (both kinds); claim, complete and reassign compare `assignee_ref in role_names` (`tasks.ex`) | Not access; addressing (condition 4) | Stays as data. G: later, keep routing names and permission-role keys in separate namespaces so a rename of a permission role cannot re-route tasks |
+| Exam candidate | CANDIDATE holds exactly 9 permissions (6 exam + 3 role-agnostic, golden); exam router checks permissions (`exam/router.ex` moduledoc); web `isCandidate` reads the role name, for a link only (`web/src/auth/access/access.ts`) | Easy | Template "candidate"; web link asks `ExamSessionStart` instead |
+| Machine credentials | AGENT_RUNNER holds 5 permissions (golden); API tokens carry role names from `@issuable_token_roles` (`identity.ex`), subset of issuer's roles (`check_roles_held`) | Moderate: tokens must carry role keys that are data | Token carries role keys, permissions re-read at request time (a role that loses a permission takes it from its tokens too); subset rule kept |
 | Service principal flag | user attribute, not a role (`PUT /users/:id/service-principal`, `docs/roles.md`) | Not a role check | Keep |
 
 **Principle holds with conditions 1 to 4.** I found no site that *must* stay a role-name check.
@@ -112,7 +112,7 @@ storekeeper task-list narrowing (point 4), which is ruled separately.
 | Preinstalled | Platform tenant: one platform-admin row (`protected`, `grants = all`). Every tenant: one tenant-admin row (`protected`, `grants = all_tenant_scope`) created by provisioning; the first admin is bound by the pending grant (decision 0048, V `pending_admin_grant.ex` default `role_name "TENANT_ADMIN"`: identification, condition 1). |
 | Protection without a name check | Row flags written only by platform code (no route can set `protected` or `grants`); permission flag `assignable`; last-admin guard counts interactive tenant-wide holders of a protected `all_tenant_scope` row. |
 | The nine | Templates shipped with the code (core lists from today's `core_role_allows?` clauses, module defaults from manifest `role_grants`). Existing tenants: backfilled as ordinary rows with the same keys and the same sets (O1). New tenants: none (O2). The template list replaces `@roles` as "the keys a manifest may name". |
-| Scope grants | `role_scope_grants` stay keyed by role key (data). The check becomes "a grant of the caller covering node N names a role whose set holds P" (permission-based; `Scope.allowed_set/2` already works this way for other routes, V `scope.ex:175`). |
+| Scope grants | `role_scope_grants` stay keyed by role key (data). The check becomes "a grant of the caller covering node N names a role whose set holds P" (permission-based; `Scope.allowed_set/2` already works this way for other routes, V `lib/letflow/api/scope.ex`). |
 | Routing roles | Stay `process_routing_role` rows: a name for a group. Carry no permissions (decision 0081 D1 already says routing roles carry no permissions, V). |
 | Module declarations | `permissions:` is the catalogue (with label, `assignable`, write-class marker). `role_grants:` means "default content of template K". Modules still cannot create roles (0046 D10, the part that survives). O3 decides upgrades. |
 | Templates vs 0055 D7 | 0081 D2 notes a module `role_grants` widening is refused "until per-tenant grant snapshots exist (0055 D7)". The tenant's role rows **are** those snapshots, so that block is lifted by stage 2 (V 0081 text; 0055 not opened). |
@@ -130,15 +130,15 @@ permissions, "F" = stays as a row flag / tenant check, "I" = stays as identifica
 | `core_role_allows?(:TENANT_ADMIN, p)` (1902, V) | every tenant-scope permission | `grants = all_tenant_scope` flag | F |
 | `effective_roles/2`, `PlatformTenant.effective_role_strings` (V) | drop PLATFORM_ADMIN outside platform tenant | drop any `grants = all` row outside the platform tenant (that row exists only there) | F |
 | `is_task_worker_only?/1` (1567, V) | TASK_WORKER and none of five names -> own tasks only; STOREKEEPER-only is not filtered (V, see verdict point 4) | permission "see all tasks" (G name `TasksReadAll`) held by the five roles; without it, own and group tasks only. **Not exact**: narrows a storekeeper-only user (security ruling first) | P |
-| `f1_allowed?/3` (`tasks.ex:446`), `scope_set_for_role(..., "TASK_WORKER")` (`routers/tasks.ex` 182, 245, 314, 353, 561), `scoped_approvers.ex:40` (V) | a scoped TASK_WORKER grant covers the node; other roles' grants never count (`docs/roles.md` line 86) | permission "work tasks in a granted scope" (G `TasksWorkInScope`) held by TASK_WORKER only; check = a covering grant of a role holding it. Not plain `TasksComplete`: PROCESS_OPERATOR holds that and would start to count (behaviour change) | S |
-| `authorize_reassign/3` `"TENANT_ADMIN" in token_roles` (`tasks.ex:836`, V) | admin may take a routed task away | permission (G `TasksReassignRouted`, `assignable: false` or admin-template only) | P |
-| `scope.ex:494` `require_interactive_tenant_admin/1` (V) | interactive + `UsersGroupsRolesManage` tenant-wide + TENANT_ADMIN tenant-wide | interactive (kept) + new non-assignable permission (G `TenantSecurityManage`) tenant-wide | P + auth check |
-| `scope.ex:280` `:PLATFORM_ADMIN in candidates` (V) | allow basis `:platform` | candidate row has `grants = all` in the platform tenant | F |
-| `tenant_grants.ex`, `routers/tenant_role_grants.ex`, `grantable/0` (`authorization.ex:1866`, V) | STOREKEEPER asset overlay (0084) | gone: the tenant puts `AssetsRead`/`AssetsPost` into any role; backfill copies the switch into the storekeeper row; `PUT /tenant/role-grants` retired after stage 3 | data |
-| `record_import.ex:101-111`, `ScopeGate.scope_set_without_role/3` (V) | STOREKEEPER-only import limited to module-managed types; its grant must not widen others' scope (0081 D4) | new narrow permission (G `EntitiesRecordsImportManaged`) for module-managed types; the wide `EntitiesRecordsImport` scope set is computed only from roles holding the wide one | P + S |
-| `ledger_registration.ex:405` `check_auditor_or_candidate` (V) | manifest may not grant post/reverse to TENANT_AUDITOR or CANDIDATE | registration lint on template rows flagged `read_only` (auditor, candidate); at run time the `read_only` flag refuses write-class permissions on any role | F (lint) |
-| Manifests `role_grants` (`stock.ex` STOREKEEPER, `exam.ex` CANDIDATE), `Catalog.role_grants/1` (global, `catalog.ex:464`, V), `validate_role_grants_known` | keyed by the nine | keyed by template keys | I |
-| `identity.ex:2658` `@issuable_token_roles`, `check_roles_held` | token role names from the closed list | the tenant's role keys; subset rule kept (anti-escalation) | I |
+| `f1_allowed?/3` (`tasks.ex`), `scope_set_for_role(..., "TASK_WORKER")` (`routers/tasks.ex` 182, 245, 314, 353, 561), `lib/letflow/identity/scoped_approvers.ex` (V) | a scoped TASK_WORKER grant covers the node; other roles' grants never count (`docs/roles.md` line 86) | permission "work tasks in a granted scope" (G `TasksWorkInScope`) held by TASK_WORKER only; check = a covering grant of a role holding it. Not plain `TasksComplete`: PROCESS_OPERATOR holds that and would start to count (behaviour change) | S |
+| `authorize_reassign/3` `"TENANT_ADMIN" in token_roles` (`tasks.ex`, V) | admin may take a routed task away | permission (G `TasksReassignRouted`, `assignable: false` or admin-template only) | P |
+| `lib/letflow/api/scope.ex` `require_interactive_tenant_admin/1` (V) | interactive + `UsersGroupsRolesManage` tenant-wide + TENANT_ADMIN tenant-wide | interactive (kept) + new non-assignable permission (G `TenantSecurityManage`) tenant-wide | P + auth check |
+| `lib/letflow/api/scope.ex` `:PLATFORM_ADMIN in candidates` (V) | allow basis `:platform` | candidate row has `grants = all` in the platform tenant | F |
+| `tenant_grants.ex`, `routers/tenant_role_grants.ex`, `grantable/0` (`lib/letflow/api/authorization.ex`, V) | STOREKEEPER asset overlay (0084) | gone: the tenant puts `AssetsRead`/`AssetsPost` into any role; backfill copies the switch into the storekeeper row; `PUT /tenant/role-grants` retired after stage 3 | data |
+| `lib/letflow/routers/entities/record_import.ex`, `ScopeGate.scope_set_without_role/3` (V) | STOREKEEPER-only import limited to module-managed types; its grant must not widen others' scope (0081 D4) | new narrow permission (G `EntitiesRecordsImportManaged`) for module-managed types; the wide `EntitiesRecordsImport` scope set is computed only from roles holding the wide one | P + S |
+| `lib/letflow/modules/ledger_registration.ex` `check_auditor_or_candidate` (V) | manifest may not grant post/reverse to TENANT_AUDITOR or CANDIDATE | registration lint on template rows flagged `read_only` (auditor, candidate); at run time the `read_only` flag refuses write-class permissions on any role | F (lint) |
+| Manifests `role_grants` (`stock.ex` STOREKEEPER, `exam.ex` CANDIDATE), `Catalog.role_grants/1` (global, `catalog.ex`, V), `validate_role_grants_known` | keyed by the nine | keyed by template keys | I |
+| `identity.ex` `@issuable_token_roles`, `check_roles_held` | token role names from the closed list | the tenant's role keys; subset rule kept (anti-escalation) | I |
 | `identity.ex` token mint rules for PLATFORM_ADMIN (2848, 2916, 2996, 3048 per T-1846; not re-read) | own, expiring, platform tenant | same, keyed on `grants = all` row | F |
 | `tenant_admin_guard.ex` (`@tenant_admin_role "TENANT_ADMIN"`, lock on that `tenant_role` row, V) | last admin, binding lock | the protected `all_tenant_scope` row; lock by row id | F |
 | `pending_admin_grant.ex` (`role_name` default `"TENANT_ADMIN"`, V), `pending_admin_grants.ex`, `tenant_admin_migration.ex` | first admin, legacy migration | names the protected row | I |
@@ -149,7 +149,7 @@ permissions, "F" = stays as a row flag / tenant check, "I" = stays as identifica
 | `solution_pack.ex` `required_roles`, `activator.ex` (per T-1846) | compare with nine | compare with tenant keys | I |
 | `exam/router.ex` | permissions already (V) | template | data |
 | `check_uat_scenario_schema` `known_role_names/0` (per T-1846) | nine | template keys + roster custom roles | I |
-| Web `roles.ts`, `roleLabels.ts`, `fixtures.ts`, `GroupsPage.tsx`, `access.ts:26` `isCandidate` (V for `access.ts`) | role lists and one name test | server list; `isCandidate` -> permission | P (web) |
+| Web `roles.ts`, `roleLabels.ts`, `fixtures.ts`, `GroupsPage.tsx`, `web/src/auth/access/access.ts` `isCandidate` (V for `access.ts`) | role lists and one name test | server list; `isCandidate` -> permission | P (web) |
 
 **No site must stay a pure role-name check.** Two are borderline and I flag them: the ledger lint (it names templates at
 registration time; acceptable as a lint on shipped defaults, the run-time guard is the `read_only` flag) and token mint for
@@ -182,7 +182,7 @@ except the storekeeper-only task list, verdict point 4), and a starter template 
 
 | Stage | What | Proves | Rollback | Effort (G) |
 |---|---|---|---|---|
-| 0 (first) | Replace every role-name decision site in E3 marked P/S with a new permission compiled into exactly the roles that pass today: import, F1 scope, reassign, `scope.ex:494`, web `isCandidate`, and last `is_task_worker_only?` (after the security ruling). Several small PRs | Every route answer unchanged (existing route tests green); the golden diff is limited to the new permission rows and, for the import split, the STOREKEEPER `EntitiesRecordsImport` row, each named in the PR. Note: PLATFORM_ADMIN's catch-all makes it hold every new permission, which changes answers only inside the platform tenant (today `scope.ex:494` refuses a platform admin alone); the security reviewer accepts that or the permission is excluded from `grants = all` | revert | M (5 to 7 small PRs, each security-reviewed) |
+| 0 (first) | Replace every role-name decision site in E3 marked P/S with a new permission compiled into exactly the roles that pass today: import, F1 scope, reassign, `lib/letflow/api/scope.ex`, web `isCandidate`, and last `is_task_worker_only?` (after the security ruling). Several small PRs | Every route answer unchanged (existing route tests green); the golden diff is limited to the new permission rows and, for the import split, the STOREKEEPER `EntitiesRecordsImport` row, each named in the PR. Note: PLATFORM_ADMIN's catch-all makes it hold every new permission, which changes answers only inside the platform tenant (today `lib/letflow/api/scope.ex` refuses a platform admin alone); the security reviewer accepts that or the permission is excluded from `grants = all` | revert | M (5 to 7 small PRs, each security-reviewed) |
 | 0b | Decision record superseding 0013 (closed set), 0046 D10 (closed set; "modules cannot create roles" survives), 0081 D1, 0084, citing D-129 | Records no longer contradict the code to come | n/a (doc) | S |
 | 1 | Tables per tenant schema, backfill = today's compiled answer, shadow comparison, flag default off | Equality over every tenant fixture | flag off; tables unused | M |
 | 2 | Decision reads the rows (flag on in tests, then QA after the operator announces it), protected flags, `assignable`, templates as defaults | Same equality, now live | flag off | L (security review) |
@@ -230,7 +230,7 @@ Commands run in the worktree (origin/main `d3c4fc9b7`):
 | IdP claim path | read `identity.ex` 2095-2130 | V |
 | Tokens | `grep -n '@issuable_token_roles' lib/letflow/identity.ex` | line 2658, used at 3036 (V) |
 | Last admin, pending grant | read `tenant_admin_guard.ex` 45-100, `pending_admin_grant.ex` 25-35 | V |
-| `role_grants` global | read `catalog.ex:464-470` | V |
+| `role_grants` global | read `catalog.ex` | V |
 | Exam | read `exam/router.ex` 68-90 | V |
 | Web candidate test | read `web/src/auth/access/access.ts` 15-35 | V |
 | Decisions | headings of 0013, 0046, 0081, 0084; read 0046 D1-D10, 0081 D1-D5, 0084 Decision | V |

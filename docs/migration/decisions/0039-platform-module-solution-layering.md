@@ -32,7 +32,7 @@ anywhere; it is threaded through platform code:
 | `lib/letflow/definitions/solution_pack.ex` (`alias Letflow.Packs.Bilimbaga`, `seed_pack_specific_field_restrictions/2`) | The **generic** pack installer calls BilimBaga-specific code by name. |
 | `lib/letflow/api/authorization.ex` (`:ExamSessionStart` … `:ExamSessionReportEvent`, `:ExamCertificateIssue`) | Exam permissions are compiled into the platform permission set, for every tenant. |
 | `lib/letflow/plugs/api_pipeline.ex` (`forward("/exam-sessions", …)`) | Exam routes are mounted for every tenant, whether or not it runs BilimBaga. |
-| `lib/letflow/routers/tenant_config.ex`, `lib/letflow/routers/help.ex` | Doc-comment mentions only (`tenant_config.ex:290`, `help.ex:80,83`). The real dependency runs exam → core (`lib/letflow/exam/certificate.ex:202` aliases `Letflow.Routers.TenantConfig`), which D3 permits — not a seam to replace. |
+| `lib/letflow/routers/tenant_config.ex`, `lib/letflow/routers/help.ex` | Doc-comment mentions only (`lib/letflow/routers/tenant_config.ex::GET /api/tenant-config/logo`, `help.ex`). The real dependency runs exam → core (`lib/letflow/exam/certificate.ex` aliases `Letflow.Routers.TenantConfig`), which D3 permits — not a seam to replace. |
 | `web/src/router.tsx`, `web/src/components/layout/AppShell.tsx` (`/exam`, `/admin/bilimbaga` nav items) | Exam screens are part of every tenant's SPA. |
 | `lib/letflow/exam/` (≈3,000 lines) | Bucket-C code lives in the platform's own namespace. |
 
@@ -240,7 +240,7 @@ BilimBaga.
 - **The URL move has no external consumers.** `/api/v1/exam-sessions` is called
   only from inside this repository; there is no production deployment (see
   `CLAUDE.md`), and QR verification links use `CERTIFICATE_VERIFY_BASE_URL`, not
-  this route (`lib/letflow/routers/exam_sessions.ex:706-709`). The P2 move
+  this route (`lib/letflow/routers/exam_sessions.ex`). The P2 move
   updates every live caller: `web/src/`, `web/tests/e2e/`, `test/`,
   `lib/mix/tasks/letflow.seed.exam_fixtures.ex`, `test/fixtures/uat/`, and the
   agent docs that cite it (`.claude/agents/ba-analyst.md`,
@@ -269,7 +269,7 @@ BilimBaga.
 
 **1. Decision-record consistency.** No silent contradiction. 0001: module
 `router/0` as a Plug router matches the 0001 addendum (Plug/Bandit stands;
-`api_pipeline.ex:83` `use Plug.Router`). 0004, 0011 §3, 0022 §2 (no fork) are respected.
+`lib/letflow/plugs/api_pipeline.ex` `use Plug.Router`). 0004, 0011 §3, 0022 §2 (no fork) are respected.
 0014/0029 §1: scripts stay out (D7). 0029 §2: `required_roles` stays advisory.
 `on_install/2` leaves 0029 intact because it is reviewed code, not pack content.
 That holds only while the manifest carries no executable content; `pack` is a path,
@@ -277,12 +277,12 @@ so it holds. REQ-045: no process per module, consistent. The 0022 amendment is
 correctly scoped. It did not cite 0032's rule-2 scoping, so I added that
 citation. 0013: `CANDIDATE` deferral is honest, but see R2.
 
-**2. Factual accuracy.** Verified: `solution_pack.ex:184,1627-1639`,
-`authorization.ex:257-262,364-369`, `api_pipeline.ex:163`, `router.tsx:89-112`,
-`AppShell.tsx:23,58`, `lib/letflow/exam/` = 2,998 lines. **Corrected:** the
+**2. Factual accuracy.** Verified: `lib/letflow/definitions/solution_pack.ex`,
+`lib/letflow/api/authorization.ex`, `lib/letflow/plugs/api_pipeline.ex`, `web/src/router.tsx`,
+`web/src/components/layout/AppShell.tsx`, `lib/letflow/exam/` = 2,998 lines. **Corrected:** the
 `tenant_config.ex` row was a doc-comment mention only, and the real edge runs exam → core
-(`certificate.ex:202`). **Corrected:** the prefix is `/api/v1/modules/<id>/…`
-(`router.ex:130` mounts `ApiPipeline` at `/api/v1`) in both files.
+(`lib/letflow/modules/exam/certificate.ex`). **Corrected:** the prefix is `/api/v1/modules/<id>/…`
+(`router.ex` mounts `ApiPipeline` at `/api/v1`) in both files.
 
 **3. OTP/idiom.** D2 is sound. A single app with checked namespace boundaries is
 standard Elixir practice. D3 is feasible without a dependency: `mix xref graph
@@ -297,7 +297,7 @@ It cannot see dynamic `apply/3` or string-built module names. `Registry` over
   `Letflow.Modules.<Id>.*` and `lib/letflow/modules/<id>/`. Name the frontend
   registry exception (e.g. `web/src/modules/registry.ts`).
 - **R2** D4 lists module `permissions` but says nothing about **which roles are granted them**.
-  `authorization.ex:1130` `role_allows?(:CANDIDATE, …)` names exam atoms. Also cover
+  `lib/letflow/api/authorization.ex` `role_allows?(:CANDIDATE, …)` names exam atoms. Also cover
   the ISS-0646 closed-set test and the closed `@type permission` union.
 - **R3** P2 must backfill `tenant_modules` with `exam` for every tenant that has a
   bilimbaga `solution_pack_installs` row. Without that, the D5 404 breaks hard constraint 1.
@@ -308,7 +308,7 @@ It cannot see dynamic `apply/3` or string-built module names. `Registry` over
   `tenant_config.ex`) and cannot reach zero honestly. Use an xref-based code-reference
   check and give the exact `CANDIDATE` carve-out.
 - **R7** State that `/exam-sessions` has no external consumers beyond `web/`
-  (QR verify URLs use `CERTIFICATE_VERIFY_BASE_URL`, `exam_sessions.ex:706-709`).
+  (QR verify URLs use `CERTIFICATE_VERIFY_BASE_URL`, `exam_sessions.ex`).
 
 **2026-09-24 (re-review) — REVIEWER — PASS.** R1–R7 are all addressed and checked
 against the tree.
@@ -317,18 +317,18 @@ against the tree.
   as the only sanctioned importers. The dynamic-`apply` limit is stated.
   Renaming the module to `Catalog` removes the `Registry` shadowing.
 - **R2** D4's `role_grants` fallback is sound. The `PLATFORM_ADMIN` catch-all
-  (`authorization.ex:1005`) still covers module permissions. The `CANDIDATE`
-  clause (`authorization.ex:1130-1139`) must be *removed*, not left above the
+  (`lib/letflow/api/authorization.ex`) still covers module permissions. The `CANDIDATE`
+  clause (`lib/letflow/api/authorization.ex`) must be *removed*, not left above the
   fallback, and D4's "becomes `role_grants`" says exactly that.
 - **R3** The backfill is feasible. `solution_pack_installs` is global
-  (`solution_pack_install.ex:23`), and tenant-scoped migrations use the
+  (`lib/letflow/definitions/solution_pack_install.ex`), and tenant-scoped migrations use the
   `prefix()` guard. **Corrected:** I named the exact
-  `pack_id` (`"bilimbaga-question-bank"`, `pack.json:742`) and the migration shape.
+  `pack_id` (`"bilimbaga-question-bank"`, `pack.json`) and the migration shape.
 - **R4/R5** Uninstall is deferred to an open item. `:ModulesManage` follows the
-  `:TenantsManage` pattern (`authorization.ex:349,598`).
+  `:TenantsManage` pattern (`lib/letflow/api/authorization.ex`).
 - **R6** All three measurements are checkable. **Corrected:** measurement 2 now
-  excludes doc and comment text (moduledoc `authorization.ex:137` names the atoms),
-  and the `CANDIDATE` carve-out now names `role_from_string/1` (`authorization.ex:452`).
+  excludes doc and comment text (moduledoc `lib/letflow/api/authorization.ex` names the atoms),
+  and the `CANDIDATE` carve-out now names `role_from_string/1` (`lib/letflow/api/authorization.ex`).
 - **R7** The caller list matches `grep -rl exam-sessions`. The `test/` directory
   covers the four extra test files.
 

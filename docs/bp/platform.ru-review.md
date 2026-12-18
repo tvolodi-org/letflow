@@ -40,106 +40,106 @@ These pages call no message catalog: the strings are literals in the component (
 
 | Place | Current text | Problem | Proposed |
 |---|---|---|---|
-| pages/admin/platform-migrations/PlatformMigrationConsolePage.tsx:342 | `Platform Migrations` | M | Миграции платформы |
-| pages/admin/event-retention/EventRetentionPage.tsx:219 | `Event Retention` | M | Хранение событий |
-| pages/admin/event-retention/EventRetentionPage.tsx:34 | `Retention summary` | M | Сводка по хранению |
-| pages/admin/event-retention/EventRetentionPage.tsx:43 | `None currently eligible` | M | Сейчас нет подходящих к архивации |
-| pages/admin/event-retention/EventRetentionPage.tsx:141 | `Retired partition` | M | Выведенный раздел |
-| pages/admin/event-retention/EventRetentionPage.tsx:142 | `Protected rows` | M | Защищённые записи |
-| pages/admin/tenants/TenantsPage.tsx:109 | `Display name` | M | Название |
-| pages/admin/tenants/TenantsPage.tsx:300 | `Confirm tenant lifecycle action` | M | Подтвердите действие с компанией |
-| pages/admin/tenants/TenantsPage.tsx:354 | `An unexpected error occurred. Please try again.` | M | Непредвиденная ошибка. Повторите попытку. |
-| pages/admin/tenants/TenantsPage.tsx:359 | `Tenant identifier is invalid. Use lowercase letters, digits, and hyphens only.` | M | Недопустимый идентификатор компании. Используйте строчные латинские буквы, цифры и дефис. |
-| pages/admin/tenants/TenantsPage.tsx:362 | `Unsupported tenant lifecycle action.` | M | Это действие с компанией не поддерживается. |
-| pages/admin/tenants/TenantsPage.tsx:368 | `This tenant no longer exists.` | M | Такой компании больше нет. |
-| pages/admin/tenants/TenantsPage.tsx:371 | `This tenant is inactive. Contact a platform administrator.` | M | Компания отключена. Обратитесь к администратору платформы. |
-| pages/admin/tenants/TenantsPage.tsx:374 | `You are not authorized to manage tenant lifecycle.` | M | У вас нет права управлять состоянием компаний. |
-| pages/admin/tenants/EditTenantPage.tsx:110 | `Cannot update immutable fields. Only display_name, hostname, and redirect_uris may be changed.` | M, T | Эти поля изменить нельзя. Можно менять только название, адрес компании и адреса возврата после входа. |
-| pages/admin/tenants/EditTenantPage.tsx:127 | `Tenant deactivated` / `Tenant reactivated` | M | Компания отключена / Компания снова включена |
-| pages/admin/tenants/EditTenantPage.tsx:133 | `The platform tenant cannot be deactivated.` | M | Компанию платформы отключить нельзя. |
-| pages/admin/tenants/EditTenantPage.tsx:188 | `No changes to save.` | M | Нет изменений для сохранения. |
-| pages/admin/tenants/EditTenantPage.tsx:296 | `Display name` | M | Название |
-| pages/admin/onboarding/RegisterTenantPage.tsx:45 | `The identity provider does not know this realm.` | M, T | Провайдер идентификации не знает такого realm. Проверьте идентификатор. (keep «realm»: the Keycloak term; S3 UNVERIFIED) |
-| pages/admin/onboarding/RegisterTenantPage.tsx:46 | `The realm id must not be blank.` | M | Идентификатор realm не может быть пустым. |
-| pages/admin/onboarding/RegisterTenantPage.tsx:63 | `Slug is required` | M, T | Укажите короткое имя компании (латиницей) |
-| pages/admin/onboarding/RegisterTenantPage.tsx:71 | `Display name is required` | M | Укажите название компании |
-| pages/admin/onboarding/RegisterTenantPage.tsx:77 | `Enter a valid email address` | M | Введите корректный адрес электронной почты |
-| pages/admin/onboarding/RegisterTenantPage.tsx:87 | `Hostname is required` | M | Укажите адрес сайта компании |
-| pages/admin/onboarding/RegisterTenantPage.tsx:121 | `The server rejected the submission due to a validation error. Please check all fields.` | M | Сервер отклонил заявку: часть полей заполнена неверно. Проверьте все поля. |
-| pages/admin/onboarding/RegisterTenantPage.tsx:122 | `The server rejected this realm id.` | M | Сервер не принял этот идентификатор realm. |
+| web/src/pages/admin/platform-migrations/PlatformMigrationConsolePage.tsx | `Platform Migrations` | M | Миграции платформы |
+| web/src/pages/admin/event-retention/EventRetentionPage.tsx | `Event Retention` | M | Хранение событий |
+| web/src/pages/admin/event-retention/EventRetentionPage.tsx | `Retention summary` | M | Сводка по хранению |
+| web/src/pages/admin/event-retention/EventRetentionPage.tsx | `None currently eligible` | M | Сейчас нет подходящих к архивации |
+| web/src/pages/admin/event-retention/EventRetentionPage.tsx | `Retired partition` | M | Выведенный раздел |
+| web/src/pages/admin/event-retention/EventRetentionPage.tsx | `Protected rows` | M | Защищённые записи |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `Display name` | M | Название |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `Confirm tenant lifecycle action` | M | Подтвердите действие с компанией |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `An unexpected error occurred. Please try again.` | M | Непредвиденная ошибка. Повторите попытку. |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `Tenant identifier is invalid. Use lowercase letters, digits, and hyphens only.` | M | Недопустимый идентификатор компании. Используйте строчные латинские буквы, цифры и дефис. |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `Unsupported tenant lifecycle action.` | M | Это действие с компанией не поддерживается. |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `This tenant no longer exists.` | M | Такой компании больше нет. |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `This tenant is inactive. Contact a platform administrator.` | M | Компания отключена. Обратитесь к администратору платформы. |
+| web/src/pages/admin/tenants/TenantsPage.tsx | `You are not authorized to manage tenant lifecycle.` | M | У вас нет права управлять состоянием компаний. |
+| web/src/pages/admin/tenants/EditTenantPage.tsx | `Cannot update immutable fields. Only display_name, hostname, and redirect_uris may be changed.` | M, T | Эти поля изменить нельзя. Можно менять только название, адрес компании и адреса возврата после входа. |
+| web/src/pages/admin/tenants/EditTenantPage.tsx | `Tenant deactivated` / `Tenant reactivated` | M | Компания отключена / Компания снова включена |
+| web/src/pages/admin/tenants/EditTenantPage.tsx | `The platform tenant cannot be deactivated.` | M | Компанию платформы отключить нельзя. |
+| web/src/pages/admin/tenants/EditTenantPage.tsx | `No changes to save.` | M | Нет изменений для сохранения. |
+| web/src/pages/admin/tenants/EditTenantPage.tsx | `Display name` | M | Название |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `The identity provider does not know this realm.` | M, T | Провайдер идентификации не знает такого realm. Проверьте идентификатор. (keep «realm»: the Keycloak term; S3 UNVERIFIED) |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `The realm id must not be blank.` | M | Идентификатор realm не может быть пустым. |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `Slug is required` | M, T | Укажите короткое имя компании (латиницей) |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `Display name is required` | M | Укажите название компании |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `Enter a valid email address` | M | Введите корректный адрес электронной почты |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `Hostname is required` | M | Укажите адрес сайта компании |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `The server rejected the submission due to a validation error. Please check all fields.` | M | Сервер отклонил заявку: часть полей заполнена неверно. Проверьте все поля. |
+| web/src/pages/admin/onboarding/RegisterTenantPage.tsx | `The server rejected this realm id.` | M | Сервер не принял этот идентификатор realm. |
 
 Note: the English literals in these files are also outside the Kazakh catalog, so the same rows are missing in `kk`; the fix is one catalog per page
-(the way `module-rollouts/moduleRolloutsMessages.ts:9` does it: a triple `[en, ru, kk]`).
+(the way `web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts` does it: a triple `[en, ru, kk]`).
 
 ### B. Inconsistent terms across screens
 
 | Place | Current text | Problem | Proposed |
 |---|---|---|---|
-| pages/dashboard/dashboardMessages.ts:24 | `Не удалось загрузить название организации.` | I | …название компании. |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:55 | `Вне окна обновления компании` | I (company here, tenant elsewhere) | keep «компании»; this is the target word |
-| pages/admin/MetricsSummaryPanel.tsx:74, :78, :79 | `Версии модулей по арендаторам`, `…для каждого арендатора`, `…журнале модулей арендатора` | I | …по компаниям; …для каждой компании; …журнале модулей компании |
-| i18n/processDiagramMessages.ts:227, :230, :336 | `недоступен в этом арендаторе`, `В этом арендаторе нет…` | I | …недоступен в вашей компании; В вашей компании нет доступных функций платформы. |
-| lib/letflow/platform_processes/definition_v4.ex:61 | `Регистрация организации` | I | Регистрация компании |
-| lib/letflow/tenant_provisioner/limit_messages.ex:24, :31, :40 | `демо-пространств` (a fourth word for the same thing) | I, S | достигнут лимит демо-компаний; с этого источника за сегодня создано слишком много демо-компаний; для этого почтового домена за сегодня создано слишком много демо-компаний |
-| i18n/processDiagramMessages.ts:86 vs :174, :251 vs :227 | `Функция платформы` / `Платформенная функция` / `платформенных функций` | I | Функция платформы (all four) |
-| pages/admin/HealthDashboardPage.tsx:87 vs :91 | `Ключ секретов` vs `Главный ключ секретов` | I | Главный ключ секретов (both) |
-| pages/admin/HealthDashboardPage.tsx:83 vs :101 | `Сбой` (part) vs `Сбой` (backup state) but «Норма» and «Работает» for ok | I | part: Работает / Не работает; backup: Норма / Сбой |
-| pages/admin/MetricsSummaryPanel.tsx:68, :71, :76 | «сообщите оператору», «позвоните оператору», «обратитесь к оператору» | I | one verb: «сообщите оператору платформы» |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:42 | `Попытка` for column «Attempted» | W (it is a time) | Время попытки |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:43 | `Завершено` for «Completed» (time column) | W | Время завершения |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:38 | `Остановлено` for column «Halted» (a time) | W | Время остановки |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:37 | `Начато` (time column) | W | Время начала |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:36 | `Компании` for a counts column | W | Компаний (успешно / всего) |
+| web/src/pages/dashboard/dashboardMessages.ts | `Не удалось загрузить название организации.` | I | …название компании. |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Вне окна обновления компании` | I (company here, tenant elsewhere) | keep «компании»; this is the target word |
+| web/src/pages/admin/MetricsSummaryPanel.tsx, :78, :79 | `Версии модулей по арендаторам`, `…для каждого арендатора`, `…журнале модулей арендатора` | I | …по компаниям; …для каждой компании; …журнале модулей компании |
+| web/src/i18n/processDiagramMessages.ts, :230, :336 | `недоступен в этом арендаторе`, `В этом арендаторе нет…` | I | …недоступен в вашей компании; В вашей компании нет доступных функций платформы. |
+| lib/letflow/platform_processes/definition_v4.ex | `Регистрация организации` | I | Регистрация компании |
+| lib/letflow/tenant_provisioner/limit_messages.ex, :31, :40 | `демо-пространств` (a fourth word for the same thing) | I, S | достигнут лимит демо-компаний; с этого источника за сегодня создано слишком много демо-компаний; для этого почтового домена за сегодня создано слишком много демо-компаний |
+| web/src/i18n/processDiagramMessages.ts vs :174, :251 vs :227 | `Функция платформы` / `Платформенная функция` / `платформенных функций` | I | Функция платформы (all four) |
+| web/src/pages/admin/HealthDashboardPage.tsx vs :91 | `Ключ секретов` vs `Главный ключ секретов` | I | Главный ключ секретов (both) |
+| web/src/pages/admin/HealthDashboardPage.tsx vs :101 | `Сбой` (part) vs `Сбой` (backup state) but «Норма» and «Работает» for ok | I | part: Работает / Не работает; backup: Норма / Сбой |
+| web/src/pages/admin/MetricsSummaryPanel.tsx, :71, :76 | «сообщите оператору», «позвоните оператору», «обратитесь к оператору» | I | one verb: «сообщите оператору платформы» |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Попытка` for column «Attempted» | W (it is a time) | Время попытки |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Завершено` for «Completed» (time column) | W | Время завершения |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Остановлено` for column «Halted» (a time) | W | Время остановки |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Начато` (time column) | W | Время начала |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Компании` for a counts column | W | Компаний (успешно / всего) |
 
 ### C. Too technical for the reader of the text
 
 | Place | Current text | Problem | Proposed |
 |---|---|---|---|
-| pages/admin/HealthDashboardPage.tsx:91 | `…Проверьте LETFLOW_SECRETS_MASTER_KEY в окружении сервиса.` | T | Главный ключ секретов отсутствует или неверен. Сообщите оператору платформы: нужно проверить настройку ключа секретов сервиса. |
-| pages/admin/HealthDashboardPage.tsx:94 | `…(LETFLOW_BACKUP_STATUS_DIR не задана). Попросите инфраструктуру проверить файлы статуса.` | T | На этом сервере не настроено чтение состояния резервных копий. Попросите инфраструктуру включить его. |
-| pages/admin/HealthDashboardPage.tsx:105 | `См. docs/runbooks/backup-restore.md и сообщите…` | T | Резервное копирование не в порядке. Сообщите оператору платформы (инструкция по восстановлению: «Резервные копии и восстановление»). |
-| pages/admin/HealthDashboardPage.tsx:89, :90, :92 | PostgreSQL, «миграции релиза», Keycloak, OIDC | T | keep names of products; replace «Выполните миграции релиза» by «Попросите оператора применить обновление базы данных» |
-| pages/admin/HealthDashboardPage.tsx:96, :97, :98 | `Последний дамп`, `Последняя базовая копия`, `Последняя очистка` | T | Последняя резервная копия (дамп); Последняя полная копия; Последняя очистка старых копий |
-| pages/admin/MetricsPage.tsx:23 | `endpoint /metrics вернул не текст Prometheus` | T | Метрики недоступны в этой установке: служба не отдаёт показатели в формате Prometheus. |
-| pages/admin/MetricsSummaryPanel.tsx:58, :59, :60 | `занято слотов`, `вызовов медленнее 1 с с момента запуска сервиса`, `мин с последнего запуска` | T | занято подключений; доля вызовов дольше 1 с с момента запуска; минут с последнего запуска |
+| web/src/pages/admin/HealthDashboardPage.tsx | `…Проверьте LETFLOW_SECRETS_MASTER_KEY в окружении сервиса.` | T | Главный ключ секретов отсутствует или неверен. Сообщите оператору платформы: нужно проверить настройку ключа секретов сервиса. |
+| web/src/pages/admin/HealthDashboardPage.tsx | `…(LETFLOW_BACKUP_STATUS_DIR не задана). Попросите инфраструктуру проверить файлы статуса.` | T | На этом сервере не настроено чтение состояния резервных копий. Попросите инфраструктуру включить его. |
+| web/src/pages/admin/HealthDashboardPage.tsx | `См. docs/runbooks/backup-restore.md и сообщите…` | T | Резервное копирование не в порядке. Сообщите оператору платформы (инструкция по восстановлению: «Резервные копии и восстановление»). |
+| web/src/pages/admin/HealthDashboardPage.tsx, :90, :92 | PostgreSQL, «миграции релиза», Keycloak, OIDC | T | keep names of products; replace «Выполните миграции релиза» by «Попросите оператора применить обновление базы данных» |
+| web/src/pages/admin/HealthDashboardPage.tsx, :97, :98 | `Последний дамп`, `Последняя базовая копия`, `Последняя очистка` | T | Последняя резервная копия (дамп); Последняя полная копия; Последняя очистка старых копий |
+| web/src/pages/admin/MetricsPage.tsx | `endpoint /metrics вернул не текст Prometheus` | T | Метрики недоступны в этой установке: служба не отдаёт показатели в формате Prometheus. |
+| web/src/pages/admin/MetricsSummaryPanel.tsx, :59, :60 | `занято слотов`, `вызовов медленнее 1 с с момента запуска сервиса`, `мин с последнего запуска` | T | занято подключений; доля вызовов дольше 1 с с момента запуска; минут с последнего запуска |
 
 ### D. Machine-sounding or hard to read
 
 | Place | Current text | Problem | Proposed |
 |---|---|---|---|
-| pages/admin/MetricsSummaryPanel.tsx:77 | `Очереди задач для чтения пока нет, а плановые проверки не записывают время последнего запуска. Пока так, если…` | S | Состояние очереди и плановых проверок здесь пока не видно. Если плановая задача не сработала, сообщите оператору платформы. |
-| pages/admin/MetricsSummaryPanel.tsx:78 | `Нужна отдельная страница, читающая модули самого арендатора. Пока её нет, обратитесь…` | S, T (describes a missing feature to the user) | Версии модулей здесь не показываются. Чтобы узнать версию модуля компании, обратитесь к оператору платформы. |
-| pages/admin/MetricsSummaryPanel.tsx:79 | `…хранится в журнале модулей арендатора, который эта страница пока не умеет читать. Пока так, обратитесь…` | S | Результат последнего обновления модуля здесь не показывается. Обратитесь к оператору платформы. |
-| pages/admin/MetricsSummaryPanel.tsx:57 | `в минуту` as a unit next to «Запросов в минуту» | S (repeats) | show «запросов/мин» once |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:21 | `Запуск развёртывания не завершился. Проверьте список и повторите попытку, если его там нет.` | S | Не удалось запустить развертывание. Проверьте список: если его там нет, повторите попытку. |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:64 | `Остановлено после {count} ошибок подряд…` (plural not declared) | W (grammar: «после 1 ошибок») | use ICU plural: «после {count, plural, one {# ошибки} few {# ошибок} many {# ошибок} other {# ошибки}} подряд» (check the ICU plural support of the catalog: UNVERIFIED) |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:59 | `Ошибок подряд: {count} из {limit}` | ok, kept as is (no plural problem: a colon form) | no change |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:52 | `Вне окна` | S | Вне окна обновления |
-| pages/admin/module-rollouts/moduleRolloutsMessages.ts:50 | `Ошибка` as an outcome | I (other outcomes are states) | Не удалось |
-| pages/admin/HealthDashboardPage.tsx:77 | `Если пользователи всё же жалуются на проблемы, откройте «Метрики».` | ok | no change |
+| web/src/pages/admin/MetricsSummaryPanel.tsx | `Очереди задач для чтения пока нет, а плановые проверки не записывают время последнего запуска. Пока так, если…` | S | Состояние очереди и плановых проверок здесь пока не видно. Если плановая задача не сработала, сообщите оператору платформы. |
+| web/src/pages/admin/MetricsSummaryPanel.tsx | `Нужна отдельная страница, читающая модули самого арендатора. Пока её нет, обратитесь…` | S, T (describes a missing feature to the user) | Версии модулей здесь не показываются. Чтобы узнать версию модуля компании, обратитесь к оператору платформы. |
+| web/src/pages/admin/MetricsSummaryPanel.tsx | `…хранится в журнале модулей арендатора, который эта страница пока не умеет читать. Пока так, обратитесь…` | S | Результат последнего обновления модуля здесь не показывается. Обратитесь к оператору платформы. |
+| web/src/pages/admin/MetricsSummaryPanel.tsx | `в минуту` as a unit next to «Запросов в минуту» | S (repeats) | show «запросов/мин» once |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Запуск развёртывания не завершился. Проверьте список и повторите попытку, если его там нет.` | S | Не удалось запустить развертывание. Проверьте список: если его там нет, повторите попытку. |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Остановлено после {count} ошибок подряд…` (plural not declared) | W (grammar: «после 1 ошибок») | use ICU plural: «после {count, plural, one {# ошибки} few {# ошибок} many {# ошибок} other {# ошибки}} подряд» (check the ICU plural support of the catalog: UNVERIFIED) |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Ошибок подряд: {count} из {limit}` | ok, kept as is (no plural problem: a colon form) | no change |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Вне окна` | S | Вне окна обновления |
+| web/src/pages/admin/module-rollouts/moduleRolloutsMessages.ts | `Ошибка` as an outcome | I (other outcomes are states) | Не удалось |
+| web/src/pages/admin/HealthDashboardPage.tsx | `Если пользователи всё же жалуются на проблемы, откройте «Метрики».` | ok | no change |
 
 ### E. Designer platform-call messages (shared with the platform area)
 
 | Place | Current text | Problem | Proposed |
 |---|---|---|---|
-| i18n/designerErrorMessages.ts:23 | `Шаг вызова платформы заполнен неверно.` | I | Шаг «вызов функции платформы» заполнен неверно. |
-| i18n/designerErrorMessages.ts:24 | `Активировать этот процесс может только администратор платформы.` | ok | no change |
-| i18n/designerErrorMessages.ts:27 | `Параметр ссылается на внутреннее системное…` | T | Параметр ссылается на служебное значение, которое здесь недоступно. Используйте переменную процесса. |
-| i18n/designerErrorMessages.ts:35 | `Эта функция не разрешена в вашей компании.` | ok (uses «компании»: the target term) | no change |
-| i18n/processDiagramMessages.ts:231 | `Аргументы` | I (the error texts say «параметр») | Параметры |
-| i18n/processDiagramMessages.ts:232 | `Значения, записываемые в процесс` | S | Что функция запишет в процесс |
-| i18n/processDiagramMessages.ts:237 | `Фиксированное значение` | ok | no change |
-| i18n/processDiagramMessages.ts:244, :245, :246 | `из формы запуска`, `из предыдущего шага`, `из данных исполнителя` | ok | no change |
-| i18n/processDiagramMessages.ts:174 | `Платформенная функция удалена: у ш…` | I | Функция платформы удалена: … |
-| i18n/processDiagramMessages.ts:240 (en text read, ru not quoted) | variable-name rule | UNVERIFIED (ru not read in this step) | recheck |
+| web/src/i18n/designerErrorMessages.ts | `Шаг вызова платформы заполнен неверно.` | I | Шаг «вызов функции платформы» заполнен неверно. |
+| web/src/i18n/designerErrorMessages.ts | `Активировать этот процесс может только администратор платформы.` | ok | no change |
+| web/src/i18n/designerErrorMessages.ts | `Параметр ссылается на внутреннее системное…` | T | Параметр ссылается на служебное значение, которое здесь недоступно. Используйте переменную процесса. |
+| web/src/i18n/designerErrorMessages.ts | `Эта функция не разрешена в вашей компании.` | ok (uses «компании»: the target term) | no change |
+| web/src/i18n/processDiagramMessages.ts | `Аргументы` | I (the error texts say «параметр») | Параметры |
+| web/src/i18n/processDiagramMessages.ts | `Значения, записываемые в процесс` | S | Что функция запишет в процесс |
+| web/src/i18n/processDiagramMessages.ts | `Фиксированное значение` | ok | no change |
+| web/src/i18n/processDiagramMessages.ts, :245, :246 | `из формы запуска`, `из предыдущего шага`, `из данных исполнителя` | ok | no change |
+| web/src/i18n/processDiagramMessages.ts | `Платформенная функция удалена: у ш…` | I | Функция платформы удалена: … |
+| web/src/i18n/processDiagramMessages.ts (en text read, ru not quoted) | variable-name rule | UNVERIFIED (ru not read in this step) | recheck |
 
 ### F. Mobile and server
 
 | Place | Current text | Problem | Proposed |
 |---|---|---|---|
-| apps/mobile/lib/i18n/l10n/app_ru.arb:10-11 | `Компания не найдена` / `Не удалось найти компанию по этому коду…` | ok, uses the target term «компания» | no change; the mobile app has no other platform-scope string (grep `tenant\|platform\|company\|арендат` over `app_ru.arb` returned only these two keys) |
-| lib/letflow/platform_processes/definition_v4.ex:61 | see B | I | Регистрация компании |
-| lib/letflow/tenant_provisioner/limit_messages.ex:24-43 | see B | I, S | see B |
+| apps/mobile/lib/i18n/l10n/app_ru.arb | `Компания не найдена` / `Не удалось найти компанию по этому коду…` | ok, uses the target term «компания» | no change; the mobile app has no other platform-scope string (grep `tenant\|platform\|company\|арендат` over `app_ru.arb` returned only these two keys) |
+| lib/letflow/platform_processes/definition_v4.ex | see B | I | Регистрация компании |
+| lib/letflow/tenant_provisioner/limit_messages.ex | see B | I, S | see B |
 
 ## Summary for the owner
 

@@ -19,13 +19,13 @@ Verdicts: **blocked** (the stated blocker still holds), **closable** (the blocke
 
 * Roster: `grep -in "storekeeper\|PROCESS_DESIGNER" test/fixtures/uat/actors.yaml` finds only a comment (line 186);
   `builtin_roles` entries show two TENANT_ADMIN actors (swiftroute-alice, bilimbaga-admin), no second SwiftRoute administrator; one `CANDIDATE` actor (line 138).
-* Exam notification switch: `grep -rn exam_notifications_enabled config lib` gives `false` in `config/config.exs:188`.
+* Exam notification switch: `grep -rn exam_notifications_enabled config lib` gives `false` in `config/config.exs`.
 * Exam assignment route: `grep -n assign lib/letflow/modules/exam/router.ex` finds only `conn.assigns` and the
   `not_assigned` refusal; no route writes an assignment (REQ-582 open question 3 still open).
 * Webhook delivery trigger: `grep -rn "Webhooks.deliver" lib` outside `webhooks.ex` finds only docs and moduledoc
   mentions, no caller.
 * Module settings: `grep -n settings_schema lib/letflow/modules/*/*.ex` now finds real schemas in
-  `assets/assets.ex:192` and `stock/stock.ex:327` (assets is wrapped by the pack `modules/assets/pack.json`).
+  `lib/letflow/modules/assets/assets.ex` and `lib/letflow/modules/stock/stock.ex` (assets is wrapped by the pack `modules/assets/pack.json`).
 * Agent routers: `lib/letflow/router.ex` lines 91 to 93 still list `AgentRequests`, `AgentResponses`, `AgentEvents` as deferred.
 
 ## Table
@@ -62,7 +62,7 @@ Verdicts: **blocked** (the stated blocker still holds), **closable** (the blocke
 | 28 | tenant-administration-31-print-override-second-administrator-activation-and-audit | ENV_NOT_SUPPORTED | #3289 | blocked | Needs an owner-approved second SwiftRoute administrator (roster has two TENANT_ADMIN actors: swiftroute-alice, bilimbaga-admin). |
 | 29 | tenant-administration-53-notification-delivery-assign-sends-and-logs | GAP | #3310 | permanent | Needs a failing mail adapter or direct DB writes; backend tests cover the rest. |
 | 30 | tenant-administration-59-print-templates-screen-second-administrator-activates-and-retires | ENV_NOT_SUPPORTED | #3436 | blocked | Same second-administrator need as row 28. |
-| 31 | tenant-administration-65-solution-pack-override-closed-list-and-reason-refusals | GAP | #3353 | **closable** | `review` says "revisit when a shipped module declares a settings schema": `assets` (`assets.ex:192`, pack `modules/assets/pack.json`, built in #3929) and `stock` now do. Follow-up: write the accepted and undeclared-key steps against assets, run, then remove. Confirm first that the QA company has assets installed. |
+| 31 | tenant-administration-65-solution-pack-override-closed-list-and-reason-refusals | GAP | #3353 | **closable** | `review` says "revisit when a shipped module declares a settings schema": `assets` (`lib/letflow/modules/assets/assets.ex`, pack `modules/assets/pack.json`, built in #3929) and `stock` now do. Follow-up: write the accepted and undeclared-key steps against assets, run, then remove. Confirm first that the QA company has assets installed. |
 | 32 | tenant-administration-73-pack-overrides-screen-list-create-edit-and-retire | GAP | #3523 | permanent | Loading and server-error states need a held or failing request; they stay web unit tests. |
 | 33 | tenant-administration-75-pack-update-report-override-outcomes-errors-and-languages | GAP | #3523 | blocked | No roster user holds module-management without override-management (same roles in `docs/roles.md`); `property_gone` needs a shortened list. |
 | 34 | tenant-administration-78-role-sidebar-storekeeper | GAP | T-1583 | blocked | No STOREKEEPER account in the roster (checked); owner or infra provisions it. |

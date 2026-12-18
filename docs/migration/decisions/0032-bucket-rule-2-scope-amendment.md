@@ -205,8 +205,8 @@ not exist as standing text.** Verified three ways against the tree on
 `stage-10-bilimbaga-vertical.md`, returns exactly two hits:
 
 ```
-docs/migration/stage-10-bilimbaga-vertical.md:331:itself (see this stage file's own hard constraint above).
-docs/migration/stage-10-bilimbaga-vertical.md:605:decision `0030`'s Finding 1 and this file's own hard constraint; until it
+docs/migration/stage-10-bilimbaga-vertical.md:itself (see this stage file's own hard constraint above).
+docs/migration/stage-10-bilimbaga-vertical.md:decision `0030`'s Finding 1 and this file's own hard constraint; until it
 ```
 
 Both are back-references ("see... above," "and this file's own...") to a
@@ -336,7 +336,7 @@ source wording for all five and confirm the record's verdicts:
 - Clause 1: `0022` rule 2 quoted correctly; verdict (supported as proposed) is
   right — the text's own "why the behaviour is not expressible..." presupposes
   a live A/B question, which is the anchor clause 3 needs.
-- Clause 2: read `REQ-306` directly (`docs/requirements.yaml:18911`) —
+- Clause 2: read `REQ-306` directly (`docs/requirements.yaml`) —
   description states verbatim *"bucket: B. Test coverage for a generic
   pack-format capability — nothing here names an exam, per 0022's rule 1,"*
   no rule-2 sign-off anywhere in the entry. Matches the record's claim exactly.
@@ -344,10 +344,10 @@ source wording for all five and confirm the record's verdicts:
   *"A Playwright spec and an inventory document were never candidates for A or
   B; the question has no possible answer, so the gate has nothing to bite
   on."* This is what the record quotes. REQ-353's own dispatch text
-  (`docs/requirements.yaml:25670-25673`) does paraphrase it as "was never a
+  (`docs/requirements.yaml`) does paraphrase it as "was never a
   candidate for either" / "is not a gate" — neither string is in the stage
   file. The record's correction is accurate, not invented.
-- Clause 4: read `REQ-345` directly (`docs/requirements.yaml:24461`) — carries
+- Clause 4: read `REQ-345` directly (`docs/requirements.yaml`) — carries
   an inline "RULE-2 SIGN-OFF" section citing the 2026-09-14 adjudication by
   name with the same two one-sentence bullets the record quotes. Matches.
 - Clause 5: stage-file measurement convention (lines 578-587) confirmed

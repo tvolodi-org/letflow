@@ -77,18 +77,18 @@ unaffected and continues to promote exactly as `0023` already describes.
 ### Sub-question 1
 
 **The soft-delete semantics, read from source.**
-`Letflow.Entities.Records.delete_record/2` (`lib/letflow/entities/records.ex:199-219`)
+`Letflow.Entities.Records.delete_record/2` (`lib/letflow/entities/records.ex`)
 never issues a SQL `DELETE` against a record's row. It resolves the
 existing `entity_record_latest`-equivalent row (`fetch_existing_record/3`),
 and if it is not already `deleted`, runs the same `run_command/2` pipeline
-`create_record/2`/`update_record/2` use (`records.ex:225-242`), which
+`create_record/2`/`update_record/2` use (`lib/letflow/entities/records.ex`), which
 appends an `ENTITY_RECORD_DELETED` event and then calls
 `upsert_record_latest/3`. That function's `:delete` clause
-(`records.ex:289-298`) sets `deleted: kind == :delete` on an **update** to
+(`lib/letflow/entities/records.ex`) sets `deleted: kind == :delete` on an **update** to
 the existing row — it is an `UPDATE ... SET deleted = true`, not a `DELETE
 FROM`. The row referenced by any promoted FK stays physically present,
 indefinitely, exactly as before the soft delete. `ensure_not_deleted/2`
-(`records.ex:388`) is what later call sites use to treat a `deleted: true`
+(`lib/letflow/entities/records.ex`) is what later call sites use to treat a `deleted: true`
 row as gone at the application layer; the database never sees it that way.
 
 **Consequence: the `ON DELETE` clause is inert on the application's own
@@ -173,7 +173,7 @@ record adopts it rather than inventing a new one.
 
 **Why plain-text is the default, not tsvector.** This project already has
 one full-text-search feature — `Letflow.Definitions.search/2` (REQ-042,
-`lib/letflow/definitions.ex:79-88`) — and it is explicit that this was a
+`lib/letflow/definitions.ex`) — and it is explicit that this was a
 deliberate choice, not an oversight: "adds zero new indexes (no
 `idx_def_name`, no GIN/`tsvector` index)," ranking via `ILIKE` alone, ported
 from the predecessor system's `store.zig` specifically because "search
@@ -301,12 +301,12 @@ a tenant schema boundary. No INV-1 violation exists in this design.
 **Checklist verification:**
 
 1. **Central claim confirmed by direct read.** `Letflow.Entities.Records.delete_record/2`
-   (`records.ex:199-219`) never issues a SQL `DELETE`. It resolves the
+   (`lib/letflow/entities/records.ex`) never issues a SQL `DELETE`. It resolves the
    existing row via `fetch_existing_record/3`, and — when not already
    `deleted` — runs the shared `run_command/2` pipeline
-   (`records.ex:225-242`), which appends an `ENTITY_RECORD_DELETED` event
+   (`lib/letflow/entities/records.ex`), which appends an `ENTITY_RECORD_DELETED` event
    and calls `upsert_record_latest/3`. That function's `:update`/`:delete`
-   clause (`records.ex:289-298`) does
+   clause (`lib/letflow/entities/records.ex`) does
    `ctx.existing_record |> Latest.update_changeset(%{..., deleted: kind == :delete, ...}) |> repo.update(prefix: ctx.prefix)`
    — a genuine `UPDATE ... SET deleted = true, ...`, never a `DELETE FROM`.
    The referenced row stays physically present. The record's claim that
@@ -433,7 +433,7 @@ reconciling `group_members`) should know about, not a defect that
 invalidates the decision.
 
 **3. Full-text-search idiom fit — confirmed accurate, no missed
-precedent.** `lib/letflow/definitions.ex:79-88` is exactly the `search/2`
+precedent.** `lib/letflow/definitions.ex` is exactly the `search/2`
 moduledoc section cited, and its text ("adds zero new indexes (no
 `idx_def_name`, no GIN/`tsvector` index)") is accurately characterized as
 the sole existing full-text-search precedent, landing on the simple

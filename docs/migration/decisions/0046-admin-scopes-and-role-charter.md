@@ -384,11 +384,11 @@ Route: `GET /promotions/platform-events`.
 
 New classification: tenant scope, permission `:PromotionsRead`. No separate platform-events permission exists.
 
-Evidence that the route reads only the caller's own schema: the handler takes `opts = conn.assigns.scoped_opts` and passes `prefix: Keyword.fetch!(opts, :prefix)` to the store (`lib/letflow/routers/promotions.ex:859,865`); `EventStore.list_platform_events/1` reads the prefix from its params and runs `Repo.all(prefix: prefix)` (`lib/letflow/event_store.ex:1111,1123`); `scoped_opts` is built from `auth_context.tenant_id` by `Context.scoped_repo_opts/1` and assigned in `lib/letflow/plugs/authorize.ex:103,132`. No request value selects the schema.
+Evidence that the route reads only the caller's own schema: the handler takes `opts = conn.assigns.scoped_opts` and passes `prefix: Keyword.fetch!(opts, :prefix)` to the store (`lib/letflow/routers/promotions.ex::GET /api/v1/promotions`); `EventStore.list_platform_events/1` reads the prefix from its params and runs `Repo.all(prefix: prefix)` (`lib/letflow/event_store.ex`); `scoped_opts` is built from `auth_context.tenant_id` by `Context.scoped_repo_opts/1` and assigned in `lib/letflow/plugs/authorize.ex`. No request value selects the schema.
 
 Residual: the event payload can name other tenants' ids. Tenant-id keys (any key ending in `tenant_id`, at any depth) are omitted from the response for every caller that is not a platform-tenant operator (REQ-446 design, sections 4a and 4b). Not closed by that rule, and tracked as an exception: Q-981 / GH #2266 / ISS-0999 (`source_definition_id`, `review_id`, `actor_id`; to be handled with an allowlist per event type).
 
-The D3 binding condition for `:PromotionsRead`, `:PromotionsManage`, `:DefinitionsRollback` and the promote route is met by the source-tenant ownership check of REQ-446 design section 4, citing `lib/letflow/routers/tenants.ex:451` and `lib/letflow/api/tenant_target.ex:31-39`.
+The D3 binding condition for `:PromotionsRead`, `:PromotionsManage`, `:DefinitionsRollback` and the promote route is met by the source-tenant ownership check of REQ-446 design section 4, citing `lib/letflow/routers/tenants.ex::POST /api/v1/tenants/:slug/first-admin/reset` and `lib/letflow/api/tenant_target.ex`.
 
 ## Closure of the platform-events payload residual (ISS-0999 / Q-981), 2026-10-06
 
@@ -396,11 +396,11 @@ This section is appended; no earlier text in this record was changed and no deci
 
 Design: `lib/letflow/design/iss0999-platform-events-allowlist.md`. For this route it supersedes section 4a of the REQ-446 design (key-suffix matching).
 
-Route scope is unchanged: tenant scope under `:PromotionsRead` (`lib/letflow/routers/promotions.ex:221`).
+Route scope is unchanged: tenant scope under `:PromotionsRead` (`lib/letflow/routers/promotions.ex::POST /api/v1/promotions`).
 
 What a caller that is not a platform-tenant operator now sees:
 
-- The payload is shaped by a per-event-type allowlist (`@platform_event_allowlist`, `lib/letflow/routers/promotions.ex:954`; applied in `shape_platform_event_payload/3`, line 999-1020). Only allowlisted scalar keys are kept (map or list values are omitted, fail closed).
+- The payload is shaped by a per-event-type allowlist (`@platform_event_allowlist`, `lib/letflow/routers/promotions.ex::GET /api/v1/promotions`; applied in `shape_platform_event_payload/3`, line 999-1020). Only allowlisted scalar keys are kept (map or list values are omitted, fail closed).
 - Tenant-id keys on the allowlist are kept only when the value is the caller's own tenant id.
 - `source_definition_id`, `review_id` and the teardown `error` text are omitted.
 - The item has no `actor_id` key (`platform_event_map/2`, line 980; the actor may be a user of another tenant).
@@ -411,26 +411,26 @@ Remaining tracked item: `GET /promotions/:id/context` keeps the key-suffix rule 
 
 ## Closure of the /context payload residual (ISS-1021 / Q-1003), 2026-10-06
 
-This section is appended; no earlier text in this record was changed and no decision text changed. It records that the tracked item left open by the ISS-0999 closure section above (`GET /promotions/:id/context` keeping the key-suffix `tenant_id` rule of the REQ-446 design, section 4b) is closed by a top-level key allowlist on `serialised_plan` for every caller that is not a platform-tenant operator. Route scope and permission are unchanged (tenant scope, `:PromotionsRead`; `authz_get "/:id/context"`, `lib/letflow/routers/promotions.ex:232`).
+This section is appended; no earlier text in this record was changed and no decision text changed. It records that the tracked item left open by the ISS-0999 closure section above (`GET /promotions/:id/context` keeping the key-suffix `tenant_id` rule of the REQ-446 design, section 4b) is closed by a top-level key allowlist on `serialised_plan` for every caller that is not a platform-tenant operator. Route scope and permission are unchanged (tenant scope, `:PromotionsRead`; `authz_get "/:id/context"`, `lib/letflow/routers/promotions.ex::GET /api/v1/promotions/platform-events`).
 
 Design: `lib/letflow/design/iss1021-context-plan-allowlist.md`. For this route it supersedes section 4b of the REQ-446 design (key-suffix matching).
 
-What a non-operator now sees in `serialised_plan` (`shape_plan/2`, `lib/letflow/routers/promotions.ex:1080-1119`; allowlist `@plan_allowlist`, line 1054; applied in `review_context_map/2`, line 548):
+What a non-operator now sees in `serialised_plan` (`shape_plan/2`, `lib/letflow/routers/promotions.ex::GET /api/v1/promotions`; allowlist `@plan_allowlist`, line 1054; applied in `review_context_map/2`, line 548):
 
 - `process_key` and `base_version`, when scalar.
 - `source_tenant_id` and `target_tenant_id`, only when the value is the caller's own tenant id.
 - `source_definition_id` and `target_definition_id`, only when scalar and the same side's tenant id (`source_tenant_id` / `target_tenant_id`) is the caller's own tenant id.
 - `entries`, as stored, forced to a list (`[]` when absent or not a list).
 - Every other top-level key (unknown and legacy keys, including odd tenant-id spellings and a nested `meta`) is dropped.
-- A plan that is not a map becomes `{"entries": []}` (`lib/letflow/routers/promotions.ex:1121`).
+- A plan that is not a map becomes `{"entries": []}` (`lib/letflow/routers/promotions.ex::GET /api/v1/promotions`).
 
 A platform-tenant operator sees the plan unchanged (`shape_plan(plan, :operator)`, line 1078). The other keys of the context envelope are unchanged, including `requested_by` (accepted, residual R5).
 
-Remaining STANDING TRACKED exception R1 (INV-10), not closed here: `entries` is returned as stored. Plan `entries` carry both the source and the target graph content (`lib/letflow/definitions/promotion_plan.ex:199-243`), and an operator-created review that names foreign tenants lives in the platform tenant's schema. A non-operator reader of that schema, and legacy rows, can therefore read other tenants' graph content through `entries`. Tracked as Q-1005 / GH #2297 / ISS-1023.
+Remaining STANDING TRACKED exception R1 (INV-10), not closed here: `entries` is returned as stored. Plan `entries` carry both the source and the target graph content (`lib/letflow/definitions/promotion_plan.ex`), and an operator-created review that names foreign tenants lives in the platform tenant's schema. A non-operator reader of that schema, and legacy rows, can therefore read other tenants' graph content through `entries`. Tracked as Q-1005 / GH #2297 / ISS-1023.
 
 ## Closure of the plan entries residual (ISS-1023 / Q-1005), 2026-10-06
 
-Design: `lib/letflow/design/iss1023-context-entries-own-sides.md`. Spec: `test/specs/ISS-1023.md`. No earlier text and no decision text above is changed; this section is appended. Route scope and permission are unchanged (`GET /promotions/:id/context`, tenant scope, `:PromotionsRead`, `lib/letflow/routers/promotions.ex:233`).
+Design: `lib/letflow/design/iss1023-context-entries-own-sides.md`. Spec: `test/specs/ISS-1023.md`. No earlier text and no decision text above is changed; this section is appended. Route scope and permission are unchanged (`GET /promotions/:id/context`, tenant scope, `:PromotionsRead`, `lib/letflow/routers/promotions.ex::GET /api/v1/promotions/platform-events`).
 
 R1 of the ISS-1021 closure section above ("`entries` is returned as stored", tracked as Q-1005 / GH #2297 / ISS-1023) is closed for plans naming a foreign tenant. Plan `entries` carry both tenants' graph content (nodes, edges, variable schemas, service bindings, module refs), and an operator-created review naming foreign tenants B and C lives in the platform tenant P's schema, so a non-operator reader of P's schema could receive B's and C's content.
 
@@ -443,7 +443,7 @@ Evidence (`lib/letflow/routers/promotions.ex`, current line numbers):
 - `shape_plan/2` entries step: lines 1116-1121 (stored list only when `entries_visible?(plan, own)`, else `[]`); the non-operator map clause starts at 1084, `shape_plan(plan, :operator)` is unchanged at 1082, the non-map clause at 1125.
 - The route: `authz_get "/:id/context", :PromotionsRead` at line 233, unchanged.
 
-AC5 finding (who can read P's reviews, established from code, not from the issue's assumption). Only `PLATFORM_ADMIN` holds `:PromotionsRead` today, through the unconditional catch-all `core_role_allows?(:PLATFORM_ADMIN, _permission), do: true` (`lib/letflow/api/authorization.ex:1301`); no other core role grants it (explicit lists below that line) and the Catalog fallback registers no such grant. The role set is closed at six atoms (`@roles`, `authorization.ex:376`); `TENANT_ADMIN` and `TENANT_AUDITOR` exist only as planned roles (`docs/roles.md` matrix; `role_from_string/1`, `authorization.ex:597-602`, maps every other string to no role), pending REQ-447. With the platform pin set to P, P's `PLATFORM_ADMIN` is the operator and sees the plan unchanged, so with a correctly pinned platform no non-operator can read P's operator-created reviews today. The exposure is real in three cases: the pin unset or pointing elsewhere (P's `PLATFORM_ADMIN` is then a non-operator); legacy rows naming foreign tenants in an ordinary tenant's schema, read by that tenant's `PLATFORM_ADMIN`; and as soon as REQ-447 grants `:PromotionsRead` below `PLATFORM_ADMIN`. Ordering note: REQ-447 must be ordered after this fix, because any such grant makes P's operator-created reviews readable by non-operators. `docs/requirements.yaml` is not edited here; a test pins the denied roles and fails when the matrix changes.
+AC5 finding (who can read P's reviews, established from code, not from the issue's assumption). Only `PLATFORM_ADMIN` holds `:PromotionsRead` today, through the unconditional catch-all `core_role_allows?(:PLATFORM_ADMIN, _permission), do: true` (`lib/letflow/api/authorization.ex`); no other core role grants it (explicit lists below that line) and the Catalog fallback registers no such grant. The role set is closed at six atoms (`@roles`, `lib/letflow/api/authorization.ex`); `TENANT_ADMIN` and `TENANT_AUDITOR` exist only as planned roles (`docs/roles.md` matrix; `role_from_string/1`, `lib/letflow/api/authorization.ex`, maps every other string to no role), pending REQ-447. With the platform pin set to P, P's `PLATFORM_ADMIN` is the operator and sees the plan unchanged, so with a correctly pinned platform no non-operator can read P's operator-created reviews today. The exposure is real in three cases: the pin unset or pointing elsewhere (P's `PLATFORM_ADMIN` is then a non-operator); legacy rows naming foreign tenants in an ordinary tenant's schema, read by that tenant's `PLATFORM_ADMIN`; and as soon as REQ-447 grants `:PromotionsRead` below `PLATFORM_ADMIN`. Ordering note: REQ-447 must be ordered after this fix, because any such grant makes P's operator-created reviews readable by non-operators. `docs/requirements.yaml` is not edited here; a test pins the denied roles and fails when the matrix changes.
 
 Remaining residuals (accepted, named here for REVIEWER and SECURITY-REVIEWER):
 
@@ -454,9 +454,9 @@ Remaining residuals (accepted, named here for REVIEWER and SECURITY-REVIEWER):
 - R6: `plan_digest` covers the unshaped plan and cannot be verified from the shaped plan (already so).
 - R9: a non-operator can infer from `entries == []` that the review names another tenant (a builder never stores an empty plan); already implied by the omitted tenant ids.
 
-Tracked, not closed here: R10. `handle_approve` (`promotions.ex:572`) and `handle_reject` (`promotions.ex:609`) are not gated by the stored tenant ids; only `apply` (`promotions.ex:645`) and `run-assertions` (`promotions.ex:779`) call `stored_tenants_authorized?/3` (defined at 669). A non-operator `:PromotionsManage` holder can therefore approve or reject a foreign-named review in its own schema and learns only the status; the change touches the caller's own schema only and `apply` stays blocked. Tracked as Q-1008 / GH #2305 / ISS-1026.
+Tracked, not closed here: R10. `handle_approve` (`lib/letflow/routers/promotions.ex::GET /api/v1/promotions`) and `handle_reject` (`lib/letflow/routers/promotions.ex::GET /api/v1/promotions`) are not gated by the stored tenant ids; only `apply` (`lib/letflow/routers/promotions.ex::GET /api/v1/promotions`) and `run-assertions` (`lib/letflow/routers/promotions.ex::GET /api/v1/promotions`) call `stored_tenants_authorized?/3` (defined at 669). A non-operator `:PromotionsManage` holder can therefore approve or reject a foreign-named review in its own schema and learns only the status; the change touches the caller's own schema only and `apply` stays blocked. Tracked as Q-1008 / GH #2305 / ISS-1026.
 
-INFO (optional hardening, not done): `own_tenant_value?/2` (`promotions.ex:1140`) returns true for an empty own id with an empty value; this is unreachable through the route because the authorization layer rejects a tenant id that cannot be resolved, so the gate cannot be satisfied by an empty id in practice.
+INFO (optional hardening, not done): `own_tenant_value?/2` (`lib/letflow/routers/promotions.ex::GET /api/v1/promotions`) returns true for an empty own id with an empty value; this is unreachable through the route because the authorization layer rejects a tenant id that cannot be resolved, so the gate cannot be satisfied by an empty id in practice.
 
 ## Closure of the approve/reject stored-id residual (ISS-1026 / Q-1008), 2026-10-06
 

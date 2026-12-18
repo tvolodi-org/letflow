@@ -20,12 +20,12 @@ analyst could not read is marked UNVERIFIED.
 
 | Part | Where | Use in H4 |
 |---|---|---|
-| The HR permission "Chief HR Officer" (P-1, option A) | `lib/letflow/api/authorization.ex:159` (`:HrAccess`, held by no built-in role, grantable by the tenant administrator), `:1974` | every H4 route and screen asks for it |
-| One-action approval on a route stage (executor = approver, two log facts) | `lib/letflow/approval/stage.ex:184-187` (`one_action_fact!`), `:269-274` | "Execute and approve" in `one person` mode |
-| The versioned documents service: draft, issue with a number, cancel | `lib/letflow/documents.ex:299` (`create_draft`), `:576` (`issue`), `:1035` (`cancel`) | the application, the notice and the order are documents of this service |
-| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex:500` (`cancel_number`), `lib/letflow/number_sequences/gap_log.ex:12` | the Л/С series of the order; the notice series |
-| The tenant copy of a country default print form | `lib/letflow/documents/official_form_templates.ex:77` (`copy_default`), `:209` (`active_for_print`) | the four print forms of this slice |
-| The org employee record with an `active` flag | `priv/modules/org/entity_definitions/org_employee.json:35` | set off at dismissal (decision D4 below) |
+| The HR permission "Chief HR Officer" (P-1, option A) | `lib/letflow/api/authorization.ex` (`:HrAccess`, held by no built-in role, grantable by the tenant administrator) | every H4 route and screen asks for it |
+| One-action approval on a route stage (executor = approver, two log facts) | `lib/letflow/approval/stage.ex` (`one_action_fact!`) | "Execute and approve" in `one person` mode |
+| The versioned documents service: draft, issue with a number, cancel | `lib/letflow/documents.ex` (`create_draft`) (`issue`) (`cancel`) | the application, the notice and the order are documents of this service |
+| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex` (`cancel_number`), `lib/letflow/number_sequences/gap_log.ex` | the Л/С series of the order; the notice series |
+| The tenant copy of a country default print form | `lib/letflow/documents/official_form_templates.ex` (`copy_default`) (`active_for_print`) | the four print forms of this slice |
+| The org employee record with an `active` flag | `priv/modules/org/entity_definitions/org_employee.json` | set off at dismissal (decision D4 below) |
 
 **What H4 needs from the earlier HR slices (PLANNED, not on the trunk).** H1: the HR module shell, the employee card with the
 status `candidate / working / dismissed` (entities.md 1.2), the change log, the Company signer with a date range. H2: the order
@@ -88,7 +88,7 @@ process can simply be deleted (no number was given).
 | D1 | **Compensation is TYPED in H4**: the officer types the unused leave days (whole calendar days, default empty) and the amount (gross, tenge). No balance is read and no balance movement is written. When H5 delivers the balance, the order PROPOSES the days from the balance (the officer may still change them) and the approval writes the "compensation" movement that closes the balance; that change belongs to an H5 build task, not to H4 | first-slice.md H4 row ("the proposal can start with zero"); entities.md 1.10; owner's title of the slice "compensation typed until H5" |
 | D2 | Both types carry the days and the amount fields; the print template prints the amount line only when the amount is not empty | the examples: the agreement order has the amount line, the probation order shows the days line (layout read in place) |
 | D3 | The employer's notice gets its own number series "notice", restarting each year, assigned at approval, configured on the number-sequences screen like any series. **UAT assumption, to be confirmed by the process owner**: the example shows a short own number, the specification names no series | example notice layout; D-262 item 4 (series per kind) |
-| D4 | At dismissal the org employee record is set inactive (and active again on a cancel), so the other modules stop offering the person (for example as a responsible person) | entities.md 1.3 ("dismissal order ... closes the assignment"); `org_employee.json:35` |
+| D4 | At dismissal the org employee record is set inactive (and active again on a cancel), so the other modules stop offering the person (for example as a responsible person) | entities.md, the section on the dismissal order ("dismissal order ... closes the assignment"); `priv/modules/org/entity_definitions/org_employee.json` |
 | D5 | A dismissed card is read-only for everyone; a correction needs a cancelling order (2.6). Nothing is deleted: no erase function (В9) | controls.md 5, README A-21 |
 | D6 | The notice's postal address and personal e-mail are typed ON THE NOTICE, not added to the card in this slice; adding them to the personal sheet is H1/H3's field list (entities.md 1.2), not H4's | the example notice carries them; the card field list is fixed by H1 |
 | D7 | The basis of the type "by agreement" is the employee's application (spec 2.4); the basis LINE of the order is template text with the date typed, so a tenant whose practice is a signed agreement of the parties changes the template wording, not the process | the example order names an agreement as its basis; processes.md 2.4 names the application |
@@ -110,7 +110,7 @@ the assignment closes on the last working day; the record is kept, read-only; a 
 guards every read and write.
 
 **TENANT CUSTOMIZATION (upgrade-safe):** the print templates of the application, the notice and the two orders (text of the
-legal basis, the basis line, the control clause; copied from the KZ default and edited, `official_form_templates.ex:77`); the
+legal basis, the basis line, the control clause; copied from the KZ default and edited, `lib/letflow/documents/official_form_templates.ex`); the
 prefix and suffix of the Л/С and notice series; the module's `approval` setting (`one person` or `by process roles`); the list of
 dismissal types grows by configuration of a new type with its template (later types). **Not customizable:** the numbering at
 approval, the refusal rules R1 to R7, the effects at approval.
