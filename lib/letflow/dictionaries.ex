@@ -52,7 +52,7 @@ defmodule Letflow.Dictionaries do
   @spec names() :: [String.t()]
   def names, do: @names
 
-  @doc "The values of a dictionary; active ones only unless `all: true`. System first by sort, then code."
+  @doc "The values of a dictionary; active ones only unless `all: true`. Ordered by `sort`, then by code: a tenant value sorts where its own `sort` puts it, so a system value is not always first."
   @spec list(String.t(), term(), keyword()) :: {:ok, [value()]} | {:error, {atom(), String.t()}}
   def list(prefix, dictionary, opts \\ []) do
     with :ok <- check_dictionary(dictionary) do
