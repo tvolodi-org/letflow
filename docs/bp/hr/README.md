@@ -72,6 +72,7 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 ## Requirement: browser UAT for every HR screen (owner definition, 8 Dec 2026)
 
 - Every HR form and screen gets a browser UAT (a Playwright spec that opens the screen and fills and clicks every required field) from the first slice (H1 screens); an API scenario test alone does not close an HR row.
+- **No prefill in a slice's browser outline (PM 18 Dec 2026, lesson of SR-15):** every HR or order slice's browser outline starts from the menu with NO prefill (no URL parameter, no card id in the address) and reaches a valid submit using only what a user sees: a picker, a list, a button.
 
 ## Design rules applied (D-251, D-252, D-253)
 
