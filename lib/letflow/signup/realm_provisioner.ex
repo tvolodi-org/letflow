@@ -333,7 +333,7 @@ defmodule Letflow.Signup.RealmProvisioner do
       timeout: cfg.http_timeout_ms,
       connect_timeout: cfg.connect_timeout_ms,
       autoredirect: false,
-      # T-4696: httpc would sleep and retry a 503 that carries Retry-After by itself; the step honours it.
+      # T-4696: httpc would sleep and retry a 503 that carries Retry-After by itself; the seconds go to the step's failure kind and the manual retry waits them out.
       autoretry: 0
     ]
 

@@ -746,6 +746,29 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
        when status in [:pending, :given_up] do
     now = DateTime.utc_now() |> DateTime.truncate(:microsecond)
 
+    if retry_too_early?(row, now) do
+      {:error, :platform_step_retry_too_early}
+    else
+      do_rearm(row, prefix, now)
+    end
+  end
+
+  # T-4696: a failure kind `code:seconds` carries the provisioner's Retry-After; a manual retry
+  # before the row's failure time plus that delay is refused (the DLQ keeps the entry retrying).
+  defp retry_too_early?(%StepDispatch{status: :given_up, last_failure_kind: kind} = row, now)
+       when is_binary(kind) do
+    with [_code, digits] <- String.split(kind, ":", parts: 2),
+         {seconds, ""} <- Integer.parse(digits),
+         %DateTime{} = failed_at <- row.dispatched_at do
+      DateTime.compare(DateTime.add(failed_at, seconds, :second), now) == :gt
+    else
+      _other -> false
+    end
+  end
+
+  defp retry_too_early?(_row, _now), do: false
+
+  defp do_rearm(row, prefix, now) do
     row
     |> StepDispatch.retry_changeset(%{
       status: :pending,
@@ -1589,6 +1612,16 @@ defmodule Letflow.PlatformFunctions.Dispatcher do
       code
     else
       @generic_failure_kind
+    end
+  end
+
+  # T-4696: a code that carries a delay (`{code, seconds}`, the provisioner's Retry-After) is stored as
+  # `code:seconds`; the seconds are an integer of the code's own making, never tenant text.
+  defp failure_kind({code, seconds})
+       when is_atom(code) and is_integer(seconds) and seconds in 1..3600 do
+    case failure_kind(code) do
+      @generic_failure_kind -> @generic_failure_kind
+      kind -> kind <> ":" <> Integer.to_string(seconds)
     end
   end
 

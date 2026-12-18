@@ -132,17 +132,21 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInviteTest do
     assert mails() == []
   end
 
-  test "T-4696 503 with Retry-After is provisioner_busy; a bare 503 stays idp_unreachable",
+  test "T-4696 503 with Retry-After carries the delay; a bare 502/503/504 stays idp_unreachable",
        %{tenant_id: tenant_id} do
-    for {resp, expected} <- [
-          {{:headers, [{"retry-after", "30"}], %{"error" => "creator token too large"}},
-           :platform_call_provisioner_busy},
-          {{:raw, ~s({"error":"creator_token_too_large"})}, :platform_call_provisioner_busy},
-          {{:headers, [{"retry-after", "99999"}], %{}}, :platform_call_provisioner_busy},
-          {{:headers, [{"retry-after", "soon"}], %{}}, :platform_call_provisioner_busy},
-          {%{}, :platform_call_idp_unreachable}
+    busy = :platform_call_provisioner_busy
+
+    for {status, resp, expected} <- [
+          {503, {:headers, [{"retry-after", "30"}], %{"error" => "creator token too large"}},
+           {busy, 30}},
+          {503, {:raw, ~s({"error":"creator_token_too_large"})}, busy},
+          {503, {:headers, [{"retry-after", "99999"}], %{}}, busy},
+          {503, {:headers, [{"retry-after", "soon"}], %{}}, busy},
+          {503, %{}, :platform_call_idp_unreachable},
+          {502, %{}, :platform_call_idp_unreachable},
+          {504, %{}, :platform_call_idp_unreachable}
         ] do
-      stub = Stub.start!([{503, resp}])
+      stub = Stub.start!([{status, resp}])
       configure!(stub)
       assert {:error, ^expected} = Body.run(context(tenant_id))
       assert mails() == []
@@ -152,8 +156,6 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInviteTest do
   test "T-4696 the client keeps a bounded Retry-After and 429 is unchanged", %{
     tenant_id: tenant_id
   } do
-    cfg = Letflow.Signup.config()
-
     request = %{
       tenant_id: tenant_id,
       company_name: "Co",
@@ -164,8 +166,7 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInviteTest do
 
     for {resp, expected} <- [
           {{:headers, [{"retry-after", "30"}], %{}}, {:busy, 30}},
-          {{:headers, [{"retry-after", "99999"}], %{}}, {:busy, nil}},
-          {{:headers, [{"retry-after", "30"}], %{}}, {:busy, 30}}
+          {{:headers, [{"retry-after", "99999"}], %{}}, {:busy, nil}}
         ] do
       stub = Stub.start!([{503, resp}])
       configure!(stub)
@@ -179,8 +180,15 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInviteTest do
 
     assert {:error, {:rate_limited, 2000}} =
              Letflow.Signup.RealmProvisioner.create_realm(request, Letflow.Signup.config())
+  end
 
-    _ = cfg
+  test "T-4696 the stored failure kind renders as the readable text" do
+    assert Body.kind_message("platform_call_provisioner_busy:30", "en") ==
+             "The registration service is busy; try again in 30 seconds."
+
+    assert Body.kind_message("platform_call_provisioner_busy", "en") =~ "a few minutes"
+    assert Body.kind_message("platform_call_provisioner_busy:30", "ru") =~ "30"
+    assert Body.kind_message("platform_call_idp_unreachable", "en") == nil
   end
 
   test "T-4696 the busy message in en, ru, kk" do

@@ -72,7 +72,8 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
           | :platform_call_invite_failed
 
   @doc "Runs the step over the resolved `inputs`."
-  @spec run(map()) :: {:ok, map()} | {:error, refusal()}
+  @spec run(map()) ::
+          {:ok, map()} | {:error, refusal() | {:platform_call_provisioner_busy, pos_integer()}}
   def run(%{inputs: inputs}) when is_map(inputs) do
     with {:ok, tenant_id} <- cast_uuid(Map.get(inputs, "tenant_id")),
          {:ok, email} <- check_email(Map.get(inputs, "admin_email")),
@@ -117,13 +118,35 @@ defmodule Letflow.PlatformFunctions.Impl.TenantProvisionRealmAndInvite do
   # realm-exists answer (409, 200) is a REPLAY and a success, it never gets here.
   # T-4696: the provisioner's own 503 refusal (creator token over its limit, Retry-After) is its own
   # closed code, retryable; the readable text is `busy_message/2`.
-  defp classify({:busy, _seconds}), do: :platform_call_provisioner_busy
+  # The seconds travel with the code (`{code, seconds}`): the dispatcher writes them into the failure
+  # kind (`platform_call_provisioner_busy:30`) and the manual retry waits them out.
+  defp classify({:busy, seconds}) when is_integer(seconds) and seconds > 0,
+    do: {:platform_call_provisioner_busy, seconds}
+
+  defp classify({:busy, _unknown}), do: :platform_call_provisioner_busy
   defp classify(:unavailable), do: :platform_call_idp_unreachable
   defp classify({:rate_limited, _delay}), do: :platform_call_idp_unreachable
   defp classify(:unauthorized), do: :platform_call_realm_create_unauthorized
   defp classify(:demo_cap_reached), do: :platform_call_realm_create_demo_cap
   defp classify(:invalid_request), do: :platform_call_realm_create_refused
   defp classify(_other), do: :platform_call_realm_create_failed
+
+  @doc """
+  The readable text of a stored failure kind (`platform_call_provisioner_busy` or
+  `platform_call_provisioner_busy:30`) in `language`, or nil for any other kind. The dead-letter reason
+  of the failed step is built with it (`Letflow.Engine`).
+  """
+  @spec kind_message(String.t() | nil, String.t() | nil) :: String.t() | nil
+  def kind_message("platform_call_provisioner_busy", language), do: busy_message(language, nil)
+
+  def kind_message("platform_call_provisioner_busy:" <> digits, language) do
+    case Integer.parse(digits) do
+      {seconds, ""} -> busy_message(language, seconds)
+      _other -> busy_message(language, nil)
+    end
+  end
+
+  def kind_message(_kind, _language), do: nil
 
   @doc """
   The readable text of `:platform_call_provisioner_busy` in `en`, `ru` or `kk` (anything else is `en`).
