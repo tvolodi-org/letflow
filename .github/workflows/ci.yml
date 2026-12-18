@@ -576,6 +576,11 @@ jobs:
             # T-4731: the group may queue while the Extended proof of the PR RUNS; failure or no
             # proof at all blocks it (rule 3). The status is written only by this workflow.
             pr_no=$(sed -nE 's#^refs/heads/gh-readonly-queue/main/pr-([0-9]+)-.*#\1#p' <<<"${MG_HEAD_REF:-}")
+            if [ -z "$pr_no" ]; then
+              echo "main_red=true" >> "$GITHUB_OUTPUT"
+              echo "::error::fix group refused: the queue ref names no pull request, no Extended proof can be found (T-4731)"
+              exit 1
+            fi
             if [ -n "$pr_no" ]; then
               pr_head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_no" --jq .head.sha 2>/dev/null || true)
               pstate=$(gh api "repos/$GITHUB_REPOSITORY/commits/$pr_head/statuses" \
@@ -1648,7 +1653,7 @@ jobs:
       - name: Check out repository (the script only)
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
       - name: Dispatch the Extended proof
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1664,6 +1669,7 @@ jobs:
           out=$(python3 scripts/ci_fix_proof.py dispatch-check --event pull_request --title "$TITLE" \
             --tag-exists "$tag" --base-repo "$GITHUB_REPOSITORY" --head-repo "$HEAD_REPO" --head-ref "$HEAD_REF")
           echo "$out"
+          [ -n "$out" ] || { echo "::error::scripts/ci_fix_proof.py gave no decision"; exit 1; }
           case "$out" in dispatch=true*) ;; *) exit 0 ;; esac
           have=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses" \
             --jq '[.[] | select(.context=="extended-proof")] | length')
@@ -1703,6 +1709,9 @@ jobs:
           MOBILE: ${{ needs.mobile.result }}
         run: |
           set -uo pipefail
+          case "$PR_NO" in ''|*[!0-9]*) echo "::error::proof_for_pr must be a pull request number"; exit 1 ;; esac
+          pr_ref=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NO" --jq .head.ref 2>/dev/null || true)
+          [ -n "$pr_ref" ] && [ "$pr_ref" = "$GITHUB_REF_NAME" ] || { echo "::error::PR $PR_NO is not the pull request of ref $GITHUB_REF_NAME"; exit 1; }
           proof=$(git rev-parse HEAD)
           state=failure
           [ "$BACKEND/$FRONTEND/$MOBILE" = "success/success/success" ] && state=success

@@ -412,5 +412,22 @@ defmodule Letflow.CiFixProofTest do
       # the push path reconciles with the PR's own merge commit
       assert ci =~ ~s(--merged "$pr_merge")
     end
+
+    test "W3 every proof job a PR run skips is in the merge-group reuse allow-list" do
+      ci = File.read!(@ci_yml)
+      reuse = File.read!(Path.join(@root, "scripts/ci_merge_group_reuse.py"))
+
+      for name <- ["Extended proof dispatch (fix PR)", "Extended proof verdict (fix PR)"] do
+        assert ci =~ "name: #{name}"
+        assert reuse =~ ~s("#{name}"), "#{name} must be in CI_MAY_SKIP"
+      end
+
+      # the dispatcher takes its script from the PR head and fails loudly without it
+      assert ci =~ "gave no decision"
+      # the queue guard refuses a ref that names no pull request
+      assert ci =~ "names no pull request"
+      # the dispatch input is validated before use
+      assert ci =~ "proof_for_pr must be a pull request number"
+    end
   end
 end

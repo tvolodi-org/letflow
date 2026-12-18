@@ -67,6 +67,7 @@ checkred "main red: fix without proof line" 1 "no line" "fix(GH #1): y"
 checkred "main red: fix with proof line" 0 "Extended proof: run 123 pending
 " "fix(GH #1): y"
 checkred "main red: [main-fix] without proof line" 1 "x" "chore: y [main-fix]"
+checkred "main red: [Main-FIX] mixed case needs the line" 1 "x" "chore: y [Main-FIX]"
 checkred "main red: non-fix needs no line" 0 "x" "feat: y"
 
 bash "$here/check_pr_gates.sh" > /dev/null

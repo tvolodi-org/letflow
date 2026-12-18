@@ -66,9 +66,11 @@ Steps:
    `Fix the ...` without the bracket form does not match (`fix` must be followed by `(`, `:`, `!`
    or end of line); add `[main-fix]` when unsure.
 4. After the fix merges, run extended verification (`workflow_dispatch`, or the next
-   nightly). Only when backend, frontend and mobile all succeed on a descendant does
-   `full_run_marker` delete `ci-main-red`. A green bounded push cannot prove recovery
-   and preserves the marker. No demo or production promotion while the last nightly is red.
+   nightly). `full_run_marker` deletes `ci-main-red` when backend, frontend and mobile all
+   succeed on a descendant, or (T-4731) when the green Extended proof dispatched on the fix
+   PR's branch belongs to a fix that is already on main (the push path reconciles the
+   `extended-proof` status on every push to main; a proof that turns red after the merge sets
+   the tag again on the fix's merge commit). A green bounded push alone cannot prove recovery. No demo or production promotion while the last nightly is red.
    The operator logs nightly omissions as `selector miss` with test and commit range in
    the defect ledger, and creates a p1 task traced to the responsible change after a lighter day.
 5. Operator escape (only if the tag is stale, for example the red commit was reverted and the run

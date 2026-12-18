@@ -44,7 +44,8 @@ fi
 
 # T-4731: while main is red, a fix PR must carry the Extended proof line (any file set).
 is_fix=0
-case "$title" in [Ff][Ii][Xx]|[Ff][Ii][Xx][\(:!]*|*"[main-fix]"*|*"[MAIN-FIX]"*|*"[Main-Fix]"*) is_fix=1 ;; esac
+title_lc=$(printf '%s' "$title" | tr '[:upper:]' '[:lower:]')
+case "$title_lc" in fix|fix[\(:!]*|*"[main-fix]"*) is_fix=1 ;; esac
 if [ "$main_red" = 1 ] && [ "$is_fix" = 1 ]; then
   if ! grep -qE '^Extended proof: run [0-9]+ (success|pending|failure)[[:space:]]*$' "$body_file"; then
     echo "PROBLEM: fix PR while main is red: 'Extended proof: run <id> <success|pending|failure>' line missing (T-4731)"
