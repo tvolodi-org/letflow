@@ -46,7 +46,7 @@ I appended the test below temporarily to `test/letflow/routers/tasks_test.exs` (
 `build_conn/4`, `dispatch/1`, `insert_task!/2`, `insert_user!/2`, `insert_group!/2`, `insert_group_member!/3`,
 `insert_role!/3`, `item_ids/1`), ran it, and restored the file byte for byte (worktree clean afterwards). (V)
 
-Command: `MIX_TEST_PARTITION=1850 timeout 570 mix test test/letflow/routers/tasks_test.exs:2722`
+Command: `MIX_TEST_PARTITION=1850 timeout 570 mix test test/letflow/routers/tasks_test.exs`
 Result line: `Result: 1 passed, 90 excluded` (`Finished in 2.0 seconds`). The test asserts today's behaviour, so
 "passed" means the defect is real.
 

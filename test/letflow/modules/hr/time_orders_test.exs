@@ -8,9 +8,14 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
   Tests: TO-1 the checks of a work-on-a-day-off order; TO-2 the checks of an overtime order (the
   basis is the consent); TO-3 the checks of a business trip order and its calendar days; TO-4 a
   draft is edited and deleted through the routes and every refusal is a 422 that writes nothing;
-  TO-5 approval numbers the order, writes no time row, prints the filled form and a cancelling
+  TO-5 approval numbers the order, prints the filled form and a cancelling
   order cancels it; TO-6 another tenant's card is refused (INV-10); TO-7 the empty print of each of
   the three kinds builds a pdf and a docx.
+
+  T-4697 (workflow half): TO-8 an approval writes the time rows (one `holiday_work` row per date and
+  employee, one `overtime` row, one `business_trip` row per calendar day) and the cancelling order
+  removes them; TO-9 an approval or a cancelling order with a day in a closed month is a 422
+  `timesheet_month_closed` that writes and numbers nothing.
 
   Invented people only (D-261). `async: false`: tenant provisioning switches the sandbox to `:auto`.
   """
@@ -31,6 +36,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Hr.TimeOrders
+  alias Letflow.Modules.Hr.Timesheets
   alias Letflow.OrgFixture
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
@@ -247,7 +253,7 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
     assert Jason.decode!(hr_call(ctx, :get, "/orders").resp_body)["items"] == []
   end
 
-  test "TO-5: approval numbers the order and writes no time row; print and cancel", ctx do
+  test "TO-5: approval numbers the order; print and cancel", ctx do
     for {attrs, text} <- [
           {weekend([ctx.one, ctx.two]), "07.02.2026"},
           {overtime([ctx.one]), "2.25"},
@@ -281,6 +287,106 @@ defmodule Letflow.Modules.Hr.TimeOrdersTest do
 
     query = from(r in Latest, where: r.entity_type == "hr_time_record" and not r.deleted)
     assert Repo.all(query, prefix: ctx.a.schema_name) == []
+  end
+
+  defp time_rows(ctx) do
+    from(r in Latest, where: r.entity_type == "hr_time_record" and not r.deleted)
+    |> Repo.all(prefix: ctx.a.schema_name)
+    |> Enum.map(& &1.field_values)
+  end
+
+  defp approve!(ctx, attrs) do
+    {:ok, order} = create(ctx, attrs)
+    id = order["record_id"]
+    assert hr_call(ctx, :post, "/orders/#{id}/approve").status == 200
+    id
+  end
+
+  defp cancel_draft!(ctx, id) do
+    cancel =
+      hr_call(ctx, :post, "/orders/#{id}/cancel", %{"reason" => "Invented", "basis" => "Invented"})
+
+    assert cancel.status == 201
+    Jason.decode!(cancel.resp_body)["record_id"]
+  end
+
+  test "TO-8: approval writes the time rows and the cancelling order removes them", ctx do
+    w =
+      approve!(
+        ctx,
+        weekend([ctx.one, ctx.two], [day("2026-02-07", "6"), day("2026-02-08", "4.5")])
+      )
+
+    rows = time_rows(ctx)
+    assert length(rows) == 4
+    assert Enum.all?(rows, &(&1["kind"] == "holiday_work" and &1["order_id"] == w))
+
+    assert Enum.sort(Enum.map(rows, & &1["date"])) ==
+             ~w(2026-02-07 2026-02-07 2026-02-08 2026-02-08)
+
+    o = approve!(ctx, overtime([ctx.one]))
+    t = approve!(ctx, trip([ctx.one]))
+    rows = time_rows(ctx)
+
+    assert [%{"hours" => "2.25", "date" => "2026-02-03"}] =
+             Enum.filter(rows, &(&1["order_id"] == o))
+
+    trip_rows = Enum.filter(rows, &(&1["order_id"] == t))
+
+    assert Enum.map(trip_rows, & &1["date"]) |> Enum.sort() ==
+             ~w(2026-02-03 2026-02-04 2026-02-05 2026-02-06)
+
+    assert Enum.all?(
+             trip_rows,
+             &(&1["kind"] == "business_trip" and not Map.has_key?(&1, "hours"))
+           )
+
+    c = cancel_draft!(ctx, t)
+    assert hr_call(ctx, :post, "/orders/#{c}/approve").status == 200
+    assert Enum.filter(time_rows(ctx), &(&1["order_id"] == t)) == []
+    assert length(time_rows(ctx)) == 5
+  end
+
+  test "TO-9: a day in a closed month refuses the approval and the cancelling order", ctx do
+    {:ok, order} = create(ctx, overtime([ctx.one]))
+    id = order["record_id"]
+
+    close = fn ->
+      Timesheets.close(ctx.a.schema_name, 2026, 2, %{actor_id: ctx.o, today: ~D[2026-03-05]})
+    end
+
+    assert {:ok, _} = close.()
+    refused = hr_call(ctx, :post, "/orders/#{id}/approve")
+    assert refused.status == 422
+    assert Jason.decode!(refused.resp_body)["detail"] == "timesheet_month_closed"
+    assert {:ok, %{"state" => "draft"}} = Orders.get(ctx.a.schema_name, id)
+    assert time_rows(ctx) == []
+
+    assert {:ok, _} =
+             Timesheets.reopen(ctx.a.schema_name, 2026, 2, %{"reason" => "Invented"}, %{
+               actor_id: ctx.o
+             })
+
+    assert hr_call(ctx, :post, "/orders/#{id}/approve").status == 200
+    c = cancel_draft!(ctx, id)
+
+    # the month closes only when every kind used in it has a code
+    {:ok, _} =
+      Letflow.TimeCodes.put_row(
+        ctx.a.schema_name,
+        "overtime",
+        %{"code" => "ОТ", "legend" => "Overtime"},
+        %{
+          user_id: ctx.o
+        }
+      )
+
+    assert {:ok, _} = close.()
+    refused = hr_call(ctx, :post, "/orders/#{c}/approve")
+    assert refused.status == 422
+    assert Jason.decode!(refused.resp_body)["detail"] == "timesheet_month_closed"
+    assert length(time_rows(ctx)) == 1
+    assert {:ok, %{"state" => "approved"}} = Orders.get(ctx.a.schema_name, id)
   end
 
   test "TO-7: the empty print of each of the three kinds builds a pdf and a docx", ctx do

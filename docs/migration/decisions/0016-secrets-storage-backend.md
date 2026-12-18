@@ -55,9 +55,9 @@ PROVENANCE (historical, not current decision authority):
   generic secrets), and zeroes the plaintext buffer after use.
 PROVENANCE (historical, not current decision authority):
 - **Defect (a) — hardcoded master key.** Every call site passes the literal
-  64-zero hex string: `src/api/routes/webhooks.zig:375`,
-  `src/webhook/dispatcher.zig:537`, `src/webhook/subscription_store.zig:224`, and
-  `src/effects/worker.zig:42`'s struct default. `grep -rniE "MASTER_KEY|WRAPPING_KEY"
+  64-zero hex string: `src/api/routes/webhooks.zig`,
+  `src/webhook/dispatcher.zig`, `src/webhook/subscription_store.zig`, and
+  `src/effects/worker.zig`'s struct default. `grep -rniE "MASTER_KEY|WRAPPING_KEY"
   src/` across R-Co's whole tree returns **zero matches** — the env-var wiring
   EXP-501's prose describes was never actually built.
 PROVENANCE (historical, not current decision authority):

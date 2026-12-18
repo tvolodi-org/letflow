@@ -32,19 +32,19 @@ without a code change. "Cannot" lists are the three options of D-251: (a) a cust
 
 | Process | CORE (as in the books) | TENANT CUSTOMIZATION today (file:line) | Cannot today: option |
 |---|---|---|---|
-| 03 users, 08 groups, 09 role binding (identity.ex:202-312) | users, groups, a role bound to a group; the last tenant-wide administrator is protected | the company's own users, groups and bindings (`routers/identity.ex:219`, `:249`, `:304`) | a new built-in ROLE is not creatable by a company; (c) core change, for the owner |
-| 10 role grants | permission sets of the built-in roles | the company writes its role grants: `routers/tenant_role_grants.ex:23` (read), `:30` (write) | a new permission atom: (c) core change |
-| 11 scoped grants, 12 enforcement mode | least privilege on a node of the organisation tree; off, shadow, on | grants on nodes `routers/tenant_role_scope_grants.ex:32-44`; mode `routers/tenant_scope_enforcement.ex:50-62` | off to on directly is refused by design (BP-36); no customization wanted |
-| 14 API tokens | a token carries at most the minter's own role | mint and revoke `routers/identity.ex:278-286` | none |
-| 16 settings, 17 logo, 18 bundle | company branding, language, formats | `routers/tenant_settings.ex:42,46`; bundle export and import `routers/tenant_config_bundle.ex:28,32` | a setting key the product does not know: (b) module setting |
-| 19 modules and solutions | a module is installed, set up, upgraded, removed | `routers/tenant_modules.ex:63,67`, `routers/tenant_solutions.ex:30` | a company-written module: (a) customization point or (c) core change, owner decides |
-| 20 four-eyes per step, 21 separation of duties | no one approves what they posted (ISO 27001 5.3, NIST AC-5, UNVERIFIED) | switch per step with a reason: `routers/approval_rules.ex:32`, `approval_rules.ex:78`, `engine/approval_rule_setting.ex:128`; the claim check is `engine/separation_of_duties.ex:82,184` | which steps CARRY the rule is fixed by the definitions; a company cannot add a new step: (a) customization point (process definition), owner decides |
-| 22 negative stock | ledger posting rules | per ledger switch `routers/ledger_settings.ex:30,36` | none |
-| 23 audit log | hash-chained, read-only, filtered list | none: a company reads it (`routers/audit.ex:155`) and does not change it, by design | none wanted |
-| 26 notification templates | the product's template catalogue | override, preview, remove `routers/notification_templates.ex:26-52` | a new template KIND needs an emitter: (c) core change |
-| 27 currencies | ISO 4217 list (UNVERIFIED) | switch on or off, tenant currency `routers/currencies.ex:28,32` | a currency outside the list: (c) core change |
-| 28 labels | catalog of screen wording | override per language `routers/labels.ex:29-37` | none |
-| 29 number sequences | prefix, padding, period per entity type | define `routers/number_sequences.ex:30,40` | none |
+| 03 users, 08 groups, 09 role binding (identity.ex) | users, groups, a role bound to a group; the last tenant-wide administrator is protected | the company's own users, groups and bindings (`lib/letflow/routers/identity.ex::GET /api/v1/identity/users`) | a new built-in ROLE is not creatable by a company; (c) core change, for the owner |
+| 10 role grants | permission sets of the built-in roles | the company writes its role grants: `lib/letflow/routers/tenant_role_grants.ex` (read) (write) | a new permission atom: (c) core change |
+| 11 scoped grants, 12 enforcement mode | least privilege on a node of the organisation tree; off, shadow, on | grants on nodes `lib/letflow/routers/tenant_role_scope_grants.ex::POST /api/v1/tenant/role-scope-grants`; mode `lib/letflow/routers/tenant_scope_enforcement.ex::GET /api/v1/tenant/scope-enforcement` | off to on directly is refused by design (BP-36); no customization wanted |
+| 14 API tokens | a token carries at most the minter's own role | mint and revoke `lib/letflow/routers/identity.ex::POST /api/v1/identity/tokens` | none |
+| 16 settings, 17 logo, 18 bundle | company branding, language, formats | `lib/letflow/routers/tenant_settings.ex`; bundle export and import `lib/letflow/routers/tenant_config_bundle.ex::GET /api/v1/tenant/config-bundle` | a setting key the product does not know: (b) module setting |
+| 19 modules and solutions | a module is installed, set up, upgraded, removed | `lib/letflow/routers/tenant_modules.ex`, `lib/letflow/routers/tenant_solutions.ex::POST /api/v1/tenant/solutions` | a company-written module: (a) customization point or (c) core change, owner decides |
+| 20 four-eyes per step, 21 separation of duties | no one approves what they posted (ISO 27001 5.3, NIST AC-5, UNVERIFIED) | switch per step with a reason: `lib/letflow/routers/approval_rules.ex::GET /api/v1/approval-rules`, `approval_rules.ex`, `lib/letflow/engine/approval_rule_setting.ex::Letflow.Engine.ApprovalRuleSetting.off_steps`; the claim check is `lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check` | which steps CARRY the rule is fixed by the definitions; a company cannot add a new step: (a) customization point (process definition), owner decides |
+| 22 negative stock | ledger posting rules | per ledger switch `lib/letflow/routers/ledger_settings.ex::GET /api/v1/ledger-settings` | none |
+| 23 audit log | hash-chained, read-only, filtered list | none: a company reads it (`lib/letflow/routers/audit.ex`) and does not change it, by design | none wanted |
+| 26 notification templates | the product's template catalogue | override, preview, remove `lib/letflow/routers/notification_templates.ex` | a new template KIND needs an emitter: (c) core change |
+| 27 currencies | ISO 4217 list (UNVERIFIED) | switch on or off, tenant currency `lib/letflow/routers/currencies.ex::GET /api/v1/currencies` | a currency outside the list: (c) core change |
+| 28 labels | catalog of screen wording | override per language `lib/letflow/routers/labels.ex::GET /api/v1/labels` | none |
+| 29 number sequences | prefix, padding, period per entity type | define `lib/letflow/routers/number_sequences.ex` | none |
 
 Processes not listed (01, 02, 04-07, 13, 15, 24, 25, 30-32, 33-48) are sign-in, self-service, reading or
 SECURITY refusal checks: they have no tenant customization and are CORE only.

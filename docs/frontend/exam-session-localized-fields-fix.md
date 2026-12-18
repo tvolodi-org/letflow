@@ -21,7 +21,7 @@ than silently picking one.
 
 ## 0. Root cause, re-verified against source (not taken on trust)
 
-- `lib/letflow/exam/session.ex:279`'s `question_state()` type spec already
+- `lib/letflow/exam/session.ex`'s `question_state()` type spec already
   admits this: `options: [%{id: String.t(), text: term()}]` — `text` is
   `term()`, not `String.t()`, because `build_option_states/4` (line 413) reads
   it via `fv(option, "text")`, and `fv/2` (line 1104,
@@ -31,7 +31,7 @@ than silently picking one.
   Same for `stem` (same function, same `fv/2` call, `session.ex`'s own
   moduledoc at line ~308 confirms `stem` is hand-selected the same way as
   `text`).
-- `lib/letflow/entities/query/allowlist.ex:117-118` independently confirms
+- `lib/letflow/entities/query/allowlist.ex` independently confirms
   `stem` is a `:localized_text` field: it documents `stem`'s promoted locale
   columns as `stem_kk`, `stem_ru` (i.e. `stem` is the base `:localized_text`
   field name these columns were promoted from).

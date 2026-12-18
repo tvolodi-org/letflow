@@ -17,7 +17,7 @@ Note: `docs/backlog-candidates-mes.md` is not on main (`git ls-tree origin/main 
 | ISO/IEC 17025:2017 clause 7.8, ISO 2859-1 | marked UNVERIFIED | OK. |
 | "ICH Q7 section on master production instructions" | section UNVERIFIED | OK (not invented), but name it by title only: "ICH Q7 (GMP for active pharmaceutical ingredients), section UNVERIFIED". |
 | Decision 0087 "Status ACCEPTED (2026-11-13, T-1838)" at line 3 | read | CONFIRMED: line 3 of `docs/migration/decisions/0087-mes-posting-without-third-copy.md` says so. D1/D1a are cited; header of the file confirms D1a was added in T-1838. |
-| "grep G11: only docs/assets/kz-forms-mapping.md, unrelated" (page head) | re-run `git grep -n G11 origin/main -- test lib scripts` | **WRONG.** Hits: `test/letflow/security_probe/g11_route_inventory_probe_test.exs:1` (module `G11RouteInventoryProbeTest`), `test/letflow/security_probe/g11_secret_scan_probe_test.exs` (named at line 22), `test/letflow/ci_select_tests_test.exs:216`, plus assets-owned "G11" labels (`lib/letflow/modules/assets/form_count_inv8.ex:22`, `test/letflow/modules/assets/storekeeper_assets_test.exs:278`: different meaning). So "G11 inventory" = the route-inventory security probe. Replace the sentence with: "G11 inventory = `test/letflow/security_probe/g11_route_inventory_probe_test.exs` (the tagged probe set, run in the checks step); a new route moves it." The assets page (lines 113, 152) uses "G11" too and should say the same file. |
+| "grep G11: only docs/assets/kz-forms-mapping.md, unrelated" (page head) | re-run `git grep -n G11 origin/main -- test lib scripts` | **WRONG.** Hits: `test/letflow/security_probe/g11_route_inventory_probe_test.exs` (module `G11RouteInventoryProbeTest`), `test/letflow/security_probe/g11_secret_scan_probe_test.exs` (named at line 22), `test/letflow/ci_select_tests_test.exs`, plus assets-owned "G11" labels (`lib/letflow/modules/assets/form_count_inv8.ex`, `test/letflow/modules/assets/storekeeper_assets_test.exs`: different meaning). So "G11 inventory" = the route-inventory security probe. Replace the sentence with: "G11 inventory = `test/letflow/security_probe/g11_route_inventory_probe_test.exs` (the tagged probe set, run in the checks step); a new route moves it." The assets page (lines 113, 152) uses "G11" too and should say the same file. |
 | UAT assumption markers (M2 four-eyes approval, M6 releaser independence) | read | Correct form "UAT assumption, to be confirmed by the process owner". Consistent with the stock page. |
 
 UNVERIFIED lines per page (grep -c): exam 6, master 6, designer 7, platform 7, procurement 8, maintenance 9, mes 11, stock 14,
@@ -29,37 +29,37 @@ The rule used on the other pages: "Core = the engine rule or state list; Tenant 
 
 1. **T-3793, T-3794, T-3800: consistent.** Rows, density, layout are tenant data; code is core. T-3794 "Tenant: none beyond who may read" matches the stock page's wording for pure read paths.
 2. **T-3819 (L1): one inconsistency.** It lists the move table as core and "who holds the permission" as tenant, but says the `lot_hold_enabled` setting "belongs to S2". That is a tenant knob that is promised and not placed in any note on this page (S2 is not in this page's nine rows). Corrected text: "Tenant: who holds the permission; the hold setting `lot_hold_enabled` (default off, UNVERIFIED name: the plan names it, no code on main) comes with S2, not in this task. This task adds no setting." Checked: `git grep -n lot_hold_enabled origin/main -- lib priv` gives no hit.
-3. **T-3795 (M2): inconsistent with stock/assets.** There, a four-eyes switch is a module setting with a real `settings_schema` entry and a stated default. Here "approval by a different person is a TENANT setting" but `mes_core` has `settings_schema: nil` (`mes_core.ex:21-29`). Corrected text: "Tenant setting `approval_four_eyes` (default off, as in stock) needs a `settings_schema` for `mes_core`: that is a manifest change and part of this task's pins; name it in the acceptance list." Same for T-3797 (setting "releaser must not be the batch's producer", default on): it also needs the `settings_schema`; state which task adds it (first one to merge: M2).
+3. **T-3795 (M2): inconsistent with stock/assets.** There, a four-eyes switch is a module setting with a real `settings_schema` entry and a stated default. Here "approval by a different person is a TENANT setting" but `mes_core` has `settings_schema: nil` (`lib/letflow/modules/mes_core/mes_core.ex`). Corrected text: "Tenant setting `approval_four_eyes` (default off, as in stock) needs a `settings_schema` for `mes_core`: that is a manifest change and part of this task's pins; name it in the acceptance list." Same for T-3797 (setting "releaser must not be the batch's producer", default on): it also needs the `settings_schema`; state which task adds it (first one to merge: M2).
 4. **Default direction differs:** M2 four-eyes default off, M6 releaser independence default on. Not wrong (the books treat independence of QC as stronger than recipe approval; 21 CFR 211.22 UNVERIFIED), but say so in one sentence in T-3797 or the reader sees an inconsistency.
 5. **T-3820 (S1):** states the deviation (core change not taken, 0087 D1/D1a) with options a/b/c, as D-252 asks. Same pattern as the stock page. OK.
 6. **T-3798 (M9):** states the e-signature deviation with options. Good. Its "customization point for a tenant signature provider" is listed as an option only: consistent with D-251 (preferred, not absolute).
-7. **T-3796 (M3):** numbering as a tenant `DocumentType` row is the pattern the assets page uses (`assets.ex:217-253`: prefixes ACM, ACH, AHO, AWO, AKC) and maintenance uses (WR, WO). The page names only the maintenance collision: add that assets holds `ACM ACH AHO AWO AKC` too; MES must pick prefixes outside `WR WO ACM ACH AHO AWO AKC`.
+7. **T-3796 (M3):** numbering as a tenant `DocumentType` row is the pattern the assets page uses (`lib/letflow/modules/assets/assets.ex`: prefixes ACM, ACH, AHO, AWO, AKC) and maintenance uses (WR, WO). The page names only the maintenance collision: add that assets holds `ACM ACH AHO AWO AKC` too; MES must pick prefixes outside `WR WO ACM ACH AHO AWO AKC`.
 
 ## 3. file:line places on origin/main (each read)
 
 | Cited place | On origin/main now | Verdict |
 |---|---|---|
-| `catalog_items.ex:58` `@types` | `@types [` is at line **57** (`catalog_items.ex:56` is the "must stay equal" comment) | moved by 1: say `:56-57` |
-| `catalog_items.ex:71` version 0.5.0 | line 71 `version: "0.5.0"` | OK |
-| `catalog_items.ex:76` permissions | `permissions: [:CatalogLotsWrite],` | OK |
-| `catalog_items.ex:80-84` route_policies | `route_policies: [` at 80, entries 81-83 | OK (80-84) |
-| `catalog_items.ex:79-100` "scope_declarations" | line 79 is `settings_schema: nil`; `manages_entity_types` 85, `scope_declarations` **91**, `import_functions` 97 | imprecise: write `manages_entity_types :85`, `scope_declarations :91`, `import_functions :97` |
-| `catalog_items.ex:158` `active?`, `:170` `item_uom_valid?` | `def active?` and `def item_uom_valid?` both exist near these lines; the grep of the two names gave lines 159 (ReadApi.active? body) and the defs on 158 / 170 | OK |
-| `catalog_items/router.ex:36-46`, moduledoc line 5 "no read routes" | moduledoc says "no read routes (screens read through `POST /entities/query`)"; three lot routes only | OK |
-| `lots.ex:31-32` `@create_keys`/`@update_keys` | lines 31 and 32 | OK |
-| `lib/letflow/ledger.ex:196` `hold_exclusive!(prefix, ledger_id)` | `@spec` at 196, `defdelegate` at 197 | OK (+1) |
-| `declare.ex:44` `@one_leg` | line 44 `@one_leg %{` | OK |
-| `stock.ex:456` version 0.27.0 | line 456 | OK |
-| `stock.ex:738-742` causes | `causes: %{` is at 737, `receipt` first at 738 | OK |
-| `handlers.ex:141` `post_document`, `:163` `post_kind_change_out` | both defs at those lines | OK |
-| `mes_core.ex:21-30`, `:23` depends_on catalog_items | version 0.1.0, `depends_on: ["catalog_items", "locations", "org", "stock"]`, `permissions: []`, `manages_entity_types: []` | OK. Note depends_on already holds `stock`; the page's T-3797 says only catalog_items direction is declared: say both. |
-| `maintenance.ex:58-75` DocumentType pattern | `@types` 56, `@document_types` 58-77, prefixes WR and WO | OK (58-77) |
-| `catalog_item.json:66` `density_kg_per_l` | name at line 66 | OK |
-| `scripts/uat/README.md:112` `present` | the `present` bullet is at 111-112 | OK |
+| `lib/letflow/modules/catalog_items/catalog_items.ex` `@types` | `@types [` is at line **57** (`lib/letflow/modules/catalog_items/catalog_items.ex` is the "must stay equal" comment) | moved by 1: say  |
+| `lib/letflow/modules/catalog_items/catalog_items.ex` version 0.5.0 | line 71 `version: "0.5.0"` | OK |
+| `lib/letflow/modules/catalog_items/catalog_items.ex` permissions | `permissions: [:CatalogLotsWrite],` | OK |
+| `lib/letflow/modules/catalog_items/catalog_items.ex` route_policies | `route_policies: [` at 80, entries 81-83 | OK (80-84) |
+| `lib/letflow/modules/catalog_items/catalog_items.ex` "scope_declarations" | line 79 is `settings_schema: nil`; `manages_entity_types` 85, `scope_declarations` **91**, `import_functions` 97 | imprecise: write `manages_entity_types :85`, `scope_declarations :91`, `import_functions :97` |
+| `lib/letflow/modules/catalog_items/catalog_items.ex` `active?` `item_uom_valid?` | `def active?` and `def item_uom_valid?` both exist near these lines; the grep of the two names gave lines 159 (ReadApi.active? body) and the defs on 158 / 170 | OK |
+| `lib/letflow/modules/catalog_items/router.ex`, moduledoc line 5 "no read routes" | moduledoc says "no read routes (screens read through `POST /entities/query`)"; three lot routes only | OK |
+| `lib/letflow/modules/catalog_items/lots.ex` `@create_keys`/`@update_keys` | lines 31 and 32 | OK |
+| `lib/letflow/ledger.ex` `hold_exclusive!(prefix, ledger_id)` | `@spec` at 196, `defdelegate` at 197 | OK (+1) |
+| `declare.ex` `@one_leg` | line 44 `@one_leg %{` | OK |
+| `lib/letflow/modules/stock/stock.ex` version 0.27.0 | line 456 | OK |
+| `lib/letflow/modules/stock/stock.ex::stock.post_batch_consume` causes | `causes: %{` is at 737, `receipt` first at 738 | OK |
+| `handlers.ex` `post_document` `post_kind_change_out` | both defs at those lines | OK |
+| `lib/letflow/modules/mes_core/mes_core.ex` depends_on catalog_items | version 0.1.0, `depends_on: ["catalog_items", "locations", "org", "stock"]`, `permissions: []`, `manages_entity_types: []` | OK. Note depends_on already holds `stock`; the page's T-3797 says only catalog_items direction is declared: say both. |
+| `lib/letflow/modules/maintenance/maintenance.ex` DocumentType pattern | `@types` 56, `@document_types` 58-77, prefixes WR and WO | OK (58-77) |
+| `priv/modules/catalog_items/entity_definitions/catalog_item.json` `density_kg_per_l` | name at line 66 | OK |
+| `scripts/uat/README.md` `present` | the `present` bullet is at 111-112 | OK |
 | `priv/print_forms/messages.json` has only ru and kk | 0 hits for `"en"`; entries carry `ru`, `kk`, `kk_status` | CONFIRMED |
 | `lib/letflow/modules/stock/form_z6.ex` print module | exists | OK |
-| `mix letflow.check_boundaries` | `lib/mix/tasks/letflow.check_boundaries.ex:138` | exists |
-| Plan version `0.17.0` stale | `13-phase1-plan.md:125` and `:272` say 0.17.0; main is 0.27.0 | CONFIRMED, the page's correction is right |
+| `mix letflow.check_boundaries` | `lib/mix/tasks/letflow.check_boundaries.ex` | exists |
+| Plan version `0.17.0` stale | `docs/design/mes/13-phase1-plan.md` say 0.17.0; main is 0.27.0 | CONFIRMED, the page's correction is right |
 | "Nothing of U2, U3, L1, S1, M2..M9 exists on main" | no `mes_work_order` in `lib/letflow/modules` (only maintenance has `"WO"`); `mes_core` manifest has no types | CONFIRMED |
 
 Not moved: everything except the three line numbers above (`@types` 58 to 57, `scope_declarations` 79-100 to 91, G11 claim).
@@ -69,8 +69,8 @@ Not moved: everything except the three line numbers above (`@types` 58 to 57, `s
 | Item | Page verdict | Agree? | Corrected text |
 |---|---|---|---|
 | T-3793 U2 | READY | **Agree**, with one addition | Add: "`import_functions` row is NOT optional if the tenant is to load conversion rows by file (owner examples are tenant data entered by import or screen): decide it in the task, default yes." Reason: page says "only if importable (decide in the task)" while note 2 says rows come "by import or screen". |
-| T-3794 U3 | NEEDS A CHANGE | **Agree** | Also: the route returns the converter answer, so it needs the same `CatalogLotsWrite`-free read permission; say the role grants are decided by the BA with the PM, not here. Its moduledoc line to update is `router.ex:5`. |
-| T-3819 L1 | READY | **Disagree: NEEDS A CHANGE** | The row must say what holds the exclusive stock lock: `lots.ex` calling `Ledger.hold_exclusive!(prefix, "stock")` (`ledger.ex:196`) is a boundary risk the note itself says may need moving the writer into `stock`. A task whose acceptance has an "if the boundary lint fails, move the writer" branch is not READY. Corrected verdict: "NEEDS A CHANGE OF THE ROW: run `mix letflow.check_boundaries` first (design step); if it fails the writer lives in `stock` and the permission/route belong to `stock`, version `0.27.0` bump, one-writer lock of S1." Also add the `lot_hold_enabled` point of section 2. |
+| T-3794 U3 | NEEDS A CHANGE | **Agree** | Also: the route returns the converter answer, so it needs the same `CatalogLotsWrite`-free read permission; say the role grants are decided by the BA with the PM, not here. Its moduledoc line to update is `router.ex`. |
+| T-3819 L1 | READY | **Disagree: NEEDS A CHANGE** | The row must say what holds the exclusive stock lock: `lots.ex` calling `Ledger.hold_exclusive!(prefix, "stock")` (`lib/letflow/ledger.ex`) is a boundary risk the note itself says may need moving the writer into `stock`. A task whose acceptance has an "if the boundary lint fails, move the writer" branch is not READY. Corrected verdict: "NEEDS A CHANGE OF THE ROW: run `mix letflow.check_boundaries` first (design step); if it fails the writer lives in `stock` and the permission/route belong to `stock`, version `0.27.0` bump, one-writer lock of S1." Also add the `lot_hold_enabled` point of section 2. |
 | T-3820 S1 | READY | **Agree** | Add that it blocks every other stock task (one-writer lock). Already in the note; fine. |
 | T-3795 M2 | NEEDS A CHANGE | **Agree** | Add the `settings_schema` need of section 2 point 3. |
 | T-3796 M3 | READY | **Agree**, row correction | Add prefix collision list (section 2 point 7): `WR WO ACM ACH AHO AWO AKC`. |

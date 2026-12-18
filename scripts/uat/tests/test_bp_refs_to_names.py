@@ -93,7 +93,7 @@ class CheckCatalogNameForm(Base):
         entries = [{"tasks": [{"code_refs": [ROUTES + "::GET /api/v1/modules/hr/employees"]}]}]
         self.assertFalse(CAT.covers(self.items()["GET /api/v1/modules/hr/employees"], entries))
 
-    def test_an_orphan_row_still_needs_a_line(self):
+    def test_an_orphan_row_takes_a_name_or_a_line_but_not_a_bare_file(self):
         (self.root / "docs/bp/orphans-hr.md").write_text(
             "| function | file:line | what it does | history | why it exists | proposed action |\n"
             "|---|---|---|---|---|---|\n"
@@ -101,6 +101,16 @@ class CheckCatalogNameForm(Base):
             encoding="utf-8",
         )
         errors: list[str] = []
+        rows = CAT.parse_orphans(self.root, "hr", errors)
+        self.assertEqual([], errors)
+        self.assertEqual(3, rows[0]["_line"])
+        (self.root / "docs/bp/orphans-hr.md").write_text(
+            "| function | file:line | what it does | history | why it exists | proposed action |\n"
+            "|---|---|---|---|---|---|\n"
+            f"| f | {ROUTES} | x | x | x | remove |\n",
+            encoding="utf-8",
+        )
+        errors = []
         self.assertEqual([], CAT.parse_orphans(self.root, "hr", errors))
         self.assertEqual(1, len(errors))
 

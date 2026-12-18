@@ -28,15 +28,15 @@ design makes every security-relevant option explicit and tests it against an in-
 ## 1. Context
 
 REQ-441 builds the real adapter behind the REQ-437 port `Letflow.LoginDiscovery.Notifier`
-(`lib/letflow/login_discovery/notifier.ex:17-20`, one callback `deliver_tenant_list/2`). The port
+(`lib/letflow/login_discovery/notifier.ex`, one callback `deliver_tenant_list/2`). The port
 is the provider abstraction; SMTP is the first adapter (0043 D-B; REQ-441 text). The requirement
 proposes Swoosh with its SMTP adapter over gen_smtp, and names Bamboo and bare gen_smtp as
 alternatives; the choice is the CODE-DESIGNER's and must be recorded here.
 
 What the repository has today (read 2026-10-05): outbound HTTP only through `:httpc` (OTP `inets`;
-`mix.exs` `extra_applications: [:logger, :inets, :ssl]`, `mix.exs:31`); no Finch, Req, Tesla or
+`mix.exs` `extra_applications: [:logger, :inets, :ssl]`, `mix.exs`); no Finch, Req, Tesla or
 hackney in `mix.lock`; `deps/` contains no mail library; `mix.lock` already holds rebar3-built
-packages (`yamerl`, `mix.lock:29`) and the build image runs `mix local.rebar --force`
+packages (`yamerl`, `mix.lock`) and the build image runs `mix local.rebar --force`
 (`deploy/Dockerfile:11`), so an Erlang/rebar3 package builds in CI and the image. The runtime image
 installs `ca-certificates` (`deploy/Dockerfile:33-39`), so OS-trust-store verification works in
 production. Toolchain: Elixir 1.20.3 / OTP 29 (`deploy/Dockerfile:4`), `mix.exs` `elixir: "~> 1.18"`.
@@ -265,8 +265,8 @@ inner checksum `62c3d91f0dcf6ce9db71bcb6881d7ad0d1d834c7f38c13fa8e952f4104a8442e
 
 ### 9.1 (a) Fail-closed STARTTLS
 
-`gen_smtp_client.erl:32` default is `{tls, if_available}` (a fallback to plaintext), so the adapter sets
-`tls: :always`. `gen_smtp_client.erl:780-802`:
+`gen_smtp_client.erl` default is `{tls, if_available}` (a fallback to plaintext), so the adapter sets
+`tls: :always`. `gen_smtp_client.erl`:
 
 ```erlang
 try_STARTTLS(Socket, Options, Extensions) ->
@@ -294,7 +294,7 @@ continues in plaintext (line 789-791). The `tls_failed` retry fallback to no-TLS
 MAIL FROM. Proven against the sink (`smtp_smoke_test.exs`: no STARTTLS offered, untrusted
 certificate, untrusted default store: `auth == []`, `mail_from == nil`).
 
-`tls_options` reach the upgrade (`gen_smtp_client.erl:811-814`):
+`tls_options` reach the upgrade (`gen_smtp_client.erl`):
 
 ```erlang
 catch smtp_socket:to_ssl_client(
@@ -302,19 +302,19 @@ catch smtp_socket:to_ssl_client(
 )
 ```
 
-which is `ssl:connect(Socket, ssl_connect_options(Options), Timeout)` (`smtp_socket.erl:274-275`).
+which is `ssl:connect(Socket, ssl_connect_options(Options), Timeout)` (`smtp_socket.erl`).
 The user's `tls_options` REPLACE the library default `[{versions, ['tlsv1', 'tlsv1.1', 'tlsv1.2']}]`
-(`gen_smtp_client.erl:34`; the merge is `lists:ukeymerge` of the user list over the defaults, lines
+(`gen_smtp_client.erl`; the merge is `lists:ukeymerge` of the user list over the defaults, lines
 201-204), so the adapter passes `verify: :verify_peer`, `cacerts`, `server_name_indication`,
 `customize_hostname_check: [match_fun: :public_key.pkix_verify_hostname_match_fun(:https)]` and
 `versions: [:"tlsv1.3", :"tlsv1.2"]`. A verification failure comes back as `{error, _}`, which falls in
 the `Else -> ... false` clause (lines 832-834), i.e. the `{false, always}` branch above. For implicit TLS
 (`ssl: true`, port 465 style) the same list is passed as `sockopts`, which `connect/2` forwards to
-`ssl:connect/5` (`gen_smtp_client.erl:875`, `smtp_socket.erl:108-109`).
+`ssl:connect/5` (`gen_smtp_client.erl`, `smtp_socket.erl`).
 
 ### 9.2 (b) Retries
 
-Default `{retries, 1}` (`gen_smtp_client.erl:38`). `gen_smtp_client.erl:354-381`:
+Default `{retries, 1}` (`gen_smtp_client.erl`). `gen_smtp_client.erl`:
 
 ```erlang
 try_next_host({FailureType, Message}, [{_Distance, Host} | _Tail] = Hosts, Options, RetryList) ->
@@ -338,7 +338,7 @@ wait (`smtp_smoke_test.exs`, "retries").
 
 ### 9.3 (c) Blocking send in the calling process
 
-`gen_smtp_client.erl:200-211`:
+`gen_smtp_client.erl`:
 
 ```erlang
 send_blocking(Email, Options) ->
@@ -351,7 +351,7 @@ send_blocking(Email, Options) ->
 `send_it/2` (lines 278-314) opens the session, sends and closes in the same process; there is no
 `spawn`. The only `spawn_link` calls are in the NON-blocking `send/3` (line 170) and inside the
 `-ifdef(TEST)` eunit block (lines 1528, 1620). So `send_blocking/2` spawns no linked worker. The
-`timeout` option bounds only the TCP/SSL CONNECT (`gen_smtp_client.erl:870-875`, default 5000); every
+`timeout` option bounds only the TCP/SSL CONNECT (`gen_smtp_client.erl`, default 5000); every
 read uses the fixed `-define(TIMEOUT, 1200000)` (line 51; reads at 894 and 913), and the STARTTLS
 handshake is hard-coded to 5000 ms (line 813). So the library has NO overall or per-phase read timeout
 that we can set: the guarantee of a bounded attempt is `Dispatch`'s `Task.yield || Task.shutdown(:brutal_kill)`
@@ -361,7 +361,7 @@ the connect phase only. `Process.flag(:trap_exit, ...)` is not used.
 
 ### 9.4 (d) Socket closure
 
-TCP sockets opened with `gen_tcp:connect` (`smtp_socket.erl:106-107`) are owned by, and linked to, the
+TCP sockets opened with `gen_tcp:connect` (`smtp_socket.erl`) are owned by, and linked to, the
 calling process, so they are closed when it ends or is `:brutal_kill`ed. `ssl` connections upgraded or
 opened by `ssl:connect` are bound to their owner the same way by OTP `ssl`. Explicit closure:
 `send_it/2` runs `quit(Socket)` in an `after` clause (lines 311-313); `quit/1` is
@@ -384,11 +384,11 @@ task blocked on a hanging server, `open_connections/1` reaches 0 and no new proc
   (line 1003) is a no-op unless a `trace_fun` option is given, which the adapter never sets
   (note that `try_STARTTLS` would pass the whole `Options`, password included, to a `trace_fun`:
   one more reason it must never be set).
-- `smtp_util.erl:79`: `error_logger:info_msg` only when the node's own FQDN cannot be resolved
+- `smtp_util.erl`: `error_logger:info_msg` only when the node's own FQDN cannot be resolved
   (contains the local hostname, not the recipient or credentials). It runs because
   `?DEFAULT_OPTIONS` evaluates `smtp_util:guess_FQDN()` on each send (line 36); the adapter passes an
   explicit `hostname`, but the default list is still built.
-- `mimemail.erl:409` (`get_header_value/3`): `?LOG_DEBUG("Headers: ~p", [Headers], ?LOGGER_META)` logs
+- `mimemail.erl` (`get_header_value/3`): `?LOG_DEBUG("Headers: ~p", [Headers], ?LOGGER_META)` logs
   the COMPLETE header list, including `To` (the recipient address), at debug on every call, and
   `mimemail:encode/1` calls it repeatedly. Observed live in this implementation: a first version that
   used `:mimemail.encode/1` produced `[debug] Headers: [{"From", ...}, {"To", "someone@example.org"}, ...]`

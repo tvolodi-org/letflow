@@ -38,39 +38,39 @@ window is a parameter". A request parameter is not a customization point. Fix T-
 
 ## 3. Code places: do they still exist on origin/main?
 
-Read on origin/main (4 Dec 2026). **Exists as cited:** `instance_projection.ex:166,173,193`; `metrics_counts.ex:51`;
-`router.ex:173` (`forward("/metrics", to: Letflow.Routers.MetricsExposition)`); `routers/metrics.ex` absent (only `metrics_exposition.ex`);
-`web/src/router.tsx:176` (`admin/metrics`); `EventRetentionPage.tsx:18,20,25,171-176,184-188,209,215-216`; `tenants.ex:269-270,773,789`;
-`promotion.ex:239,317,353`; `promotion_plan.ex:177-184`; `tenant_provisioning.ex:216,231`; `promotions.ex:375`; `tenants.ex:834`
-(`render_promote(conn, {:error, :source_definition_missing})`); `check_processes.py:60,198,434,507`; `check_catalog.py:458-464`;
-`runner.py:97`; `BP-PLATFORM-14...json:54`; `BP-PLATFORM-24...json:41`; `rc-platform.json:131,360`; `BP-PLATFORM-06...json:57,78,111,133`.
+Read on origin/main (4 Dec 2026). **Exists as cited:** `lib/letflow/event_store/instance_projection.ex`; `lib/letflow/engine/metrics_counts.ex`;
+`router.ex` (`forward("/metrics", to: Letflow.Routers.MetricsExposition)`); `routers/metrics.ex` absent (only `metrics_exposition.ex`);
+`web/src/router.tsx::admin/print-templates -> PrintTemplatesPage` (`admin/metrics`); `web/src/pages/admin/event-retention/EventRetentionPage.tsx`; `lib/letflow/routers/tenants.ex::DELETE /api/v1/tenants/:slug/hostname`;
+`lib/letflow/definitions/promotion.ex`; `lib/letflow/definitions/promotion_plan.ex`; `lib/letflow/tenant_provisioning.ex`; `lib/letflow/routers/promotions.ex::GET /api/v1/promotions`; `lib/letflow/routers/tenants.ex::POST /api/v1/tenants/:slug/first-admin/reset`
+(`render_promote(conn, {:error, :source_definition_missing})`); `scripts/uat/check_processes.py`; `scripts/uat/check_catalog.py`;
+`scripts/uat/runner.py`; `BP-PLATFORM-14...json`; `BP-PLATFORM-24...json`; `test/uat/chains/rc-platform.json`; `BP-PLATFORM-06...json`.
 
 **Moved or wrong:**
-1. `runner.py:1897` is cited as `_wait_mail` dispatch. Line 1897 is the `wait_task` dispatch; `wait_mail` is `:1899` and the new
-   `assert_no_mail` dispatch is `:1900-1901`; the methods are `_wait_mail :2737`, `_assert_no_mail :2766`.
-2. `runner.py:886` is cited for `mask_mail_recipient`: it is `:887`. `:895-908` (`trap_problem`) starts at 895, ok.
-3. `tenants.ex:~835` for `render_promote` is `:834`. Within tolerance (tilde), correct it.
-4. `check_processes.py:507`: the call exists, and `:509` already calls it with kind `"assert_no_mail"` (see 4).
-5. The page says `check_catalog.py:458-464` carries "a named exemption list; BP-PLATFORM-02 is the one exemption": the comment at
-   `:459` says "the two files below" while the page says one. Unchanged by me; re-count `PLATFORM_CHAIN_EXEMPT` when you close T-3773.
+1. `scripts/uat/runner.py` is cited as `_wait_mail` dispatch. Line 1897 is the `wait_task` dispatch; `wait_mail` is  and the new
+   `assert_no_mail` dispatch is ; the methods are `_wait_mail :2737`, `_assert_no_mail :2766`.
+2. `scripts/uat/runner.py` is cited for `mask_mail_recipient`: it is .  (`trap_problem`) starts at 895, ok.
+3. `tenants.ex:~835` for `render_promote` is . Within tolerance (tilde), correct it.
+4. `scripts/uat/check_processes.py`: the call exists, already calls it with kind `"assert_no_mail"` (see 4).
+5. The page says `scripts/uat/check_catalog.py` carries "a named exemption list; BP-PLATFORM-02 is the one exemption": the comment at
+    says "the two files below" while the page says one. Unchanged by me; re-count `PLATFORM_CHAIN_EXEMPT` when you close T-3773.
 
 ## 4. Verdict per item: do I agree?
 
 | Item | Page verdict | My verdict |
 |---|---|---|
-| T-3771, T-3773, T-3803 | delivered, close | **Agree.** Evidence checked: `check_processes.py:60,198`; `check_catalog.py:458-464`; `rc-platform.json:131,360`. |
+| T-3771, T-3773, T-3803 | delivered, close | **Agree.** Evidence checked: `scripts/uat/check_processes.py`; `scripts/uat/check_catalog.py`; `test/uat/chains/rc-platform.json`. |
 | T-3804 | delivered but `blocked_by` stays | **Agree** (files carry `bearer_env`; `BP-PLATFORM-06` line 18 is still `blocked_by: qa-provisioner-config`). |
 | T-3801 | NEEDS A CHANGE (router file wrong) | **Agree, with more changes:** the "D-242" clause is unsourced (section 1); the window cap has no value; an exclusion of cancelled/error instances needs a source, see below. |
 | T-3802 | READY after T-3801 | **Agree**, but note the second source is internal (section 1). |
-| T-3770 | NEEDS A CHANGE (tenants.ex, not promotions.ex) | **Agree.** Also: `blocked_by` at `BP-PLATFORM-14...json:54` says "the read of the missing schema raises"; the page correctly keeps it as "probable", the red-proof test must show it. |
+| T-3770 | NEEDS A CHANGE (tenants.ex, not promotions.ex) | **Agree.** Also: `blocked_by` at `BP-PLATFORM-14...json` says "the read of the missing schema raises"; the page correctly keeps it as "probable", the red-proof test must show it. |
 | T-3772 | READY | **Agree**, one correction: acceptance (c) says "a start answered 409"; `useEventRetention.ts` has no `409` literal (grep of the file finds only `status` of the retirement). Keep the page's own instruction "read the start hook's error path first" and drop the number 409 from the acceptance line. |
-| **T-3774** | **READY** | **DISAGREE. Already delivered.** `git log origin/main --grep "no mail"` finds `7cbbeebed feat(platform): RUNNER: a step type that asserts that NO mail went out ... (#5403)`; `runner.py:97` lists `assert_no_mail` in `DO_KINDS`, `:2766` implements it, `check_processes.py:509` checks it, tests in `scripts/uat/tests/test_wait_mail.py` and `test_bp_platform_24.py`, and `BP-PLATFORM-24...json:1026-1028` uses it. The page's "file assumption runner.py (assumed) is confirmed" is true but the step already exists. |
+| **T-3774** | **READY** | **DISAGREE. Already delivered.** `git log origin/main --grep "no mail"` finds `7cbbeebed feat(platform): RUNNER: a step type that asserts that NO mail went out ... (#5403)`; `scripts/uat/runner.py` lists `assert_no_mail` in `DO_KINDS` implements it, `scripts/uat/check_processes.py` checks it, tests in `scripts/uat/tests/test_wait_mail.py` and `test_bp_platform_24.py`, and `BP-PLATFORM-24...json` uses it. The page's "file assumption runner.py (assumed) is confirmed" is true but the step already exists. |
 
 ### Corrected text
 
 **T-3774 (replace the whole note's verdict and point 3):**
 
-> 3. Place in the code. Already on main: `scripts/uat/runner.py:97` (`DO_KINDS` has `assert_no_mail`), dispatch `:1900-1901`, method `_assert_no_mail :2766`, static check `scripts/uat/check_processes.py:509`, scenario use `test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json:1026-1028`, tests `scripts/uat/tests/test_wait_mail.py`, `test_bp_platform_24.py`.
+> 3. Place in the code. Already on main: `scripts/uat/runner.py` (`DO_KINDS` has `assert_no_mail`), dispatch , method `_assert_no_mail :2766`, static check `scripts/uat/check_processes.py`, scenario use `test/uat/processes/BP-PLATFORM-24-definition-drives-execution.json`, tests `scripts/uat/tests/test_wait_mail.py`, `test_bp_platform_24.py`.
 > 7. **Verdict: NEEDS A CHANGE OF THE ROW - delivered by #5403 (`7cbbeebed`); close it with a `confirm` task.** Check before closing: acceptance (e) of the old row (a positive control in an earlier step of BP-PLATFORM-24) holds in the file; if it does not, that one step is the remainder.
 
 **T-3801 point 2 (replace the TENANT sentence):**
