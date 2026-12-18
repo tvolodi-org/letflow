@@ -265,6 +265,9 @@ defmodule Letflow.Plugs.ApiPipeline do
   # T-1570 (D-097) -- the per-tenant storekeeper grant overlay (assets read/post).
   forward("/tenant/role-grants", to: Letflow.Routers.TenantRoleGrants)
 
+  # T-4706 -- tenant-defined roles: the tenant's own named permission bundles.
+  forward("/tenant/custom-roles", to: Letflow.Routers.TenantCustomRoles)
+
   # REQ-415 -- solution install: POST /api/v1/tenant/solutions. Mounted at
   # /tenant/solutions (a sibling prefix to /tenant/modules, not a sub-path
   # of it) so the route collision the modules mount guards against doesn't

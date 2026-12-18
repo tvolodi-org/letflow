@@ -165,6 +165,12 @@ such access exists.
 
 The role set stays closed (0013, 0039 D4): a module cannot create a role.
 
+**AMENDMENT, 15 Dec 2026 (owner decision 15 Dec 2026, T-4706).** The platform role set stays closed:
+a module cannot create a role. A tenant may define named permission bundles (custom roles) from a
+closed list of grantable permissions (`Authorization.grantable_custom/0`). A custom role is assigned
+by group binding; it cannot carry an administrator or platform permission and cannot change a
+built-in role. See `docs/roles.md`, "Custom roles (tenant-defined)".
+
 ## Permission scope table (D3)
 
 Caption. The code-derived rows were produced by RUNNING the code in the worktree
