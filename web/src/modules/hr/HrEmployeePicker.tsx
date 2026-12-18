@@ -7,11 +7,11 @@
  *  no., position" and NEVER the IIN (the register shows none, design 6): the typed IIN is cleared on the pick and
  *  the result row does not print it. A card id the URL prefill supplies is read once and shown the same way. */
 import { useState, type ReactElement } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { useHrEmployeePickerQueries } from '@/hooks/useHrEmployeePickerQueries'
 import { hrEmployeesApi, hrRefusal, type HrCard, type HrEmployeeFilter } from './hrEmployees.api'
 import { useHrQueryKeys } from './hrQueryKeys'
 
@@ -58,18 +58,14 @@ export function HrEmployeePicker({
   const [applied, setApplied] = useState('')
   const [active, setActive] = useState(-1)
 
-  const chosen = useQuery({
-    queryKey: keys.employee(value),
-    queryFn: () => hrEmployeesApi.read(value),
-    enabled: value !== '',
-    retry: false,
-  })
   // The query key carries a hash of the text, never the IIN itself, so the cache holds no IIN as a key.
-  const found = useQuery({
-    queryKey: keys.employees(`picker:${applied.length}:${hash(applied)}`),
-    queryFn: () => searchCards(applied),
-    enabled: applied !== '',
-    retry: false,
+  const { chosen, found } = useHrEmployeePickerQueries<HrCard>({
+    value,
+    applied,
+    readKey: keys.employee(value),
+    read: (id) => hrEmployeesApi.read(id),
+    searchKey: keys.employees(`picker:${applied.length}:${hash(applied)}`),
+    search: searchCards,
   })
 
   const describe = (card: HrCard): string => {
