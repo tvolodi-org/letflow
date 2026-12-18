@@ -175,7 +175,9 @@
         "route": [
           "GET /api/v1/modules/hr/employees/:id",
           "PATCH /api/v1/modules/hr/employees/:id",
-          "GET /api/v1/modules/hr/employees/:id/history"
+          "GET /api/v1/modules/hr/employees/:id/history",
+          "POST /api/v1/modules/hr/employees/:id/archive",
+          "POST /api/v1/modules/hr/employees/:id/restore"
         ],
         "code_refs": [
           "web/src/modules/hr/hrRoutes.tsx",
@@ -184,6 +186,8 @@
           "lib/letflow/modules/hr/cards.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/archive",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/restore",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/print-empty",
           "web/src/modules/hr/HrEmployeeCardPage.tsx",
           "web/src/modules/hr/index.ts",
@@ -212,6 +216,7 @@
       "a birth date in the future, or an identity issue date before the birth date, is refused 422",
       "a second card for the same org employee is refused 409",
       "a change of a dismissed card is refused",
+      "T-4742 (SR-15, D-283/D-284): there is no delete of a card (owner answer В9, 7 Dec 2026, docs/bp/hr/README.md A-21: no deletion for now); the officer archives a card with a required reason through POST /employees/:id/archive; an archived card is hidden from the list unless \"Show archived\" is on, is read-only, keeps who/when/why in its change log and is brought back by POST /employees/:id/restore; unknown or foreign id 404, no HrAccess 403",
       "nothing is written on any refusal"
     ],
     "scenario": null,

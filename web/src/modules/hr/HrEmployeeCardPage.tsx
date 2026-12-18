@@ -20,6 +20,7 @@ import { useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Dialog } from '@/components/ui/Dialog'
 import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { NewMenu } from '@/components/ui/NewMenu'
@@ -224,6 +225,10 @@ function HrEmployeeCardInner({
   /** The dismissal tab exists once "Dismiss" was pressed, and stays mounted like the leave tab. */
   const [dismissalSeen, setDismissalSeen] = useState(initialTab === 'dismissal')
   const [editing, setEditing] = useState(false)
+  /** T-4742: the archive dialog (a required reason) and its refusal. */
+  const [archiving, setArchiving] = useState(false)
+  const [archiveReason, setArchiveReason] = useState('')
+  const [archiveError, setArchiveError] = useState<string | null>(null)
   const [values, setValues] = useState<HrEmployeeValues>({})
   /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
    *  form is on the list of the cards, where it needs no card). */
@@ -237,6 +242,30 @@ function HrEmployeeCardInner({
     refetchOnMount: 'always',
   })
   const fresh = useFreshCardRead(card)
+  const afterArchiveChange = (): void => {
+    void queryClient.invalidateQueries({ queryKey: keys.employee(id) })
+    void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(id) })
+    void queryClient.invalidateQueries({ queryKey: keys.employeesAll() })
+  }
+  const archive = useMutation({
+    mutationFn: () => hrEmployeesApi.archive(id, archiveReason.trim()),
+    onSuccess: () => {
+      toast.success(t('hr.employees.archive.done'))
+      setArchiving(false)
+      setArchiveReason('')
+      setArchiveError(null)
+      afterArchiveChange()
+    },
+    onError: (err: unknown) => setArchiveError(t(hrRefusalId(err))),
+  })
+  const restore = useMutation({
+    mutationFn: () => hrEmployeesApi.restore(id),
+    onSuccess: () => {
+      toast.success(t('hr.employees.restore.done'))
+      afterArchiveChange()
+    },
+    onError: (err: unknown) => toast.error(t(hrRefusalId(err))),
+  })
   const history = useQuery({
     queryKey: keys.employeeHistory(id),
     queryFn: () => hrEmployeesApi.history(id),
@@ -358,6 +387,7 @@ function HrEmployeeCardInner({
   const errors: Record<string, string> = { ...serverError }
   for (const key of cannotClear) errors[key] = t('hr.employees.card.cannotClear')
 
+  const archived = current?.archived === true
   const dismissed = current?.status === 'dismissed'
   const status = (card.error as { status?: number } | null | undefined)?.status
   // A card the caller may not see answers the same 404 as an unknown card (INV-5): the screen says that the
@@ -448,12 +478,36 @@ function HrEmployeeCardInner({
                   )
                 }}
               />
-              {!dismissed && !editing && (
+              {!dismissed && !archived && !editing && (
                 <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
                   {t('hr.employees.card.edit')}
                 </Button>
               )}
-              {current.status === 'working' && !editing && (
+              {!archived && !editing && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setArchiveError(null)
+                    setArchiving(true)
+                  }}
+                  data-testid="hr-employee-card-archive"
+                >
+                  {t('hr.employees.archive.action')}
+                </Button>
+              )}
+              {archived && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={restore.isPending}
+                  onClick={() => restore.mutate()}
+                  data-testid="hr-employee-card-restore"
+                >
+                  {t('hr.employees.restore.action')}
+                </Button>
+              )}
+              {current.status === 'working' && !archived && !editing && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -488,6 +542,40 @@ function HrEmployeeCardInner({
         {current && (
           <>
             {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {archived && (
+              <Banner tone="info">
+                {t('hr.employees.archive.banner', {
+                  date: formatDate(current.archived_at ?? '', undefined, locale),
+                  reason: current.archive_reason ?? '—',
+                })}
+              </Banner>
+            )}
+            <Dialog
+              open={archiving}
+              title={t('hr.employees.archive.title')}
+              confirmText={t('hr.employees.archive.confirm')}
+              confirmVariant="danger"
+              confirmDisabled={archiveReason.trim() === ''}
+              isLoading={archive.isPending}
+              error={archiveError}
+              onConfirm={() => archive.mutate()}
+              onCancel={() => setArchiving(false)}
+              testId="hr-employee-archive-dialog"
+            >
+              <p data-testid="hr-employee-archive-who">
+                {t('hr.employees.archive.body', { name, number: current.personnel_number ?? '—' })}
+              </p>
+              <label className="lf-field">
+                <span>{t('hr.employees.archive.reason')}</span>
+                <textarea
+                  name="hr-employee-archive-reason"
+                  value={archiveReason}
+                  maxLength={1000}
+                  rows={3}
+                  onChange={e => setArchiveReason(e.target.value)}
+                />
+              </label>
+            </Dialog>
             {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>

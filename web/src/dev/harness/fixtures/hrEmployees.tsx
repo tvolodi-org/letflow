@@ -58,6 +58,17 @@ const LONG_CARD = {
 /** A dismissed card: read-only (design 4.2, В9). The screen says so and offers no change of the card. */
 const DISMISSED_CARD = { ...CARD, record_id: 'card-dismissed', personnel_number: '000004', status: 'dismissed' }
 
+/** T-4742: an archived card: read-only, with the archive banner (date and reason) and the Restore action. */
+const ARCHIVED_CARD = {
+  ...CARD,
+  record_id: 'card-archived',
+  personnel_number: '000007',
+  archived: true,
+  archived_at: '2026-12-18',
+  archived_by: 'u-1',
+  archive_reason: 'Made by mistake (invented)',
+}
+
 /** A working card with a probation (HR slice H3, build row B9; BP-HR-33): the block of the probation on the
  *  card offers the mark of the probation passed. Invented people only (D-261). */
 const PROBATION_CARD = {
@@ -79,7 +90,7 @@ const PROBATION_PASSED_CARD = {
 /** Every card of the company, as the list of the cards shows it. The states that open a card in the pane of the
  *  list serve this list too: the pane of the list is on the screen beside the card, and a list that answers
  *  nothing would show a false "that employee card does not exist" on it. */
-const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD, PROBATION_CARD, PROBATION_PASSED_CARD]
+const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD, PROBATION_CARD, PROBATION_PASSED_CARD, ARCHIVED_CARD]
 
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
@@ -115,6 +126,10 @@ const longCardRoute: FixtureRoute = {
 const dismissedCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-dismissed' && method === 'GET',
   reply: () => ({ status: 200, body: DISMISSED_CARD }),
+}
+const archivedCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-archived' && method === 'GET',
+  reply: () => ({ status: 200, body: ARCHIVED_CARD }),
 }
 const historyRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/history' && method === 'GET',
@@ -384,6 +399,14 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routePattern: '/admin/hr/employees/:id',
     routes: [employeesRoute(ALL_CARDS), dismissedCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-dismissed" />),
+  },
+  {
+    // T-4742: an archived card is read-only, names who archived it and why, and offers Restore.
+    name: 'hr-employee-card-archived',
+    initialPath: '/admin/hr/employees/card-archived',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), archivedCardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-archived" />),
   },
   {
     // A working employee with a probation: the block of the probation on the card offers the mark of the

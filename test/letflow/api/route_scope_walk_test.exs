@@ -450,6 +450,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
                  {"POST", "/hirings/:id/cancel", :tenant_wide},
                  {"POST", "/employees/:id/probation-passed", :tenant_wide},
+                 # T-4742: archive and restore of a card (no delete)
+                 {"POST", "/employees/:id/archive", :tenant_wide},
+                 {"POST", "/employees/:id/restore", :tenant_wide},
                  # T-4451 (H4-1): the basis documents of a dismissal
                  {"POST", "/dismissal-documents", :tenant_wide},
                  {"GET", "/dismissal-documents/:id", :tenant_wide},

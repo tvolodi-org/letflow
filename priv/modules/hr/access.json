@@ -55,6 +55,8 @@
     {"method": "POST", "path": "/hirings/:id/steps/:step/not-needed", "permission": "HrAccess"},
     {"method": "POST", "path": "/hirings/:id/cancel", "permission": "HrAccess"},
     {"method": "POST", "path": "/employees/:id/probation-passed", "permission": "HrAccess"},
+    {"method": "POST", "path": "/employees/:id/archive", "permission": "HrAccess"},
+    {"method": "POST", "path": "/employees/:id/restore", "permission": "HrAccess"},
     {"method": "POST", "path": "/dismissal-documents", "permission": "HrAccess"},
     {"method": "POST", "path": "/leave-applications", "permission": "HrAccess"},
     {"method": "GET", "path": "/dismissal-documents/:id", "permission": "HrAccess"},

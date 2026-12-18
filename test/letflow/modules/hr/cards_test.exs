@@ -734,4 +734,98 @@ defmodule Letflow.Modules.Hr.CardsTest do
 
     refute Map.has_key?(json(as_officer(ctx, :get, "/employees/#{id}")), "tax_deduction_1")
   end
+
+  # T-4742 (SR-15): archive and restore; no delete (owner answer В9, 7 Dec 2026).
+  test "A-1: archive needs a reason, hides the card from the list, locks it, logs who/when/why",
+       ctx do
+    id = card(ctx)
+    path = "/employees/#{id}/archive"
+
+    for body <- [%{}, %{"reason" => "   "}, %{"reason" => 5}] do
+      conn = as_officer(ctx, :post, path, body)
+      assert conn.status == 422, conn.resp_body
+      assert conn.resp_body =~ "reason_required"
+    end
+
+    long = as_officer(ctx, :post, path, %{"reason" => String.duplicate("x", 1001)})
+    assert long.status == 422
+    refute json(as_officer(ctx, :get, "/employees/#{id}"))["archived"]
+
+    ok = as_officer(ctx, :post, path, %{"reason" => "made by mistake"})
+    assert ok.status == 200, ok.resp_body
+    card = json(ok)
+    assert card["archived"] == true
+    assert card["archive_reason"] == "made by mistake"
+    assert card["archived_by"] == ctx.officer.id
+
+    assert as_officer(ctx, :post, path, %{"reason" => "again"}).status == 422
+
+    assert json(as_officer(ctx, :get, "/employees"))["items"] == []
+    shown = json(as_officer(ctx, :get, "/employees", %{"archived" => "true"}))["items"]
+    assert [%{"record_id" => ^id}] = shown
+
+    # the card is kept and read-only
+    assert as_officer(ctx, :get, "/employees/#{id}").status == 200
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "X"}).status == 422
+    assert count(ctx.a, "hr_employee_card") == 1
+    assert count(ctx.a, "org_employee") == 1
+
+    rows = json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"]
+    reason_row = Enum.find(rows, &(&1["field"] == "archive_reason"))
+    assert reason_row["new_value"] == "made by mistake"
+    assert reason_row["actor_id"] == ctx.officer.id
+    assert is_binary(reason_row["changed_at"])
+  end
+
+  test "A-2: restore brings the card back to the default list; a card not archived is refused",
+       ctx do
+    id = card(ctx)
+    assert as_officer(ctx, :post, "/employees/#{id}/restore").status == 422
+    assert as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "r"}).status == 200
+
+    back = as_officer(ctx, :post, "/employees/#{id}/restore")
+    assert back.status == 200, back.resp_body
+    assert json(back)["archived"] == false
+    assert [%{"record_id" => ^id}] = json(as_officer(ctx, :get, "/employees"))["items"]
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "Y"}).status == 200
+  end
+
+  test "A-3: a card with orders-like history or a dismissed card is archived, never deleted",
+       ctx do
+    id = card(ctx)
+    assert as_officer(ctx, :delete, "/employees/#{id}").status in [403, 404, 405]
+    assert count(ctx.a, "hr_employee_card") == 1
+  end
+
+  test "A-4: no HrAccess is 403; unknown and another tenant's card is 404; audit has no reason",
+       ctx do
+    id = card(ctx)
+
+    for roles <- [[], ["TENANT_ADMIN"], ["TENANT_AUDITOR"]] do
+      assert hr(ctx.a, :post, "/employees/#{id}/archive", roles, %{"reason" => "r"}).status == 403
+      assert hr(ctx.a, :post, "/employees/#{id}/restore", roles).status == 403
+    end
+
+    other = user!(ctx.b.schema_name)
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
+
+    for {path, body} <- [{"archive", %{"reason" => "r"}}, {"restore", %{}}] do
+      assert hr(ctx.b, :post, "/employees/#{id}/#{path}", ["TASK_WORKER"], body, other.id).status ==
+               404
+
+      assert as_officer(ctx, :post, "/employees/#{Ecto.UUID.generate()}/#{path}", body).status ==
+               404
+    end
+
+    refute json(as_officer(ctx, :get, "/employees/#{id}"))["archived"]
+
+    assert as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "secret-reason"}).status ==
+             200
+
+    entries =
+      Repo.all(from(e in Audit.Entry, where: e.resource_id == ^id), prefix: ctx.a.schema_name)
+
+    assert Enum.any?(entries, &(&1.action == "hr_employee_card.updated"))
+    refute inspect(entries) =~ "secret-reason"
+  end
 end

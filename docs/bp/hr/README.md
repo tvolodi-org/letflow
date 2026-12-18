@@ -135,7 +135,7 @@ refer to `owner-questions.md`.
 | A-18 | Vacation overlap between employees: warning only | Q35 |
 | A-19 | The two dismissal example orders with one number are two variants of one order | Q37 |
 | A-20 | The compensation days are proposed from the balance; the amount is typed | Q39 |
-| A-21 | Dismissed employee: data kept, read-only. **V2 (В9):** no deletion for now; no erase function | Q40, В9 |
+| A-21 | Dismissed employee: data kept, read-only. **V2 (В9):** no deletion for now; no erase function | Q40, В9 **T-4742 (SR-15):** a card made by mistake is ARCHIVED (reason required, hidden from the list by default, restorable), never deleted | Q40, В9 |
 | A-22 | The last working day is typed; the system does not compute a notice period | Q41 |
 | A-23 | A mistaken order is corrected by a new order that cancels it; the old one is kept, marked cancelled. **V3 (В2, D-267):** the number returns only if the cancelled order is the last of its series, else a logged gap; a log line either way | Q42, В2 |
 | A-24 | Unlinked documents = the bonus order only; one bonus order lists several employees; basis is free text | Q43, Q45, Q46 |

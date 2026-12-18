@@ -52,6 +52,11 @@ export interface HrCard {
   probation_end_date?: string | null
   probation_passed_date?: string | null
   probation_passed_by?: string | null
+  /** T-4742: an archived card is hidden from the list and read-only; there is no delete of a card. */
+  archived?: boolean | null
+  archived_at?: string | null
+  archived_by?: string | null
+  archive_reason?: string | null
   /** The answer of a create or a change carries the warnings of the server (the same full name of another card). */
   warnings?: string[]
 }
@@ -100,6 +105,8 @@ export interface HrEmployeeFilter {
   surname?: string
   iin?: string
   code?: string
+  /** `true` lists the archived cards too (T-4742). */
+  archived?: 'true'
 }
 
 const seg = (id: string) => encodeURIComponent(id)
@@ -149,6 +156,12 @@ export function hrRefusalId(err: unknown): string {
       return 'hr.employees.refusal.card_read_only'
     case 'invalid_filter':
       return 'hr.employees.refusal.invalid_filter'
+    case 'reason_required':
+    case 'reason_too_long':
+      return 'hr.employees.refusal.reason_required'
+    case 'already_archived':
+    case 'not_archived':
+      return 'hr.employees.refusal.archive_state'
     default:
       return 'hr.employees.refusal.failed'
   }
@@ -228,6 +241,9 @@ export const hrEmployeesApi = {
   create: (attrs: Record<string, unknown>) => client.post<HrCard>(`${BASE}/employees`, attrs),
   read: (id: string) => client.get<HrCard>(`${BASE}/employees/${seg(id)}`),
   update: (id: string, attrs: Record<string, unknown>) => client.patch<HrCard>(`${BASE}/employees/${seg(id)}`, attrs),
+  archive: (id: string, reason: string) =>
+    client.post<HrCard>(`${BASE}/employees/${seg(id)}/archive`, { reason }),
+  restore: (id: string) => client.post<HrCard>(`${BASE}/employees/${seg(id)}/restore`, {}),
   history: (id: string) => client.get<HrHistoryPage>(`${BASE}/employees/${seg(id)}/history`),
   /** The documents of one employee (HR slice H7, build row H7-3): the orders that name the employee or
    *  carry it in one of their lines. The answer carries the kinds the company offers under "New document"

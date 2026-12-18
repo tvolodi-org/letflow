@@ -531,6 +531,39 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(screen.queryByTestId('hr-employee-card-edit')).not.toBeInTheDocument()
   })
 
+  it('T-4742: archives a card with a required reason, names the card, offers no delete', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => ({ ...CARD, archived: true }))
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+    expect(screen.queryByText(/^Delete/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-archive'))
+    expect(await screen.findByTestId('hr-employee-archive-who')).toHaveTextContent('000001')
+    expect(screen.getByTestId('hr-employee-archive-who')).toHaveTextContent('Invented')
+    expect(screen.getAllByRole('button', { name: 'Archive' }).at(-1)).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Reason (required)'), { target: { value: 'made by mistake' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    expect(clientMock.post.mock.calls[0]).toEqual([`${EMPLOYEES_PATH}/card-1/archive`, { reason: 'made by mistake' }])
+  })
+
+  it('T-4742: an archived card is read-only and offers Restore; the list switch asks for archived rows', async () => {
+    fakeServer({ card: { ...CARD, archived: true, archived_at: '2026-12-18', archive_reason: 'dup' } })
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText(/Reason: dup/)).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-edit')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('hr-employee-card-restore'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/restore`, {}))
+
+    fireEvent.click(await screen.findByTestId('hr-employees-show-archived'))
+    await waitFor(() =>
+      expect(clientMock.get.mock.calls.some(c => c[0] === EMPLOYEES_PATH && c[1]?.archived === 'true')).toBe(true),
+    )
+  })
+
   it('names a search the server refuses', async () => {
     fakeServer()
     clientMock.get.mockImplementation(async (path: string) => {
