@@ -1405,7 +1405,12 @@ defmodule Letflow.TenantProvisioning do
     # T-4693 (tenant-defined roles 1/3): tenant_custom_roles, a named bundle of grantable
     # permissions. Created empty; no existing row is altered.
     {20_261_218_010_001, Letflow.Repo.Migrations.CreateTenantCustomRoles,
-     "20261218010001_create_tenant_custom_roles.exs"}
+     "20261218010001_create_tenant_custom_roles.exs"},
+    # T-4776 (HR slice 9, H9-1): hr_calendar_years and hr_calendar_days, the company's own
+    # working calendar of a year over the country default of the country pack. Created empty; the
+    # country default is read from the pack, never copied by a migration.
+    {20_261_219_090_001, Letflow.Repo.Migrations.CreateHrCalendar,
+     "20261219090001_create_hr_calendar.exs"}
   ]
 
   @doc """

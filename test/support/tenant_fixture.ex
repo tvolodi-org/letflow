@@ -185,6 +185,10 @@ defmodule Letflow.TenantFixture do
     "group_members",
     "groups",
     "help_content",
+    # T-4776 (HR slice 9, H9-1): the working calendar of a year -- the company's own rows over
+    # the country default.
+    "hr_calendar_days",
+    "hr_calendar_years",
     "integration_mappings",
     "instance_attachments",
     "instance_definition_snapshots",

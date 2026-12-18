@@ -2,7 +2,7 @@
   "id": "BP-HR-94",
   "area": "hr",
   "title": "Correct, cancel or delete a day of the working calendar",
-  "description": "The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the row stays, its state becomes cancelled, and the change log keeps the fact), or deletes a row of the company's own calendar (the day returns to the plain weekday rule). THE CALENDAR HAS NO DRAFT: a day the officer typed is in effect from the moment it is saved (the table has two states, active and cancelled), so 'delete a draft' means 'delete a row of the company's own calendar'. The delete is refused when the year of the row has a closed timesheet month (calendar_day_in_use), because the closed sheet was computed from that day; the cancel stays available and keeps the row. The platform's own rule for an order is the same shape (a draft order is deleted, an issued order is cancelled and kept: lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id, lib/letflow/modules/hr/orders.ex). The country's rows are read-only: the officer takes the default over first (BP-HR-91). CORE: a correction of a calendar row is logged and a closed month is not recomputed. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D5) and 5.",
+  "description": "The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the row stays, its state becomes cancelled, and the change log keeps the fact), or deletes a row of the company's own calendar (the day returns to the plain weekday rule). THE CALENDAR HAS NO DRAFT: a day the officer typed is in effect from the moment it is saved (the table has two states, active and cancelled), so 'delete a draft' means 'delete a row of the company's own calendar'. The delete is refused when the year of the row has a closed timesheet month (calendar_day_in_use), because the closed sheet was computed from that day; the cancel stays available and keeps the row. The platform's own rule for an order is the same shape (a draft order is deleted, an issued order is cancelled and kept: lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id, lib/letflow/modules/hr/orders.ex). The country's rows are read-only: the officer takes the default over first (BP-HR-91). CORE: a correction of a calendar row is logged and a closed month is not recomputed. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D5) and 5. The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.",
   "actors": [
     {
       "role": "Chief HR Officer",
@@ -20,7 +20,7 @@
         "admin/hr/calendar/day/:id (planned), the edit form in the panel"
       ],
       "functions": [
-        "the tenant's calendar rows (Letflow.Modules.Hr.WorkingCalendar, planned)",
+        "the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar",
         "the change-log line of the day"
       ],
       "route": [
@@ -32,7 +32,8 @@
         "lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id",
         "lib/letflow/modules/hr/orders.ex",
         "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/close",
-        "priv/modules/hr/access.json"
+        "priv/modules/hr/access.json",
+        "lib/letflow/modules/hr/working_calendar.ex"
       ],
       "result": "the day is corrected, kept as cancelled, or removed"
     }
@@ -55,5 +56,5 @@
   "scenario": null,
   "uat": "browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4). Not walked until built.",
   "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
-  "status": "planned"
+  "status": "partial"
 }
