@@ -514,7 +514,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/series",
-          "lib/letflow/modules/hr/series.ex:30",
+          "lib/letflow/modules/hr/series.ex",
           "web/src/modules/hr/hrRoutes.tsx::series -> HrSeriesPage"
         ],
         "result": "built: the screen shows the last used number of every series, the number that follows it and the gap log; a value below an issued number is refused and nothing changes"
@@ -1315,8 +1315,6 @@
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month",
-          "web/src/modules/hr/hrRoutes.tsx::hr",
-          "web/src/modules/hr/hrRoutes.tsx::timesheets -> TimesheetPage",
           "lib/letflow/modules/hr/signature_orders.ex",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/close"
