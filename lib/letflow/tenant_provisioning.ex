@@ -1405,7 +1405,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4693 (tenant-defined roles 1/3): tenant_custom_roles, a named bundle of grantable
     # permissions. Created empty; no existing row is altered.
     {20_261_218_010_001, Letflow.Repo.Migrations.CreateTenantCustomRoles,
-     "20261218010001_create_tenant_custom_roles.exs"}
+     "20261218010001_create_tenant_custom_roles.exs"},
+    # T-4745 (reference dictionaries 1/3): dictionary_values, the tenant's own dictionary values.
+    # Created empty; the system values are the seed file, not rows.
+    {20_261_218_100_001, Letflow.Repo.Migrations.CreateDictionaryValues,
+     "20261218100001_create_dictionary_values.exs"}
   ]
 
   @doc """

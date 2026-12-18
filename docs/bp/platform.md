@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `platform` has 62 process(es): 39 implemented, 15 partial, 8 planned. Executed by: 59 direct, 0 definition, 3 n/a.
+The area `platform` has 63 process(es): 40 implemented, 15 partial, 8 planned. Executed by: 60 direct, 0 definition, 3 n/a.
 
 ## The processes of the area
 
@@ -73,6 +73,7 @@ The area `platform` has 62 process(es): 39 implemented, 15 partial, 8 planned. E
 | BP-PLATFORM-65 | HR: dismiss an employee for a negative probation result, with the employer's notice (design H4) | Designed in T-4380 (HR build slice 9 = H4, D-276; docs/bp/hr/h4-dismissal.md). | Chief HR Officer | implemented | direct | no | no | see report |
 | BP-PLATFORM-66 | Show the side menu from a menu register (design) | DESIGN ONLY (T-4628, the owner's question of 16 Dec 2026, amended by T-4629 with the owner's additions: a hierarchy of up to 3 levels, a... | any signed-in user | planned | direct | no | no | see report |
 | BP-PLATFORM-67 | Let a module declare its own permissions, so that building it edits no core file (design) | DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change permissions and other things of the core; docs/bp/platform-m... | any signed-in user, tenant administrator | planned | direct | no | no | see report |
+| BP-PLATFORM-68 | A reference dictionary (countries, document types, state organizations, education levels) is read by every user and extended by the tenant administrator | BUILT, slice 1 of 3 (T-4745, QA report SR-16, owner D-283/D-284). | any signed-in user, tenant administrator | implemented | direct | no | no | see report |
 
 ## BP-PLATFORM-01 -- Register a tenant (company) through the registration process and look it up
 
@@ -2554,6 +2555,44 @@ DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change per
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-PLATFORM-68 -- A reference dictionary (countries, document types, state organizations, education levels) is read by every user and extended by the tenant administrator
+
+BUILT, slice 1 of 3 (T-4745, QA report SR-16, owner D-283/D-284). The platform keeps four reference dictionaries: countries (ISO 3166-1 alpha-2, Kazakhstan first; the seed is a short honest list of the neighbours and main partners, extended by a seed version), legal document types, state organizations and education levels. A value has a stable code that is never reused, names in kk, ru and en, an origin (system = the versioned seed file priv/dictionaries/seed.json, read by every tenant and never writable; tenant = a row the tenant administrator added), an active flag (a hidden value leaves the default list but stays readable by code, so an old record still shows its name), a sort number and, for a system value, the seed version. Reuse answer (STEP 0): the tenant-defined entity definitions are per tenant and cannot hold system rows visible to every tenant; the country data pack (BP-PLATFORM-36, priv/country_pack/<CC>) is one file per country holding defaults, not tenant-extendable lists; so the system values are a seed file read at compile time and only the tenant's own values are a new tenant table dictionary_values (the pattern of the time codes table, BP-PLATFORM-51). Not in this slice: the DictionaryPicker component and the admin screen (slice 2), the 'Used by' panel (slice 3) and the HR card fields (after slice 2).
+
+**Actors and their permissions.**
+
+- `any signed-in user` -- MyAccessRead (role-agnostic read of the list and of one value)
+- `tenant administrator` -- TenantSettingsManage (existing; create, update and hide a tenant value; the list with all=true)
+
+**Steps.**
+
+1. **any signed-in user**: screen `none yet: the DictionaryPicker is slice 2`, call `GET /api/v1/dictionaries/:dictionary`, `GET /api/v1/dictionaries/:dictionary/:code`, function `Letflow.Dictionaries.list/3 (the system seed and the tenant rows, active only)`, `Letflow.Dictionaries.get/3 (a hidden value stays readable)`
+   Result: the active values of the dictionary, or one value by code with its origin, names and seed version
+2. **tenant administrator**: screen `none yet: the admin screen is slice 2`, call `POST /api/v1/dictionaries/:dictionary`, `PUT /api/v1/dictionaries/:dictionary/:code`, function `Letflow.Dictionaries.create/4`, `Letflow.Dictionaries.update/5 (names, sort, active; hide = active false)`
+   Result: a tenant value saved, changed or hidden; one change-log line per saved change; a system value answers 409 system_value_read_only
+
+**Refusals.**
+
+- a system value is never writable: 409 system_value_read_only
+- a caller without TenantSettingsManage gets the uniform 403 on every write and on the all list
+- a code that is taken (a system code or a tenant code, case-insensitive), a malformed code, names that are not exactly kk/ru/en non-empty texts, a bad sort or an unknown key are refused with 422 and the field named
+- an unknown dictionary or a value of another tenant answers 404
+
+**Tests.**
+
+- `test/letflow/dictionaries_test.exs`
+- `test/letflow/routers/dictionaries_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: no REQ entry: task T-4745, QA problem report SR-16; slice 1 of 3)
+- UAT: not written: the screen comes with slice 2 (DictionaryPicker and the admin screen); the API is covered by the two test files above.
+- security: no
+
 ## Orphans (docs/bp/orphans-platform.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -2562,5 +2601,5 @@ DESIGN ONLY (T-4640, the owner's question of 16 Dec 2026: why does HR change per
 
 ## Gaps of the area
 
-- 21 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66, BP-PLATFORM-67
+- 22 process(es) have no runner scenario: BP-PLATFORM-31, BP-PLATFORM-43, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-51, BP-PLATFORM-52, BP-PLATFORM-54, BP-PLATFORM-55, BP-PLATFORM-56, BP-PLATFORM-57, BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64, BP-PLATFORM-65, BP-PLATFORM-66, BP-PLATFORM-67, BP-PLATFORM-68
 - 23 process(es) are not implemented: BP-PLATFORM-09, BP-PLATFORM-14, BP-PLATFORM-15, BP-PLATFORM-22, BP-PLATFORM-23, BP-PLATFORM-24, BP-PLATFORM-25, BP-PLATFORM-26, BP-PLATFORM-32, BP-PLATFORM-34, BP-PLATFORM-39, BP-PLATFORM-40, BP-PLATFORM-44, BP-PLATFORM-45, BP-PLATFORM-46, BP-PLATFORM-47, BP-PLATFORM-48, BP-PLATFORM-54, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-66, BP-PLATFORM-67

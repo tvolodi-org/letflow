@@ -154,6 +154,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  "GET /definitions/:id",
                  "GET /definitions/active/:name",
                  "GET /definitions/search",
+                 "GET /dictionaries/:dictionary",
+                 "GET /dictionaries/:dictionary/:code",
                  "GET /help/resolved",
                  "GET /labels",
                  "GET /me",
@@ -390,6 +392,10 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # REQ-824: the Currencies router (router-local paths): the directory read and the switch write
                  {"GET", "/", :self_service},
                  {"PUT", "/:code", :tenant_wide},
+                 {"GET", "/:dictionary", :self_service},
+                 {"GET", "/:dictionary/:code", :self_service},
+                 {"POST", "/:dictionary", :tenant_wide},
+                 {"PUT", "/:dictionary/:code", :tenant_wide},
                  # T-1986: the ApprovalRules router (four-eyes switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:definition_name/:node_id", :tenant_wide},
@@ -583,6 +589,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  Letflow.Routers.Currencies,
                  Letflow.Routers.DataExport,
                  Letflow.Routers.Definitions,
+                 Letflow.Routers.Dictionaries,
                  Letflow.Routers.Documents,
                  Letflow.Routers.LedgerSettings,
                  Letflow.Routers.Entities,
