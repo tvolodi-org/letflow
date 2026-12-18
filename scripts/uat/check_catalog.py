@@ -549,6 +549,16 @@ LINE_CITATION_TREES = ("docs", ".claude/agents")
 LINE_CITATION_SKIP = ("docs/issues/",)
 
 
+def is_catalog_input(rel: str) -> bool:
+    """The inputs this check parses itself (T-4748): `docs/bp/<area>.json` code_refs and the `docs/bp/orphans-*.md`
+    rows. It resolves their `path:line` form (and `path::NAME`) with its own errors, and the map coverage check
+    refuses a NEW line form in a converted area, so the prose refusal does not read them."""
+    if not rel.startswith("docs/bp/") or "/" in rel[len("docs/bp/"):]:
+        return False
+    name = rel[len("docs/bp/"):]
+    return (name.endswith(".json") and name[:-5] in INV.AREA_NAMES) or (name.startswith("orphans-") and name.endswith(".md"))
+
+
 def line_citation_errors(root: Path) -> list[str]:
     """A `path:LINE` code citation in a doc page (T-4703): refused everywhere, not only in a converted map area.
 
@@ -563,7 +573,7 @@ def line_citation_errors(root: Path) -> list[str]:
             files += list(base.rglob("*.md")) + (list(base.rglob("*.json")) if tree == "docs" else [])
     for f in sorted(files):
         rel = f.relative_to(root).as_posix()
-        if rel.startswith(LINE_CITATION_SKIP):
+        if rel.startswith(LINE_CITATION_SKIP) or is_catalog_input(rel):
             continue
         try:
             text = f.read_text(encoding="utf-8")
