@@ -148,6 +148,70 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
     end
   end
 
+  @doc """
+  The `compensation` movement of an approved dismissal order (H5-5): the typed days of the order
+  with a minus sign, on the day of the order. An order with no days (or zero) writes nothing.
+  """
+  @spec record_compensation(String.t(), map(), map()) :: :ok | {:error, term()}
+  def record_compensation(prefix, order, %{actor_id: actor}) when is_binary(prefix) do
+    case order do
+      %{"body" => %{"compensation_days" => days}, "employees" => [emp], "record_id" => id}
+      when is_integer(days) and days > 0 ->
+        fv = %{
+          "employee_card_id" => emp,
+          "date" => order["order_date"] || Date.to_iso8601(Date.utc_today()),
+          "kind" => "compensation",
+          "days" => days_string(-days),
+          "source" => "order",
+          "source_id" => id
+        }
+
+        with {:ok, _row} <- write(prefix, fv, actor, "hr-leave:compensation:" <> id), do: :ok
+
+      _ ->
+        :ok
+    end
+  end
+
+  @doc """
+  The write-back of a cancelled dismissal order: the days of its `compensation` movement with a
+  plus sign (kind `returned`), on the day of the cancelling order. The compensation row stays.
+  """
+  @spec record_compensation_returned(String.t(), map(), map()) :: :ok | {:error, term()}
+  def record_compensation_returned(prefix, order, %{actor_id: actor}) when is_binary(prefix) do
+    with %{"record_id" => id, "employees" => [emp]} = order,
+         %Latest{} = comp <- movement_of(prefix, "compensation", id),
+         %{"days" => days} = comp.field_values,
+         %Latest{} = cancelling <- cancelling_order(prefix, id) do
+      fv = %{
+        "employee_card_id" => emp,
+        "date" => cancelling.field_values["order_date"],
+        "kind" => "returned",
+        "days" => days_string(Decimal.abs(decimal(days))),
+        "source" => "order",
+        "source_id" => cancelling.record_id
+      }
+
+      with {:ok, _row} <- write(prefix, fv, actor, "hr-leave:comp-return:" <> id), do: :ok
+    else
+      _ -> :ok
+    end
+  end
+
+  @doc """
+  The unused leave days a dismissal order proposes (H5-5): the whole days of the balance at the
+  last working day, or `nil` when it is not above zero.
+  """
+  @spec proposed_days(String.t(), term(), Date.t()) :: pos_integer() | nil
+  def proposed_days(prefix, emp, %Date{} = as_of) do
+    case balance_at(prefix, emp, as_of).balance
+         |> Decimal.round(0, :floor)
+         |> Decimal.to_integer() do
+      n when n > 0 and n <= 10_000 -> n
+      _ -> nil
+    end
+  end
+
   @doc "The first day of the first assignment of the card (the accrual starts there), or nil."
   @spec assignment_start(String.t(), term()) :: Date.t() | nil
   def assignment_start(prefix, emp) when is_binary(emp) do
@@ -311,12 +375,14 @@ defmodule Letflow.Modules.Hr.LeaveMovements do
   end
 
   # The `taken` row of a leave order (the register keeps it when the leave is returned).
-  defp taken_of(prefix, order_id) do
+  defp taken_of(prefix, order_id), do: movement_of(prefix, "taken", order_id)
+
+  defp movement_of(prefix, kind, order_id) do
     Repo.one(
       from(r in Latest,
         where:
           r.entity_type == ^@type_name and not r.deleted and
-            fragment("?->>'kind' = 'taken'", r.field_values) and
+            fragment("?->>'kind' = ?", r.field_values, ^kind) and
             fragment("?->>'source_id' = ?", r.field_values, ^order_id),
         limit: 1
       ),

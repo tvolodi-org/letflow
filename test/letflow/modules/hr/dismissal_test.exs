@@ -523,6 +523,72 @@ defmodule Letflow.Modules.Hr.DismissalTest do
       assert org_active?(ctx, emp)
     end
 
+    defp balance(ctx, emp),
+      do: ok!(hr_call(ctx.a, :get, "/employees/#{emp}/leave-balance", ctx.o), 200)
+
+    defp correct!(ctx, emp, days),
+      do:
+        ok!(
+          hr_call(ctx.a, :post, "/employees/#{emp}/leave-balance/corrections", ctx.o, %{
+            "days" => days,
+            "reason" => "Invented opening balance"
+          }),
+          201
+        )
+
+    defp kinds(ctx, emp), do: for(m <- balance(ctx, emp)["movements"], do: {m["kind"], m["days"]})
+
+    test "D-19 (H5-5): an absent compensation_days is proposed from the balance; a sent one wins",
+         ctx do
+      %{emp: emp} = hired!(ctx)
+      correct!(ctx, emp, "20.75")
+
+      proposed = ok!(order(ctx, emp, skipped()), 201)
+      assert proposed["body"]["compensation_days"] == 20 + proposed_earned(ctx, emp)
+
+      %{emp: other} = hired!(ctx)
+      correct!(ctx, other, "20.75")
+      typed = ok!(order(ctx, other, Map.put(skipped(), "compensation_days", 3)), 201)
+      assert typed["body"]["compensation_days"] == 3
+
+      %{emp: zero} = hired!(ctx)
+      correct!(ctx, zero, "-50")
+      none = ok!(order(ctx, zero, skipped()), 201)
+      refute Map.has_key?(none["body"], "compensation_days")
+    end
+
+    # The earned whole days at the last working day are not part of this test: the proposal is the
+    # floor of the whole balance, so the helper reads it from the read route.
+    defp proposed_earned(ctx, emp) do
+      b = balance(ctx, emp)
+      {total, _} = Float.parse(b["recalculated_balance"])
+      floor(total) - 20
+    end
+
+    test "D-20 (H5-5): approval writes the compensation movement, the cancelling order writes it back",
+         ctx do
+      %{emp: emp, id: id} = dismissed!(ctx)
+
+      assert {"compensation", "-5.00"} in kinds(ctx, emp)
+      assert Decimal.equal?(Decimal.new(balance(ctx, emp)["balance"]), Decimal.new("-5.00"))
+
+      ok!(approve(ctx, cancelling!(ctx, id)), 200)
+
+      assert {"compensation", "-5.00"} in kinds(ctx, emp)
+      assert {"returned", "5.00"} in kinds(ctx, emp)
+      assert Decimal.equal?(Decimal.new(balance(ctx, emp)["balance"]), Decimal.new(0))
+    end
+
+    test "D-21 (H5-5): an order with no days writes no movement and its reversal none either",
+         ctx do
+      %{emp: emp} = hired!(ctx)
+      %{"record_id" => id} = ok!(order(ctx, emp, Map.put(skipped(), "compensation_days", 0)), 201)
+      ok!(approve(ctx, id), 200)
+      assert kinds(ctx, emp) == []
+      ok!(approve(ctx, cancelling!(ctx, id)), 200)
+      assert kinds(ctx, emp) == []
+    end
+
     test "D-16: the rules are checked again at approval; a refusal writes nothing", ctx do
       %{emp: emp} = hired!(ctx)
       notice = approved!(ctx, emp, "notice")["record_id"]

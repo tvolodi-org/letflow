@@ -13,6 +13,10 @@ defmodule Letflow.Modules.Hr.DismissalEffects do
   `reverse/2` reopens the rows this order closed, sets the card `working` and the org employee
   active. A card that is no longer `dismissed` refuses with `:order_not_cancellable`.
 
+  H5-5: the approval writes the `compensation` movement of the leave balance (the typed days of
+  the order, `Letflow.Modules.Hr.LeaveMovements.record_compensation/3`); the reversal writes the
+  same days back as a `returned` movement.
+
   The date of the dismissal is not a card field: `date/2` reads it from the order that stands.
   """
 
@@ -23,6 +27,7 @@ defmodule Letflow.Modules.Hr.DismissalEffects do
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.Dismissal
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
@@ -42,7 +47,8 @@ defmodule Letflow.Modules.Hr.DismissalEffects do
          {:ok, card} <- ReadApi.lookup(prefix, emp, [@card]),
          :ok <- rewrite_rows(prefix, open_rows(prefix, emp), &Map.merge(&1, closing), actor),
          :ok <- set_status(prefix, card, "dismissed", actor),
-         {:ok, _} <- Org.retire_employee(prefix, card["org_employee_id"], org_opts(actor)) do
+         {:ok, _} <- Org.retire_employee(prefix, card["org_employee_id"], org_opts(actor)),
+         :ok <- LeaveMovements.record_compensation(prefix, order, %{actor_id: actor}) do
       :ok
     end
   end
@@ -51,12 +57,16 @@ defmodule Letflow.Modules.Hr.DismissalEffects do
 
   @doc "The reversal, run when the cancelling order of a dismissal order is approved."
   @spec reverse(map(), map()) :: :ok | {:error, term()}
-  def reverse(%{"employees" => [emp], "record_id" => order_id}, %{prefix: prefix, actor_id: actor}) do
+  def reverse(%{"employees" => [emp], "record_id" => order_id} = order, %{
+        prefix: prefix,
+        actor_id: actor
+      }) do
     with {:ok, %{"status" => "dismissed"} = card} <- ReadApi.lookup(prefix, emp, [@card]),
          :ok <-
            rewrite_rows(prefix, closed_rows(prefix, order_id), &Map.drop(&1, @closing), actor),
          :ok <- set_status(prefix, card, "working", actor),
-         {:ok, _} <- Org.reactivate_employee(prefix, card["org_employee_id"], org_opts(actor)) do
+         {:ok, _} <- Org.reactivate_employee(prefix, card["org_employee_id"], org_opts(actor)),
+         :ok <- LeaveMovements.record_compensation_returned(prefix, order, %{actor_id: actor}) do
       :ok
     else
       _ -> {:error, :order_not_cancellable}

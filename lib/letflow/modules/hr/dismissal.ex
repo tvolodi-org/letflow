@@ -10,7 +10,7 @@ defmodule Letflow.Modules.Hr.Dismissal do
 
   The order body the officer sends is `type`, `last_working_day`, the basis (`application_id` or
   `application_not_needed_reason`, or `notice_id`) and the typed `compensation_days` and
-  `compensation_amount` (D1: no balance is read). `expand/3` checks the rules and copies position,
+  `compensation_amount` (H5-5: an absent `compensation_days` is PROPOSED from the balance, D1 closed). `expand/3` checks the rules and copies position,
   unit and contract from the open assignment of the employee (empty for a card entered without a
   hiring). The R4 check counts live, not cancelled dismissal ORDERS; the caller holds the card
   lock so two drafts cannot both pass.
@@ -22,6 +22,7 @@ defmodule Letflow.Modules.Hr.Dismissal do
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
   alias Letflow.Repo
@@ -62,6 +63,7 @@ defmodule Letflow.Modules.Hr.Dismissal do
          :ok <- check_start(assignment, last_day),
          :ok <- check_no_open(prefix, emp, self_id),
          :ok <- check_basis(prefix, type, body, emp) do
+      body = propose_days(prefix, emp, body, last_day)
       {:ok, %{fv | "body" => Map.merge(body, copied(prefix, assignment))}}
     end
   end
@@ -198,6 +200,17 @@ defmodule Letflow.Modules.Hr.Dismissal do
 
       true ->
         :ok
+    end
+  end
+
+  # H5-5 (closes D1): a body that leaves `compensation_days` out gets the whole unused days of
+  # the balance at the last working day; the officer changes it by sending the key (0 included).
+  defp propose_days(prefix, emp, body, last_day) do
+    with false <- Map.has_key?(body, "compensation_days"),
+         days when is_integer(days) <- LeaveMovements.proposed_days(prefix, emp, last_day) do
+      Map.put(body, "compensation_days", days)
+    else
+      _ -> body
     end
   end
 
