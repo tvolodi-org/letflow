@@ -32,9 +32,9 @@ The area `hr` has 24 process(es): 2 implemented, 14 partial, 8 planned. Executed
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
-| BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
-| BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
-| BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user in the hr_officers list) | planned | direct | no | no | see report |
+| BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 
 ## BP-HR-01 -- Install the HR module in a company
 
@@ -652,20 +652,20 @@ The home page of the tenant shows the panel My open processes with the caller's 
 
 ## BP-HR-81 -- Make a transfer order (an employee to another unit or position)
 
-The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until "Execute and approve" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). PLANNED: the order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23); the kind `transfer`, its fields and its data checks are the build task H8-1, the form in the panel of the one orders screen is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until "Execute and approve" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. PLANNED: the order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23); the kind `transfer`, its fields and its data checks are the build task H8-1, the form in the panel of the one orders screen is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
-- `Chief HR Officer (a user in the hr_officers list)` -- HrAccess
+- `Chief HR Officer (a user whose role carries the HR permission)` -- HrAccess
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `register: New order, the kind transfer`, `the transfer form in the panel of the one orders ListDetail (admin/hr/orders/new?kind=transfer)`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /api/v1/modules/hr/orders/:id/approve`, function `the kind registry row of the transfer (OrderKinds)`, `the data checks of the kind (the body check of the order)`, `the kind post/3 (writes nothing in this slice)`, `NumberSequences.allocate/6 through the records step`, `the register row of the series`
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `register: New order, the kind transfer`, `the transfer form in the panel of the one orders ListDetail (admin/hr/orders/new?kind=transfer)`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /api/v1/modules/hr/orders/:id/approve`, function `the kind registry row of the transfer (OrderKinds)`, `the data checks of the kind (the body check of the order)`, `the kind post/3 (re-runs the placement check at the approval; writes nothing in this slice)`, `the register row of the series (the number at the approval, NumberSequences.number_for/3)`
    Result: planned (H8-1, H8-2): the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3)
 
 **Refusals.**
 
-- a caller without HrAccess gets 403 on every route of the orders (the list and an order id alike); nothing changes
+- a caller whose role does not carry HrAccess gets 403 on every route of the orders (the list and an order id alike); nothing changes
 - the employee is not a working card of the company: 422 employees_invalid
 - the new unit is unknown: 404 unit_not_found; the new unit is retired: 422 unit_inactive
 - the new position is unknown: 404 position_not_found; the new position is retired: 422 position_inactive; the new position is not in the new unit: 422 position_not_in_unit
@@ -685,15 +685,15 @@ The Chief HR Officer writes a transfer order for one employee of the company: th
 
 ## BP-HR-82 -- Print a transfer order (filled and empty)
 
-The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). PLANNED: the print routes and the print of the other kinds are built (H2, BP-HR-21); the template of the transfer and its print data are the build task H8-1, the two buttons in the panel are H8-2 (the web has no print button today). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. PLANNED: the print routes and the print of the other kinds are built (H2, BP-HR-21); the template of the transfer and its print data are the build task H8-1, the form in the panel is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
-- `Chief HR Officer (a user in the hr_officers list)` -- HrAccess
+- `Chief HR Officer (a user whose role carries the HR permission)` -- HrAccess
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `the order in the panel: Print, Print the empty form`, call `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, function `active_for_print/3`, `the print data of the kind (the names of the unit and of the position, the date of the move)`, `the printed number of the series and its letter`, `the signer of the company on the order date`
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the order in the panel: Print (the filled form), Print the empty form (the menu of the register)`, call `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, function `active_for_print/3`, `the print data of the kind (the names of the unit and of the position, the date of the move)`, `the printed number of the series and its letter`, `the signer of the company on the order date`
    Result: planned (H8-1, H8-2): the printed form in Russian (the KZ default of the kind) and the state `printed`; the empty form carries no employee data and no number
 
 **Refusals.**
@@ -718,11 +718,11 @@ The Chief HR Officer cancels an approved (or printed) transfer order by a cancel
 
 **Actors and their permissions.**
 
-- `Chief HR Officer (a user in the hr_officers list)` -- HrAccess
+- `Chief HR Officer (a user whose role carries the HR permission)` -- HrAccess
 
 **Steps.**
 
-1. **Chief HR Officer (a user in the hr_officers list)**: screen `the order in the panel: Cancel by order`, `the cancelling order form (the reason and the ground)`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `the kind reverse/3 of the transfer (reverses nothing)`, `the cancellation of the cited order (the state and the cancelling order id)`, `NumberSequences.cancel_number/4`, `the gap log`
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the order in the panel: Cancel by order`, `the cancelling order form (the reason and the ground)`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `the kind reverse/3 of the transfer (reverses nothing)`, `the cancellation of the cited order (the state and the cancelling order id)`, `NumberSequences.cancel_number/4`, `the gap log`
    Result: planned (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)
 
 **Refusals.**
