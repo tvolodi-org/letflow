@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 26 process(es): 2 implemented, 14 partial, 10 planned. Executed by: 25 direct, 1 definition.
+The area `hr` has 29 process(es): 2 implemented, 14 partial, 13 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -32,6 +32,9 @@ The area `hr` has 26 process(es): 2 implemented, 14 partial, 10 planned. Execute
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 | BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | planned | direct | no | no | see report |
 | BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | planned | direct | no | no | see report |
 | BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex:21) and EA... | Chief HR Officer | planned | direct | no | no | see report |
@@ -652,6 +655,97 @@ The home page of the tenant shows the panel My open processes with the caller's 
 - UAT: browser outline: test/uat/browser/BP-HR-73-my-open-processes-ui.json (written by task H7-4); two officers to show mine only. Not walked until built.
 - security: no
 
+## BP-HR-81 -- Make a transfer order (an employee to another unit or position)
+
+The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until "Execute and approve" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. PLANNED: the order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23); the kind `transfer`, its fields and its data checks are the build task H8-1, the form in the panel of the one orders screen is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (a user whose role carries the HR permission)` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `register: New order, the kind transfer`, `the transfer form in the panel of the one orders ListDetail (admin/hr/orders/new?kind=transfer)`, call `POST /api/v1/modules/hr/orders`, `PATCH /api/v1/modules/hr/orders/:id`, `DELETE /api/v1/modules/hr/orders/:id`, `POST /api/v1/modules/hr/orders/:id/approve`, function `the kind registry row of the transfer (OrderKinds)`, `the data checks of the kind (the body check of the order)`, `the kind post/3 (re-runs the placement check at the approval; writes nothing in this slice)`, `the register row of the series (the number at the approval, NumberSequences.number_for/3)`
+   Result: planned (H8-1, H8-2): the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3)
+
+**Refusals.**
+
+- a caller whose role does not carry HrAccess gets 403 on every route of the orders (the list and an order id alike); nothing changes
+- the employee is not a working card of the company: 422 employees_invalid
+- the new unit is unknown: 404 unit_not_found; the new unit is retired: 422 unit_inactive
+- the new position is unknown: 404 position_not_found; the new position is retired: 422 position_inactive; the new position is not in the new unit: 422 position_not_in_unit
+- the transfer changes nothing (the same unit and the same position as today): 422 transfer_no_change
+- the date of the move is not a date, or the ground is empty: 422 field_invalid
+- an edit of an order that is not a draft: 422 order_not_draft
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2); the numbers are read at the start of the run, never hard-coded. BLOCKED-by-environment: the tenant sss-co does not exist yet and the Chief HR Officer login is not in the actor roster. Not walked until built.
+- security: no
+
+## BP-HR-82 -- Print a transfer order (filled and empty)
+
+The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. PLANNED: the print routes and the print of the other kinds are built (H2, BP-HR-21); the template of the transfer and its print data are the build task H8-1, the form in the panel is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (a user whose role carries the HR permission)` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the order in the panel: Print (the filled form), Print the empty form (the menu of the register)`, call `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, function `active_for_print/3`, `the print data of the kind (the names of the unit and of the position, the date of the move)`, `the printed number of the series and its letter`, `the signer of the company on the order date`
+   Result: planned (H8-1, H8-2): the printed form in Russian (the KZ default of the kind) and the state `printed`; the empty form carries no employee data and no number
+
+**Refusals.**
+
+- a caller without HrAccess gets 403 on the print routes; nothing changes
+- a draft cannot be printed: 422 order_not_approved, nothing is written
+- the empty form of a kind without a print form: 422 unknown_order_kind
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: the print steps of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.
+- security: no
+
+## BP-HR-83 -- Cancel a transfer order by a cancelling order
+
+The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). PLANNED: the cancelling path of the engine is built (H2, BP-HR-22); the reversal clause of the kind `transfer` is the build task H8-1 (without it the order cannot be cancelled: order_not_cancellable). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+
+**Actors and their permissions.**
+
+- `Chief HR Officer (a user whose role carries the HR permission)` -- HrAccess
+
+**Steps.**
+
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the order in the panel: Cancel by order`, `the cancelling order form (the reason and the ground)`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `the kind reverse/3 of the transfer (reverses nothing)`, `the cancellation of the cited order (the state and the cancelling order id)`, `NumberSequences.cancel_number/4`, `the gap log`
+   Result: planned (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)
+
+**Refusals.**
+
+- a caller without HrAccess gets 403 on the cancel route; nothing changes
+- a draft, an already cancelled order or an order that an open draft already cites cannot be cancelled: 422 order_not_cancellable
+- a kind without a reversal clause cannot be cancelled: 422 order_not_cancellable (the transfer gets its clause in build task H8-1)
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: the cancellation of the cleanup of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.
+- security: no
+
 ## BP-HR-91 -- See the working calendar of a year and the day in it
 
 The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9, planned). TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex:76 rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json:1, marked UNVERIFIED in its own source line), but no company can enter its own calendar (hr-audit-2026-12.md section 1.2: 'entry screen: no task yet'). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx:73), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx:212). The permission is the existing :HrAccess (priv/modules/hr/access.json:6); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).
@@ -805,5 +899,5 @@ This area has no orphan file (`docs/bp/orphans-hr.md` does not exist).
 
 ## Gaps of the area
 
-- 25 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 24 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 27 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
