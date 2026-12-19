@@ -45,16 +45,36 @@ defmodule Letflow.Modules.Stock.BoundCopyRunTest do
         version: "1",
         status: :active,
         graph: standard.graph,
-        created_by: standard.created_by,
-        activated_by: standard.activated_by
+        created_by: standard.created_by
       })
       |> Repo.insert!(prefix: ctx.schema)
+
+    # the copy carries its OWN signed activator document (the signature is bound to its row id)
+    activator = %{
+      user_id: ctx.holder.id,
+      roles: ["TENANT_ADMIN"],
+      entities_records_write?: true,
+      permissions: ["DefinitionsActivate", "EntitiesRecordsWrite"]
+    }
+
+    {:ok, activated_by} =
+      Letflow.Definitions.entity_writes_activated_by(
+        copy,
+        activator,
+        DateTime.utc_now(),
+        ctx.schema
+      )
+
+    copy =
+      copy
+      |> Ecto.Changeset.change(%{activated_by: activated_by})
+      |> Repo.update!(prefix: ctx.schema)
 
     {:ok, _row} =
       Bindings.bind(
         ctx.schema,
         @key,
-        %{"definition_id" => copy.id, "reason" => "our own approver"},
+        %{"definition_id" => copy.id, "based_on_version" => 1, "reason" => "our own approver"},
         %{user_id: Ecto.UUID.generate(), trace_id: nil}
       )
 
