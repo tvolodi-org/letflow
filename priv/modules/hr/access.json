@@ -76,6 +76,7 @@
     {"method": "POST", "path": "/working-calendar/:year/take-over", "permission": "HrAccess"},
     {"method": "PATCH", "path": "/working-calendar/:id", "permission": "HrAccess"},
     {"method": "POST", "path": "/working-calendar/:id/cancel", "permission": "HrAccess"},
-    {"method": "DELETE", "path": "/working-calendar/:id", "permission": "HrAccess"}
+    {"method": "DELETE", "path": "/working-calendar/:id", "permission": "HrAccess"},
+    {"method": "GET", "path": "/order-kinds", "permission": "HrAccess"}
   ]
 }

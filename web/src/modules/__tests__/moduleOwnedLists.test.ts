@@ -19,7 +19,6 @@ vi.mock('@/modules/procurement/index', () => {
     procurementModuleDefinition: {
       id: 'fixture_mod',
       routeObjects: [],
-      navItems: [{ to: '/admin/fixture-things', label: 'Fixture things', permission: 'FixtureRead' }],
       navLabels: by('/admin/fixture-things', 'menu'),
       permissionLabels: by('FixtureRead', 'permission'),
       permissionNotes: by('FixtureRead', 'note'),

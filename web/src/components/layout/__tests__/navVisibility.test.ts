@@ -12,7 +12,8 @@ import { ACCESS_FIXTURES, type AccessFixtureName } from '@/auth/access/fixtures'
 import { NAV_GROUPS, NAV_ITEMS } from '../AppShell'
 import { visibleNavGroups } from '../navVisibility'
 import { NAV_ROLE_PERMISSIONS } from '@/dev/harness/navRoleAccess'
-import { REGISTERED_MODULES, getImportTypesFor, getInstalledModuleNavItems } from '@/modules/registry'
+import { REGISTERED_MODULES, getImportTypesFor } from '@/modules/registry'
+import { ALL_BASELINE_ITEMS } from '@/test-utils/menuBaseline'
 
 const GOLDEN_DIR = join(__dirname, '..', '..', '..', '..', '..', 'priv', 'permission_matrix')
 const GOLDEN = [
@@ -52,7 +53,7 @@ function view(permissions: Set<string>, isPlatformTenant = false) {
   const groups = visibleNavGroups({
     groups: NAV_GROUPS,
     items: NAV_ITEMS,
-    moduleItems: getInstalledModuleNavItems(ALL_INSTALLED),
+    moduleItems: ALL_BASELINE_ITEMS,
     can,
     isPlatformTenant,
     importTypeCount: importTypes.length,
@@ -174,7 +175,7 @@ describe('role-based sidebar (golden-backed)', () => {
   it('N8 every permission atom a nav entry or import type names exists in the permission matrix', () => {
     const named = [
       ...NAV_ITEMS.map((n) => n.permission as string),
-      ...REGISTERED_MODULES.flatMap((m) => m.navItems.map((n) => n.permission)),
+      ...ALL_BASELINE_ITEMS.map((n) => n.permission),
       ...REGISTERED_MODULES.flatMap((m) => (m.importTypes ?? []).map((t) => t.permission)),
     ]
     for (const atom of named) expect(golden.atoms.has(atom), `unknown permission atom ${atom}`).toBe(true)

@@ -115,6 +115,24 @@ describe('the Dismiss button of the card', () => {
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false))
   })
 
+  it('the dismissal tab of a card that is not working says why it is empty', async () => {
+    // T-4750: the "New order" menu of the register opens the Dismissal tab of the card the officer
+    // picked, so the tab of a card that is not working must not be a blank pane.
+    clientMock.get.mockImplementation(async (path: string) =>
+      path === `${BASE}/employees/card-1`
+        ? { record_id: 'card-1', surname: 'Invented', name: 'Employee', status: 'candidate' }
+        : { items: [], next_cursor: null },
+    )
+    wrap(<HrEmployeeCardPage id="card-1" initialTab="dismissal" />)
+
+    expect(await screen.findByRole('tab', { name: 'Dismissal' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('hr-employee-card-dismissal-not-working')).toHaveTextContent(
+      'Only a working employee can be dismissed',
+    )
+    // there is no form to dismiss anybody on such a card
+    expect(screen.queryByTestId('hr-dismissal-no-effect')).toBeNull()
+  })
+
   it('a working card keeps the New document menu', async () => {
     card('working')
     fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }))

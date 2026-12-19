@@ -1,6 +1,6 @@
 /** Harness fixtures of the side menu as data (task T-4630). Invented data only.
  *  `side-menu-data`: stock installed, GET /me/menu answers the stock records.
- *  `side-menu-data-failed`: the same, but GET /me/menu fails, so the shell draws the module's own list.
+ *  `side-menu-data-failed`: the same, but GET /me/menu fails, so the shell draws no module item (the web has no list of its own since T-4711) and shows the shared Banner with Retry.
  *  T-4631 (the groups): `side-menu-tree` presses Warehouse and Reports, so both are open and Operations is closed (the
  *  drawer is opened under 900 px); `side-menu-tree-closed` presses nothing; `side-menu-tree-one` answers
  *  one item only, drawn without its group; `side-menu-tree-rail` is the collapsed icon rail, without groups.

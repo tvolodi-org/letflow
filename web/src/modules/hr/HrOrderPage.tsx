@@ -87,6 +87,7 @@ export default function HrOrderPage({
   orderId,
   kind,
   prefillEmployee,
+  openCancel,
 }: {
   orderId?: string
   /** The kind of the new draft (HR slice H7, build row H7-3): the "New document" menu of the employee card
@@ -95,6 +96,9 @@ export default function HrOrderPage({
   /** The card of the employee the draft starts with (HR slice H7, build row H7-3): the officer of the card
    *  opens the draft of a bonus order with that employee already in the first line. */
   prefillEmployee?: string
+  /** True when the address asks for the cancelling section of the order (T-4750: the "New order" menu
+   *  of the register opens the cancel of the order the officer chose). */
+  openCancel?: boolean
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -176,6 +180,13 @@ export default function HrOrderPage({
     setDismissal(readDismissalValues(loaded.body))
     setDirty(false)
   }, [loaded])
+
+  // The cancelling section opens when the address asks for it and the order can be cancelled (T-4750).
+  useEffect(() => {
+    if (!openCancel || !loaded) return
+    if (loaded.state === 'draft' || loaded.state === 'cancelled' || loaded.kind === 'cancellation') return
+    setCancelling(true)
+  }, [openCancel, loaded])
 
   const isDraft = isNew || loaded?.state === 'draft'
   const isCancellation = loaded?.kind === 'cancellation'

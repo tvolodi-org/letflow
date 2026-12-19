@@ -13,7 +13,6 @@
  */
 import type { ModuleDefinition } from '@/modules/types'
 import { maintenanceRouteObjects } from './maintenanceRoutes'
-import { MAINTENANCE_READ, TASKS_READ } from './maintenancePermissions'
 import { maintenanceNavLabels } from './maintenanceNavLabels'
 
 export const maintenanceModuleDefinition: ModuleDefinition = {
@@ -21,11 +20,4 @@ export const maintenanceModuleDefinition: ModuleDefinition = {
   depends_on: ['assets'],
   routeObjects: maintenanceRouteObjects,
   navLabels: maintenanceNavLabels,
-  navItems: [
-    { to: '/admin/maintenance/requests', label: 'Maintenance requests', permission: MAINTENANCE_READ },
-    { to: '/admin/maintenance/orders', label: 'Maintenance orders', permission: MAINTENANCE_READ },
-    { to: '/admin/maintenance/calendar', label: 'Maintenance calendar', permission: MAINTENANCE_READ },
-    // REQ-899: built on the task inbox, so the permission is TasksRead and no maintenance atom is needed.
-    { to: '/maintenance/my-orders', label: 'My maintenance orders', permission: TASKS_READ },
-  ],
 }
