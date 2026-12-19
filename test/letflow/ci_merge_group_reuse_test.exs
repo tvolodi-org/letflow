@@ -297,6 +297,7 @@ defmodule Letflow.CiMergeGroupReuseTest do
             "SHARDS" => "skipped",
             "UAT_FILTER" => "false",
             "UAT" => "skipped",
+            "CITATIONS" => "success",
             "REUSE" => "true",
             "REUSE_UAT" => "false",
             "GITHUB_STEP_SUMMARY" => "/dev/null"
