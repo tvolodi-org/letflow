@@ -51480,9 +51480,10 @@ requirements:
       and only specified (REQ-690, docs only), not built; they are not in this entry. Backend only,
       module stock. The web button is REQ-738.
 
-      WHAT IS BUILT. A pure renderer Letflow.Modules.Stock.DocumentPrint (lib/letflow/modules/stock/document_print.ex:
-      build/3 with the issued content, the names map and the language ru, kk or en; no database, no clock) that builds
-      a print layout in code and renders it with Letflow.Documents.PrintLayout.render/4 (REQ-571), and one read route
+      WHAT IS BUILT. A pure mapper Letflow.Modules.Stock.FormAct (lib/letflow/modules/stock/form_act.ex:
+      data/4 with the issued content, the names map and the language ru, kk or en; no database, no clock) that fills the
+      shipped layout of the act (priv/print_forms/stock_act_transfer.json and its two siblings) and renders it with
+      Letflow.Documents.FormPrint (T-4733), and one read route
       GET /api/v1/modules/stock/documents/:id/print behind the same guard as GET /documents/:id
       (Letflow.Modules.Stock.Access.check/2 with purpose read: a tenant-wide reader only, any other principal 404). The
       route reads the ISSUED version content of the document (the live version, status issued), never the header and
