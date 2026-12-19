@@ -60,8 +60,11 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   }
 
   # The kinds with no start in the web yet, with the reason the web shows (T-4750). Empty while every
-  # registered kind has a start; a kind added without one lands here with its reason.
-  @not_available %{}
+  # registered kind has a start; a kind added without one lands here with its reason. The transfer order
+  # (T-4775) has no form in the web yet.
+  @not_available %{
+    "transfer" => "not_available_yet"
+  }
 
   # The permission that guards the creation of a kind (T-4750): the module's access, so every kind
   # of the register is created by the officer who holds it. A kind that gets its own atom names it
@@ -159,14 +162,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   defp entry(kind, permits?) do
     cond do
       Map.has_key?(@not_available, kind) ->
-        [
-          %{
-            "kind" => kind,
-            "available" => false,
-            "reason" => @not_available[kind],
-            "permission" => Atom.to_string(@create_permission)
-          }
-        ]
+        if permits?.(@create_permission), do: [unavailable(kind)], else: []
 
       Map.has_key?(@starts, kind) ->
         if permits?.(@create_permission) do
@@ -189,6 +185,15 @@ defmodule Letflow.Modules.Hr.OrderKinds do
       true ->
         []
     end
+  end
+
+  defp unavailable(kind) do
+    %{
+      "kind" => kind,
+      "available" => false,
+      "reason" => @not_available[kind],
+      "permission" => Atom.to_string(@create_permission)
+    }
   end
 
   defp maybe_tab(entry, nil), do: entry

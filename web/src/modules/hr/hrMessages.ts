@@ -394,6 +394,7 @@ const en: Record<string, string> = {
   // The three order kinds of the working time (HR slice H6, row H6-6; BP-PLATFORM-61 to BP-PLATFORM-63).
   'hr.orders.kind.weekend_work': 'Work on a day off',
   'hr.orders.kind.overtime': 'Overtime',
+  'hr.orders.kind.transfer': 'Transfer',
   'hr.orders.kind.business_trip': 'Business trip',
   'hr.order.section.weekendWork': 'The days of the work',
   'hr.order.section.overtime': 'The overtime work',
@@ -1124,6 +1125,7 @@ const ru: Record<string, string> = {
   // Три вида приказов о рабочем времени (HR slice H6, строка H6-6; BP-PLATFORM-61..63).
   'hr.orders.kind.weekend_work': 'Работа в выходной или праздничный день',
   'hr.orders.kind.overtime': 'Сверхурочная работа',
+  'hr.orders.kind.transfer': 'Перевод',
   'hr.orders.kind.business_trip': 'Командировка',
   'hr.order.section.weekendWork': 'Дни работы',
   'hr.order.section.overtime': 'Сверхурочная работа',
@@ -1849,6 +1851,7 @@ const kk: Record<string, string> = {
   // Жұмыс уақыты туралы үш бұйрық түрі (HR slice H6, H6-6 жолы; BP-PLATFORM-61..63).
   'hr.orders.kind.weekend_work': 'Демалыс немесе мереке күні жұмыс',
   'hr.orders.kind.overtime': 'Үстеме жұмыс',
+  'hr.orders.kind.transfer': 'Ауыстыру',
   'hr.orders.kind.business_trip': 'Іссапар',
   'hr.order.section.weekendWork': 'Жұмыс күндері',
   'hr.order.section.overtime': 'Үстеме жұмыс',

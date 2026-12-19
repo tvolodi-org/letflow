@@ -95,11 +95,16 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
 
       assert length(items) == length(OrderKinds.kinds())
 
-      for item <- items do
+      for item <- items, item["kind"] != "transfer" do
         assert item["available"] == true
         assert item["permission"] == "HrAccess"
         assert is_binary(item["start"])
       end
+
+      # the transfer order has no start in the web yet: a disabled entry with a reason
+      transfer = Enum.find(items, &(&1["kind"] == "transfer"))
+      assert transfer["available"] == false
+      assert transfer["reason"] == "not_available_yet"
 
       bonus = Enum.find(items, &(&1["kind"] == "bonus"))
       assert bonus["start"] == "draft"
