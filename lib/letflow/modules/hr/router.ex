@@ -77,9 +77,13 @@ defmodule Letflow.Modules.Hr.Router do
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
   `field_not_allowed`, `dates_required`, `date_is_working_day`, `hours_invalid`, `consent_required`,
-  `period_invalid`, `destination_required` (T-4591, the body of the time kinds), `timesheet_month_closed` (T-4697: the approval or the cancelling order of a time order with a day in a closed month), `order_not_draft`, `order_not_approved`, `order_not_printed`,
+  `period_invalid`, `destination_required` (T-4591, the body of the time kinds), `timesheet_month_closed` (T-4697: the approval or the cancelling order of a time order with a day in a closed month), `unit_inactive`,
+  `position_inactive`, `position_not_in_unit`, `transfer_no_change` (T-4775: the data checks of the
+  transfer order), `order_not_draft`, `order_not_approved`, `order_not_printed`,
   `print_not_available`, `card_read_only` (a dismissed card is read-only:
-  `docs/bp/hr/h1-module-shell.md` section 5, В9).
+  `docs/bp/hr/h1-module-shell.md` section 5, В9). The order routes also answer 404 for
+  `unit_not_found` and `position_not_found` (T-4775: a unit or a position that is not there, or
+  that belongs to another tenant, is the plain 404 of a record that does not exist).
 
   T-4430 (H2 W2, BP-HR-24) adds the numbering of the HR series, guarded by `:HrAccess` (the Chief
   HR Officer; the administrator's `GET /number-sequences` is guarded by `:NumberSequencesManage`,
@@ -939,6 +943,19 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :order_not_printed),
     do: Response.unprocessable(conn, "order_not_printed")
+
+  # T-4775 (HR slice H8, build task H8-1; design `docs/bp/hr/h8-order-transfer.md` 3.3): the
+  # refusals of the data checks of a transfer order. A unit or a position that is not there (or
+  # that belongs to another tenant) is the plain 404 of a record that does not exist (INV-5,
+  # INV-10); a retired one, a position of another unit and a transfer that changes nothing are
+  # 422.
+  defp order_error(conn, :unit_not_found), do: Response.not_found(conn)
+
+  defp order_error(conn, :position_not_found), do: Response.not_found(conn)
+
+  defp order_error(conn, reason)
+       when reason in ~w(unit_inactive position_inactive position_not_in_unit transfer_no_change)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
 
   defp order_error(conn, :print_not_available),
     do: Response.unprocessable(conn, "print_not_available")

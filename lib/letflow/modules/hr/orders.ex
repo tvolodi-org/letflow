@@ -19,10 +19,18 @@ defmodule Letflow.Modules.Hr.Orders do
 
   Refusals write nothing: `:unknown_order_kind`, `:employees_invalid`, `{:field_invalid, key}`,
   `{:field_not_allowed, key}`, the refusals of the time kinds
-  (`Letflow.Modules.Hr.TimeOrders`; a blank overtime `basis` is `:consent_required`), `:order_not_draft`, `:order_not_approved`, `:order_not_printed`,
+  (`Letflow.Modules.Hr.TimeOrders`; a blank overtime `basis` is `:consent_required`), the refusals of the
+  transfer kind (`:unit_not_found`, `:unit_inactive`, `:position_not_found`, `:position_inactive`,
+  `:position_not_in_unit`, `:transfer_no_change`; `check_transfer/2` below), `:order_not_draft`, `:order_not_approved`, `:order_not_printed`,
   `:not_found` (an unknown, deleted, foreign
   or other-type id: INV-5). Byte bounds come first (`basis`, `title`, `legal_basis`, `place` at
   most 500 bytes).
+
+  T-4775 (HR slice H8, build task H8-1; design `docs/bp/hr/h8-order-transfer.md`) adds the kind
+  `transfer` (the К series, one working card): the body names the new unit, the new position
+  (may be empty) and the date the move begins, and the data checks of the design (3.3) run at the
+  create, at the edit and again at the approval. The transfer writes nothing else: the effects on
+  the assignment register and on the org record are the workflow slice p3.
 
   No masking, encryption, reveal action or read log (D-277, postponed). The history of a draft
   is the record history of the versioned record, including the delete event.
@@ -36,17 +44,22 @@ defmodule Letflow.Modules.Hr.Orders do
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.TimeOrders
+  alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
   alias Letflow.NumberSequences
   alias Letflow.Repo
 
   @type_name "hr_order"
   @card "hr_employee_card"
+  @employee "org_employee"
   @text_max 500
   @list_cap 500
   @create_keys ~w(kind order_date place title legal_basis basis body employees)
   @update_keys ~w(order_date place title legal_basis basis body employees)
   @states ~w(draft executed approved printed closed cancelled)
+  # The body of the transfer order (T-4775, H8-1): the new unit, the new position (may be empty)
+  # and the date the move begins. Any other key is refused.
+  @transfer_keys ~w(new_unit_id new_position_id from_date)
 
   @doc """
   Creates a draft. `attrs` (string keys): `kind`, `order_date` (ISO date), `basis`, `employees`
@@ -603,6 +616,9 @@ defmodule Letflow.Modules.Hr.Orders do
           "dismissal" -> true
           "leave" -> true
           "hiring" -> s == "candidate"
+          # T-4775 (H8-1): a transfer names a card that works: a candidate and a dismissed card
+          # are refused (design 3.3, C1).
+          "transfer" -> s == "working"
           _ -> s != "candidate"
         end
 
@@ -614,10 +630,129 @@ defmodule Letflow.Modules.Hr.Orders do
   defp card_ok?(_prefix, _kind, _id), do: false
 
   defp check_kind_body(prefix, kind, body, ids) do
-    if TimeOrders.handles?(kind),
-      do: TimeOrders.check(prefix, kind, body),
-      else: check_body(kind, body, ids)
+    cond do
+      kind == "transfer" ->
+        check_transfer(%{"employees" => ids, "body" => body}, %{prefix: prefix})
+
+      TimeOrders.handles?(kind) ->
+        TimeOrders.check(prefix, kind, body)
+
+      true ->
+        check_body(kind, body, ids)
+    end
   end
+
+  @doc """
+  The data checks of a TRANSFER order (T-4775, HR slice H8, build task H8-1; design
+  `docs/bp/hr/h8-order-transfer.md` 3.1 and 3.3): the employee is a card that works (C1), the new
+  unit and the new position are asked of the org module, which holds the org's own rules (C2,
+  C3), the date of the move is a date (C4) and the move changes something (C5). The ground (C6)
+  is the engine's own check, which every kind has.
+
+  The checks run at the create and at the edit of a draft and again at the approval (the kind's
+  `post/3`), so a draft written before a retirement is refused and uses no number (D8).
+
+  `:ok` or `{:error, reason}`: `:employees_invalid` (C1), `:unit_not_found`, `:unit_inactive`,
+  `:position_not_found`, `:position_inactive`, `:position_not_in_unit` (C2, C3),
+  `{:field_invalid, "from_date"}` (C4), `:transfer_no_change` (C5) and
+  `{:field_invalid, "body"}` (a malformed body).
+  """
+  @spec check_transfer(map(), map()) :: :ok | {:error, term()}
+  def check_transfer(%{"employees" => [card_id], "body" => body}, %{prefix: prefix})
+      when is_binary(prefix) do
+    with :ok <- transfer_body(body),
+         {:ok, unit_id} <- transfer_unit_id(body),
+         {:ok, position_id} <- transfer_position_id(body),
+         :ok <- transfer_from_date(body),
+         :ok <- transfer_card(prefix, card_id),
+         {:ok, unit, position} <- transfer_placement(prefix, unit_id, position_id),
+         :ok <- transfer_changes(prefix, card_id, unit, position) do
+      :ok
+    end
+  end
+
+  def check_transfer(_order, _ctx), do: {:error, {:field_invalid, "body"}}
+
+  # The body of a transfer names three keys and nothing else.
+  defp transfer_body(body) when is_map(body) do
+    if Enum.all?(Map.keys(body), &(&1 in @transfer_keys)),
+      do: :ok,
+      else: {:error, {:field_invalid, "body"}}
+  end
+
+  defp transfer_body(_body), do: {:error, {:field_invalid, "body"}}
+
+  defp transfer_unit_id(body) do
+    case Map.get(body, "new_unit_id") do
+      id when is_binary(id) and byte_size(id) > 0 and byte_size(id) <= 36 -> {:ok, id}
+      _ -> {:error, {:field_invalid, "body"}}
+    end
+  end
+
+  # The new position may be empty: the employee takes no position (design 3.1, D2).
+  defp transfer_position_id(body) do
+    case Map.get(body, "new_position_id") do
+      nil -> {:ok, nil}
+      "" -> {:ok, nil}
+      id when is_binary(id) and byte_size(id) <= 36 -> {:ok, id}
+      _ -> {:error, {:field_invalid, "body"}}
+    end
+  end
+
+  defp transfer_from_date(body) do
+    case Map.get(body, "from_date") do
+      value when is_binary(value) and byte_size(value) <= 10 ->
+        case Date.from_iso8601(value) do
+          {:ok, _day} -> :ok
+          _ -> {:error, {:field_invalid, "from_date"}}
+        end
+
+      _ ->
+        {:error, {:field_invalid, "from_date"}}
+    end
+  end
+
+  # C1: the card of the order works (the same rule the create and the edit use).
+  defp transfer_card(prefix, card_id) do
+    if card_ok?(prefix, "transfer", card_id), do: :ok, else: {:error, :employees_invalid}
+  end
+
+  # C2 and C3: the org's own rules, asked through the org module's public check (design 3.3,
+  # option A): the unit is live, the position is live and belongs to that unit.
+  defp transfer_placement(prefix, unit_id, position_id) do
+    case Org.check_placement(prefix, unit_id, position_id) do
+      {:ok, unit, position} -> {:ok, unit, position}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # C5: the transfer changes something. The employee's current placement is the org employee
+  # record behind the card (the card carries its id).
+  defp transfer_changes(prefix, card_id, unit_id, position_id) do
+    with {:ok, employee} <- org_employee_of(prefix, card_id) do
+      if same_id?(employee["org_unit_id"], unit_id) and
+           same_id?(employee["position_id"], position_id),
+         do: {:error, :transfer_no_change},
+         else: :ok
+    else
+      _ -> {:error, :employees_invalid}
+    end
+  end
+
+  defp org_employee_of(prefix, card_id) do
+    with {:ok, card} <- ReadApi.lookup(prefix, card_id, [@card]),
+         {:ok, employee} <- ReadApi.lookup(prefix, card["org_employee_id"], [@employee]) do
+      {:ok, employee}
+    else
+      _ -> {:error, :employees_invalid}
+    end
+  end
+
+  defp same_id?(stored, canonical) when is_binary(stored),
+    do: String.downcase(stored) == canonical
+
+  defp same_id?(nil, nil), do: true
+  defp same_id?(_stored, _canonical), do: false
 
   # Kind `bonus`: `reason` text and `lines` of an employee of the order and an amount > 0 with at
   # most two decimals (a digit-bounded text, so the decimal parser never sees a huge number).
