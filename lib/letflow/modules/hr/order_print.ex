@@ -54,6 +54,12 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   layouts of the DISMISSAL order, one per type of the order's body. The basis document is the
   application or the notice the body names; the amount line is left out when a filled order
   carries no amount (D2). The legal sentences are template text and stay UNVERIFIED (D8).
+
+  T-4775 (HR slice H8, build task H8-1; design `docs/bp/hr/h8-order-transfer.md` 3.6) adds the
+  layout of the TRANSFER order (`priv/print_forms/hr_order_transfer.json`, the К series, one
+  employee) and its data: the names of the new unit and of the new position (never their ids)
+  and the date the move begins. The company of the order is the legal entity of the unit the
+  employee is in today (the OLD unit: the move has not happened yet).
   """
 
   alias Letflow.Documents.FormPrint
@@ -127,7 +133,8 @@ defmodule Letflow.Modules.Hr.OrderPrint do
          signer_data = signer(prefix, order, company_data),
          cited_data = cited(prefix, order),
          hiring_data = hiring(prefix, order, lang),
-         leave_data = Map.merge(leave(prefix, order, lang), dismissal(prefix, order)) do
+         leave_data = Map.merge(leave(prefix, order, lang), dismissal(prefix, order)),
+         transfer_data = transfer(prefix, order) do
       {:ok, form,
        Map.merge(
          Map.merge(
@@ -147,7 +154,7 @@ defmodule Letflow.Modules.Hr.OrderPrint do
            },
            Map.merge(hiring_data, time_data(order))
          ),
-         leave_data
+         Map.merge(leave_data, transfer_data)
        )}
     end
   end
@@ -559,6 +566,23 @@ defmodule Letflow.Modules.Hr.OrderPrint do
   end
 
   defp dismissal(_prefix, _order), do: %{}
+
+  # --- the transfer order (T-4775, H8-1) ------------------------------------------------------
+
+  # The values the transfer layout names and the other layouts do not (design 3.6): the names of
+  # the new unit and of the new position (never their ids) and the date the move begins. The
+  # employee of the order is the order's own `employees` (the short names), and the company is
+  # the legal entity of the unit the employee is in today -- the OLD unit, because the move has
+  # not happened yet.
+  defp transfer(prefix, %{"kind" => "transfer", "body" => %{} = body}) do
+    %{
+      "new_unit" => name_of(prefix, body["new_unit_id"], @unit),
+      "new_position" => name_of(prefix, body["new_position_id"], @position),
+      "from_date" => date(body["from_date"])
+    }
+  end
+
+  defp transfer(_prefix, _order), do: %{}
 
   defp basis_document(prefix, id) when is_binary(id) do
     case ReadApi.lookup(prefix, id, ["hr_dismissal_document"]) do

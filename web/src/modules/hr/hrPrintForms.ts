@@ -78,6 +78,11 @@ export const hrPrintForms: ModulePrintForms = {
       name: { en: 'Register of orders', ru: 'Реестр приказов', kk: 'Бұйрықтар тізімі' },
     },
     {
+      id: 'hr_order_transfer',
+      code: { en: 'HR-TRANSFER', ru: 'HR-TRANSFER', kk: 'HR-TRANSFER' },
+      name: { en: 'Order on the transfer of an employee', ru: 'Приказ о переводе работника', kk: 'Жұмысшыны ауыстыру туралы бұйрық' },
+    },
+    {
       id: 'hr_order_weekend_work',
       code: { en: 'HR-DAYOFF', ru: 'HR-DAYOFF', kk: 'HR-DAYOFF' },
       name: { en: 'Order on work on a day off or holiday', ru: 'Приказ о работе в выходной или праздничный день', kk: 'Демалыс немесе мереке күні жұмысқа тарту туралы бұйрық' },
