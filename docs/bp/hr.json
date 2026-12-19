@@ -121,7 +121,7 @@
     "id": "BP-HR-03",
     "area": "hr",
     "title": "Keep the HR card of an employee and read its change history",
-    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission follows the role (T-4555, D-276): the request edge gives it to every user whose role carries the grant, and GET /me/access reports it, so the menu entry of the list shows for those users; a caller without it gets 403 on the list and the same 404 as for an unknown card on a card. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel number, surname, or IIN as a plain exact match; the route also reads the START of a surname as `surname_prefix`, the match the employee picker of the order forms searches with, SR-15), fills and changes the card (surname, name, patronymic separately, gender, birth date and place, citizenship, identity document kind, number, issuer and date, IIN, addresses, family, education, pensioner and disability flags, status candidate/working/dismissed: entities.md 1.2) and reads the card's history: who, when, field, old value, new value. The org employee's code is the personnel number (A-29) and its full_name is kept equal to the three name parts (A-30). The history is the record's own event history (RecordHistory.events_page/5, lib/letflow/entities/record_history.ex) served by an HR route to HrAccess holders; the audit chain gets the fact and changed field names, never values, as the org module does (lib/letflow/modules/org/masters.ex). Same full name as another card: a warning, not a refusal (A-31). A dismissed card is read-only; no erase (В9). T-4742 (SR-15, D-283/D-284): a card made by mistake is ARCHIVED with a required reason, not deleted - an archived card is hidden from the list unless the officer asks for it, is read-only, keeps who/when/why in its change log and can be restored. After the archive the list refreshes and the card STAYS open in the pane of the list (the Archived pill, the banner with who/when/why and the Restore action): the officer reads the state of the card he has just archived and restores it right away when the reason was wrong, so the pane does not move to another card. CORE: a personnel file with a controlled change history (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan, UNVERIFIED article). TENANT CUSTOMIZATION: which optional fields are filled. TODAY: the org employee has only code, full name, unit, position, login, active and an import key (priv/modules/org/entity_definitions/org_employee.json); the HR card, its change and its change log are built (tasks B3, B4); the screens of the list, the create and the card with its change log are built (task W2, web/src/modules/hr/HrEmployeesPage.tsx, web/src/modules/hr/HrEmployeeCreatePage.tsx, web/src/modules/hr/HrEmployeeCardPage.tsx). The HR permission follows the role (T-4555, D-276): the request edge gives it to every user whose role carries the grant, and GET /me/access reports it, so the menu entry of the list shows for those users; a caller without it gets 403 on the list and the same 404 as for an unknown card on a card. Design: docs/bp/hr/h1-module-shell.md sections 4.2, 4.3, 5 (tasks B3, B4, W2). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -175,7 +175,9 @@
         "route": [
           "GET /api/v1/modules/hr/employees/:id",
           "PATCH /api/v1/modules/hr/employees/:id",
-          "GET /api/v1/modules/hr/employees/:id/history"
+          "GET /api/v1/modules/hr/employees/:id/history",
+          "POST /api/v1/modules/hr/employees/:id/archive",
+          "POST /api/v1/modules/hr/employees/:id/restore"
         ],
         "code_refs": [
           "web/src/modules/hr/hrRoutes.tsx",
@@ -184,13 +186,15 @@
           "lib/letflow/modules/hr/cards.ex",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/archive",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/restore",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/print-empty",
           "web/src/modules/hr/HrEmployeeCardPage.tsx",
           "web/src/modules/hr/index.ts",
           "web/src/modules/hr/hrRoutes.tsx::employees -> HrEmployeesRoute",
           "web/src/modules/hr/hrRoutes.tsx::employees/new -> HrEmployeesRoute"
         ],
-        "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values",
+        "result": "built (B3: create, list and read; B4: the change of the card and its change log): the change is stored as a new version of the card; History shows who, when, field, old and new value; the audit chain has the fact and the changed field names, never the values; T-4742: the archive writes the four archive fields and the change log row that names who, when and why; the list refreshes and the archived card stays open in the pane with its Archived pill and the Restore action",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -212,10 +216,11 @@
       "a birth date in the future, or an identity issue date before the birth date, is refused 422",
       "a second card for the same org employee is refused 409",
       "a change of a dismissed card is refused",
+      "T-4742 (SR-15, D-283/D-284): there is no delete of a card (owner answer В9, 7 Dec 2026, docs/bp/hr/README.md A-21: no deletion for now); the officer archives a card with a required reason through POST /employees/:id/archive; an archived card is hidden from the list unless \"Show archived\" is on, is read-only, keeps who/when/why in its change log and is brought back by POST /employees/:id/restore; unknown or foreign id 404, no HrAccess 403; the archive of a DISMISSED card is refused 422 card_read_only (a dismissed card is read-only on every write path, the archive included - the screen does not offer the action on it either)",
       "nothing is written on any refusal"
     ],
     "scenario": null,
-    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value). Data invented only (no real person, D-261).",
+    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value; T-4742: archive the card with a reason, the card leaves the list, the switch 'Показать архивные' brings it back and Restore puts it into the list). Data invented only (no real person, D-261).",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial",
     "browser_scenario": "yes: test/uat/browser/BP-HR-03-hr-employee-create.json; test/uat/browser/BP-HR-03-hr-employee-card.json"
@@ -285,7 +290,7 @@
     "id": "BP-HR-21",
     "area": "hr",
     "title": "Make, approve and print a personnel order",
-    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks it closed (H2, entry: register button New order). BUILT (B2 to B5): the draft routes, the approval with the number, the print of the filled and of the empty form and the close are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/order_print.ex, lib/letflow/modules/hr/router.ex); the KZ default templates of the kinds are hr_order_bonus and hr_order_cancel (priv/print_forms/). the screen of the order is built (row W1, web/src/modules/hr/HrOrderPage.tsx), with the print of the filled form on the order card (format and language) and of the empty form of a kind on the register (web/src/modules/hr/HrPrintMenu.tsx); an order that cannot be printed shows the button disabled with the reason. PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The employee of a line is chosen with the employee picker (web/src/modules/hr/HrEmployeePicker.tsx): a search by personnel number, surname or IIN through the list of the employee cards, shown as surname name, personnel number, position; the IIN is never shown and the line keeps the card id.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -487,7 +492,7 @@
     "id": "BP-HR-24",
     "area": "hr",
     "title": "Set the last used number of an HR series",
-    "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. BUILT (row W2): the screen of the order numbering (web/src/modules/hr/HrSeriesPage.tsx), the read of the three HR series with their counters and the gap log (GET /api/v1/modules/hr/series, lib/letflow/modules/hr/series.ex) and the change of the counter through the route of the number sequences (PUT /api/v1/number-sequences/:key/counter, which :HrAccess guards). The browser scenario of the walk is written (test/uat/browser/BP-HR-24-order-numbering-ui.json): the officer saves the number the field already holds, so the counter does not move, and the refusal is proved in the K series, where the run issues a number of its own first. Not walked yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -509,13 +514,15 @@
           "list_gap_log/2"
         ],
         "route": [
-          "planned: HR route of h2-order-engine.md section 3"
+          "GET /api/v1/modules/hr/series",
+          "PUT /api/v1/number-sequences/:key/counter"
         ],
-        "code_refs": [],
-        "result": "planned: the next number of the series is the set value plus one",
-        "inputs": [],
-        "outputs": [],
-        "refusals": []
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/series",
+          "lib/letflow/modules/hr/series.ex",
+          "web/src/modules/hr/hrRoutes.tsx::series -> HrSeriesPage"
+        ],
+        "result": "built: the screen shows the last used number of every series, the number that follows it and the gap log; a value below an issued number is refused and nothing changes"
       }
     ],
     "inputs": [
@@ -530,18 +537,19 @@
     ],
     "refusals": [
       "a value lower than an issued number is refused with a readable sentence; nothing changes",
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess gets 403 on the list of the series; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the step writes the same value so the counter is unchanged. Not walked until built.",
+    "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json"
   },
   {
     "id": "BP-HR-25",
     "area": "hr",
     "title": "Issue a bonus order for several employees",
-    "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The employee of a line is chosen with the employee picker (web/src/modules/hr/HrEmployeePicker.tsx): a search by personnel number, surname or IIN through the list of the employee cards, shown as surname name, personnel number, position; the IIN is never shown and the line keeps the card id.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -998,7 +1006,7 @@
     "id": "BP-HR-41",
     "area": "hr",
     "title": "Dismiss an employee: application or notice, then the dismissal order",
-    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; BUILT (T-4452, H4-2): approving the order closes the assignment on the last working day, sets the card dismissed and read-only and the org employee inactive, and its cancelling order reverses all of it; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. Design: docs/bp/hr/h4-dismissal.md. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
+    "description": "The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; BUILT (T-4452, H4-2): approving the order closes the assignment on the last working day, sets the card dismissed and read-only and the org employee inactive, and its cancelling order reverses all of it; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. BUILT (H5-5, T-4698): the dismissal order PROPOSES the unused leave days from the balance of the employee card at the order date (the whole days of it; the officer may change the number) and its approval writes the compensation movement of the leave balance; the cancelling order of a dismissal writes the same days back. Design: docs/bp/hr/h4-dismissal.md (decision D1, closed by H5-5). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1045,13 +1053,16 @@
         ],
         "functions": [
           "refusal rules R1 to R6",
-          "copy position, unit and contract from the open assignment"
+          "copy position, unit and contract from the open assignment",
+          "propose the unused leave days from the balance of the employee card at the order date (H5-5)"
         ],
         "route": [
           "POST /api/v1/modules/hr/orders"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/dismissal.ex"
+          "lib/letflow/modules/hr/dismissal.ex",
+          "lib/letflow/modules/hr/dismissal_effects.ex",
+          "lib/letflow/modules/hr/leave_movements.ex"
         ],
         "result": "a draft dismissal order; its approval dismisses the employee (H4-2) and its cancelling order restores them"
       }
@@ -1085,7 +1096,7 @@
     "id": "BP-HR-51",
     "area": "hr",
     "title": "Grant a leave: application and leave order",
-    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order. PLANNED: screens (H5-6).",
+    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). PLANNED: screens (H5-6).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1154,7 +1165,7 @@
     "id": "BP-HR-52",
     "area": "hr",
     "title": "Keep the leave balance register and correct it",
-    "description": "The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT: the register of the movements (taken, returned, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the recalculated balance and of the monthly accrual lines on the card; the tab still shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51).",
+    "description": "The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the recalculated balance and of the monthly accrual lines on the card; the tab still shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1693,7 +1704,7 @@
     "id": "BP-HR-81",
     "area": "hr",
     "title": "Make a transfer order (an employee to another unit or position)",
-    "description": "The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until \"Execute and approve\" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. PLANNED: the order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23); the kind `transfer`, its fields and its data checks are the build task H8-1, the form in the panel of the one orders screen is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until \"Execute and approve\" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. BUILT (H8-1): the kind `transfer` of the order registry (the К series, one working card), the fields of its body (the new unit, the new position, the date the move begins), the data checks C1 to C5 and their re-run at the approval, the row of the К register and the KZ default print template. The order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23). PLANNED (H8-2): the form in the panel of the one orders screen and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1734,7 +1745,7 @@
           "web/src/modules/hr/HrOrdersPage.tsx",
           "web/src/modules/hr/HrOrderPage.tsx"
         ],
-        "result": "planned (H8-1, H8-2): the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3)"
+        "result": "built (H8-1): the kind `transfer` with its fields and its data checks, the re-check at the approval and the KZ print template; the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3). Planned (H8-2): the form in the panel of the one orders screen and the walk"
       }
     ],
     "inputs": [
@@ -1761,13 +1772,13 @@
     "scenario": null,
     "uat": "browser outline: test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2); the numbers are read at the start of the run, never hard-coded. BLOCKED-by-environment: the tenant sss-co does not exist yet and the Chief HR Officer login is not in the actor roster. Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-82",
     "area": "hr",
     "title": "Print a transfer order (filled and empty)",
-    "description": "The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. PLANNED: the print routes and the print of the other kinds are built (H2, BP-HR-21); the template of the transfer and its print data are the build task H8-1, the form in the panel is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. BUILT (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind (the names of the new unit and of the new position, the date of the move), the row of the form in the list of the module (web/src/modules/hr/hrPrintForms.ts). The print routes and the print of the other kinds are built (H2, BP-HR-21). PLANNED (H8-2): the empty form of the kind in the menu of the register and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1802,7 +1813,7 @@
           "priv/country_pack/KZ/pack.json",
           "web/src/modules/hr/hrPrintForms.ts"
         ],
-        "result": "planned (H8-1, H8-2): the printed form in Russian (the KZ default of the kind) and the state `printed`; the empty form carries no employee data and no number"
+        "result": "built (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind; the printed form in Russian carries the names of the new unit and of the new position and the date of the move, and the state `printed`; the empty form carries no employee data and no number. Planned (H8-2): the empty form in the menu of the register and the walk"
       }
     ],
     "inputs": [
@@ -1822,13 +1833,13 @@
     "scenario": null,
     "uat": "browser outline: the print steps of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-83",
     "area": "hr",
     "title": "Cancel a transfer order by a cancelling order",
-    "description": "The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). PLANNED: the cancelling path of the engine is built (H2, BP-HR-22); the reversal clause of the kind `transfer` is the build task H8-1 (without it the order cannot be cancelled: order_not_cancellable). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). BUILT (H8-1): the reversal clause of the kind `transfer` (without it the order cannot be cancelled: order_not_cancellable). The cancelling path of the engine is built (H2, BP-HR-22). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1862,7 +1873,7 @@
           "lib/letflow/modules/hr/orders.ex",
           "lib/letflow/modules/hr/order_kinds.ex"
         ],
-        "result": "planned (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
+        "result": "built (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
       }
     ],
     "inputs": [
@@ -1883,6 +1894,6 @@
     "scenario": null,
     "uat": "browser outline: the cancellation of the cleanup of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.",
     "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "implemented"
   }
 ]

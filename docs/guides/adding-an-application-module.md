@@ -626,8 +626,8 @@ nothing reports it: declare `:menu` when you add the module. The module's permis
 routes are in `priv/modules/<id>/access.json`. No core file is edited for a menu entry.
 
 `web/src/modules/registry.ts` is the **one sanctioned importer** of module
-code (0039 D3): it holds `REGISTERED_MODULES: ModuleDefinition[]` (today just
-`[examModuleDefinition]`), wraps each module's `routeObjects` in
+code (0039 D3): it holds `REGISTERED_MODULES: ModuleDefinition[]` (one entry per module: exam,
+org, locations, codes, catalog_items, stock, assets, maintenance, procurement, hr), wraps each module's `routeObjects` in
 `ModuleGuard` (`web/src/components/routing/ModuleGuard`) to derive
 `REGISTERED_MODULE_ROUTE_OBJECTS`, and exposes
 `getInstalledModuleDefinitions/2`, filtered by the tenant's actual `installed_modules` list (read from `GET

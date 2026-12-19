@@ -384,6 +384,18 @@ defmodule Letflow.Api.RouteScopeSelfServiceTest do
                    ruling: "SEC-525-R04"
                  },
                  %{
+                   route: "GET /dictionaries/:dictionary",
+                   key: :MyAccessRead,
+                   class: :self_service,
+                   ruling: "SEC-4745-dictionaries"
+                 },
+                 %{
+                   route: "GET /dictionaries/:dictionary/:code",
+                   key: :MyAccessRead,
+                   class: :self_service,
+                   ruling: "SEC-4745-dictionary-value"
+                 },
+                 %{
                    route: "GET /help/resolved",
                    key: :HelpRead,
                    class: :self_service,

@@ -272,6 +272,52 @@ defmodule Letflow.Modules.Hr.CardsTest do
     end
   end
 
+  test "C-6b: the surname prefix filter matches the start of the surname (the picker of the employee, SR-15)",
+       ctx do
+    for {surname, n} <- [{"Ivanov", 1}, {"Ivanova", 2}, {"Petrov", 3}] do
+      a = attrs(ctx, %{"surname" => surname, "iin" => String.pad_leading("#{n}", 12, "0")})
+      conn = as_officer(ctx, :post, "/employees", a)
+      assert conn.status == 201, conn.resp_body
+    end
+
+    surnames = fn params ->
+      json(as_officer(ctx, :get, "/employees", params))["items"]
+      |> Enum.map(& &1["surname"])
+      |> Enum.sort()
+    end
+
+    # the start of a surname finds every card that carries it
+    assert surnames.(%{"surname_prefix" => "Ivan"}) == ["Ivanov", "Ivanova"]
+    # a longer start narrows the list to the cards that carry it
+    assert surnames.(%{"surname_prefix" => "Ivanova"}) == ["Ivanova"]
+    assert surnames.(%{"surname_prefix" => "Pet"}) == ["Petrov"]
+    # a start no card carries finds nothing
+    assert surnames.(%{"surname_prefix" => "Smi"}) == []
+    # the exact filter of the list page is unchanged: it still matches the whole surname only
+    assert surnames.(%{"surname" => "Ivanov"}) == ["Ivanov"]
+    assert surnames.(%{"surname" => "Ivan"}) == []
+    # a blank prefix is no filter at all
+    assert length(json(as_officer(ctx, :get, "/employees", %{"surname_prefix" => ""}))["items"]) ==
+             3
+
+    # another tenant never reaches a card of this one through the prefix either (INV-10)
+    other = user!(ctx.b.schema_name)
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
+
+    assert json(
+             hr(
+               ctx.b,
+               :get,
+               "/employees",
+               ["TASK_WORKER"],
+               %{"surname_prefix" => "Ivan"},
+               other.id
+             )
+           )[
+             "items"
+           ] == []
+  end
+
   test "C-7: no HrAccess is 403; an unknown id is 404", ctx do
     id = json(as_officer(ctx, :post, "/employees", attrs(ctx)))["record_id"]
 
@@ -733,5 +779,154 @@ defmodule Letflow.Modules.Hr.CardsTest do
     assert conn.status == 422, conn.resp_body
 
     refute Map.has_key?(json(as_officer(ctx, :get, "/employees/#{id}")), "tax_deduction_1")
+  end
+
+  # T-4742 (SR-15): archive and restore; no delete (owner answer В9, 7 Dec 2026).
+  test "A-1: archive needs a reason, hides the card from the list, locks it, logs who/when/why",
+       ctx do
+    id = card(ctx)
+    path = "/employees/#{id}/archive"
+
+    for body <- [%{}, %{"reason" => "   "}, %{"reason" => 5}] do
+      conn = as_officer(ctx, :post, path, body)
+      assert conn.status == 422, conn.resp_body
+      assert conn.resp_body =~ "reason_required"
+    end
+
+    long = as_officer(ctx, :post, path, %{"reason" => String.duplicate("x", 1001)})
+    assert long.status == 422
+    refute json(as_officer(ctx, :get, "/employees/#{id}"))["archived"]
+
+    ok = as_officer(ctx, :post, path, %{"reason" => "made by mistake"})
+    assert ok.status == 200, ok.resp_body
+    card = json(ok)
+    assert card["archived"] == true
+    assert card["archive_reason"] == "made by mistake"
+    assert card["archived_by"] == ctx.officer.id
+
+    assert as_officer(ctx, :post, path, %{"reason" => "again"}).status == 422
+
+    assert json(as_officer(ctx, :get, "/employees"))["items"] == []
+    shown = json(as_officer(ctx, :get, "/employees", %{"archived" => "true"}))["items"]
+    assert [%{"record_id" => ^id}] = shown
+
+    # the card is kept and read-only
+    assert as_officer(ctx, :get, "/employees/#{id}").status == 200
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "X"}).status == 422
+    assert count(ctx.a, "hr_employee_card") == 1
+    assert count(ctx.a, "org_employee") == 1
+
+    rows = json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"]
+    reason_row = Enum.find(rows, &(&1["field"] == "archive_reason"))
+    assert reason_row["new_value"] == "made by mistake"
+    assert reason_row["actor_id"] == ctx.officer.id
+    assert is_binary(reason_row["changed_at"])
+  end
+
+  test "A-2: restore brings the card back to the default list; a card not archived is refused",
+       ctx do
+    id = card(ctx)
+    assert as_officer(ctx, :post, "/employees/#{id}/restore").status == 422
+    assert as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "r"}).status == 200
+
+    back = as_officer(ctx, :post, "/employees/#{id}/restore")
+    assert back.status == 200, back.resp_body
+    assert json(back)["archived"] == false
+    assert [%{"record_id" => ^id}] = json(as_officer(ctx, :get, "/employees"))["items"]
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "Y"}).status == 200
+  end
+
+  test "A-3: there is no delete route: a card with a history is archived, never deleted", ctx do
+    id = card(ctx)
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "Changed"}).status == 200
+
+    # no delete route exists: the card is kept
+    assert as_officer(ctx, :delete, "/employees/#{id}").status in [403, 404, 405]
+    assert count(ctx.a, "hr_employee_card") == 1
+
+    # the card that carries a history is archived with it, and is still there afterwards
+    assert as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "made by mistake"}).status ==
+             200
+
+    assert count(ctx.a, "hr_employee_card") == 1
+
+    rows = json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"]
+    assert Enum.any?(rows, &(&1["field"] == "archive_reason"))
+    assert Enum.any?(rows, &(&1["field"] == "name"))
+  end
+
+  test "A-4: no HrAccess is 403; unknown and another tenant's card is 404; audit has no reason",
+       ctx do
+    id = card(ctx)
+
+    for roles <- [[], ["TENANT_ADMIN"], ["TENANT_AUDITOR"]] do
+      assert hr(ctx.a, :post, "/employees/#{id}/archive", roles, %{"reason" => "r"}).status == 403
+      assert hr(ctx.a, :post, "/employees/#{id}/restore", roles).status == 403
+    end
+
+    other = user!(ctx.b.schema_name)
+    grant!(ctx.b.schema_name, :TASK_WORKER, ["HrAccess"])
+
+    for {path, body} <- [{"archive", %{"reason" => "r"}}, {"restore", %{}}] do
+      assert hr(ctx.b, :post, "/employees/#{id}/#{path}", ["TASK_WORKER"], body, other.id).status ==
+               404
+
+      assert as_officer(ctx, :post, "/employees/#{Ecto.UUID.generate()}/#{path}", body).status ==
+               404
+    end
+
+    refute json(as_officer(ctx, :get, "/employees/#{id}"))["archived"]
+
+    assert as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "secret-reason"}).status ==
+             200
+
+    entries =
+      Repo.all(from(e in Audit.Entry, where: e.resource_id == ^id), prefix: ctx.a.schema_name)
+
+    assert Enum.any?(entries, &(&1.action == "hr_employee_card.updated"))
+    refute inspect(entries) =~ "secret-reason"
+  end
+
+  test "A-5: the limit of the reason is a CHARACTER count, so a Russian reason of 1000 characters is kept",
+       ctx do
+    id = card(ctx)
+
+    # 1000 characters of Cyrillic are 2000 bytes. The screen states 1000 characters (the textarea of the
+    # archive dialog), so the server counts characters: a byte count refused a reason the user could not
+    # shorten any further (the gui_review finding of 18 Dec 2026).
+    reason = String.duplicate("Ошибка", 200) |> String.slice(0, 1000)
+    assert String.length(reason) == 1000
+    assert byte_size(reason) == 2000
+
+    ok = as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => reason})
+    assert ok.status == 200, ok.resp_body
+    assert json(ok)["archive_reason"] == reason
+
+    # one character more is refused, and the refusal names the length
+    other = card(ctx)
+    too_long = as_officer(ctx, :post, "/employees/#{other}/archive", %{"reason" => reason <> "!"})
+    assert too_long.status == 422
+    assert too_long.resp_body =~ "reason_too_long"
+    refute json(as_officer(ctx, :get, "/employees/#{other}"))["archived"]
+  end
+
+  test "A-6: a dismissed card is read-only: the archive is refused", ctx do
+    id =
+      json(as_officer(ctx, :post, "/employees", attrs(ctx, %{"status" => "dismissed"})))[
+        "record_id"
+      ]
+
+    conn = as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "made by mistake"})
+    assert conn.status == 422, conn.resp_body
+    assert conn.resp_body =~ "card_read_only"
+
+    # the card is unchanged: not archived, still dismissed
+    card = json(as_officer(ctx, :get, "/employees/#{id}"))
+    refute card["archived"]
+    assert card["status"] == "dismissed"
+
+    # the card keeps its place in the list of the company (it is not archived out of it)
+    ids = json(as_officer(ctx, :get, "/employees"))["items"] |> Enum.map(& &1["record_id"])
+    assert id in ids
   end
 end

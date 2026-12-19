@@ -29,6 +29,14 @@
   },
   "steps": [
     {
+      "id": "U0",
+      "actor": "hr_officer",
+      "says": "Read the card of the invented employee: the picker of the order searches the cards by the personnel number, so the run needs that number and not the id of the card.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
+      "expect": { "status": 200 },
+      "save": { "employee_personnel_number": "$.personnel_number" }
+    },
+    {
       "id": "U1",
       "actor": "hr_officer",
       "says": "Read the register of the П series before the run: the orders that are already there are not the orders of this run.",
@@ -65,7 +73,7 @@
     {
       "id": "U4",
       "actor": "hr_officer",
-      "says": "Write the destination, the purpose, the dates, the daily rate and the expense lines, and the basis and the employee.",
+      "says": "Write the destination, the purpose, the dates, the daily rate and the expense lines, and the basis and the employee. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         {
           "fill": {
@@ -76,9 +84,11 @@
             "Суточная норма": "UAT: 12000",
             "Строки расходов": "UAT: проезд и проживание",
             "Основание": "UAT: приказ о командировке ${run_id}",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "screenshot": "business-trip-filled" }
       ]
     },
@@ -123,7 +133,7 @@
     {
       "id": "U8",
       "actor": "hr_officer",
-      "says": "A trip whose end is before its start is refused with a readable sentence.",
+      "says": "A trip whose end is before its start is refused with a readable sentence. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Командировка" },
@@ -133,9 +143,11 @@
             "Дата начала": "${trip_to_date}",
             "Дата окончания": "${trip_from_date}",
             "Основание": "UAT: приказ о командировке наоборот",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "click": "Сохранить черновик" },
         { "expect_text": "Дата окончания командировки не может быть раньше даты начала." },
         { "screenshot": "business-trip-refused" }
@@ -144,7 +156,7 @@
     {
       "id": "U9",
       "actor": "hr_officer",
-      "says": "A trip without a destination is refused too.",
+      "says": "A trip without a destination is refused too. The employee is chosen with the picker: the run types the personnel number of the card, presses the search and picks the match by its test id, because the text of the match is the name of the invented employee, which the run does not know.",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Командировка" },
@@ -153,9 +165,11 @@
             "Дата начала": "${trip_from_date}",
             "Дата окончания": "${trip_to_date}",
             "Основание": "UAT: приказ без места назначения",
-            "ID карточки сотрудника": "${employee_card_id}"
+            "Сотрудник": "${employee_personnel_number}"
           }
         },
+        { "click": "Найти" },
+        { "click": { "id": "hr-order-employee-0-opt-0" } },
         { "click": "Сохранить черновик" },
         { "expect_text": "Укажите место назначения командировки." }
       ]

@@ -43,7 +43,7 @@ defmodule Letflow.Documents.FormPrintWideTest do
     @our_forms ~w(hr_app_dismissal hr_app_hire hr_app_leave hr_contract hr_notice_dismissal
                    hr_order_bonus hr_order_business_trip hr_order_cancel
                    hr_order_dismissal_agreement hr_order_dismissal_probation hr_order_hire hr_order_leave hr_order_overtime hr_order_register
-                   hr_order_weekend_work hr_pers_sheet hr_tax_ded hr_timesheet)
+                   hr_order_transfer hr_order_weekend_work hr_pers_sheet hr_tax_ded hr_timesheet)
 
     test "every shipped layout validates, every kk entry is official or our own draft" do
       cat = FormPrint.catalog()
@@ -67,6 +67,7 @@ defmodule Letflow.Documents.FormPrintWideTest do
                "hr_order_leave",
                "hr_order_overtime",
                "hr_order_register",
+               "hr_order_transfer",
                "hr_order_weekend_work",
                "hr_pers_sheet",
                "hr_tax_ded",

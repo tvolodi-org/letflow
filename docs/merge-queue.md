@@ -155,9 +155,10 @@ suite, including exam and slow tests. Required check names stay
   to the responsible change after a lighter day; fixes return through standard CI.
 - A failing backend run on main sets `ci-main-red`. The merge queue stops with
   "main full CI red" until a `fix(...)` or `[main-fix]` entry lands. Repair entries also
-  use bounded high-risk coverage. Only successful schedule/dispatch verification
-  (backend, frontend and mobile) of a descendant clears the marker; a green bounded
-  push preserves it. A nightly failure and fix never force a full standard run.
+  use bounded high-risk coverage. Successful schedule/dispatch verification
+  (backend, frontend and mobile) of a descendant clears the marker, and so does the green
+  Extended proof dispatched on the branch of a fix PR once the fix is on main (T-4731; a red
+  proof sets the marker again on the fix's merge commit); a green bounded push alone does not. A nightly failure and fix never force a full standard run.
 
 Accepted risk: bounded coverage can miss a cross-module regression until extended CI.
 No demo or production promotion is allowed while the last nightly is red. At

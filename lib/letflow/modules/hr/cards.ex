@@ -21,6 +21,10 @@ defmodule Letflow.Modules.Hr.Cards do
 
   The tenant is the `prefix` only (INV-1); the actor comes from the server-resolved principal.
   `list/2` filters by exact `surname`, `iin` or `code` (personnel number) and pages by record id.
+  The read of the employee picker (QA report SR-15) needs the surname as a PREFIX, so `list/2`
+  reads `surname_prefix` too: the start of the surname, never the whole of it (the list page keeps
+  the exact `surname`). The filter is a read of the same route, with the same permission and the
+  same tenant scope: it shows no card of another tenant and no card the exact filter hides.
   The request carries no idempotency key: the unique personnel number is what stops a repeated
   create (`:code_taken`-style refusal of the org employee).
 
@@ -97,7 +101,18 @@ defmodule Letflow.Modules.Hr.Cards do
   # T-4436 (H3 B3): the probation block, written by the hiring order and the "passed" mark only.
   @probation_keys ~w(probation_end_date probation_passed_date probation_passed_by)
 
-  @log_keys @card_keys ++ @deduction_keys ++ @probation_keys
+  @archive_keys ~w(archived archived_at archived_by archive_reason)
+  # T-4742 (the gui_review finding of 18 Dec 2026): the limit of the reason is a CHARACTER count, so
+  # that it is the number the screen states (the textarea of the dialog accepts 1000 characters of any
+  # script) and the number the refusal message names. The house pattern of the sibling reasons of the
+  # module: the character limit, counted with String.length/1 (leave_movements.ex, timesheets.ex).
+  @archive_reason_max_chars 1000
+  # SF-01: the byte bound comes before any per-character work. It is eight bytes per character of the
+  # limit, so a reason of the limit in any script (a Cyrillic character is two bytes, an emoji four)
+  # passes it and only the character count decides.
+  @archive_reason_bytes_max 8_000
+
+  @log_keys @card_keys ++ @deduction_keys ++ @probation_keys ++ @archive_keys
 
   @doc "Creates the org employee and its HR card in one transaction."
   @spec create(String.t(), term(), %{actor_id: String.t()}) :: {:ok, map()} | {:error, term()}
@@ -121,15 +136,21 @@ defmodule Letflow.Modules.Hr.Cards do
   end
 
   @doc """
-  One page of cards: `params` may carry `surname`, `iin`, `code` (exact), `limit` and `cursor`
-  (a card record id). Returns `{:ok, %{"items" => [...], "next_cursor" => id | nil}}`.
+  One page of cards: `params` may carry `surname`, `iin`, `code` (exact), `surname_prefix` (the
+  start of the surname), `limit` and `cursor` (a card record id). Archived cards (T-4742) are
+  left out unless `archived` is `"true"`.
+  Returns `{:ok, %{"items" => [...], "next_cursor" => id | nil}}`.
   """
   @spec list(String.t(), map()) :: {:ok, map()} | {:error, :invalid_filter}
   def list(prefix, params) when is_binary(prefix) and is_map(params) do
     with {:ok, limit} <- limit(params),
          {:ok, cursor} <- cursor(params),
          {:ok, filters} <- filters(prefix, params) do
-      rows = Repo.all(page_query(filters, cursor, limit + 1), prefix: prefix)
+      rows =
+        Repo.all(page_query(filters, cursor, limit + 1, Map.get(params, "archived") == "true"),
+          prefix: prefix
+        )
+
       {page, rest} = Enum.split(rows, limit)
       employees = employees_by_id(prefix, page)
 
@@ -235,6 +256,105 @@ defmodule Letflow.Modules.Hr.Cards do
       with_card_lock(prefix, record_id, fn -> mark(prefix, record_id, actor) end)
     end
   end
+
+  @doc """
+  Archives a card (T-4742, SR-15; owner D-283/D-284). There is NO delete of a personnel card:
+  the card carries personal data and the orders and registers reference it, and the HR owner
+  answer of 7 Dec 2026 (В9, `docs/bp/hr/README.md`, A-21 and `controls.md`: "no deletion for now,
+  no erase function") keeps every card. An archived card is hidden from the list by default,
+  read-only, and can be restored.
+
+  `reason` is required (a text of at most #{@archive_reason_max_chars} characters, the unit the
+  screen states and the unit the refusal message names; the byte bound of the body comes before the
+  per-character work). The change log of the card (record history) carries who, when and why: the
+  `archived`, `archived_at`, `archived_by` and `archive_reason` fields. One audit line
+  `hr_employee_card.updated` names the fields, never the reason.
+
+  Refusals: `:not_found` (unknown or foreign id), `:reason_required`, `:reason_too_long`,
+  `:already_archived`, `:card_read_only` (a dismissed card is read-only, like on every other
+  write path of the card: the screen does not offer the action on it either).
+  """
+  @spec archive(String.t(), term(), term(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
+  def archive(prefix, id, reason, actor) when is_binary(prefix) do
+    with {:ok, text} <- check_archive_reason(reason),
+         {:ok, %{"record_id" => record_id}} <- ReadApi.lookup(prefix, id, [@card]) do
+      with_card_lock(prefix, record_id, fn -> archive_locked(prefix, record_id, text, actor) end)
+    end
+  end
+
+  @doc """
+  Restores an archived card: the `archived` fields are cleared (the change log keeps who archived
+  it and why). Refusals: `:not_found`, `:not_archived`.
+  """
+  @spec restore(String.t(), term(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
+  def restore(prefix, id, actor) when is_binary(prefix) do
+    with {:ok, %{"record_id" => record_id}} <- ReadApi.lookup(prefix, id, [@card]) do
+      with_card_lock(prefix, record_id, fn -> restore_locked(prefix, record_id, actor) end)
+    end
+  end
+
+  defp archive_locked(prefix, id, reason, actor) do
+    with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
+         :ok <- check_not_archived(card),
+         :ok <- check_writable(card) do
+      values =
+        card
+        |> Map.drop(["record_id", "entity_type"])
+        |> Map.merge(%{
+          "archived" => true,
+          "archived_at" => Date.to_iso8601(Date.utc_today()),
+          "archived_by" => actor,
+          "archive_reason" => reason
+        })
+
+      write_archive(prefix, id, values, actor)
+    end
+  end
+
+  defp restore_locked(prefix, id, actor) do
+    with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
+         true <- archived?(card) || {:error, :not_archived} do
+      values =
+        card
+        |> Map.drop(["record_id", "entity_type", "archived_at", "archived_by", "archive_reason"])
+        |> Map.put("archived", false)
+
+      write_archive(prefix, id, values, actor)
+    end
+  end
+
+  defp write_archive(prefix, id, values, actor) do
+    Repo.transaction(fn ->
+      with {:ok, _} <- update_card(prefix, id, values, actor),
+           :ok <- audit_update(prefix, actor, id, @archive_keys),
+           {:ok, view} <- read(prefix, id) do
+        view
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp archived?(card), do: Map.get(card, "archived") == true
+
+  defp check_not_archived(card),
+    do: if(archived?(card), do: {:error, :already_archived}, else: :ok)
+
+  defp check_archive_reason(reason)
+       when is_binary(reason) and byte_size(reason) <= @archive_reason_bytes_max do
+    text = String.trim(reason)
+
+    cond do
+      not String.valid?(text) -> {:error, :reason_required}
+      text == "" -> {:error, :reason_required}
+      String.length(text) > @archive_reason_max_chars -> {:error, :reason_too_long}
+      true -> {:ok, text}
+    end
+  end
+
+  defp check_archive_reason(reason) when is_binary(reason), do: {:error, :reason_too_long}
+
+  defp check_archive_reason(_), do: {:error, :reason_required}
 
   @doc """
   Runs `fun` while this session holds the lock of one card, so a check of the card and the write
@@ -700,6 +820,7 @@ defmodule Letflow.Modules.Hr.Cards do
 
   # A dismissed card is read-only (BP-HR-03, В9: no erase function, the data is kept).
   defp check_writable(%{"status" => "dismissed"}), do: {:error, :card_read_only}
+  defp check_writable(%{"archived" => true}), do: {:error, :card_read_only}
   defp check_writable(_card), do: :ok
 
   # -- warnings, list helpers, views ------------------------------------------------------------
@@ -756,21 +877,28 @@ defmodule Letflow.Modules.Hr.Cards do
     end
   end
 
+  # The filters of the list: {field, value, mode}. `:exact` matches the whole value, `:prefix`
+  # matches its start (the picker of the employee searches a surname by its prefix, SR-15).
+  # The parameter of the prefix is `surname_prefix`; the field it filters is the `surname`.
   defp filters(prefix, params) do
-    exact = for k <- ~w(surname iin), v = Map.get(params, k), do: {k, v}
+    exact = for k <- ~w(surname iin), v = Map.get(params, k), do: {k, v, :exact}
+
+    surname_prefix = Map.get(params, "surname_prefix")
+    starts = if is_nil(surname_prefix), do: [], else: [{"surname", surname_prefix, :prefix}]
+    given = exact ++ starts
 
     cond do
-      Enum.any?(exact, fn {_, v} -> not is_binary(v) end) ->
+      Enum.any?(given, fn {_, v, _} -> not is_binary(v) end) ->
         {:error, :invalid_filter}
 
       not is_nil(Map.get(params, "code")) and not is_binary(Map.get(params, "code")) ->
         {:error, :invalid_filter}
 
       is_binary(Map.get(params, "code")) ->
-        {:ok, exact ++ [{"org_employee_id", employee_id_by_code(prefix, params["code"])}]}
+        {:ok, given ++ [{"org_employee_id", employee_id_by_code(prefix, params["code"]), :exact}]}
 
       true ->
-        {:ok, exact}
+        {:ok, given}
     end
   end
 
@@ -788,7 +916,7 @@ defmodule Letflow.Modules.Hr.Cards do
     )
   end
 
-  defp page_query(filters, cursor, limit) do
+  defp page_query(filters, cursor, limit, with_archived) do
     base =
       from(r in Latest,
         where: r.entity_type == ^@card and not r.deleted,
@@ -798,9 +926,27 @@ defmodule Letflow.Modules.Hr.Cards do
 
     base = if cursor, do: from(r in base, where: r.record_id > ^cursor), else: base
 
-    Enum.reduce(filters, base, fn {key, value}, q ->
-      value = if is_nil(value), do: "", else: to_string(value)
-      from(r in q, where: fragment("?->>? = ?", r.field_values, ^key, ^value))
+    base =
+      if with_archived,
+        do: base,
+        else:
+          from(r in base,
+            where: fragment("coalesce(?->>'archived', 'false') <> 'true'", r.field_values)
+          )
+
+    Enum.reduce(filters, base, fn
+      {_key, "", :prefix}, q ->
+        # a blank prefix filters nothing out (it is no filter at all)
+        q
+
+      {key, value, :prefix}, q ->
+        value = if is_nil(value), do: "", else: to_string(value)
+
+        from(r in q, where: fragment("starts_with(?->>?, ?)", r.field_values, ^key, ^value))
+
+      {key, value, _exact}, q ->
+        value = if is_nil(value), do: "", else: to_string(value)
+        from(r in q, where: fragment("?->>? = ?", r.field_values, ^key, ^value))
     end)
   end
 

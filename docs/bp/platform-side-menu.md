@@ -33,10 +33,10 @@ There are three sources. The web shell joins them in the browser.
 | Source | What it gives | Where |
 |---|---|---|
 | The platform's own items | 35 items, each with address, group, English label and permission | `web/src/components/layout/AppShell.tsx` |
-| The modules' items | 37 items in 10 modules, each with address, English label and permission | until T-4711 `navItems` in `web/src/modules/<module>/index.ts`; now the `:menu` of each module's manifest (T-4711 deleted the web lists); the list of modules is `web/src/modules/registry.ts` |
+| The modules' items | 38 items in 10 modules, each with address, English label and permission | until T-4711 `navItems` in `web/src/modules/<module>/index.ts`; now the `:menu` of each module's manifest (T-4711 deleted the web lists); the list of modules is `web/src/modules/registry.ts` |
 | Processes a person can start | one item per active process definition that declares a menu entry and that this person may start | the server answers `GET /api/v1/definitions/startable` (`lib/letflow/routers/definitions.ex::GET /api/v1/definitions/startable`, `lib/letflow/definitions/startable.ex`); the shell turns the answer into items at `web/src/components/layout/startableNav.ts` |
 
-So one part of the menu is already data from the server: the start items of processes. The rest is code.
+So two parts of the menu are data from the server: the start items of processes and, since T-4711, the modules' items (the `:menu` of each manifest, answered by `GET /api/v1/me/menu`, drawn by `web/src/hooks/useMenu.ts`). Only the platform's own 35 items are still code (`web/src/components/layout/AppShell.tsx`).
 There is no menu table in the database.
 
 ### 1.2 Groups and order
@@ -107,7 +107,7 @@ There is no menu table in the database.
 - Icons are a third list, again by address (`web/src/components/layout/navIcons.tsx`).
 - An address with no icon shows the first letter of its label (`web/src/components/layout/navIcons.tsx`).
 - All process items share one icon (`web/src/components/layout/navIcons.tsx`).
-- Today 9 of the 35 platform items and 35 of the 36 module items have no icon and show a letter. Three lines of the icon list
+- Today 9 of the 35 platform items and 35 of the 36 module items (36 at the cut; 38 now, the same rule) have no icon and show a letter. Three lines of the icon list
   name addresses that are no longer in the menu (`/stock`, `/stock/journal`, `/assets`; `web/src/components/layout/navIcons.tsx`).
 
 ### 1.8 Was the PM's reading right?
@@ -267,7 +267,7 @@ form with no routing and no waiting. Neither is a business process. No register 
 1. Menu items are written in the web application's code. A new item needs a web release.
 2. One item is described in up to three places: its address and permission (module or shell), its words (`navMessages.ts`), its
    icon (`navIcons.tsx`). They drift: one label and most icons are missing today.
-3. A module cannot say which group its items belong to. All 36 module items go into one flat group, Work.
+3. A module cannot say which group its items belong to. At the cut (`d5361519b`) all 36 module items went into one flat group, Work; since slice 5 the manifests' `:menu` carries groups (Warehouse, HR, Organization, ...).
 4. No item has an order number. The order is the order of lines in code.
 5. The module manifest on the server knows nothing about the menu, and no endpoint answers "the menu of this person".
 6. A company administrator cannot hide or reorder anything.
@@ -423,7 +423,7 @@ reading the files, tests included, not measurements. A new route also moves a fe
 | 4. Collapse control on top | the collapse button pinned at the top of the menu; "Close menu" in the drawer | 5 | 230 |
 | 5. The other modules moved | HR, Assets, Maintenance and the rest appear as groups | 14 | 560 |
 
-In every slice, if the server's answer fails, the shell draws today's flat lists. The search and the collapse do not depend on the answer.
+In every slice as first designed, if the server's answer failed, the shell drew today's flat lists. **As delivered (T-4711, which deleted the web lists):** a failed answer draws no module item; the shell shows a danger Banner with a Retry, and the platform's own items stay. The search and the collapse do not depend on the answer.
 
 ### Slice 1: the endpoint and ONE module moved (no visible change)
 
@@ -447,7 +447,7 @@ records have no `parent` yet, so they draw flat. No database table.
 
 - **Tests:** a company with stock installed gets the 6 items; without stock, or with stock uninstalled, none; a person without
   `StockRead` does not get the items that need it; another company's modules never appear; with the answer the stock items come from
-  it in ru and kk; with a failed answer the menu is exactly today's; `navRoleWalk.test.tsx` stays green with the same counts.
+  it in ru and kk; with a failed answer (as delivered by T-4711: no module item, a Banner with Retry); `navRoleWalk.test.tsx` stays green with the same counts.
 - **Stays unchanged:** what every user sees; addresses, pages, permissions, role grants; the other 9 modules, the platform's items,
   the process items; the mobile application.
 
@@ -469,8 +469,8 @@ records have no `parent` yet, so they draw flat. No database table.
 | `docs/bp/platform.json` and `platform.md` | the map | 10 |
 
 - **Tests:** R1.2 to R1.9, one test each: three levels drawn; a fourth level refused on the server; the group of the current page is
-  open; a person who sees only Quick count gets it without a group; the rail shows icons without groups; a failed answer gives
-  today's flat menu. At 390 px: screenshots of the drawer with a group open, in en, ru and kk. Browser tests that click a stock link
+  open; a person who sees only Quick count gets it without a group; the rail shows icons without groups; a failed answer draws no module item
+  and shows a Banner with Retry (T-4711). At 390 px: screenshots of the drawer with a group open, in en, ru and kk. Browser tests that click a stock link
   in the menu open the group first; the change task finds them with a grep over `web/tests/e2e`.
 - **Stays unchanged:** the endpoint's address and permission; all page addresses and permissions; the 9 modules not yet moved, the
   platform's items and the process items (all flat); the collapse; the drawer.

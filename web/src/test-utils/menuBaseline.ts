@@ -5,6 +5,14 @@
  *  Test support only: the tests and the dev-only screen harness (`web/src/dev/harness/fixtures/hrNav.tsx`, absent from
  *  the production build) import it; the app code does not. `test/letflow/modules/menu_manifests_test.exs` compares this
  *  table with `@today` there, so a drift between the two is a red. */
+/** The parent group of every item (the table the task asks for: label, route, permission, parent group) is the
+ *  `parent` key of its record in the module's manifest; the groups per module are pinned by
+ *  `test/letflow/modules/menu_manifests_test.exs` (roots test, hr and assets parent tests), and every module of this
+ *  table has a `:menu` (modules with no `:menu`: none, so none loses an entry). Parent groups, by module:
+ *  assets Assets > Operations (cards, documents, counts) / Reports (balances, movements), settings under Assets;
+ *  hr HR > Hiring (hirings) / Staff records (employees, orders, order numbering, registers) / Time and payroll
+ *  (timesheet); org Organization; maintenance Maintenance; exam Exams; catalog_items Catalog; locations Locations;
+ *  stock Warehouse > Operations / Reports; codes and procurement flat. */
 export interface BaselineItem {
   to: string
   label: string
@@ -61,6 +69,7 @@ export const MENU_BASELINE: Record<string, BaselineItem[]> = {
   hr: [
     { to: '/admin/hr/employees', label: 'Employees (HR)', permission: 'HrAccess' },
     { to: '/admin/hr/orders', label: 'Orders', permission: 'HrAccess' },
+    { to: '/admin/hr/series', label: 'Order numbering', permission: 'HrAccess' },
     { to: '/hr/timesheets', label: 'Timesheet', permission: 'HrAccess' },
     { to: '/admin/hr/hirings', label: 'Hirings', permission: 'HrAccess' },
     { to: '/admin/hr/registers/contracts', label: 'Registers (HR)', permission: 'HrAccess' },

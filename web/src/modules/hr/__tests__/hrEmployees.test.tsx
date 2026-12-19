@@ -529,6 +529,96 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     renderPage('/admin/hr/employees/card-1')
     expect(await screen.findByText('This card is closed: a dismissed card is read-only.')).toBeInTheDocument()
     expect(screen.queryByTestId('hr-employee-card-edit')).not.toBeInTheDocument()
+    // T-4742 (the gui_review finding of 18 Dec 2026): a dismissed card is read-only, so it is not offered
+    // for the archive either (the screen said so and offered a change of the record at the same time).
+    expect(screen.queryByTestId('hr-employee-card-archive')).not.toBeInTheDocument()
+  })
+
+  it('T-4742: archives a card with a required reason, names the card, offers no delete', async () => {
+    fakeServer()
+    clientMock.post.mockImplementation(async () => ({ ...CARD, archived: true }))
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+    expect(screen.queryByText(/^Delete/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-archive'))
+    expect(await screen.findByTestId('hr-employee-archive-who')).toHaveTextContent('000001')
+    expect(screen.getByTestId('hr-employee-archive-who')).toHaveTextContent('Invented')
+    expect(screen.getAllByRole('button', { name: 'Archive' }).at(-1)).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Reason (required)'), { target: { value: 'made by mistake' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    expect(clientMock.post.mock.calls[0]).toEqual([`${EMPLOYEES_PATH}/card-1/archive`, { reason: 'made by mistake' }])
+  })
+
+  it('T-4742: after the archive the card stays open in the pane, with its Archived pill and the Restore action', async () => {
+    // The reading of criterion (5) of T-4742 ("the list refreshes and the next card opens"), written into
+    // docs/bp/hr/rows/BP-HR-03.json: the list refreshes and the ARCHIVED card stays open in the pane, so
+    // the officer reads the state of the card he has just archived and restores it right away.
+    let archived: HrCard | null = null
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const p = String(path)
+      if (p.startsWith(`${EMPLOYEES_PATH}/card-1/history`)) return { items: [], truncated: false }
+      if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return archived ?? CARD
+      if (p.startsWith(EMPLOYEES_PATH)) return { items: [CARD], next_cursor: null }
+      return {}
+    })
+    clientMock.post.mockImplementation(async () => {
+      archived = { ...CARD, archived: true, archived_at: '2026-12-19', archive_reason: 'made by mistake' }
+      return archived
+    })
+
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-archive'))
+    fireEvent.change(screen.getByLabelText('Reason (required)'), { target: { value: 'made by mistake' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1) as HTMLElement)
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    // the card is still in the pane, and it says that it is archived and offers the restore
+    await waitFor(() => expect(screen.getByTestId('hr-employee-card-status')).toHaveTextContent('Archived'))
+    expect(screen.getByTestId('hr-employee-card-restore')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-archive')).not.toBeInTheDocument()
+  })
+
+  it('T-4742: an archived card is read-only and offers Restore; the list switch asks for archived rows', async () => {
+    fakeServer({ card: { ...CARD, archived: true, archived_at: '2026-12-18', archive_reason: 'dup' } })
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText(/Reason: dup/)).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-edit')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('hr-employee-card-restore'))
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${EMPLOYEES_PATH}/card-1/restore`, {}))
+
+    fireEvent.click(await screen.findByTestId('hr-employees-show-archived'))
+    await waitFor(() =>
+      expect(clientMock.get.mock.calls.some(c => c[0] === EMPLOYEES_PATH && c[1]?.archived === 'true')).toBe(true),
+    )
+  })
+
+  it('T-4742: the header of an archived card says that it is archived, not that it is working', async () => {
+    fakeServer({ card: { ...CARD, archived: true, archived_at: '2026-12-18', archive_reason: 'dup' } })
+    clientMock.post.mockImplementation(async () => CARD)
+    renderPage('/admin/hr/employees/card-1')
+    expect(await screen.findByText(/Reason: dup/)).toBeInTheDocument()
+    // One screen, one status word: the list says "Archived", so the header of the card says it too.
+    expect(screen.getByTestId('hr-employee-card-status')).toHaveTextContent('Archived')
+    expect(screen.getByTestId('hr-employee-card-status')).not.toHaveTextContent('Working')
+  })
+
+  it('T-4742: a reason the server refuses for its length names the length and its unit', async () => {
+    fakeServer()
+    clientMock.post.mockRejectedValue(problem(422, 'reason_too_long'))
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+    fireEvent.click(screen.getByTestId('hr-employee-card-archive'))
+    fireEvent.change(await screen.findByLabelText('Reason (required)'), { target: { value: 'x'.repeat(1001) } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1) as HTMLElement)
+    // The refusal names the unit the server counts (characters), not the rule of the empty reason.
+    expect(await screen.findByText('The reason is too long: 1000 characters at most.')).toBeInTheDocument()
   })
 
   it('names a search the server refuses', async () => {

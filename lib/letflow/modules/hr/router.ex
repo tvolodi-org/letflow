@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Permission | Ok |
   |---|---|---|
-  | `GET /employees` (query `surname`, `iin`, `code`, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
+  | `GET /employees` (query `surname`, `iin`, `code` (exact), `surname_prefix` (the start of the surname, for the picker of the employee, SR-15), `archived=true` to include archived cards, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
   | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
   | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
   | `PATCH /employees/:id` (the changed card fields) | `:HrAccess` | 200 card; 404 unknown id; 422 `card_read_only`, `field_invalid`, `field_not_allowed` |
@@ -77,9 +77,21 @@ defmodule Letflow.Modules.Hr.Router do
   A caller without `:HrAccess` is refused at the request edge (403) with the same answer for every
   id, so an id is no oracle. 422 codes: `unknown_order_kind`, `employees_invalid`, `field_invalid`,
   `field_not_allowed`, `dates_required`, `date_is_working_day`, `hours_invalid`, `consent_required`,
-  `period_invalid`, `destination_required` (T-4591, the body of the time kinds), `timesheet_month_closed` (T-4697: the approval or the cancelling order of a time order with a day in a closed month), `order_not_draft`, `order_not_approved`, `order_not_printed`,
+  `period_invalid`, `destination_required` (T-4591, the body of the time kinds), `timesheet_month_closed` (T-4697: the approval or the cancelling order of a time order with a day in a closed month), `unit_inactive`,
+  `position_inactive`, `position_not_in_unit`, `transfer_no_change` (T-4775: the data checks of the
+  transfer order), `order_not_draft`, `order_not_approved`, `order_not_printed`,
   `print_not_available`, `card_read_only` (a dismissed card is read-only:
-  `docs/bp/hr/h1-module-shell.md` section 5, В9).
+  `docs/bp/hr/h1-module-shell.md` section 5, В9). The order routes also answer 404 for
+  `unit_not_found` and `position_not_found` (T-4775: a unit or a position that is not there, or
+  that belongs to another tenant, is the plain 404 of a record that does not exist).
+
+  T-4430 (H2 W2, BP-HR-24) adds the numbering of the HR series, guarded by `:HrAccess` (the Chief
+  HR Officer; the administrator's `GET /number-sequences` is guarded by `:NumberSequencesManage`,
+  which he does not hold):
+
+  | Route | Ok |
+  |---|---|
+  | `GET /series` | 200 `{"series": [{"series", "key", "letters", "period", "counter", "next_number"}], "gap_log": [...]}` |
 
   T-4443 (H7-2) adds the director's read, guarded by `:HrOrdersSignRead` (granted to a role
   through the tenant overlay, never by an administrator's catch-all): `GET /orders-for-signature`
@@ -98,6 +110,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
   | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
   | `POST /hirings/:id/cancel` (body `reason`, T-4587) | 200 the hiring, state `cancelled`, its draft documents deleted; 422 `field_invalid`, `hiring_not_open`, `hiring_order_approved` (`order_id`: cancel that order by a cancelling order) |
+  | `POST /employees/:id/archive` (body `reason`, required) and `POST /employees/:id/restore` (T-4742; no delete) | 200 the card; 404 unknown or foreign id; 422 `reason_required`, `reason_too_long`, `already_archived`, `not_archived`, `card_read_only` (a dismissed card is read-only, like on every other write path of the card) |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
   T-4451 (H4-1) adds the basis documents of a dismissal (`Letflow.Modules.Hr.DismissalDocuments`),
@@ -167,6 +180,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.Hr.SignatureOrders
+  alias Letflow.Modules.Hr.Series
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.TimesheetPrint
   alias Letflow.Modules.Hr.Signers
@@ -550,6 +564,15 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4430 (H2 W2, BP-HR-24): the numbering of the HR series for the Chief HR Officer: the last used
+  # number of every series, the next one and the gap log of the HR series. The administrator's route
+  # `GET /number-sequences` is guarded by `:NumberSequencesManage`, which the officer does not hold;
+  # this route is guarded by `:HrAccess` and names the three HR series only.
+  authz_get "/series", :HrAccess, scope: :tenant_wide do
+    data = Series.list(prefix(conn))
+    Response.ok(conn, %{"series" => Map.get(data, :series), "gap_log" => Map.get(data, :gap_log)})
+  end
+
   # T-4443 (H7-2): the director's read of the orders waiting for signature (`:HrOrdersSignRead`,
   # granted to a role through the tenant overlay since T-4555; the per-user list
   # `hr_order_signers` is gone). Every refusal, the missing
@@ -629,6 +652,32 @@ defmodule Letflow.Modules.Hr.Router do
     case HiringProcess.cancel(prefix(conn), id, conn.body_params, user) do
       {:ok, hiring} -> Response.ok(conn, hiring)
       {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
+  # T-4742 (SR-15, D-283/D-284): archive and restore of a card. There is no delete route: the
+  # owner answer В9 of 7 Dec 2026 keeps every card (docs/bp/hr/README.md, A-21).
+  authz_post "/employees/:id/archive", :HrAccess, scope: :tenant_wide do
+    body = if is_map(conn.body_params), do: conn.body_params, else: %{}
+
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.archive(prefix(conn), id, Map.get(body, "reason"), actor)
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
+    end
+  end
+
+  authz_post "/employees/:id/restore", :HrAccess, scope: :tenant_wide do
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.restore(prefix(conn), id, actor)
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
     end
   end
 
@@ -834,6 +883,19 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :order_not_printed),
     do: Response.unprocessable(conn, "order_not_printed")
+
+  # T-4775 (HR slice H8, build task H8-1; design `docs/bp/hr/h8-order-transfer.md` 3.3): the
+  # refusals of the data checks of a transfer order. A unit or a position that is not there (or
+  # that belongs to another tenant) is the plain 404 of a record that does not exist (INV-5,
+  # INV-10); a retired one, a position of another unit and a transfer that changes nothing are
+  # 422.
+  defp order_error(conn, :unit_not_found), do: Response.not_found(conn)
+
+  defp order_error(conn, :position_not_found), do: Response.not_found(conn)
+
+  defp order_error(conn, reason)
+       when reason in ~w(unit_inactive position_inactive position_not_in_unit transfer_no_change)a,
+       do: Response.unprocessable(conn, Atom.to_string(reason))
 
   defp order_error(conn, :print_not_available),
     do: Response.unprocessable(conn, "print_not_available")

@@ -110,6 +110,11 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## T-4742, version 0.11.0
+
+  The card gets the archive fields (`archived`, `archived_at`, `archived_by`, `archive_reason`); the routes
+  `POST /employees/:id/archive|restore`. No delete of a card (owner answer В9, 7 Dec 2026).
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -126,6 +131,14 @@ defmodule Letflow.Modules.Hr do
 
   The card carries the tax-deduction ticks (nine yes/no fields and the date of the statement,
   D-267, В11); the pack is regenerated (0.4.0) and `PUT /employees/:id/deductions` writes them.
+
+  ## H8-1 (T-4775), version 0.11.0
+
+  The kind `transfer` of the order registry (the К series, one working card) with its data checks
+  and its KZ default print template `hr_order_transfer`. A new kind and a new print form are a
+  module change, so the version moves from 0.10.0 to 0.11.0. The version is a stamp here: the
+  module has no per-module upgrade hook (`on_upgrade/2` is not a callback of
+  `Letflow.Modules.Module`), and the kind adds no type, no route and no permission.
   """
 
   @behaviour Letflow.Modules.Module
@@ -172,7 +185,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.10.0",
+    version: "0.11.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",
@@ -262,6 +275,18 @@ defmodule Letflow.Modules.Hr do
         route: "/admin/hr/orders",
         permission: :HrAccess,
         label: %{"en" => "Orders", "ru" => "Приказы", "kk" => "Бұйрықтар"}
+      },
+      %{
+        key: "hr.series",
+        parent: "hr.staff_records",
+        order: 25,
+        route: "/admin/hr/series",
+        permission: :HrAccess,
+        label: %{
+          "en" => "Order numbering",
+          "ru" => "Нумерация приказов",
+          "kk" => "Бұйрықтарды нөмірлеу"
+        }
       },
       %{
         key: "hr.timesheets",

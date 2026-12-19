@@ -42,7 +42,9 @@ defmodule Letflow.CiMergeGroupReuseTest do
       job(@frontend),
       job(@mobile, "skipped"),
       job(@uat, "skipped"),
-      job("Selective CI markers (main)", "skipped")
+      job("Selective CI markers (main)", "skipped"),
+      job("Extended proof dispatch (fix PR)", "skipped"),
+      job("Extended proof verdict (fix PR)", "skipped")
     ] ++ for k <- 1..8, do: job("Backend shard #{k}/8")
   end
 

@@ -24,6 +24,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
     "hr" => [
       {"/admin/hr/employees", :HrAccess},
       {"/admin/hr/orders", :HrAccess},
+      {"/admin/hr/series", :HrAccess},
       {"/hr/timesheets", :HrAccess},
       {"/admin/hr/hirings", :HrAccess},
       {"/admin/hr/registers/contracts", :HrAccess}
@@ -122,6 +123,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
              "/admin/hr/hirings" => "hr.hiring",
              "/admin/hr/employees" => "hr.staff_records",
              "/admin/hr/orders" => "hr.staff_records",
+             "/admin/hr/series" => "hr.staff_records",
              "/admin/hr/registers/contracts" => "hr.staff_records",
              "/hr/timesheets" => "hr.time_and_payroll"
            }
@@ -214,7 +216,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
       assert Enum.sort(Enum.map(answer["groups"], & &1["key"])) ==
                ["hr.hiring", "hr.hr", "hr.staff_records", "hr.time_and_payroll"]
 
-      assert length(answer["items"]) == 5
+      assert length(answer["items"]) == 6
     end
 
     test "a person without the permission gets the module's name and nothing of it" do
@@ -223,24 +225,24 @@ defmodule Letflow.Modules.MenuManifestsTest do
   end
 
   describe "the web baseline" do
-    test "web/src/test-utils/menuBaseline.ts holds the same routes and permissions as @today, per module" do
+    test "web/src/test-utils/menuBaseline.ts holds the same routes, permissions and English labels as @today, per module" do
       web =
         "web/src/test-utils/menuBaseline.ts"
         |> File.read!()
         |> String.split("\n")
         |> Enum.reduce({nil, %{}}, fn line, {current, acc} ->
           module = Regex.run(~r/^  (\w+): \[/, line)
-          entry = Regex.run(~r/to: '([^']+)'.*?permission: '(\w+)'/, line)
+          entry = Regex.run(~r/to: '([^']+)', label: '([^']+)', permission: '(\w+)'/, line)
           current = if module, do: Enum.at(module, 1), else: current
 
           case entry do
-            [_, route, permission] when current != nil ->
+            [_, route, label, permission] when current != nil ->
               {current,
                Map.update(
                  acc,
                  current,
-                 [{route, String.to_atom(permission)}],
-                 &[{route, String.to_atom(permission)} | &1]
+                 [{route, label, String.to_atom(permission)}],
+                 &[{route, label, String.to_atom(permission)} | &1]
                )}
 
             _ ->
@@ -252,7 +254,16 @@ defmodule Letflow.Modules.MenuManifestsTest do
       assert Map.keys(web) |> Enum.sort() == Map.keys(@today) |> Enum.sort()
 
       for {id, expected} <- @today do
-        assert Enum.sort(web[id]) == Enum.sort(expected), id
+        assert Enum.sort(Enum.map(web[id], fn {route, _label, perm} -> {route, perm} end)) ==
+                 Enum.sort(expected),
+               id
+
+        # the English label of every manifest item equals the baseline's (the deleted web list's)
+        labels = Map.new(items(id), &{&1.route, &1.label["en"]})
+
+        for {route, label, _perm} <- web[id] do
+          assert labels[route] == label, "#{id} #{route}"
+        end
       end
     end
   end

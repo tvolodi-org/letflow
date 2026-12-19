@@ -287,6 +287,7 @@ samp {
 .lf-bell__panel { width: min(360px, calc(100vw - var(--space-6))); max-height: min(480px, 70vh); overflow: auto; display: block; }
 .lf-bell__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); }
 .lf-bell__head .lf-btn { height: auto; min-height: 28px; white-space: normal; text-align: end; }
+.lf-picker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .lf-bell__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .lf-bell__row { width: 100%; border: 0; background: none; text-align: start; cursor: pointer; grid-template-columns: 20px 1fr auto; padding-block: var(--space-2); }
 .lf-bell__row[data-read="false"] { background: var(--current-tint); }
