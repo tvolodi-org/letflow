@@ -401,7 +401,7 @@ defmodule Letflow.CiFixProofTest do
       for {name, scopes} <- [
             {"changes", ["contents: read", "pull-requests: read", "statuses: read"]},
             {"proof_status", ["pull-requests: read", "statuses: write"]},
-            {"full_run_marker", ["pull-requests: read", "statuses: read"]}
+            {"full_run_marker", ["actions: read", "pull-requests: read", "statuses: read"]}
           ],
           scope <- scopes do
         assert job.(name) =~ scope, "job #{name} must declare #{scope}"
@@ -428,6 +428,90 @@ defmodule Letflow.CiFixProofTest do
       assert ci =~ "names no pull request"
       # the dispatch input is validated before use
       assert ci =~ "proof_for_pr must be a pull request number"
+    end
+  end
+
+  describe "flake rule (T-4739)" do
+    @describetag :tmp_dir
+    @sha String.duplicate("a", 40)
+
+    defp flake(tmp_dir, runs, extra \\ []) do
+      file = Path.join(tmp_dir, "runs.json")
+      body = if is_binary(runs), do: runs, else: Jason.encode!(%{"workflow_runs" => runs})
+      File.write!(file, body)
+
+      pfile = Path.join(tmp_dir, "parts.txt")
+      File.write!(pfile, Enum.join(extra, "\n"))
+
+      py([
+        "flake-check",
+        "--sha",
+        @sha,
+        "--run-id",
+        "200",
+        "--runs-file",
+        file,
+        "--partitions-file",
+        pfile
+      ])
+    end
+
+    defp run(id, sha, conclusion, event),
+      do: %{"id" => id, "head_sha" => sha, "conclusion" => conclusion, "event" => event}
+
+    test "F1 red + green of the same sha: a flake line with the partitions, no tag", %{tmp_dir: t} do
+      {out, 0} =
+        flake(t, [run(100, @sha, "success", "workflow_dispatch")], [
+          "Backend shard 4/8",
+          "Backend gate (mix letflow.check)"
+        ])
+
+      assert out =~ "flake: sha #{@sha} red in run 200, green in run 100"
+      # names with spaces survive whole, one per entry
+      assert out =~ "(failed: Backend shard 4/8, Backend gate (mix letflow.check))"
+    end
+
+    test "F2 red alone: red", %{tmp_dir: t} do
+      assert {"red\n", 1} = flake(t, [])
+    end
+
+    test "F3 green on a DIFFERENT sha: red", %{tmp_dir: t} do
+      other = String.duplicate("b", 40)
+      assert {"red\n", 1} = flake(t, [run(100, other, "success", "schedule")])
+    end
+
+    test "F4 the lookup fails (garbage, missing file): red, fail closed", %{tmp_dir: t} do
+      assert {"red\n", 1} = flake(t, "not json")
+
+      {out, 1} =
+        py(["flake-check", "--sha", @sha, "--run-id", "200", "--runs-file", "/nonexistent/x"])
+
+      assert out =~ "red"
+    end
+
+    test "F5 the run itself, a failed run and a pull_request run are no green proof", %{
+      tmp_dir: t
+    } do
+      runs = [
+        run(200, @sha, "success", "schedule"),
+        run(101, @sha, "failure", "schedule"),
+        run(102, @sha, "success", "pull_request"),
+        # a push run is bounded (never the full suite): no green proof either
+        run(103, @sha, "success", "push")
+      ]
+
+      assert {"red\n", 1} = flake(t, runs)
+    end
+
+    test "F6 the workflow wires the flake check before the tag is set" do
+      ci = File.read!(@ci_yml)
+      assert ci =~ "ci_fix_proof.py flake-check"
+      {a, _} = :binary.match(ci, "flake-check")
+      {b, _} = :binary.match(ci, ~s(if newer ci-main-red; then\n                git tag -f))
+      assert a < b
+      # the lookup needs the actions scope and no ambient RUNNER_TEMP under `set -u`
+      assert ci =~ ~S|tmp="${RUNNER_TEMP:-$(mktemp -d)}"|
+      assert ci =~ "full-run-flake-log"
     end
   end
 end

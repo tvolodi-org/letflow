@@ -20,6 +20,10 @@ the scheme as pure functions plus a small CLI the workflow calls, so each rule h
                   commit of the fix PR, which becomes the new suspect.
   gate            merge-queue guard for a fix group: the `extended-proof` status of the PR head must
                   be success or pending; failure, error or missing blocks the group.
+  flake-check     T-4739: a red FULL run (schedule/workflow_dispatch) of a sha that has a GREEN full run
+                  of the SAME sha is a flake: exit 0 and print the `flake:` line, so the marker sets no
+                  tag. Anything else (no green run, other sha, bounded push, unreadable answer) exits 1:
+                  fail closed, the tag is set as before.
   proof-line      the `Extended proof: run <id> <conclusion>` line for the PR body, from the status.
 
 The status `extended-proof` is written only by the workflow with its own GITHUB_TOKEN.
@@ -93,6 +97,34 @@ def proof_line(run_id, conclusion):
     return "Extended proof: run %s %s" % (run_id, conclusion)
 
 
+# only these events run the FULL suite (ci_select_tests.py); a push run is bounded and proves nothing
+FLAKE_EVENTS = ("schedule", "workflow_dispatch")
+
+
+def flake_decision(sha, this_run_id, runs_json):
+    """T-4739: ('flake', green_run_id) when another FULL run of the SAME sha concluded success.
+
+    `runs_json` is the text of the API answer (`{"workflow_runs": [...]}`). Anything unreadable,
+    missing or of another sha is NOT a flake: fail closed, the marker sets the tag as before.
+    """
+    import json
+    try:
+        runs = json.loads(runs_json)["workflow_runs"]
+        for r in runs:
+            if (r.get("head_sha") == sha and r.get("conclusion") == "success"
+                    and str(r.get("id")) != str(this_run_id)
+                    and r.get("event") in FLAKE_EVENTS):
+                return "flake", str(r["id"])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return "red", ""
+    return "red", ""
+
+
+def flake_line(sha, red_id, green_id, partitions):
+    return "flake: sha %s red in run %s, green in run %s (failed: %s)" % (
+        sha, red_id, green_id, ", ".join(partitions) or "unknown")
+
+
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -121,7 +153,29 @@ def main(argv):
     l = sub.add_parser("proof-line")
     l.add_argument("--run-id", required=True)
     l.add_argument("--conclusion", required=True)
+    f = sub.add_parser("flake-check")
+    f.add_argument("--sha", required=True)
+    f.add_argument("--run-id", required=True)
+    f.add_argument("--runs-file", default="")
+    f.add_argument("--partitions-file", default="")
     a = p.parse_args(argv)
+
+    if a.cmd == "flake-check":
+        try:
+            text = open(a.runs_file).read() if a.runs_file else ""
+        except OSError:
+            text = ""
+        try:
+            parts = [x.strip() for x in open(a.partitions_file).read().splitlines() if x.strip()] \
+                if a.partitions_file else []
+        except OSError:
+            parts = []
+        kind, green = flake_decision(a.sha, a.run_id, text)
+        if kind == "flake":
+            print(flake_line(a.sha, a.run_id, green, parts))
+            return 0
+        print("red")
+        return 1
 
     if a.cmd == "dispatch-check":
         ok, why = dispatch_decision(a.event, a.title, a.tag_exists == "1", a.base_repo,
