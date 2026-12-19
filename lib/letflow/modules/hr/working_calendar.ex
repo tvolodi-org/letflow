@@ -286,7 +286,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   @spec create(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
   def create(prefix, attrs, opts) when is_binary(prefix) and is_map(attrs) and is_map(opts) do
     with :ok <- check_keys(attrs, @create_keys),
-         {:ok, date} <- check_date(Map.get(attrs, "date")),
+         {:ok, date} <- check_date(Map.get(attrs, "date"), "date"),
          {:ok, kind} <- check_kind(Map.get(attrs, "kind")),
          {:ok, _name} <- check_name(Map.get(attrs, "name")),
          {:ok, second} <- check_second(attrs, kind, date),
@@ -329,6 +329,11 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   edited (`calendar_day_cancelled`); the officer creates a new row instead (D5). A date of
   another year is refused (`field_invalid`): the year of a day is the year of its list, and a
   refused correction leaves the row and the change log as they were (D8).
+
+  The other refusals: `field_not_allowed` (a key the body does not carry),
+  `calendar_day_exists` (the date already has a row), `calendar_transfer_dates_required` (a
+  second date on a day that has no other half) and `calendar_transfer_same_date` (the second
+  date is the date of one of the two halves).
   """
   @spec update(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def update(prefix, id, attrs, opts) when is_binary(prefix) and is_map(attrs) and is_map(opts) do
@@ -468,16 +473,19 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   defp link(_prefix, _days), do: :ok
 
   defp apply_changes(prefix, day, changes, opts) do
-    before = view(day_row(day))
+    # The old values of every row the correction can touch: the day itself and the other half of a
+    # swap (the change log of a row carries its own old values, D7).
+    before = [view(day_row(day)) | Enum.map(pair_rows(prefix, day), &view(day_row(&1)))]
 
     # One transaction: a refused correction leaves the row as it was and writes no change-log
     # line (D7, D8).
     Repo.transaction(fn ->
       with {:ok, moved} <- move_day(prefix, day, changes),
            {:ok, renamed} <- rename_and_kind(prefix, moved, changes),
-           :ok <- move_pair(prefix, renamed, changes),
+           {:ok, pair} <- move_pair(prefix, renamed, changes),
            {:ok, fresh} <- fetch(prefix, renamed.id),
-           :ok <- audit_days(prefix, [fresh], "hr_calendar_day.changed", before, opts),
+           {:ok, rows} <- changed_rows(fresh, pair),
+           :ok <- audit_days(prefix, rows, "hr_calendar_day.changed", before, opts),
            {:ok, view} <- read(prefix, fresh.id) do
         view
       else
@@ -485,6 +493,11 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
       end
     end)
   end
+
+  # The rows a correction changed: the day itself and, when the correction moved the other half of
+  # a swap, that half too (D3, D7: every write of a day writes its change-log line).
+  defp changed_rows(day, nil), do: {:ok, [day]}
+  defp changed_rows(day, pair), do: {:ok, [day, pair]}
 
   defp move_day(prefix, day, changes) do
     case Map.get(changes, :date) do
@@ -515,11 +528,12 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   defp maybe_put(attrs, _key, nil), do: attrs
   defp maybe_put(attrs, key, value), do: Map.put(attrs, key, value)
 
-  # The other half of a swap moves with the day (D3).
+  # The other half of a swap moves with the day (D3). It answers the row it moved, so the change
+  # log carries a line for that half too (D7).
   defp move_pair(prefix, day, changes) do
     case Map.get(changes, :second_date) do
       nil ->
-        :ok
+        {:ok, nil}
 
       date ->
         case pair_rows(prefix, day) do
@@ -528,10 +542,22 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
 
           [pair | _] ->
             with :ok <- check_year_of(prefix, pair.year_id, date, "second_date"),
-                 :ok <- no_day(prefix, pair.year_id, date) do
-              update_row(prefix, pair, %{date: date})
+                 :ok <- check_dates_differ(day, pair, date),
+                 :ok <- no_day(prefix, pair.year_id, date),
+                 {:ok, moved} <- update_row(prefix, pair, %{date: date}) do
+              {:ok, moved}
             end
         end
+    end
+  end
+
+  # The two dates of a swap must differ (D3): the correction of a swap answers the same code as
+  # the create of one (`calendar_transfer_same_date`), not the code of a date that is taken.
+  defp check_dates_differ(day, pair, date) do
+    if Date.compare(day.date, date) == :eq or Date.compare(pair.date, date) == :eq do
+      {:error, :calendar_transfer_same_date}
+    else
+      :ok
     end
   end
 
@@ -595,11 +621,8 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   end
 
   # The old values of the row: the same three fields as the new ones (the audit chain carries the
-  # field names and the values of a day, which are no personal data).
-  defp before_state(before, _row) when is_map(before) do
-    %{"date" => before["date"], "kind" => before["kind"], "state" => before["state"]}
-  end
-
+  # field names and the values of a day, which are no personal data). The old values of every row
+  # the write touched are read by the id of the row.
   defp before_state(before, row) when is_list(before) do
     case Enum.find(before, fn old -> old["id"] == row.id end) do
       nil -> nil
@@ -640,15 +663,16 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   end
 
   # The byte bound comes first: the value is a request value and no per-character work may run
-  # before it (SF-01).
-  defp check_date(value) when is_binary(value) and byte_size(value) <= 10 do
+  # before it (SF-01). The field is the one the body carries, so a refused value points the form
+  # at the field the officer filled in (the second date of a swap is `second_date`).
+  defp check_date(value, field) when is_binary(value) and byte_size(value) <= 10 do
     case Date.from_iso8601(value) do
       {:ok, date} -> {:ok, date}
-      _ -> {:error, {:field_invalid, "date"}}
+      _ -> {:error, {:field_invalid, field}}
     end
   end
 
-  defp check_date(_value), do: {:error, {:field_invalid, "date"}}
+  defp check_date(_value, field), do: {:error, {:field_invalid, field}}
 
   defp check_kind(value) when is_binary(value) and byte_size(value) <= 32 do
     case Map.fetch(@kind_atoms, value) do
@@ -697,7 +721,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
         if other == Date.to_iso8601(date) do
           {:error, :calendar_transfer_same_date}
         else
-          with {:ok, other_date} <- check_date(other),
+          with {:ok, other_date} <- check_date(other, "second_date"),
                :ok <- check_same_year(date, other_date),
                {:ok, other_kind} <- partner_kind(kind, second_kind),
                :ok <- check_pair(kind, other_kind) do
@@ -774,7 +798,8 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
             {:ok, Map.put(changes, :second_date, nil)}
 
           value ->
-            with {:ok, date} <- check_date(value), do: {:ok, Map.put(changes, :second_date, date)}
+            with {:ok, date} <- check_date(value, "second_date"),
+                 do: {:ok, Map.put(changes, :second_date, date)}
         end
 
       {:error, reason} ->
@@ -783,7 +808,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   end
 
   defp check_change(:date, nil), do: {:ok, nil}
-  defp check_change(:date, value), do: check_date(value)
+  defp check_change(:date, value), do: check_date(value, "date")
   defp check_change(:kind, nil), do: {:ok, nil}
   defp check_change(:kind, value), do: check_kind(value)
   defp check_change(:name, nil), do: {:ok, nil}

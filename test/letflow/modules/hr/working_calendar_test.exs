@@ -455,6 +455,102 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       assert {:ok, cancelled} = WorkingCalendar.cancel(a.schema_name, day["id"], %{actor_id: o})
       assert cancelled["state"] == "cancelled"
     end
+
+    test "the delete of one half of a swap removes both halves", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      {one, partner} = swap!(a.schema_name, "2026-12-07", "2026-12-12", o)
+
+      assert {:ok, :deleted} = WorkingCalendar.delete(a.schema_name, one["id"], %{actor_id: o})
+
+      assert {:error, :not_found} = WorkingCalendar.read(a.schema_name, one["id"])
+      assert {:error, :not_found} = WorkingCalendar.read(a.schema_name, partner)
+    end
+
+    test "the cancel of one half of a swap cancels the other half with it", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      {one, partner} = swap!(a.schema_name, "2026-12-07", "2026-12-12", o)
+
+      assert {:ok, cancelled} = WorkingCalendar.cancel(a.schema_name, one["id"], %{actor_id: o})
+      assert cancelled["state"] == "cancelled"
+
+      assert {:ok, other} = WorkingCalendar.read(a.schema_name, partner)
+      assert other["state"] == "cancelled"
+    end
+
+    test "the correction of a swap moves the other half with it", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      {one, partner} = swap!(a.schema_name, "2026-12-07", "2026-12-12", o)
+
+      assert {:ok, _} =
+               WorkingCalendar.update(
+                 a.schema_name,
+                 one["id"],
+                 %{"second_date" => "2026-12-13"},
+                 %{
+                   actor_id: o
+                 }
+               )
+
+      assert {:ok, moved} = WorkingCalendar.read(a.schema_name, partner)
+      assert moved["date"] == "2026-12-13"
+
+      # the half that was corrected keeps its own date
+      assert {:ok, kept} = WorkingCalendar.read(a.schema_name, one["id"])
+      assert kept["date"] == "2026-12-07"
+
+      # the change log carries a line for the half that moved with it (D7)
+      assert Enum.any?(
+               audit_entries(a.schema_name),
+               &(&1.action == "hr_calendar_day.changed" and &1.resource_id == partner)
+             )
+    end
+
+    test "the correction of a swap refuses the date the other half already has", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      {one, partner} = swap!(a.schema_name, "2026-12-07", "2026-12-12", o)
+
+      # the two dates of a swap must differ: the correction answers the code of the create
+      assert {:error, :calendar_transfer_same_date} =
+               WorkingCalendar.update(
+                 a.schema_name,
+                 one["id"],
+                 %{"second_date" => "2026-12-12"},
+                 %{
+                   actor_id: o
+                 }
+               )
+
+      assert {:ok, other} = WorkingCalendar.read(a.schema_name, partner)
+      assert other["date"] == "2026-12-12"
+    end
+
+    test "a malformed second date is refused with the field the body carries", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+
+      assert {:error, {:field_invalid, "second_date"}} =
+               WorkingCalendar.create(
+                 a.schema_name,
+                 %{
+                   "date" => "2026-12-07",
+                   "kind" => "day_off_moved",
+                   "name" => "Swap",
+                   "second_date" => "2026-13-45"
+                 },
+                 %{actor_id: o}
+               )
+
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:error, {:field_invalid, "second_date"}} =
+               WorkingCalendar.update(
+                 a.schema_name,
+                 day["id"],
+                 %{"second_date" => "2026-13-45"},
+                 %{
+                   actor_id: o
+                 }
+               )
+    end
   end
 
   describe "the rows-aware readers" do
@@ -615,6 +711,24 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
   # -- helpers -----------------------------------------------------------------------------------
 
   defp day(date), do: %{"date" => date, "kind" => "public_holiday", "name" => "Day"}
+
+  # A swap of two dates (D3): the day that becomes a day off and the weekend day that is worked
+  # instead. The two rows carry each other; the helper returns the day and its other half.
+  defp swap!(schema, date, second_date, actor) do
+    {:ok, one} =
+      WorkingCalendar.create(
+        schema,
+        %{
+          "date" => date,
+          "kind" => "day_off_moved",
+          "name" => "Swap",
+          "second_date" => second_date
+        },
+        %{actor_id: actor}
+      )
+
+    {one, one["pair_id"]}
+  end
 
   # The change log of the tenant: the lines the writes of the calendar wrote.
   defp audit_entries(schema), do: Repo.all(Entry, prefix: schema)
