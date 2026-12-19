@@ -13,6 +13,7 @@ import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
+import { DictionaryUsedBy } from './DictionaryUsedBy'
 import { useCreateDictionaryValue, useDictionaryValues, useUpdateDictionaryValue } from '@/hooks/useDictionaries'
 import { dictionaryValueName, type DictionaryNames, type DictionaryValue } from '@/api/dictionaries'
 import { classifyError } from '@/utils/classifyError'
@@ -226,6 +227,8 @@ export function DictionaryValuesPanel({ dictionary, initialEditingCode }: Dictio
           labels={{ loading: t('dictionaries.loading'), retry: t('dictionaries.retry') }}
         />
       </QueryStateBoundary>
+
+      <DictionaryUsedBy dictionary={dictionary} />
 
       {!list.isError && (
       <>

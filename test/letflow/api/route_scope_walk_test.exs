@@ -396,6 +396,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/:dictionary/:code", :self_service},
                  {"POST", "/:dictionary", :tenant_wide},
                  {"PUT", "/:dictionary/:code", :tenant_wide},
+                 # T-4788: the dictionary usage read (slice 3), declared tenant-wide
+                 {"GET", "/usage/:dictionary", :tenant_wide},
                  # T-1986: the ApprovalRules router (four-eyes switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:definition_name/:node_id", :tenant_wide},
