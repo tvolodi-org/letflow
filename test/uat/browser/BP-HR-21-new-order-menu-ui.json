@@ -224,16 +224,27 @@
       "wait_s": 60
     },
     {
+      "id": "U10b",
+      "actor": "hr_officer",
+      "says": "Read the register of the К series: the bonus order of this run is found by its basis, which carries the run id, and its number and record id are kept for the cancellation step.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
+      "expect": { "status": 200 },
+      "save": {
+        "run_order_number": "$.items[?kind=bonus&basis=UAT: премия прогона ${run_id}].number",
+        "run_order_record_id": "$.items[?kind=bonus&basis=UAT: премия прогона ${run_id}].record_id"
+      }
+    },
+    {
       "id": "U11",
       "actor": "hr_officer",
-      "says": "The cancellation through the menu: the officer chooses the order to cancel among the approved and printed orders of the register, and the cancelling section of that order opens.",
+      "says": "The cancellation through the menu: the officer chooses the order to cancel among the approved and printed orders of the register, and the cancelling section of that order opens. The row is clicked by its test id because the register table behind the dialog has rows with the same text and the dialog rows carry their own id.",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Отмена" },
         { "expect_visible": "Выберите приказ для отмены." },
         { "fill": { "Номер приказа": "${run_order_number}" } },
         { "expect_row": "${run_order_number}" },
-        { "click": { "id": "datatable-row" } },
+        { "click": { "id": "hr-new-order-cancel-row-${run_order_record_id}" } },
         { "click": "Открыть" },
         { "expect_visible": "Отмена приказа" },
         { "screenshot": "cancellation-open" }
