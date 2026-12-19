@@ -17,6 +17,10 @@ defmodule Letflow.Modules.Org.People do
   between units and an employee changes unit only through `transfer_employee/5`. The audit
   entries of an employee omit `full_name` (personal data), see `Masters`.
 
+  `check_placement/3` (T-4775, HR slice H8) is the public door of those rules: it asks whether a
+  placement fits and writes nothing, so the transfer order of the `hr` module can check its own
+  draft without moving an employee.
+
   Ids are canonical lowercase uuids; an unknown, soft-deleted, other-type or other-tenant id gets
   the same `*_not_found` tuple (INV-5).
   """
@@ -142,8 +146,7 @@ defmodule Letflow.Modules.Org.People do
     Masters.run(prefix, %{}, actor, idem, "org_employee.transferred", @employee, fn replay? ->
       with {:ok, rec} <- Masters.fetch(prefix, id, @employee, :employee_not_found),
            :ok <- check_employee_active(rec, replay?),
-           {:ok, unit} <- check_unit(prefix, org_unit_id, replay?),
-           {:ok, position} <- check_position(prefix, position_id, unit, replay?) do
+           {:ok, unit, position} <- placement(prefix, org_unit_id, position_id, replay?) do
         if same_id?(rec["org_unit_id"], unit) and same_id?(rec["position_id"], position) do
           {:noop, rec}
         else
@@ -158,6 +161,24 @@ defmodule Letflow.Modules.Org.People do
       end
     end)
   end
+
+  @doc """
+  Checks a placement of this company WITHOUT writing anything (T-4775, HR slice H8, build task
+  H8-1; design `docs/bp/hr/h8-order-transfer.md` 3.3, option A): the unit must exist and be
+  active, and the position (when one is given) must exist, be active and belong to that unit.
+
+  `{:ok, unit_id, position_id}` (the canonical uuids; `position_id` is `nil` when the placement
+  names no position) or the org's own refusal: `:unit_not_found`, `:unit_inactive`,
+  `:position_not_found`, `:position_inactive`, `:position_not_in_unit`.
+
+  This is the public door of the org's own rules, so another module (the transfer order of the
+  `hr` module) can ask "does this placement fit?" without moving an employee. The rules live in
+  one place: `transfer_employee/5` asks them through the same function.
+  """
+  @spec check_placement(String.t(), term(), term()) ::
+          {:ok, String.t(), String.t() | nil} | {:error, term()}
+  def check_placement(prefix, org_unit_id, position_id) when is_binary(prefix),
+    do: placement(prefix, org_unit_id, position_id, false)
 
   @doc """
   Retires an employee (`active` false); the user link and the position stay on the record.
@@ -236,6 +257,16 @@ defmodule Letflow.Modules.Org.People do
   end
 
   # --- shared checks --------------------------------------------------------------------------
+
+  # The placement rules in one place: the unit first, then the position of that unit. The public
+  # `check_placement/3` asks them with `replay?` false; `transfer_employee/5` asks them with the
+  # flag of its own run.
+  defp placement(prefix, org_unit_id, position_id, replay?) do
+    with {:ok, unit} <- check_unit(prefix, org_unit_id, replay?),
+         {:ok, position} <- check_position(prefix, position_id, unit, replay?) do
+      {:ok, unit, position}
+    end
+  end
 
   defp check_unit(prefix, value, replay?) do
     with {:ok, uuid} <- Ecto.UUID.cast(value),

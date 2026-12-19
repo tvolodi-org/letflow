@@ -27,6 +27,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     "hr_order_hire",
     "hr_order_leave",
     "hr_order_overtime",
+    "hr_order_transfer",
     "hr_order_weekend_work"
   ]
 
@@ -47,7 +48,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
     xml
   end
 
-  test "K-1: the registry holds bonus, cancellation, hiring (H3 B2), dismissal (H4-1), leave (H5-2) and the time kinds (T-4591)" do
+  test "K-1: the registry holds bonus, cancellation, hiring (H3 B2), dismissal (H4-1), leave (H5-2), the time kinds (T-4591) and the transfer (T-4775)" do
     assert OrderKinds.kinds() ==
              [
                "bonus",
@@ -57,6 +58,7 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
                "hiring",
                "leave",
                "overtime",
+               "transfer",
                "weekend_work"
              ]
 
@@ -152,8 +154,9 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
       assert {:ok, %{employees: {1, ^max}}} = OrderKinds.fetch(kind)
       assert OrderKinds.print_form(kind) == {:ok, "hr_order_" <> kind}
       assert OrderPrint.empty_data(kind) == {:ok, "hr_order_" <> kind, %{}}
-      assert OrderKinds.post(kind, %{}, %{}) == :ok
-      assert OrderKinds.reverse(kind, %{}, %{}) == :ok
+      # T-4697: the effect needs a real order; an empty one is refused, nothing is written
+      assert OrderKinds.post(kind, %{}, %{}) == {:error, {:field_invalid, "body"}}
+      assert OrderKinds.reverse(kind, %{}, %{}) == {:error, :order_not_cancellable}
     end
   end
 
@@ -166,6 +169,14 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
       {:ok, bin} = FormPrint.build(form, %{}, "ru", :pdf)
       assert byte_size(bin) > 0
     end
+  end
+
+  test "P-9: the transfer kind is numbered in К, names one card and its print form (T-4775)" do
+    assert OrderKinds.series("transfer") == {:ok, "k"}
+    assert {:ok, %{employees: {1, 1}}} = OrderKinds.fetch("transfer")
+    assert OrderKinds.print_form("transfer") == {:ok, "hr_order_transfer"}
+    assert OrderPrint.empty_data("transfer") == {:ok, "hr_order_transfer", %{}}
+    assert "transfer" in OrderKinds.printable_kinds()
   end
 
   test "P-7: the order fields and the signer are in the field picker of the form" do

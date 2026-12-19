@@ -65,11 +65,11 @@ request. The picture, issued number and rejected record remain. Restore the
 isolated starting fixture and compare the starting counts. Without that reset,
 the walk is BLOCKED before creation, not cleanly finished.
 
-Sources: REQ-898 and REQ-894/895; `web/src/modules/maintenance/maintenanceRoutes.tsx:21`,
-`MaintenanceRequestFormPage.tsx:115`, `MaintenanceRequestsPage.tsx:104`,
+Sources: REQ-898 and REQ-894/895; `web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance`,
+`web/src/modules/maintenance/MaintenanceRequestFormPage.tsx`, `web/src/modules/maintenance/MaintenanceRequestsPage.tsx`,
 `MaintenancePhotoImage.tsx`; `web/src/modules/assets/cardActions.ts`;
-`lib/letflow/modules/maintenance/photos.ex:88`. The catalog is
-`web/src/modules/maintenance/maintenanceMessages.ts:12`. Assertions do not
+`lib/letflow/modules/maintenance/photos.ex`. The catalog is
+`web/src/modules/maintenance/maintenanceMessages.ts`. Assertions do not
 invent quoted button text or a nonexistent list search control.
 
 ## BP-MAINTENANCE-10 — Make, assign and finish an order on the web
@@ -116,11 +116,11 @@ Cleanup: cancel only this walk's unfinished process if interrupted; a completed
 process refuses cancellation as terminal. The closed or cancelled order and
 ordered request are retained history, not deleted. Restore the isolated fixture.
 
-Sources: REQ-899 and REQ-896/897; `maintenanceRoutes.tsx:25`,
-`web/src/modules/maintenance/MaintenanceOrderFormPage.tsx:92`,
-`MaintenanceOrdersPage.tsx:73`, `MaintenanceAssigneeSelect.tsx:17`,
-`MyMaintenanceOrdersPage.tsx:45`; `priv/modules/maintenance/pack.json:60`, `:78`;
-`lib/letflow/modules/maintenance/orders.ex:655`, `:768`;
+Sources: REQ-899 and REQ-896/897; `web/src/modules/maintenance/maintenanceRoutes.tsx::requests/:id -> MaintenanceRequestsPage`,
+`web/src/modules/maintenance/MaintenanceOrderFormPage.tsx`,
+`web/src/modules/maintenance/MaintenanceOrdersPage.tsx`, `web/src/modules/maintenance/MaintenanceAssigneeSelect.tsx`,
+`web/src/modules/maintenance/MyMaintenanceOrdersPage.tsx`; `priv/modules/maintenance/pack.json::maintenance_work_order/maintenance_work`;
+`lib/letflow/modules/maintenance/orders.ex`;
 `web/src/modules/maintenance/maintenanceMessages.ts` contains the controls'
 labels. These are file references relative to the same module folder where
 the full path is omitted; none is a claimed live screenshot.
@@ -165,9 +165,9 @@ Cleanup: the administrator cancels each unfinished process belonging to this
 walk, then restores the isolated starting fixture, including the refusal
 fixture. Do not take a task from the shared tenant's newest pending row.
 
-Sources: REQ-900; `apps/mobile/lib/features/maintenance/work_orders_screen.dart:48`,
-`:63`, `:98`; `work_orders_controller.dart:87`, `:111`,
-`maintenance_routes.dart:5`; `apps/mobile/test/features/maintenance/work_orders_test.dart`.
+Sources: REQ-900; `apps/mobile/lib/features/maintenance/work_orders_screen.dart`,
+; `apps/mobile/lib/features/maintenance/work_orders_controller.dart`,
+`apps/mobile/lib/features/maintenance/maintenance_routes.dart`; `apps/mobile/test/features/maintenance/work_orders_test.dart`.
 The generic task form is `apps/mobile/lib/renderers/task/task.dart`; mobile
 translations are resolved by `apps/mobile/lib/i18n/i18n.dart`. No exact label
 or successful device interaction is asserted without acceptance evidence.
@@ -198,8 +198,8 @@ is deferred: its static path gate currently expects API/admin mounts, not this
 separate mount. The custodian identity must come from authorised provisioning,
 not from a guessed roster role.
 
-Sources: `lib/letflow/routers/maintenance_v1.ex:34`, `:60`;
-`lib/letflow/plugs/report_export_auth.ex:40`, `:60`;
+Sources: `lib/letflow/routers/maintenance_v1.ex::GET /maintenance/v1/problem-reports`;
+`lib/letflow/plugs/report_export_auth.ex`;
 `test/letflow/maintenance_v1_test.exs`; `docs/runbooks/problem-report-handoff.md`.
 
 ## BP-MAINTENANCE-13 — Import an owner-review list
@@ -227,10 +227,10 @@ has no delete/undo contract. Never use an import to test reachability, and do
 not run on the shared platform tenant. Automation and the exact input fixture
 belong to the second task once its prerequisites are available.
 
-Sources: `lib/letflow/routers/maintenance_owner_list_v1.ex:28`, `:33`, `:47`;
-`lib/letflow/plugs/report_export_auth.ex:42`;
+Sources: `lib/letflow/routers/maintenance_owner_list_v1.ex`;
+`lib/letflow/plugs/report_export_auth.ex`;
 `test/letflow/routers/maintenance_owner_list_v1_test.exs`;
-`test/support/owner_list_fixture.ex:15` defines the synthetic source format.
+`test/support/owner_list_fixture.ex` defines the synthetic source format.
 
 ## BP-MAINTENANCE-20 — Keep the two platform credentials separate
 
@@ -253,8 +253,8 @@ Cleanup: no settings are changed and no tokens are logged. Restore the
 isolated fixture if the positive import ran. An unset credential hash belongs
 to a separately configured test environment, not a live toggle in this walk.
 
-Sources: `lib/letflow/plugs/report_export_auth.ex:40`, `:60`, `:76`;
-`lib/letflow/routers/maintenance_owner_list_v1.ex:28`;
+Sources: `lib/letflow/plugs/report_export_auth.ex`;
+`lib/letflow/routers/maintenance_owner_list_v1.ex`;
 `test/letflow/maintenance_v1_test.exs` and
 `test/letflow/routers/maintenance_owner_list_v1_test.exs`.
 
@@ -277,7 +277,7 @@ and both an authorised home actor and foreign actor, compare unknown-path
 answers and verify unchanged state. This is a follow-up specification, not
 an executable assertion in this PR. No endpoint is invented to obtain 404.
 
-Sources: `lib/letflow/modules/maintenance/router.ex:50`–`:179` (complete route
+Sources: `lib/letflow/modules/maintenance/router.ex`– (complete route
 table and ordinary unmatched clause), `docs/bp/maintenance.json` entry
 BP-MAINTENANCE-21. Search: `rg -n 'unmatched' test/letflow/modules/maintenance`
 found no module test for it on the cited source revision.

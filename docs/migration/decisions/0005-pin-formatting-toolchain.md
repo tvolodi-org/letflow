@@ -217,12 +217,12 @@ above this heading is altered; read the two sections in order.
 Re-derived rather than inherited, per `docs/anti-patterns.md`'s "Inheriting
 a claim from a record instead of re-deriving it from the source":
 
-- `mix.exs:8` → `elixir: "~> 1.18"`. Semantics measured, not assumed, by
+- `mix.exs` → `elixir: "~> 1.18"`. Semantics measured, not assumed, by
   running the resolver itself: `Version.match?("1.20.3", "~> 1.18")` →
   `true`; `Version.match?("2.0.0", "~> 1.18")` → `false`;
   `Version.match?("1.20.3", "~> 1.18.0")` → `false`;
   `Version.match?("1.18.9", "~> 1.18.0")` → `true`. The two-component form
-  admits 1.19/1.20/1.21. **`README.md:154-156`'s claim that it "accepts any
+  admits 1.19/1.20/1.21. **`README.md`'s claim that it "accepts any
   1.18.x patch" is therefore measurably false** and must not survive this
   run.
 - `.tool-versions` is inert on this host: `command -v asdf mise rtx` → all
@@ -232,7 +232,7 @@ a claim from a record instead of re-deriving it from the source":
   This is the sharpest fact in the record: the artefact the 2026-08-19
   sign-off produced is, on a host without a version manager, a comment.
 - Nothing in the gate inspects a toolchain version:
-  `mix.exs:56-60` defines `letflow.check` as exactly
+  `mix.exs` defines `letflow.check` as exactly
   `["format --check-formatted", "compile --warnings-as-errors",
   "letflow.check.test"]`; `lib/mix/tasks/letflow.check.test.ex` (120 lines)
   contains no `version`/`otp` reference other than one prose mention of a
@@ -255,7 +255,7 @@ re-runs the container:
   100; `lib/letflow/engine/pin_resolver.ex` 541 → 99. All four exceed 98.
   **Corroborates.** One refinement to the diagnosis: it describes these as
   "101-102 character" wraps; the actual figures are 99-102, and
-  `pin_resolver.ex:541` is only one character over. This does not change
+  `lib/letflow/engine/pin_resolver.ex` is only one character over. This does not change
   the conclusion — 99 > 98 under any version — but the record should carry
   the measured numbers, not the approximated ones.
 - *Introducing-commit blob check*, `git show <rev>:<path> | mix format
@@ -409,7 +409,7 @@ independent and may proceed in parallel.
    delete the false "accepts any 1.18.x patch" claim, replacing it with the
    measured semantics and the reason the requirement is deliberately wider
    than the pin.
-6. `docs/guides/backend_developer_guide.md:17` — replace "Elixir 1.17+ /
+6. `docs/guides/backend_developer_guide.md` — replace "Elixir 1.17+ /
    OTP 26+ (the project was scaffolded on 1.14/OTP 25 via apt…)" with the
    pin; 0005's option (b) named this guide explicitly and commit `68edfbc`
    updated only `README.md`.

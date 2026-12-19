@@ -24,7 +24,7 @@ with the spec. Both have since landed:
   (`type: https://bpm.example.com/problems/forbidden`). Same login path
   REQ-117 wires to, so this discharges REQ-117's own AC-1.
 - **FINDING-002 (sessionStorage for OIDC library state) — resolved.**
-  `web/src/auth/OidcManager.ts:29` now reads
+  `web/src/auth/OidcManager.ts` now reads
   `userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() })`,
   matching OIDC-F-02's `InMemoryWebStorage()` requirement. REQ-133's own AC5
   confirms `localStorage` and `sessionStorage` are both empty after a full
@@ -177,9 +177,9 @@ No results — `localStorage` is not used anywhere in `web/src/`.
 grep -rn "sessionStorage" web/src/ --include="*.ts" --include="*.tsx"
 ```
 Matches:
-- `web/src/api/client.ts:38` — `sessionStorage.getItem('__e2e_session')` (E2E test
+- `web/src/api/client.ts` — `sessionStorage.getItem('__e2e_session')` (E2E test
   runner session restore; not token storage by the application itself)
-- `web/src/auth/OidcManager.ts:25` — `WebStorageStateStore({ store: window.sessionStorage })`
+- `web/src/auth/OidcManager.ts` — `WebStorageStateStore({ store: window.sessionStorage })`
   — oidc-client-ts internal state (FINDING-002)
 - `web/src/auth/tenantConfig.ts` — `bpm_realm_slug` realm routing hint (not a token)
 
@@ -279,7 +279,7 @@ Files verified unchanged by this requirement:
 |---|---|
 | Severity | High |
 | Owner | ORCH → ELIXIR-DEV / REQ-133 (OidcManager.ts is REQ-133's file) |
-| File | `web/src/auth/OidcManager.ts:25` |
+| File | `web/src/auth/OidcManager.ts` |
 | Description | `oidc-client-ts` is configured with `userStore: new WebStorageStateStore({ store: window.sessionStorage })`. OIDC-F-02 in `frontend-requirements.md` explicitly requires `new InMemoryWebStorage()`. The current implementation stores the OIDC library's internal state (including ID token, refresh token, and PKCE verifier) in `sessionStorage`, violating FNFR-06. REQ-117 cannot fix this because it is in a REQ-133-owned file. |
 | Action | ORCH to open a new requirement or assign to REQ-133's owner to change `userStore` from `WebStorageStateStore({ store: window.sessionStorage })` to `InMemoryWebStorage()`. This is a security-path change requiring SECURITY-REVIEWER. |
 

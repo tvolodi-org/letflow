@@ -188,6 +188,7 @@ defmodule Letflow.Api.AuthorizationEnforcementTest do
     Letflow.Routers.Me => "/me",
     Letflow.Routers.Labels => "/labels",
     Letflow.Routers.Currencies => "/currencies",
+    Letflow.Routers.Dictionaries => "/dictionaries",
     Letflow.Routers.ApprovalRules => "/approval-rules",
     Letflow.Routers.LedgerSettings => "/ledger-settings",
     Letflow.Routers.DataExport => "/data-export",

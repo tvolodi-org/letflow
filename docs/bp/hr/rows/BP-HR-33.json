@@ -1,0 +1,65 @@
+{
+  "id": "BP-HR-33",
+  "area": "hr",
+  "title": "Record the tax-deduction ticks and the probation result on the card",
+  "description": "The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). The ticks are STORED on the card (D-267, В11: the statement prints prefilled the next time): nine yes/no fields tax_deduction_1..tax_deduction_9, named by the line's position on the Ministry form S2 (annex 1 of the order of the Minister of Finance of 1 Feb 2018 No. 102; the wording of each line is not in the repository, so the print task binds the label of each line to the field of its position), plus the date of the statement; they are written by PUT /api/v1/modules/hr/employees/:id/deductions (built in H3 build task B5, T-4434). The probation passed mark is built (H3 build task B3, T-4436): the card carries probation_end_date (copied from the approved hiring order) and POST /api/v1/modules/hr/employees/:id/probation-passed records the date and who, once, only on a working card with a probation. BUILT (T-4440, row B9): the form of the statement on the card (web/src/modules/hr/HrDeductionsForm.tsx, in the panel of the employee card) and the block of the probation (web/src/modules/hr/HrEmployeeCardPage.tsx) with the browser scenario test/uat/browser/BP-HR-33-card-hiring-ui.json. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "ticks form (built: web/src/modules/hr/HrDeductionsForm.tsx, the panel of the employee card)",
+        "employee card: probation block"
+      ],
+      "functions": [
+        "Letflow.Modules.Hr.Cards.set_deductions/4 (built, H3 build task B5)",
+        "the audit line hr_employee_card.deductions_changed (built): it names the fields of the statement, never their values",
+        "change log: the version event of the write (the record's own history)",
+        "Letflow.Modules.Hr.Cards.mark_probation_passed/3 and the audit line hr_employee_card.probation_passed (built, H3 build task B3)"
+      ],
+      "route": [
+        "PUT /api/v1/modules/hr/employees/:id/deductions",
+        "POST /api/v1/modules/hr/employees/:id/probation-passed"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/cards.ex",
+        "web/src/modules/hr/HrDeductionsForm.tsx",
+        "web/src/modules/hr/HrEmployeeCardPage.tsx",
+        "priv/modules/hr/entity_definitions/hr_employee_card.json",
+        "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/employees/:id/probation-passed"
+      ],
+      "result": "built (B5): the nine ticks and the date of the statement are on the card; the change log shows them; a body equal to the stored statement writes nothing; built (B3): the probation mark is on the card and in the change log",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "nine ticks",
+    "the date of the statement"
+  ],
+  "outputs": [
+    "the ticked card",
+    "the probation passed mark"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets 403 on the route and the same 404 as for an unknown id; nothing changes",
+    "a tick that is not true or false, a date that is not an ISO date and a date in the future are refused 422; nothing is written",
+    "a key that is neither a tick nor the date of the statement is refused 422",
+    "a dismissed card is read-only: refused 422, nothing is written",
+    "the mark on a card that is not working, has no probation or already carries the mark is refused 422; nothing is written"
+  ],
+  "scenario": null,
+  "uat": "browser scenario: test/uat/browser/BP-HR-33-card-hiring-ui.json (written by the web task T-4440, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.",
+  "requirement": "no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277",
+  "status": "implemented"
+}

@@ -42,8 +42,8 @@ edited afterwards — a mistaken transfer is cancelled by a cancelling order (th
 **changes nothing else**: the employee's org record, the assignment register and the card are not touched by this
 slice (the effects are the workflow slice p3). The order will appear on the card of its employee in the Documents
 tab like every order that names the employee (BP-HR-71, **implemented** on the trunk: the tab of the card is at
-`web/src/modules/hr/HrEmployeeCardPage.tsx:514`, and its list is the route `GET /employees/:id/documents`
-(`lib/letflow/modules/hr/router.ex:415`, the read `lib/letflow/modules/hr/orders.ex:408`), which lists every order
+`web/src/modules/hr/HrEmployeeCardPage.tsx`, and its list is the route `GET /employees/:id/documents`
+(`lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/documents`, the read `lib/letflow/modules/hr/orders.ex`), which lists every order
 where the card is the employee or a line — so a transfer shows there without a line of new code).
 
 ## 1. Rule of thumb (D-223) for each flow of H8
@@ -65,24 +65,24 @@ effects and its checks against the current assignment) is the p3 slice.
 
 | Need | Where it lives now | Reused or new |
 |---|---|---|
-| The order as a record, its states, its series, its register rows | the order engine `lib/letflow/modules/hr/orders.ex` — create `:57`, update `:72`, delete `:89`, approve `:108`, print `:146`, close `:171`, cancel `:196`, the cancellation `:225`; the type `hr_order` (`priv/modules/hr/entity_definitions/hr_order.json` — `kind` `:7`, `basis` `:43`, `body` `:47`, `employees` `:51`) | **REUSED** as they are: the transfer order is an `hr_order` of a new kind |
-| The closed list of the kinds, the series of a kind, the print form of a kind | `lib/letflow/modules/hr/order_kinds.ex:31` (the map of the kinds; eight kinds today), `lib/letflow/modules/hr/order_kinds.ex:77` (`printable_kinds/0`), `lib/letflow/modules/hr/order_kinds.ex:87` (`print_form/2`), `lib/letflow/modules/hr/order_kinds.ex:101` (`series/2`) | **REUSED** with one new row (`transfer`) |
-| What a kind does at its approval, and what a cancellation reverses | `lib/letflow/modules/hr/order_kinds.ex:117` (`post/3`), `lib/letflow/modules/hr/order_kinds.ex:131` (the refusal `kind_not_postable`), `lib/letflow/modules/hr/order_kinds.ex:138` (`reverse/3`), `lib/letflow/modules/hr/order_kinds.ex:151` (the refusal `order_not_cancellable`) | **REUSED** with two new clauses (`post` and `reverse` of the kind `transfer`) |
-| The data checks of a kind | `lib/letflow/modules/hr/orders.ex:534` (`validate/2`), `lib/letflow/modules/hr/orders.ex:553` (the basis), `lib/letflow/modules/hr/orders.ex:571` (the order date), `lib/letflow/modules/hr/orders.ex:586` (the employees), `lib/letflow/modules/hr/orders.ex:597` (`card_ok?/3`), `lib/letflow/modules/hr/orders.ex:624` (the body of `bonus`), `lib/letflow/modules/hr/orders.ex:647` (the body of `cancellation`), `lib/letflow/modules/hr/orders.ex:650` (the refusal `field_invalid`) | **REUSED** with one new clause (the body of `transfer`) and one new clause of `card_ok?/3` (the status `working`) |
-| The routes of the orders | `lib/letflow/modules/hr/router.ex:333` (the list), `lib/letflow/modules/hr/router.ex:343` (the create), `lib/letflow/modules/hr/router.ex:353` (the empty form), `lib/letflow/modules/hr/router.ex:374` (the register), `lib/letflow/modules/hr/router.ex:391` (one order), `lib/letflow/modules/hr/router.ex:398` (the edit), `lib/letflow/modules/hr/router.ex:405` (the delete), `lib/letflow/modules/hr/router.ex:429` (the approval), `lib/letflow/modules/hr/router.ex:440` (the cancel), `lib/letflow/modules/hr/router.ex:529` (the print), `lib/letflow/modules/hr/router.ex:546` (the close); the module is mounted at `/api/v1/modules/hr` (`lib/letflow/modules/hr/router.ex:4`) | **REUSED** as they are: no new route |
+| The order as a record, its states, its series, its register rows | the order engine `lib/letflow/modules/hr/orders.ex` — create , update , delete , approve , print , close , cancel , the cancellation ; the type `hr_order` (`priv/modules/hr/entity_definitions/hr_order.json` — `kind` , `basis` , `body` , `employees` ) | **REUSED** as they are: the transfer order is an `hr_order` of a new kind |
+| The closed list of the kinds, the series of a kind, the print form of a kind | `lib/letflow/modules/hr/order_kinds.ex` (the map of the kinds; eight kinds today), `lib/letflow/modules/hr/order_kinds.ex` (`printable_kinds/0`), `lib/letflow/modules/hr/order_kinds.ex` (`print_form/2`), `lib/letflow/modules/hr/order_kinds.ex` (`series/2`) | **REUSED** with one new row (`transfer`) |
+| What a kind does at its approval, and what a cancellation reverses | `lib/letflow/modules/hr/order_kinds.ex` (`post/3`), `lib/letflow/modules/hr/order_kinds.ex` (the refusal `kind_not_postable`), `lib/letflow/modules/hr/order_kinds.ex` (`reverse/3`), `lib/letflow/modules/hr/order_kinds.ex` (the refusal `order_not_cancellable`) | **REUSED** with two new clauses (`post` and `reverse` of the kind `transfer`) |
+| The data checks of a kind | `lib/letflow/modules/hr/orders.ex` (`validate/2`), `lib/letflow/modules/hr/orders.ex` (the basis), `lib/letflow/modules/hr/orders.ex` (the order date), `lib/letflow/modules/hr/orders.ex` (the employees), `lib/letflow/modules/hr/orders.ex` (`card_ok?/3`), `lib/letflow/modules/hr/orders.ex` (the body of `bonus`), `lib/letflow/modules/hr/orders.ex` (the body of `cancellation`), `lib/letflow/modules/hr/orders.ex` (the refusal `field_invalid`) | **REUSED** with one new clause (the body of `transfer`) and one new clause of `card_ok?/3` (the status `working`) |
+| The routes of the orders | `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders` (the list), `lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders` (the create), `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty` (the empty form), `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-register` (the register), `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/:id` (one order), `lib/letflow/modules/hr/router.ex::PATCH /api/v1/modules/hr/orders/:id` (the edit), `lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id` (the delete), `lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve` (the approval), `lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel` (the cancel), `lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print` (the print), `lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/close` (the close); the module is mounted at `/api/v1/modules/hr` (`lib/letflow/modules/hr/router.ex`) | **REUSED** as they are: no new route |
 | The routes and the permissions of the module | `priv/modules/hr/access.json` (the `HrAccess` and `HrOrdersSignRead` permissions of the module, the route policies of every route above) | **REUSED** as they are: no new route, no new permission (D-277) |
-| The refusal codes of the HR module | `lib/letflow/modules/hr/router.ex:174` (the not-found list, with `unit_not_found` and `position_not_found` already in it) — but the **order** routes answer through their own mapping `order_error/2` (`lib/letflow/modules/hr/router.ex:810`), which knows `:not_found` alone and answers **500** for any other reason (`lib/letflow/modules/hr/router.ex:872`) | **REUSED**, plus the codes of the org module that the order mapping must learn (section 3.3) |
-| The printed form of an order (the data the layout names) | `lib/letflow/modules/hr/order_print.ex:100` (the empty form), `lib/letflow/modules/hr/order_print.ex:123` (the filled form; the data map `lib/letflow/modules/hr/order_print.ex:134`), `lib/letflow/modules/hr/order_print.ex:352` (the company of the order), `lib/letflow/modules/hr/order_print.ex:369` (the signer), `lib/letflow/modules/hr/order_print.ex:397` (the lines of a bonus order) | **REUSED** with one new kind clause (the unit, the position, the date) |
-| The print templates of the country | `priv/print_forms/hr_order_bonus.json` and `hr_order_cancel.json` (the layouts), `priv/print_forms/messages.json` (the wording), the list of the forms of the country `priv/country_pack/KZ/pack.json` (the key `print_forms`); the tenant's own copy: `lib/letflow/documents/official_form_templates.ex:77` (`copy_default/5`), `lib/letflow/documents/official_form_templates.ex:209` (`active_for_print/3`) | **REUSED** with one new layout, its wording and its entry in the KZ list |
-| The list of the forms in the web (the Official forms screen of the tenant administrator) | `web/src/modules/hr/hrPrintForms.ts` (the forms of the HR module, with the code and the name of each); the screen derives its list from it (`web/src/pages/admin/official-forms/officialFormsModel.ts:16`) and its texts too (`web/src/pages/admin/official-forms/officialFormsMessages.ts:266`) | **REUSED** with one new row (the form of the transfer) |
+| The refusal codes of the HR module | `lib/letflow/modules/hr/router.ex` (the not-found list, with `unit_not_found` and `position_not_found` already in it) — but the **order** routes answer through their own mapping `order_error/2` (`lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments`), which knows `:not_found` alone and answers **500** for any other reason (`lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments`) | **REUSED**, plus the codes of the org module that the order mapping must learn (section 3.3) |
+| The printed form of an order (the data the layout names) | `lib/letflow/modules/hr/order_print.ex` (the empty form), `lib/letflow/modules/hr/order_print.ex` (the filled form; the data map `lib/letflow/modules/hr/order_print.ex`), `lib/letflow/modules/hr/order_print.ex` (the company of the order), `lib/letflow/modules/hr/order_print.ex` (the signer), `lib/letflow/modules/hr/order_print.ex` (the lines of a bonus order) | **REUSED** with one new kind clause (the unit, the position, the date) |
+| The print templates of the country | `priv/print_forms/hr_order_bonus.json` and `hr_order_cancel.json` (the layouts), `priv/print_forms/messages.json` (the wording), the list of the forms of the country `priv/country_pack/KZ/pack.json` (the key `print_forms`); the tenant's own copy: `lib/letflow/documents/official_form_templates.ex` (`copy_default/5`), `lib/letflow/documents/official_form_templates.ex` (`active_for_print/3`) | **REUSED** with one new layout, its wording and its entry in the KZ list |
+| The list of the forms in the web (the Official forms screen of the tenant administrator) | `web/src/modules/hr/hrPrintForms.ts` (the forms of the HR module, with the code and the name of each); the screen derives its list from it (`web/src/pages/admin/official-forms/officialFormsModel.ts`) and its texts too (`web/src/pages/admin/official-forms/officialFormsMessages.ts`) | **REUSED** with one new row (the form of the transfer) |
 | The units and the positions of the company | the org records (`priv/modules/org/entity_definitions/org_unit.json`, `org_position.json`); the web already reads them for the card form (`web/src/hooks/useHrOrgOptions.ts`) | **REUSED** as they are |
-| The move of an employee to another unit and position | the **org module**: `POST /api/v1/modules/org/employees/:id/transfer` (`lib/letflow/modules/org/router.ex:106`) → `Letflow.Modules.Org.People.transfer_employee/5` (`lib/letflow/modules/org/people.ex:138`): ONE record version, at once, with no document, no number, no print, no cancel | **NOT reused for the write** — see 2.2 |
+| The move of an employee to another unit and position | the **org module**: `POST /api/v1/modules/org/employees/:id/transfer` (`lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/employees/:id/transfer`) → `Letflow.Modules.Org.People.transfer_employee/5` (`lib/letflow/modules/org/people.ex`): ONE record version, at once, with no document, no number, no print, no cancel | **NOT reused for the write** — see 2.2 |
 | The permission of the slice | `:HrAccess` (`priv/modules/hr/access.json`), granted to a ROLE through the tenant overlay (`lib/letflow/api/tenant_grants.ex`; the grant key of the module is `role_grants`); the same settings map holds the module's `unlinked_kinds` setting (`lib/letflow/modules/hr/settings.ex`) | **REUSED**: no new permission, no new grant, no flag (D-277) |
 
 ### 2.2 The two modules compared: `hr` (the order engine) and `org` (the org structure and its own transfer)
 
 The platform already has a **transfer**: the org module moves an employee to another unit and position in one call
-(`lib/letflow/modules/org/people.ex:138`). It is a **direct write**, not a document. The slice at hand needs a **document**. The two are
+(`lib/letflow/modules/org/people.ex`). It is a **direct write**, not a document. The slice at hand needs a **document**. The two are
 compared here, so that nobody builds the same thing twice and nobody moves the employee twice.
 
 | | Module `org`: `POST /employees/:id/transfer` | Module `hr`: the order engine | The transfer order of H8 |
@@ -91,8 +91,8 @@ compared here, so that nobody builds the same thing twice and nobody moves the e
 | When the change happens | at once, in the call | at the approval of the order | **at the approval** (the engine's behaviour) |
 | What the employee gets | a new unit and position on the record | nothing (the kind's `post/3` writes what the kind writes) | **nothing**: the move is the workflow slice p3 |
 | Number, register, print | none | the number at the approval, a register line, the printed form | **all of them** (the engine's own) |
-| Can it be undone | the record version is kept; there is no cancelling document | a cancelling order (`lib/letflow/modules/hr/orders.ex:196`) | **a cancelling order** (the engine's own) |
-| Its rules | the unit and the position must exist and be active, the position must be in the unit (`lib/letflow/modules/org/people.ex:240` `check_unit/3`, `lib/letflow/modules/org/people.ex:251` `check_position/4` and its refusals `unit_not_found`, `unit_inactive`, `position_not_found`, `position_inactive`, `position_not_in_unit` at `lib/letflow/modules/org/people.ex:243` and `lib/letflow/modules/hr/orders.ex:256`); the same unit and position write nothing (`lib/letflow/modules/org/people.ex:147`) | the checks of the kind (`lib/letflow/modules/hr/orders.ex:616`) | **the org rules, reused** (D3) |
+| Can it be undone | the record version is kept; there is no cancelling document | a cancelling order (`lib/letflow/modules/hr/orders.ex`) | **a cancelling order** (the engine's own) |
+| Its rules | the unit and the position must exist and be active, the position must be in the unit (`lib/letflow/modules/org/people.ex` `check_unit/3`, `lib/letflow/modules/org/people.ex` `check_position/4` and its refusals `unit_not_found`, `unit_inactive`, `position_not_found`, `position_inactive`, `position_not_in_unit` at `lib/letflow/modules/org/people.ex` and `lib/letflow/modules/hr/orders.ex`); the same unit and position write nothing (`lib/letflow/modules/org/people.ex`) | the checks of the kind (`lib/letflow/modules/hr/orders.ex`) | **the org rules, reused** (D3) |
 
 **Reused:** the order engine (the type, the states, the series, the register, the print, the cancel) and the org
 structure (the units, the positions, their rules).
@@ -113,32 +113,32 @@ org module's rule (the unit, the position, the active flags), not around it.
 |---|---|---|
 | The kind key | `transfer` | the task text; the naming of the other kinds (`bonus`, `hiring`, `cancellation`) |
 | The series | **К** (a yearly series) | D1 |
-| The employees | exactly one (`{1, 1}`), as the other one-employee kinds | the kind registry's rule (`lib/letflow/modules/hr/order_kinds.ex:31`) |
-| The print form | `hr_order_transfer` | the rule of a kind (`lib/letflow/modules/hr/order_kinds.ex:87`); the naming of the other forms |
+| The employees | exactly one (`{1, 1}`), as the other one-employee kinds | the kind registry's rule (`lib/letflow/modules/hr/order_kinds.ex`) |
+| The print form | `hr_order_transfer` | the rule of a kind (`lib/letflow/modules/hr/order_kinds.ex`); the naming of the other forms |
 | The body | `new_unit_id`, `new_position_id` (may be empty), `from_date` | D2 |
-| The ground | the engine's common field `basis` (free text, required) | `entities.md` 1.5 (the basis of an order), the engine's check (`lib/letflow/modules/hr/orders.ex:553`) |
-| The posting at the approval | **nothing** (D4) | `lib/letflow/modules/hr/order_kinds.ex:117` |
-| The reversal at a cancellation | **nothing** (D4) | `lib/letflow/modules/hr/order_kinds.ex:138` |
+| The ground | the engine's common field `basis` (free text, required) | `entities.md` 1.5 (the basis of an order), the engine's check (`lib/letflow/modules/hr/orders.ex`) |
+| The posting at the approval | **nothing** (D4) | `lib/letflow/modules/hr/order_kinds.ex` |
+| The reversal at a cancellation | **nothing** (D4) | `lib/letflow/modules/hr/order_kinds.ex` |
 
 **D1. The series is К (a yearly series), not the personnel series Л/С.** The module's own series table
-(`entities.md` 1.5, "Numbering and registers", the table at `docs/bp/hr/entities.md:80`) says: К = "other personnel
+(`entities.md` 1.5, "Numbering and registers", the table at `docs/bp/hr/entities.md`) says: К = "other personnel
 orders (leave, weekend work, overtime, bonus)", restarted every calendar year; Л/С = "hiring, dismissal", **never**
 restarted, the last used number 20 and the next one 21, a counter the officer may edit with an audit line
 (`README.md` scope and A-23/V3). The transfer is not hiring and not dismissal, so it belongs to the catch-all of the
 other personnel orders, the К series. Two further reasons: (a) the Л/С counter keeps its meaning — the number of the
 company's staff documents — if the yearly operational orders stay out of it; (b) a transfer is a yearly event of a
 working company, like the leave and the bonus orders, and it reads naturally next to them in the К register. The
-series of a kind is **code**, not a tenant setting (`lib/letflow/modules/hr/order_kinds.ex:31`; the definitions of the three series are
-created at the install, `lib/letflow/modules/hr/hr.ex:162` and `lib/letflow/modules/hr/hr.ex:382`), so a tenant cannot move the transfer to another series.
+series of a kind is **code**, not a tenant setting (`lib/letflow/modules/hr/order_kinds.ex`; the definitions of the three series are
+created at the install, `lib/letflow/modules/hr/hr.ex` and `lib/letflow/modules/hr/hr.ex`), so a tenant cannot move the transfer to another series.
 **The owner's example orders could not decide this** (the folder is not on this host, and there is no transfer order
 among the fifteen examples — see the header). **UAT assumption, to be confirmed by the process owner:** if the owner
 wants the transfer in the personnel series, the change is one line — the `series` of the kind's row in the registry
-(`lib/letflow/modules/hr/order_kinds.ex:31`) — and nothing else in this page changes. The register tab of the screen and the print follow the
+(`lib/letflow/modules/hr/order_kinds.ex`) — and nothing else in this page changes. The register tab of the screen and the print follow the
 series.
 
 **D2. The fields.** The employee is the order's own field `employees` (one card id), because the register row of the
-series carries the short names of the employees of the order (`lib/letflow/modules/hr/orders.ex:321`) and the print of the form carries them
-(`lib/letflow/modules/hr/order_print.ex:141`). The fields of the transfer itself are in the body of the order:
+series carries the short names of the employees of the order (`lib/letflow/modules/hr/orders.ex`) and the print of the form carries them
+(`lib/letflow/modules/hr/order_print.ex`). The fields of the transfer itself are in the body of the order:
 
 | Field | Meaning | Notes |
 |---|---|---|
@@ -155,9 +155,9 @@ transfer is the **template's** title ("ПРИКАЗ о переводе рабо
 ### 3.2 The states (the engine's, unchanged)
 
 `draft` (written, fully editable) → `executed` (the engine writes the two facts of the approval one after the other:
-`lib/letflow/modules/hr/orders.ex:119` and `lib/letflow/modules/hr/orders.ex:122`) → `approved` ("Execute and approve": the К number, the register line, the two history
+`lib/letflow/modules/hr/orders.ex` and `lib/letflow/modules/hr/orders.ex`) → `approved` ("Execute and approve": the К number, the register line, the two history
 facts) → `printed` (the prefilled print; the number is fixed) → `closed` (signed on paper). `cancelled`: only through
-a cancelling order. A draft can be deleted. These are the engine's states (`lib/letflow/modules/hr/orders.ex:49`, `h2-order-engine.md` 5.1);
+a cancelling order. A draft can be deleted. These are the engine's states (`lib/letflow/modules/hr/orders.ex`, `h2-order-engine.md` 5.1);
 **the transfer adds none**.
 
 ### 3.3 The data checks (D3) — data checks only, no workflow
@@ -168,15 +168,15 @@ the current assignment). The workflow checks belong to the p3 slice (section 6).
 
 | # | Check | Refusal (the answer of the route) | Source of the rule |
 |---|---|---|---|
-| C1 | the employee is a card of this company whose status is **working** (not a candidate, not dismissed) | 422 `employees_invalid` (the code the engine already uses, `lib/letflow/modules/hr/orders.ex:592`, mapped at `lib/letflow/modules/hr/router.ex:815`) | the statuses of the card (`entities.md` 1.2); the check itself is `card_ok?/3` (`lib/letflow/modules/hr/orders.ex:597`), which today accepts a card that is not a `candidate` for every kind but `hiring` — the transfer needs the clause that refuses a **dismissed** card as well |
-| C2 | the new unit is a unit of this company and is not retired | 404 `unit_not_found` (the code is already in the module's not-found list, `lib/letflow/modules/hr/router.ex:174`); 422 `unit_inactive` (**new** in the order mapping) | the org module's own refusals (`lib/letflow/modules/org/people.ex:243`) |
-| C3 | the new position (when it is given) is a position of this company, is not retired, and belongs to the new unit | 404 `position_not_found` (already in the not-found list, `lib/letflow/modules/hr/router.ex:174`); 422 `position_inactive`, 422 `position_not_in_unit` (**both new** in the order mapping) | the org module's own refusals (`lib/letflow/modules/org/people.ex:256` and `lib/letflow/modules/org/people.ex:257`) |
-| C4 | the date of the move is a date | 422 `field_invalid` (the key inside the body is `from_date`; the answer of the order routes carries the code only, `lib/letflow/modules/hr/router.ex:866`) | the engine's date check (`lib/letflow/modules/hr/orders.ex:571`) |
-| C5 | the transfer **changes** something: the new unit differs from the employee's current unit, or the new position differs from the employee's current position | 422 `transfer_no_change` (**new** in the order mapping) | the org module's rule "the same unit and position write nothing" (`lib/letflow/modules/org/people.ex:147`), turned into a refusal: a document that changes nothing has no meaning in the register |
-| C6 | the ground (`basis`) is not empty and is at most 500 bytes | 422 `field_invalid` | the engine's own check (`lib/letflow/modules/hr/orders.ex:553`) — it applies to every kind already |
+| C1 | the employee is a card of this company whose status is **working** (not a candidate, not dismissed) | 422 `employees_invalid` (the code the engine already uses, `lib/letflow/modules/hr/orders.ex`, mapped at `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments`) | the statuses of the card (`entities.md` 1.2); the check itself is `card_ok?/3` (`lib/letflow/modules/hr/orders.ex`), which today accepts a card that is not a `candidate` for every kind but `hiring` — the transfer needs the clause that refuses a **dismissed** card as well |
+| C2 | the new unit is a unit of this company and is not retired | 404 `unit_not_found` (the code is already in the module's not-found list, `lib/letflow/modules/hr/router.ex`); 422 `unit_inactive` (**new** in the order mapping) | the org module's own refusals (`lib/letflow/modules/org/people.ex`) |
+| C3 | the new position (when it is given) is a position of this company, is not retired, and belongs to the new unit | 404 `position_not_found` (already in the not-found list, `lib/letflow/modules/hr/router.ex`); 422 `position_inactive`, 422 `position_not_in_unit` (**both new** in the order mapping) | the org module's own refusals (`lib/letflow/modules/org/people.ex` and `lib/letflow/modules/org/people.ex`) |
+| C4 | the date of the move is a date | 422 `field_invalid` (the key inside the body is `from_date`; the answer of the order routes carries the code only, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments`) | the engine's date check (`lib/letflow/modules/hr/orders.ex`) |
+| C5 | the transfer **changes** something: the new unit differs from the employee's current unit, or the new position differs from the employee's current position | 422 `transfer_no_change` (**new** in the order mapping) | the org module's rule "the same unit and position write nothing" (`lib/letflow/modules/org/people.ex`), turned into a refusal: a document that changes nothing has no meaning in the register |
+| C6 | the ground (`basis`) is not empty and is at most 500 bytes | 422 `field_invalid` | the engine's own check (`lib/letflow/modules/hr/orders.ex`) — it applies to every kind already |
 
 **C1 reads the card**; **C5 reads the current unit and position of the employee**, which live on the org employee
-record (the card carries `org_employee_id`, `priv/modules/hr/entity_definitions/hr_employee_card.json:7`). Both are
+record (the card carries `org_employee_id`, `priv/modules/hr/entity_definitions/hr_employee_card.json`). Both are
 reads of the records of this company through the module's own authority; the refusal of a foreign id is the same 404
 as for an unknown id (INV-5, INV-10).
 
@@ -187,68 +187,68 @@ this placement fit?" without moving the employee. Three ways; the BA recommends 
   (`Letflow.Modules.Org.People.check_placement/3`: the prefix, the unit id and the position id →
   `{:ok, unit_id, position_id}` or the org's own refusal), and `transfer_employee/5` uses it too. One place holds the
   org rules; the HR module asks. It is a small addition to the org module (a public function, no new route, no new
-  permission). The two private checks take a `replay?` flag (`lib/letflow/modules/org/people.ex:240`, `lib/letflow/modules/org/people.ex:251`), so the public one
+  permission). The two private checks take a `replay?` flag (`lib/letflow/modules/org/people.ex`, `lib/letflow/modules/org/people.ex`), so the public one
   calls them with `replay? = false`.
 - **B:** the HR module reads the org records itself and repeats the rules (`unit_inactive`, `position_not_in_unit`) in
   a second place. Rejected: the same rule in two modules drifts.
 - **C:** the HR module calls the org module's transfer to validate. Rejected: it writes the move, which this slice
   must not do.
 
-**D8. The checks run again at the approval.** The checks C1 to C5 run at the create and at the edit (`lib/letflow/modules/hr/orders.ex:534`,
-called from `lib/letflow/modules/hr/orders.ex:63` and `lib/letflow/modules/hr/orders.ex:78`); the approve (`lib/letflow/modules/hr/orders.ex:108`) does not run them again, so a draft
+**D8. The checks run again at the approval.** The checks C1 to C5 run at the create and at the edit (`lib/letflow/modules/hr/orders.ex`,
+called from `lib/letflow/modules/hr/orders.ex` and `lib/letflow/modules/hr/orders.ex`); the approve (`lib/letflow/modules/hr/orders.ex`) does not run them again, so a draft
 written before a unit or a position was retired can still be approved — and the approval takes a number of the series
-(`lib/letflow/modules/hr/orders.ex:128`). The kind's `post/3` of the transfer therefore **re-runs the placement check** (C1 to C3, C5) at
+(`lib/letflow/modules/hr/orders.ex`). The kind's `post/3` of the transfer therefore **re-runs the placement check** (C1 to C3, C5) at
 the approval, before the number is written; a refusal rolls the whole approval back, so no number is used
-(`lib/letflow/modules/hr/orders.ex:130`). This is a **data check**, not an effect on another record, so it belongs to this slice and not to
+(`lib/letflow/modules/hr/orders.ex`). This is a **data check**, not an effect on another record, so it belongs to this slice and not to
 the workflow slice p3. **UAT assumption, to be confirmed by the process owner:** the p3 slice may take the re-check
 over, if it prefers the check to live with the effects.
 
 ### 3.4 The form in the panel of the ONE ListDetail (D5)
 
 The orders live on one screen: the register of the company (`web/src/modules/hr/HrOrdersPage.tsx` renders the order
-in the detail pane of the shared `ListDetail`; the "New order" menu is at `web/src/modules/hr/HrOrdersPage.tsx:202`). **No new screen is built for the
+in the detail pane of the shared `ListDetail`; the "New order" menu is at `web/src/modules/hr/HrOrdersPage.tsx`). **No new screen is built for the
 transfer.** The three things the panel offers for an order of a kind are already built for the other kinds; the
 transfer adds the fifth kind to them.
 
 - **The kind is chosen on "New order".** The menu lists the kinds the officer may start there
-  (`web/src/modules/hr/HrOrdersPage.tsx:48`, `DRAFT_KINDS`: `bonus`, `weekend_work`, `overtime`, `business_trip`; the
+  (`web/src/modules/hr/HrOrdersPage.tsx`, `DRAFT_KINDS`: `bonus`, `weekend_work`, `overtime`, `business_trip`; the
   label of each is `hr.orders.kind.<kind>` in `web/src/modules/hr/hrMessages.ts`). The transfer is added to that list.
   The kind of a new draft travels in the address (`admin/hr/orders/new?kind=transfer`): the page reads it
-  (`web/src/modules/hr/HrOrderPage.tsx:120`, `const newKind = kind ?? 'bonus'`) and the create call carries it
-  (`web/src/modules/hr/HrOrderPage.tsx:223`). A link names the kind and a reload keeps it (the shape the H7 page
+  (`web/src/modules/hr/HrOrderPage.tsx`, `const newKind = kind ?? 'bonus'`) and the create call carries it
+  (`web/src/modules/hr/HrOrderPage.tsx`). A link names the kind and a reload keeps it (the shape the H7 page
   planned for the card's "New document", `h7-bonus-director-open-processes.md` D1).
 - **The form of the kind `transfer`** in the panel: the date of the order, the ground, the title and the place (the
   common fields, as today), the **employee** (the card of the company), the **new unit** and the **new position** (the
   pickers of the units and of the positions of the chosen unit — the same read the employee card form uses,
   `web/src/hooks/useHrOrgOptions.ts`), and the **date the move begins**. The body of the order is the branch of the
-  kind: the screen builds it at `web/src/modules/hr/HrOrderPage.tsx:197` (the chain of the kinds: the cancellation,
+  kind: the screen builds it at `web/src/modules/hr/HrOrderPage.tsx` (the chain of the kinds: the cancellation,
   the three time kinds, the leave, the dismissal, and the bonus lines) and the transfer is one more branch of that
   chain (`new_unit_id`, `new_position_id`, `from_date`). The lines of the bonus form (the employee and the amount) do
   not appear for a transfer: a transfer names one employee.
 - **The print buttons** in the panel are already there: the filled print of the order on its card
-  (`web/src/modules/hr/HrOrderPage.tsx:330`, the menu `hr-order-print`) and the empty forms of the kinds on the
-  register (`web/src/modules/hr/HrOrdersPage.tsx:183`, the menu `hr-orders-print-empty`, its list
-  `web/src/modules/hr/hrPrint.ts:27`). The transfer adds its form to the list of the empty forms
-  (`web/src/modules/hr/hrPrint.ts:14`, `PRINTABLE_KINDS`, which mirrors the server's `printable_kinds/0`).
+  (`web/src/modules/hr/HrOrderPage.tsx`, the menu `hr-order-print`) and the empty forms of the kinds on the
+  register (`web/src/modules/hr/HrOrdersPage.tsx`, the menu `hr-orders-print-empty`, its list
+  `web/src/modules/hr/hrPrint.ts`). The transfer adds its form to the list of the empty forms
+  (`web/src/modules/hr/hrPrint.ts`, `PRINTABLE_KINDS`, which mirrors the server's `printable_kinds/0`).
 - The employee of a transfer can also be picked from the card: the officer opens the card of the employee, the
   Documents tab, and sees the transfer among the orders of that employee (BP-HR-71, **implemented** on the trunk:
-  the tab `web/src/modules/hr/HrEmployeeCardPage.tsx:514`, the list the route
+  the tab `web/src/modules/hr/HrEmployeeCardPage.tsx`, the list the route
   `GET /employees/:id/documents` answers). **Starting** a transfer from the card is not in this slice: the card's
   "New document" button offers the **unlinked** kinds only (the setting `unlinked_kinds`, its default is
-  `["bonus"]`, `lib/letflow/modules/hr/settings.ex:19`; `processes.md` 2.5), and the transfer is not an unlinked
+  `["bonus"]`, `lib/letflow/modules/hr/settings.ex`; `processes.md` 2.5), and the transfer is not an unlinked
   document: it has a number in a series.
 
 ### 3.5 Delete a draft, cancel by a cancelling order (D6)
 
 Both are the engine's own paths and are **reused unchanged**:
-- **Delete a draft:** `DELETE /api/v1/modules/hr/orders/:id` (`lib/letflow/modules/hr/router.ex:405` → `lib/letflow/modules/hr/orders.ex:89`); only a draft can be
-  deleted (`order_not_draft`, `lib/letflow/modules/hr/orders.ex:509`), and the delete event stays in the history of the record.
-- **Cancel by a cancelling order:** the button "Cancel by order" of the order (`lib/letflow/modules/hr/orders.ex:196`, `lib/letflow/modules/hr/router.ex:440`)
+- **Delete a draft:** `DELETE /api/v1/modules/hr/orders/:id` (`lib/letflow/modules/hr/router.ex::DELETE /api/v1/modules/hr/orders/:id` → `lib/letflow/modules/hr/orders.ex`); only a draft can be
+  deleted (`order_not_draft`, `lib/letflow/modules/hr/orders.ex`), and the delete event stays in the history of the record.
+- **Cancel by a cancelling order:** the button "Cancel by order" of the order (`lib/letflow/modules/hr/orders.ex`, `lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel`)
   creates a cancelling draft that cites the transfer order; approving that cancelling order marks the transfer order
   `cancelled` and writes its number in the gap log (the cancelling order is numbered in the same К series just
   before, so the number of the cancelled order stays used and is logged as a gap — `h2-order-engine.md` 5.3 step 3).
   **The transfer's `reverse/3` reverses nothing** (D4), so the cancellation works: the kind's reversal clause must
-  exist (`lib/letflow/modules/hr/order_kinds.ex:151` refuses the cancellation of a kind without one).
+  exist (`lib/letflow/modules/hr/order_kinds.ex` refuses the cancellation of a kind without one).
 - The cancelling order of a transfer carries the reason and the basis (the engine's fields) and the employee of the
   cited order; the transfer's own fields are not copied into it.
 
@@ -262,14 +262,14 @@ A print form is a **template** the company edits; the module ships a default per
 | `priv/print_forms/hr_order_transfer.json` | the layout (the model of `hr_order_cancel.json`): the boxed pairs (the company, the BIN, the number, the date), the title, the ground, the employee, the new unit, the new position, the date the move begins, the signature block |
 | `priv/print_forms/messages.json` | the wording: `hr_order_transfer.title` ("ПРИКАЗ о переводе работника"), `hr_order_transfer.new_unit`, `hr_order_transfer.new_position`, `hr_order_transfer.from_date` (ru and kk, like the other HR forms) |
 | `priv/country_pack/KZ/pack.json` (the key `print_forms`) | the form joins the list of the KZ defaults (after `hr_order_cancel`) |
-| `web/src/modules/hr/hrPrintForms.ts` | the row of the form in the list the web keeps: its id, its code and its name in en/ru/kk. The Official forms screen of the tenant administrator derives its list and its texts from this file (`web/src/pages/admin/official-forms/officialFormsModel.ts:16`, `web/src/pages/admin/official-forms/officialFormsMessages.ts:266`), so the row is what puts the form on that screen and offers the tenant its own copy |
+| `web/src/modules/hr/hrPrintForms.ts` | the row of the form in the list the web keeps: its id, its code and its name in en/ru/kk. The Official forms screen of the tenant administrator derives its list and its texts from this file (`web/src/pages/admin/official-forms/officialFormsModel.ts`, `web/src/pages/admin/official-forms/officialFormsMessages.ts`), so the row is what puts the form on that screen and offers the tenant its own copy |
 | `test/fixtures/form_fingerprints/hr_order_transfer.json` | the structural fingerprint of the form (the fixture every form has, `test/letflow/documents/form_fingerprint_test.exs`) |
-| the print data | `lib/letflow/modules/hr/order_print.ex`: a clause of the kind `transfer` that puts the **names** of the unit and of the position (never their ids) and the date of the move into the data of the layout (the data map of the filled print is `lib/letflow/modules/hr/order_print.ex:134`; the clause of a kind is the shape of `time_data/1` at `lib/letflow/modules/hr/order_print.ex:418`) |
+| the print data | `lib/letflow/modules/hr/order_print.ex`: a clause of the kind `transfer` that puts the **names** of the unit and of the position (never their ids) and the date of the move into the data of the layout (the data map of the filled print is `lib/letflow/modules/hr/order_print.ex`; the clause of a kind is the shape of `time_data/1` at `lib/letflow/modules/hr/order_print.ex`) |
 
 The printed number is the number of the К series, padded as the binding of the series says, and then the letter of the
-series ("№ NN-К"), as the other orders print it (`lib/letflow/modules/hr/order_print.ex:333`). The empty form carries no employee data and no
-number (A-4). The printed signer is the Director of the Company record (В8, `lib/letflow/modules/hr/order_print.ex:369`). The company of the
-order is the legal entity of the unit of the employee (`lib/letflow/modules/hr/order_print.ex:352`) — for a transfer the unit of the employee
+series ("№ NN-К"), as the other orders print it (`lib/letflow/modules/hr/order_print.ex`). The empty form carries no employee data and no
+number (A-4). The printed signer is the Director of the Company record (В8, `lib/letflow/modules/hr/order_print.ex`). The company of the
+order is the legal entity of the unit of the employee (`lib/letflow/modules/hr/order_print.ex`) — for a transfer the unit of the employee
 is the **old** unit (the order names the new one; the move has not happened yet), which is the company of the
 employee today.
 
@@ -283,21 +283,21 @@ records, through the entity query of the web, which is the same read the card fo
 permissions it carried (T-4555, owner D-276 point 1, 14 Dec 2026): `:HrAccess` is a **restricted** permission of the
 module (`priv/modules/hr/access.json`), granted to a **role** through the tenant overlay
 (`Letflow.Api.TenantGrants`), and every user who holds that role gets the HR routes and the HR screens. The grant is
-read by the request edge (`lib/letflow/plugs/authorize.ex:144`) and the same overlay is read by the list the web shows
-(`lib/letflow/routers/me.ex:410`), so the menu, the route guard and the server agree: the web's `can/2`
-(`web/src/auth/access/access.ts:9`) reads the `/me/access` list, which carries the grant of the role.
+read by the request edge (`lib/letflow/plugs/authorize.ex`) and the same overlay is read by the list the web shows
+(`lib/letflow/routers/me.ex::GET /api/v1/me/problem-reports`), so the menu, the route guard and the server agree: the web's `can/2`
+(`web/src/auth/access/access.ts`) reads the `/me/access` list, which carries the grant of the role.
 
 **The refusal of a caller without `:HrAccess` is 403 on every route of the orders** (the list and an order id alike):
 the policy check of the route runs before the handler, and `:HrAccess` is not a concealed permission
 (`priv/modules/hr/access.json` marks only `HrOrdersSignRead` as concealed; the concealed keys of the plug are
-`lib/letflow/plugs/authorize.ex:118`), so the answer is the plain forbidden one, not the not-found one. `:HrAccess` is
+`lib/letflow/plugs/authorize.ex`), so the answer is the plain forbidden one, not the not-found one. `:HrAccess` is
 held by **no built-in role** — the tenant administrator may grant it through the overlay — so a tenant administrator
 whose role does not carry it is refused like anybody else. **Nothing changes on the refusal**: the screen shows its
 permission-denied state. Which one depends on where the refusal happens: the route of the orders is wrapped in
-`<RequirePermission permission={HR_ACCESS}>` (`web/src/modules/hr/hrRoutes.tsx:104`), and the guard renders the
-denied page (`web/src/auth/access/RequirePermission.tsx:22`, the test id `permission-denied`) **before** the screen
-mounts; the screen carries the same state for a refusal that the server answers (`web/src/modules/hr/HrOrdersPage.tsx:108`
-and `web/src/modules/hr/HrOrdersPage.tsx:217`).
+`<RequirePermission permission={HR_ACCESS}>` (`web/src/modules/hr/hrRoutes.tsx::orders -> HrOrdersPage`), and the guard renders the
+denied page (`web/src/auth/access/RequirePermission.tsx`, the test id `permission-denied`) **before** the screen
+mounts; the screen carries the same state for a refusal that the server answers (`web/src/modules/hr/HrOrdersPage.tsx`
+and `web/src/modules/hr/HrOrdersPage.tsx`).
 
 ## 4. Common practice and sources (D-251, D-252)
 
@@ -315,8 +315,8 @@ the file of the person keeps both.
 
 | CORE (as in the books) | TENANT CUSTOMIZATION |
 |---|---|
-| the change of the job is a written act of the employer, with a number in a register and a date it takes effect | the print template of the kind: the company's own copy of the KZ default, uploaded and activated on the Official forms screen (`lib/letflow/documents/official_form_templates.ex:77`, `lib/letflow/documents/official_form_templates.ex:209`) |
-| the order that took effect is not edited; a mistake is corrected by a cancelling order that cites it (`processes.md` 2.6) | the counter of the series: the officer may set the last used number of a series with a reason (`PUT /api/v1/number-sequences/:key/counter`, `lib/letflow/routers/number_sequences.ex:10`; `:HrAccess`); the **letters** of the series are code (`lib/letflow/modules/hr/hr.ex:382`), not a setting |
+| the change of the job is a written act of the employer, with a number in a register and a date it takes effect | the print template of the kind: the company's own copy of the KZ default, uploaded and activated on the Official forms screen (`lib/letflow/documents/official_form_templates.ex`, `lib/letflow/documents/official_form_templates.ex`) |
+| the order that took effect is not edited; a mistake is corrected by a cancelling order that cites it (`processes.md` 2.6) | the counter of the series: the officer may set the last used number of a series with a reason (`PUT /api/v1/number-sequences/:key/counter`, `lib/letflow/routers/number_sequences.ex`; `:HrAccess`); the **letters** of the series are code (`lib/letflow/modules/hr/hr.ex`), not a setting |
 | the employee's file keeps the history of the posts (the assignment rows) — the effect is the p3 slice | the kinds the card offers as an unlinked document (`unlinked_kinds`, `lib/letflow/modules/hr/settings.ex`); the transfer is **not** one of them (D9) |
 | the order is guarded by one permission (the Chief HR Officer); the tenant administrator has no HR data rights | the wording of the printed form of the kind (the company's own template above) |
 
@@ -379,7 +379,7 @@ the orders it made.
 
 | File (planned) | Actor | Steps (business words) | Expected | Cleanup |
 |---|---|---|---|---|
-| `test/uat/browser/BP-HR-81-transfer-order-ui.json` | Chief HR Officer; a user whose role does not carry `:HrAccess` (refusal) | setup (API): an invented working employee (the card id is an input of the run), an invented unit and position of the company (their ids are inputs), the last number of the К series read at the start. U1 open the register, the К tab. U2 "New order", choose the kind "Перевод": the transfer form opens in the panel (the employee, the new unit, the new position, the date of the move, the ground). U3 fill the fields, save the draft. U4 "Execute and approve": the order shows the next К number (compared, never an absolute number) and the state "approved". U5 open the register: the order is a row with its kind and its state. U6 print the filled form: the state becomes "printed"; print the empty form: it carries no employee data and no number. U7 (refusal) a draft that names the unit and the position the employee already has: a readable refusal under the field. U8 (refusal) the user whose role does not carry `:HrAccess` opens the register by address | U4: the number is the one after the number read at the start; the two history facts (executed by, approved by). U5: the row is there with the kind and the state. U6: the state "printed"; the empty form has no number. U7: a plain sentence under the field, nothing written. U8: the permission-denied page (the web's own state: the route guard of the orders, `web/src/auth/access/RequirePermission.tsx:22`, the test id `permission-denied`); nothing changed | the order is cancelled by a cancelling order (BP-HR-83); its К number stays used as a logged gap (`h2-order-engine.md` 5.3 step 3): the cleanup reads the gap log, not the number. The invented employee, unit and position stay (no erase function, В9) |
+| `test/uat/browser/BP-HR-81-transfer-order-ui.json` | Chief HR Officer; a user whose role does not carry `:HrAccess` (refusal) | setup (API): an invented working employee (the card id is an input of the run), an invented unit and position of the company (their ids are inputs), the last number of the К series read at the start. U1 open the register, the К tab. U2 "New order", choose the kind "Перевод": the transfer form opens in the panel (the employee, the new unit, the new position, the date of the move, the ground). U3 fill the fields, save the draft. U4 "Execute and approve": the order shows the next К number (compared, never an absolute number) and the state "approved". U5 open the register: the order is a row with its kind and its state. U6 print the filled form: the state becomes "printed"; print the empty form: it carries no employee data and no number. U7 (refusal) a draft that names the unit and the position the employee already has: a readable refusal under the field. U8 (refusal) the user whose role does not carry `:HrAccess` opens the register by address | U4: the number is the one after the number read at the start; the two history facts (executed by, approved by). U5: the row is there with the kind and the state. U6: the state "printed"; the empty form has no number. U7: a plain sentence under the field, nothing written. U8: the permission-denied page (the web's own state: the route guard of the orders, `web/src/auth/access/RequirePermission.tsx`, the test id `permission-denied`); nothing changed | the order is cancelled by a cancelling order (BP-HR-83); its К number stays used as a logged gap (`h2-order-engine.md` 5.3 step 3): the cleanup reads the gap log, not the number. The invented employee, unit and position stay (no erase function, В9) |
 
 ## 8. Build tasks of the slice (the ENTITY slice; in order; each under about 500 lines and 15 files)
 
@@ -389,25 +389,25 @@ below exist on the trunk; the lines they will carry are named.
 
 | # | Task (title proposal) | Files | Needs | Size |
 |---|---|---|---|---|
-| H8-1 | `feat(hr): the transfer order as a kind (the К series, the fields, the data checks) and its KZ print template` | `lib/letflow/modules/hr/order_kinds.ex` (the kind row `:31`, the `post/3` `:117`, the `reverse/3` `:138`), `lib/letflow/modules/hr/orders.ex` (the body check of the kind, next to `:624`; the employee's working check, next to `:597`; the re-check at the approval, next to `:124`), `lib/letflow/modules/hr/order_print.ex` (the data map of the filled print `:134`; the clause of the kind, next to the time clauses `:418`), `lib/letflow/modules/hr/router.ex` (the new refusal codes, next to the error mapping `:810`), `lib/letflow/modules/hr/hr.ex` (the module version, `:175`), `lib/letflow/modules/org/people.ex` (the public placement check of option A, next to `:138`), `priv/print_forms/hr_order_transfer.json`, `priv/print_forms/messages.json`, `priv/country_pack/KZ/pack.json` (the key `print_forms`), `test/fixtures/form_fingerprints/hr_order_transfer.json`, the tests | the org placement check (option A) is in the same task; the engine (H2) is merged | ~500 lines, ~13 files |
-| H8-2 | `feat(hr): the transfer form in the panel of the orders (the kind in the New order menu, the pickers, the form of the kind)` + the browser scenario `BP-HR-81-transfer-order-ui.json` | `web/src/modules/hr/HrOrdersPage.tsx` (the kind in `DRAFT_KINDS`, `:48`), `web/src/modules/hr/HrOrderPage.tsx` (the branch of the body, `:197`; the form of the kind, next to the time kinds `:455`), `web/src/modules/hr/hrPrint.ts` (the kind in `PRINTABLE_KINDS`, `:14`), `web/src/modules/hr/hrPrintForms.ts` (the row of the form: the id, the code and the name in en/ru/kk), `web/src/modules/hr/hrMessages.ts` (the labels en/ru/kk: `hr.orders.kind.transfer` and the fields of the form), `web/src/modules/hr/hr.api.ts` (unchanged: the routes of the orders are the same), `web/src/hooks/useHrOrgOptions.ts` (reused as it is), the harness fixture, the shots, `test/uat/browser/BP-HR-81-transfer-order-ui.json` | H8-1 | ~450 lines, ~10 files |
+| H8-1 | `feat(hr): the transfer order as a kind (the К series, the fields, the data checks) and its KZ print template` | `lib/letflow/modules/hr/order_kinds.ex` (the kind row , the `post/3` , the `reverse/3` ), `lib/letflow/modules/hr/orders.ex` (the body check of the kind, next to ; the employee's working check, next to ; the re-check at the approval, next to ), `lib/letflow/modules/hr/order_print.ex` (the data map of the filled print ; the clause of the kind, next to the time clauses ), `lib/letflow/modules/hr/router.ex` (the new refusal codes, next to the error mapping ), `lib/letflow/modules/hr/hr.ex` (the module version), `lib/letflow/modules/org/people.ex` (the public placement check of option A, next to ), `priv/print_forms/hr_order_transfer.json`, `priv/print_forms/messages.json`, `priv/country_pack/KZ/pack.json` (the key `print_forms`), `test/fixtures/form_fingerprints/hr_order_transfer.json`, the tests | the org placement check (option A) is in the same task; the engine (H2) is merged | ~500 lines, ~13 files |
+| H8-2 | `feat(hr): the transfer form in the panel of the orders (the kind in the New order menu, the pickers, the form of the kind)` + the browser scenario `BP-HR-81-transfer-order-ui.json` | `web/src/modules/hr/HrOrdersPage.tsx` (the kind in `DRAFT_KINDS`), `web/src/modules/hr/HrOrderPage.tsx` (the branch of the body; the form of the kind, next to the time kinds ), `web/src/modules/hr/hrPrint.ts` (the kind in `PRINTABLE_KINDS`), `web/src/modules/hr/hrPrintForms.ts` (the row of the form: the id, the code and the name in en/ru/kk), `web/src/modules/hr/hrMessages.ts` (the labels en/ru/kk: `hr.orders.kind.transfer` and the fields of the form), `web/src/modules/hr/hr.api.ts` (unchanged: the routes of the orders are the same), `web/src/hooks/useHrOrgOptions.ts` (reused as it is), the harness fixture, the shots, `test/uat/browser/BP-HR-81-transfer-order-ui.json` | H8-1 | ~450 lines, ~10 files |
 
 **The pins the two tasks move** (found on the trunk, so the implementer does not find them the hard way):
 
-- the list of the kinds of the registry (`test/letflow/modules/hr/order_kinds_test.exs:21`, the `@forms` of the print
-  forms, and `:51`, the exact list `OrderKinds.kinds() == [...]`) — the new kind moves both;
-- the list of the shipped layouts (`test/letflow/documents/form_print_wide_test.exs:43`, the `@our_forms`, and the exact
-  list of every form at `:51`) — the new layout moves both;
+- the list of the kinds of the registry (`test/letflow/modules/hr/order_kinds_test.exs`, the `@forms` of the print
+  forms,, the exact list `OrderKinds.kinds() == [...]`) — the new kind moves both;
+- the list of the shipped layouts (`test/letflow/documents/form_print_wide_test.exs`, the `@our_forms`, and the exact
+  list of every form at ) — the new layout moves both;
 - the fingerprint fixture of every form (`test/fixtures/form_fingerprints/`) — one more file;
 - the print-form list of the KZ pack (`priv/country_pack/KZ/pack.json`, the key `print_forms`);
-- **the list of the forms in the web** (`web/src/pages/admin/official-forms/__tests__/officialFormsModel.test.ts:64`,
+- **the list of the forms in the web** (`web/src/pages/admin/official-forms/__tests__/officialFormsModel.test.ts`,
   the test M1: the registry of the screen must hold exactly the `*.json` files of `priv/print_forms`, and every form
-  must carry a code and a name in en/ru/kk) and its HR part (`:103`, the test M1b: the forms of the HR module are
-  exactly the shipped `hr_` forms). The registry itself is derived (`web/src/pages/admin/official-forms/officialFormsModel.ts:16`),
+  must carry a code and a name in en/ru/kk) and its HR part (, the test M1b: the forms of the HR module are
+  exactly the shipped `hr_` forms). The registry itself is derived (`web/src/pages/admin/official-forms/officialFormsModel.ts`),
   so the row of the new form goes into the **module's own list**, `web/src/modules/hr/hrPrintForms.ts` — and the texts
-  of the screen are derived from the same file (`web/src/pages/admin/official-forms/officialFormsMessages.ts:266`);
-- the module version of the `hr` module (`lib/letflow/modules/hr/hr.ex:175`, `0.10.0` today) with the G1 pin that
-  follows it (`test/letflow/module_upgrade/previous_pack_test.exs:70`, `"hr" => "0.10.0"`): a new kind and a new print
+  of the screen are derived from the same file (`web/src/pages/admin/official-forms/officialFormsMessages.ts`);
+- the module version of the `hr` module (`lib/letflow/modules/hr/hr.ex`, `0.10.0` today) with the G1 pin that
+  follows it (`test/letflow/module_upgrade/previous_pack_test.exs`, `"hr" => "0.10.0"`): a new kind and a new print
   form are a module change, so the version moves to the next free number and the pin moves with it.
 
 **Order:** H8-1 before H8-2. H8-2 needs the labels of the kind in the catalogue of the module (`hr.orders.kind.transfer`),
@@ -451,7 +451,7 @@ two tasks do not collide.
 2. **UAT assumption, to be confirmed by the process owner:** the officer may back-date the move (`from_date`): the order
    is signed after the move began. No check against today is added.
 3. **UAT assumption, to be confirmed by the process owner:** a transfer that names no position is allowed (the employee
-   takes no position), as the org module's own transfer allows (`lib/letflow/modules/org/people.ex:249`).
+   takes no position), as the org module's own transfer allows (`lib/letflow/modules/org/people.ex`).
 4. **UAT assumption, to be confirmed by the process owner:** the re-check of the placement at the approval (D8) stays in
    this slice; the p3 slice may take it over if it prefers the check to live with the effects.
 5. **A precondition of the screen, not of the slice:** the pickers of the units and of the positions are read through
@@ -459,9 +459,9 @@ two tasks do not collide.
    HR Officer without it sees no unit to choose and the screen says so. The same constraint holds for the employee create
    form (H1 row W2); it is not settled by this slice and the PM should know it before the walk on QA.
 6. **The new refusal codes** (`unit_inactive`, `position_inactive`, `position_not_in_unit`, `transfer_no_change`) are
-   codes of the API contract: the error mapping of the **order** routes (`order_error/2`, `lib/letflow/modules/hr/router.ex:810`) has to learn
+   codes of the API contract: the error mapping of the **order** routes (`order_error/2`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/registers/assignments`) has to learn
    them, and it has to route `unit_not_found` and `position_not_found` to 404 (they are in the module's not-found list,
-   `lib/letflow/modules/hr/router.ex:174`, but the order mapping does not know them today and would answer 500 for them).
+   `lib/letflow/modules/hr/router.ex`, but the order mapping does not know them today and would answer 500 for them).
 7. **UNVERIFIED:** every source of section 4 that is not the product's own definition (S1, S6, S8, S9); no article
    number is invented and the printed form carries no article of the Code.
 8. **The p3 workflow slice** owns the effects and the workflow checks (section 6). This page does not design them and no

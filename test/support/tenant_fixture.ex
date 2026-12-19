@@ -157,6 +157,7 @@ defmodule Letflow.TenantFixture do
     "catalog_item_int_ids",
     "correlation_cursors",
     "definition_sequence",
+    "dictionary_values",
     "dlq_entries",
     "document_external_registrations",
     "document_print_overrides",

@@ -1409,7 +1409,11 @@ defmodule Letflow.TenantProvisioning do
     # T-4690 (per-tenant process binding, B1): process_definition_bindings, created empty; no row = the
     # module's own stamped definition runs.
     {20_261_218_020_001, Letflow.Repo.Migrations.CreateProcessDefinitionBindings,
-     "20261218020001_create_process_definition_bindings.exs"}
+     "20261218020001_create_process_definition_bindings.exs"},
+    # T-4745 (reference dictionaries 1/3): dictionary_values, the tenant's own dictionary values.
+    # Created empty; the system values are the seed file, not rows.
+    {20_261_218_100_001, Letflow.Repo.Migrations.CreateDictionaryValues,
+     "20261218100001_create_dictionary_values.exs"}
   ]
 
   @doc """

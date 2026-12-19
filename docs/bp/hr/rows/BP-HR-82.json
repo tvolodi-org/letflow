@@ -1,0 +1,61 @@
+{
+  "id": "BP-HR-82",
+  "area": "hr",
+  "title": "Print a transfer order (filled and empty)",
+  "description": "The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. BUILT (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind (the names of the new unit and of the new position, the date of the move), the row of the form in the list of the module (web/src/modules/hr/hrPrintForms.ts). The print routes and the print of the other kinds are built (H2, BP-HR-21). PLANNED (H8-2): the empty form of the kind in the menu of the register and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
+    "the transfer order exists and is approved or printed (the print refuses a draft)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "the order in the panel: Print (the filled form), Print the empty form (the menu of the register)"
+      ],
+      "functions": [
+        "active_for_print/3",
+        "the print data of the kind (the names of the unit and of the position, the date of the move)",
+        "the printed number of the series and its letter",
+        "the signer of the company on the order date"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/orders/:id/print",
+        "GET /api/v1/modules/hr/orders/print-empty"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/print",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty",
+        "lib/letflow/modules/hr/order_print.ex",
+        "lib/letflow/documents/official_form_templates.ex",
+        "priv/country_pack/KZ/pack.json",
+        "web/src/modules/hr/hrPrintForms.ts"
+      ],
+      "result": "built (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind; the printed form in Russian carries the names of the new unit and of the new position and the date of the move, and the state `printed`; the empty form carries no employee data and no number. Planned (H8-2): the empty form in the menu of the register and the walk"
+    }
+  ],
+  "inputs": [
+    "the order",
+    "the language and the format of the print"
+  ],
+  "outputs": [
+    "the printed form",
+    "the state printed",
+    "the record version of the print"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets 403 on the print routes; nothing changes",
+    "a draft cannot be printed: 422 order_not_approved, nothing is written",
+    "the empty form of a kind without a print form: 422 unknown_order_kind"
+  ],
+  "scenario": null,
+  "uat": "browser outline: the print steps of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
+  "status": "partial"
+}

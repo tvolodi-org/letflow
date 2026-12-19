@@ -502,7 +502,7 @@ before passing the gate, since `mix compile`/`mix test` failing to even start is
 only signal today.
 
 **Update, 2026-08-18 (ISS-0051):** this recurred a *fourth* time
-(`test/letflow/engine_test.exs:717-718`, REQ-045/EE-01 work, 259 chars), found by
+(`test/letflow/engine_test.exs`, REQ-045/EE-01 work, 259 chars), found by
 ISSUE-FIXER while trying to reproduce ISS-0050 on a branch based on current `main` —
 confirmed pre-existing on `main` itself, not introduced by that branch. Three
 documented recurrences of this exact class had not prevented a fourth. Documentation
@@ -530,7 +530,7 @@ numbers.
 (PR #193, merge commit `c9894b2`).
 
 Two concurrent hosts independently discovered and fixed the identical bug (a fourth
-occurrence of the 255-char ExUnit test-name class, `test/letflow/engine_test.exs:717-718`)
+occurrence of the 255-char ExUnit test-name class, `test/letflow/engine_test.exs`)
 within 16 minutes of each other, and each filed it as its own `docs/issues/ISS-0051.yaml`
 (same path, different content) — the same class of numbering collision documented
 elsewhere in this file (ISS-0034/0035, ISS-0036/0037/0039, ISS-0042/0043, ISS-0043/0044-0045).
@@ -692,7 +692,7 @@ honest auditor who finds a mismatch fails it.
 
 The sibling defect is a **disposition set that isn't closed**. ORCH's first set was
 `confirmed / corrected / filed-as-issue`, which has no slot for a question the source
-*cannot* answer — and one target (`req060-pin-rebind.md:100`) says in its own text that
+*cannot* answer — and one target (`lib/letflow/design/req060-pin-rebind.md`) says in its own text that
 it isn't something R-Co could settle, being a Letflow caller-responsibility choice. Under
 that set an auditor must either leave the location unaddressed (failing an AC) or force a
 false disposition. A fourth outcome, `unsettled_by_source`, fixed it. The identical gap
@@ -1002,9 +1002,9 @@ WF03-ISS0106-20260821 ran that check, and the premise failed for half the issue:
 * **Format — refuted.** Inside a throwaway `elixir:1.18.3-otp-27` container, against the
   same tree with the repo mounted read-only, `mix format --check-formatted` exits 1 on
   **the same four files with character-for-character identical diffs** —
-  `lib/letflow/engine/pin_resolver.ex:541`, `lib/letflow/engine/variable_merge.ex:92,98`,
-  `test/letflow/engine/pin_resolver_test.exs:239,322`,
-  `test/letflow/engine/pin_rebind_test.exs:516`. That includes the heredoc escape
+  `lib/letflow/engine/pin_resolver.ex`, `lib/letflow/engine/variable_merge.ex`,
+  `test/letflow/engine/pin_resolver_test.exs`,
+  `test/letflow/engine/pin_rebind_test.exs`. That includes the heredoc escape
   ISS-0106 attributed *specifically* to a formatter behaviour change between versions —
   the formatter wants an escaped `\"""` inside the `@moduledoc` heredoc where the file
   has a bare `"""`. Elixir 1.18.3's formatter wants that escape too.
@@ -1399,7 +1399,7 @@ W7/W8 and section 3.3 of
 `lib/letflow/design/iss0227-sandbox-pool-dead-field-removal.md`. The design had to decide
 whether deleting a private function's last call site would turn `op_schema_name/1` into a
 red build, since this project's merge gate is `mix compile --warnings-as-errors`
-(`docs/agents/protocols/GIT_MERGE.md:166`, and step 3 of `mix.exs`'s `letflow.check`
+(`docs/agents/protocols/GIT_MERGE.md`, and step 3 of `mix.exs`'s `letflow.check`
 alias). The cheap way to check looks like running `elixirc --warnings-as-errors` on a
 throwaway `.ex` file — no project, no deps, one second. **Measured both ways on the same
 two-clause unused-`defp` shape: `elixirc --warnings-as-errors` prints the "is unused"
@@ -1907,7 +1907,7 @@ provable without exporting a currently-private function -- see
 `lib/letflow/design/iss0378-poller-ac7-test-fix.md` sections 1-2), relying on this file's sibling
 GenServer-count test to cover the only part of the original intent ("no second ticker was added")
 that mapped to an actual acceptance criterion. An identical, still-open instance of this same
-pattern remains at `test/letflow/scheduler_req188_test.exs:432-452` as of this writing --
+pattern remains at `test/letflow/scheduler_req188_test.exs` as of this writing --
 out of scope for ISS-0378, flagged for a separate issue.
 ISS-0404 resolved that flagged instance by deletion, the same pattern as ISS-0378's own
 resolution: `scheduler_req188_test.exs`'s "transition.ex is untouched by REQ-188" test
@@ -2024,7 +2024,7 @@ citation (an `update/2` reference that didn't match the real function). REQ-ANAL
 fixed all four correctly -- but in fixing that one citation, it changed the arity to `update/3`
 and, in the same edit, attached a new attribution: "(see its own moduledoc, \"Does not touch
 :target_url, :description, :event_types\")". That exact sentence does exist verbatim -- but only
-in `lib/letflow/design/req181-webhooks-core.md:237`, a design doc, not in `webhooks.ex`'s own
+in `lib/letflow/design/req181-webhooks-core.md`, a design doc, not in `webhooks.ex`'s own
 moduledoc anywhere. The underlying fact (`update/3` doesn't touch `target_url`) was true and
 independently verifiable by reading `status_changeset/2`'s own `cast/3` call; only the pointer
 to *where that sentence lives* was fabricated.
@@ -2251,7 +2251,7 @@ source, in two opposite directions on the same requirement:
    "does NOT reject" a whitespace-only string because `cast/4` "never nils it out." CODE-DESIGN-
    VALIDATOR's recheck1 read `deps/ecto/lib/ecto/changeset.ex`'s actual `cast_field/9` pipeline
    directly (the `filter_values` lambda at line 774, `Ecto.Type.trim/2` at `deps/ecto/lib/ecto/
-   type.ex:1007`) AND ran a throwaway empirical script against this project's real pinned Ecto
+   type.ex`) AND ran a throwaway empirical script against this project's real pinned Ecto
    3.14.1 dependency: `cast(%{"rationale" => "   "}) |> validate_required(:rationale)` produces
    `valid?: false`, `errors: [rationale: {"can't be blank", ...}]` -- `Ecto.Type.trim/2` strips
    LEADING whitespace before `validate_required/2` ever runs, so an all-whitespace string collapses
@@ -4548,7 +4548,7 @@ round keeps happening in the same arc.
 **Fifth round, same blind spot, different literal (2026-10-03, REVIEWER, ISS-0981/ISS-0983).**
 ISS-0981 fixed all six direct `Letflow.Audit.insert_entry/3` same-transaction call sites this
 arc had been chasing -- correctly, with a per-site DROP-TABLE regression test each. But
-`Letflow.Audit.append_multi/4` (`lib/letflow/audit.ex:188`) is a second, thinner wrapper around
+`Letflow.Audit.append_multi/4` (`lib/letflow/audit.ex`) is a second, thinner wrapper around
 the exact same `insert_entry/3` call, folded into a caller's own `Ecto.Multi` as one more step,
 with the identical raise-through-`Repo.transaction/1` exposure -- and it does not match a grep
 for the literal string `insert_entry`. Six call sites in `lib/letflow/identity.ex` (all six
@@ -4724,7 +4724,7 @@ Two lessons from the `test_parallel` shard flake. (1) `scripts/test_parallel.sh`
 
 ## A requirement title containing the word "entity" trips the REQ-207 vortex tripwire (2026-10-16, letflow-2 as DOC-UPDATER, GH #2587 / PR #2647)
 
-A new `docs/requirements.yaml` entry titled "Process step writes entity records ..." failed `Letflow.Simulation.Req207VortexTest` (`test/letflow/simulation/req207_vortex_test.exs:1147`, "vortex-entity-list-filter-and-page disposition ...") in both backend CI legs, while the docs-only change touched no code. That test scans every `title:` line for the word-bounded token `entity` or `entities` and requires the preceding requirement id to be in its allow-list (`allowed_ids` / `pending_only_ids`). Fix applied: reword the title so it carries neither word (`entity_writes`, with the underscore, is not a word-bounded match). **How to apply:** before adding a requirement whose title contains "entity" or "entities", either reword it or deliberately extend that tripwire's allow-list with a re-derived disposition; run `mix test test/letflow/simulation/req207_vortex_test.exs` (4 tests, about a minute) for any change that touches `docs/requirements.yaml` titles, which `mix letflow.check.static` and `mix test test/docs` do NOT run.
+A new `docs/requirements.yaml` entry titled "Process step writes entity records ..." failed `Letflow.Simulation.Req207VortexTest` (`test/letflow/simulation/req207_vortex_test.exs`, "vortex-entity-list-filter-and-page disposition ...") in both backend CI legs, while the docs-only change touched no code. That test scans every `title:` line for the word-bounded token `entity` or `entities` and requires the preceding requirement id to be in its allow-list (`allowed_ids` / `pending_only_ids`). Fix applied: reword the title so it carries neither word (`entity_writes`, with the underscore, is not a word-bounded match). **How to apply:** before adding a requirement whose title contains "entity" or "entities", either reword it or deliberately extend that tripwire's allow-list with a re-derived disposition; run `mix test test/letflow/simulation/req207_vortex_test.exs` (4 tests, about a minute) for any change that touches `docs/requirements.yaml` titles, which `mix letflow.check.static` and `mix test test/docs` do NOT run.
 
 ## Granting PLATFORM_ADMIN to make a tenant-side test pass (AUDIT-ROLES-20261005, ISS-0994, REQ-451 / GH #2239)
 

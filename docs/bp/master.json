@@ -26,8 +26,8 @@
         ],
         "route": "POST /api/v1/modules/org/legal-entities",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:44",
-          "lib/letflow/modules/org/masters.ex:65"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/legal-entities",
+          "lib/letflow/modules/org/masters.ex"
         ],
         "result": "a legal entity with a code, a name and a BIN of exactly 12 digits (201); a second live entity with the same BIN is refused (422 bin_taken)"
       },
@@ -41,8 +41,8 @@
         ],
         "route": "PATCH /api/v1/modules/org/legal-entities/:id",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:48",
-          "lib/letflow/modules/org/masters.ex:80"
+          "lib/letflow/modules/org/router.ex::PATCH /api/v1/modules/org/legal-entities/:id",
+          "lib/letflow/modules/org/masters.ex"
         ],
         "result": "name, BIN or external reference corrected (200); the code cannot be changed (422 field_not_allowed)"
       },
@@ -56,8 +56,8 @@
         ],
         "route": "POST /api/v1/modules/org/legal-entities/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:52",
-          "lib/letflow/modules/org/masters.ex:93"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/legal-entities/:id/retire",
+          "lib/letflow/modules/org/masters.ex"
         ],
         "result": "the entity is inactive (200); refused while a live site or unit still names it"
       },
@@ -72,8 +72,8 @@
         ],
         "route": "POST /api/v1/modules/org/sites",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:56",
-          "lib/letflow/modules/org/masters.ex:109"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/sites",
+          "lib/letflow/modules/org/masters.ex"
         ],
         "result": "a site of a live legal entity (201); an unknown or inactive entity is refused"
       },
@@ -87,8 +87,8 @@
         ],
         "route": "PATCH /api/v1/modules/org/sites/:id",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:60",
-          "lib/letflow/modules/org/masters.ex:123"
+          "lib/letflow/modules/org/router.ex::PATCH /api/v1/modules/org/sites/:id",
+          "lib/letflow/modules/org/masters.ex"
         ],
         "result": "site name or legal entity changed (200)"
       },
@@ -102,8 +102,8 @@
         ],
         "route": "POST /api/v1/modules/org/sites/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:64",
-          "lib/letflow/modules/org/masters.ex:136"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/sites/:id/retire",
+          "lib/letflow/modules/org/masters.ex"
         ],
         "result": "the site is inactive (200); refused while a live unit names it"
       }
@@ -154,8 +154,8 @@
         ],
         "route": "POST /api/v1/modules/org/units",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:68",
-          "lib/letflow/modules/org/units.ex:42"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/units",
+          "lib/letflow/modules/org/units.ex"
         ],
         "result": "a unit, root or under a live parent (201)"
       },
@@ -169,8 +169,8 @@
         ],
         "route": "PATCH /api/v1/modules/org/units/:id",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:72",
-          "lib/letflow/modules/org/units.ex:57"
+          "lib/letflow/modules/org/router.ex::PATCH /api/v1/modules/org/units/:id",
+          "lib/letflow/modules/org/units.ex"
         ],
         "result": "name, legal entity or site changed (200)"
       },
@@ -184,8 +184,8 @@
         ],
         "route": "POST /api/v1/modules/org/units/:id/move",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:76",
-          "lib/letflow/modules/org/units.ex:71"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/units/:id/move",
+          "lib/letflow/modules/org/units.ex"
         ],
         "result": "the unit and its subtree sit under the new parent (200); a move into its own subtree is refused (cycle)"
       },
@@ -199,8 +199,8 @@
         ],
         "route": "POST /api/v1/modules/org/units/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:82",
-          "lib/letflow/modules/org/units.ex:85"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/units/:id/retire",
+          "lib/letflow/modules/org/units.ex"
         ],
         "result": "the unit is inactive (200)"
       }
@@ -252,8 +252,8 @@
         ],
         "route": "POST /api/v1/modules/org/positions",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:86",
-          "lib/letflow/modules/org/people.ex:46"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/positions",
+          "lib/letflow/modules/org/people.ex"
         ],
         "result": "a position of an active unit (201)"
       },
@@ -267,8 +267,8 @@
         ],
         "route": "PATCH /api/v1/modules/org/positions/:id",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:90",
-          "lib/letflow/modules/org/people.ex:59"
+          "lib/letflow/modules/org/router.ex::PATCH /api/v1/modules/org/positions/:id",
+          "lib/letflow/modules/org/people.ex"
         ],
         "result": "name changed (200); a position never moves between units"
       },
@@ -282,8 +282,8 @@
         ],
         "route": "POST /api/v1/modules/org/positions/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:94",
-          "lib/letflow/modules/org/people.ex:72"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/positions/:id/retire",
+          "lib/letflow/modules/org/people.ex"
         ],
         "result": "the position is inactive (200)"
       },
@@ -298,8 +298,8 @@
         ],
         "route": "POST /api/v1/modules/org/employees",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:98",
-          "lib/letflow/modules/org/people.ex:102"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/employees",
+          "lib/letflow/modules/org/people.ex"
         ],
         "result": "an employee of an active unit; the position must be active and of that unit; the user must belong to this tenant (201)"
       },
@@ -313,8 +313,8 @@
         ],
         "route": "PATCH /api/v1/modules/org/employees/:id",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:102",
-          "lib/letflow/modules/org/people.ex:116"
+          "lib/letflow/modules/org/router.ex::PATCH /api/v1/modules/org/employees/:id",
+          "lib/letflow/modules/org/people.ex"
         ],
         "result": "name or login user changed (200); the unit changes only by transfer"
       },
@@ -328,8 +328,8 @@
         ],
         "route": "POST /api/v1/modules/org/employees/:id/transfer",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:106",
-          "lib/letflow/modules/org/people.ex:138"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/employees/:id/transfer",
+          "lib/letflow/modules/org/people.ex"
         ],
         "result": "the employee is in the new unit with a position of that unit (200)"
       },
@@ -343,8 +343,8 @@
         ],
         "route": "POST /api/v1/modules/org/employees/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:112",
-          "lib/letflow/modules/org/people.ex:167"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/employees/:id/retire",
+          "lib/letflow/modules/org/people.ex"
         ],
         "result": "the employee is inactive (200)"
       }
@@ -394,8 +394,8 @@
         ],
         "route": "POST /api/v1/modules/locations/nodes",
         "code_refs": [
-          "lib/letflow/modules/locations/router.ex:48",
-          "lib/letflow/modules/locations/tree.ex:64"
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/nodes",
+          "lib/letflow/modules/locations/tree.ex"
         ],
         "result": "a place, root or under an active parent (201); address_pattern 'segments' composes the address"
       },
@@ -409,8 +409,8 @@
         ],
         "route": "PATCH /api/v1/modules/locations/nodes/:id",
         "code_refs": [
-          "lib/letflow/modules/locations/router.ex:52",
-          "lib/letflow/modules/locations/tree.ex:281"
+          "lib/letflow/modules/locations/router.ex::PATCH /api/v1/modules/locations/nodes/:id",
+          "lib/letflow/modules/locations/tree.ex"
         ],
         "result": "name or attributes changed (200)"
       },
@@ -424,8 +424,8 @@
         ],
         "route": "POST /api/v1/modules/locations/nodes/:id/move",
         "code_refs": [
-          "lib/letflow/modules/locations/router.ex:56",
-          "lib/letflow/modules/locations/tree.ex:256"
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/nodes/:id/move",
+          "lib/letflow/modules/locations/tree.ex"
         ],
         "result": "the place sits under the new parent, or at the top for a null parent (200); a cycle is refused"
       },
@@ -439,8 +439,8 @@
         ],
         "route": "POST /api/v1/modules/locations/nodes/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/locations/router.ex:62",
-          "lib/letflow/modules/locations/tree.ex:305"
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/nodes/:id/retire",
+          "lib/letflow/modules/locations/tree.ex"
         ],
         "result": "the place is inactive (200); refused 422 has_active_descendants while a live sub-place exists"
       }
@@ -488,8 +488,8 @@
         ],
         "route": "POST /api/v1/modules/locations/links",
         "code_refs": [
-          "lib/letflow/modules/locations/router.ex:66",
-          "lib/letflow/modules/locations/links.ex:53"
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/links",
+          "lib/letflow/modules/locations/links.ex"
         ],
         "result": "an active link (201, also when an inactive one is reactivated); a retired unit or place is refused"
       },
@@ -503,8 +503,8 @@
         ],
         "route": "POST /api/v1/modules/locations/links/retire",
         "code_refs": [
-          "lib/letflow/modules/locations/router.ex:77",
-          "lib/letflow/modules/locations/links.ex:82"
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/links/retire",
+          "lib/letflow/modules/locations/links.ex"
         ],
         "result": "the link is inactive (200); a pair without an active link is the same 404"
       }
@@ -552,9 +552,9 @@
         ],
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:387",
-          "lib/letflow/modules/catalog_items/catalog_items.ex:110",
-          "lib/letflow/modules/catalog_items/import.ex:75"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/import",
+          "lib/letflow/modules/catalog_items/catalog_items.ex",
+          "lib/letflow/modules/catalog_items/import.ex"
         ],
         "result": "catalog_uom, catalog_item and catalog_counterparty rows created or updated by external reference, one audit entry per changed row"
       },
@@ -566,7 +566,7 @@
         "functions": [],
         "route": null,
         "code_refs": [
-          "web/src/modules/catalog_items/catalogItemsRoutes.tsx:15"
+          "web/src/modules/catalog_items/catalogItemsRoutes.tsx::admin/catalog/items -> ItemsPage"
         ],
         "result": "the administrator and the storekeeper (both hold StockRead, the guard of the Items screen) read the items on the Items screen (a query, no write route)"
       }
@@ -616,11 +616,10 @@
         ],
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
-          "lib/letflow/routers/entities.ex:387",
-          "lib/letflow/modules/org/org.ex:144",
-          "lib/letflow/modules/locations/locations.ex:107",
-          "lib/letflow/modules/codes/codes.ex:134",
-          "lib/letflow/modules/codes/codes.ex:143"
+          "lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/import",
+          "lib/letflow/modules/org/org.ex",
+          "lib/letflow/modules/locations/locations.ex",
+          "lib/letflow/modules/codes/codes.ex"
         ],
         "result": "rows created or updated by external reference; a code assignment row needs its tag and target loaded first"
       }
@@ -669,8 +668,8 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:38",
-          "lib/letflow/modules/catalog_items/lots.ex:60"
+          "lib/letflow/modules/catalog_items/router.ex::POST /api/v1/modules/catalog_items/lots",
+          "lib/letflow/modules/catalog_items/lots.ex"
         ],
         "result": "a lot of an active item (201); a retired item is refused (item_inactive); a second lot code for the item is refused (422 record_payload_invalid)"
       },
@@ -684,8 +683,8 @@
         ],
         "route": "PATCH /api/v1/modules/catalog_items/lots/:id",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:42",
-          "lib/letflow/modules/catalog_items/lots.ex:77"
+          "lib/letflow/modules/catalog_items/router.ex::PATCH /api/v1/modules/catalog_items/lots/:id",
+          "lib/letflow/modules/catalog_items/lots.ex"
         ],
         "result": "producer, mark or expiry date (YYYY-MM-DD) corrected (200); the item and the code cannot change"
       },
@@ -699,8 +698,8 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:46",
-          "lib/letflow/modules/catalog_items/lots.ex:94"
+          "lib/letflow/modules/catalog_items/router.ex::POST /api/v1/modules/catalog_items/lots/:id/retire",
+          "lib/letflow/modules/catalog_items/lots.ex"
         ],
         "result": "the lot is inactive (200)"
       },
@@ -712,8 +711,8 @@
         ],
         "route": "POST /api/v1/modules/catalog_items/lots/:id/quality",
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:51",
-          "lib/letflow/modules/catalog_items/lots.ex:108"
+          "lib/letflow/modules/catalog_items/router.ex::POST /api/v1/modules/catalog_items/lots/:id/quality",
+          "lib/letflow/modules/catalog_items/lots.ex"
         ],
         "result": "the lot quality status is changed by the transition table (200); needs CatalogLotQuality"
       }
@@ -768,8 +767,8 @@
         ],
         "route": "POST /api/v1/modules/codes/receive",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:59",
-          "lib/letflow/modules/codes/writes.ex:57"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/receive",
+          "lib/letflow/modules/codes/writes.ex"
         ],
         "result": "one not_assigned code per entry, all or nothing (201); at most 1000 entries; a taken value is refused with its index"
       },
@@ -783,8 +782,8 @@
         ],
         "route": "POST /api/v1/modules/codes/:id/assign",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:65",
-          "lib/letflow/modules/codes/writes.ex:194"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/assign",
+          "lib/letflow/modules/codes/writes.ex"
         ],
         "result": "the code is assigned to one target of type location_node, catalog_item or catalog_lot (200); a second open assignment is refused"
       },
@@ -796,11 +795,11 @@
         ],
         "route": "POST /api/v1/modules/codes/resolve",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:51",
-          "lib/letflow/modules/codes/codes.ex:195",
-          "apps/mobile/lib/features/codes/codes_resolve.dart:17",
-          "apps/mobile/lib/features/codes/scan_screen.dart:27",
-          "apps/mobile/lib/features/stock/documents/scan_fill_sheet.dart:27"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/resolve",
+          "lib/letflow/modules/codes/codes.ex",
+          "apps/mobile/lib/features/codes/codes_resolve.dart",
+          "apps/mobile/lib/features/codes/scan_screen.dart",
+          "apps/mobile/lib/features/stock/documents/scan_fill_sheet.dart"
         ],
         "result": "the scan answer: status, kind, target type and id (the storekeeper scans in the mobile app; no web screen calls this route)"
       },
@@ -814,8 +813,8 @@
         ],
         "route": "POST /api/v1/modules/codes/:id/release",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:71",
-          "lib/letflow/modules/codes/writes.ex:261"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/release",
+          "lib/letflow/modules/codes/writes.ex"
         ],
         "result": "the code is not_assigned again (200)"
       },
@@ -829,8 +828,8 @@
         ],
         "route": "POST /api/v1/modules/codes/:id/value",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:79",
-          "lib/letflow/modules/codes/writes.ex:355"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/value",
+          "lib/letflow/modules/codes/writes.ex"
         ],
         "result": "the code keeps its record and gets a new value; the old value goes to the value history (200)"
       },
@@ -844,8 +843,8 @@
         ],
         "route": "POST /api/v1/modules/codes/:id/retire",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:75",
-          "lib/letflow/modules/codes/writes.ex:293"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/retire",
+          "lib/letflow/modules/codes/writes.ex"
         ],
         "result": "the code is retired and its open assignment is closed (200)"
       }
@@ -897,10 +896,10 @@
         ],
         "route": "POST /api/v1/modules/codes/labels",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:55",
-          "lib/letflow/modules/codes/labels.ex:46",
-          "web/src/modules/codes/codesRoutes.tsx:14",
-          "web/src/modules/codes/useLabelsPrint.ts:16"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/labels",
+          "lib/letflow/modules/codes/labels.ex",
+          "web/src/modules/codes/codesRoutes.tsx::admin/codes -> CodesPage",
+          "web/src/modules/codes/useLabelsPrint.ts"
         ],
         "result": "a PDF attachment 'code-labels.pdf', one label per code in list order (200)"
       }
@@ -955,13 +954,13 @@
           "POST /api/v1/modules/codes/receive"
         ],
         "code_refs": [
-          "lib/letflow/modules/org/router.ex:44",
-          "lib/letflow/modules/locations/router.ex:48",
-          "lib/letflow/modules/catalog_items/router.ex:37",
-          "lib/letflow/modules/codes/router.ex:59",
-          "lib/letflow/modules/codes/codes.ex:110",
-          "apps/mobile/lib/features/codes/codes_resolve.dart:17",
-          "apps/mobile/lib/features/codes/scan_screen.dart:27"
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/legal-entities",
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/nodes",
+          "lib/letflow/modules/catalog_items/router.ex",
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/receive",
+          "lib/letflow/modules/codes/codes.ex",
+          "apps/mobile/lib/features/codes/codes_resolve.dart",
+          "apps/mobile/lib/features/codes/scan_screen.dart"
         ],
         "result": "every write route refused with 403 and nothing written; the two reads of the role are allowed"
       }
@@ -1021,10 +1020,10 @@
           "POST /api/v1/modules/org/units/:id/retire"
         ],
         "code_refs": [
-          "lib/letflow/modules/router_kit.ex:162",
-          "lib/letflow/modules/codes/router.ex:49",
-          "lib/letflow/modules/locations/router.ex:52",
-          "lib/letflow/modules/codes/router.ex:65"
+          "lib/letflow/modules/router_kit.ex",
+          "lib/letflow/modules/codes/router.ex",
+          "lib/letflow/modules/locations/router.ex::PATCH /api/v1/modules/locations/nodes/:id",
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/assign"
         ],
         "result": "404 with the plain not-found body (the same as an unknown id) on change, move and retire of a place and on release, value change, retire and assign of a code; the records still work for this tenant's administrator",
         "note": "The walkthrough covers locations and codes; org records are covered by the unknown-id step and the Elixir org router_test (the file creates no org data)."
@@ -1084,10 +1083,8 @@
           "POST /api/v1/modules/org/units/:id/retire"
         ],
         "code_refs": [
-          "lib/letflow/modules/router_kit.ex:42",
-          "lib/letflow/modules/router_kit.ex:56",
-          "lib/letflow/modules/router_kit.ex:73",
-          "lib/letflow/modules/locations/router.ex:88"
+          "lib/letflow/modules/router_kit.ex",
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/links/retire"
         ],
         "result": "422 field_not_allowed / field_invalid / batch_size, 404, 409 idempotency_key_reuse; no record changed"
       }
@@ -1138,10 +1135,9 @@
           "POST /api/v1/modules/org/sites"
         ],
         "code_refs": [
-          "lib/letflow/plugs/auth_pipeline.ex:216",
-          "lib/letflow/plugs/auth_pipeline.ex:228",
-          "lib/letflow/modules/org/router.ex:56",
-          "lib/letflow/modules/org/router.ex:116"
+          "lib/letflow/plugs/auth_pipeline.ex",
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/sites",
+          "lib/letflow/modules/org/router.ex::POST /api/v1/modules/org/employees/:id/retire"
         ],
         "result": "401 without a credential (missing or malformed Authorization header), 401 for a wrong or expired token, 401 for a token whose realm does not match the tenant; nothing written"
       }
@@ -1208,8 +1204,7 @@
         ],
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
-          "lib/letflow/routers/entities/record_import.ex:81",
-          "lib/letflow/routers/entities/record_import.ex:107"
+          "lib/letflow/routers/entities/record_import.ex"
         ],
         "result": "403 for catalog_item, locations, org and codes types before file conversion"
       },
@@ -1219,7 +1214,7 @@
         "functions": [],
         "route": "POST /api/v1/entities/records/:entity_type/import",
         "code_refs": [
-          "lib/letflow/routers/entities/record_import.ex:148"
+          "lib/letflow/routers/entities/record_import.ex"
         ],
         "result": "413 for an oversized record batch; 422 for malformed CSV, unknown columns, unreadable xlsx or excessive expanded workbook size"
       }
@@ -1228,7 +1223,7 @@
     "outputs": [],
     "refusals": [
       "the STOREKEEPER importing catalog_item: 403",
-      "more than 200 records: 413 before any row validation (for a file import, a type the caller cannot see answers 404 first, record_import.ex:325)",
+      "more than 200 records: 413 before any row validation (for a file import, a type the caller cannot see answers 404 first, lib/letflow/routers/entities/record_import.ex)",
       "xlsx_unreadable, xlsx_too_large, csv_malformed, csv_unknown_header: 422 with the reason"
     ],
     "scenario": "test/uat/processes/BP-MASTER-15-import-limits.json",
@@ -1272,11 +1267,11 @@
         ],
         "route": "POST /api/v1/modules/codes/resolve",
         "code_refs": [
-          "lib/letflow/modules/codes/router.ex:189",
-          "lib/letflow/modules/codes/codes.ex:195",
-          "apps/mobile/lib/features/codes/codes_resolve.dart:17",
-          "apps/mobile/lib/features/codes/scan_screen.dart:27",
-          "apps/mobile/lib/features/stock/documents/scan_fill_sheet.dart:27"
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/value",
+          "lib/letflow/modules/codes/codes.ex",
+          "apps/mobile/lib/features/codes/codes_resolve.dart",
+          "apps/mobile/lib/features/codes/scan_screen.dart",
+          "apps/mobile/lib/features/stock/documents/scan_fill_sheet.dart"
         ],
         "result": "404 for an unknown value; 200 with the target for a tenant-wide target"
       }
@@ -1302,7 +1297,7 @@
         "note": "needs a scoped target type on the tenant; Elixir resolve_router_test covers it"
       }
     ],
-    "gap": "WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test. REFRESH 2026-12-03 (origin/main): unchanged. The fail-closed branch is in lib/letflow/modules/codes/router.ex:198 (only :tenant_wide answers 200) and the declaration-less case is pinned by test/letflow/modules/codes/resolve_router_test.exs:222 (N3); the three code types are all :tenant_wide (codes.ex:125-128), so no QA record can reach the scoped branch. The row stays partial: WAITING FOR a tenant with a non-tenant-wide target type, which a walkthrough must not declare."
+    "gap": "WHY PARTIAL: unknown code (404) and a retired code (200, value only) are walked. The 404 for a code assigned to a scoped or undeclared target type needs a tenant with a record type whose scope is not tenant-wide; the QA tenants have none and a walkthrough must not declare one. Covered by the Elixir resolve_router_test. REFRESH 2026-12-03 (origin/main): unchanged. The fail-closed branch is in lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/:id/value (only :tenant_wide answers 200) and the declaration-less case is pinned by test/letflow/modules/codes/resolve_router_test.exs (N3); the three code types are all :tenant_wide (codes.ex), so no QA record can reach the scoped branch. The row stays partial: WAITING FOR a tenant with a non-tenant-wide target type, which a walkthrough must not declare."
   },
   {
     "id": "BP-MASTER-17",
@@ -1331,13 +1326,13 @@
         ],
         "route": "POST /api/v1/instances",
         "code_refs": [
-          "lib/letflow/routers/instances.ex:449",
-          "lib/letflow/routers/instances.ex:767",
-          "lib/letflow/engine.ex:694",
-          "priv/modules/org/pack.json:1",
-          "priv/modules/locations/pack.json:1",
-          "priv/modules/catalog_items/pack.json:1",
-          "priv/modules/codes/pack.json:1"
+          "lib/letflow/routers/instances.ex::POST /api/v1/instances",
+          "lib/letflow/routers/instances.ex::GET /api/v1/instances",
+          "lib/letflow/engine.ex",
+          "priv/modules/org/pack.json",
+          "priv/modules/locations/pack.json",
+          "priv/modules/catalog_items/pack.json",
+          "priv/modules/codes/pack.json"
         ],
         "result": "404 with the answer of an unknown process for each module name; STOREKEEPER 403; nothing started"
       }
@@ -1394,10 +1389,10 @@
           "POST /api/v1/modules/codes/receive"
         ],
         "code_refs": [
-          "lib/letflow/modules/router_kit.ex:73",
-          "lib/letflow/modules/locations/router.ex:48",
-          "lib/letflow/modules/codes/router.ex:59",
-          "test/letflow/modules/locations/router_test.exs:297"
+          "lib/letflow/modules/router_kit.ex",
+          "lib/letflow/modules/locations/router.ex::POST /api/v1/modules/locations/nodes",
+          "lib/letflow/modules/codes/router.ex::POST /api/v1/modules/codes/receive",
+          "test/letflow/modules/locations/router_test.exs"
         ],
         "result": "replay: same record id, one record; same key other body: 409 idempotency_key_reuse"
       }
@@ -1450,12 +1445,8 @@
           "POST /api/v1/modules/codes/receive"
         ],
         "code_refs": [
-          "lib/letflow/modules/locations/tree.ex:145",
-          "lib/letflow/modules/locations/tree.ex:311",
-          "lib/letflow/modules/locations/tree.ex:448",
-          "lib/letflow/modules/codes/writes.ex:62",
-          "lib/letflow/modules/codes/writes.ex:152",
-          "lib/letflow/modules/codes/writes.ex:153"
+          "lib/letflow/modules/locations/tree.ex",
+          "lib/letflow/modules/codes/writes.ex"
         ],
         "result": "422 cycle / has_active_descendants / parent_inactive / entry_invalid / batch_size; 404 unknown parent; nothing written"
       }
@@ -1506,8 +1497,8 @@
           "GET /api/v1/modules/catalog_items/convert"
         ],
         "code_refs": [
-          "lib/letflow/modules/catalog_items/router.ex:49",
-          "lib/letflow/modules/catalog_items/convert_read.ex:18"
+          "lib/letflow/modules/catalog_items/router.ex::POST /api/v1/modules/catalog_items/lots/:id/retire",
+          "lib/letflow/modules/catalog_items/convert_read.ex"
         ],
         "result": "200 {amount, rounded, via}; 404 unknown unit or item; 422 conversion_not_found, density_missing, conversion_ambiguous, dimension_mismatch, invalid_amount, invalid_conversion_row"
       }
@@ -1569,8 +1560,8 @@
           "PATCH /api/v1/tenant/settings"
         ],
         "code_refs": [
-          "lib/letflow/routers/tenant_settings.ex:46",
-          "lib/letflow/identity/tenant_settings.ex:35"
+          "lib/letflow/routers/tenant_settings.ex::GET /api/v1/tenant/settings",
+          "lib/letflow/identity/tenant_settings.ex"
         ],
         "result": "today the closed list of keys has no flat mark and the PATCH refuses an unknown key; planned: the mark is accepted, a boolean, absent = not flat"
       },
@@ -1582,8 +1573,8 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/release.ex:567",
-          "lib/letflow/release/tenant_onboarding_check.ex:105"
+          "lib/letflow/release.ex",
+          "lib/letflow/release/tenant_onboarding_check.ex"
         ],
         "result": "the report for the tenant, the final line READY or RED"
       },
@@ -1595,8 +1586,7 @@
         ],
         "route": null,
         "code_refs": [
-          "lib/letflow/release/tenant_onboarding_check.ex:455",
-          "lib/letflow/release/tenant_onboarding_check.ex:503"
+          "lib/letflow/release/tenant_onboarding_check.ex"
         ],
         "result": "today: storekeeper_missing / storekeeper_link_missing when no active STOREKEEPER member linked to an employee (line 455 onward), active_employee_count when the count is not exactly 1 (line 503 onward); planned: for a tenant marked flat neither is raised (the line shows INFO with the counts), employee user links stay checked"
       }

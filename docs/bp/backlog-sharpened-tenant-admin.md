@@ -22,9 +22,9 @@ assert the default role matrix of the tenant under test, not a rule.
 
 1. Practice: a static check must agree with the router (test oracle fidelity; no standard clause, a tooling rule).
 2. Core vs tenant: all core (scripts). No customization point.
-3. Place: `scripts/uat/check_processes.py:75-83` (`forwarded_mounts`, reads the `forward("/tenant/x", to: ...)` lines of
-   `lib/letflow/plugs/api_pipeline.ex:222-271`) and `:207-218` (`Routes.match`, the branch
-   `mount + route` for a route of only wildcards or an empty path). Test: `scripts/uat/tests/test_check_processes.py:318-346`.
+3. Place: `scripts/uat/check_processes.py` (`forwarded_mounts`, reads the `forward("/tenant/x", to: ...)` lines of
+   `lib/letflow/plugs/api_pipeline.ex`) (`Routes.match`, the branch
+   `mount + route` for a route of only wildcards or an empty path). Test: `scripts/uat/tests/test_check_processes.py`.
    I ran `Routes.match` on main: PUT `/api/v1/tenant/scope-enforcement`, PATCH `/api/v1/tenant/settings`,
    POST `/api/v1/tenant/solutions`, POST `/api/v1/tenant/role-scope-grants`, PUT `/api/v1/tenant/logo`,
    GET `/api/v1/tenant/config-bundle`, POST `/api/v1/number-sequences` all return True; an unknown
@@ -52,12 +52,12 @@ assert the default role matrix of the tenant under test, not a rule.
 
 1. Sources: OWASP ASVS V12 (file upload: type, size, content check); OWASP File Upload Cheat Sheet (UNVERIFIED).
 2. Core vs tenant: limits and allowed types are core; the logo feature itself is switched by the setting
-   `:tenant_logo_upload_enabled` (default false, `config/config.exs:236`), a deployment setting, not a tenant one.
+   `:tenant_logo_upload_enabled` (default false, `config/config.exs`), a deployment setting, not a tenant one.
 3. Place: delivered by `9464cb5fb` (#5384): `test/uat/processes/SEC-TENANT-ADMIN-01-upload-refusals.json` (9 steps).
-   Pitfall that still matters: with the flag off the logo route answers 404 (`tenant_logo.ex:25-31`), so the logo
+   Pitfall that still matters: with the flag off the logo route answers 404 (`tenant_logo.ex`), so the logo
    refusal steps are meaningless unless the QA tenant has the flag on (state this as a precondition; the map
    BP-38 stays `partial` for this reason, if the flag is off on QA).
-4. Acceptance: wrong type 4xx with the allowed list (`tenant_logo.ex:21`), oversize 413, wrong signature refused,
+4. Acceptance: wrong type 4xx with the allowed list (`tenant_logo.ex`), oversize 413, wrong signature refused,
    re-read shows nothing stored.
 5. **Verdict: NEEDS A CHANGE OF THE ROW.** Delivered (#5384). Open only the question "is the logo flag on in QA".
 
@@ -76,8 +76,8 @@ assert the default role matrix of the tenant under test, not a rule.
 
 1. Sources: OWASP ASVS V4 (privilege escalation); separation of duties as in ISO/IEC 27001:2022 Annex A
    "segregation of duties" control (UNVERIFIED number); COSO internal control, principle on segregation (UNVERIFIED).
-2. Core vs tenant: the guard is core (`lib/letflow/engine/separation_of_duties.ex:82`); which node requires it is
-   tenant (approval rules, `PUT /approval-rules/:definition_name/:node_id`, `approval_rules.ex:38`).
+2. Core vs tenant: the guard is core (`lib/letflow/engine/separation_of_duties.ex::Letflow.Engine.SeparationOfDuties.check`); which node requires it is
+   tenant (approval rules, `PUT /approval-rules/:definition_name/:node_id`, `approval_rules.ex`).
 3. Place: delivered by `161d00f3f` (#5385): `SEC-ID-09-minted-token-cannot-escalate.json` (10 steps) and BP-40's
    file path in the same commit. `docs/bp/tenant-admin.json` still shows BP-35/40 `partial`.
 4. Acceptance: a token cannot mint a token (refused); the same user cannot complete the task of a document it
@@ -87,12 +87,12 @@ assert the default role matrix of the tenant under test, not a rule.
 
 ## NOTE FOR T-3781 (TA-B6) Web: audit log CSV export button
 
-1. Sources: RFC 4180 (CSV format; the route emits CRLF lines and a header, `audit.ex:149,407`); ISO/IEC 27001:2022
+1. Sources: RFC 4180 (CSV format; the route emits CRLF lines and a header, `audit.ex`); ISO/IEC 27001:2022
    Annex A logging control, protection of log information (UNVERIFIED number).
 2. Core vs tenant: export is core; who may read the audit is a role grant (`AuditRead`).
-3. Place: ALREADY ON MAIN: `web/src/pages/admin/AuditLogPage.tsx:105-121` (`onExport`, `auditApi.exportCsv`),
-   button `:146-148`, truncation notice `:152-157` (header `x-audit-export-truncated`), messages `audit.export`,
-   `audit.export.truncated`, `audit.export.failed`; test `web/src/pages/admin/__tests__/AuditLogPage.t1557.test.tsx:67-80`.
+3. Place: ALREADY ON MAIN: `web/src/pages/admin/AuditLogPage.tsx` (`onExport`, `auditApi.exportCsv`),
+   button , truncation notice  (header `x-audit-export-truncated`), messages `audit.export`,
+   `audit.export.truncated`, `audit.export.failed`; test `web/src/pages/admin/__tests__/AuditLogPage.t1557.test.tsx`.
    Delivered by `19fc7d2e8` (#4097).
 4. Acceptance: nothing to build.
 5. **Verdict: NEEDS A CHANGE OF THE ROW.** The row's premise (no button) is wrong; close the task as already
@@ -105,15 +105,15 @@ assert the default role matrix of the tenant under test, not a rule.
    sequential unique invoice number (UNVERIFIED article); Fowler, *Patterns of Enterprise Application Architecture*
    (identity field) (UNVERIFIED, concept only).
 2. Core vs tenant: the numbering engine and the uniqueness are core; key, prefix, padding and period are the tenant's
-   setting (`@definition_keys ~w(key entity_type prefix padding period)`, `number_sequences.ex:37`).
-3. Place: API only (no web file mentions `number-sequences`; I grepped `web/src`). Routes `number_sequences.ex:39` POST and
-   `:49` GET, permission `NumberSequencesManage`, `scope: :tenant_wide`. Web start: a new `web/src/pages/admin/`
-   page, a route in `web/src/router.tsx` beside `admin/approval-rules` (`:172`), wrapped in
+   setting (`@definition_keys ~w(key entity_type prefix padding period)`, `number_sequences.ex`).
+3. Place: API only (no web file mentions `number-sequences`; I grepped `web/src`). Routes `number_sequences.ex` POST and
+    GET, permission `NumberSequencesManage`, `scope: :tenant_wide`. Web start: a new `web/src/pages/admin/`
+   page, a route in `web/src/router.tsx` beside `admin/approval-rules` (), wrapped in
    `<RequirePermission permission={P.NumberSequencesManage}>`.
    **The API is create + list only: no update, no delete.** The row's "sets the document number format" means
    "creates a definition once"; the screen must say a definition cannot be changed (a wrong prefix needs a new key).
    Refusals: 422 `invalid number sequence definition` (changeset), 422 `entity type cannot be numbered` (managed,
-   append-only or unknown type: one text on purpose, `number_sequences.ex:97-103`); 403 without the permission.
+   append-only or unknown type: one text on purpose, `number_sequences.ex`); 403 without the permission.
 4. Acceptance: list shows rows; create form with the five fields; both 422 texts shown by their catalogue keys;
    the screen is hidden from a role without the permission; a nav entry (list route only) with the count pins
    (`navRoleWalk` EXPECTED_COUNT, label pins) and kk catalogue values not equal to ru unless allow-listed.
@@ -128,13 +128,13 @@ assert the default role matrix of the tenant under test, not a rule.
    ch. on managing configuration; UNVERIFIED chapter); ASVS V12 for the logo upload (UNVERIFIED).
 2. Core vs tenant: bundle format and import validation are core; the contents are the tenant's configuration.
 3. Place: `web/src/pages/admin/AppearanceSettingsPage.tsx` has no logo or bundle code (grepped). Routes:
-   `tenant_logo.ex:25` PUT and `:29` DELETE (permission `TenantSettingsManage`), `tenant_config_bundle.ex:28` GET export,
-   `:32` POST `/import`. Pitfalls the code shows:
+   `tenant_logo.ex` PUT DELETE (permission `TenantSettingsManage`), `tenant_config_bundle.ex` GET export,
+    POST `/import`. Pitfalls the code shows:
    (a) **the logo route answers 404 unless `:tenant_logo_upload_enabled` is true** (default false,
-   `config/config.exs:236`): the screen must show the logo block only when the route exists, or the row needs the
+   `config/config.exs`): the screen must show the logo block only when the route exists, or the row needs the
    flag turned on first (a deployment decision: flag it for the owner);
-   (b) the PUT body is the RAW image bytes with the image content type (`tenant_logo.ex:36-44`), and `web/src/api/client.ts`
-   has `postRaw` (`:408`) but no raw PUT: add a `putRaw` there (shared file, a same-file lock with siblings);
+   (b) the PUT body is the RAW image bytes with the image content type (`tenant_logo.ex`), and `web/src/api/client.ts`
+   has `postRaw` () but no raw PUT: add a `putRaw` there (shared file, a same-file lock with siblings);
    (c) the bundle import is JSON, the export `parts` option exists (`export_parts`), read it before the UI offers parts;
    (d) the import is a tenant-wide write: confirm dialog and the refusal texts of `tenant_config_bundle.ex`.
 4. Acceptance: upload png/jpeg/webp shows the new logo; other type shows the refusal; remove restores the default;
@@ -147,13 +147,13 @@ assert the default role matrix of the tenant under test, not a rule.
 1. Sources: the template-and-channel split is the notification pattern of Hohpe and Woolf, *Enterprise Integration
    Patterns* (2003), "Message Translator" (UNVERIFIED); GDPR art. 5(1)(c) data minimisation for what a delivery log keeps
    (UNVERIFIED); placeholder allow-lists are a defence against template injection (OWASP, UNVERIFIED).
-2. Core vs tenant: the COMPILED catalogue of keys and placeholders is core (`notification_templates.ex:60`, no write
-   route); the TEXT of a key per locale is the tenant's customization (`PUT /:template_key`, `:69`); delete returns the
-   core default (`:73`).
+2. Core vs tenant: the COMPILED catalogue of keys and placeholders is core (`notification_templates.ex`, no write
+   route); the TEXT of a key per locale is the tenant's customization (`PUT /:template_key`); delete returns the
+   core default ().
 3. Place: existing web: `web/src/api/notificationTemplates.ts` (catalogue only) and
-   `hooks/useNotificationTemplateCatalogue.ts`. Routes: GET `/` `:40` (tenant overrides), PUT `/:template_key` `:69`,
-   DELETE `:73`, POST `/:template_key/preview` `:77` (all `NotificationTemplatesManage`, held by TENANT_ADMIN and
-   PLATFORM_ADMIN in `priv/permission_matrix/effective.golden:300,860`); log: GET `notification_deliveries.ex:22` with
+   `hooks/useNotificationTemplateCatalogue.ts`. Routes: GET `/`  (tenant overrides), PUT `/:template_key` ,
+   DELETE , POST `/:template_key/preview`  (all `NotificationTemplatesManage`, held by TENANT_ADMIN and
+   PLATFORM_ADMIN in `priv/permission_matrix/effective.golden`); log: GET `lib/letflow/routers/notification_deliveries.ex::GET /api/v1/notification-deliveries` with
    `?status=` (422 `status is invalid`), rows carry `template_key, locale, recipient_user_id, status, reason,
    trigger_ref, inserted_at`. The row's "split in two" is right: slice 1 list, edit, preview, delete (reset to default);
    slice 2 the log.

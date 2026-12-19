@@ -206,7 +206,7 @@ independently re-verified correct (REVIEWER PASS,
 but its PR (#1033) then failed CI with a NEW `too_many_connections` failure not
 present before — isolated to exactly one test:
 `Letflow.Engine.Lua.ExecutorTest`'s ISS-0426 partition self-check
-(`test/letflow/engine/lua/executor_test.exs:1432`), which spawns a **nested**
+(`test/letflow/engine/lua/executor_test.exs`), which spawns a **nested**
 `mix test --only lua_wallclock_race ...` subprocess via `System.cmd/3` to prove
 that isolated partition still passes.
 

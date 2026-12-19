@@ -24,15 +24,15 @@ marked UNVERIFIED.
 
 | Part | Where | Use in H5 |
 |---|---|---|
-| The HR permission "Chief HR Officer" (P-1, option A) | `lib/letflow/api/authorization.ex:159` (`:HrAccess`, held by no built-in role), `:1974` | every H5 route and screen asks for it |
-| The working calendar of the country: rows `public_holiday`, `day_off_moved`, `worked_instead`, `short_day` | `lib/letflow/country_pack/working_calendar.ex:11-14` (kinds), `:76` (`rows/2`), `:81` (`covers?/2`) | the source of the public holidays inside a leave (decision D2) |
-| The days of annual leave per year: tenant setting `leave.days_per_year`, never below the country minimum | `lib/letflow/identity/tenant_settings.ex:39` (allowed keys), `lib/letflow/identity/tenant.ex:413` (`validate_leave_days`), `lib/letflow/country_pack.ex:122` (`leave_minimum`), the effective value shown by `lib/letflow/routers/tenant_settings.ex:96` | the accrual rate of the balance (decision D4) |
-| The tenant settings write: one route `PATCH /tenant/settings` under `:TenantSettingsManage` | `lib/letflow/routers/tenant_settings.ex:11-12` | the new holidays setting is one more allowed key of it (decision D1) |
-| The country pack's own note that "a leave that spans a public holiday" changes an algorithm and was left out until a tenant needs it | `lib/letflow/country_pack.ex:58-60` | this slice is that moment: the algorithm is in core code, the choice is a tenant setting |
-| One-action approval on a route stage (executor = approver, two log facts) | `lib/letflow/approval/stage.ex:184-187` (`one_action_fact!`) | "Execute and approve" in `one person` mode |
-| The versioned documents service: draft, issue with a number, cancel | `lib/letflow/documents.ex:299` (`create_draft`), `:576` (`issue`), `:1035` (`cancel`) | the application and the order are documents of this service |
-| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex:500` (`cancel_number`) | the К series of the order |
-| The tenant copy of a country default print form | `lib/letflow/documents/official_form_templates.ex:77` (`copy_default`), `:209` (`active_for_print`) | the two print forms of this slice |
+| The HR permission "Chief HR Officer" (P-1, option A) | `lib/letflow/api/authorization.ex` (`:HrAccess`, held by no built-in role) | every H5 route and screen asks for it |
+| The working calendar of the country: rows `public_holiday`, `day_off_moved`, `worked_instead`, `short_day` | `lib/letflow/country_pack/working_calendar.ex` (kinds) (`rows/2`) (`covers?/2`) | the source of the public holidays inside a leave (decision D2) |
+| The days of annual leave per year: tenant setting `leave.days_per_year`, never below the country minimum | `lib/letflow/identity/tenant_settings.ex` (allowed keys), `lib/letflow/identity/tenant.ex` (`validate_leave_days`), `lib/letflow/country_pack.ex` (`leave_minimum`), the effective value shown by `lib/letflow/routers/tenant_settings.ex::POST /api/v1/tenant/settings/country-pack/load` | the accrual rate of the balance (decision D4) |
+| The tenant settings write: one route `PATCH /tenant/settings` under `:TenantSettingsManage` | `lib/letflow/routers/tenant_settings.ex` | the new holidays setting is one more allowed key of it (decision D1) |
+| The country pack's own note that "a leave that spans a public holiday" changes an algorithm and was left out until a tenant needs it | `lib/letflow/country_pack.ex` | this slice is that moment: the algorithm is in core code, the choice is a tenant setting |
+| One-action approval on a route stage (executor = approver, two log facts) | `lib/letflow/approval/stage.ex` (`one_action_fact!`) | "Execute and approve" in `one person` mode |
+| The versioned documents service: draft, issue with a number, cancel | `lib/letflow/documents.ex` (`create_draft`) (`issue`) (`cancel`) | the application and the order are documents of this service |
+| Number sequences, a cancelled number returns only if last, else a logged gap | `lib/letflow/number_sequences.ex` (`cancel_number`) | the К series of the order |
+| The tenant copy of a country default print form | `lib/letflow/documents/official_form_templates.ex` (`copy_default`) (`active_for_print`) | the two print forms of this slice |
 
 **What H5 needs from the earlier HR slices (PLANNED, not on the trunk).** H1: the HR module shell, the employee card with the
 status `candidate / working / dismissed`, the change log, the Company signer. H2: the order engine (states, the К series, the
@@ -85,9 +85,9 @@ this slice.
 
 | Item | Design |
 |---|---|
-| Key | `leave.public_holidays` in the tenant settings (one more key of `@allowed_keys`, `lib/letflow/identity/tenant_settings.ex:39`), values `excluded` and `counted`; an absent key reads `excluded` (the owner's default), the way an absent `country` reads KZ (`lib/letflow/country_pack.ex:53-54`) |
-| Who sets it | the tenant administrator through the existing `PATCH /tenant/settings` (`:TenantSettingsManage`, `lib/letflow/routers/tenant_settings.ex:11-12`). It is company configuration, not HR data, so it stays with the administrator like `leave.days_per_year`; the GET of the same router shows the effective value as it shows `leave.days_per_year` (`:88`). Any other value is refused by the settings validation with a plain sentence |
-| `excluded` | leave days = the calendar days from "from" to "to", both included, MINUS the days that carry a `public_holiday` row of the tenant's country calendar (`WorkingCalendar.rows/2`, kinds at `working_calendar.ex:11-14`). A public holiday on a Saturday or Sunday is excluded too (it is a calendar day of the leave and a holiday by the row) |
+| Key | `leave.public_holidays` in the tenant settings (one more key of `@allowed_keys`, `lib/letflow/identity/tenant_settings.ex`), values `excluded` and `counted`; an absent key reads `excluded` (the owner's default), the way an absent `country` reads KZ (`lib/letflow/country_pack.ex`) |
+| Who sets it | the tenant administrator through the existing `PATCH /tenant/settings` (`:TenantSettingsManage`, `lib/letflow/routers/tenant_settings.ex`). It is company configuration, not HR data, so it stays with the administrator like `leave.days_per_year`; the GET of the same router shows the effective value as it shows `leave.days_per_year` (). Any other value is refused by the settings validation with a plain sentence |
+| `excluded` | leave days = the calendar days from "from" to "to", both included, MINUS the days that carry a `public_holiday` row of the tenant's country calendar (`WorkingCalendar.rows/2`, kinds at `lib/letflow/country_pack/working_calendar.ex`). A public holiday on a Saturday or Sunday is excluded too (it is a calendar day of the leave and a holiday by the row) |
 | `counted` | leave days = the calendar days from "from" to "to", both included |
 | Not excluded in either mode | `day_off_moved` days (a weekday that is a day off by transfer, not a holiday by law), weekends, `short_day` and `worked_instead` days: they are calendar days of the leave. **BA decision, UNVERIFIED against the Labour Code** (the analyst read no article saying which days are excluded; a tenant whose practice differs sets `counted` and corrects by the balance correction, or asks for a core change: a deviation flagged in section 6) |
 | Which leave types | the setting applies to all three types of this slice: annual paid, without pay, study (the order prints one number of calendar days for every type). UAT assumption, to be confirmed by the process owner |
@@ -118,7 +118,7 @@ this slice.
 
 | Id | Decision | Source and reason |
 |---|---|---|
-| D1 | The holidays rule is ONE tenant setting `leave.public_holidays` = `excluded` (default) or `counted`, set by the tenant administrator through the existing tenant settings route | owner answer 2 (D-276); `tenant_settings.ex:39`; `country_pack.ex:58-60` (an algorithm, not a table) |
+| D1 | The holidays rule is ONE tenant setting `leave.public_holidays` = `excluded` (default) or `counted`, set by the tenant administrator through the existing tenant settings route | owner answer 2 (D-276); `tenant_settings.ex`; `lib/letflow/country_pack.ex` (an algorithm, not a table) |
 | D2 | Only `public_holiday` rows of the country calendar are excluded; transferred days off are counted | BA decision, UNVERIFIED (section 2) |
 | D3 | The order stores the counted days, the number of excluded holidays and the setting value used; nothing is recounted later | an approved order is fixed (controls.md 3) |
 | D4 | Accrual is computed from the assignment start and `leave.days_per_year`; only taken, returned, compensation and correction movements are stored | entities.md 1.10 and line 9 (designer's choice); D-223 |
@@ -129,7 +129,7 @@ this slice.
 | D9 | "Pay with the salary of month" is typed text on the order (no payroll in the product, D-262) | the example order; entities.md 1.5 |
 | D10 | Legal basis sentences are template text and stay UNVERIFIED | README "Legal claims" |
 | D11 | Masking, encryption, a reveal action and a read log are NOT part of this slice (owner D-277): every field is an ordinary field under the HR permission and the change log | D-277 |
-| D12 | The holidays setting is configuration, not HR data, so it is NOT behind `:HrAccess`: the tenant administrator sets it, as he sets `leave.days_per_year` | P-1 carve-out is for HR data only (`authorization.ex:159`) |
+| D12 | The holidays setting is configuration, not HR data, so it is NOT behind `:HrAccess`: the tenant administrator sets it, as he sets `leave.days_per_year` | P-1 carve-out is for HR data only (`lib/letflow/api/authorization.ex`) |
 
 ## 5. CORE and TENANT CUSTOMIZATION (D-251, D-252)
 
@@ -148,7 +148,7 @@ permission guards every read and write.
 
 **TENANT CUSTOMIZATION (upgrade-safe):** `leave.public_holidays` (excluded or counted); `leave.days_per_year` (never below the
 country minimum, existing); the print templates of the application and the order (copied from the KZ default and edited,
-`official_form_templates.ex:77`); the prefix and suffix of the К series; the module's `approval` setting. **Not customizable:**
+`lib/letflow/documents/official_form_templates.ex`); the prefix and suffix of the К series; the module's `approval` setting. **Not customizable:**
 which calendar kinds count as holidays (D2), the numbering at approval, the refusal rules R1 to R8.
 
 ## 6. Deviations flagged (none blocks the design)

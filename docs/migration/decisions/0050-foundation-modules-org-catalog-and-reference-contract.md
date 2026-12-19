@@ -75,7 +75,7 @@ the advisor (letflow-ec, Q10, relayed 2026-10-14):
 * `org` (built in slice 0): `org_legal_entity`, `org_site`, `org_unit` (tree via a parent id),
   `org_unit_membership` (Letflow user id to org unit id). No employee entity. The `parent`
   field is a `:string` id in slice 1 (declarative-only references, D3.6 KNOWN LIMIT); a
-  self-referential FK is legal (`validator.ex:620-642`) but is not used in slice 1.
+  self-referential FK is legal (`validator.ex`) but is not used in slice 1.
 * `catalog_items` (module id; built in slice 0): `item`, `uom`. Entity types are `catalog_item` and `catalog_uom` (D6).
 * NOT built in slice 0, listed for naming only: `position` (org) and `counterparty` (`catalog_items`,
   slice 2 per the architect). Neither gets an entity definition, pack entry or table until a
@@ -85,7 +85,7 @@ the advisor (letflow-ec, Q10, relayed 2026-10-14):
 
 Each is an application module under D1/D2 of 0039: manifest, `pack` at
 `priv/modules/<id>/pack.json`, entity definitions beside it (the shape `exam` already uses,
-`docs/guides/adding-an-application-module.md:176-180`).
+`docs/guides/adding-an-application-module.md`).
 
 ### D2. Public read API per foundation module
 
@@ -102,11 +102,11 @@ record API; the lookup is the supported path because it is the place the "active
 
 1. **Immutable id.** A reference is the target's `record_id` (uuid). A business code
    (item code, BIN) is declared `unique` (constraint type `:unique` only,
-   `validator.ex:238-243`) but is never the referenced key.
+   `validator.ex`) but is never the referenced key.
 2. **Retire, never delete.** Retire sets `active=false` through a normal update. No new
    document may reference a retired record (checked via `active?`, D2); existing references
    stay valid. No hard delete: enforced in slice 1 by module code AND by the `managed_by` write lock on every foundation type (D7). A database backstop
-   (`ON DELETE RESTRICT`, `lib/letflow/entities/definition/ddl.ex:59-70`) exists only where an
+   (`ON DELETE RESTRICT`, `lib/letflow/entities/definition/ddl.ex`) exists only where an
    FK is promoted, which slice 1 does not do (D3.6 KNOWN LIMIT).
 3. **Rename is an ordinary update.** The id does not change, so references do not break.
 4. **Snapshot for legal documents.** Purchase request, З-forms and СНТ copy name, UoM and
@@ -116,7 +116,7 @@ record API; the lookup is the supported path because it is the place the "active
 6. **Reference storage in slice 1: declarative-only (KNOWN LIMIT).** Store the id as a
    `:string` field and validate in the module via `lookup`/`active?`. No new core reference
    type and NO database FK in slice 1, because activation promotes only fields named in a
-   `constraints` entry (0052 fact 5; `ensure_column_promotions/2`, `definitions.ex:482-518`).
+   `constraints` entry (0052 fact 5; `ensure_column_promotions/2`, `definitions.ex`).
    Consequences accepted: the database does not stop a dangling or hard-deleted target;
    integrity rests on module code and on retire-only; a cross-pack FK is not proven (NOT FOUND
    below). A later slice may promote FKs; that needs its own record.
@@ -130,7 +130,7 @@ membership row; there is no employee record.
 ### D5. Install order
 
 Installation honours `depends_on`: the foundation module is installed before any consumer
-(`docs/guides/adding-an-application-module.md:190-195`; `installs.ex` rejects an install
+(`docs/guides/adding-an-application-module.md`; `installs.ex` rejects an install
 whose `depends_on` is unsatisfied). A solution lists foundation modules first or relies on
 dependency-order install (D6 of 0039). Retire/rename/snapshot rules are enforced in module
 code, not in pack content, consistent with 0029 (scripts and rules stay out of packs).
@@ -138,7 +138,7 @@ code, not in pack content, consistent with 0029 (scripts and rules stay out of p
 ### D6. Entity-type naming rule (decided, not open)
 
 Entity types are tenant-wide by bare name, and activating a definition demotes every other
-definition of the same name (`lib/letflow/entities/definitions.ex:376-393`). A tenant that
+definition of the same name (`lib/letflow/entities/definitions.ex`). A tenant that
 already has its own `item` type would be silently superseded by a module install. Rule: every
 entity type a module ships is prefixed with the module's declared entity prefix (the module id,
 except `catalog_items`, whose prefix is `catalog_` so the types read `catalog_item` and
@@ -154,12 +154,12 @@ it cannot be an ordinary freely writable entity:
 
 * Intended: `org_unit` and `org_unit_membership` are written only through `org` module routes
   that require `:UsersGroupsRolesManage` (held by `TENANT_ADMIN` and `PLATFORM_ADMIN`,
-  `docs/roles.md:86`).
+  `docs/roles.md`).
 * **Known gap (verified, motivates the ruling): nothing today stops generic writes to these
   types.** `lib/letflow/entities/type_access.ex` is READ-side only (REQ-394). Generic record
   writes are gated only by the coarse `:EntitiesRecordsWrite` / `:EntitiesRecordsImport`
-  permissions (routes `lib/letflow/routers/entities.ex:293,297,301,314`), which
-  `docs/roles.md:99` gives to `PLATFORM_ADMIN`, `PROCESS_OPERATOR` and `TENANT_ADMIN`
+  permissions (routes `lib/letflow/routers/entities.ex`), which
+  `docs/roles.md` gives to `PLATFORM_ADMIN`, `PROCESS_OPERATOR` and `TENANT_ADMIN`
   tenant-wide. A `PROCESS_OPERATOR` could PATCH `org_unit.parent`, bypassing `move_org_unit`,
   the cycle rule and the audit.
 * **DECISION (advisor session letflow-ec, Q9, OP9 ACCEPT): a general core "module-managed
@@ -175,9 +175,9 @@ it cannot be an ordinary freely writable entity:
   stock-movement ledger will need the same lock. Today the flag does not
   exist (`grep managed_by lib`: no hits; NOT FOUND). Placement notes for the designer
   (verified): modules call `Records.create_record/2` / `update_record/2` directly (exam:
-  `lib/letflow/modules/exam/anti_cheat.ex:258`, `session.ex:1064`), so the lock cannot be an
+  `lib/letflow/modules/exam/anti_cheat.ex`, `lib/letflow/modules/exam/session.ex`), so the lock cannot be an
   unconditional refusal inside `Records.*`; it sits at the generic HTTP handlers
-  (`entities.ex:293,297,301,314`) at minimum, with the module path identified by caller, not by
+  (`lib/letflow/routers/entities.ex`) at minimum, with the module path identified by caller, not by
   request data. Core change; adds to the 0051 core footprint.
   * **How `managed_by` is declared (REVIEWER F2, SECURITY M4).** The pack JSON shape is closed, so the
     declaration is not a free tenant-writable field: it comes from the owning module's code / manifest
@@ -185,9 +185,9 @@ it cannot be an ordinary freely writable entity:
     is IMMUTABLE once set. Whether this needs a new validator field or a pack-schema change: for the
     designer (NOT VERIFIED; no `managed_by` exists today).
   * **Tamper-proofing (M4).** `EntitiesDefinitionsWrite` is held by `PROCESS_DESIGNER`, and activating a
-    same-name definition demotes the existing one (`definitions.ex:376-393`). The definitions API
-    (create `POST /definitions` `entities.ex:261`, activate `POST /definitions/:name/activate`
-    `entities.ex:257`, and any other definitions write route) therefore REFUSES (uniform 403 body) any
+    same-name definition demotes the existing one (`definitions.ex`). The definitions API
+    (create `POST /definitions` `lib/letflow/routers/entities.ex`, activate `POST /definitions/:name/activate`
+    `lib/letflow/routers/entities.ex`, and any other definitions write route) therefore REFUSES (uniform 403 body) any
     create / update / activate / deprecate / delete of a definition whose type name is held by a managed
     type, and refuses creating a NEW type whose name collides with a managed type of ANY installed module, and refuses removing or altering `managed_by` (and the 0051 D6 scope-column / `tenant_wide`
     declarations, which follow the same rule). A test per route: `PROCESS_DESIGNER` cannot supersede
@@ -204,7 +204,7 @@ it cannot be an ordinary freely writable entity:
 * Who may re-parent: only that permission, via a dedicated `move_org_unit` action, never by
   patching the `parent` field through the generic API.
 * Cycle prevention: the action rejects a move that makes a node its own ancestor (the
-  self-referential FK, `validator.ex:620-642`, does not prevent cycles), and rejects a
+  self-referential FK, `validator.ex`, does not prevent cycles), and rejects a
   parent that is retired. A test must cover a direct and a transitive cycle.
 * The `org` move action enforces the depth bound 0051 D3 relies on (12).
 * Every insert/move/retire is audited (0051 D8).
@@ -225,7 +225,7 @@ not chosen. Amendment:
   writer; no module-side SQL on the table.
 * A core consistency check (orphans, cycles, depth over the bound of 12) ships as (1) a
   mix-check test and (2) an admin endpoint. The endpoint's permission atom is for the designer
-  (proposal: `:UsersGroupsRolesManage`, `docs/roles.md:86`); the check is read-only.
+  (proposal: `:UsersGroupsRolesManage`, `docs/roles.md`); the check is read-only.
 * ACCEPTED DEVIATION from "no new core tables": a core-owned security index (Deviations 1).
 * Residual divergence risk (projection vs entity) is bounded by D7's write lock plus the
   same-transaction rule, and detected by the consistency check.
@@ -258,39 +258,39 @@ of this record changes.
 
 | Capability | Evidence |
 |---|---|
-| Entity field types: `:string :integer :decimal :boolean :date :datetime :enum :json :localized_text`. No reference/uuid type | `lib/letflow/entities/definition/validator.ex:50-60` |
-| Named unique constraints over several fields; unique-only | `validator.ex:238-243`; `lib/letflow/entities/definition/ddl.ex:408-435`; example `priv/modules/exam/entity_definitions/exam_manual_question.json:44-49` |
-| `foreign_keys` with `field` + `references_entity`; shape validated | `validator.ex:205-231`; FK field coverage `validator.ex:362-377` |
-| Self-referential FK now legal (needed for the org-unit tree) | `validator.ex:620-642` (Rule 9 lifted, REQ-324) |
-| FK column is physical `uuid` pointing at `record_id`; `ON DELETE RESTRICT` | `lib/letflow/entities/definition/ddl.ex:268-285`, `:59-70` |
-| FK targets resolved by entity-type name only (`table_name_for_entity_type`) | `lib/letflow/tenant_provisioning.ex:1796-1806` |
-| Pack installs entity definitions and in-pack FKs already work | `priv/modules/exam/entity_definitions/answer_option.json` (fk to `question`); `solution_pack.ex:946` |
-| `depends_on` enforced at install, `on_install/2` after pack | `docs/guides/adding-an-application-module.md:190-195`; `lib/letflow/modules/installs.ex:70-86` (`install/3` at 73, `on_install` call at 82) |
-| Boundary check lets module `a` reference module `b` iff `b` in `a`'s `depends_on` | `lib/mix/tasks/letflow.check_boundaries.ex:21-36` (Rule 3 code at 230) |
-| Catalog validates `depends_on` names a registered module | `lib/letflow/modules/catalog.ex:215-225` |
-| Dependent-module fixture exists | `test/support/modules/fixture_dependent/fixture_dependent.ex:24` |
-| Record write API | `lib/letflow/entities/records.ex:160,192,226` (create / update / delete) |
+| Entity field types: `:string :integer :decimal :boolean :date :datetime :enum :json :localized_text`. No reference/uuid type | `lib/letflow/entities/definition/validator.ex` |
+| Named unique constraints over several fields; unique-only | `validator.ex`; `lib/letflow/entities/definition/ddl.ex`; example `priv/modules/exam/entity_definitions/exam_manual_question.json` |
+| `foreign_keys` with `field` + `references_entity`; shape validated | `validator.ex`; FK field coverage `validator.ex` |
+| Self-referential FK now legal (needed for the org-unit tree) | `validator.ex` (Rule 9 lifted, REQ-324) |
+| FK column is physical `uuid` pointing at `record_id`; `ON DELETE RESTRICT` | `lib/letflow/entities/definition/ddl.ex` |
+| FK targets resolved by entity-type name only (`table_name_for_entity_type`) | `lib/letflow/tenant_provisioning.ex` |
+| Pack installs entity definitions and in-pack FKs already work | `priv/modules/exam/entity_definitions/answer_option.json` (fk to `question`); `lib/letflow/definitions/solution_pack.ex` |
+| `depends_on` enforced at install, `on_install/2` after pack | `docs/guides/adding-an-application-module.md`; `lib/letflow/modules/installs.ex` (`install/3` at 73, `on_install` call at 82) |
+| Boundary check lets module `a` reference module `b` iff `b` in `a`'s `depends_on` | `lib/mix/tasks/letflow.check_boundaries.ex` (Rule 3 code at 230) |
+| Catalog validates `depends_on` names a registered module | `lib/letflow/modules/catalog.ex` |
+| Dependent-module fixture exists | `test/support/modules/fixture_dependent/fixture_dependent.ex` |
+| Record write API | `lib/letflow/entities/records.ex` (create / update / delete) |
 | Eight closed roles (count) | 0046 D10 (0013's own title still says five) |
 
 ### NOT FOUND
 
 * **NOT FOUND: a cross-pack FK exercised anywhere.** Every FK in `priv/modules/exam/` targets
   an entity in the same pack. The mechanism resolves by entity-type name
-  (`tenant_provisioning.ex:1796-1806`) with no module scoping, so it plausibly works when the
+  (`lib/letflow/tenant_provisioning.ex`) with no module scoping, so it plausibly works when the
   target is installed and promoted first (D5), but no test or pack proves a `references_entity`
   crossing module packs, and the validator does not check the target exists
-  (`validator.ex:205-231` checks shape only).
+  (`validator.ex` checks shape only).
 * **NOT FOUND: a module exposing a read function to another module.** No module `depends_on`
   another in production (`exam` has none; the only dependent module is the test fixture,
-  `fixture_dependent.ex:24`). The `@doc`-vs-`@doc false` convention (`0039:104`) is stated
+  `test/support/modules/fixture_dependent/fixture_dependent.ex`). The `@doc`-vs-`@doc false` convention (`0039:104`) is stated
   for core, not for module-to-module.
 * **NOT FOUND: a single-record read helper.** `records.ex` has only create/update/delete
-  (`:160,192,226`); reads go through the query compiler (`query/compiler.ex:155`). D2's
+  (); reads go through the query compiler (`lib/letflow/entities/query/compiler.ex`). D2's
   `lookup` therefore has to be built on the query path.
 * **NOT FOUND: an `active` flag convention.** No platform notion of "retired" for entity
-  records exists; `delete_record` is the only lifecycle verb (`records.ex:226`). `active` is a
+  records exists; `delete_record` is the only lifecycle verb (`lib/letflow/entities/records.ex`). `active` is a
   plain `:boolean` field per entity under D3.2.
-* **NOT FOUND: a uuid-typed or reference-typed entity field** (`validator.ex:50-60`); hence
+* **NOT FOUND: a uuid-typed or reference-typed entity field** (`validator.ex`); hence
   the `:string` id (D3.6).
 * **NOT FOUND: a `managed_by` / module-managed flag** (D7 decides it; `grep managed_by lib`: no hits).
 * **NOT FOUND: a mechanism making a module's entities visible only to its dependents.** Entity

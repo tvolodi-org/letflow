@@ -70,7 +70,7 @@ document of the same rank, citing it; the register keeps both.
 | CORE (as in the books) | TENANT CUSTOMIZATION |
 |---|---|
 | every order of effect has a unique number in its series, given when it takes effect (approval) | the series letters (the `suffix` of the series, P-3), the padding (2 by default) |
-| a series restarts each year or never, per series | which series restarts (П and К yearly, Л/С never are the shipped defaults, D-262 item 4); upgrade-safe: definitions are insert-only on main (`lib/letflow/number_sequences/definition.ex:4-7`) |
+| a series restarts each year or never, per series | which series restarts (П and К yearly, Л/С never are the shipped defaults, D-262 item 4); upgrade-safe: definitions are insert-only on main (`lib/letflow/number_sequences/definition.ex`) |
 | a number is never issued twice; a cancelled number is returned only when it is the last, else a logged gap (D-267 В2) | the last used number of a series (the officer sets it, P-3, with an audit line); never below a number already issued |
 | an order of effect is not edited; it is cancelled by a cancelling order that cites it | the print template of each order kind (tenant copy of the country default, [entities.md](entities.md) 1.12) |
 | every state move is in the history (who, when) | the approval mode of the module: `one person` (default) or `by process roles` (B7) |
@@ -106,9 +106,9 @@ administrator (H1 section 2), can set the Л/С counter. If P-3 grants the edit 
 
 ### 4.2 Why the number lives on a register row
 
-On main a number sequence is bound to exactly ONE entity type (`lib/letflow/number_sequences/definition.ex:4-5`, unique index
+On main a number sequence is bound to exactly ONE entity type (`lib/letflow/number_sequences/definition.ex`, unique index
 on `entity_type`), and the records pipeline numbers a record of a bound type **when the record is created**
-(`lib/letflow/entities/records.ex:1487-1497`, `maybe_allocate_number/2`, step `:allocate_number`). The owner wants the number **at approval** (A-26,
+(`lib/letflow/entities/records.ex`, `maybe_allocate_number/2`, step `:allocate_number`). The owner wants the number **at approval** (A-26,
 controls.md section 3) and three series across many kinds (Л/С serves both hiring and dismissal). So:
 - the order (`hr_order`) is an UNBOUND type: a draft has no number;
 - each series is one bound register type (`hr_order_reg_<series>`), each with its own definition: `hr.order.ls` (period
@@ -116,10 +116,10 @@ controls.md section 3) and three series across many kinds (Л/С serves both hir
 - approving the order CREATES its register row in the same transaction: the number is allocated by the existing records step,
   the register line and the number appear together, and a failed approval rolls both back (no gap from a failed approve);
 - cancelling calls `NumberSequences.cancel_number("hr_order_reg_<series>", register_row_id, actor_id, prefix)`
-  (`lib/letflow/number_sequences.ex:500`), which returns the number if it is the last of its (series, period) or logs a gap,
-  and refuses a second cancel (`:already_cancelled`). Its log is read by `list_gap_log/2` (`:601`).
-The three definitions are created by the module install (one write each, `create_definition/2`, `:109`) with the defaults above.
-**Prefix:** the definition needs a prefix (1 to 8 letters or digits, `:95`); B1 uses `HR`. The SYSTEM label of a number is then
+  (`lib/letflow/number_sequences.ex`), which returns the number if it is the last of its (series, period) or logs a gap,
+  and refuses a second cancel (`:already_cancelled`). Its log is read by `list_gap_log/2` ().
+The three definitions are created by the module install (one write each, `create_definition/2`) with the defaults above.
+**Prefix:** the definition needs a prefix (1 to 8 letters or digits); B1 uses `HR`. The SYSTEM label of a number is then
 `HR-2026-03-К` (year series) or `HR-21-Л/С` (period none) by `format/3` with P-3's suffix (branch `team/T-4374`); that label is
 what the register screen shows. The PRINTED number is "№ NN-<letters>" as in the examples (S3): the print template prints the
 plain number (`allocation.number`, padded) and the series letters, not the system label.
@@ -200,13 +200,13 @@ Any refusal rolls back all of it: no number is used by a failed approval.
 
 ### 5.4 Mode `by process roles` (B7, after the first H2 tasks)
 
-The module's approval mode is the existing per-module approval route (`lib/letflow/approval/routes.ex:125` `put_route/4`; the
+The module's approval mode is the existing per-module approval route (`lib/letflow/approval/routes.ex` `put_route/4`; the
 `hr` row exists once the module is installed, h1-module-shell.md section 5). No stored route for `hr` = mode `one person`.
 A stored route = `by process roles`: "Execute" moves the order to `executed` and starts an approval instance whose stage
 follows the route; the approve outcome runs 5.2 from "create the register row" on. On main the run time walks ONE stage
-(`lib/letflow/approval/stage.ex:77` `route_for/3`; several stages are slice 2B, audit section 2 row 13) and honours the
+(`lib/letflow/approval/stage.ex` `route_for/3`; several stages are slice 2B, audit section 2 row 13) and honours the
 stage's `one_action` option: the starter may approve when `one_action` is on, and a second fact is logged
-(`stage.ex:269-274`, `one_action_fact!/5` at `:281`). This corrects audit section 1.6 (written before that code merged): the
+(`lib/letflow/approval/stage.ex`, `one_action_fact!/5` at ). This corrects audit section 1.6 (written before that code merged): the
 one-action stage is on main. Until B7 merges, a stored route makes approval refuse with `approval_mode_not_supported`.
 
 ## 6. Screens, routes and the nav (planned; none of these labels exists in `web/src` today)
@@ -220,10 +220,10 @@ one-action stage is on main. Until B7 merges, a stored route makes approval refu
 
 Answers: no `HrAccess` -> 403 on a list, 404 on an order id (INV-5). The register never carries an IIN or a document number.
 Detail and new routes go into `docs/design-system/navigation-exceptions.md` in the web task. Printing uses the print-template
-mechanism: the tenant's active copy of the kind's template (`lib/letflow/documents/official_form_templates.ex:209`
-`active_for_print/3`), copied from the KZ default (`:77` `copy_default/5`); the order fields and the Company signer valid on
-the order date (H1 `signer_on/3`) are added to the field picker (`lib/letflow/documents/form_template/fields.ex:19` `catalog/1`).
-The KZ pack lists no HR form today (`priv/country_pack/KZ/pack.json:8`); H2 adds `hr_order_bonus` and `hr_order_cancel`
+mechanism: the tenant's active copy of the kind's template (`lib/letflow/documents/official_form_templates.ex`
+`active_for_print/3`), copied from the KZ default ( `copy_default/5`); the order fields and the Company signer valid on
+the order date (H1 `signer_on/3`) are added to the field picker (`lib/letflow/documents/form_template/fields.ex` `catalog/1`).
+The KZ pack lists no HR form today (`priv/country_pack/KZ/pack.json`); H2 adds `hr_order_bonus` and `hr_order_cancel`
 (Russian, our own templates, A-25: the officer's approval of our templates is a later step, UNVERIFIED).
 
 ## 7. Process rows (BP ids; the JSON entries come with the `hr` area)
@@ -303,3 +303,7 @@ and its print template, and needs B3 and B4 merged.
 
 Masking of personal fields, encryption at rest, a reveal action, a read log of personal fields, the P-2 slice and field-level
 restriction. Nobody builds them unless the owner asks.
+
+## The employee picker of the order forms (QA report SR-15)
+
+The employee of an order line is not a typed card id. `web/src/modules/hr/HrEmployeePicker.tsx` searches the employee cards of the company through the existing list (`GET /api/v1/modules/hr/employees`, the same HR permission and tenant scope as the list page): 12 digits are an IIN (exact), any other text is tried as a personnel number (exact, `code`) and as the START of a surname (`surname_prefix`, the filter the list route reads for the picker; the list page keeps its exact `surname`). Each match is shown as "surname name, personnel number, position"; the IIN is never shown. The line keeps the card id, "Replace" clears it, and a card id from the URL prefill is read once and shown the same way. Keyboard: arrow keys and Enter. A refused search (403) and an empty result have their own sentences in kk, ru and en.

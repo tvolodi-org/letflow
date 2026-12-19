@@ -13,8 +13,8 @@ Paths below are relative to this product repository; `product/` in the task
 description refers to this same tree, not a directory to create inside it.
 
 Scope: the home tenant is `qoimeks-qa2`; the foreign tenant is `sss-rehearsal2`.
-Actors: roster membership checked in `test/fixtures/uat/actors.yaml:149` and
-`:179`; source-defined permissions checked below; no live login was verified.
+Actors: roster membership checked in `test/fixtures/uat/actors.yaml` and
+; source-defined permissions checked below; no live login was verified.
 Host and screens: code routes and components read; hosts were not probed under
 the design-only instruction.
 Data: active synthetic asset card with a nonempty organisation unit required;
@@ -78,35 +78,35 @@ requests for the PM/operator to queue**, not claims that a board dependency exis
   These scripts create no equipment master, downtime history or parts register.
 * Decision `0055-module-upgrade-migration-uninstall.md`, D7: computed
   administrator grants and the permission matrix; this PR changes no grant.
-* `lib/letflow/modules/maintenance/maintenance.ex:87`: manifest 0.5.0,
+* `lib/letflow/modules/maintenance/maintenance.ex`: manifest 0.5.0,
   dependency assets, three permissions, empty role grants.
-  `lib/letflow/api/authorization.ex:2163` is the PLATFORM_ADMIN catch-all;
-  `:2166` excludes scoped task work for TENANT_ADMIN; `:2173` grants the
+  `lib/letflow/api/authorization.ex` is the PLATFORM_ADMIN catch-all;
+   excludes scoped task work for TENANT_ADMIN;  grants the
   remaining tenant-scope permissions. No tenant actor gets PLATFORM_ADMIN.
-* `lib/letflow/api/authorization.ex:2353`: STOREKEEPER already has TasksRead,
+* `lib/letflow/api/authorization.ex`: STOREKEEPER already has TasksRead,
   TasksComplete and EntitiesQuery, and has no maintenance permission from
-  `maintenance.ex:95`. `lib/letflow/tasks.ex:736` / `:758` permits completion
-  by the user to whom a task is addressed; `orders.ex:129` checks an active
+  `lib/letflow/modules/maintenance/maintenance.ex`. `lib/letflow/tasks.ex` permits completion
+  by the user to whom a task is addressed; `orders.ex` checks an active
   tenant user for assignment. REQ-896 describes the technician as “any user
   of the tenant, a TASK_WORKER included”. The named storekeeper can therefore
   exercise an assigned inspection using existing grants. This is not a new
   technician role and is not proof of a TASK_WORKER-only account.
-* `lib/letflow/modules/maintenance/router.ex:50`, `:90`, `:125`, `:158`:
+* `lib/letflow/modules/maintenance/router.ex`:
   MaintenanceRequestCreate for reporting; MaintenanceOrderManage for reject,
   create-order and assignment; MaintenanceRead for record reads. A storekeeper
   has none of these module atoms. Task claim/complete uses TasksComplete
-  (`lib/letflow/routers/tasks.ex:164` / `:167`). Read operations in refusal
+  (`lib/letflow/routers/tasks.ex::GET /api/v1/tasks/:id`). Read operations in refusal
   steps likewise use their own route atom, not the task approval rule.
-* Request views: `requests.ex:450`; order views: `orders.ex:768`.
-  `test/letflow/modules/maintenance/requests_router_test.exs:154`, `:212`,
-  `:232`, `:274`, `:302` verify report/replay/review/refusals.
-  `test/letflow/modules/maintenance/orders_router_test.exs:221`, `:261`,
-  `:321`, `:335`, `:353`, `:368`, `:428` verify order creation, addressing,
+* Request views: `lib/letflow/modules/maintenance/requests.ex`; order views: `orders.ex`.
+  `test/letflow/modules/maintenance/requests_router_test.exs`,
+   verify report/replay/review/refusals.
+  `test/letflow/modules/maintenance/orders_router_test.exs`,
+   verify order creation, addressing,
   completion, closure, cancellation and isolation. Handler writes are in
-  `lib/letflow/modules/maintenance/handlers.ex:49` and `:68`.
-* Photo body and response: `lib/letflow/modules/maintenance/photos.ex:52`,
-  `:88`, `:129`; `test/letflow/modules/maintenance/request_photos_router_test.exs:150`,
-  `:185`, `:196`, `:208`. The PNG is a decodable synthetic red pixel,
+  `lib/letflow/modules/maintenance/handlers.ex`.
+* Photo body and response: `lib/letflow/modules/maintenance/photos.ex`,
+  ; `test/letflow/modules/maintenance/request_photos_router_test.exs`,
+  . The PNG is a decodable synthetic red pixel,
   not a real person's photo. Its exact bytes are in the fixture and its
   SHA-256 is recorded in the photo scenario. The runner supports one original
   file plus a caption; optional-thumbnail multipart needs a later runner task.
@@ -122,13 +122,13 @@ disposable/resettable environment and prove that restoring it removes this
 walk's issued records and restores the starting state. It must not repurpose a
 tenant reserved as untouched by another scenario.
 
-The source default is false (`config/config.exs:201`,
-`lib/letflow/modules/maintenance/flag.ex:17`); this is **not** an observation of
+The source default is false (`config/config.exs`,
+`lib/letflow/modules/maintenance/flag.ex`); this is **not** an observation of
 the deployed setting. No deployed setting or scanner state was inspected.
 The task must prove enablement with the authorised business call at acceptance,
 not merely with a health or credential probe.
 
-`scripts/uat/client1_workbook.py:36` runs the stock generator and converter.
+`scripts/uat/client1_workbook.py` runs the stock generator and converter.
 It does not provision the CMMS card, actors, requests or orders. The existing
 `test/uat/fixtures/asset_card.json` creates a card without an org unit, so it
 cannot satisfy CMMS creation. These designs do not silently reuse it. They
@@ -137,7 +137,7 @@ or baseline counts. The Client 1 style is synthetic, runtime-read data only;
 the retired real Client 1 tenant is never used.
 
 **WAITING FOR “Provision a TASK_WORKER-only CMMS acceptance actor” (unqueued).**
-`actors.yaml:149`–`:165` supplies no TASK_WORKER login in qoimeks-qa2. Do not
+`test/fixtures/uat/actors.yaml`– supplies no TASK_WORKER login in qoimeks-qa2. Do not
 claim that storekeeper success proves that role. The manual phone walk is
 BLOCKED before any steps for that missing actor; no login or role is invented.
 
@@ -145,31 +145,31 @@ BLOCKED before any steps for that missing actor; no login or role is invented.
 
 Requests are single document forms plus a review action, not a separately
 started routed process. Each work order is a business process: work and close
-are human tasks of `maintenance_work_order` (`priv/modules/maintenance/pack.json:60`,
-`:78`). Photos and reads are supporting functions; export/import are platform
+are human tasks of `maintenance_work_order` (`priv/modules/maintenance/pack.json::maintenance_work_order/maintenance_work`,
+). Photos and reads are supporting functions; export/import are platform
 services. The map's historical `executed_by: direct` is not changed here.
 
 No order-view field exposes its instance id. The scripts read only their own
 managed record through the supported query route
-(`lib/letflow/routers/entities.ex:420`, `:1275`, `:2170`), then list tasks
+(`lib/letflow/routers/entities.ex::POST /api/v1/entities/query`), then list tasks
 with that exact instance and select the node by name
-(`lib/letflow/routers/tasks.ex:184`, `:873`). GET polling uses the runner's
-existing poll kind. `scripts/uat/runner.py:2865` hardwires wait_task to
-`variables.document_id`; `orders.ex:307` supplies six different variables.
+(`lib/letflow/routers/tasks.ex::POST /api/v1/tasks/:id/reassign`). GET polling uses the runner's
+existing poll kind. `scripts/uat/runner.py` hardwires wait_task to
+`variables.document_id`; `orders.ex` supplies six different variables.
 Therefore no CMMS task is found by document matching or an unfiltered list.
 
 Cleanup first recovers the instance by the saved order id, including failure
 immediately after creation, and cancels only that instance. Request-only walks
 reject their own request. A completed/cancelled instance returns the known 409
-(`lib/letflow/routers/instances.ex:872`, `:875`); an ordered/rejected request
+(`lib/letflow/routers/instances.ex::GET /api/v1/instances`); an ordered/rejected request
 likewise refuses another rejection. No generic-record delete is attempted:
-managed types are protected, and `maintenance/router.ex:179` has no delete.
+managed types are protected, and `lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/orders` has no delete.
 **Terminalisation is not restoration**: issued numbers, records, photos and
 history remain. Every file states this limitation and is blocked until the
 isolated reset prerequisite exists. No broad residue allowance is added.
 
 Neither work completion nor closure posts to a register or ledger
-(REQ-897; `handlers.ex:49`, `:68`). Spare-parts consumption is explicitly
+(REQ-897; `handlers.ex`). Spare-parts consumption is explicitly
 outside slice 1 (REQ-893 “Not in slice 1”; `docs/cmms/scope-draft.md`, section 7).
 Search used: `rg -n 'parts|issue|stock' lib/letflow/modules/maintenance/*.ex`;
 hits are document issuing/comments/string splitting, not a parts workflow.

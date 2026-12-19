@@ -1,5 +1,5 @@
 /** hrRoutes — route objects of the HR module (HR slice H1, build rows W1 and W2; HR slice H2, build row W1;
- *  HR slice H3, build row B8; HR slice H6, build row H6-4; BP-HR-03, BP-HR-21 to BP-HR-23, BP-HR-31, BP-PLATFORM-60);
+ *  HR slice H3, build row B8; HR slice H6, build row H6-4; BP-HR-03, BP-HR-21 to BP-HR-24, BP-HR-31, BP-PLATFORM-60);
  *  registry.ts wraps them in ModuleGuard. The Chief HR Officer screen of the
  *  tenant administrator is GONE (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list
  *  of people), so the module has no officers route and no officers nav item. The employee screens of the Chief HR
@@ -35,6 +35,7 @@ import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
 import HrHiringsPage from './HrHiringsPage'
 import HrOrdersPage from './HrOrdersPage'
+import HrSeriesPage from './HrSeriesPage'
 import TimesheetPage from './TimesheetPage'
 import HrRegistersPage from './HrRegistersPage'
 import { HR_ACCESS } from './hrPermissions'
@@ -113,6 +114,14 @@ export const hrRouteObjects: RouteObject[] = [
         element: (
           <RequirePermission permission={HR_ACCESS}>
             <HrOrdersPage newOrder />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'series',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrSeriesPage />
           </RequirePermission>
         ),
       },

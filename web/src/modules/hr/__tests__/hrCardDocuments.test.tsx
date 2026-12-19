@@ -186,12 +186,8 @@ describe('H7-3 the tab Documents of the employee card', () => {
     fireEvent.click(await screen.findByTestId('hr-employee-documents-new-bonus'))
 
     // The draft form of slice H2 opens with the employee of the card already in its first line.
-    const first = await waitFor(() => {
-      const input = document.querySelector('[name="hr-order-employee-0"]') as HTMLInputElement | null
-      expect(input).not.toBeNull()
-      return input as HTMLInputElement
-    })
-    expect(first.value).toBe('card-1')
+    expect(await screen.findByTestId('hr-order-employee-0-chosen')).toBeInTheDocument()
+    expect(clientMock.get).toHaveBeenCalledWith('/api/v1/modules/hr/employees/card-1')
   })
 
   it('says that the employee has no document yet', async () => {

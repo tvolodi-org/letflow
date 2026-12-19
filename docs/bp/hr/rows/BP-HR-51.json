@@ -1,0 +1,69 @@
+{
+  "id": "BP-HR-51",
+  "area": "hr",
+  "title": "Grant a leave: application and leave order",
+  "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). PLANNED: screens (H5-6).",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed, the user is in the Chief HR Officer list, the employee is working"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "leave application form (planned, H5-6)",
+        "leave order form (planned, H5-6)"
+      ],
+      "functions": [
+        "create, change, approve, delete a draft of, or mark not needed an application (built)",
+        "order kind leave: count stored at approval (built)"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/leave-applications",
+        "GET /api/v1/modules/hr/leave-applications/:id",
+        "PATCH /api/v1/modules/hr/leave-applications/:id",
+        "POST /api/v1/modules/hr/leave-applications/:id/approve",
+        "DELETE /api/v1/modules/hr/leave-applications/:id",
+        "POST /api/v1/modules/hr/orders",
+        "POST /api/v1/modules/hr/orders/:id/approve"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/leave.ex"
+      ],
+      "result": "built (API only): a numbered K order that carries its counted days",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "leave type, date from, date to, the month of the leave pay"
+  ],
+  "outputs": [
+    "the approved application",
+    "the numbered K order with counted days, excluded holidays and the holidays setting"
+  ],
+  "refusals": [
+    "R1 employee not working",
+    "R2 'to' before 'from', or 'from' before the assignment start",
+    "R3 zero counted days",
+    "R4 overlap with the same employee's approved leave",
+    "R5 no working calendar for a year of the leave (at approval)",
+    "R6 order without a done application",
+    "a caller without HrAccess is refused; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).",
+  "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276",
+  "status": "partial",
+  "executed_by": "direct",
+  "code_refs": [
+    "lib/letflow/modules/hr/leave.ex",
+    "lib/letflow/modules/hr/leave_movements.ex"
+  ]
+}

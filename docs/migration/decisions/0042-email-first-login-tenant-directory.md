@@ -24,13 +24,13 @@ prohibitions must be read to the end by every future requirement touching this r
 ## Context
 
 Letflow is realm-per-tenant: one Keycloak host, N realms, `tenants.idp_realm_id` is a
-strict 1:1 binding (0002 addendum, `0002-oidc-integration.md:190-193`; 0006 R5,
-`0006-identity-tables-schema-per-tenant.md:132-157`), and accounts are separate per realm
+strict 1:1 binding (0002 addendum, `docs/migration/decisions/0002-oidc-integration.md`; 0006 R5,
+`docs/migration/decisions/0006-identity-tables-schema-per-tenant.md`), and accounts are separate per realm
 (0006 D1). After login the tenant is resolved from the token's realm
-(`Letflow.Identity.resolve_tenant_by_realm/1`, `lib/letflow/identity.ex:150`). *Before*
+(`Letflow.Identity.resolve_tenant_by_realm/1`, `lib/letflow/identity.ex`). *Before*
 login, the SPA has to decide which realm to send the browser to, and today it can only
 use a stored slug, a `?realm=` parameter, or fall back to `bpm-default`
-(`web/src/auth/tenantConfig.ts:40-51`, `:53-67`; `lib/letflow/routers/tenant_config.ex:230-249`).
+(`web/src/auth/tenantConfig.ts`; `lib/letflow/routers/tenant_config.ex`).
 A user of any other tenant who arrives without `?realm=` is sent to the wrong realm
 (ISS-0727, cited by REQ-438). The user-approved feature is an email-first screen: the SPA
 asks for an email, a platform-level directory maps the normalised email to the tenants
@@ -44,27 +44,27 @@ records found four real conflicts and one adjacent point:
    "a self-service 'find my account(s) by email' flow reachable by an unauthenticated ...
    caller" and "a cross-tenant lookup keyed on anything the caller supplies at request
    time". This feature is exactly that flow. It cannot be inferred from 0038; it needs its
-   own record, which 0038 itself calls for (`0038...md:86-89`: "still requires its own
+   own record, which 0038 itself calls for (`0038...md`: "still requires its own
    decision-record work").
 2. **0035.** 0035 records that the SPA has "no in-app login surface ... no `/login` route".
    The email-first page is a new SPA page. It collects an email address and never a
    credential, so 0035's core decision stands, but its observation does not.
 3. **0028.** 0028 says Letflow has "exactly one unauthenticated read surface, `/api/public`,
    and a resource is reached on it by an opaque capability handle"
-   (`0028...md:44-45`) and forbids a caller-supplied tenant hint, a collection or search
-   route, any 401/403, and an `AuthPipeline` allowlist (`0028...md:86-110`). The discovery
+   (`0028...md`) and forbids a caller-supplied tenant hint, a collection or search
+   route, any 401/403, and an `AuthPipeline` allowlist (`0028...md`). The discovery
    lookup is keyed by a caller-supplied email, so it must not live under `/api/public`.
 4. **0040.** 0040 concerns *authenticated* routes and defers a general per-actor limiter
-   to S4 (`0040...md:25-52`, citing the deferred `Letflow.Plugs.RateLimit` row at
-   `lib/letflow/plugs/api_pipeline.ex:59`). It does not cover this route; 0028 §6
-   (`0028...md:81-84`) is the closer precedent.
+   to S4 (`0040...md`, citing the deferred `Letflow.Plugs.RateLimit` row at
+   `lib/letflow/plugs/api_pipeline.ex`). It does not cover this route; 0028 §6
+   (`0028...md`) is the closer precedent.
 
 Checked and found not in conflict: **0002** (the token-verification path and
 `ProviderRegistry` are untouched; the realm still comes from the verified token), **0022**
 (BilimBaga's users are the motivating case; no per-vertical code is introduced, and
 `0022...md`'s bucket rule 1 is respected -- nothing here names exams), **0012** (mobile
 stack; see the mobile NOTE in the design §14), **0016** (the pepper is a secret held by
-reference, `0016...md:95-119`), and **0038 point 4** (the realm-resolution chain is
+reference, `0016...md`), and **0038 point 4** (the realm-resolution chain is
 unchanged).
 
 ## Decision
@@ -135,7 +135,7 @@ Each amendment is stated as: the quoted text, what changes, what remains unchang
 
 ### 0006 §3.3 ("What D1 forecloses") and §7 item 3
 
-Quoted, `0006...md:212-221`:
+Quoted, `0006...md`:
 
 > Per-tenant `users` permanently rules out any cross-tenant user lookup that does not
 > start from a realm — e.g. a future "find my account by email across all tenants" login
@@ -145,7 +145,7 @@ Quoted, `0006...md:212-221`:
 > so a future requirement needing multi-tenant users knows it must reopen this record
 > rather than discovering the constraint by surprise.
 
-Quoted, `0006...md:296-297` (§7 item 3):
+Quoted, `0006...md` (§7 item 3):
 
 > **Multi-tenant human identity** — foreclosed by §3.3, reopenable only by superseding
 > this record.
@@ -171,14 +171,14 @@ created; whether the *lookup capability* also required supersession is the same 
 
 ### 0038 "What remains foreclosed, unchanged"
 
-Quoted, `0038...md:91-103` (first and third bullets, the two this record touches):
+Quoted, `0038...md` (first and third bullets, the two this record touches):
 
 > - A self-service "find my account(s) by email" flow reachable by an unauthenticated or
 >   arbitrarily-authenticated caller.
 > - A cross-tenant lookup keyed on anything the *caller* supplies at request time (as
 >   opposed to derived from their own already-authenticated identity).
 
-Also quoted, `0038...md:86-89`:
+Also quoted, `0038...md`:
 
 > A future requirement proposing self-service cross-tenant lookup, a caller-suppliable
 > email parameter, or any mechanism that lets one `users` row stand in for more than one
@@ -201,13 +201,13 @@ precisely why it must not be merged into that table, see "Alternatives rejected"
 
 ### 0035 "no in-app login surface / no `/login` route"
 
-Quoted, `0035...md:15-17`:
+Quoted, `0035...md`:
 
 > ISSUE-FIXER's diagnosis confirmed exhaustively that no in-app login surface exists
 > anywhere in `web/src`: no `LoginPage`/`LoginForm` component, no `/login` route in
 > `web/src/router.tsx`.
 
-Quoted, `0035...md:39-42` (the core decision):
+Quoted, `0035...md` (the core decision):
 
 > **Keycloak-hosted-only login is the correct, working, intended production architecture.**
 > The SPA delegates login entirely to Keycloak's own hosted UI via a full-page redirect
@@ -223,7 +223,7 @@ redirects to Keycloak.
 Keycloak's hosted UI. The new page has no password field, no token field and never
 receives a credential; the typed email goes to Keycloak only as `login_hint`. SH-01 and
 OIDC-F-01 remain superseded (a token-paste screen is still not planned). The dead
-`AuthContext.login(token)` scaffold (`0035...md:55-62`) remains dead and out of scope.
+`AuthContext.login(token)` scaffold (`0035...md`) remains dead and out of scope.
 
 ## Standing prohibitions
 
@@ -234,7 +234,7 @@ promise.
 1. **`AuthPipeline` keeps its no-allowlist property**, permanently (0028). No public-path
    allowlist, bypass or `skip` option is added to it or to `ApiPipeline` for this feature.
    The route is public by being mounted on `Letflow.Router` ahead of the `/api/v1`
-   forward, as `/api/tenant-config` is (`lib/letflow/router.ex:111`).
+   forward, as `/api/tenant-config` is (`lib/letflow/router.ex`).
 2. **`/api/public` stays handle-addressed, with no email and no tenant hint** (0028
    "Standing prohibitions", first bullet). The discovery lookup is never mounted under
    `/api/public`, never registered as a `Letflow.PublicRead` kind, and does not reuse
@@ -300,8 +300,8 @@ promise.
 
 ## Accepted bounded inference
 
-Stated rather than claimed away, in the manner of `0028...md:124-138` and
-`lib/letflow/routers/tenant_config.ex:53-56`. The statement is for the **ratified
+Stated rather than claimed away, in the manner of `0028...md` and
+`lib/letflow/routers/tenant_config.ex`. The statement is for the **ratified
 default, Mode B**; Mode A's differences are noted at the end.
 
 **What an unauthenticated caller CAN learn in Mode B** (each is bounded by the limiter):
@@ -383,16 +383,16 @@ it is a `depends_on` and an enablement precondition (Decision 8), not a note.
 
 **Relationship to 0040.** 0040 states the position for *authenticated* list routes: there
 is no per-actor rate limit and concurrency bounding (`Letflow.Plugs.Admission`) is the
-operative protection, with `Letflow.Plugs.RateLimit` deferred to S4 (`0040...md:25-52`).
+operative protection, with `Letflow.Plugs.RateLimit` deferred to S4 (`0040...md`).
 That reasoning does not transfer: this route is unauthenticated, and `Admission` is mounted
-only inside `ApiPipeline` (`lib/letflow/plugs/api_pipeline.ex:88`, `:135`), which this route
+only inside `ApiPipeline` (`lib/letflow/plugs/api_pipeline.ex`), which this route
 never enters. 0040 neither authorises nor forbids this route's limiter. This record
 **does not discharge 0040's deferred authenticated limiter** and does not touch
 `ApiPipeline`; it states only that a future per-actor limiter, if it lands
 mount-point-agnostic, may be reused here, as 0028 says of its own limiter
-(`0028...md:147-149`).
+(`0028...md`).
 
-**Governing limiter precedent: 0028 §6** (`0028...md:81-84`): rate limiting is a precondition
+**Governing limiter precedent: 0028 §6** (`0028...md`): rate limiting is a precondition
 of mounting an unauthenticated route, enforced as the first plug inside the route's own
 router, keyed on `conn.remote_ip`, before any resolution work. The new mount follows it and
 uses its own limiter module, namespaced keys and its own ETS table, so a flood of one mount
@@ -402,7 +402,7 @@ the `Response.rate_limited` halt convention; new are the table, key namespace, l
 key cap and atomic check-and-write (design §0.3 D10, §12.1). The existing
 `Letflow.Plugs.PublicReadRateLimit.Bucket` is deliberately not modified: it has one table,
 `:global | {:ip, ip}` keys, a check-then-write race and no eviction
-(`lib/letflow/plugs/public_read_rate_limit/bucket.ex:31-33`, `:58-78`).
+(`lib/letflow/plugs/public_read_rate_limit/bucket.ex`).
 
 ## Alternatives rejected
 
@@ -421,9 +421,9 @@ key cap and atomic check-and-write (design §0.3 D10, §12.1). The existing
    names for the multi-match case, and a dev-only picker would need its own amendment to this
    record and a `SECURITY-REVIEWER` pass (Standing prohibition 11).
 3. **Keycloak Organizations instead of a custom directory.** Not adopted *for this
-   requirement set*, and not rejected as a long-term direction. Facts: `docker-compose.yml:26`
+   requirement set*, and not rejected as a long-term direction. Facts: `docker-compose.yml`
    runs `quay.io/keycloak/keycloak:26.2`, and the `ai-dala-infra` landscape documents record
-   QA on 26.2 (`landscape/services.md:177`, `landscape/hosts/ubuntu-16gb-nbg1-1.md:217`);
+   QA on 26.2 (`landscape/services.md`, `landscape/hosts/ubuntu-16gb-nbg1-1.md`);
    that Organizations is available from Keycloak 26.0 and must still be enabled and verified
    per deployment is external knowledge this design could not verify from the repo. Adopting
    it would mean migrating off realm-per-tenant, which touches 0002 and 0006 R5 (token realm
@@ -448,14 +448,14 @@ key cap and atomic check-and-write (design §0.3 D10, §12.1). The existing
 8. **Deriving `tenant_id` from the `:prefix` opt** (reverse
    `TenantProvisioning.tenant_id_for_schema_name/1`) instead of a new `:tenant_id` opt.
    Rejected, with the rationale **corrected from the requirement's wording**: that reverse
-   derivation is pure and performs no query (`lib/letflow/tenant_provisioning.ex:221-262`),
+   derivation is pure and performs no query (`lib/letflow/tenant_provisioning.ex`),
    so "an extra query" is not the reason. The reasons are that 0006 D2 deliberately retired
    prefix-derived tenant identity from write paths, and that prefix-derived identity cannot
    disagree with the prefix, so it can never *detect* a mismatch (0006 R2). The chosen
    design takes `tenant_id` explicitly from the authenticated context and asserts it equals
    the prefix's derivation, failing closed on a mismatch (design §3).
 9. **Host-based tenant resolution ranked above the email-first screen.** Rejected: Letflow
-   has no host->tenant binding by design (`lib/letflow/routers/tenant_config.ex:90-125`,
+   has no host->tenant binding by design (`lib/letflow/routers/tenant_config.ex`,
    REQ-076), so a host lookup never identifies a tenant.
 10. **Keycloak Admin REST API as the backfill source now.** Deferred to a separate
     requirement: Letflow has no Admin client and would need per-realm admin credentials, a
@@ -545,7 +545,7 @@ key cap and atomic check-and-write (design §0.3 D10, §12.1). The existing
 - **OQ-12. Pre-existing defects in the `/api/public` limiter.** `PublicReadRateLimit.Bucket`'s
   `{:ip, ip}` keys have no eviction, and `PublicReadRateLimit.call/2` consumes the global bucket
   before the per-IP bucket (the same ordering defect fixed here for the new mount, D-1;
-  `public_read_rate_limit.ex:36-52`). Not introduced or fixed here; flagged so both can be filed.
+  `lib/letflow/plugs/public_read_rate_limit.ex`). Not introduced or fixed here; flagged so both can be filed.
 - **OQ-13. Plaintext emails still reach debug logs outside the directory.** The tenant `users`
   insert/update queries bind the plaintext email and Ecto logs them at `:debug` regardless of
   this feature, and PostgreSQL's own `log_statement` settings are deployment configuration
@@ -556,9 +556,9 @@ key cap and atomic check-and-write (design §0.3 D10, §12.1). The existing
 
 Verdicts recorded by the gate agents on 2026-10-04 (history of failed rounds kept inline).
 
-- **CODE-DESIGN-VALIDATOR:** `PASS` (2026-10-04, round 4). The round 3 defect is fixed, verified against `router.ex:111-137` (static unconditional `forward/2` mounts, so a function plug `enabled_gate/2` as the first plug of `Letflow.Routers.LoginDiscovery` is the buildable place) and `Letflow.Api.Response.not_found/1`. The gate runs before `ClientIp` and the limiter, the `:disabled` counter is always emitted with only the `outcome` key, and design 5.1, 12.6, 12.7 and 15.3 (mount-switch test) agree; no limiter, `Repo` or `ClientIp` work and nothing leaks. The 17 table is fixed, no implementation code is present, REQ-434 acceptance criteria still hold, and the diff scope is the two files. History: round 3 `FAIL` (disabled-mount gate unspecified, 17 table break); round 2 `PASS`; round 1 failed. Round 4 supersedes round 3.
-- **(superseded) CODE-DESIGN-VALIDATOR round 3:** `FAIL` (2026-10-04, after rework 2). Citations for the new D-1/D-2/D-3 claims verified against code (public_read_rate_limit.ex:36-52, letflow-test.conf:23-24, router.ex mounts, `log: false` at sandbox_pool.ex:964 and tenant_provisioning.ex:386); no implementation code; REQ-CIP is described as a dependency to be registered; diff scope is the two files. One defect: the disabled-mount `404` gate (design 5.1, 12.6, D12) names no plug or module, no position relative to `ClientIp`, and its counter is "optional" (12.7), so it is not buildable unambiguously. Cosmetic: the 17 table is split by a blank line before Q16. Prior history: round 2 `PASS`; round 1 failed (guard compared the tagged tuple from `schema_name_for_tenant/1` to a string; JIT transaction ignored the username-conflict recovery; the rate-limit mount departed from requirement item 4 without a discrepancy row), fixed in round 2 (design 3.2 `{:ok, ^prefix}` guard, 3.5 savepoint-mode insert, 0.3 D10). Round 3 supersedes the round 2 `PASS`.
-- **(superseded) CODE-DESIGN-VALIDATOR round 2:** `PASS` (2026-10-04). Round 1 failed (guard compared the tagged tuple from `schema_name_for_tenant/1` to a string; JIT transaction ignored the username-conflict recovery; the rate-limit mount departed from requirement item 4 without a discrepancy row). Round 2 verified against code: design 3.2 now matches `{:ok, ^prefix}` per `tenant_provisioning.ex:212-219` with `:invalid_tenant_id` and `:tenant_prefix_mismatch` outcomes; 3.5 specifies a savepoint-mode insert so `get_by_username/2` and `re_select_on_conflict/3` (`identity.ex:1811-1846`) run in a live transaction, with a required username-race test in 15.1; 0.3 D10 records the successor-module reading of item 4. All REQ-434 acceptance criteria re-checked with no regression; no implementation code present (signatures, type shapes, prose only).
+- **CODE-DESIGN-VALIDATOR:** `PASS` (2026-10-04, round 4). The round 3 defect is fixed, verified against `router.ex` (static unconditional `forward/2` mounts, so a function plug `enabled_gate/2` as the first plug of `Letflow.Routers.LoginDiscovery` is the buildable place) and `Letflow.Api.Response.not_found/1`. The gate runs before `ClientIp` and the limiter, the `:disabled` counter is always emitted with only the `outcome` key, and design 5.1, 12.6, 12.7 and 15.3 (mount-switch test) agree; no limiter, `Repo` or `ClientIp` work and nothing leaks. The 17 table is fixed, no implementation code is present, REQ-434 acceptance criteria still hold, and the diff scope is the two files. History: round 3 `FAIL` (disabled-mount gate unspecified, 17 table break); round 2 `PASS`; round 1 failed. Round 4 supersedes round 3.
+- **(superseded) CODE-DESIGN-VALIDATOR round 3:** `FAIL` (2026-10-04, after rework 2). Citations for the new D-1/D-2/D-3 claims verified against code (lib/letflow/plugs/public_read_rate_limit.ex, deploy/nginx/letflow-test.conf, router.ex mounts, `log: false` at lib/letflow/sandbox_pool.ex and lib/letflow/tenant_provisioning.ex); no implementation code; REQ-CIP is described as a dependency to be registered; diff scope is the two files. One defect: the disabled-mount `404` gate (design 5.1, 12.6, D12) names no plug or module, no position relative to `ClientIp`, and its counter is "optional" (12.7), so it is not buildable unambiguously. Cosmetic: the 17 table is split by a blank line before Q16. Prior history: round 2 `PASS`; round 1 failed (guard compared the tagged tuple from `schema_name_for_tenant/1` to a string; JIT transaction ignored the username-conflict recovery; the rate-limit mount departed from requirement item 4 without a discrepancy row), fixed in round 2 (design 3.2 `{:ok, ^prefix}` guard, 3.5 savepoint-mode insert, 0.3 D10). Round 3 supersedes the round 2 `PASS`.
+- **(superseded) CODE-DESIGN-VALIDATOR round 2:** `PASS` (2026-10-04). Round 1 failed (guard compared the tagged tuple from `schema_name_for_tenant/1` to a string; JIT transaction ignored the username-conflict recovery; the rate-limit mount departed from requirement item 4 without a discrepancy row). Round 2 verified against code: design 3.2 now matches `{:ok, ^prefix}` per `lib/letflow/tenant_provisioning.ex` with `:invalid_tenant_id` and `:tenant_prefix_mismatch` outcomes; 3.5 specifies a savepoint-mode insert so `get_by_username/2` and `re_select_on_conflict/3` (`identity.ex`) run in a live transaction, with a required username-race test in 15.1; 0.3 D10 records the successor-module reading of item 4. All REQ-434 acceptance criteria re-checked with no regression; no implementation code present (signatures, type shapes, prose only).
 - **SECURITY-REVIEWER:** `RATIFIED` / `PASS` (2026-10-04, re-run after rework 2). Mode B `:redirect_single` default ratified. D-1 discharged (design 12.2: per-IP consumed first, global only for IP-admitted requests, /64 aggregation, two separately derived key caps, ordering test asserts global tokens untouched). D-2 discharged (12.6/15.0/0042 Decisions 8-9: `ClientIp` honours a single `X-Real-IP` only from a peer in a deployment CIDR list, never `X-Forwarded-For`, every parse/arity failure falls back to `remote_ip` = stricter shared bucket, never a spoofable one; `:prod` boot raises when the mount is enabled with an empty list; mount default-off in prod, Dockerfile builds `MIX_ENV=prod`; REQ-CIP is a depends_on of REQ-436/437). Unverified U3 (Cloudflare header/ranges) and U4 (container peer address) are bounded by an explicit UAT precondition and by fail-stricter defaults, not assumed. D-3 discharged (3.9: `log: false` on every directory Repo call, grep guard plus `capture_log(level: :debug)` test, telemetry still fires). C-1 (12.7 counters), C-2 (12.8 plus SPA 429 `?realm=` control, 11.5), C-3 (prohibition 14), C-4 (13 closure-form start_child plus raise test), C-5 (11.3 and prohibition 8, OQ-3 gate) discharged. INV-1/2/4/5/7/8/9 PASS in design, INV-3 N/A. Non-blocking advice for REQ-CIP: reject or loudly warn on a `/0` trusted CIDR in `:prod`. History: earlier same-day verdict was FAIL (D-1..D-3, C-1..C-5), superseded by this record.
 - **REVIEWER:** `RATIFIED` (2026-10-04). Evidence: branch diff vs origin/main touches only
   this file and `lib/letflow/design/req434-...md` (2 files). Quotes of 0006 §3.3/§7.3, 0038

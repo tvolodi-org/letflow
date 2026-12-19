@@ -77,8 +77,8 @@ Decisions taken here (the BA's, from the sources; the PM is told):
    give them a letter instead (the T-13 family writes a letter, S7 UNVERIFIED); then the print shows the letter and the hours
    go to the totals only.
 4. **Country default from a file.** The defaults live in a country-pack file beside the working calendar (planned
-   `priv/country_pack/KZ/time_codes.json`), read at compile time as `lib/letflow/country_pack/working_calendar.ex:29-30` reads
-   `working_calendar_*.json`. The tenant's country is `settings["country"]` (`lib/letflow/country_pack.ex:53`). Rows the
+   `priv/country_pack/KZ/time_codes.json`), read at compile time as `lib/letflow/country_pack/working_calendar.ex` reads
+   `working_calendar_*.json`. The tenant's country is `settings["country"]` (`lib/letflow/country_pack.ex`). Rows the
    tenant never edited are not stored; the table read merges the stored rows over the country default. So existing tenants
    need no backfill, and a change of country changes only the rows the tenant did not edit.
 5. **No dates of validity.** A code change applies from the moment it is saved. "Old prints are not changed" (`first-slice.md`
@@ -102,18 +102,18 @@ change does; nothing is masked (D-277).
 
 | Step | Actor and permission | Screen | Route (planned) | Function (planned) |
 |---|---|---|---|---|
-| see the table | tenant administrator, new permission `TimeCodesManage` (in the administrator's catch-all; configuration, not HR data, so not carved out like `:HrAccess`, `lib/letflow/api/authorization.ex:2217`) | `admin/time-codes` (mounted like `admin/approval-routes`, `web/src/router.tsx:181`) | `GET /api/v1/time-codes` (forwarded like `/approval-routes`, `lib/letflow/plugs/api_pipeline.ex:228`) | `Letflow.TimeCodes.table/1` |
+| see the table | tenant administrator, new permission `TimeCodesManage` (in the administrator's catch-all; configuration, not HR data, so not carved out like `:HrAccess`, `lib/letflow/api/authorization.ex`) | `admin/time-codes` (mounted like `admin/approval-routes`, `web/src/router.tsx::admin/approval-rules -> ApprovalRulesPage`) | `GET /api/v1/time-codes` (forwarded like `/approval-routes`, `lib/letflow/plugs/api_pipeline.ex`) | `Letflow.TimeCodes.table/1` |
 | change a row | same | same, inline row edit, Save | `PUT /api/v1/time-codes/:kind` | `Letflow.TimeCodes.put_row/3` |
 | reset a row to the default | same | same, "Reset to default" per row | `DELETE /api/v1/time-codes/:kind` (removes the stored row) | `Letflow.TimeCodes.reset_row/2` |
 | show a kind as a code | any HR screen or print (H5, H6), reading inside its own route under `:HrAccess` | — | — (server-side call, no route of its own) | `Letflow.TimeCodes.code_for/2`, `legend_for/2` (the legend of the kinds used), `missing/2` (kinds used with no code) |
 | freeze for a closed month | H6 month close | — | — | `Letflow.TimeCodes.snapshot/1` (a plain map stored with the closed month) |
 
-Why the controls page's "tenant administrator configures the time-code table" (`docs/bp/hr/controls.md:35`) is kept: the
+Why the controls page's "tenant administrator configures the time-code table" (`docs/bp/hr/controls.md`) is kept: the
 table is configuration, it holds no personal data, so the administrator owns it; the Chief HR Officer sees the codes in the
-HR screens. The permission pattern is the one of approval routes (`lib/letflow/routers/approval_routes.ex:24`,
+HR screens. The permission pattern is the one of approval routes (`lib/letflow/routers/approval_routes.ex`,
 `:ApprovalRoutesManage`). A new atom is chosen over reusing `:ApprovalRoutesManage` or `:ModulesManage` because the table is
-neither, and because the HR module does not exist yet (H1 is slice 6), so module settings (`lib/letflow/routers/tenant_modules.ex:72`)
-cannot hold it. The alternative "one key in tenant settings" (`lib/letflow/identity/tenant_settings.ex:39`) was rejected: a
+neither, and because the HR module does not exist yet (H1 is slice 6), so module settings (`lib/letflow/routers/tenant_modules.ex::PUT /api/v1/tenant/modules/:module_id/settings`)
+cannot hold it. The alternative "one key in tenant settings" (`lib/letflow/identity/tenant_settings.ex`) was rejected: a
 16-row table with per-row rules and a change log per row does not fit a settings value.
 
 Refusals: a user without `TimeCodesManage` gets the platform's forbidden answer on every route and nothing changes; another
@@ -122,7 +122,7 @@ tenant's table is never reachable (the table is a tenant table, schema-per-tenan
 ## 6. Browser scenario outline (D-275; file planned `test/uat/browser/BP-PLATFORM-51-time-codes-ui.json`)
 
 Format: `docs/bp/uat-browser-scenario-format.md`. Tenant and actor: `actor-sss-rehearsal-admin` (tenant `sss-rehearsal`,
-TENANT_ADMIN, `test/fixtures/uat/actors.yaml:172-176`); no HR module and no HR tenant are needed, so nothing is installed.
+TENANT_ADMIN, `test/fixtures/uat/actors.yaml`); no HR module and no HR tenant are needed, so nothing is installed.
 The live login of that actor is checked by the build task, not here. Labels are written by meaning; the build task takes the
 exact texts from the i18n catalogue it adds.
 

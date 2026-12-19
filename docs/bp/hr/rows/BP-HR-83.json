@@ -1,0 +1,61 @@
+{
+  "id": "BP-HR-83",
+  "area": "hr",
+  "title": "Cancel a transfer order by a cancelling order",
+  "description": "The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). BUILT (H8-1): the reversal clause of the kind `transfer` (without it the order cannot be cancelled: order_not_cancellable). The cancelling path of the engine is built (H2, BP-HR-22). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
+    "the transfer order is approved, printed or closed (a draft is deleted, not cancelled)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "the order in the panel: Cancel by order",
+        "the cancelling order form (the reason and the ground)"
+      ],
+      "functions": [
+        "the kind reverse/3 of the transfer (reverses nothing)",
+        "the cancellation of the cited order (the state and the cancelling order id)",
+        "NumberSequences.cancel_number/4",
+        "the gap log"
+      ],
+      "route": [
+        "POST /api/v1/modules/hr/orders/:id/cancel",
+        "POST /api/v1/modules/hr/orders/:id/approve"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/cancel",
+        "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders/:id/approve",
+        "lib/letflow/modules/hr/orders.ex",
+        "lib/letflow/modules/hr/order_kinds.ex"
+      ],
+      "result": "built (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
+    }
+  ],
+  "inputs": [
+    "the order",
+    "the reason",
+    "the ground (basis)"
+  ],
+  "outputs": [
+    "the cancelled order",
+    "the cancelling order with its number",
+    "a gap log line"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets 403 on the cancel route; nothing changes",
+    "a draft, an already cancelled order or an order that an open draft already cites cannot be cancelled: 422 order_not_cancellable",
+    "a kind without a reversal clause cannot be cancelled: 422 order_not_cancellable (the transfer gets its clause in build task H8-1)"
+  ],
+  "scenario": null,
+  "uat": "browser outline: the cancellation of the cleanup of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
+  "status": "implemented"
+}

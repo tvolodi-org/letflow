@@ -70,16 +70,29 @@ defmodule Letflow.Documents.FormTemplate do
   @spec starter(String.t(), keyword()) :: {:ok, binary()} | {:error, [refusal()]}
   def starter(form, opts \\ []), do: __MODULE__.Starter.build(form, opts)
 
-  @doc "Fills a re-verified company template with catalog text and plain data values."
+  @doc """
+  Fills a re-verified company template with catalog text and plain data values.
+
+  `lang` is a language the FORM supports (`FormTemplate.Keys.languages/3`: the languages its own
+  catalog texts exist in): the platform's own words come from the catalog in that language, the
+  company's own text prints as typed, in every language. A language the form has no text for is
+  refused with `{:error, :lang_not_supported}` and no bytes.
+  """
   @spec fill(String.t(), binary(), map(), String.t(), keyword()) ::
           {:ok, binary()} | {:error, term()}
   def fill(form, bytes, data, lang, opts \\ []) do
-    if lang in ["ru", "kk"] do
-      with {:ok, clean, keys} <- verify(form, bytes, opts) do
-        __MODULE__.Filler.fill(form, clean.parts, keys, data, lang, opts)
-      end
-    else
-      {:error, :lang_not_supported}
+    case Keys.languages(form, opts, data) do
+      :error ->
+        error(:unknown_form, "D3")
+
+      {:ok, langs} ->
+        if lang in langs do
+          with {:ok, clean, keys} <- verify(form, bytes, opts) do
+            __MODULE__.Filler.fill(form, clean.parts, keys, data, lang, opts)
+          end
+        else
+          {:error, :lang_not_supported}
+        end
     end
   end
 
