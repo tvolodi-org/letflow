@@ -52,6 +52,38 @@ defmodule Letflow.Dictionaries do
   @spec names() :: [String.t()]
   def names, do: @names
 
+  @doc """
+  Where a dictionary is used (T-4788): `fields` lists every `:dictionary_fields` declaration of the
+  registered module manifests that names it (`module`, `entity_type`, `field`), ordered by module,
+  entity type and field; `countries` lists the codes of the dictionary's SYSTEM values when it is the
+  `countries` dictionary (a system value of another dictionary is not bound to a country), else `[]`.
+  Reads compiled manifests and the seed only: no tenant data, so it takes no prefix.
+  """
+  @spec usage(term()) ::
+          {:ok, %{fields: [map()], countries: [String.t()]}} | {:error, {atom(), String.t()}}
+  def usage(dictionary), do: usage_in(dictionary, Letflow.Modules.Catalog.all_manifests())
+
+  @doc "Pure form of `usage/1` over a manifest list."
+  @spec usage_in(term(), [map()]) ::
+          {:ok, %{fields: [map()], countries: [String.t()]}} | {:error, {atom(), String.t()}}
+  def usage_in(dictionary, manifests) do
+    with :ok <- check_dictionary(dictionary) do
+      fields =
+        for manifest <- manifests,
+            %{dictionary: ^dictionary} = decl <- Map.get(manifest, :dictionary_fields, []) do
+          %{module: manifest.id, entity_type: decl.entity_type, field: decl.field}
+        end
+        |> Enum.sort_by(&{&1.module, &1.entity_type, &1.field})
+
+      countries =
+        if dictionary == "countries",
+          do: dictionary |> Seed.values() |> Enum.map(& &1.code),
+          else: []
+
+      {:ok, %{fields: fields, countries: countries}}
+    end
+  end
+
   @doc "The values of a dictionary; active ones only unless `all: true`. Ordered by `sort`, then by code: a tenant value sorts where its own `sort` puts it, so a system value is not always first."
   @spec list(String.t(), term(), keyword()) :: {:ok, [value()]} | {:error, {atom(), String.t()}}
   def list(prefix, dictionary, opts \\ []) do
