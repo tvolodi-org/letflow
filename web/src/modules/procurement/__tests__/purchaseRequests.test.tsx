@@ -7,7 +7,7 @@ import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { procurementRouteObjects } from '../procurementRoutes'
-import { procurementModuleDefinition } from '../index'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 vi.mock('@/auth/AuthContext', () => ({
@@ -99,7 +99,7 @@ describe('purchase requests screen', () => {
     renderAt('/admin/procurement/requests', [])
     expect(screen.queryByText('Purchase requests')).toBeNull()
     expect(client.get).not.toHaveBeenCalled()
-    expect(procurementModuleDefinition.navItems[0]).toMatchObject({ to: '/admin/procurement/requests', permission: 'ProcurementRequestRead' })
+    expect(MENU_BASELINE.procurement[0]).toMatchObject({ to: '/admin/procurement/requests', permission: 'ProcurementRequestRead' })
   })
 
   it('offers the new request action to a holder of the write permission and opens the form', async () => {

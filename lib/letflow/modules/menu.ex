@@ -9,8 +9,8 @@ defmodule Letflow.Modules.Menu do
   permissions, both resolved by the caller of this function (`Letflow.Routers.Me`).
 
   `modules` names every installed module that declares records, also when none of them is
-  visible to this caller: the web shell takes such a module's items from `items` and keeps its
-  own list only for the modules that are not named.
+  visible to this caller: the web shell takes a module's items from `items` only. T-4711: the
+  web keeps no list of its own for any module, so a module without `:menu` has no menu entry.
 
   A record without `route` and `permission` is a group (T-4631, slice 2). An item or a group names
   its group in `parent`. `groups` holds only the groups that have at least one item visible to

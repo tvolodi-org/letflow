@@ -15,6 +15,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { AppShell } from '../AppShell'
 import { appRoutes } from '@/router'
 import { REGISTERED_MODULES } from '@/modules/registry'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 import { ALL_MODULE_IDS, NAV_ROLE_PERMISSIONS, STARTABLE_SAMPLE, type NavRole } from '@/dev/harness/navRoleAccess'
 expect.extend(jestDomMatchers)
 
@@ -50,7 +51,7 @@ const MENU = {
   ],
 }
 
-const MOVED = REGISTERED_MODULES.filter((m) => m.id !== 'stock')
+const MOVED = REGISTERED_MODULES.filter((m) => m.id !== 'stock').map((m) => ({ id: m.id, navItems: MENU_BASELINE[m.id] ?? [] }))
 const GROUPED = MOVED.filter((m) => m.navItems.length > 1)
 const ALL_MENU = {
   modules: [...MENU.modules, ...MOVED.map((m) => m.id)],

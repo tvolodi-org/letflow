@@ -3,7 +3,6 @@
  *  in the detail pane) and the form a requester raises one with. SPA paths: admin/procurement/requests,
  *  admin/procurement/requests/:id and admin/procurement/requests/new. No dependency on another module. */
 import type { ModuleDefinition } from '@/modules/types'
-import { PROCUREMENT_REQUEST_READ } from './procurementPermissions'
 import { procurementRouteObjects } from './procurementRoutes'
 import { procurementNavLabels } from './procurementNavLabels'
 
@@ -12,5 +11,4 @@ export const procurementModuleDefinition: ModuleDefinition = {
   depends_on: [],
   routeObjects: procurementRouteObjects,
   navLabels: procurementNavLabels,
-  navItems: [{ to: '/admin/procurement/requests', label: 'Purchase requests', permission: PROCUREMENT_REQUEST_READ }],
 }

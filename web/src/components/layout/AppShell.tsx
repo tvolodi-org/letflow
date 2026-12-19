@@ -11,6 +11,8 @@ import { TestEnvironmentBanner } from './TestEnvironmentBanner'
 import { SkipLink } from './SkipLink'
 import { TenantHeader } from './TenantHeader'
 import { TopBar } from '@/components/ui/TopBar'
+import { Banner } from '@/components/ui/Banner'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher'
@@ -228,8 +230,8 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
   const registerTenantIsServerDriven = hasRegisterTenantEntry(startable?.items)
   const navItems = NAV_ITEMS.filter((n) => !(registerTenantIsServerDriven && n.to === REGISTER_TENANT_NAV_ITEM))
 
-  // T-4630: modules that declare menu records get their items from the server; loading or failed: today's lists.
-  const { data: menu, isError: menuFailed } = useMenu()
+  // T-4630: modules that declare menu records get their items from the server; loading or failed: no module entry (T-4711), the shell says so below.
+  const { data: menu, isError: menuFailed, isPending: menuPending, refetch: refetchMenu } = useMenu()
   const moduleNavItems = moduleMenuItems(installedModules, menuFailed ? undefined : menu, uiLocale)
   const menuGroups = moduleMenuGroups(menuFailed ? undefined : menu, uiLocale)
   const importTypeCount = getImportTypesFor(installedModules, (p) => access.can(p as Permission)).length
@@ -335,6 +337,28 @@ export function AppShell({ fluid: fluidProp = false }: { fluid?: boolean } = {})
               />
             </div>
           ))}
+          {menuPending && installedModules.length > 0 && (
+            <div className="lf-sidenav__empty" role="status" aria-busy="true" data-testid="nav-module-menu-loading">
+              <span className="sr-only">{navMessages[uiLocale].moduleMenu.loading}</span>
+              <Skeleton width="80%" />
+              <Skeleton width="60%" />
+              <Skeleton width="70%" />
+            </div>
+          )}
+          {menuFailed && (
+            <div data-testid="nav-module-menu-failed">
+              <Banner
+                tone="danger"
+                action={
+                  <button type="button" className="lf-btn lf-btn--ghost lf-btn--sm" onClick={() => void refetchMenu()}>
+                    {navMessages[uiLocale].moduleMenu.retry}
+                  </button>
+                }
+              >
+                {navMessages[uiLocale].moduleMenu.failed}
+              </Banner>
+            </div>
+          )}
           {searching && matchCount === 0 && (
             <p className="lf-sidenav__empty" data-testid="nav-search-empty">
               {navMessages[uiLocale].search.nothingFound}
