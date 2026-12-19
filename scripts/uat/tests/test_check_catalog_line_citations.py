@@ -45,3 +45,40 @@ class LineCitationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModuleIndependenceTests(unittest.TestCase):
+    """T-4794 (D-286): a core file naming a module in a permission, route or menu list fails the map check."""
+
+    def fake(self, files: dict[str, str]) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            base = {"priv/modules/demo/access.json": '{"permissions": [{"name": "DemoRead", "kind": "restricted"}]}',
+                    "lib/letflow/modules/demo/demo.ex": "defmodule X do\nend\n"}
+            for rel, text in {**base, **files}.items():
+                f = root / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(text, encoding="utf-8")
+            return CAT.module_independence_errors(root, {})
+
+    def test_core_permission_route_and_menu_hits_fail(self):
+        errs = self.fake({
+            "lib/letflow/api/authorization.ex": "x = [:DemoRead]\n",
+            "lib/letflow/api/route_scope.ex": 'def r, do: "/modules/demo/items"\n',
+            "web/src/components/layout/navX.ts": "const m = { '/demo/list': 1 }\n",
+        })
+        self.assertEqual(len(errs), 3, errs)
+        for e in errs:
+            self.assertIn("a module is declared in its own folder", e)
+        self.assertIn("authorization.ex:1:", errs[0])
+
+    def test_same_line_in_the_module_folder_comments_and_allow_list_pass(self):
+        files = {
+            "lib/letflow/modules/demo/router.ex": "x = [:DemoRead]\ny = \"/modules/demo/items\"\n",
+            "lib/letflow/api/authorization.ex": "# [:DemoRead] in a comment\n",
+            "web/src/modules/demo/nav.ts": "const m = { '/demo/list': 1 }\n",
+        }
+        self.assertEqual(self.fake(files), [])
+
+    def test_the_trunk_passes(self):
+        self.assertEqual(CAT.module_independence_errors(SCRIPTS.parent), [])
