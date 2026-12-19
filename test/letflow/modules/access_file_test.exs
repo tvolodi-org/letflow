@@ -63,7 +63,9 @@ defmodule Letflow.Modules.AccessFileTest do
       # The routes are pinned row by row in `Letflow.Modules.Hr.AccessTest`; the rest of the
       # parsed map is pinned whole here, so no other key can appear unnoticed.
       assert {:ok, parsed} = AccessFile.parse(File.read!("priv/modules/hr/access.json"))
-      assert length(parsed.routes) == 58
+      # T-4750 + T-4776: the merged register of the routes of the hr module holds the 64 routes of
+      # the trunk and the route of the kinds of the register (T-4750) on top of them.
+      assert length(parsed.routes) == 65
 
       assert Map.delete(parsed, :routes) == %{
                grants_key: "role_grants",
