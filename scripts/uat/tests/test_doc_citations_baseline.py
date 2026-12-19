@@ -8,14 +8,15 @@ that now holds, so the list may only shrink.
 The burn-down of the list (T-4759, batch 1 of 8) rewrote it: it held 976 entries in 151 pages, of
 which 908 already held on the tree (the trunk fixed those pages without regenerating the file), so
 the list was stale in bulk and did not say what it claimed to say. After the rewrite the list is
-the exact set of the claims that do not hold.
+the exact set of the claims that do not hold. The batches since (T-4799, batch 2 of 8) fix the
+claims of their batch on their pages and remove them from the list.
 
 This test reads the REAL tree (the checkout the suite runs in), so the list cannot rot again:
 
   * a claim that does not hold and is not in the list is a red (the list must name every one),
   * a list entry that now holds is a red (the list may only shrink; the remedy is the tool's own
     `python3 scripts/doc_citations.py --write-baseline`),
-  * the claims of batch 1 hold on their pages and are not in the list any more.
+  * the claims of a finished batch hold on their pages and are not in the list any more.
 
 The suite runs in CI through the job "Run scripts/uat/tests" and through the backend gate
 (`test/scripts/uat_tooling_test.exs` runs this whole directory).
@@ -48,6 +49,27 @@ BATCH_1 = {
     ],
     "docs/status/ci-shard-balance-2026-10-25.md": ["value:test/shard_manifest.txt:40150826845"],
     "docs/uat/ba-decisions/T-1956.md": ["value:web/package.json:107"],
+}
+
+# T-4799, batch 2 of 8: the claims of the batch, as the baseline wrote them. Every one of them was
+# the checker's line-scoped VALUE rule: the source line named one layout file and a number that
+# belongs to something else (the year of a date, an HTTP status), so the line asserted that the
+# layout holds that number. The layout files hold no 3+ digit number at all.
+BATCH_2 = {
+    "docs/status/official-forms-audit.md": [
+        "value:priv/print_forms/da1.json:2026",
+        "value:priv/print_forms/da2.json:2026",
+        "value:priv/print_forms/da3.json:2026",
+        "value:priv/print_forms/da4.json:2026",
+        "value:priv/print_forms/inv8.json:2026",
+        "value:priv/print_forms/z1.json:2026",
+        "value:priv/print_forms/z6.json:2026",
+        "value:priv/print_forms/z7.json:2026",
+    ],
+    "docs/assets/kz-forms-mapping.md": [
+        "value:priv/print_forms/da2.json:422",
+        "value:priv/print_forms/inv8.json:422",
+    ],
 }
 
 
@@ -89,18 +111,30 @@ class DocCitationsBaselineTest(unittest.TestCase):
             f"'python3 scripts/doc_citations.py --write-baseline'): {stale}",
         )
 
-    def test_the_claims_of_batch_1_hold_on_their_pages(self):
-        for page, keys in BATCH_1.items():
+    def assert_batch_holds_on_its_pages(self, batch):
+        for page, keys in batch.items():
             bad = {key for key, _ in self.found.get(page, [])}
             for key in keys:
                 self.assertNotIn(key, bad, f"{page}: {key} does not hold on the tree")
 
-    def test_the_claims_of_batch_1_are_not_in_the_baseline(self):
-        for page, keys in BATCH_1.items():
+    def assert_batch_is_not_in_the_baseline(self, batch):
+        for page, keys in batch.items():
             for key in keys:
                 self.assertNotIn(
                     key, self.committed.get(page, []), f"{page}: {key} is still in the baseline"
                 )
+
+    def test_the_claims_of_batch_1_hold_on_their_pages(self):
+        self.assert_batch_holds_on_its_pages(BATCH_1)
+
+    def test_the_claims_of_batch_1_are_not_in_the_baseline(self):
+        self.assert_batch_is_not_in_the_baseline(BATCH_1)
+
+    def test_the_claims_of_batch_2_hold_on_their_pages(self):
+        self.assert_batch_holds_on_its_pages(BATCH_2)
+
+    def test_the_claims_of_batch_2_are_not_in_the_baseline(self):
+        self.assert_batch_is_not_in_the_baseline(BATCH_2)
 
 
 if __name__ == "__main__":

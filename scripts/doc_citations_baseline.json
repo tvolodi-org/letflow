@@ -2,10 +2,6 @@
  "docs/agents/shared/HANDOFF_PROTOCOL.md": [
   "value:step-03d-reviewer-regate.json:290"
  ],
- "docs/assets/kz-forms-mapping.md": [
-  "value:priv/print_forms/da2.json:422",
-  "value:priv/print_forms/inv8.json:422"
- ],
  "docs/bp/assets.ru-review.m4.md": [
   "value:priv/print_forms/messages.json:106",
   "value:priv/print_forms/messages.json:130",
@@ -112,15 +108,5 @@
  "docs/status/ci-shard-balance-2026-10-24.md": [
   "value:test/shard_manifest.txt:40115295981",
   "value:test/shard_manifest.txt:40137149046"
- ],
- "docs/status/official-forms-audit.md": [
-  "value:priv/print_forms/da1.json:2026",
-  "value:priv/print_forms/da2.json:2026",
-  "value:priv/print_forms/da3.json:2026",
-  "value:priv/print_forms/da4.json:2026",
-  "value:priv/print_forms/inv8.json:2026",
-  "value:priv/print_forms/z1.json:2026",
-  "value:priv/print_forms/z6.json:2026",
-  "value:priv/print_forms/z7.json:2026"
  ]
 }
