@@ -46,12 +46,12 @@ There is no menu table in the database.
   (`web/src/components/layout/navVisibility.ts`).
 - A platform item names its group itself (`web/src/components/layout/AppShell.tsx`).
 - **A module item cannot choose a group.** Every module item is put into Work
-  (`web/src/components/layout/navVisibility.ts`). Even "Asset settings" lands in Work (`web/src/modules/assets/index.ts`).
+  (`web/src/components/layout/navVisibility.ts`). Since T-4711 a module item chooses its sub-group with `parent` in its manifest `:menu` record (for example the "Asset settings" entry of the assets manifest, `lib/letflow/modules/assets/assets.ex`).
 - A process item names a group key; a key the shell does not know goes to Work (`web/src/components/layout/startableNav.ts`).
-- There is no second level: no sub-group per module, no parent item.
+- There is a second level: the manifest `:menu` records carry groups and `parent`; `Letflow.Modules.Menu.for_caller/3` returns `groups`, `web/src/hooks/useMenu.ts` passes `parent` through and `web/src/components/layout/NavTree.tsx` draws them as branches (`lf-sidenav__branch`). The platform's own 35 items have no sub-group.
 - **The developer sets the order.** Platform items: the order of the lines in `web/src/components/layout/AppShell.tsx`. Then the process items, in
   the order of the definition name (`lib/letflow/definitions/startable.ex`, `web/src/components/layout/AppShell.tsx`). Then the module items: modules in the order of
-  `web/src/modules/registry.ts`, and inside a module in the order of its own list (`web/src/modules/registry.ts`).
+  `web/src/modules/registry.ts`, and inside a module in the order of the `order` of its manifest `:menu` record (`lib/letflow/modules/menu.ex::for_caller`).
 - A company cannot change the order and cannot hide an item. A user cannot either; a user can only collapse the menu to icons
   or change its width (`web/src/components/layout/AppShell.tsx`).
 
@@ -107,7 +107,7 @@ There is no menu table in the database.
 - Icons are a third list, again by address (`web/src/components/layout/navIcons.tsx`).
 - An address with no icon shows the first letter of its label (`web/src/components/layout/navIcons.tsx`).
 - All process items share one icon (`web/src/components/layout/navIcons.tsx`).
-- Today 9 of the 35 platform items and 35 of the 36 module items (36 at the cut; 38 now, the same rule) have no icon and show a letter. Three lines of the icon list
+- Today 9 of the 35 platform items and 37 of the 38 module items (only `/admin/codes` has one) have no icon and show a letter. Three lines of the icon list
   name addresses that are no longer in the menu (`/stock`, `/stock/journal`, `/assets`; `web/src/components/layout/navIcons.tsx`).
 
 ### 1.8 Was the PM's reading right?

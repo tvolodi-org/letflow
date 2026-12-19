@@ -4,14 +4,13 @@
  *  (registered in web/src/modules/registry.ts): the employee cards of the Chief HR Officer and the order register.
  *
  *  SPA paths: admin/hr/employees (the employee cards) and admin/hr/orders (the order register) and admin/hr/hirings (the hirings)
- *  and hr/timesheets (the month timesheet). Nav labels are
- *  English literals (ModuleNavItem.label is a plain string); the screens themselves are en/ru/kk. The permission of
- *  an entry is the atom the server guards its routes with (`Letflow.Modules.Hr.Router`): `HrAccess` for the
- *  employees, the orders, the hirings and the timesheet.
+ *  and hr/timesheets (the month timesheet). The module declares no
+ *  menu entry in the web (T-4711): its entries are the `:menu` of its manifest (`lib/letflow/modules/hr/hr.ex`),
+ *  answered by `GET /api/v1/me/menu`; the screens themselves are en/ru/kk.
  *  T-4555 (owner D-276 point 1, 14 Dec 2026): the Chief HR Officer list of the tenant administrator is GONE --
  *  the HR access is a role permission now (`Letflow.Api.TenantGrants`), not a parallel list of people, so the
- *  module has no officers route and no officers nav item. All entries below are gated on the HR access, so a
- *  caller whose ROLE carries it sees all of them and a caller without it sees neither.
+ *  module has no officers route and no officers nav item. Every menu entry of the module is gated on the HR
+ *  access, so a caller whose ROLE carries it sees all of them and a caller without it sees neither.
  *  `depends_on` is empty on purpose: the SPA module imports no other module's code (the backend manifest of the
  *  module depends on org).
  *
