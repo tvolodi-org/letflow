@@ -552,6 +552,38 @@ describe('W2 the employee screens of the Chief HR Officer', () => {
     expect(clientMock.post.mock.calls[0]).toEqual([`${EMPLOYEES_PATH}/card-1/archive`, { reason: 'made by mistake' }])
   })
 
+  it('T-4742: after the archive the card stays open in the pane, with its Archived pill and the Restore action', async () => {
+    // The reading of criterion (5) of T-4742 ("the list refreshes and the next card opens"), written into
+    // docs/bp/hr/rows/BP-HR-03.json: the list refreshes and the ARCHIVED card stays open in the pane, so
+    // the officer reads the state of the card he has just archived and restores it right away.
+    let archived: HrCard | null = null
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => {
+      const p = String(path)
+      if (p.startsWith(`${EMPLOYEES_PATH}/card-1/history`)) return { items: [], truncated: false }
+      if (p.startsWith(`${EMPLOYEES_PATH}/card-1`)) return archived ?? CARD
+      if (p.startsWith(EMPLOYEES_PATH)) return { items: [CARD], next_cursor: null }
+      return {}
+    })
+    clientMock.post.mockImplementation(async () => {
+      archived = { ...CARD, archived: true, archived_at: '2026-12-19', archive_reason: 'made by mistake' }
+      return archived
+    })
+
+    renderPage('/admin/hr/employees/card-1')
+    await screen.findByText('Invented Street 1')
+
+    fireEvent.click(screen.getByTestId('hr-employee-card-archive'))
+    fireEvent.change(screen.getByLabelText('Reason (required)'), { target: { value: 'made by mistake' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Archive' }).at(-1) as HTMLElement)
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledTimes(1))
+    // the card is still in the pane, and it says that it is archived and offers the restore
+    await waitFor(() => expect(screen.getByTestId('hr-employee-card-status')).toHaveTextContent('Archived'))
+    expect(screen.getByTestId('hr-employee-card-restore')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-employee-card-archive')).not.toBeInTheDocument()
+  })
+
   it('T-4742: an archived card is read-only and offers Restore; the list switch asks for archived rows', async () => {
     fakeServer({ card: { ...CARD, archived: true, archived_at: '2026-12-18', archive_reason: 'dup' } })
     clientMock.post.mockImplementation(async () => CARD)

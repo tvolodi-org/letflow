@@ -251,7 +251,7 @@
           "click": "Найти"
         },
         {
-          "expect_not_text": "Уат-${run_id}"
+          "expect_not_text": "T-${run_id}"
         },
         {
           "click": {

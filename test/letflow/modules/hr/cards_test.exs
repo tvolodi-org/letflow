@@ -836,11 +836,23 @@ defmodule Letflow.Modules.Hr.CardsTest do
     assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "Y"}).status == 200
   end
 
-  test "A-3: a card with orders-like history or a dismissed card is archived, never deleted",
-       ctx do
+  test "A-3: there is no delete route: a card with a history is archived, never deleted", ctx do
     id = card(ctx)
+    assert as_officer(ctx, :patch, "/employees/#{id}", %{"name" => "Changed"}).status == 200
+
+    # no delete route exists: the card is kept
     assert as_officer(ctx, :delete, "/employees/#{id}").status in [403, 404, 405]
     assert count(ctx.a, "hr_employee_card") == 1
+
+    # the card that carries a history is archived with it, and is still there afterwards
+    assert as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "made by mistake"}).status ==
+             200
+
+    assert count(ctx.a, "hr_employee_card") == 1
+
+    rows = json(as_officer(ctx, :get, "/employees/#{id}/history"))["items"]
+    assert Enum.any?(rows, &(&1["field"] == "archive_reason"))
+    assert Enum.any?(rows, &(&1["field"] == "name"))
   end
 
   test "A-4: no HrAccess is 403; unknown and another tenant's card is 404; audit has no reason",
@@ -896,5 +908,25 @@ defmodule Letflow.Modules.Hr.CardsTest do
     assert too_long.status == 422
     assert too_long.resp_body =~ "reason_too_long"
     refute json(as_officer(ctx, :get, "/employees/#{other}"))["archived"]
+  end
+
+  test "A-6: a dismissed card is read-only: the archive is refused", ctx do
+    id =
+      json(as_officer(ctx, :post, "/employees", attrs(ctx, %{"status" => "dismissed"})))[
+        "record_id"
+      ]
+
+    conn = as_officer(ctx, :post, "/employees/#{id}/archive", %{"reason" => "made by mistake"})
+    assert conn.status == 422, conn.resp_body
+    assert conn.resp_body =~ "card_read_only"
+
+    # the card is unchanged: not archived, still dismissed
+    card = json(as_officer(ctx, :get, "/employees/#{id}"))
+    refute card["archived"]
+    assert card["status"] == "dismissed"
+
+    # the card keeps its place in the list of the company (it is not archived out of it)
+    ids = json(as_officer(ctx, :get, "/employees"))["items"] |> Enum.map(& &1["record_id"])
+    assert id in ids
   end
 end

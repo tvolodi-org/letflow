@@ -271,7 +271,8 @@ defmodule Letflow.Modules.Hr.Cards do
   `hr_employee_card.updated` names the fields, never the reason.
 
   Refusals: `:not_found` (unknown or foreign id), `:reason_required`, `:reason_too_long`,
-  `:already_archived`.
+  `:already_archived`, `:card_read_only` (a dismissed card is read-only, like on every other
+  write path of the card: the screen does not offer the action on it either).
   """
   @spec archive(String.t(), term(), term(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
   def archive(prefix, id, reason, actor) when is_binary(prefix) do
@@ -294,7 +295,8 @@ defmodule Letflow.Modules.Hr.Cards do
 
   defp archive_locked(prefix, id, reason, actor) do
     with {:ok, card} <- ReadApi.lookup(prefix, id, [@card]),
-         :ok <- check_not_archived(card) do
+         :ok <- check_not_archived(card),
+         :ok <- check_writable(card) do
       values =
         card
         |> Map.drop(["record_id", "entity_type"])

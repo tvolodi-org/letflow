@@ -106,7 +106,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
   | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
   | `POST /hirings/:id/cancel` (body `reason`, T-4587) | 200 the hiring, state `cancelled`, its draft documents deleted; 422 `field_invalid`, `hiring_not_open`, `hiring_order_approved` (`order_id`: cancel that order by a cancelling order) |
-  | `POST /employees/:id/archive` (body `reason`, required) and `POST /employees/:id/restore` (T-4742; no delete) | 200 the card; 404 unknown or foreign id; 422 `reason_required`, `reason_too_long`, `already_archived`, `not_archived` |
+  | `POST /employees/:id/archive` (body `reason`, required) and `POST /employees/:id/restore` (T-4742; no delete) | 200 the card; 404 unknown or foreign id; 422 `reason_required`, `reason_too_long`, `already_archived`, `not_archived`, `card_read_only` (a dismissed card is read-only, like on every other write path of the card) |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
   T-4451 (H4-1) adds the basis documents of a dismissal (`Letflow.Modules.Hr.DismissalDocuments`),
