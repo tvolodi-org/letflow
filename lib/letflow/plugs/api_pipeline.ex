@@ -224,6 +224,7 @@ defmodule Letflow.Plugs.ApiPipeline do
   forward("/labels", to: Letflow.Routers.Labels)
   forward("/data-export", to: Letflow.Routers.DataExport)
   forward("/currencies", to: Letflow.Routers.Currencies)
+  forward("/dictionaries", to: Letflow.Routers.Dictionaries)
   forward("/approval-rules", to: Letflow.Routers.ApprovalRules)
   forward("/approval-routes", to: Letflow.Routers.ApprovalRoutes)
   forward("/time-codes", to: Letflow.Routers.TimeCodes)

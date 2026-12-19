@@ -8,6 +8,9 @@ Written 15 Dec 2026 by the business analyst (task T-4595, owner order: the custo
 conclusions). **A design page, documentation only:** no code, no tenant, no module install. Code pointers were read on the
 product trunk at commit `f8f306406` (15 Dec 2026). No flag and no new permission (D-277).
 
+Updated 19 Dec 2026 (task T-4777): the owner's answer to O-8 and the design of slice X4
+([conclusions-x4-attachment.md](conclusions-x4-attachment.md)); section 10 now names the status the code has.
+
 ## 1. The customer's text (translated)
 
 - A conclusion for the import and for the export of goods to Russia. A conclusion is issued for each position by customs
@@ -182,7 +185,7 @@ settings; history.
 | O-5 | Channel: e-mail only, or also the bell? | **E-mail** (the customer says "address"); recipients are **users of the company**, not free addresses (no mail to outsiders, one place to remove a leaver) | confirm |
 | O-6 | N days, and one global N or one per conclusion? | **30 days, one value for the company, one warning** per conclusion and end date. A second warning closer to the end is a later extra | confirm |
 | O-7 | Does a conclusion limit the quantity, and is it used up by shipments? | **Not in the first delivery**; the register holds no quantity. SAP GTS treats the limit as optional | yes |
-| O-8 | Keep the scan of the conclusion with the record? | **Yes, later** (slice X4): the platform attachment service today takes images only (`lib/letflow/attachments.ex` moduledoc), a PDF needs its own change | yes |
+| O-8 | Keep the scan of the conclusion with the record? | **Yes, later** (slice X4): the platform attachment service today takes images only (`lib/letflow/attachments.ex` moduledoc), a PDF needs its own change | **answered 19 Dec 2026: yes, slice X4.** The design is [conclusions-x4-attachment.md](conclusions-x4-attachment.md) |
 | O-9 | Are there existing conclusions to load? | If there are more than about 20, an Excel import (slice X5) | yes |
 
 ## 9. Build slices, in order
@@ -232,8 +235,11 @@ Task texts:
 
 **Extras, only after the owner's answer:** X1 application tracking (O-3), X2 ТН ВЭД code on the item card (O-1), X3
 warning on stock documents (O-4), X4 scan attachment (O-8), X5 Excel import (O-9), X6 quantity limit (O-7). Each is
-designed when decided.
+designed when decided. **X4 is designed** ([conclusions-x4-attachment.md](conclusions-x4-attachment.md), owner answer
+O-8 of 19 Dec 2026); the others wait.
 
 ## 10. Process-map rows
 
-`BP-STOCK-57` (keep the register) and `BP-STOCK-58` (warn before the end) in `docs/bp/stock.json`, status `planned`.
+`BP-STOCK-57` (keep the register) and `BP-STOCK-58` (warn before the end) in `docs/bp/stock.json`: the slices S1 to S5
+and S8 to S10 of section 9 are on the trunk, so both rows are `implemented`. The X4 row is `BP-STOCK-59` (keep the
+scan of the conclusion with the record), status `planned`: nothing of X4 is built.

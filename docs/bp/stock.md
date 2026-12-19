@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 58 process(es): 54 implemented, 2 partial, 2 planned. Executed by: 58 direct, 0 definition.
+The area `stock` has 59 process(es): 54 implemented, 2 partial, 3 planned. Executed by: 59 direct, 0 definition.
 
 ## The processes of the area
 
@@ -69,6 +69,7 @@ The area `stock` has 58 process(es): 54 implemented, 2 partial, 2 planned. Execu
 | BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-58 | Warn before an import or export conclusion ends | A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-STOCK-59 | Keep the scan of the conclusion with the record | NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -2099,11 +2100,47 @@ A scheduled job sends one e-mail per recipient for every registered conclusion w
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+## BP-STOCK-59 -- Keep the scan of the conclusion with the record
+
+NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF or a picture) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. The platform gap: the core attachment service takes pictures only (Letflow.Attachments.Image.check/2 accepts JPEG, PNG and WebP and refuses everything else), so slice P1 gives it a document kind (the first bytes %PDF-, its own size cap, the same scan, the same audit lines); the generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.
+
+**Actors and their permissions.**
+
+- `STOREKEEPER` -- StockRead, StockPost
+- `TENANT_ADMIN` -- StockRead, StockPost
+
+**Steps.**
+
+1. **STOREKEEPER**: screen `admin/stock/conclusions (the Documents tab of the conclusion panel)`, function `Letflow.Attachments.add`, `Letflow.Attachments.list_summaries`, `Letflow.Attachments.content`, `Letflow.Attachments.delete`
+   Result: NOT built: the files of a conclusion are added, listed, opened, replaced and deleted through the core attachment service; today that service refuses a PDF (photo_type_not_allowed)
+2. **STOREKEEPER**: screen `admin/stock/conclusions (the Documents tab of the conclusion panel)`
+   Result: NOT built: the tab does not exist; the panel shows the form, the items and the history
+
+**Refusals.**
+
+- a file that is not a PDF and not a picture: refused, the type is decided by the bytes
+- a file over the size limit: refused
+- a file with the virus signature: refused, nothing is written
+- replace or delete of a file of a registered conclusion: refused (409 conclusion_registered)
+- any write on a cancelled conclusion: refused (409 conclusion_cancelled)
+- a conclusion of another company: the same 404 as an unknown one
+- a role without StockRead: 403; a reader scoped to an org unit: not available to you
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `planned` (requirement: no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3))
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-stock.md)
 
 This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 
-- 11 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
-- 4 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54
+- 12 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54, BP-STOCK-59
+- 5 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-59

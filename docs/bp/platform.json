@@ -6220,5 +6220,97 @@
     "executed_by": "direct",
     "scenario": null,
     "requirement": "no REQ entry: design only, no build task queued; the six slices are described in docs/bp/platform-module-independence.md section 5"
+  },
+  {
+    "id": "BP-PLATFORM-68",
+    "area": "platform",
+    "title": "A reference dictionary (countries, document types, state organizations, education levels) is read by every user and extended by the tenant administrator",
+    "description": "BUILT, slice 1 of 3 (T-4745, QA report SR-16, owner D-283/D-284). The platform keeps four reference dictionaries: countries (ISO 3166-1 alpha-2, Kazakhstan first; the seed is a short honest list of the neighbours and main partners, extended by a seed version), legal document types, state organizations and education levels. A value has a stable code that is never reused, names in kk, ru and en, an origin (system = the versioned seed file priv/dictionaries/seed.json, read by every tenant and never writable; tenant = a row the tenant administrator added), an active flag (a hidden value leaves the default list but stays readable by code, so an old record still shows its name), a sort number and, for a system value, the seed version. Reuse answer (STEP 0): the tenant-defined entity definitions are per tenant and cannot hold system rows visible to every tenant; the country data pack (BP-PLATFORM-36, priv/country_pack/<CC>) is one file per country holding defaults, not tenant-extendable lists; so the system values are a seed file read at compile time and only the tenant's own values are a new tenant table dictionary_values (the pattern of the time codes table, BP-PLATFORM-51). Not in this slice: the DictionaryPicker component and the admin screen (slice 2), the 'Used by' panel (slice 3) and the HR card fields (after slice 2).",
+    "actors": [
+      {
+        "role": "any signed-in user",
+        "permission": "MyAccessRead (role-agnostic read of the list and of one value)"
+      },
+      {
+        "role": "tenant administrator",
+        "permission": "TenantSettingsManage (existing; create, update and hide a tenant value; the list with all=true)"
+      }
+    ],
+    "preconditions": [
+      "the tenant exists; no module is needed"
+    ],
+    "tasks": [
+      {
+        "actor": "any signed-in user",
+        "forms": [
+          "none yet: the DictionaryPicker is slice 2"
+        ],
+        "functions": [
+          "Letflow.Dictionaries.list/3 (the system seed and the tenant rows, active only)",
+          "Letflow.Dictionaries.get/3 (a hidden value stays readable)"
+        ],
+        "route": [
+          "GET /api/v1/dictionaries/:dictionary",
+          "GET /api/v1/dictionaries/:dictionary/:code"
+        ],
+        "code_refs": [
+          "lib/letflow/plugs/api_pipeline.ex",
+          "lib/letflow/routers/dictionaries.ex",
+          "lib/letflow/dictionaries.ex",
+          "lib/letflow/dictionaries/seed.ex",
+          "priv/dictionaries/seed.json"
+        ],
+        "result": "the active values of the dictionary, or one value by code with its origin, names and seed version"
+      },
+      {
+        "actor": "tenant administrator",
+        "forms": [
+          "none yet: the admin screen is slice 2"
+        ],
+        "functions": [
+          "Letflow.Dictionaries.create/4",
+          "Letflow.Dictionaries.update/5 (names, sort, active; hide = active false)"
+        ],
+        "route": [
+          "POST /api/v1/dictionaries/:dictionary",
+          "PUT /api/v1/dictionaries/:dictionary/:code"
+        ],
+        "code_refs": [
+          "lib/letflow/plugs/api_pipeline.ex",
+          "lib/letflow/routers/dictionaries.ex",
+          "lib/letflow/dictionaries.ex",
+          "lib/letflow/dictionaries/row.ex",
+          "priv/repo/migrations/20261218100001_create_dictionary_values.exs"
+        ],
+        "result": "a tenant value saved, changed or hidden; one change-log line per saved change; a system value answers 409 system_value_read_only"
+      }
+    ],
+    "inputs": [
+      "dictionary",
+      "code",
+      "names kk/ru/en",
+      "sort",
+      "active"
+    ],
+    "outputs": [
+      "the dictionary values",
+      "one change-log line (dictionary_value.changed) per saved change"
+    ],
+    "refusals": [
+      "a system value is never writable: 409 system_value_read_only",
+      "a caller without TenantSettingsManage gets the uniform 403 on every write and on the all list",
+      "a code that is taken (a system code or a tenant code, case-insensitive), a malformed code, names that are not exactly kk/ru/en non-empty texts, a bad sort or an unknown key are refused with 422 and the field named",
+      "an unknown dictionary or a value of another tenant answers 404"
+    ],
+    "tests": [
+      "test/letflow/dictionaries_test.exs",
+      "test/letflow/routers/dictionaries_test.exs"
+    ],
+    "status": "implemented",
+    "executed_by": "direct",
+    "scenario": null,
+    "uat": "not written: the screen comes with slice 2 (DictionaryPicker and the admin screen); the API is covered by the two test files above.",
+    "browser_scenario": "no: the screen is slice 2",
+    "requirement": "no REQ entry: task T-4745, QA problem report SR-16; slice 1 of 3"
   }
 ]
