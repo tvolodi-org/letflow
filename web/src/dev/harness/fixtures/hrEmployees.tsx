@@ -1,7 +1,7 @@
 /** Harness fixtures of the employee screens (HR slice H1, build row W2; BP-HR-03): the list of the cards, the
  *  empty list, the create form, the card and the change log of the card. Invented employees only (D-261):
  *  no name of a real person is in this file. Own file (one registry line). */
-import { useEffect, type ReactElement } from 'react'
+import { useEffect, useRef, type ReactElement } from 'react'
 import { useIntl } from 'react-intl'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -13,6 +13,7 @@ import HrEmployeesPage from '@/modules/hr/HrEmployeesPage'
 import HrOrderPage from '@/modules/hr/HrOrderPage'
 import { HrIntlProvider } from '@/modules/hr/hrMessages'
 import type { UserSession } from '@/types/api'
+import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 /** An invented card of the company. */
@@ -58,6 +59,17 @@ const LONG_CARD = {
 /** A dismissed card: read-only (design 4.2, В9). The screen says so and offers no change of the card. */
 const DISMISSED_CARD = { ...CARD, record_id: 'card-dismissed', personnel_number: '000004', status: 'dismissed' }
 
+/** T-4742: an archived card: read-only, with the archive banner (date and reason) and the Restore action. */
+const ARCHIVED_CARD = {
+  ...CARD,
+  record_id: 'card-archived',
+  personnel_number: '000007',
+  archived: true,
+  archived_at: '2026-12-18',
+  archived_by: 'u-1',
+  archive_reason: 'Made by mistake (invented)',
+}
+
 /** A working card with a probation (HR slice H3, build row B9; BP-HR-33): the block of the probation on the
  *  card offers the mark of the probation passed. Invented people only (D-261). */
 const PROBATION_CARD = {
@@ -79,7 +91,7 @@ const PROBATION_PASSED_CARD = {
 /** Every card of the company, as the list of the cards shows it. The states that open a card in the pane of the
  *  list serve this list too: the pane of the list is on the screen beside the card, and a list that answers
  *  nothing would show a false "that employee card does not exist" on it. */
-const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD, PROBATION_CARD, PROBATION_PASSED_CARD]
+const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD, PROBATION_CARD, PROBATION_PASSED_CARD, ARCHIVED_CARD]
 
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
@@ -115,6 +127,26 @@ const longCardRoute: FixtureRoute = {
 const dismissedCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-dismissed' && method === 'GET',
   reply: () => ({ status: 200, body: DISMISSED_CARD }),
+}
+const archivedCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-archived' && method === 'GET',
+  reply: () => ({ status: 200, body: ARCHIVED_CARD }),
+}
+/** T-4742: the archive write refused. The body is the problem of the server (the reason code sits next to
+ *  the detail of the problem, as `Letflow.Api.Error.serialise/1` sends it): the card was archived by another
+ *  officer in the meantime, so the write of this one is refused. */
+const archiveRefusedRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/archive' && method === 'POST',
+  reply: () => ({
+    status: 422,
+    body: {
+      type: 'about:blank',
+      title: 'request refused',
+      status: 422,
+      detail: 'request refused',
+      reason: 'already_archived',
+    },
+  }),
 }
 const historyRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-1/history' && method === 'GET',
@@ -185,6 +217,38 @@ function ServerWarningToast(): ReactElement {
   return <ToastContainer />
 }
 
+/** Harness only: presses a control of the screen by its test id (a shot cannot click) and holds the ready
+ *  signal until the screen has drawn the result of the press. T-4742: the open archive dialog of the card and
+ *  the list with the "Show archived" switch on. */
+function PressTestId({ testId, children }: { testId: string; children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stop = false
+    let tries = 0
+    const step = (): void => {
+      if (stop) return
+      const control = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)
+      if (!control) {
+        if (tries > 200) {
+          release()
+          return
+        }
+        tries += 1
+        window.setTimeout(step, 50)
+        return
+      }
+      control.click()
+      window.setTimeout(release, 300)
+    }
+    step()
+    return () => {
+      stop = true
+      release()
+    }
+  }, [testId])
+  return children
+}
+
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
@@ -220,6 +284,46 @@ const dismissalOrderRoute: FixtureRoute = {
       body: { type: 'agreement', last_working_day: '2026-12-31', application_id: 'doc-1', compensation_days: 5, compensation_amount: '100000' },
     },
   }),
+}
+
+/** Harness only: opens the archive dialog, writes a reason and presses the confirm, so that the screen shows
+ *  the refusal of the write (T-4742: the write error is a state of the screen - the design system, rule 3). */
+const archiveWriteRefused = async (): Promise<void> => {
+  const wait = (ms: number): Promise<void> => new Promise(resolve => window.setTimeout(resolve, ms))
+  const until = async (selector: string): Promise<HTMLElement | null> => {
+    for (let tries = 0; tries < 60; tries += 1) {
+      const control = document.querySelector<HTMLElement>(selector)
+      if (control) return control
+      await wait(50)
+    }
+    return null
+  }
+  const archive = await until('[data-testid="hr-employee-card-archive"]')
+  archive?.click()
+  const box = await until('textarea[name="hr-employee-archive-reason"]')
+  if (!box) return
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+    box,
+    'Card made by mistake (invented)',
+  )
+  box.dispatchEvent(new Event('input', { bubbles: true }))
+  await wait(150)
+  const confirm = await until('[data-testid="hr-employee-archive-dialog-confirm"]')
+  confirm?.click()
+  await wait(500)
+}
+
+/** Harness only: runs the script once per mount (also under StrictMode), holding the ready signal until it
+ *  has finished (the pattern of the asset card fixture). */
+function ArchiveWriteRefused({ children }: { children: ReactElement }): ReactElement {
+  const running = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    const release = holdHarnessReady()
+    running.current ??= archiveWriteRefused()
+    void running.current.finally(() => window.setTimeout(release, 250))
+    return release
+  }, [])
+  return children
 }
 
 export const hrEmployeeScreens: HarnessScreen[] = [
@@ -397,6 +501,55 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routePattern: '/admin/hr/employees/:id',
     routes: [employeesRoute(ALL_CARDS), dismissedCardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-dismissed" />),
+  },
+  {
+    // T-4742: an archived card is read-only, names who archived it and why, and offers Restore.
+    name: 'hr-employee-card-archived',
+    initialPath: '/admin/hr/employees/card-archived',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), archivedCardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-archived" />),
+  },
+  {
+    // T-4742: the archive dialog open on a working card: the name and the personnel number of the card, the
+    // reason the card is archived by and the two actions of the dialog.
+    name: 'hr-employee-card-archive-dialog',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute],
+    render: () =>
+      page(
+        <PressTestId testId="hr-employee-card-archive">
+          <HrEmployeesPage employeeId="card-1" />
+        </PressTestId>,
+      ),
+  },
+  {
+    // T-4742: the archive write refused: the dialog stays open and names the refusal in its banner (the
+    // design system, rule 3: the write error is a state of the screen).
+    name: 'hr-employee-card-archive-refused',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute, archiveRefusedRoute],
+    render: () =>
+      page(
+        <ArchiveWriteRefused>
+          <HrEmployeesPage employeeId="card-1" />
+        </ArchiveWriteRefused>,
+      ),
+  },
+  {
+    // T-4742: the list with the "Show archived" switch on: the archived card is a row of the list and its
+    // status pill says that it is archived. The archived card is the FIRST row, so that the pill is inside
+    // the window of the shot (a shot cannot scroll the list).
+    name: 'hr-employees-show-archived',
+    routes: [employeesRoute([ARCHIVED_CARD, CARD]), archivedCardRoute, cardRoute, orgUnitRoute],
+    render: () =>
+      page(
+        <PressTestId testId="hr-employees-show-archived">
+          <HrEmployeesPage />
+        </PressTestId>,
+      ),
   },
   {
     // A working employee with a probation: the block of the probation on the card offers the mark of the

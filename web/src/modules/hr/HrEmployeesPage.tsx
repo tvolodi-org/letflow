@@ -21,6 +21,7 @@ import { useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import { Field } from '@/components/ui/Field'
 import { ListDetail } from '@/components/ui/listDetail'
@@ -85,6 +86,8 @@ function HrEmployeesInner({
 
   const [by, setBy] = useState<HrEmployeeSearch['by']>(initialSearch?.by ?? 'code')
   const [value, setValue] = useState(initialSearch?.value ?? '')
+  /** T-4742: the archived cards are hidden unless the officer asks for them. */
+  const [showArchived, setShowArchived] = useState(false)
   const [applied, setApplied] = useState<HrEmployeeSearch>(initialSearch ?? { by: 'code', value: '' })
   /** The card that is open in the detail pane: the one the route names, the one the reader clicks. */
   const [picked, setPicked] = useState<string | null>(employeeId ?? null)
@@ -106,9 +109,12 @@ function HrEmployeesInner({
     setCreating(newEmployee ?? false)
   }, [newEmployee])
 
-  const filter = applied.value === '' ? {} : { [applied.by]: applied.value }
+  const filter = {
+    ...(applied.value === '' ? {} : { [applied.by]: applied.value }),
+    ...(showArchived ? { archived: 'true' as const } : {}),
+  }
   const list = useInfiniteQuery({
-    queryKey: keys.employees(`${applied.by}:${applied.value}`),
+    queryKey: keys.employees(`${applied.by}:${applied.value}:${showArchived ? 'archived' : 'live'}`),
     queryFn: ({ pageParam }) => hrEmployeesApi.list(filter, { limit: PAGE_SIZE, cursor: pageParam }),
     initialPageParam: null as string | null,
     getNextPageParam: page => page.next_cursor ?? undefined,
@@ -263,6 +269,12 @@ function HrEmployeesInner({
                   }}
                 />
               </Field>
+              <Checkbox
+                label={t('hr.employees.showArchived')}
+                checked={showArchived}
+                onChange={setShowArchived}
+                data-testid="hr-employees-show-archived"
+              />
               <Button variant="primary" size="sm" onClick={search} data-testid="hr-employees-search">
                 {t('hr.employees.search.button')}
               </Button>
@@ -337,8 +349,8 @@ function HrEmployeesInner({
                       key: 'status',
                       label: t('hr.employees.column.status'),
                       render: row => (
-                        <StatusPill tone={statusTone(row.status)}>
-                          {statusText(row.status)}
+                        <StatusPill tone={row.archived ? 'neutral' : statusTone(row.status)}>
+                          {row.archived ? t('hr.employees.archived') : statusText(row.status)}
                         </StatusPill>
                       ),
                     },

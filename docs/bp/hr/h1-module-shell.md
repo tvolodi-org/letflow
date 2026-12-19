@@ -189,9 +189,9 @@ screens and their browser scenarios are built (task W2, `web/src/modules/hr/`), 
 | Screen (path) | Nav label | Guard | Uses (routes; a planned screen says so in its row) |
 |---|---|---|---|
 | `admin/hr/officers` | "HR officers" | `HrOfficersManage` | `GET` and `PUT /api/v1/modules/hr/officers` |
-| `admin/hr/employees` (list, search by personnel number, surname or IIN as a plain exact match) | "Employees (HR)" | `HrAccess` | `GET /api/v1/modules/hr/employees` |
+| `admin/hr/employees` (list, search by personnel number, surname or IIN as a plain exact match; the switch "Show archived" adds the archived cards) | "Employees (HR)" | `HrAccess` | `GET /api/v1/modules/hr/employees` |
 | `admin/hr/employees/new` (create: the personnel number, the unit, the position, the required card fields) | - (from the list) | `HrAccess` | `POST /api/v1/modules/hr/employees` |
-| `admin/hr/employees/:id` (card, tabs "Card" and "History") | - (from the list) | `HrAccess` | `GET`, `PATCH /api/v1/modules/hr/employees/:id`, `GET .../:id/history` |
+| `admin/hr/employees/:id` (card, tabs "Card" and "History"; the action "Archive" with its reason, the action "Restore") | - (from the list) | `HrAccess` | `GET`, `PATCH /api/v1/modules/hr/employees/:id`, `GET .../:id/history`, `POST .../:id/archive`, `POST .../:id/restore` (T-4742) |
 | the tab `Signers` of the legal-company record (the periods of the company, "New signer from a date"; the Company signer is a setting of the company, so it has no screen and no entry of the menu of its own — owner rule of 15 Dec 2026) | "Signers" (the tab of the record) | `HrAccess` | `GET`, `POST /api/v1/modules/hr/signers` |
 | Install | (existing) the modules screen of the tenant administrator | `ModulesManage` | `POST /api/v1/tenant/modules` (`lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules`, mounted at `lib/letflow/plugs/api_pipeline.ex`, on main) |
 
