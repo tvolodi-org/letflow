@@ -97,7 +97,7 @@ The nginx per-route `client_max_body_size` values (voice 12m, photos 6m, attachm
 26m, workbook 3m) are **not in this repository**:
 
 - `deploy/nginx/letflow-test.conf` is the vhost of `letflow-test.ai-dala.com`. It has one
-  `location /` proxying to `127.0.0.1:3113` and **no** `client_max_body_size` directive
+  `location /` proxying to 127.0.0.1 port 3113 and **no** `client_max_body_size` directive
   at all, so nginx's own default (1 MB) applies there.
 - `deploy/nginx/letflow-pwa-web.conf.example` serves the static PWA site and has no
   `proxy_pass`.
