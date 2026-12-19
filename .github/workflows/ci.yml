@@ -1574,8 +1574,9 @@ jobs:
   # no mix: seconds. Runs on every event with no path filter (a code change breaks a page as
   # well as a doc change does). Known-stale claims of the trunk sit in
   # scripts/doc_citations_baseline.json; only a claim outside it is red. It is a REQUIRED
-  # status context of the merge queue: the required list lives in the repository ruleset
-  # `main-queue` (repo settings), where the context `Doc citations (merged tree)` is added.
+  # leg: required by the aggregator `backend` (its `needs` and its fail-closed step), so the
+  # required context `Backend gate (mix letflow.check)` is red when this job is not green.
+  # scripts/ci_required_jobs_check.py fails when a job marked REQUIRED is not in that `needs`.
   product_citations:
     name: Doc citations (merged tree)
     runs-on: ubuntu-24.04
@@ -1590,7 +1591,7 @@ jobs:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 15) }}
-    needs: [changes, backend_static, backend_shard, uat_tooling, merge-group-reuse]
+    needs: [changes, backend_static, backend_shard, uat_tooling, product_citations, merge-group-reuse]
     if: ${{ always() }}
     steps:
       - name: Aggregate backend legs (fail closed)
@@ -1601,6 +1602,7 @@ jobs:
           SHARDS: ${{ needs.backend_shard.result }}
           UAT_FILTER: ${{ needs.changes.outputs.uat_tooling }}
           UAT: ${{ needs.uat_tooling.result }}
+          CITATIONS: ${{ needs.product_citations.result }}
           REUSE: ${{ github.event_name == 'merge_group' && needs.merge-group-reuse.result == 'success' && needs.merge-group-reuse.outputs.reuse == 'true' }}
           REUSE_UAT: ${{ needs.merge-group-reuse.outputs.uat }}
           MODE: ${{ needs.changes.outputs.mode }}
@@ -1632,6 +1634,8 @@ jobs:
           fi
           # T-3710: success when the filter said true, skipped when false; empty/other is red.
           if [ "$UAT_FILTER" = "false" ] || { [ "${REUSE:-false}" = "true" ] && [ "${REUSE_UAT:-}" = "true" ]; }; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
+          # T-4749: a REQUIRED leg that has no path filter must have succeeded on every event.
+          require 'product_citations (Doc citations)' "${CITATIONS:-}" success
           exit "$fail"
 
   # T-4731: the Extended proof of a fix( PR runs ON THE PR BRANCH while main is red, in parallel
@@ -1744,6 +1748,7 @@ jobs:
     needs: [changes, backend, frontend, mobile]
     if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
     permissions:
+      actions: read
       contents: write
       pull-requests: read
       statuses: read
@@ -1804,6 +1809,27 @@ jobs:
               fi
               ;;
             failure)
+              # T-4739: a red full run of a sha that has a GREEN full run of the SAME sha is a flake:
+              # no tag, a summary line and a flake log line. A failed lookup stays red (fail closed).
+              case "$EVENT_NAME" in
+                schedule|workflow_dispatch)
+                  tmp="${RUNNER_TEMP:-$(mktemp -d)}"
+                  runs_file="$tmp/flake-runs.json"
+                  parts_file="$tmp/flake-parts.txt"
+                  if gh api "repos/${GITHUB_REPOSITORY:-}/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=100" > "$runs_file"; then
+                    # one failed job name per line (jobs API); the partition is in the shard's flake-ledger artifact
+                    gh api "repos/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}/jobs?per_page=100" \
+                      --jq '.jobs[] | select(.conclusion=="failure") | .name' > "$parts_file" 2>/dev/null || : > "$parts_file"
+                    if line=$(python3 scripts/ci_fix_proof.py flake-check --sha "$sha" --run-id "${GITHUB_RUN_ID:-}" \
+                        --runs-file "$runs_file" --partitions-file "$parts_file"); then
+                      echo "$line" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" "$tmp/flake-log.txt"
+                      exit 0
+                    fi
+                  else
+                    echo "::warning::T-4739 flake lookup failed (API error): treated as red, tag set"
+                  fi
+                  ;;
+              esac
               if newer ci-main-red; then
                 git tag -f ci-main-red "$sha" && git push -f origin refs/tags/ci-main-red \
                   && echo "main full CI red: ci-main-red -> $sha" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -1811,6 +1837,13 @@ jobs:
               ;;
             *) echo "backend result '$RESULT': markers unchanged" ;;
           esac
+      - name: Upload flake log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-run-flake-log
+          path: ${{ runner.temp }}/flake-log.txt
+          if-no-files-found: ignore
 
   frontend:
     # This job's `name:` string is a required-status-check `context` on main's branch

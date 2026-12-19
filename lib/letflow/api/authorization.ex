@@ -1567,6 +1567,7 @@ defmodule Letflow.Api.Authorization do
   # (a tenant value) reuse the existing :TenantSettingsManage.
   def endpoint_policy_key("GET", "/dictionaries/:dictionary"), do: :MyAccessRead
   def endpoint_policy_key("GET", "/dictionaries/:dictionary/:code"), do: :MyAccessRead
+  def endpoint_policy_key("GET", "/dictionaries/usage/:dictionary"), do: :TenantSettingsManage
   def endpoint_policy_key("POST", "/dictionaries/:dictionary"), do: :TenantSettingsManage
   def endpoint_policy_key("PUT", "/dictionaries/:dictionary/:code"), do: :TenantSettingsManage
 

@@ -148,6 +148,10 @@ defmodule Letflow.Modules.Module do
       types of this module (each also in `:manages_entity_types`) that a field of a tenant-owned record
       type may refer to by record id. The module must export `lookup/2` and `active?/2`. Rule 19 of
       `Catalog.validate/2`; hashed only when present.
+    * `:dictionary_fields` - **optional** (T-4788); a list of `%{entity_type: name, field: name,
+      dictionary: code}` maps naming the managed-type fields that hold a value of a reference
+      dictionary. Rule 21 of `Catalog.validate/2`; read by `Letflow.Dictionaries.usage/1`. Not part of the
+      manifest hash.
     * `:ledger` - **optional** (REQ-684, decision 0073); `%{registration_name => registration}`, the
       ledgers the module registers (fixed ledger ids, slots, causes, permissions, policy). Validated by
       `Letflow.Modules.LedgerRegistration` (`Catalog` rule 18); read by `Catalog.fetch_ledger/2`. The
@@ -183,6 +187,9 @@ defmodule Letflow.Modules.Module do
           optional(:ledger) => %{String.t() => map()},
           optional(:reference_targets) => [String.t()],
           optional(:menu) => [menu_record()],
+          optional(:dictionary_fields) => [
+            %{entity_type: String.t(), field: String.t(), dictionary: String.t()}
+          ],
           optional(:min_upgradable_from) => String.t(),
           optional(:min_data_version) => String.t(),
           optional(:migrations) => [Letflow.Modules.Step.t()]
@@ -287,6 +294,7 @@ defmodule Letflow.Modules.Module do
   | `:import_functions` (optional) | `[%{entity_type: String.t(), function: atom()}]` literal list (REQ-651); rule 14 of `Catalog.validate/2` |
   | `:reference_targets` (optional) | `[String.t()]` literal list of managed type names (REQ-636); rule 19 of `Catalog.validate/2` |
   | `:ledger` (optional) | `%{String.t() => map()}` literal map of ledger registrations (REQ-684); rule 18 of `Catalog.validate/2` |
+  | `:dictionary_fields` (optional) | `[%{entity_type: String.t(), field: String.t(), dictionary: String.t()}]` literal list (T-4788); rule 21 of `Catalog.validate/2` |
   | `:menu` (optional) | `[t:menu_record/0]` literal list of side-menu records (T-4630); rule 20 of `Catalog.validate/2` |
 
   If any `role_grants` value atom is absent from `permissions`, a

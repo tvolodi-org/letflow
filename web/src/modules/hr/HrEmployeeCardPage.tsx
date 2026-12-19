@@ -47,6 +47,7 @@ import {
   type HrEmployeeDocument,
 } from './hrEmployees.api'
 import { HrDismissalTab } from './HrDismissal'
+import type { DismissalType } from './hrDismissal.api'
 import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
@@ -204,10 +205,14 @@ type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
+  initialDismissalType,
   onDirtyChange,
 }: {
   id: string
   initialTab?: HrCardTab
+  /** The type of the dismissal the tab opens with (T-4750: the "New order" menu of the register opens
+   *  the dismissal of a kind at its form). */
+  initialDismissalType?: DismissalType
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
@@ -632,9 +637,7 @@ function HrEmployeeCardInner({
                 { id: 'leave', label: t('hr.leave.tab') },
                 { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
-                ...(dismissalSeen && current.status === 'working'
-                  ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }]
-                  : []),
+                ...(dismissalSeen ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }] : []),
               ]}
               selected={tab}
               onChange={setTab}
@@ -742,9 +745,23 @@ function HrEmployeeCardInner({
               </div>
             )}
 
-            {dismissalSeen && current.status === 'working' && (
+            {dismissalSeen && (
               <div hidden={tab !== 'dismissal'}>
-                <HrDismissalTab key={current.record_id} cardId={current.record_id} onDirtyChange={setDismissalDirty} />
+                {current.status === 'working' ? (
+                  <HrDismissalTab
+                    key={`${current.record_id}:${initialDismissalType ?? ''}`}
+                    cardId={current.record_id}
+                    initialType={initialDismissalType}
+                    onDirtyChange={setDismissalDirty}
+                  />
+                ) : (
+                  /* A card that is not working has nobody to dismiss. The "New order" menu of the
+                     register opens this tab directly, so the pane says why it is empty instead of
+                     showing nothing (the owner checklist 13: a dead screen explains itself). */
+                  <p className="lf-hint" data-testid="hr-employee-card-dismissal-not-working">
+                    {t('hr.dismissal.notWorking')}
+                  </p>
+                )}
               </div>
             )}
 
@@ -919,15 +936,22 @@ function HrEmployeeCardInner({
 export default function HrEmployeeCardPage({
   id,
   initialTab,
+  initialDismissalType,
   onDirtyChange,
 }: {
   id: string
   initialTab?: HrCardTab
+  initialDismissalType?: DismissalType
   onDirtyChange?: (dirty: boolean) => void
 } = { id: '' }) {
   return (
     <HrIntlProvider>
-      <HrEmployeeCardInner id={id} initialTab={initialTab} onDirtyChange={onDirtyChange} />
+      <HrEmployeeCardInner
+        id={id}
+        initialTab={initialTab}
+        initialDismissalType={initialDismissalType}
+        onDirtyChange={onDirtyChange}
+      />
     </HrIntlProvider>
   )
 }

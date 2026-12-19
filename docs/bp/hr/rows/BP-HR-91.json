@@ -2,7 +2,7 @@
   "id": "BP-HR-91",
   "area": "hr",
   "title": "See the working calendar of a year and the day in it",
-  "description": "The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9, planned). TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json, marked UNVERIFIED in its own source line), but no company can enter its own calendar (hr-audit-2026-12.md section 1.2: 'entry screen: no task yet'). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx). The permission is the existing :HrAccess (priv/modules/hr/access.json); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).",
+  "description": "The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.) TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json, marked UNVERIFIED in its own source line); a company enters its own calendar through the routes of H9-1 (the take-over and the writes of a day), but the entry SCREEN does not exist yet (hr-audit-2026-12.md section 1.2: 'entry screen: no task yet'; the screen is H9-3). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx). The permission is the existing :HrAccess (priv/modules/hr/access.json); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).",
   "actors": [
     {
       "role": "Chief HR Officer",
@@ -36,7 +36,8 @@
         "priv/modules/hr/access.json",
         "web/src/components/ui/CalendarGrid.tsx",
         "web/src/components/ui/listDetail/ListDetail.tsx",
-        "web/src/modules/maintenance/MaintenanceCalendarPage.tsx"
+        "web/src/modules/maintenance/MaintenanceCalendarPage.tsx",
+        "lib/letflow/modules/hr/working_calendar.ex"
       ],
       "result": "the days of the year and the day that is open"
     },
@@ -46,7 +47,7 @@
         "the year header of the calendar list (planned): the button 'take the country default'"
       ],
       "functions": [
-        "the effective rows of a year (planned: Letflow.Modules.Hr.WorkingCalendar.effective_rows/2)",
+        "the effective rows of a year Letflow.Modules.Hr.WorkingCalendar.effective_rows/2",
         "Letflow.CountryPack.WorkingCalendar.rows/2"
       ],
       "route": [
@@ -54,7 +55,8 @@
       ],
       "code_refs": [
         "lib/letflow/country_pack/working_calendar.ex",
-        "priv/modules/hr/access.json"
+        "priv/modules/hr/access.json",
+        "lib/letflow/modules/hr/working_calendar.ex"
       ],
       "result": "the year is the company's own; the country's rows of that year are the company's own days; the second take-over of the same year is refused (calendar_year_taken)"
     }
@@ -68,12 +70,12 @@
     "the state of the year (the company's own, or the country default)"
   ],
   "refusals": [
-    "a caller without HrAccess gets the plain 404 on every route (INV-5); the id is no oracle",
+    "a caller without HrAccess is refused with 403 on every route (the permission is not concealed); an id that is not a day of this tenant gets the plain 404 (INV-5), so the id is no oracle",
     "a day of another tenant is not reachable (INV-1); no route takes a tenant identifier (INV-10)",
     "the take-over is refused the second time for the same year (calendar_year_taken)"
   ],
   "scenario": null,
   "uat": "browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (written by task H9-3); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked until built.",
   "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
-  "status": "planned"
+  "status": "partial"
 }

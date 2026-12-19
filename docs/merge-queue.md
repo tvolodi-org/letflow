@@ -153,7 +153,9 @@ suite, including exam and slow tests. Required check names stay
   misses. Crashes and timeouts are not classified as missed tests. The operator counts
   these findings as `selector miss` in the defect ledger and creates a p1 task traced
   to the responsible change after a lighter day; fixes return through standard CI.
-- A failing backend run on main sets `ci-main-red`. The merge queue stops with
+- A failing backend run on main sets `ci-main-red`, unless it is a flake (T-4739): a red full run
+  (schedule/dispatch) whose sha has a green schedule/dispatch run sets no tag and logs a `flake:` line;
+  a bounded push is no proof and a failed lookup keeps the tag. The merge queue stops with
   "main full CI red" until a `fix(...)` or `[main-fix]` entry lands. Repair entries also
   use bounded high-risk coverage. Successful schedule/dispatch verification
   (backend, frontend and mobile) of a descendant clears the marker, and so does the green

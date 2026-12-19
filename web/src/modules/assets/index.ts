@@ -10,7 +10,7 @@
  */
 import type { ModuleDefinition } from '@/modules/types'
 import { assetsRouteObjects } from './assetsRoutes'
-import { ASSETS_CARD_WRITE, ASSETS_POST, ASSETS_READ, MODULES_MANAGE } from './assetsPermissions'
+import { ASSETS_CARD_WRITE, ASSETS_POST } from './assetsPermissions'
 import { assetsMessages } from './assetsMessages'
 import { assetsNavLabels } from './assetsNavLabels'
 import { assetsPermissionLabels } from './assetsPermissionWords'
@@ -36,12 +36,4 @@ export const assetsModuleDefinition: ModuleDefinition = {
   permissionLabels: assetsPermissionLabels,
   printForms: assetsPrintForms,
   navLabels: assetsNavLabels,
-  navItems: [
-    { to: '/admin/assets/cards', label: 'Asset cards', permission: ASSETS_CARD_WRITE },
-    { to: '/admin/assets/documents', label: 'Asset documents', permission: ASSETS_READ },
-    { to: '/admin/assets/balances', label: 'Asset balances', permission: ASSETS_READ },
-    { to: '/admin/assets/movements', label: 'Asset movements', permission: ASSETS_READ },
-    { to: '/admin/assets/counts', label: 'Asset counts', permission: ASSETS_READ },
-    { to: '/admin/assets/settings', label: 'Asset settings', permission: MODULES_MANAGE },
-  ],
 }

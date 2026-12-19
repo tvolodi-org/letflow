@@ -29,6 +29,15 @@ export function useDictionaryValue(dictionary: string, code: string | null, enab
   })
 }
 
+/** Which module fields use the dictionary (the "Used by" panel, T-4788). */
+export function useDictionaryUsage(dictionary: string) {
+  const keys = useTenantScopedQueryKeys()
+  return useQuery({
+    queryKey: keys.dictionaries.usage(dictionary),
+    queryFn: () => dictionariesApi.usage(dictionary),
+  })
+}
+
 export function useCreateDictionaryValue(dictionary: string) {
   const keys = useTenantScopedQueryKeys()
   const qc = useQueryClient()

@@ -8,12 +8,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { UserSession } from '@/types/api'
 import type { AccessState } from '@/auth/access/types'
 import { withoutAtom } from './assetsTestKit'
+import { MENU_BASELINE, getWithMenu } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 
 vi.mock('@/auth/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useInstalledModules', () => ({ useInstalledModules: vi.fn() }))
-const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn(async () => ({ items: [] })) }))
+const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn((url?: unknown) => getWithMenu(url)) }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const session: UserSession = {
@@ -84,7 +85,7 @@ describe('M1 definition', () => {
     const { REGISTERED_MODULES } = await import('@/modules/registry')
     expect(REGISTERED_MODULES.map((m) => m.id)).toContain('assets')
     expect(assetsModuleDefinition.id).toBe('assets')
-    expect(assetsModuleDefinition.navItems.map((n) => [n.label, n.to, n.permission])).toEqual(
+    expect(MENU_BASELINE.assets.map((n) => [n.label, n.to, n.permission])).toEqual(
       LINKS.map(([l, to, atom]) => [l, to, atom]),
     )
   })

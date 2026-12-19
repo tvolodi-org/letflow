@@ -15,6 +15,7 @@ import type { AccessState } from '@/auth/access/types'
 import { maintenanceRouteObjects } from '../maintenanceRoutes'
 import { sortMyOrders, type MyOrderRow } from '../maintenanceModel'
 import type { ClientMock } from './maintenanceTestKit'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 
@@ -205,8 +206,7 @@ describe('AC4 no maintenance permission needed', () => {
   })
 
   it('the nav item of the module needs TasksRead only', async () => {
-    const { maintenanceModuleDefinition } = await import('../index')
-    const mine = maintenanceModuleDefinition.navItems.find((n) => n.to === '/maintenance/my-orders')
+    const mine = MENU_BASELINE.maintenance.find((n) => n.to === '/maintenance/my-orders')
     expect(mine).toMatchObject({ label: 'My maintenance orders', permission: 'TasksRead' })
   })
 

@@ -9,7 +9,7 @@ import type { RouteObject } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { RequirePermission } from '@/auth/access'
 import { appRoutes } from '@/router'
-import { REGISTERED_MODULES } from '@/modules/registry'
+import { ALL_BASELINE_ITEMS } from '@/test-utils/menuBaseline'
 import { NAV_ITEMS } from '../AppShell'
 import { startableNavItems } from '../startableNav'
 import { readFileSync } from 'node:fs'
@@ -55,7 +55,7 @@ const NO_GUARD = new Set([
 
 const entries = [
   ...NAV_ITEMS.map((n) => ({ to: n.to, permission: String(n.permission), platformOnly: !!n.platformOnly })),
-  ...REGISTERED_MODULES.flatMap((m) => m.navItems.map((n) => ({ to: n.to, permission: n.permission, platformOnly: !!n.platformOnly }))),
+  ...ALL_BASELINE_ITEMS.map((n) => ({ to: n.to, permission: n.permission, platformOnly: false })),
 ]
 
 describe('N10 nav entry permission equals its route guard', () => {

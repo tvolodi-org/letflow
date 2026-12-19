@@ -600,7 +600,7 @@ export interface ModuleDefinition {
   id: string
   depends_on?: string[]
   routeObjects: RouteObject[]   // plain routes -- no guard wrapper, registry adds it
-  navItems: ModuleNavItem[]
+  navLabels?: ModuleWords       // words of the menu entries (the entries themselves are in the manifest :menu)
 }
 ```
 
@@ -612,20 +612,25 @@ export const examModuleDefinition: ModuleDefinition = {
   id: 'exam',
   depends_on: [],
   routeObjects: examRouteObjects,
-  navItems: [
-    { to: '/exam', label: 'Exams', roles: ['CANDIDATE'] },
-    { to: '/admin/bilimbaga', label: 'Question Bank', roles: ['PLATFORM_ADMIN', 'PROCESS_OPERATOR'] },
-  ],
+  navLabels: examNavLabels,
 }
 ```
 
+**Where a menu entry goes.** The web keeps no list of menu entries. A module declares
+them as data in the `:menu` key of its manifest (`lib/letflow/modules/<id>/<id>.ex`, for
+example `lib/letflow/modules/stock/stock.ex`): one record per entry with `key`, `order`,
+`label` (en, ru, kk), `route` and `permission`, and a record without `route` is a group.
+`GET /api/v1/me/menu` (`lib/letflow/modules/menu.ex`) answers the entries the caller may
+see, and the shell draws only those. A module without `:menu` has no menu entry, and
+nothing reports it: declare `:menu` when you add the module. The module's permissions and
+routes are in `priv/modules/<id>/access.json`. No core file is edited for a menu entry.
+
 `web/src/modules/registry.ts` is the **one sanctioned importer** of module
-code (0039 D3): it holds `REGISTERED_MODULES: ModuleDefinition[]` (today just
-`[examModuleDefinition]`), wraps each module's `routeObjects` in
+code (0039 D3): it holds `REGISTERED_MODULES: ModuleDefinition[]` (one entry per module: exam,
+org, locations, codes, catalog_items, stock, assets, maintenance, procurement, hr), wraps each module's `routeObjects` in
 `ModuleGuard` (`web/src/components/routing/ModuleGuard`) to derive
 `REGISTERED_MODULE_ROUTE_OBJECTS`, and exposes
-`getInstalledModuleDefinitions/2` and `getInstalledModuleNavItems/2`, both
-filtered by the tenant's actual `installed_modules` list (read from `GET
+`getInstalledModuleDefinitions/2`, filtered by the tenant's actual `installed_modules` list (read from `GET
 /me`, per `Letflow.Routers.Me`'s `installed_modules` field, backed by
 `Letflow.Modules.Installs.list_installed/1`). Adding a module means: write
 its `index.ts`, then add exactly one line —

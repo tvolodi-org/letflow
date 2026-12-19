@@ -113,6 +113,7 @@ defmodule Letflow.CiBackendPathFilterTest do
     {".github/workflows/ci.yml", true, true},
     {".github/workflows/cd.yml", true, true},
     {"scripts/ci_changed_paths.sh", true, true},
+    {"scripts/ci_required_jobs_check.py", true, true},
     {"scripts/cd_qa_decide.sh", true, false},
     {"scripts/oss_audit/scanner.py", true, true},
     {"scripts/oss_audit/rules.py", true, true},

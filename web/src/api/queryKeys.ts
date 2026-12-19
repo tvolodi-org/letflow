@@ -269,6 +269,8 @@ export const queryKeys = {
       [...queryKeys.dictionaries.all(tenantId), 'list', dictionary, all ? 'all' : 'active'] as const,
     value: (tenantId: string, dictionary: string, code: string) =>
       [...queryKeys.dictionaries.all(tenantId), 'value', dictionary, code] as const,
+    usage: (tenantId: string, dictionary: string) =>
+      [...queryKeys.dictionaries.all(tenantId), 'usage', dictionary] as const,
   },
 
   help: {
