@@ -631,7 +631,7 @@ function HrEmployeeCardInner({
             {dismissalSeen && current.status === 'working' && (
               <div hidden={tab !== 'dismissal'}>
                 <HrDismissalTab
-                  key={current.record_id}
+                  key={`${current.record_id}:${initialDismissalType ?? ''}`}
                   cardId={current.record_id}
                   initialType={initialDismissalType}
                   onDirtyChange={setDismissalDirty}

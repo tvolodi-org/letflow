@@ -73,10 +73,21 @@ const REGISTRY = [
   { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
 ]
 
-function fakeServer(kinds: unknown[] = REGISTRY) {
+function fakeServer(
+  kinds: unknown[] = REGISTRY,
+  options: { kinds?: 'normal' | 'pending'; list?: 'normal' | 'pending' | 'empty' | 'truncated' } = {},
+) {
   clientMock.get.mockImplementation(async (path: string) => {
-    if (path === KINDS) return { items: kinds }
-    if (path === LIST) return { items: [APPROVED], truncated: false }
+    if (path === KINDS) {
+      if (options.kinds === 'pending') return new Promise(() => undefined)
+      return { items: kinds }
+    }
+    if (path === LIST) {
+      if (options.list === 'pending') return new Promise(() => undefined)
+      if (options.list === 'empty') return { items: [], truncated: false }
+      if (options.list === 'truncated') return { items: [APPROVED], truncated: true }
+      return { items: [APPROVED], truncated: false }
+    }
     if (path === `${LIST}/o-1`) return APPROVED
     if (path === EMPLOYEES) return { items: [CARD], next_cursor: null }
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone: 'Asia/Almaty' }
@@ -237,16 +248,73 @@ describe('T-4750 the "New order" menu of the register', () => {
 
     fireEvent.click(screen.getByTestId('hr-orders-new-cancellation'))
     // the orders of the register that another order may cancel, searched by number
-    expect(await screen.findByText('HR-2026-03-К')).toBeInTheDocument()
+    const dialog = await screen.findByTestId('hr-new-order-cancel')
+    expect(await within(dialog).findByText('HR-2026-03-К')).toBeInTheDocument()
     fireEvent.change(document.querySelector('[name="hr-new-order-number"]') as HTMLInputElement, {
       target: { value: 'HR-2026' },
     })
-    fireEvent.click(screen.getAllByTestId('datatable-row')[0]!)
+    // the row of the DIALOG is picked (the register shows its own table behind it)
+    fireEvent.click(await within(dialog).findByTestId('hr-new-order-cancel-row-o-1'))
     fireEvent.click(screen.getByTestId('hr-new-order-cancel-confirm'))
 
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent('/admin/hr/orders/o-1?cancel=1'),
     )
+  })
+
+  it('the picked order is marked in the table of the dialog', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await openMenu()
+
+    fireEvent.click(screen.getByTestId('hr-orders-new-cancellation'))
+    const dialog = await screen.findByTestId('hr-new-order-cancel')
+    const row = await within(dialog).findByTestId('hr-new-order-cancel-row-o-1')
+    fireEvent.click(row)
+
+    // the picked row is marked (the design system gives the table the selected row)
+    const marked = within(dialog).getByTestId('hr-new-order-cancel-row-o-1')
+    expect(marked.className).toContain('is-selected')
+    expect(marked).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('the dialog of the order to cancel shows the skeleton while the list loads', async () => {
+    fakeServer(REGISTRY, { list: 'pending' })
+    renderPage('/admin/hr/orders')
+    await openMenu()
+
+    fireEvent.click(screen.getByTestId('hr-orders-new-cancellation'))
+    const dialog = await screen.findByTestId('hr-new-order-cancel')
+    // the skeleton of the table, not the empty state of a list that is still coming
+    await waitFor(() =>
+      expect(dialog.querySelectorAll('[data-testid="datatable-skeleton-row"]').length).toBeGreaterThan(0),
+    )
+    expect(dialog.querySelector('[data-testid="datatable-empty-state"]')).toBeNull()
+  })
+
+  it('the dialog of the order to cancel says when the register is cut', async () => {
+    fakeServer(REGISTRY, { list: 'truncated' })
+    renderPage('/admin/hr/orders')
+    await openMenu()
+
+    fireEvent.click(screen.getByTestId('hr-orders-new-cancellation'))
+    const dialog = await screen.findByTestId('hr-new-order-cancel')
+    // the notice of the cap under the table of the dialog (the register shows its own behind)
+    await waitFor(() =>
+      expect(within(dialog).getByTestId('list-truncated')).toHaveTextContent(
+        'Only the first 500 orders are shown.',
+      ),
+    )
+  })
+
+  it('the menu says it is loading while the registry of the kinds loads', async () => {
+    fakeServer(REGISTRY, { kinds: 'pending' })
+    renderPage('/admin/hr/orders')
+
+    await screen.findByTestId('hr-orders-new')
+    fireEvent.click(screen.getByTestId('hr-orders-new'))
+    // the menu does not open empty: it says the kinds are coming
+    expect(await screen.findByText('Loading the kinds…')).toBeInTheDocument()
   })
 
   it('a kind the caller may not create is not shown', async () => {

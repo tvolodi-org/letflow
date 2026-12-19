@@ -139,6 +139,13 @@ const kindsRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
   reply: () => ({ status: 200, body: { items: KINDS } }),
 }
+/** The registry of the kinds that the server never answers: the menu of the register says it is
+ *  loading instead of opening empty (T-4750). */
+const pendingKindsRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
+  pending: true,
+  reply: () => ({ status: 200, body: { items: [] } }),
+}
 /** The zone of the tenant: the date of a new order is today in this zone. */
 const settingsRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/tenant/settings' && method === 'GET',
@@ -262,6 +269,73 @@ export const hrOrdersScreens: HarnessScreen[] = [
     // T-4750: the cancellation entry opens the dialog of the order to cancel.
     name: 'hr-orders-new-menu-cancel',
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the order to cancel is picked: the row of the dialog is marked.
+    name: 'hr-orders-new-menu-cancel-picked',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation', 'hr-new-order-cancel-row-o-1']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the registry of the kinds is still loading: the menu says so instead of opening empty.
+    name: 'hr-orders-new-menu-loading',
+    routes: [listRoute(ORDERS), orderRoute, pendingKindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the dialog of the order to cancel while the list loads (the skeleton of the table).
+    name: 'hr-orders-new-menu-cancel-loading',
+    routes: [pendingListRoute, orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the dialog of the order to cancel over a cut register (the notice of the cap).
+    name: 'hr-orders-new-menu-cancel-truncated',
+    routes: [listRoute(ORDERS, true), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the dialog of the order to cancel with no order to cancel (the empty state).
+    name: 'hr-orders-new-menu-cancel-empty',
+    routes: [listRoute([]), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the dialog of the order to cancel when the server refuses the list (the banner with
+    // its retry).
+    name: 'hr-orders-new-menu-cancel-error',
+    routes: [failingListRoute(500), orderRoute, kindsRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>

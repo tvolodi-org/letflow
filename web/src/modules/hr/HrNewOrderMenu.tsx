@@ -27,11 +27,13 @@ import { useIntl, type IntlShape } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { Banner } from '@/components/ui/Banner'
+import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { NewMenu } from '@/components/ui/NewMenu'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { useToast } from '@/hooks/useToast'
 import { hrApi, type HrOrder, type HrOrderKind } from './hr.api'
 import { HrEmployeePicker } from './HrEmployeePicker'
@@ -41,6 +43,11 @@ import { HR_ACCESS } from './hrPermissions'
 /** The states of an order that another order may cancel (the rule of the server: an approved, a
  *  printed or a closed order). The picker of the cancellation offers the first two. */
 const CANCELLABLE = ['approved', 'printed']
+
+/** The cap of the register's list (the server reads at most this many orders). The dialog of the
+ *  cancellation reads the register's own list, so it shows the same rows and the same cap as the
+ *  register screen (the notice of a cut list is the register's own). */
+const LIST_CAP = 500
 
 /** One entry of the menu: the kind of the registry, the type of it (a kind with one form per type)
  *  and whether the entry is disabled (a kind with no start in the web yet). */
@@ -157,10 +164,24 @@ export function HrNewOrderMenu({ onDraft }: { onDraft: (kind: string) => void })
     onSelect: () => start(entry, type),
   }))
 
+  // While the registry of the kinds loads, the menu says so instead of opening empty: an empty menu
+  // would read as "there is no kind to create".
+  const menuItems = kinds.isPending
+    ? [
+        {
+          id: 'loading',
+          label: t('hr.orders.new.loading'),
+          disabled: true,
+          reason: t('hr.orders.new.loadingReason'),
+          onSelect: () => undefined,
+        },
+      ]
+    : items
+
   return (
     <>
       <QueryStateBoundary state={kinds.isError ? 'fetch-failure' : 'success'}>
-        <NewMenu label={t('hr.orders.new')} data-testid="hr-orders-new" items={items} />
+        <NewMenu label={t('hr.orders.new')} data-testid="hr-orders-new" items={menuItems} />
       </QueryStateBoundary>
       {waiting?.start === 'employee_tab' && (
         <HrEmployeeStartDialog
@@ -178,7 +199,7 @@ export function HrNewOrderMenu({ onDraft }: { onDraft: (kind: string) => void })
       )}
       {waiting?.start === 'cancel_order' && (
         <HrCancelOrderDialog
-          employee={order}
+          orderId={order}
           onOrder={setOrder}
           onCancel={() => setWaiting(null)}
           onConfirm={() => {
@@ -232,14 +253,15 @@ function HrEmployeeStartDialog({
 
 /** The dialog of the cancellation: the approved and printed orders of the register, searched by
  *  number. The list the server reads is the register's own (the newest first); the search narrows
- *  it, and the notice of a truncated register stays under the list. */
+ *  it. The picked order is marked in the table, the table shows the skeleton while the list loads
+ *  and the notice of a cut register stays under the list. */
 function HrCancelOrderDialog({
-  employee,
+  orderId,
   onOrder,
   onCancel,
   onConfirm,
 }: {
-  employee: string | null
+  orderId: string | null
   onOrder: (id: string | null) => void
   onCancel: () => void
   onConfirm: () => void
@@ -266,7 +288,7 @@ function HrCancelOrderDialog({
       subtitle={t('hr.orders.new.pickOrder')}
       testId="hr-new-order-cancel"
       confirmText={t('hr.orders.new.open')}
-      confirmDisabled={employee === null}
+      confirmDisabled={orderId === null}
       onConfirm={onConfirm}
       onCancel={onCancel}
     >
@@ -279,12 +301,24 @@ function HrCancelOrderDialog({
         />
       </Field>
       {list.isError ? (
-        <Banner tone="danger">{t('hr.orders.loadError')}</Banner>
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void list.refetch()}>
+              {t('hr.orders.retry')}
+            </Button>
+          }
+        >
+          {t('hr.orders.loadError')}
+        </Banner>
       ) : (
         <DataTable
           data={orders}
+          isLoading={list.isLoading}
           getRowId={(row) => row.record_id}
           onRowClick={(row) => onOrder(row.record_id)}
+          selectedId={orderId}
+          rowProps={(row) => ({ 'data-testid': `hr-new-order-cancel-row-${row.record_id}` })}
           emptyMessage={t('hr.orders.new.noOrder')}
           emptyText={t('hr.orders.new.noOrderText')}
           columns={[
@@ -294,6 +328,7 @@ function HrCancelOrderDialog({
           ]}
         />
       )}
+      {list.data?.truncated ? <TruncatedNotice messageId="hr.orders.truncated" count={LIST_CAP} /> : undefined}
     </Dialog>
   )
 }
