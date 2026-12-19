@@ -588,6 +588,149 @@ def line_citation_errors(root: Path) -> list[str]:
     return errors
 
 
+# T-4794 (D-286, module independence follow-up 4): a CORE file does not name a module in a permission list, a route
+# table or a menu list; a module declares those in its own folder (priv/modules/<id>/access.json, its manifest).
+# Core = every lib/**/*.ex outside lib/letflow/modules/<id>/ and every web/src/components/layout file (the menu).
+MODULE_DECLARED_MSG = "a module is declared in its own folder"
+CORE_LIB_DIR = "lib"
+MODULE_LIB_PREFIX = "lib/letflow/modules/"
+MENU_LIST_DIR = "web/src/components/layout"
+# Hits the trunk still carries when the guard was added (2026-12-19): file -> the EXACT stripped source lines that may
+# still name a module. A NEW line (even of the same module, in the same file) is not on the list and fails.
+# Each is a core LIST that needs a slice of its own (module-declared grants, a menu :icon in the manifest).
+MODULE_ALLOW: dict[str, set[str]] = {
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "lib/letflow/api/authorization.ex": {
+        '@core_grantable %{STOREKEEPER: [:AssetsRead, :AssetsPost]}',
+        'def endpoint_policy_key("PUT", "/number-sequences/:key/counter"), do: :HrAccess',
+    },
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "lib/letflow/api/tenant_grants.ex": {
+        '@assets_store {"assets", "storekeeper_grants", :list, [:AssetsRead, :AssetsPost]}',
+        'def default_storekeeper, do: ["AssetsRead", "AssetsPost"]',
+    },
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "lib/letflow/entities/module_read_gate.ex": {
+        '@gated [{"assets", :AssetsRead}]',
+    },
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "lib/letflow/router.ex": {
+        'forward("/maintenance/v1", to: Letflow.Routers.MaintenanceV1)',
+        'forward("/maintenance/v1/owner-list", to: Letflow.Routers.MaintenanceOwnerListV1)',
+    },
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "lib/letflow/routers/number_sequences.ex": {
+        'authz_put "/:key/counter", :HrAccess, scope: :tenant_wide do',
+    },
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "lib/letflow/routers/shared_stock_access.ex": {
+        'get "/codes/lookup" do',
+    },
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "lib/letflow/shared_stock_access.ex": {
+        'when permission in [:StockPost, :StockReverse],',
+    },
+    # 2026-12-19: baseline of the trunk; each line needs a slice of its own (module-declared grants, route, menu :icon)
+    "web/src/components/layout/navIcons.tsx": {
+        "'/assets': Package,",
+        "'/stock': Boxes,",
+        "'/stock/journal': History,",
+    },
+}
+
+
+def module_ids(root: Path) -> list[str]:
+    """The ids of the installed modules: the folders of the catalog (lib/letflow/modules/<id>/, priv/modules/<id>/)."""
+    ids: set[str] = set()
+    for rel in ("lib/letflow/modules", "priv/modules"):
+        base = root / rel
+        if base.is_dir():
+            ids |= {d.name for d in base.iterdir() if d.is_dir() and not d.name.startswith((".", "_"))}
+    return sorted(ids)
+
+
+def module_permissions(root: Path) -> dict[str, str]:
+    """permission name -> module id, from every priv/modules/<id>/access.json."""
+    out: dict[str, str] = {}
+    for f in sorted((root / "priv/modules").glob("*/access.json")):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for perm in data.get("permissions", []) if isinstance(data, dict) else []:
+            if isinstance(perm, dict) and isinstance(perm.get("name"), str):
+                out[perm["name"]] = f.parent.name
+    return out
+
+
+def is_comment_line(line: str) -> bool:
+    return line.strip().startswith(("#", "//", "*", "/*", "@doc", "@moduledoc"))
+
+
+def code_lines(lines: list[str]):
+    """(number, line) of every line that is code: comments and the body of a @doc/@moduledoc heredoc are skipped."""
+    in_doc = False
+    for i, line in enumerate(lines, 1):
+        st = line.strip()
+        if in_doc:
+            if '"""' in st:
+                in_doc = False
+            continue
+        if st.startswith(("@doc", "@moduledoc", "@typedoc")) and st.count('"""') == 1:
+            in_doc = True
+            continue
+        if is_comment_line(line):
+            continue
+        yield i, line
+
+
+def module_independence_errors(root: Path, allow: dict[str, set[str]] | None = None) -> list[str]:
+    """A core file naming a module in a permission list, a route table or a menu list is refused.
+
+    Counts (code lines only; comments and docs are not read): (1) a permission name that a
+    priv/modules/<id>/access.json declares, as an atom `:Name` or a quoted string, in a core lib file; (2) a quoted
+    route path `/modules/<id>/...` or `/<id>/...` in a core lib file; (3) the same quoted path in a file of
+    web/src/components/layout (the menu). Tests, docs, migrations, the module folders and generic code that reads
+    the catalog are never read. `allow` maps a file to the exact stripped lines of the baseline."""
+    allow = MODULE_ALLOW if allow is None else allow
+    ids = module_ids(root)
+    perms = module_permissions(root)
+    if not ids:
+        return []
+    route_re = re.compile(r"[\"'`]/(?:modules/)?(?P<id>" + "|".join(re.escape(i) for i in ids) + r")(?:/|[\"'`])")
+    perm_re = re.compile(r"(?::|[\"'])(?P<n>" + "|".join(re.escape(n) for n in perms) + r")(?![A-Za-z0-9_])") if perms else None
+    jobs: list[tuple[str, bool]] = []  # (rel, is_menu)
+    lib = root / CORE_LIB_DIR
+    if lib.is_dir():
+        for f in sorted(lib.rglob("*.ex")):
+            rel = f.relative_to(root).as_posix()
+            if not rel.startswith(MODULE_LIB_PREFIX):
+                jobs.append((rel, False))
+    menu_dir = root / MENU_LIST_DIR
+    if menu_dir.is_dir():
+        for f in sorted(menu_dir.glob("*.ts*")):
+            rel = f.relative_to(root).as_posix()
+            if ".test." not in rel:
+                jobs.append((rel, True))
+    errors: list[str] = []
+    for rel, is_menu in jobs:
+        try:
+            lines = (root / rel).read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        ok = allow.get(rel, set())
+        for i, line in code_lines(lines):
+            if line.strip() in ok:
+                continue
+            hits = [(m.group("id"), m.group(0), "route table" if not is_menu else "menu list") for m in route_re.finditer(line)]
+            if perm_re and not is_menu:
+                hits += [(perms[m.group("n")], m.group(0), "permission list") for m in perm_re.finditer(line)]
+            for mid, what, kind in hits:
+                errors.append(f"ERROR {rel}:{i}: {what} names module {mid} in a core {kind}: {MODULE_DECLARED_MSG} "
+                              f"(priv/modules/{mid}/access.json, the module manifest)")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("areas", nargs="*", help="area names, or `all` (default: areas that have a file)")
@@ -631,6 +774,7 @@ def main(argv: list[str] | None = None) -> int:
     check_chain_coverage(root, errors)
     if not args.areas:
         errors += line_citation_errors(root)
+        errors += module_independence_errors(root)
     check_platform_chain(root, errors)
     every_entry = [e for es in all_entries.values() for e in es]
     for a in areas:

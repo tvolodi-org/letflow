@@ -2,7 +2,8 @@
 
 Follow-up to `ci-shard-balance-2026-10-24.md` (remainder step 2: measure shard-running runs after the
 manifest rebuild lands). The rebuild is commit d40917a5b (PR #3171, merged 2026-10-25 01:29:31Z, run
-40150826845, which already contains the new `test/shard_manifest.txt`).
+40150826845). That run already contains the new shard manifest
+`test/shard_manifest.txt`.
 
 ## Method
 

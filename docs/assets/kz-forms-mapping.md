@@ -776,7 +776,8 @@ value as of the act date).
 guard of `GET /cards/:id/lock`). `form` is optional and defaults to `da2`; `format` defaults to pdf, `lang` to ru (`en` is
 refused). The query is checked before the card is read, so a bad query answers alike for every id; an unknown, malformed,
 deleted or other-tenant id is the one 404. A card form, so it is a card route, not the document route (`form=da2` on a
-document is 422 `invalid_form`). Layout `priv/print_forms/da2.json` (annex 17), data `Letflow.Modules.Assets.FormDa2`, read
+document is 422 `invalid_form`).
+Layout `priv/print_forms/da2.json` (annex 17), data `Letflow.Modules.Assets.FormDa2`, read
 `Letflow.Modules.Assets.CardPrintSource`. Web: the "Official form" menu in the card header, for active and retired cards.
 
 **Filled, from stored facts (T-2017 slice 1, assets 0.29.0):** name and BIN of the legal entity,
@@ -936,7 +937,8 @@ P10 of `web/tests/e2e/gate-b-stock-print.e2e.spec.ts`.
 `AssetsRead`, behind the flag `count_enabled`). `format` defaults to pdf, `lang` to ru (`en` is refused for the form; the
 plain sheet without `form` takes ru, kk and en). The query is checked before the sheet is read; an unknown, malformed or
 other-tenant id is the one 404; a count that never closed is 422 `document_not_issued`; an official PDF of more than 999
-lines is 422 `print_too_large`. Layout `priv/print_forms/inv8.json` (annex 39, 13 columns), data
+lines is 422 `print_too_large`.
+Layout `priv/print_forms/inv8.json` (annex 39, 13 columns), data
 `Letflow.Modules.Assets.FormCountInv8`, read `Letflow.Modules.Assets.CountPrintSource`.
 
 **Filled, from the issued sheet:** name and BIN of the legal entity, sheet number and date, order number and date, cut-off

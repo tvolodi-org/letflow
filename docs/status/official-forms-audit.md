@@ -130,7 +130,7 @@ section 2 default).
 
 | Order | Slice | Backend | Web | Test | Waits on |
 |---|---|---|---|---|---|
-| 1 | **З-1 / Қ-1 receipt order** (annex 25) for an issued or posted receipt; ru from the 2026 draft, kk from the Adilet text | `form=z1` on `GET /documents/:id/print`, layout `priv/print_forms/z1.json` (planned, not yet on main); filled: organisation and BIN, number, date (`event_time`, `received_on`), warehouse (`location_id`), supplier (`counterparty_id` name, `tax_id`), accompanying document (`supplier_document_ref`), lines (item, code, unit, quantity, `unit_price`, `line_value`), "Принял" = `responsible_id`; blank: account, payment document, quantity by document, mass, passport, card entry, "Сдал" | "Официальная форма" → "Форма З-1" / "Қ-1 нысаны" / "Z-1 form" on the receipt screen | router test ru/kk pdf/docx; e2e click | none |
+| 1 | **З-1 / Қ-1 receipt order** (annex 25) for an issued or posted receipt; ru from the owner's draft forms (`docs/assets/kz-forms-mapping.md` section 0), kk from the Adilet text | `form=z1` on `GET /documents/:id/print`, layout `priv/print_forms/z1.json` (planned, not yet on main); filled: organisation and BIN, number, date (`event_time`, `received_on`), warehouse (`location_id`), supplier (`counterparty_id` name, `tax_id`), accompanying document (`supplier_document_ref`), lines (item, code, unit, quantity, `unit_price`, `line_value`), "Принял" = `responsible_id`; blank: account, payment document, quantity by document, mass, passport, card entry, "Сдал" | "Официальная форма" → "Форма З-1" / "Қ-1 нысаны" / "Z-1 form" on the receipt screen | router test ru/kk pdf/docx; e2e click | none |
 | 2 | **Print button on every stock document screen** | plain act for receipt, issue and write-off in `document_print.ex` (ru/kk/en), same issued-version rule | "Печать (PDF)" shown for every stock kind once issued; fix D6 (same states for all menus); fix D2 (Қ-2) | model unit test of the kind/state table; e2e on receipt and write-off | none |
 | 3 | **З-6 / Қ-6 stock write-off act** (annex 30) | `form=z6`; commission block blank until REQ-776 is built | menu entry on the write-off screen | router test; e2e | none (commission fills in later with REQ-776) |
 | 4 | **Asset document plain act + print button** (commission, change, hand over, write-off) | new `GET /documents/:id/print` in the assets router, permission `AssetsRead`, plain act ru/kk/en | "Печать (PDF)" on the asset document screen | router test with a real token, incl. a cross-tenant negative test (another tenant's document id answers 404, INV-5); e2e | none; needs a security review (new tenant-data read route) |
@@ -169,22 +169,53 @@ columns of every form (Q5, REQ-778 for З-2), and the forms whose Letflow docume
   The button rows above are therefore "V" from the web code, not from a click. A UAT scenario (`uat_design`) can walk
   the screens on QA after slices 1 and 2 land.
 
-Slice 1 built by T-1912 (2026-11-14): `form=z1`, `priv/print_forms/z1.json`, menu entry "Official form" on the receipt screen in issued and posted state; the 'Receipt' row and D1 above describe main before this change.
+Slice 1 built by T-1912 (2026-11-14): `form=z1`,
+`priv/print_forms/z1.json`, menu entry "Official form" on the receipt screen in issued and posted state; the 'Receipt'
+row and D1 above describe main before this change.
 
 Slice 2 built by T-1913 (2026-11-14): plain act for receipt, issue and write-off; Print and the official form menu in issued, posted and reversed for every supported kind except opening; kk Қ-2; D2, D6, D8 fixed. The audit tables above describe main before these changes.
 
-Slice 3 built by T-1914 (2026-11-14): `form=z6`, `priv/print_forms/z6.json`, menu entry on the write-off screen in issued, posted and reversed state; the commission, approver, price and sum and back-side lines print blank until REQ-776 / REQ-778; the 'Write-off (stock)' row and D3 above describe main before this change.
+Slice 3 built by T-1914 (2026-11-14): `form=z6`,
+`priv/print_forms/z6.json`, menu entry on the write-off screen in issued, posted and reversed state; the commission,
+approver, price and sum and back-side lines print blank until REQ-776 / REQ-778; the 'Write-off (stock)' row and D3
+above describe main before this change.
 
-Slice 5 built by T-1921 (2026-11-14): `form=da1&format=pdf|docx&lang=ru|kk` on the asset print route `GET /documents/:id/print`, `priv/print_forms/da1.json`, menu entry "Official form" on the commission and hand over screens in issued, posted and reversed state. Q21 (transfer between organisations) cells and every gap print blank, no value is invented. **ДА-1 for commissioning: to be confirmed by accountant** (PM decision 2026-11-14: not blocking). The tables above describe main before this change.
+Slice 5 built by T-1921 (2026-11-14): `form=da1&format=pdf|docx&lang=ru|kk` on the asset print route
+`GET /documents/:id/print`, `priv/print_forms/da1.json`, menu entry "Official form" on the commission and hand over
+screens in issued, posted and reversed state. Q21 (transfer between organisations) cells and every gap print blank, no
+value is invented. **ДА-1 for commissioning: to be confirmed by accountant** (PM decision 2026-11-14: not blocking). The
+tables above describe main before this change.
 
-Slice 6 built by T-1922 (2026-11-14): `form=da4&format=pdf|docx&lang=ru|kk` on the asset print route, `priv/print_forms/da4.json`, menu entry "Official form" on the change and hand over screens in issued, posted and reversed state. Price and cost (Q22) and every gap print blank. **ДА-4: to be confirmed by accountant** (PM decision 2026-11-14: not blocking), including that the number and date under "Основание" are the invoice's own. The tables above describe main before this change.
+Slice 6 built by T-1922 (2026-11-14): `form=da4&format=pdf|docx&lang=ru|kk` on the asset print route,
+`priv/print_forms/da4.json`, menu entry "Official form" on the change and hand over screens in issued, posted and
+reversed state. Price and cost (Q22) and every gap print blank. **ДА-4: to be confirmed by accountant** (PM decision
+2026-11-14: not blocking), including that the number and date under "Основание" are the invoice's own. The tables above
+describe main before this change.
 
-Slice 7 built by T-1923 (2026-11-14): `form=da3&format=pdf|docx&lang=ru|kk` on the asset print route, `priv/print_forms/da3.json`, menu entry "Official form" on the write-off screen in issued, posted and reversed state. The commission block (order, chair, members, inspection, state, conclusion) prints blank until REQ-777; the approver, factory number, release date, actual service life, accessories, precious materials, costs and income and the chief accountant print blank; no value is invented. **ДА-3: to be confirmed by accountant** (PM decision 2026-11-14: not blocking). The tables above describe main before this change.
+Slice 7 built by T-1923 (2026-11-14): `form=da3&format=pdf|docx&lang=ru|kk` on the asset print route,
+`priv/print_forms/da3.json`, menu entry "Official form" on the write-off screen in issued, posted and reversed state.
+The commission block (order, chair, members, inspection, state, conclusion) prints blank until REQ-777; the approver,
+factory number, release date, actual service life, accessories, precious materials, costs and income and the chief
+accountant print blank; no value is invented. **ДА-3: to be confirmed by accountant** (PM decision 2026-11-14: not
+blocking). The tables above describe main before this change.
 
 Slice 11 built by T-1959 (2026-11-14): `form=z5` now also for issued, posted and reversed `hand_over` and `return` (Q19 answered yes by the owner via PM, 2026-11-14), menu entry "Official form" on both screens with the same state policy as every kind (D6). Both sides come from `Kinds.sides/2`, so a return prints the returning unit as sender; the organisation block is the legal entity of the filing unit (`org_unit_id`). Basis, planned quantity, price, sums, words, positions and every other gap print blank; no value is invented. D5 closed. **Z-5 for hand over and return: to be confirmed by accountant** (PM decision 2026-11-14: not blocking). The tables above describe main before this change.
 
-Slice 8 built by T-1924 (2026-11-14): `GET /cards/:id/print?form=da2&format=pdf|docx&lang=ru|kk`, `priv/print_forms/da2.json`, menu entry "Official form" in the asset card header (active and retired cards). Filled from stored facts: organisation and BIN, unit, materially responsible person (register, one row), name, inventory number, acquisition date, cost, depreciation and book value (KZT cards). Every other cell prints blank (G11, G4, G5, G7); the commissioning act and the disposal columns are a follow-up; no value is invented. **ДА-2: to be confirmed by accountant** (PM decision 2026-11-14: not blocking). The tables above describe main before this change.
+Slice 8 built by T-1924 (2026-11-14): `GET /cards/:id/print?form=da2&format=pdf|docx&lang=ru|kk`,
+`priv/print_forms/da2.json`, menu entry "Official form" in the asset card header (active and retired cards). Filled from
+stored facts: organisation and BIN, unit, materially responsible person (register, one row), name, inventory number,
+acquisition date, cost, depreciation and book value (KZT cards). Every other cell prints blank (G11, G4, G5, G7); the
+commissioning act and the disposal columns are a follow-up; no value is invented. **ДА-2: to be confirmed by
+accountant** (PM decision 2026-11-14: not blocking). The tables above describe main before this change.
 
-Slice 9 built by T-1925 (2026-11-14): `GET /api/v1/modules/stock/stock-sheet/print?location&from&to&format=pdf|docx&lang=ru|kk`, `priv/print_forms/z7.json`, menu entry "Official form" on the balances screen (enabled once a location is chosen, then a period dialog). Opening, income, expense and closing quantities come from the ledger movements the caller may read; every gap (money, stock norm, signatures, further periods) prints blank. **З-7: to be confirmed by accountant.** Details: mapping 7.7.
+Slice 9 built by T-1925 (2026-11-14):
+`GET /api/v1/modules/stock/stock-sheet/print?location&from&to&format=pdf|docx&lang=ru|kk`, `priv/print_forms/z7.json`,
+menu entry "Official form" on the balances screen (enabled once a location is chosen, then a period dialog). Opening,
+income, expense and closing quantities come from the ledger movements the caller may read; every gap (money, stock norm,
+signatures, further periods) prints blank. **З-7: to be confirmed by accountant.** Details: mapping 7.7.
 
-Asset count K6 built by T-1932 (2026-11-15): `GET /counts/:id/print/sheet?form=inv8&format=pdf|docx&lang=ru|kk`, `priv/print_forms/inv8.json`, plus the plain count sheet PDF (ru, kk, en). Accounts, factory and passport numbers, release date, actual cost, actual start and end, amounts in words, the statement, signatures and the checker print blank; no value is invented. **Инв-8: to be confirmed by accountant** (PM decision 2026-11-14, not blocking). The tables above describe main before this change.
+Asset count K6 built by T-1932 (2026-11-15): `GET /counts/:id/print/sheet?form=inv8&format=pdf|docx&lang=ru|kk`,
+`priv/print_forms/inv8.json`, plus the plain count sheet PDF (ru, kk, en). Accounts, factory and passport numbers,
+release date, actual cost, actual start and end, amounts in words, the statement, signatures and the checker print
+blank; no value is invented. **Инв-8: to be confirmed by accountant** (PM decision 2026-11-14, not blocking). The tables
+above describe main before this change.
