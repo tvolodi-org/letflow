@@ -132,6 +132,7 @@ defmodule Letflow.Modules.UpgradePlan do
       "entity_types" => [],
       "process_definitions" => [],
       "stamped_definitions" => [],
+      "bound_copies" => [],
       "missing_ledger_storage" => [],
       "information" => information(manifest),
       "steps" => [],

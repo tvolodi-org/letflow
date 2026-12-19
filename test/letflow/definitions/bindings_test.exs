@@ -243,14 +243,55 @@ defmodule Letflow.Definitions.BindingsTest do
     assert Repo.get(ProcessDefinition, ctx.copy.id, prefix: ctx.schema_name)
   end
 
-  test "T10 activation: a bound copy's identical locked nodes skip the stamp check; an unbound copy does not" do
+  defp activation_codes(definition, prefix) do
+    assert {:error, {:entity_writes_invalid, violations}} =
+             Letflow.Definitions.check_entity_writes(definition, prefix, nil)
+
+    Enum.map(violations, & &1.code)
+  end
+
+  test "T10 activation: a bound copy skips only the stamp refusal; the activator is still demanded" do
     ctx = setup_tenant!()
 
-    assert {:error, {:entity_writes_invalid, _}} =
-             Letflow.Definitions.check_entity_writes(ctx.copy, ctx.schema_name, nil)
+    assert :module_write_stamp_missing in activation_codes(ctx.copy, ctx.schema_name)
 
     bind!(ctx)
-    assert :ok = Letflow.Definitions.check_entity_writes(ctx.copy, ctx.schema_name, nil)
+    codes = activation_codes(ctx.copy, ctx.schema_name)
+    refute :module_write_stamp_missing in codes
+    assert :entity_write_activator_required in codes
+    # the plain-map form takes the same path as the struct
+    map_codes = activation_codes(Map.from_struct(ctx.copy), ctx.schema_name)
+    refute :module_write_stamp_missing in map_codes
+  end
+
+  test "T12 a copy that DROPS the locked node is refused at bind and is not eligible" do
+    dropped = %{
+      "nodes" => [
+        %{"id" => "start", "node_type" => "START"},
+        %{"id" => "end", "node_type" => "END"}
+      ],
+      "edges" => []
+    }
+
+    ctx = setup_tenant!(dropped)
+
+    assert {:error, :locked_node_changed} =
+             Bindings.bind(
+               ctx.schema_name,
+               @key,
+               %{"definition_id" => ctx.copy.id, "reason" => "r"},
+               actor()
+             )
+  end
+
+  test "T13 run_stamp: the standard's stamp with the copy's body hash, only for a bound copy" do
+    ctx = setup_tenant!()
+    assert Bindings.run_stamp(ctx.copy, ctx.schema_name) == nil
+    bind!(ctx)
+    stamp = Bindings.run_stamp(ctx.copy, ctx.schema_name)
+    assert stamp.module_id == "stock"
+    assert stamp.body_hash == Letflow.Definitions.OwnerStamp.graph_hash(ctx.copy.graph)
+    assert Bindings.run_stamp(ctx.standard, ctx.schema_name) == nil
   end
 
   test "T11 a lagging tenant without the table answers :standard; ids_for lists the copy" do

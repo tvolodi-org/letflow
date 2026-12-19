@@ -33,6 +33,9 @@ defmodule Letflow.Definitions.Bindings do
   @spec list(prefix :: String.t()) :: [ProcessDefinitionBinding.t()]
   def list(prefix) when is_binary(prefix) do
     Repo.all(from(b in ProcessDefinitionBinding, order_by: b.standard_key), prefix: prefix)
+  rescue
+    exception in Postgrex.Error ->
+      if missing_table?(exception), do: [], else: reraise(exception, __STACKTRACE__)
   end
 
   @doc "The binding row of one key, or `nil`."
@@ -91,20 +94,51 @@ defmodule Letflow.Definitions.Bindings do
   @spec locked_nodes_match?(ProcessDefinition.t(), String.t()) :: boolean()
   def locked_nodes_match?(%ProcessDefinition{id: id, graph: graph}, prefix)
       when is_binary(prefix) do
-    with %{standard_key: key} <-
-           Repo.one(from(b in ProcessDefinitionBinding, where: b.definition_id == ^id),
-             prefix: prefix
-           ),
+    with %{standard_key: key} <- binding_of(prefix, id),
          %ProcessDefinition{graph: standard_graph} <- standard(prefix, key) do
-      standard_nodes = nodes_by_id(standard_graph)
-
-      graph
-      |> nodes_by_id()
-      |> Enum.filter(fn {_id, node} -> locked?(node) end)
-      |> Enum.all?(fn {node_id, node} -> Map.get(standard_nodes, node_id) == node end)
+      locked_equal?(graph, standard_graph)
     else
       _no_binding_or_standard -> false
     end
+  end
+
+  @doc """
+  The run-time owner stamp of a BOUND copy (the copy carries none): the standard's module id, version
+  and manifest hash with the copy's own body hash (the locked-node rule replaces the whole-graph body
+  check). `nil` for a definition that is not a bound copy whose locked nodes match the standard's.
+  """
+  @spec run_stamp(map(), String.t()) :: map() | nil
+  def run_stamp(%{id: id, graph: graph, owner_module: nil}, prefix)
+      when is_binary(prefix) and is_map(graph) do
+    with %{standard_key: key} <- binding_of(prefix, id),
+         %ProcessDefinition{graph: standard_graph} = standard <- standard(prefix, key),
+         true <- locked_equal?(graph, standard_graph),
+         {:ok, stamp} <- Letflow.Definitions.OwnerStamp.from_row(standard) do
+      %{stamp | body_hash: Letflow.Definitions.OwnerStamp.graph_hash(graph)}
+    else
+      _not_a_bound_copy -> nil
+    end
+  rescue
+    exception in Postgrex.Error ->
+      if missing_table?(exception), do: nil, else: reraise(exception, __STACKTRACE__)
+  end
+
+  def run_stamp(_definition, _prefix), do: nil
+
+  defp binding_of(prefix, definition_id) do
+    Repo.one(from(b in ProcessDefinitionBinding, where: b.definition_id == ^definition_id),
+      prefix: prefix
+    )
+  end
+
+  # The locked nodes are the SAME set in both graphs and each is identical: a copy that drops or adds a
+  # module_writes node is not the standard's posting.
+  defp locked_equal?(graph, standard_graph) do
+    locked_of(graph) == locked_of(standard_graph)
+  end
+
+  defp locked_of(graph) do
+    graph |> nodes_by_id() |> Enum.filter(fn {_id, node} -> locked?(node) end) |> Map.new()
   end
 
   @doc """
@@ -207,13 +241,7 @@ defmodule Letflow.Definitions.Bindings do
         {:error, :not_found}
 
       %ProcessDefinition{graph: standard_graph} ->
-        standard_nodes = nodes_by_id(standard_graph)
-
-        ok? =
-          graph
-          |> nodes_by_id()
-          |> Enum.filter(fn {_id, node} -> locked?(node) end)
-          |> Enum.all?(fn {node_id, node} -> Map.get(standard_nodes, node_id) == node end)
+        ok? = locked_equal?(graph, standard_graph)
 
         if ok?, do: :ok, else: {:error, :locked_node_changed}
     end
@@ -223,7 +251,10 @@ defmodule Letflow.Definitions.Bindings do
   defp standard(prefix, key) do
     Repo.one(
       from(d in ProcessDefinition,
-        where: d.name == ^key and d.status == :active and not is_nil(d.owner_module),
+        where:
+          d.name == ^key and d.status == :active and not is_nil(d.owner_module) and
+            not is_nil(d.owner_module_version) and not is_nil(d.owner_manifest_hash) and
+            not is_nil(d.owner_body_hash),
         order_by: [desc: d.created_at, desc: d.id],
         limit: 1
       ),
