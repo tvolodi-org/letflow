@@ -396,6 +396,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/:dictionary/:code", :self_service},
                  {"POST", "/:dictionary", :tenant_wide},
                  {"PUT", "/:dictionary/:code", :tenant_wide},
+                 # T-4788: the dictionary usage read (slice 3), declared tenant-wide
+                 {"GET", "/usage/:dictionary", :tenant_wide},
                  # T-1986: the ApprovalRules router (four-eyes switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:definition_name/:node_id", :tenant_wide},
@@ -480,6 +482,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4458 (H5-3): the leave balance register of a card and its correction
                  {"GET", "/employees/:id/leave-balance", :tenant_wide},
                  {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},
+                 # T-4750: the kinds of the register the caller may create (the "New order" menu), tenant-wide
+                 {"GET", "/order-kinds", :tenant_wide},
                  # T-4776 (HR slice 9, H9-1): the working calendar of a year -- the list, the day,
                  # the take-over, the create, the edit, the cancel and the delete, all declared
                  # tenant-wide (the company's own rows over the country default; no route takes a

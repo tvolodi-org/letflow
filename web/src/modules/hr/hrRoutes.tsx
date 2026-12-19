@@ -38,7 +38,11 @@ import HrOrdersPage from './HrOrdersPage'
 import HrSeriesPage from './HrSeriesPage'
 import TimesheetPage from './TimesheetPage'
 import HrRegistersPage from './HrRegistersPage'
+import { DISMISSAL_TYPES } from './hrDismissal.api'
 import { HR_ACCESS } from './hrPermissions'
+
+/** The tabs of the employee card that the address may name (T-4750). */
+const CARD_TABS = ['card', 'history', 'documents', 'leave', 'dismissal'] as const
 
 /** The order of the route: its id is the record id of the order. The register opens it in its detail pane. */
 function HrOrderRoute(): ReactElement {
@@ -70,7 +74,19 @@ function HrEmployeesRoute(): ReactElement {
   // The route of a new employee is a static segment, so the params of the route carry no id there: the path
   // of the address names what the pane holds.
   const isNew = location.pathname.endsWith('/new')
-  return <HrEmployeesPage employeeId={isNew ? undefined : id} newEmployee={isNew} />
+  // The address may name the TAB of the card that opens and the type of the dismissal (T-4750: the
+  // "New order" menu of the register opens the Leave or the Dismissal tab of the chosen card).
+  const params = new URLSearchParams(location.search)
+  const tab = params.get('tab')
+  const type = params.get('type')
+  return (
+    <HrEmployeesPage
+      employeeId={isNew ? undefined : id}
+      newEmployee={isNew}
+      initialTab={CARD_TABS.find((value) => value === tab)}
+      initialDismissalType={DISMISSAL_TYPES.find((value) => value === type)}
+    />
+  )
 }
 
 export const hrRouteObjects: RouteObject[] = [

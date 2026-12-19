@@ -59,7 +59,6 @@ export interface ModuleDefinition {
   depends_on?: string[]
   /** Plain route objects — no guard wrapper. Registry wraps them. */
   routeObjects: RouteObject[]
-  navItems: ModuleNavItem[]
   /** The words of the module's menu items in en, ru and kk, keyed by the route (`to`). Core code merges them
    *  into the menu's catalogue (`navMessages`); an entry with no word keeps its own English label. */
   navLabels?: ModuleWords

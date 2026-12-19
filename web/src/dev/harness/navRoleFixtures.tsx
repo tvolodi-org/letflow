@@ -12,6 +12,8 @@ const routes: FixtureRoute[] = [
   { match: (p) => p === '/health', reply: () => ({ status: 200, body: { status: 'ok' } }) },
   { match: (p) => p === '/api/v1/me/modules', reply: () => ({ status: 200, body: { installed_modules: ALL_MODULE_IDS.map((m) => ({ module_id: m, version: '1' })) } }) },
   { match: (p) => p === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: STARTABLE_SAMPLE }) },
+  // No /api/v1/me/menu route: the catch-all answer below has no `modules` key, so these screens draw NO module
+  // entry (the web has no module list of its own since T-4711), only the platform's own items.
   { match: (p) => p.startsWith('/api/'), reply: () => ({ status: 200, body: { items: [], rows: [], next_cursor: null, count: 0 } }) },
 ]
 

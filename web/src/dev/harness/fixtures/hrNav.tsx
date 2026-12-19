@@ -10,6 +10,7 @@ import { BrandingProvider } from '@/theming/BrandingProvider'
 import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 
 // Lazy: the real shell pulls the OIDC manager, which reads `window` at import (the harness registry is imported in
 // node-environment tests too).
@@ -35,6 +36,24 @@ const withHr: AccessState = {
 const withoutHr: AccessState = {
   status: 'ready',
   info: { roles: [], platform_tenant: false, permissions: ['TasksRead', 'MembershipsRead', 'MyAccessRead', 'MyModulesRead'] },
+}
+
+/** The answer of GET /me/menu for the HR module: the server filters by permission, so the fixture does too. */
+function menuAnswer(held: boolean) {
+  const items = held
+    ? MENU_BASELINE.hr.map((n, i) => ({ key: `hr.item_${i}`, module: 'hr', order: (i + 1) * 10, route: n.to, permission: n.permission, label: { en: n.label, ru: n.label, kk: n.label } }))
+    : []
+  return { modules: ['hr'], groups: [], items }
+}
+
+function routesFor(held: boolean, failed = false): FixtureRoute[] {
+  return [
+    {
+      match: (path, method) => path === '/api/v1/me/menu' && method === 'GET',
+      reply: () => (failed ? { status: 500, body: { error: 'harness' } } : { status: 200, body: menuAnswer(held) }),
+    },
+    ...routes,
+  ]
 }
 
 const routes: FixtureRoute[] = [
@@ -81,6 +100,10 @@ function page(access: AccessState): ReactElement {
 }
 
 export const hrNavScreens: HarnessScreen[] = [
-  { name: 'hr-nav-with', routes, render: () => page(withHr) },
-  { name: 'hr-nav-without', routes, render: () => page(withoutHr) },
+  { name: 'hr-nav-with', routes: routesFor(true), render: () => page(withHr) },
+  { name: 'hr-nav-without', routes: routesFor(false), render: () => page(withoutHr) },
+  // T-4711: the answer of /me/menu failed: the shell says so and offers a retry.
+  { name: 'hr-nav-failed', routes: routesFor(true, true), render: () => page(withHr) },
+  // T-4711: /me/menu never answers: the shell shows the skeleton rows of the loading state.
+  { name: 'hr-nav-loading', routes: [{ match: (path, method) => path === '/api/v1/me/menu' && method === 'GET', pending: true, reply: () => ({ status: 200, body: {} }) }, ...routes], render: () => page(withHr) },
 ]

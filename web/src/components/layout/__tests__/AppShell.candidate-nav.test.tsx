@@ -3,7 +3,7 @@
  * ISS-0728 — candidate navigation for the exam module.
  *
  * After REQ-412, "Exams" (/exam) and "Question Bank" (/admin/bilimbaga) come
- * from the exam module's navItems via getInstalledModuleNavItems — they are
+ * from the exam module's `:menu` (GET /me/menu) — they are
  * no longer hardcoded in AppShell's NAV_ITEMS. This test verifies role-gating
  * still works correctly when the exam module is installed.
  *
@@ -24,8 +24,18 @@ import type { AccessFixtureName } from '@/auth/access/fixtures'
 
 expect.extend(jestDomMatchers)
 
+// T-4711: the exam module's items come from the server's menu answer (the `:menu` of its manifest).
+const EXAM_MENU = {
+  modules: ['exam'],
+  groups: [],
+  items: [
+    { key: 'exam.exams', module: 'exam', order: 10, route: '/exam', permission: 'ExamSessionStart', label: { en: 'Exams', ru: 'Exams', kk: 'Exams' } },
+    { key: 'exam.questions', module: 'exam', order: 20, route: '/admin/questions', permission: 'EntitiesRecordsWrite', label: { en: 'Question Bank', ru: 'Question Bank', kk: 'Question Bank' } },
+  ],
+}
+
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: vi.fn(() => ({ data: undefined })),
+  useQuery: vi.fn((opts?: { queryKey?: readonly unknown[] }) => ({ data: opts?.queryKey?.includes('menu') ? EXAM_MENU : undefined })),
 }))
 
 vi.mock('@/auth/AuthContext', () => ({

@@ -5,7 +5,7 @@
  *
  *  - Route objects (actual React Router RouteObjects, no guard wrapper —
  *    registry.ts wraps them in ModuleGuard when building the router's list)
- *  - Four nav items (the fourth: /admin/bilimbaga/exam-builder for ExamAuthoringWrite, REQ-602): /exam for whoever may start an exam session, /exam/grading for
+ *  - The four menu entries are the `:menu` of the manifest (T-4711; the web declares none), answered by GET /me/menu (the fourth: /admin/bilimbaga/exam-builder for ExamAuthoringWrite, REQ-602): /exam for whoever may start an exam session, /exam/grading for
  *    whoever holds ExamGradingRead (REQ-589), /admin/questions (REQ-612, was /admin/bilimbaga) for
  *    whoever may write entity records (the question bank is an entity CRUD page; REQ-343 AC5)
  *
@@ -22,9 +22,7 @@
  *    admin/questions, admin/questions/new, admin/questions/:recordId/edit (REQ-612)
  */
 import type { ModuleDefinition } from '@/modules/types'
-import { P } from '@/auth/access/types'
 import { examRouteObjects } from './examRoutes'
-import { EXAM_AUTHORING_WRITE } from './bilimbagaWrites'
 import { examNavLabels } from './examNavLabels'
 
 export const examModuleDefinition: ModuleDefinition = {
@@ -32,10 +30,4 @@ export const examModuleDefinition: ModuleDefinition = {
   depends_on: [],
   routeObjects: examRouteObjects,
   navLabels: examNavLabels,
-  navItems: [
-    { to: '/exam', label: 'Exams', permission: 'ExamSessionStart' },
-    { to: '/admin/questions', label: 'Question Bank', permission: P.EntitiesRecordsWrite },
-    { to: '/exam/grading', label: 'Grading', permission: 'ExamGradingRead' },
-    { to: '/admin/bilimbaga/exam-builder', label: 'Exam builder', permission: EXAM_AUTHORING_WRITE },
-  ],
 }

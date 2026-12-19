@@ -6,7 +6,7 @@
  *  module code itself never imports the guard (0039 D3).
  */
 import { createElement } from 'react'
-import type { InstalledModule, ModuleDefinition, ModuleImportType, ModuleNavItem, ModulePrintForms, ModuleReportGroup, ModuleWords } from './types'
+import type { InstalledModule, ModuleDefinition, ModuleImportType, ModulePrintForms, ModuleReportGroup, ModuleWords } from './types'
 import { examModuleDefinition } from './exam/index'
 import { orgModuleDefinition } from './org/index'
 import { locationsModuleDefinition } from './locations/index'
@@ -93,13 +93,6 @@ export function getInstalledModuleDefinitions(
 ): ModuleDefinition[] {
   const installedIds = new Set(installedModules.map((module) => module.module_id))
   return definitions.filter((definition) => installedIds.has(definition.id))
-}
-
-export function getInstalledModuleNavItems(
-  installedModules: InstalledModule[],
-  definitions: ModuleDefinition[] = REGISTERED_MODULES,
-): ModuleNavItem[] {
-  return getInstalledModuleDefinitions(installedModules, definitions).flatMap((definition) => definition.navItems)
 }
 
 /** The import types a user may import: installed types whose module permission `can` holds (the server

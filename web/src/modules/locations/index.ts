@@ -26,8 +26,4 @@ export const locationsModuleDefinition: ModuleDefinition = {
     { entityType: 'location_node', labels: importLabels('location_node'), permission: LOCATIONS_WRITE },
   ],
   navLabels: locationsNavLabels,
-  navItems: [
-    { to: '/admin/locations', label: 'Locations', permission: LOCATIONS_WRITE },
-    { to: '/admin/locations/links', label: 'Location links', permission: LOCATIONS_WRITE },
-  ],
 }

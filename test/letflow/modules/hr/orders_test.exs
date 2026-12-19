@@ -351,6 +351,47 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     {:ok, _} = Records.update_record(attrs, t.schema_name, ManagedTypes.owner_for!(Hr))
   end
 
+  # T-4750: the "New order" menu of the register is built from the registry of the server, so the
+  # kinds the officer may create and the start of each one come from the route.
+  test "T-4750: the officer reads the kinds of the register with the start of each one", ctx do
+    %{a: a, o: o} = ctx
+
+    conn = hr_call(a, :get, "/order-kinds", o)
+    assert conn.status == 200
+
+    items = body_of(conn)["items"]
+    assert Enum.map(items, & &1["kind"]) == Letflow.Modules.Hr.OrderKinds.kinds()
+
+    for item <- items, item["kind"] != "transfer" do
+      assert item["available"] == true
+      assert item["permission"] == "HrAccess"
+      assert is_binary(item["start"])
+    end
+
+    assert Enum.find(items, &(&1["kind"] == "transfer"))["available"] == false
+    assert Enum.find(items, &(&1["kind"] == "bonus"))["start"] == "draft"
+    assert Enum.find(items, &(&1["kind"] == "hiring"))["start"] == "hiring"
+    assert Enum.find(items, &(&1["kind"] == "leave"))["tab"] == "leave"
+    # the dismissal has one form per type: the menu offers one entry per type
+    assert Enum.find(items, &(&1["kind"] == "dismissal"))["types"] == [
+             "agreement",
+             "probation_failed"
+           ]
+  end
+
+  test "T-4750: a caller without the HR access creates no kind", ctx do
+    %{a: a, other: other} = ctx
+
+    # the tenant administrator without the HR permission
+    assert hr_call_as(a, :get, "/order-kinds", other, @other_roles).status == 403
+
+    # a reader of the orders for signature (the director's read-only HR right): he may read, not create
+    {:ok, _} =
+      TenantGrants.put_role(a.schema_name, :STOREKEEPER, ["HrOrdersSignRead"], %{user_id: other})
+
+    assert hr_call_as(a, :get, "/order-kinds", other, ["STOREKEEPER"]).status == 403
+  end
+
   test "R-7: no HrAccess is refused the same for a real and an unknown id", ctx do
     %{a: a, o: o, c1: c1, other: other} = ctx
     id = create!(a, o, [c1])["record_id"]

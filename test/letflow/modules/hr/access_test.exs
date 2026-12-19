@@ -80,6 +80,7 @@ defmodule Letflow.Modules.Hr.AccessTest do
     {"POST", "/leave-applications/:id/approve", :HrAccess},
     {"GET", "/registers/contracts", :HrAccess},
     {"GET", "/registers/assignments", :HrAccess},
+    {"GET", "/order-kinds", :HrAccess},
     {"GET", "/working-calendar", :HrAccess},
     {"GET", "/working-calendar/:id", :HrAccess},
     {"POST", "/working-calendar", :HrAccess},

@@ -634,6 +634,16 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4750: the kinds of the register the caller may create, with the start of each one. The
+  # "New order" menu of the register is built from this list, so it cannot drift from the kinds the
+  # module knows (the registry owns the start of every kind). A kind the caller may not create is
+  # not in the list; a kind with no start in the web yet is in it with its reason, and the web shows
+  # it disabled.
+  authz_get "/order-kinds", :HrAccess, scope: :tenant_wide do
+    kinds = OrderKinds.creatable_kinds(&Letflow.Plugs.Authorize.permits?(conn, &1))
+    Response.ok(conn, %{"items" => kinds})
+  end
+
   # T-4436 (H3 B3): the hiring process and the probation mark.
   authz_get "/hirings", :HrAccess, scope: :tenant_wide do
     {:ok, %{items: items, truncated: truncated}} = HiringProcess.list(prefix(conn))

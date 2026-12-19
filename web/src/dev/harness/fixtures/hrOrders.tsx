@@ -65,7 +65,20 @@ const LEAVE = {
   employees: ['c-3'],
   number: 'HR-2026-04-К',
 }
-const ORDERS = [ORDER, DRAFT, LEAVE]
+/** An invented closed order of the К series: the server cancels an approved, a printed OR a closed
+ *  order (`Letflow.Modules.Hr.Orders`), so the picker of the cancellation offers it too (T-4750). */
+const CLOSED = {
+  record_id: 'o-7',
+  kind: 'bonus',
+  series: 'k',
+  state: 'closed',
+  order_date: '2026-11-30',
+  basis: 'Plan of the quarter',
+  body: { reason: 'Quarterly bonus', lines: [{ employee_id: 'c-1', amount: '1500.50' }] },
+  employees: ['c-1'],
+  number: 'HR-2026-05-К',
+}
+const ORDERS = [ORDER, DRAFT, LEAVE, CLOSED]
 
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
@@ -115,6 +128,47 @@ const refusedEmptyRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/print-empty') && method === 'GET',
   reply: () => ({ status: 422, body: { title: 'Fixture refusal', status: 422, detail: 'form_template_outdated' } }),
 }
+/** The kinds of the register the caller may create, with the start of each one (T-4750): the
+ *  answer of the server, invented here (the registry of the module owns it). A kind with one form per
+ *  type names its types (the dismissal). The list is in the order of the registry
+ *  (`Letflow.Modules.Hr.OrderKinds.kinds/0` sorts the kinds by name), so the capture of the menu
+ *  shows the order the user reads. */
+const KINDS = [
+  { kind: 'business_trip', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'bonus', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'cancellation', available: true, start: 'cancel_order', permission: 'HrAccess' },
+  {
+    kind: 'dismissal',
+    available: true,
+    start: 'employee_tab',
+    tab: 'dismissal',
+    types: ['agreement', 'probation_failed'],
+    permission: 'HrAccess',
+  },
+  { kind: 'hiring', available: true, start: 'hiring', permission: 'HrAccess' },
+  { kind: 'leave', available: true, start: 'employee_tab', tab: 'leave', permission: 'HrAccess' },
+  { kind: 'overtime', available: true, start: 'draft', permission: 'HrAccess' },
+  // A kind the registry knows and the web has no start for yet: the disabled entry with its reason.
+  { kind: 'transfer', available: false, reason: 'not_available_yet', permission: 'HrAccess' },
+  { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
+]
+const kindsRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
+  reply: () => ({ status: 200, body: { items: KINDS } }),
+}
+/** The registry of the kinds that the server never answers: the menu of the register says it is
+ *  loading instead of opening empty (T-4750). */
+const pendingKindsRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
+  pending: true,
+  reply: () => ({ status: 200, body: { items: [] } }),
+}
+/** The registry of the kinds that the server refuses: the menu of the register shows the banner with
+ *  the retry (T-4750). */
+const failingKindsRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
+  reply: () => ({ status: 500, body: { title: 'Fixture refusal', status: 500, detail: 'employees_invalid' } }),
+}
 /** The zone of the tenant: the date of a new order is today in this zone. */
 const settingsRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/tenant/settings' && method === 'GET',
@@ -160,7 +214,7 @@ function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement
 const timeDraft = (kind: string): HarnessScreen => ({
   name: `hr-order-${kind.replace('_', '-')}`,
   initialPath: `/orders/new?kind=${kind}`,
-  routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+  routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
   render: () => page(<HrOrdersPage newOrder />),
 })
 
@@ -197,7 +251,7 @@ function TypeInPicker({ text, children }: { text: string; children: ReactElement
 const pickerScreen = (name: string, text: string, list: FixtureRoute, path = '/orders/new?kind=bonus'): HarnessScreen => ({
   name,
   initialPath: path,
-  routes: [list, pickerCardRoute, listRoute(ORDERS), orderRoute, settingsRoute],
+  routes: [list, pickerCardRoute, listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
   render: () => page(text === '' ? <HrOrdersPage newOrder /> : <TypeInPicker text={text}><HrOrdersPage newOrder /></TypeInPicker>),
 })
 
@@ -209,12 +263,12 @@ export const hrOrdersScreens: HarnessScreen[] = [
   pickerScreen('hr-order-picker-chosen', '', pickerListRoute(PICKER_CARDS), '/orders/new?kind=bonus&employee=c-1'),
   {
     name: 'hr-orders',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
   },
   {
     name: 'hr-orders-new-menu',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-orders-new']}>
@@ -223,28 +277,124 @@ export const hrOrdersScreens: HarnessScreen[] = [
       ),
   },
   {
+    // T-4750: the "New order" menu of every kind of the registry; the leave entry opens the dialog
+    // of the employee picker (the start of the leave order).
+    name: 'hr-orders-new-menu-leave',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS)],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-leave']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the cancellation entry opens the dialog of the order to cancel.
+    name: 'hr-orders-new-menu-cancel',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the order to cancel is picked: the row of the dialog is marked.
+    name: 'hr-orders-new-menu-cancel-picked',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation', 'hr-new-order-cancel-row-o-1']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the registry of the kinds is still loading: the menu says so instead of opening empty.
+    name: 'hr-orders-new-menu-loading',
+    routes: [listRoute(ORDERS), orderRoute, pendingKindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the registry of the kinds cannot be read: the banner with the retry.
+    name: 'hr-orders-new-menu-error',
+    routes: [listRoute(ORDERS), orderRoute, failingKindsRoute, settingsRoute],
+    render: () => page(<HrOrdersPage />),
+  },
+  {
+    // T-4750: the dialog of the order to cancel while the list loads (the skeleton of the table).
+    name: 'hr-orders-new-menu-cancel-loading',
+    routes: [pendingListRoute, orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the dialog of the order to cancel over a cut register (the notice of the cap).
+    name: 'hr-orders-new-menu-cancel-truncated',
+    routes: [listRoute(ORDERS, true), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the dialog of the order to cancel with no order to cancel (the empty state).
+    name: 'hr-orders-new-menu-cancel-empty',
+    routes: [listRoute([]), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // T-4750: the dialog of the order to cancel when the server refuses the list (the banner with
+    // its retry).
+    name: 'hr-orders-new-menu-cancel-error',
+    routes: [failingListRoute(500), orderRoute, kindsRoute, settingsRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-orders-new', 'hr-orders-new-cancellation']}>
+          <HrOrdersPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
     name: 'hr-orders-empty',
-    routes: [listRoute([]), orderRoute, settingsRoute],
+    routes: [listRoute([]), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
   },
   {
     name: 'hr-orders-truncated',
-    routes: [listRoute(ORDERS, true), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS, true), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
   },
   {
     name: 'hr-order-draft',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage orderId="o-2" />),
   },
   {
     name: 'hr-order-approved',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage orderId="o-1" />),
   },
   {
     name: 'hr-order-cancelling',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-order-cancel']}>
@@ -254,7 +404,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-orders-loading',
-    routes: [pendingListRoute, orderRoute, settingsRoute],
+    routes: [pendingListRoute, orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage />),
   },
   {
@@ -274,7 +424,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-order-refusal',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-order-save']}>
@@ -284,7 +434,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-order-missing-dates',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-order-save']}>
@@ -294,12 +444,12 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-order-overtime-warning',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () => page(<HrOrdersPage orderId="o-5" />),
   },
   {
     name: 'hr-order-print-menu',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-order-print']}>
@@ -319,7 +469,7 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-orders-print-empty',
-    routes: [listRoute(ORDERS), orderRoute, settingsRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-orders-print-empty']}>

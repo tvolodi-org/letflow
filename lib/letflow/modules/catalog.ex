@@ -970,6 +970,14 @@ defmodule Letflow.Modules.Catalog do
   hash covers the key only when present. A tenant-owned type's field may refer to a record of
   such a type (`Letflow.Entities.ReferenceCheck`, resolved by `reference_target/2`).
 
+  Rule 21 (T-4788) runs last: the optional `:dictionary_fields` key, a list of
+  `%{entity_type: name, field: name, dictionary: code}` maps that say which managed type's field holds a
+  value of a reference dictionary (`Letflow.Dictionaries`). Errors, first one returned:
+  `{:invalid_dictionary_fields, value}` (not a list, an element that is not a map with exactly those three
+  binary keys, or an `entity_type` not in the manifest's `:manages_entity_types`) and
+  `{:unknown_dictionary, code}` (the code is none of `Letflow.Dictionaries.names/0`). Absent and `[]` are
+  valid; the manifest hash does not cover the key. Read by `Letflow.Dictionaries.usage/1`.
+
   Rule 20 (T-4630, `docs/bp/platform-side-menu.md` slice 1) runs last: the optional `:menu` key, a
   list of `t:Letflow.Modules.Module.menu_record/0`. Absent and `[]` are valid. Errors, first one
   returned: `{:invalid_menu, value}` (not a list, or an element that is not a map with exactly
@@ -1018,10 +1026,45 @@ defmodule Letflow.Modules.Catalog do
              known_manifests,
              entry_module
            ),
-         :ok <- validate_reference_targets(manifest) do
+         :ok <- validate_reference_targets(manifest),
+         :ok <- validate_dictionary_fields(manifest) do
       validate_menu(manifest, known_manifests)
     end
   end
+
+  # Rule 21 (T-4788): the optional `:dictionary_fields` list. Never raises on a malformed value.
+  defp validate_dictionary_fields(manifest) do
+    case Map.fetch(manifest, :dictionary_fields) do
+      :error ->
+        :ok
+
+      {:ok, records} when is_list(records) ->
+        managed = List.wrap(Map.get(manifest, :manages_entity_types, []))
+
+        case Enum.find_value(records, &dictionary_field_error(&1, managed)) do
+          nil -> :ok
+          error -> {:error, error}
+        end
+
+      {:ok, other} ->
+        {:error, {:invalid_dictionary_fields, other}}
+    end
+  end
+
+  defp dictionary_field_error(
+         %{entity_type: type, field: field, dictionary: code} = record,
+         managed
+       )
+       when map_size(record) == 3 and is_binary(type) and is_binary(field) and field != "" and
+              is_binary(code) do
+    cond do
+      type not in managed -> {:invalid_dictionary_fields, record}
+      code not in Letflow.Dictionaries.names() -> {:unknown_dictionary, code}
+      true -> nil
+    end
+  end
+
+  defp dictionary_field_error(record, _managed), do: {:invalid_dictionary_fields, record}
 
   defp validate_menu(manifest, known_manifests) do
     case Map.fetch(manifest, :menu) do
