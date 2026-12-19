@@ -763,7 +763,7 @@ The Chief HR Officer opens the working calendar of a year: the list holds the da
 
 **Refusals.**
 
-- a caller without HrAccess gets the plain 404 on every route (INV-5); the id is no oracle
+- a caller without HrAccess is refused with 403 on every route (the permission is not concealed); an id that is not a day of this tenant gets the plain 404 (INV-5), so the id is no oracle
 - a day of another tenant is not reachable (INV-1); no route takes a tenant identifier (INV-10)
 - the take-over is refused the second time for the same year (calendar_year_taken)
 
@@ -792,7 +792,7 @@ The Chief HR Officer writes a day of the company's own working calendar in the c
 
 **Refusals.**
 
-- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- a caller without HrAccess is refused with 403 on every route (the permission is not concealed)
 - a day typed into a year that is not the company's own is refused (calendar_year_not_taken)
 - a kind outside the four of the platform is refused (calendar_kind_unknown)
 - a second row for a date that already has one is refused (calendar_day_exists)
@@ -822,7 +822,7 @@ The Chief HR Officer moves a day off. The four kinds of a day are the platform's
 
 **Refusals.**
 
-- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- a caller without HrAccess is refused with 403 on every route (the permission is not concealed)
 - a swap without the second date is refused (calendar_transfer_dates_required)
 - two equal dates are refused (calendar_transfer_same_date)
 
@@ -851,7 +851,7 @@ The Chief HR Officer corrects a day of the company's own calendar in the edit fo
 
 **Refusals.**
 
-- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- a caller without HrAccess is refused with 403 on every route (the permission is not concealed)
 - the delete of a row of a year with a closed timesheet month is refused (calendar_day_in_use)
 - a cancelled row cannot be edited (calendar_day_cancelled)
 
@@ -880,7 +880,7 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 
 **Refusals.**
 
-- a caller without HrAccess gets the plain 404 on every route (INV-5)
+- a caller without HrAccess is refused with 403 on every route (the permission is not concealed)
 - the filled print of a year with no days is refused (calendar_year_empty); the empty print is never refused for it
 
 **Runner scenario.**
@@ -902,6 +902,8 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 | POST /api/v1/modules/hr/timesheets/:year/:month/reopen | lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/reopen | reopens a closed month of the timesheet | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | a closed month is reopened with a reason; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/print-empty | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/print-empty | prints the empty form of a timesheet (the officer's blank copy) | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the empty print of every HR form; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/:year/:month/print | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/print | prints the timesheet of one month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer prints the sheet of the month; no business-process row of the area names the route yet | give a process |
+| hr | web/src/modules/hr/hrRoutes.tsx::hr | the menu entry of the HR module of the web | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reaches the HR screens; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |
+| timesheets -> TimesheetPage | web/src/modules/hr/hrRoutes.tsx::timesheets -> TimesheetPage | the screen of the timesheet month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reads the timesheet of the month; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |
 
 ## Gaps of the area
 

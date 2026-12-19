@@ -77,7 +77,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   is the WORKFLOW slice (p3), not this one.
 
   Every write writes the normal change-log line (who, when, the row, the old and the new values):
-  the take-over writes the line of the year, the other writes the line of the day (D7).
+  the take-over writes the line of the year, the other writes the line of the day (D7). A write
+  that is refused writes nothing at all: the rows and the change-log line stand or fall together
+  (D8).
 
   The tenant comes only from `prefix` (INV-1); no function takes a tenant identifier and no route
   takes one (INV-10). The calendar holds no personal data (dates and day names): no masking, no
@@ -277,14 +279,16 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   `second_kind`) writes the second half of a swap. Refusals: `calendar_year_not_taken` (the
   company has not opened the year), `calendar_day_exists` (the date already has a row),
   `calendar_kind_unknown`, `calendar_name_required`, `calendar_name_too_long`,
-  `calendar_transfer_dates_required`, `calendar_transfer_same_date` and `field_invalid`.
+  `calendar_transfer_dates_required`, `calendar_transfer_same_date` and `field_invalid` (a
+  malformed date, or a date of another year: the year of a day is the year of its list). A
+  refused write writes nothing at all (D8).
   """
   @spec create(String.t(), map(), map()) :: {:ok, map()} | {:error, term()}
   def create(prefix, attrs, opts) when is_binary(prefix) and is_map(attrs) and is_map(opts) do
     with :ok <- check_keys(attrs, @create_keys),
          {:ok, date} <- check_date(Map.get(attrs, "date")),
          {:ok, kind} <- check_kind(Map.get(attrs, "kind")),
-         :ok <- check_name(Map.get(attrs, "name")),
+         {:ok, _name} <- check_name(Map.get(attrs, "name")),
          {:ok, second} <- check_second(attrs, kind, date),
          {:ok, tenant_id} <- tenant_id(prefix) do
       case year_row(prefix, date.year) do
@@ -295,22 +299,26 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
           days = [%{date: date, kind: kind} | second]
           name = Map.fetch!(attrs, "name")
 
-          with :ok <- no_day(prefix, year_row.id, Enum.map(days, & &1.date)),
-               {:ok, rows} <-
-                 insert_days(
-                   prefix,
-                   tenant_id,
-                   year_row,
-                   Enum.map(days, &Map.put(&1, :name, name)),
-                   opts
-                 ),
-               :ok <- link(prefix, rows),
-               :ok <- audit_days(prefix, rows, "hr_calendar_day.created", nil, opts),
-               {:ok, view} <- read(prefix, hd(rows).id) do
-            {:ok, view}
-          else
-            {:error, reason} -> {:error, reason}
-          end
+          # One transaction: a refused write leaves nothing behind (D8) and the change log is
+          # written with the rows it describes (D7).
+          Repo.transaction(fn ->
+            with :ok <- no_day(prefix, year_row.id, Enum.map(days, & &1.date)),
+                 {:ok, rows} <-
+                   insert_days(
+                     prefix,
+                     tenant_id,
+                     year_row,
+                     Enum.map(days, &Map.put(&1, :name, name)),
+                     opts
+                   ),
+                 :ok <- link(prefix, rows),
+                 :ok <- audit_days(prefix, rows, "hr_calendar_day.created", nil, opts),
+                 {:ok, view} <- read(prefix, hd(rows).id) do
+              view
+            else
+              {:error, reason} -> Repo.rollback(reason)
+            end
+          end)
       end
     end
   end
@@ -318,7 +326,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   @doc """
   Corrects a day of the company's own calendar. The body carries the changed fields (`date`,
   `kind`, `name`); `second_date` moves the other half of a swap with it. A cancelled row is not
-  edited (`calendar_day_cancelled`); the officer creates a new row instead (D5).
+  edited (`calendar_day_cancelled`); the officer creates a new row instead (D5). A date of
+  another year is refused (`field_invalid`): the year of a day is the year of its list, and a
+  refused correction leaves the row and the change log as they were (D8).
   """
   @spec update(String.t(), term(), map(), map()) :: {:ok, map()} | {:error, term()}
   def update(prefix, id, attrs, opts) when is_binary(prefix) and is_map(attrs) and is_map(opts) do
@@ -342,11 +352,16 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
       rows = [day | pair_rows(prefix, day)]
       before = Enum.map(rows, &view(day_row(&1)))
 
-      with {:ok, cancelled} <- cancel_rows(prefix, rows, opts),
-           :ok <- audit_days(prefix, cancelled, "hr_calendar_day.cancelled", before, opts),
-           {:ok, view} <- read(prefix, day.id) do
-        {:ok, view}
-      end
+      # One transaction: the cancel and its change-log line stand or fall together (D7, D8).
+      Repo.transaction(fn ->
+        with {:ok, cancelled} <- cancel_rows(prefix, rows, opts),
+             :ok <- audit_days(prefix, cancelled, "hr_calendar_day.cancelled", before, opts),
+             {:ok, view} <- read(prefix, day.id) do
+          view
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
     end
   end
 
@@ -362,10 +377,15 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
       rows = [day | pair_rows(prefix, day)]
       before = Enum.map(rows, &view(day_row(&1)))
 
-      with {:ok, deleted} <- delete_rows(prefix, rows),
-           :ok <- audit_days(prefix, deleted, "hr_calendar_day.deleted", before, opts) do
-        {:ok, :deleted}
-      end
+      # One transaction: the removed rows and their change-log line stand or fall together (D7, D8).
+      Repo.transaction(fn ->
+        with {:ok, deleted} <- delete_rows(prefix, rows),
+             :ok <- audit_days(prefix, deleted, "hr_calendar_day.deleted", before, opts) do
+          :deleted
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
     end
   end
 
@@ -450,14 +470,20 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   defp apply_changes(prefix, day, changes, opts) do
     before = view(day_row(day))
 
-    with {:ok, moved} <- move_day(prefix, day, changes),
-         {:ok, renamed} <- rename_and_kind(prefix, moved, changes),
-         :ok <- move_pair(prefix, renamed, changes),
-         {:ok, fresh} <- fetch(prefix, renamed.id),
-         :ok <- audit_days(prefix, [fresh], "hr_calendar_day.changed", before, opts),
-         {:ok, view} <- read(prefix, fresh.id) do
-      {:ok, view}
-    end
+    # One transaction: a refused correction leaves the row as it was and writes no change-log
+    # line (D7, D8).
+    Repo.transaction(fn ->
+      with {:ok, moved} <- move_day(prefix, day, changes),
+           {:ok, renamed} <- rename_and_kind(prefix, moved, changes),
+           :ok <- move_pair(prefix, renamed, changes),
+           {:ok, fresh} <- fetch(prefix, renamed.id),
+           :ok <- audit_days(prefix, [fresh], "hr_calendar_day.changed", before, opts),
+           {:ok, view} <- read(prefix, fresh.id) do
+        view
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
   end
 
   defp move_day(prefix, day, changes) do
@@ -466,7 +492,8 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
         {:ok, day}
 
       date ->
-        with :ok <- no_day(prefix, day.year_id, date) do
+        with :ok <- check_year_of(prefix, day.year_id, date, "date"),
+             :ok <- no_day(prefix, day.year_id, date) do
           update_row(prefix, day, %{date: date})
         end
     end
@@ -500,7 +527,8 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
             {:error, :calendar_transfer_dates_required}
 
           [pair | _] ->
-            with :ok <- no_day(prefix, pair.year_id, date) do
+            with :ok <- check_year_of(prefix, pair.year_id, date, "second_date"),
+                 :ok <- no_day(prefix, pair.year_id, date) do
               update_row(prefix, pair, %{date: date})
             end
         end
@@ -636,7 +664,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
       byte_size(value) > @name_max * 4 -> {:error, :calendar_name_too_long}
       String.length(value) > @name_max -> {:error, :calendar_name_too_long}
       String.trim(value) == "" -> {:error, :calendar_name_required}
-      true -> :ok
+      true -> {:ok, value}
     end
   end
 
@@ -670,6 +698,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
           {:error, :calendar_transfer_same_date}
         else
           with {:ok, other_date} <- check_date(other),
+               :ok <- check_same_year(date, other_date),
                {:ok, other_kind} <- partner_kind(kind, second_kind),
                :ok <- check_pair(kind, other_kind) do
             {:ok, [%{date: other_date, kind: other_kind}]}
@@ -701,6 +730,31 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
       :ok
     else
       {:error, :calendar_kind_unknown}
+    end
+  end
+
+  # The year of a day is the year of its list (section 5.3): the two dates of a swap belong to
+  # the same year, and a date of another year is refused instead of being stored under the year
+  # row of another year (where the readers of that year would not find it).
+  defp check_same_year(date, other_date) do
+    if date.year == other_date.year do
+      :ok
+    else
+      {:error, {:field_invalid, "second_date"}}
+    end
+  end
+
+  defp check_year_of(prefix, year_id, date, field) do
+    case Repo.get(Year, year_id, prefix: prefix) do
+      nil ->
+        {:error, {:field_invalid, field}}
+
+      year_row ->
+        if date.year == year_row.year do
+          :ok
+        else
+          {:error, {:field_invalid, field}}
+        end
     end
   end
 

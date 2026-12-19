@@ -49,7 +49,7 @@
     "the change-log lines"
   ],
   "refusals": [
-    "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+    "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
     "the delete of a row of a year with a closed timesheet month is refused (calendar_day_in_use)",
     "a cancelled row cannot be edited (calendar_day_cancelled)"
   ],

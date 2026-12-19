@@ -43,7 +43,7 @@
     "the weekend day worked instead (the second half of the swap)"
   ],
   "refusals": [
-    "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+    "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
     "a swap without the second date is refused (calendar_transfer_dates_required)",
     "two equal dates are refused (calendar_transfer_same_date)"
   ],

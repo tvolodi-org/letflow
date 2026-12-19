@@ -9,7 +9,10 @@ names no row of the map. The screen of the timesheet exists and uses those route
 (`web/src/modules/hr/HrTimesheetPage.tsx`), but no business-process row of the area names them, so
 they are the orphans of the area until the rows of that slice are written.
 
-Checked with `python3 scripts/uat/check_catalog.py hr` (COVERAGE 73/73).
+Checked with `python3 scripts/uat/check_catalog.py hr` (COVERAGE hr: 80/80 = 100.0%: the two web
+screens of the last two rows are the items the area-only run could not cover before this table
+named them). The all-areas run `python3 scripts/uat/check_catalog.py` prints the same
+"COVERAGE hr: 80/80 = 100.0%" and passes.
 
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|
@@ -18,3 +21,5 @@ Checked with `python3 scripts/uat/check_catalog.py hr` (COVERAGE 73/73).
 | POST /api/v1/modules/hr/timesheets/:year/:month/reopen | lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/reopen | reopens a closed month of the timesheet | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | a closed month is reopened with a reason; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/print-empty | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/print-empty | prints the empty form of a timesheet (the officer's blank copy) | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the empty print of every HR form; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/:year/:month/print | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/print | prints the timesheet of one month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer prints the sheet of the month; no business-process row of the area names the route yet | give a process |
+| hr | web/src/modules/hr/hrRoutes.tsx::hr | the menu entry of the HR module of the web | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reaches the HR screens; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |
+| timesheets -> TimesheetPage | web/src/modules/hr/hrRoutes.tsx::timesheets -> TimesheetPage | the screen of the timesheet month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reads the timesheet of the month; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |

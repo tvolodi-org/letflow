@@ -155,7 +155,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /working-calendar?year=` | 200 `{"items": [...], "year": n, "source": "company"｜"country", "schedule": {...}}`; 422 `field_invalid` |
   | `GET /working-calendar/:id` | 200 the day; 404 for any id that is not a day of this tenant (INV-5) |
   | `POST /working-calendar/:year/take-over` | 200 the year; 422 `calendar_year_taken`, `field_invalid` |
-  | `POST /working-calendar` | 201 the day (or the two rows of a swap); 422 `calendar_year_not_taken`, `calendar_kind_unknown`, `calendar_name_required`, `calendar_name_too_long`, `calendar_day_exists`, `calendar_transfer_dates_required`, `calendar_transfer_same_date`, `field_invalid`, `field_not_allowed` |
+  | `POST /working-calendar` | 201 the day (the other half of a swap carries its `pair_id` and is read through `GET /working-calendar/:id`); 422 `calendar_year_not_taken`, `calendar_kind_unknown`, `calendar_name_required`, `calendar_name_too_long`, `calendar_day_exists`, `calendar_transfer_dates_required`, `calendar_transfer_same_date`, `field_invalid`, `field_not_allowed` |
   | `PATCH /working-calendar/:id` | 200 the day; 404 for an unknown id; 422 `calendar_day_cancelled`, `calendar_day_exists`, `field_invalid` |
   | `POST /working-calendar/:id/cancel` | 200 the day, state `cancelled`; 422 `calendar_day_cancelled` |
   | `DELETE /working-calendar/:id` | 204 (the row, or both rows of a swap); 422 `calendar_day_in_use` |

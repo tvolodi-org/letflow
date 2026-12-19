@@ -15,6 +15,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
   import Plug.Test
 
   alias Letflow.Api.TenantGrants
+  alias Letflow.Audit.Entry
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -267,6 +268,158 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
   end
 
   describe "the correction, the cancel and the delete" do
+    test "a rename, a kind change and a date change are the corrections of a day", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:ok, renamed} =
+               WorkingCalendar.update(a.schema_name, day["id"], %{"name" => "After"}, %{
+                 actor_id: o
+               })
+
+      assert renamed["name"] == "After"
+      assert renamed["id"] == day["id"]
+
+      assert {:ok, kinded} =
+               WorkingCalendar.update(a.schema_name, day["id"], %{"kind" => "short_day"}, %{
+                 actor_id: o
+               })
+
+      assert kinded["kind"] == "short_day"
+
+      assert {:ok, moved} =
+               WorkingCalendar.update(a.schema_name, day["id"], %{"date" => "2026-12-02"}, %{
+                 actor_id: o
+               })
+
+      assert moved["date"] == "2026-12-02"
+
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+      row = Enum.find(page["items"], &(&1["id"] == day["id"]))
+      assert row["name"] == "After"
+      assert row["kind"] == "short_day"
+      assert row["date"] == "2026-12-02"
+    end
+
+    test "a refused correction leaves the row unchanged and writes no change-log line", %{
+      a: a,
+      o: o
+    } do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      # a day without a partner refuses a second date -- the date it already got is rolled back
+      assert {:error, :calendar_transfer_dates_required} =
+               WorkingCalendar.update(
+                 a.schema_name,
+                 day["id"],
+                 %{"date" => "2026-12-02", "second_date" => "2026-12-06"},
+                 %{actor_id: o}
+               )
+
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+      row = Enum.find(page["items"], &(&1["id"] == day["id"]))
+      assert row["date"] == "2026-12-01"
+
+      refute Enum.any?(audit_entries(a.schema_name), &(&1.action == "hr_calendar_day.changed"))
+    end
+
+    test "a date of another year is refused on the create and on the correction", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2027", %{actor_id: o})
+
+      # a swap whose second date belongs to another year would store the day under the year row
+      # of another year, where the readers of that year would not find it
+      assert {:error, {:field_invalid, "second_date"}} =
+               WorkingCalendar.create(
+                 a.schema_name,
+                 %{
+                   "date" => "2026-12-31",
+                   "kind" => "day_off_moved",
+                   "name" => "Transfer",
+                   "second_date" => "2027-01-03"
+                 },
+                 %{actor_id: o}
+               )
+
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2027"})
+      assert page["items"] == []
+
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      assert {:error, {:field_invalid, "date"}} =
+               WorkingCalendar.update(a.schema_name, day["id"], %{"date" => "2027-01-04"}, %{
+                 actor_id: o
+               })
+
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+      row = Enum.find(page["items"], &(&1["id"] == day["id"]))
+      assert row["date"] == "2026-12-01"
+    end
+
+    test "a malformed date and an unknown key are refused", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+
+      assert {:error, {:field_invalid, "date"}} =
+               WorkingCalendar.create(
+                 a.schema_name,
+                 %{"date" => "2026-13-45", "kind" => "short_day", "name" => "X"},
+                 %{actor_id: o}
+               )
+
+      assert {:error, {:field_not_allowed, "colour"}} =
+               WorkingCalendar.create(
+                 a.schema_name,
+                 %{
+                   "date" => "2026-12-01",
+                   "kind" => "short_day",
+                   "name" => "X",
+                   "colour" => "red"
+                 },
+                 %{actor_id: o}
+               )
+
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+      assert length(page["items"]) == 20
+    end
+
+    test "every write of a day writes the change-log line", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      entries = audit_entries(a.schema_name)
+
+      assert Enum.any?(
+               entries,
+               &(&1.action == "hr_calendar_day.created" and &1.resource_id == day["id"])
+             )
+
+      assert Enum.any?(
+               entries,
+               &(&1.action == "hr_calendar_year.taken_over" and
+                   &1.resource_type == "hr_calendar_year")
+             )
+
+      assert {:ok, _} =
+               WorkingCalendar.update(a.schema_name, day["id"], %{"name" => "After"}, %{
+                 actor_id: o
+               })
+
+      assert {:ok, _} = WorkingCalendar.cancel(a.schema_name, day["id"], %{actor_id: o})
+
+      entries = audit_entries(a.schema_name)
+      actions = Enum.map(entries, & &1.action)
+
+      assert "hr_calendar_day.created" in actions
+      assert "hr_calendar_day.changed" in actions
+      assert "hr_calendar_day.cancelled" in actions
+
+      assert Enum.all?(
+               Enum.filter(entries, &(&1.action == "hr_calendar_day.cancelled")),
+               &(&1.resource_id == day["id"])
+             )
+    end
+
     test "the cancel keeps the row and a cancelled row is not edited", %{a: a, o: o} do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
       assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
@@ -387,6 +540,39 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       assert deleted.status == 204
     end
 
+    test "the correction and the refusals of the fields of the day answer through the router", %{
+      a: a,
+      o: o
+    } do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      corrected = hr_call(a, :patch, "/working-calendar/#{day["id"]}", o, %{"name" => "After"})
+      assert corrected.status == 200, corrected.resp_body
+      assert body_of(corrected)["name"] == "After"
+
+      malformed =
+        hr_call(a, :post, "/working-calendar", o, %{
+          "date" => "2026-13-45",
+          "kind" => "short_day",
+          "name" => "Short"
+        })
+
+      assert malformed.status == 422
+      assert body_of(malformed)["reason"] == "field_invalid"
+
+      unknown_key =
+        hr_call(a, :post, "/working-calendar", o, %{
+          "date" => "2026-12-01",
+          "kind" => "short_day",
+          "name" => "Short",
+          "colour" => "red"
+        })
+
+      assert unknown_key.status == 422
+      assert body_of(unknown_key)["reason"] == "field_not_allowed"
+    end
+
     test "a day of another tenant is not reachable", %{a: a, b: b, o: o, ob: ob} do
       assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
       assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
@@ -429,6 +615,9 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
   # -- helpers -----------------------------------------------------------------------------------
 
   defp day(date), do: %{"date" => date, "kind" => "public_holiday", "name" => "Day"}
+
+  # The change log of the tenant: the lines the writes of the calendar wrote.
+  defp audit_entries(schema), do: Repo.all(Entry, prefix: schema)
 
   defp install(tenant_id, module_id) do
     conn(:post, "/")

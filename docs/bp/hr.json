@@ -1461,7 +1461,7 @@
       "the state of the year (the company's own, or the country default)"
     ],
     "refusals": [
-      "a caller without HrAccess gets the plain 404 on every route (INV-5); the id is no oracle",
+      "a caller without HrAccess is refused with 403 on every route (the permission is not concealed); an id that is not a day of this tenant gets the plain 404 (INV-5), so the id is no oracle",
       "a day of another tenant is not reachable (INV-1); no route takes a tenant identifier (INV-10)",
       "the take-over is refused the second time for the same year (calendar_year_taken)"
     ],
@@ -1517,7 +1517,7 @@
       "the change-log line"
     ],
     "refusals": [
-      "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+      "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
       "a day typed into a year that is not the company's own is refused (calendar_year_not_taken)",
       "a kind outside the four of the platform is refused (calendar_kind_unknown)",
       "a second row for a date that already has one is refused (calendar_day_exists)"
@@ -1572,7 +1572,7 @@
       "the weekend day worked instead (the second half of the swap)"
     ],
     "refusals": [
-      "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+      "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
       "a swap without the second date is refused (calendar_transfer_dates_required)",
       "two equal dates are refused (calendar_transfer_same_date)"
     ],
@@ -1632,7 +1632,7 @@
       "the change-log lines"
     ],
     "refusals": [
-      "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+      "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
       "the delete of a row of a year with a closed timesheet month is refused (calendar_day_in_use)",
       "a cancelled row cannot be edited (calendar_day_cancelled)"
     ],
@@ -1689,7 +1689,7 @@
       "the print log line"
     ],
     "refusals": [
-      "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+      "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
       "the filled print of a year with no days is refused (calendar_year_empty); the empty print is never refused for it"
     ],
     "scenario": null,

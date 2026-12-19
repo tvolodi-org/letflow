@@ -70,7 +70,7 @@
     "the state of the year (the company's own, or the country default)"
   ],
   "refusals": [
-    "a caller without HrAccess gets the plain 404 on every route (INV-5); the id is no oracle",
+    "a caller without HrAccess is refused with 403 on every route (the permission is not concealed); an id that is not a day of this tenant gets the plain 404 (INV-5), so the id is no oracle",
     "a day of another tenant is not reachable (INV-1); no route takes a tenant identifier (INV-10)",
     "the take-over is refused the second time for the same year (calendar_year_taken)"
   ],
