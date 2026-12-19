@@ -152,6 +152,22 @@
     {
       "name": "probation_passed_by",
       "type": "string"
+    },
+    {
+      "name": "archived",
+      "type": "boolean"
+    },
+    {
+      "name": "archived_at",
+      "type": "date"
+    },
+    {
+      "name": "archived_by",
+      "type": "string"
+    },
+    {
+      "name": "archive_reason",
+      "type": "string"
     }
   ],
   "foreign_keys": [

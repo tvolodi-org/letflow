@@ -255,6 +255,22 @@
           {
             "name": "probation_passed_by",
             "type": "string"
+          },
+          {
+            "name": "archived",
+            "type": "boolean"
+          },
+          {
+            "name": "archived_at",
+            "type": "date"
+          },
+          {
+            "name": "archived_by",
+            "type": "string"
+          },
+          {
+            "name": "archive_reason",
+            "type": "string"
           }
         ],
         "foreign_keys": [
@@ -268,7 +284,7 @@
       },
       "display_name": "HR Employee Card",
       "entity_definition_id": "1c00ddd1-1f26-76cd-c7c4-4893d41aaad7",
-      "logical_shape_version": "09347aad3caf0008d01a3abb2e9503ae31f6ed94cb8f6b34f1256c6920356e71",
+      "logical_shape_version": "ce285363f2289897ce02982a01a26599a07ed04877121014b95d57005f7cb4f6",
       "name": "hr_employee_card"
     },
     {
@@ -1195,5 +1211,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.10.0"
+  "version": "0.11.0"
 }

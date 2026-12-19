@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W2 (BP-HR-03): the card of an employee and its change log. The run gives the role Tenant administrator the HR permission first (nobody holds it after the install, D-265): the HR access follows the role (T-4555, D-276), and the cleanup gives the role back the permissions it had. The employee of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the create form, the card with the tabs 'Карточка' and 'История', the change of the card and the change log with who, when, the field, the old and the new value. The employee is created through the screen (the design planned an API step, but the unit of the company is named by its id there and the run knows it by its name only), and the card of the new employee opens from the list. The employee stays in the company afterwards: the platform has no route that erases an employee card (В9: no erase function, the data stays). The inputs org_unit_name and position_name carry the label of the option as the control shows it (\"Name (CODE)\"), not the bare name: the picker of the unit and the picker of the position name their options with the code of the company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page.",
+  "description": "HR slice H1, row W2 (BP-HR-03): the card of an employee and its change log. The run gives the role Tenant administrator the HR permission first (nobody holds it after the install, D-265): the HR access follows the role (T-4555, D-276), and the cleanup gives the role back the permissions it had. The employee of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the create form, the card with the tabs 'Карточка' and 'История', the change of the card and the change log with who, when, the field, the old and the new value. The employee is created through the screen (the design planned an API step, but the unit of the company is named by its id there and the run knows it by its name only), and the card of the new employee opens from the list. The employee stays in the company afterwards: the platform has no route that erases an employee card (В9: no erase function, the data stays). The inputs org_unit_name and position_name carry the label of the option as the control shows it (\"Name (CODE)\"), not the bare name: the picker of the unit and the picker of the position name their options with the code of the company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page. The last two steps archive the card of the employee with a reason and restore it (T-4742, SR-15): a card is never deleted, it is archived with its history and it comes back (В9).",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -193,6 +193,89 @@
         },
         {
           "screenshot": "the change log of the card"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "Archive the card of the employee with a reason (T-4742, SR-15): the card is kept with its history and is read-only, it is never deleted (owner answer В9, 7 Dec 2026).",
+      "ui": [
+        {
+          "click": {
+            "id": "hr-employee-card-archive"
+          }
+        },
+        {
+          "expect_visible": "Причина (обязательно)"
+        },
+        {
+          "fill": {
+            "Причина (обязательно)": "Ошибка при создании (вымышленная)"
+          }
+        },
+        {
+          "click": {
+            "id": "hr-employee-archive-dialog-confirm"
+          }
+        },
+        {
+          "expect_visible": "Карточка отправлена в архив."
+        },
+        {
+          "screenshot": "the archived card with its banner"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The archived card is hidden from the list of the company; the switch 'Показать архивные' shows it again, and Restore brings the card back into the list.",
+      "ui": [
+        {
+          "open": "/admin/hr/employees"
+        },
+        {
+          "select": {
+            "Искать по": "Фамилии"
+          }
+        },
+        {
+          "fill": {
+            "Значение": "Уат-${run_id}"
+          }
+        },
+        {
+          "click": "Найти"
+        },
+        {
+          "expect_not_text": "T-${run_id}"
+        },
+        {
+          "click": {
+            "id": "hr-employees-show-archived"
+          }
+        },
+        {
+          "expect_row": "Уат-${run_id}"
+        },
+        {
+          "click": {
+            "id": "hr-employee-row-T-${run_id}"
+          }
+        },
+        {
+          "expect_visible": "Восстановить"
+        },
+        {
+          "click": {
+            "id": "hr-employee-card-restore"
+          }
+        },
+        {
+          "expect_visible": "Карточка восстановлена."
         }
       ],
       "wait_s": 60
