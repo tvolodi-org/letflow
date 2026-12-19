@@ -39,9 +39,6 @@
   "value:priv/modules/hr/entity_definitions/hr_time_record.json:450",
   "value:priv/print_forms/messages.json:400"
  ],
- "docs/bp/hr/h7-bonus-director-open-processes.md": [
-  "value:test/uat/browser/BP-HR-71-card-documents-ui.json:400"
- ],
  "docs/bp/hr/h9-working-calendar.md": [
   "value:working_calendar_2026.json:2027"
  ],
@@ -66,9 +63,6 @@
   "value:priv/modules/mes_core/pack.json:490",
   "value:priv/modules/mes_core/pack.json:537"
  ],
- "docs/bp/platform-module-independence.md": [
-  "value:platform.json:180"
- ],
  "docs/bp/test-audit-mix.md": [
   "value:shard_manifest.txt:1337",
   "value:shard_manifest.txt:1399",
@@ -78,26 +72,8 @@
  "docs/bp/test-audit-uat.md": [
   "value:BP-01-receive-goods.json:130"
  ],
- "docs/design/provision-realm-and-invite-paths.md": [
-  "pointer:127.0.0.1:3218"
- ],
  "docs/frontend/frontend-requirements.md": [
   "value:priv/keycloak/realms/bpm-default.json:0035"
- ],
- "docs/runbooks/demo-upgrade-notes.md": [
-  "value:priv/print_forms/inv8.json:2026"
- ],
- "docs/runbooks/qa-tenant-subdomain-host-resolution.md": [
-  "pointer:127.0.0.1:3204"
- ],
- "docs/runbooks/qoimeks-rehearsal.md": [
-  "value:balances.csv:600",
-  "value:items.csv:666",
-  "value:locations.csv:134",
-  "value:locations.csv:142"
- ],
- "docs/security-advisories.md": [
-  "pointer:127.0.0.1:3113"
  ],
  "docs/security-probes/G-12.md": [
   "value:priv/security/advisory-allow.json:2026"

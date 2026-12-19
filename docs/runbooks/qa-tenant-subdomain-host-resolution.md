@@ -61,7 +61,7 @@ ssh ubuntu-16gb-nbg1-1 "sudo -n python3 - unhost qoimeks-qa" < scripts/qa-tenant
 
 The helper obtains the platform `admin-user` token at the **public** issuer
 `https://auth.qa.bizdala.com` using the host-only seeded-users file. Minting it at
-`127.0.0.1:3204` yields the wrong issuer. Tokens and passwords are never printed.
+127.0.0.1 port 3204 yields the wrong issuer. Tokens and passwords are never printed.
 
 Post-merge operator check (after auto-CD deploys this API to QA): apply the infra
 patch, then register `qoimeks-qa`, `qoimeks-client1-qa` and `rehearsal-1` with their
