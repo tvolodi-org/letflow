@@ -1,0 +1,121 @@
+{
+  "id": "BP-HR-24-order-numbering-ui",
+  "bp_entry": "BP-HR-24",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H2, row W2 (BP-HR-24): the Chief HR Officer reads the numbering of the HR series and sets the last used number of a series with a reason. The number of a series is never hard-coded and the officer does not type it: the field of the dialog holds the number the company already used, so the officer writes the reason and saves — the counter does not move and the audit line is written. The refusal of the server needs a number that was really issued: the run approves a bonus order of its own first, so the К series has one (the Л/С series takes a number only through the hiring order of the five steps of H3, which this run does not walk) — the К series counts per year, so the date of that order is an input of the run (the default is the first of December of 2026; the operator sets it for the year of the run) — and the officer then asks for a number below the one issued: the server refuses it with a readable sentence and nothing changes. The order of the run stays in the register (an order that took effect is not deleted), like the order of the walk of the register.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "employee_card_id",
+    "order_date"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "order_date": "2026-12-01"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Make a bonus order for the invented employee of the run: its approval gives the К series a number of its own, so the refusal of the last step is a real one.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "bonus",
+          "order_date": "${order_date}",
+          "basis": "UAT: план на квартал",
+          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "employees": ["${employee_card_id}"]
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "order_id": "$.record_id" }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Execute and approve that order: the К series takes a number, and the number stays the highest one it has issued.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${order_id}/approve" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Read the numbering of the series of this company.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/series" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Open the entry of the menu: the order numbering of the company, with the last used number of every series and the number that follows it.",
+      "ui": [
+        { "open": "menu:Нумерация приказов" },
+        { "expect_visible": "Последний номер" },
+        { "expect_visible": "Следующий номер" },
+        { "expect_visible": "Задать последний номер" },
+        { "expect_visible": "Серии HR" },
+        { "expect_visible": "Журнал пропусков серий HR" },
+        { "expect_row": "Л/С" },
+        { "expect_row": "К" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Set the last used number of the Л/С series with a reason: the field holds the number the company already used, so the number does not move and the audit line is written.",
+      "ui": [
+        { "click": "Задать последний номер" },
+        { "expect_visible": "Задать последний использованный номер" },
+        { "fill": { "Причина": "UAT: проверка нумерации" } },
+        { "screenshot": "counter-dialog" },
+        { "click": "Сохранить номер" },
+        { "expect_text": "Номер сохранён. Изменение записано в журнал аудита." }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Ask for a number below the one the К series has issued: the server refuses it with a readable sentence and nothing changes.",
+      "ui": [
+        { "click": { "id": "hr-series-set-k" } },
+        { "fill": { "Последний использованный номер": "0", "Причина": "UAT: номер меньше уже выданного" } },
+        { "click": "Сохранить номер" },
+        { "expect_readable_refusal": "Последний использованный номер" },
+        { "expect_not_text": "Номер сохранён. Изменение записано в журнал аудита." }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "The numbering of the company is the same as before: the run changed nothing but its own order.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/series" },
+      "expect": { "status": 200 }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "The counter of the series the officer wrote is the number it already had, and the order of the run stays in the register: an order that took effect is not deleted. The run only reads the numbering.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/series" },
+      "expect": { "status": 200 }
+    }
+  ]
+}
