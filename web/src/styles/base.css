@@ -608,6 +608,6 @@ samp {
 /* T-4774: DictionaryPicker — the field and its clear button on one row (the list itself is a portal). */
 .lf-dictpicker { display: flex; align-items: flex-end; gap: var(--space-2); }
 .lf-dictpicker__anchor { flex: 0 1 auto; min-width: 0; }
-/* T-4774: the detail of the Dictionaries screen: the sections keep a gap, the add form is one row of fields. */
+/* T-4774: the detail of the Dictionaries screen: the sections keep a gap, the add form is one row of fields.
+   The form spaces its own rows (the grid of .lf-form and of .lf-form__section), so no margin is added here. */
 .lf-dictvalues form, .lf-dictvalues .lf-dictpicker { margin-top: var(--space-6); }
-.lf-dictvalues form > * + * { margin-top: var(--space-3); }

@@ -17,6 +17,8 @@ export interface DictionariesPageProps {
   locale?: UiLocale
   /** Harness only. */
   initialSelectedKey?: string
+  /** Harness only: the code of the value whose rename row starts open (the shot tool cannot click). */
+  initialEditingCode?: string
 }
 
 export default function DictionariesPage(props: DictionariesPageProps): React.ReactElement {
@@ -27,7 +29,7 @@ export default function DictionariesPage(props: DictionariesPageProps): React.Re
   )
 }
 
-function DictionariesInner({ initialSelectedKey }: DictionariesPageProps) {
+function DictionariesInner({ initialSelectedKey, initialEditingCode }: DictionariesPageProps) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const sel = useListSelection(initialSelectedKey ?? null)
@@ -65,7 +67,7 @@ function DictionariesInner({ initialSelectedKey }: DictionariesPageProps) {
             labels={{ loading: t('dictionaries.loading'), retry: t('dictionaries.retry') }}
           />
         }
-        detail={sel.selectedId ? <DictionaryValuesPanel key={sel.selectedId} dictionary={sel.selectedId} /> : <></>}
+        detail={sel.selectedId ? <DictionaryValuesPanel key={sel.selectedId} dictionary={sel.selectedId} initialEditingCode={initialEditingCode} /> : <></>}
         empty={
           <div className="lf-card__body">
             <EmptyState title={t('dictionaries.pick')} data-testid="dictionaries-pick" />

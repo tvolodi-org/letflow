@@ -192,6 +192,25 @@ describe('DI-P5 rename, hide and show', () => {
     await waitFor(() => expect(screen.getByTestId('dict-name-MY')).toHaveTextContent('Myville'))
   })
 
+  it('shows the label of every name of the rename row, not only in the accessibility tree', async () => {
+    // The gui_review of round 2: the three name fields of the rename row carried `hideLabel`, so the cell of
+    // the table held three unlabelled boxes and a name could be saved into the wrong language.
+    renderPage()
+    await openCountries()
+    fireEvent.click(await screen.findByTestId('dict-edit-MY'))
+    // The add form below carries the same labels, so the row of the table is the scope of the search.
+    const row = within(screen.getByTestId('dict-rename-MY'))
+    for (const [lang, label] of [['kk', 'Name in Kazakh'], ['ru', 'Name in Russian'], ['en', 'Name in English']]) {
+      const text = row.getByText(label)
+      expect(text.className).not.toContain('sr-only')
+      expect(row.getByLabelText(label)).toBe(screen.getByTestId(`dict-rename-${lang}-MY`))
+    }
+    // The names of the value are in the fields of the row.
+    expect((screen.getByTestId('dict-rename-kk-MY') as HTMLInputElement).value).toBe('Mytown kk')
+    expect((screen.getByTestId('dict-rename-ru-MY') as HTMLInputElement).value).toBe('Mytown ru')
+    expect((screen.getByTestId('dict-rename-en-MY') as HTMLInputElement).value).toBe('Mytown')
+  })
+
   it('hides an active value and shows a hidden one again', async () => {
     renderPage()
     await openCountries()

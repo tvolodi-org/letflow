@@ -2,7 +2,7 @@
 /** T-4774: the harness screens of the Dictionaries settings screen and the DictionaryPicker render their states. */
 import { afterEach, describe, expect, it } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HarnessPage } from '../HarnessPage'
 import { HARNESS_SCREENS } from '../registry'
@@ -24,7 +24,7 @@ afterEach(() => cleanup())
 describe('the harness screens of the dictionaries', () => {
   it('registers the screens', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(
-      expect.arrayContaining(['dictionaries', 'dictionaries-empty', 'dictionaries-list', 'dictionaries-nav', 'dictionary-picker', 'dictionary-picker-open', 'dictionary-picker-chosen', 'dictionary-picker-hidden', 'dictionary-picker-unmatched']),
+      expect.arrayContaining(['dictionaries', 'dictionaries-empty', 'dictionaries-list', 'dictionaries-nav', 'dictionaries-rename', 'dictionary-picker', 'dictionary-picker-open', 'dictionary-picker-chosen', 'dictionary-picker-hidden', 'dictionary-picker-unmatched', 'dictionary-picker-nothing']),
     )
   })
 
@@ -33,6 +33,21 @@ describe('the harness screens of the dictionaries', () => {
     expect(await screen.findByTestId('dict-name-ATL')).toHaveTextContent('Atlantis')
     expect(screen.getByTestId('dict-system-note-KZ')).toBeInTheDocument()
     expect(screen.getByTestId('dict-status-OLD')).toHaveTextContent('Hidden')
+  })
+
+  it('the rename screen opens the rename row of a tenant value with its labels', async () => {
+    renderHarness('dictionaries-rename')
+    expect(await screen.findByTestId('dict-rename-en-ATL')).toHaveValue('Atlantis')
+    // The add form below carries the same labels, so the row of the table is the scope of the search.
+    const row = within(screen.getByTestId('dict-rename-ATL'))
+    for (const label of ['Name in Kazakh', 'Name in Russian', 'Name in English']) {
+      expect(row.getByText(label).className).not.toContain('sr-only')
+    }
+  })
+
+  it('the picker screen shows the empty result of a search that matches nothing', async () => {
+    renderHarness('dictionary-picker-nothing')
+    expect(await screen.findByTestId('dictionary-picker-empty')).toHaveTextContent('Nothing found for this search.')
   })
 
   it('the open picker lists the active values only', async () => {

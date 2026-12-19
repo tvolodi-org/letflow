@@ -2,7 +2,8 @@
 
 Task T-4774 (QA report SR-16, owner D-283/D-284). Business-process rows: `BP-PLATFORM-68` (the API,
 slice 1) and `BP-PLATFORM-69` (this slice). Read at the trunk of the day the page was written
-(`origin/main` after merge #5829).
+(`origin/main` after merge #5829) and re-read at the trunk of round 4 of this task (`origin/main`
+after merge #5825, the HR employee card).
 
 ## The settings screen
 
@@ -15,9 +16,16 @@ slice 1) and `BP-PLATFORM-69` (this slice). Read at the trunk of the day the pag
 - A tenant value is added (code and the names in kk, ru, en), renamed, hidden and shown again.
   Nothing is deleted: a hidden value stays in the table and stays readable by code.
 - Refusals: a duplicate or malformed code is shown under the code field; a system value or any
-  other refusal is a banner; a 403 is one uniform sentence.
-- The add form is the system's form: the fields in one row (`FormRow`), the action under them
-  (`FormActions`); the rename row of a value is a `FormRow` too.
+  other refusal is a banner; a 403 is one uniform sentence. The hint of the code field and the
+  refusal of a malformed code both name the rule of the server: the code starts with a letter or a
+  digit, then letters, digits, `-` or `_`, 1–32 characters.
+- The add form is the system's form: a titled group (`FormSection`), the fields in one row
+  (`FormRow`), the action under them (`FormActions`).
+- The rename row of a value holds the three name fields, and every one of them carries its
+  VISIBLE label (the name of the language, as the add form names it): the cell of the table holds
+  three fields, so a hidden label would leave the user guessing which name goes into which
+  language. The fields are narrow (`width="s"`, the width of a field in a table cell) and stand in
+  a column, so the cell does not squeeze the other columns of the table.
 - A preview picker at the bottom of the detail shows how the dictionary appears in a form.
 - No request carries a tenant identifier; the query cache keys start with the session tenant.
 

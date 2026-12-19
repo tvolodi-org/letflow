@@ -37,6 +37,8 @@ export interface DictionaryPickerProps {
   allowUnmatched?: boolean
   /** Harness only: the list starts open (the screenshot tool cannot click). */
   initialOpen?: boolean
+  /** Harness only: the term the search field starts with (a term that matches no value shows the empty result). */
+  initialTerm?: string
   'data-testid'?: string
 }
 
@@ -59,8 +61,8 @@ export function DictionaryPicker(props: DictionaryPickerProps): React.ReactEleme
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   // The typed term and the shown value are two things: the field shows the value until the user types.
-  const [editing, setEditing] = useState(false)
-  const [term, setTerm] = useState('')
+  const [editing, setEditing] = useState(!!props.initialTerm)
+  const [term, setTerm] = useState(props.initialTerm ?? '')
   const [open, setOpen] = useState(props.initialOpen ?? false)
   const [active, setActive] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)

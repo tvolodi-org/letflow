@@ -1,8 +1,9 @@
 /** Harness fixtures of the Dictionaries settings screen and the DictionaryPicker (reference dictionaries, slice 2,
  *  T-4774; BP-PLATFORM-69): the screen with the values of Countries (system read-only, the tenant's own, a hidden
  *  one), the screen with no values, the screen in the REAL AppShell (the side nav with the new menu entry), the
- *  screen without a forced selection (the list alone on a phone), the picker in its states (empty, chosen, open
- *  list, nothing found, a hidden value, an unmatched old text). Invented values only. Own file (one registry line). */
+ *  screen without a forced selection (the list alone on a phone), the screen with the rename row of a tenant
+ *  value open (the three name fields with their labels), the picker in its states (empty, chosen, open list,
+ *  nothing found, a hidden value, an unmatched old text). Invented values only. Own file (one registry line). */
 import { lazy, Suspense, useState, type ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -55,13 +56,13 @@ const writeRoute: FixtureRoute = {
   reply: () => ({ status: 200, body: VALUES[3] }),
 }
 
-const page = (lang: HarnessLang): ReactElement => (
+const page = (lang: HarnessLang, initialEditingCode?: string): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
       <div className="lf-main">
         <main className="lf-content">
           <RequirePermission permission="TenantSettingsManage">
-            <DictionariesPage locale={lang} initialSelectedKey="countries" />
+            <DictionariesPage locale={lang} initialSelectedKey="countries" initialEditingCode={initialEditingCode} />
           </RequirePermission>
         </main>
       </div>
@@ -118,24 +119,24 @@ const shellRoutes: FixtureRoute[] = [
   { match: (path) => path === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: { items: [] } }) },
 ]
 
-function Demo({ initial, open }: { initial: string | null; open?: boolean }): ReactElement {
+function Demo({ initial, open, term }: { initial: string | null; open?: boolean; term?: string }): ReactElement {
   const [value, setValue] = useState<string | null>(initial)
   return (
     <div className="lf-main">
       <main className="lf-content">
-        <DictionaryPicker dictionary="countries" label="Country" value={value} onChange={setValue} initialOpen={open} allowUnmatched width="m" />
+        <DictionaryPicker dictionary="countries" label="Country" value={value} onChange={setValue} initialOpen={open} initialTerm={term} allowUnmatched width="m" />
       </main>
     </div>
   )
 }
 
-const pickerScreen = (name: string, initial: string | null, open = false): HarnessScreen => ({
+const pickerScreen = (name: string, initial: string | null, open = false, term?: string): HarnessScreen => ({
   name,
   routes: [dictionaryRoute(VALUES, true)],
   render: () => (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={ACCESS}>
-        <Demo initial={initial} open={open} />
+        <Demo initial={initial} open={open} term={term} />
       </AccessStateProvider>
     </AuthContext.Provider>
   ),
@@ -146,9 +147,13 @@ export const dictionariesScreens: HarnessScreen[] = [
   { name: 'dictionaries-empty', routes: [dictionaryRoute([]), writeRoute], render: ({ lang }) => page(lang) },
   { name: 'dictionaries-list', routes: [dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => listPage(lang) },
   { name: 'dictionaries-nav', routes: [...shellRoutes, dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => navPage(lang) },
+  // The rename row of a tenant value open (the shot tool cannot click "Rename").
+  { name: 'dictionaries-rename', routes: [dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang, 'ATL') },
   pickerScreen('dictionary-picker', null),
   pickerScreen('dictionary-picker-open', null, true),
   pickerScreen('dictionary-picker-chosen', 'KZ'),
   pickerScreen('dictionary-picker-hidden', 'OLD'),
   pickerScreen('dictionary-picker-unmatched', 'Kazakhstan (free text)'),
+  // The empty result of the search (a term that matches no value).
+  pickerScreen('dictionary-picker-nothing', null, true, 'zzz'),
 ]
