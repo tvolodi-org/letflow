@@ -396,6 +396,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/:dictionary/:code", :self_service},
                  {"POST", "/:dictionary", :tenant_wide},
                  {"PUT", "/:dictionary/:code", :tenant_wide},
+                 # T-4788: the dictionary usage read (slice 3), declared tenant-wide
+                 {"GET", "/usage/:dictionary", :tenant_wide},
                  # T-1986: the ApprovalRules router (four-eyes switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:definition_name/:node_id", :tenant_wide},
@@ -459,6 +461,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
                  {"POST", "/hirings/:id/cancel", :tenant_wide},
                  {"POST", "/employees/:id/probation-passed", :tenant_wide},
+                 # T-4742: archive and restore of a card (no delete)
+                 {"POST", "/employees/:id/archive", :tenant_wide},
+                 {"POST", "/employees/:id/restore", :tenant_wide},
                  # T-4451 (H4-1): the basis documents of a dismissal
                  {"POST", "/dismissal-documents", :tenant_wide},
                  {"GET", "/dismissal-documents/:id", :tenant_wide},
@@ -477,6 +482,19 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4458 (H5-3): the leave balance register of a card and its correction
                  {"GET", "/employees/:id/leave-balance", :tenant_wide},
                  {"POST", "/employees/:id/leave-balance/corrections", :tenant_wide},
+                 # T-4750: the kinds of the register the caller may create (the "New order" menu), tenant-wide
+                 {"GET", "/order-kinds", :tenant_wide},
+                 # T-4776 (HR slice 9, H9-1): the working calendar of a year -- the list, the day,
+                 # the take-over, the create, the edit, the cancel and the delete, all declared
+                 # tenant-wide (the company's own rows over the country default; no route takes a
+                 # tenant identifier).
+                 {"GET", "/working-calendar", :tenant_wide},
+                 {"GET", "/working-calendar/:id", :tenant_wide},
+                 {"POST", "/working-calendar", :tenant_wide},
+                 {"POST", "/working-calendar/:year/take-over", :tenant_wide},
+                 {"PATCH", "/working-calendar/:id", :tenant_wide},
+                 {"POST", "/working-calendar/:id/cancel", :tenant_wide},
+                 {"DELETE", "/working-calendar/:id", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

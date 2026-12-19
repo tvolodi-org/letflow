@@ -54,7 +54,7 @@ files are not in this repository (questions Q1 to Q7).
 
 | Environment | Published Bandit port (from the repo) | Proxy in the repo | Source |
 |---|---|---|---|
-| QA (`qa.bizdala.com`) | `127.0.0.1:3201:4000` | **Not in the repo.** `deploy/nginx/letflow-test.conf` says "QA's vhost lives outside this repository". `docs/runbooks/qa-tenant-subdomain-host-resolution.md` says the upstream is `127.0.0.1:3201` and DNS/TLS/upstream are infra's. `deploy/redeploy-qa.sh` mentions nginx serving the web dist and a public check "through nginx and TLS". | `deploy/docker-compose.qa.yml` |
+| QA (`qa.bizdala.com`) | `127.0.0.1:3201:4000` | **Not in the repo.** `deploy/nginx/letflow-test.conf` says "QA's vhost lives outside this repository". `docs/runbooks/qa-tenant-subdomain-host-resolution.md` says the upstream is `http://127.0.0.1:3201` and DNS/TLS/upstream are infra's. `deploy/redeploy-qa.sh` mentions nginx serving the web dist and a public check "through nginx and TLS". | `deploy/docker-compose.qa.yml` |
 | test (`letflow-test.ai-dala.com`) | `127.0.0.1:3113:4000` | `deploy/nginx/letflow-test.conf`: Cloudflare edge, then nginx `listen 443 ssl` (no `http2` on the listener), `proxy_pass http://127.0.0.1:3113;` with `proxy_http_version 1.1;`. | `deploy/docker-compose.test.yml` |
 | demo (`demo.letflow.ai-dala.com`) | Not in the repo. `docs/runbooks/demo-operator-inputs.md` (O2) runs the smoke path against `BASE_URL=http://127.0.0.1:3311`, so a loopback port 3311 is likely. | **Not in the repo.** `docs/runbooks/demo-instance.md` ("Who owns what") gives the hosts and the reverse proxy to infra. `demo-operator-inputs.md` mentions "an nginx redirect" and "the nginx address" and asks for `proxy_read_timeout 60s` and `client_max_body_size 5m`, so the proxy is nginx, but its upstream directives are not in the repo. | runbooks only |
 | PWA static site | none (static files) | `deploy/nginx/letflow-pwa-web.conf.example` serves files and has no `proxy_pass` | file |
@@ -71,10 +71,10 @@ Docker. The Postgres container on the same compose network can reach `app:4000` 
   HTTP/1.0 or 1.1 upstream; `letflow-test.conf` sets 1.1. HTTP/2 from browsers (if Cloudflare or nginx accepts it
   from the client) ends at Cloudflare or nginx and is not passed on. HTTP/2 to an upstream would need `grpc_pass`,
   which is not in the repo.
-- **Local path: reachable.** Anything that can open TCP to `127.0.0.1:3201` (QA), `127.0.0.1:3113` (test) or the
-  demo port on the host, or to `app:4000` on the compose network, can send the h2c preface and get HTTP/2 (section 2).
-  That is the host's own users and processes and the co-located containers, not the internet, unless one of
-  Q1 to Q5 below says otherwise.
+- **Local path: reachable.** Anything that can open TCP to `http://127.0.0.1:3201` (QA),
+  `http://127.0.0.1:3113` (test) or the demo port on the host, or to `app:4000` on the compose network, can send the
+  h2c preface and get HTTP/2 (section 2). That is the host's own users and processes and the co-located containers,
+  not the internet, unless one of Q1 to Q5 below says otherwise.
 - Workaround from the advisory: `http_2_options: [enabled: false]` (available from 0.7.0). Fix: bandit 1.14.0.
 
 ### EEF-CVE-2026-105659: HTTP/2 blocked-send deadlines reset on each WINDOW_UPDATE

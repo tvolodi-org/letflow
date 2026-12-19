@@ -20,8 +20,10 @@ import { useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Dialog } from '@/components/ui/Dialog'
 import { DataTable } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
+import { Field } from '@/components/ui/Field'
 import { NewMenu } from '@/components/ui/NewMenu'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
@@ -45,6 +47,7 @@ import {
   type HrEmployeeDocument,
 } from './hrEmployees.api'
 import { HrDismissalTab } from './HrDismissal'
+import type { DismissalType } from './hrDismissal.api'
 import { HrLeaveTab } from './HrLeaveTab'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
@@ -202,10 +205,14 @@ type HrCardTab = 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
 function HrEmployeeCardInner({
   id,
   initialTab = 'card',
+  initialDismissalType,
   onDirtyChange,
 }: {
   id: string
   initialTab?: HrCardTab
+  /** The type of the dismissal the tab opens with (T-4750: the "New order" menu of the register opens
+   *  the dismissal of a kind at its form). */
+  initialDismissalType?: DismissalType
   onDirtyChange?: (dirty: boolean) => void
 }) {
   const intl = useIntl()
@@ -224,6 +231,13 @@ function HrEmployeeCardInner({
   /** The dismissal tab exists once "Dismiss" was pressed, and stays mounted like the leave tab. */
   const [dismissalSeen, setDismissalSeen] = useState(initialTab === 'dismissal')
   const [editing, setEditing] = useState(false)
+  /** T-4742: the archive dialog (a required reason) and its refusal. */
+  const [archiving, setArchiving] = useState(false)
+  const [archiveReason, setArchiveReason] = useState('')
+  const [archiveError, setArchiveError] = useState<string | null>(null)
+  /** The refusal of the reason stands at the field of the reason (the field of the form names it); a refusal of
+   *  the write itself stands in the banner of the dialog. */
+  const [archiveReasonError, setArchiveReasonError] = useState<string | null>(null)
   const [values, setValues] = useState<HrEmployeeValues>({})
   /** The print of the documents of the card (BP-HR-35): the FILLED form of each of them (the empty
    *  form is on the list of the cards, where it needs no card). */
@@ -237,6 +251,42 @@ function HrEmployeeCardInner({
     refetchOnMount: 'always',
   })
   const fresh = useFreshCardRead(card)
+  const afterArchiveChange = (): void => {
+    void queryClient.invalidateQueries({ queryKey: keys.employee(id) })
+    void queryClient.invalidateQueries({ queryKey: keys.employeeHistory(id) })
+    void queryClient.invalidateQueries({ queryKey: keys.employeesAll() })
+  }
+  const archive = useMutation({
+    mutationFn: () => hrEmployeesApi.archive(id, archiveReason.trim()),
+    onSuccess: () => {
+      toast.success(t('hr.employees.archive.done'))
+      setArchiving(false)
+      setArchiveReason('')
+      setArchiveError(null)
+      setArchiveReasonError(null)
+      afterArchiveChange()
+    },
+    onError: (err: unknown) => {
+      // The refusal of the reason belongs to the field of the reason (the rule of the forms: the error stands
+      // next to the control it names); every other refusal stands in the banner of the dialog.
+      const reason = hrRefusal(err).reason
+      if (reason === 'reason_required' || reason === 'reason_too_long') {
+        setArchiveReasonError(t(hrRefusalId(err)))
+        setArchiveError(null)
+      } else {
+        setArchiveReasonError(null)
+        setArchiveError(t(hrRefusalId(err)))
+      }
+    },
+  })
+  const restore = useMutation({
+    mutationFn: () => hrEmployeesApi.restore(id),
+    onSuccess: () => {
+      toast.success(t('hr.employees.restore.done'))
+      afterArchiveChange()
+    },
+    onError: (err: unknown) => toast.error(t(hrRefusalId(err))),
+  })
   const history = useQuery({
     queryKey: keys.employeeHistory(id),
     queryFn: () => hrEmployeesApi.history(id),
@@ -358,6 +408,7 @@ function HrEmployeeCardInner({
   const errors: Record<string, string> = { ...serverError }
   for (const key of cannotClear) errors[key] = t('hr.employees.card.cannotClear')
 
+  const archived = current?.archived === true
   const dismissed = current?.status === 'dismissed'
   const status = (card.error as { status?: number } | null | undefined)?.status
   // A card the caller may not see answers the same 404 as an unknown card (INV-5): the screen says that the
@@ -426,8 +477,16 @@ function HrEmployeeCardInner({
         path={t('hr.employees.card.title')}
         status={
           current ? (
-            <StatusPill tone={statusTone(current.status)} data-testid="hr-employee-card-status">
-              {text(`hr.card.status.${current.status ?? 'candidate'}`, current.status ?? 'candidate')}
+            // T-4742 (the gui_review finding of 18 Dec 2026): an archived card shows the archived state in
+            // the header pill too, with the neutral tone of the list, so that one screen carries one status
+            // word (the list said "Archived", the header said "Working" next to the archive banner).
+            <StatusPill
+              tone={archived ? 'neutral' : statusTone(current.status)}
+              data-testid="hr-employee-card-status"
+            >
+              {archived
+                ? t('hr.employees.archived')
+                : text(`hr.card.status.${current.status ?? 'candidate'}`, current.status ?? 'candidate')}
             </StatusPill>
           ) : undefined
         }
@@ -448,12 +507,39 @@ function HrEmployeeCardInner({
                   )
                 }}
               />
-              {!dismissed && !editing && (
+              {!dismissed && !archived && !editing && (
                 <Button variant="primary" size="sm" onClick={startEditing} data-testid="hr-employee-card-edit">
                   {t('hr.employees.card.edit')}
                 </Button>
               )}
-              {current.status === 'working' && !editing && (
+              {/* T-4742 (the gui_review finding of 18 Dec 2026): a dismissed card is read-only, so it is
+                  not offered for the archive either (the Edit action above carries the same guard). */}
+              {!dismissed && !archived && !editing && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setArchiveError(null)
+                    setArchiveReasonError(null)
+                    setArchiving(true)
+                  }}
+                  data-testid="hr-employee-card-archive"
+                >
+                  {t('hr.employees.archive.action')}
+                </Button>
+              )}
+              {archived && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={restore.isPending}
+                  onClick={() => restore.mutate()}
+                  data-testid="hr-employee-card-restore"
+                >
+                  {t('hr.employees.restore.action')}
+                </Button>
+              )}
+              {current.status === 'working' && !archived && !editing && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -488,6 +574,44 @@ function HrEmployeeCardInner({
         {current && (
           <>
             {dismissed && <Banner tone="info">{t('hr.employees.card.readOnly')}</Banner>}
+            {archived && (
+              <Banner tone="info">
+                {t('hr.employees.archive.banner', {
+                  date: formatDate(current.archived_at ?? '', undefined, locale),
+                  reason: current.archive_reason ?? '—',
+                })}
+              </Banner>
+            )}
+            <Dialog
+              open={archiving}
+              title={t('hr.employees.archive.title')}
+              confirmText={t('hr.employees.archive.confirm')}
+              confirmVariant="danger"
+              confirmDisabled={archiveReason.trim() === ''}
+              isLoading={archive.isPending}
+              error={archiveError}
+              onConfirm={() => archive.mutate()}
+              onCancel={() => setArchiving(false)}
+              testId="hr-employee-archive-dialog"
+            >
+              <p data-testid="hr-employee-archive-who">
+                {t('hr.employees.archive.body', { name, number: current.personnel_number ?? '—' })}
+              </p>
+              <Field
+                label={t('hr.employees.archive.reason')}
+                width="l"
+                error={archiveReasonError ?? undefined}
+                data-testid="hr-employee-archive-reason-field"
+              >
+                <textarea
+                  name="hr-employee-archive-reason"
+                  value={archiveReason}
+                  maxLength={1000}
+                  rows={3}
+                  onChange={e => setArchiveReason(e.target.value)}
+                />
+              </Field>
+            </Dialog>
             {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
             {save.isError && !refusal.field && (
               <Banner tone="danger">{t(hrRefusalId(save.error))}</Banner>
@@ -513,9 +637,7 @@ function HrEmployeeCardInner({
                 { id: 'leave', label: t('hr.leave.tab') },
                 { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
-                ...(dismissalSeen && current.status === 'working'
-                  ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }]
-                  : []),
+                ...(dismissalSeen ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }] : []),
               ]}
               selected={tab}
               onChange={setTab}
@@ -623,9 +745,23 @@ function HrEmployeeCardInner({
               </div>
             )}
 
-            {dismissalSeen && current.status === 'working' && (
+            {dismissalSeen && (
               <div hidden={tab !== 'dismissal'}>
-                <HrDismissalTab key={current.record_id} cardId={current.record_id} onDirtyChange={setDismissalDirty} />
+                {current.status === 'working' ? (
+                  <HrDismissalTab
+                    key={`${current.record_id}:${initialDismissalType ?? ''}`}
+                    cardId={current.record_id}
+                    initialType={initialDismissalType}
+                    onDirtyChange={setDismissalDirty}
+                  />
+                ) : (
+                  /* A card that is not working has nobody to dismiss. The "New order" menu of the
+                     register opens this tab directly, so the pane says why it is empty instead of
+                     showing nothing (the owner checklist 13: a dead screen explains itself). */
+                  <p className="lf-hint" data-testid="hr-employee-card-dismissal-not-working">
+                    {t('hr.dismissal.notWorking')}
+                  </p>
+                )}
               </div>
             )}
 
@@ -800,15 +936,22 @@ function HrEmployeeCardInner({
 export default function HrEmployeeCardPage({
   id,
   initialTab,
+  initialDismissalType,
   onDirtyChange,
 }: {
   id: string
   initialTab?: HrCardTab
+  initialDismissalType?: DismissalType
   onDirtyChange?: (dirty: boolean) => void
 } = { id: '' }) {
   return (
     <HrIntlProvider>
-      <HrEmployeeCardInner id={id} initialTab={initialTab} onDirtyChange={onDirtyChange} />
+      <HrEmployeeCardInner
+        id={id}
+        initialTab={initialTab}
+        initialDismissalType={initialDismissalType}
+        onDirtyChange={onDirtyChange}
+      />
     </HrIntlProvider>
   )
 }

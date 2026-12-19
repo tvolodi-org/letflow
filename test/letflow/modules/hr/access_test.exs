@@ -66,6 +66,8 @@ defmodule Letflow.Modules.Hr.AccessTest do
     {"POST", "/hirings/:id/steps/:step/not-needed", :HrAccess},
     {"POST", "/hirings/:id/cancel", :HrAccess},
     {"POST", "/employees/:id/probation-passed", :HrAccess},
+    {"POST", "/employees/:id/archive", :HrAccess},
+    {"POST", "/employees/:id/restore", :HrAccess},
     {"POST", "/dismissal-documents", :HrAccess},
     {"POST", "/leave-applications", :HrAccess},
     {"GET", "/dismissal-documents/:id", :HrAccess},
@@ -78,6 +80,14 @@ defmodule Letflow.Modules.Hr.AccessTest do
     {"POST", "/leave-applications/:id/approve", :HrAccess},
     {"GET", "/registers/contracts", :HrAccess},
     {"GET", "/registers/assignments", :HrAccess},
+    {"GET", "/order-kinds", :HrAccess},
+    {"GET", "/working-calendar", :HrAccess},
+    {"GET", "/working-calendar/:id", :HrAccess},
+    {"POST", "/working-calendar", :HrAccess},
+    {"POST", "/working-calendar/:year/take-over", :HrAccess},
+    {"PATCH", "/working-calendar/:id", :HrAccess},
+    {"POST", "/working-calendar/:id/cancel", :HrAccess},
+    {"DELETE", "/working-calendar/:id", :HrAccess},
     {"GET", "/series", :HrAccess}
   ]
 

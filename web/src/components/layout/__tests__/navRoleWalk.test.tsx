@@ -15,6 +15,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { AppShell } from '../AppShell'
 import { appRoutes } from '@/router'
 import { REGISTERED_MODULES } from '@/modules/registry'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 import { ALL_MODULE_IDS, NAV_ROLE_PERMISSIONS, STARTABLE_SAMPLE, type NavRole } from '@/dev/harness/navRoleAccess'
 expect.extend(jestDomMatchers)
 
@@ -50,7 +51,7 @@ const MENU = {
   ],
 }
 
-const MOVED = REGISTERED_MODULES.filter((m) => m.id !== 'stock')
+const MOVED = REGISTERED_MODULES.filter((m) => m.id !== 'stock').map((m) => ({ id: m.id, navItems: MENU_BASELINE[m.id] ?? [] }))
 const GROUPED = MOVED.filter((m) => m.navItems.length > 1)
 const ALL_MENU = {
   modules: [...MENU.modules, ...MOVED.map((m) => m.id)],
@@ -117,9 +118,9 @@ function navLinks(): { href: string; label: string }[] {
 const REFUSED = ['permission-denied', 'access-error', 'not-found-page']
 
 // admin holds the start permission: its fixed and module entries plus the two startable processes (T-3298; T-4249 adds the
-// assets settings entry; T-4368 adds the maintenance calendar; T-4409 adds the HR officers entry, which T-4555 removes again with the list it belonged to). T-4513: Promotion
+// assets settings entry; T-4368 adds the maintenance calendar; T-4409 adds the HR officers entry, which T-4555 removes again with the list it belonged to). T-4774 adds the Dictionaries entry (59). T-4513: Promotion
 // Reviews and DLQ left the company administrator's menu (they are tools of the platform now), so the count is two lower.
-const EXPECTED_COUNT: Record<NavRole, number> = { admin: 58, storekeeper: 12, worker: 4, scoped: 2 }
+const EXPECTED_COUNT: Record<NavRole, number> = { admin: 59, storekeeper: 12, worker: 4, scoped: 2 }
 
 describe('T-1522 walk: every visible sidebar entry opens a page, for each role', () => {
   it.each(['admin', 'storekeeper', 'worker', 'scoped'] as const)('%s', async (role) => {

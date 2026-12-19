@@ -6225,7 +6225,7 @@
     "id": "BP-PLATFORM-68",
     "area": "platform",
     "title": "A reference dictionary (countries, document types, state organizations, education levels) is read by every user and extended by the tenant administrator",
-    "description": "BUILT, slice 1 of 3 (T-4745, QA report SR-16, owner D-283/D-284). The platform keeps four reference dictionaries: countries (ISO 3166-1 alpha-2, Kazakhstan first; the seed is a short honest list of the neighbours and main partners, extended by a seed version), legal document types, state organizations and education levels. A value has a stable code that is never reused, names in kk, ru and en, an origin (system = the versioned seed file priv/dictionaries/seed.json, read by every tenant and never writable; tenant = a row the tenant administrator added), an active flag (a hidden value leaves the default list but stays readable by code, so an old record still shows its name), a sort number and, for a system value, the seed version. Reuse answer (STEP 0): the tenant-defined entity definitions are per tenant and cannot hold system rows visible to every tenant; the country data pack (BP-PLATFORM-36, priv/country_pack/<CC>) is one file per country holding defaults, not tenant-extendable lists; so the system values are a seed file read at compile time and only the tenant's own values are a new tenant table dictionary_values (the pattern of the time codes table, BP-PLATFORM-51). Not in this slice: the DictionaryPicker component and the admin screen (slice 2), the 'Used by' panel (slice 3) and the HR card fields (after slice 2).",
+    "description": "BUILT, slice 1 of 3 (T-4745, QA report SR-16, owner D-283/D-284). The platform keeps four reference dictionaries: countries (ISO 3166-1 alpha-2, Kazakhstan first; the seed is a short honest list of the neighbours and main partners, extended by a seed version), legal document types, state organizations and education levels. A value has a stable code that is never reused, names in kk, ru and en, an origin (system = the versioned seed file priv/dictionaries/seed.json, read by every tenant and never writable; tenant = a row the tenant administrator added), an active flag (a hidden value leaves the default list but stays readable by code, so an old record still shows its name), a sort number and, for a system value, the seed version. Reuse answer (STEP 0): the tenant-defined entity definitions are per tenant and cannot hold system rows visible to every tenant; the country data pack (BP-PLATFORM-36, priv/country_pack/<CC>) is one file per country holding defaults, not tenant-extendable lists; so the system values are a seed file read at compile time and only the tenant's own values are a new tenant table dictionary_values (the pattern of the time codes table, BP-PLATFORM-51). The DictionaryPicker component and the admin screen are slice 2 (BP-PLATFORM-69, T-4774); BUILT, slice 3 of 3 (T-4788, SR-16): the 'Used by' panel (GET /api/v1/dictionaries/usage/:dictionary, TenantSettingsManage; a module manifest names a dictionary field with the optional key dictionary_fields, rule 21 of Catalog.validate/2; the panel lists module, record type and field, or says 'Not used by any module yet.'). Not built yet: the HR card fields.",
     "actors": [
       {
         "role": "any signed-in user",
@@ -6243,7 +6243,7 @@
       {
         "actor": "any signed-in user",
         "forms": [
-          "none yet: the DictionaryPicker is slice 2"
+          "the DictionaryPicker component (web/src/components/ui/DictionaryPicker.tsx, BP-PLATFORM-69)"
         ],
         "functions": [
           "Letflow.Dictionaries.list/3 (the system seed and the tenant rows, active only)",
@@ -6265,15 +6265,17 @@
       {
         "actor": "tenant administrator",
         "forms": [
-          "none yet: the admin screen is slice 2"
+          "the settings screen admin/dictionaries (BP-PLATFORM-69)"
         ],
         "functions": [
           "Letflow.Dictionaries.create/4",
-          "Letflow.Dictionaries.update/5 (names, sort, active; hide = active false)"
+          "Letflow.Dictionaries.update/5 (names, sort, active; hide = active false)",
+          "Letflow.Dictionaries.usage/1 (module fields from the manifests key dictionary_fields; no tenant data)"
         ],
         "route": [
           "POST /api/v1/dictionaries/:dictionary",
-          "PUT /api/v1/dictionaries/:dictionary/:code"
+          "PUT /api/v1/dictionaries/:dictionary/:code",
+          "GET /api/v1/dictionaries/usage/:dictionary"
         ],
         "code_refs": [
           "lib/letflow/plugs/api_pipeline.ex",
@@ -6282,7 +6284,7 @@
           "lib/letflow/dictionaries/row.ex",
           "priv/repo/migrations/20261218100001_create_dictionary_values.exs"
         ],
-        "result": "a tenant value saved, changed or hidden; one change-log line per saved change; a system value answers 409 system_value_read_only"
+        "result": "a tenant value saved, changed or hidden; one change-log line per saved change; a system value answers 409 system_value_read_only; the usage read answers the module fields and the countries of the system values (T-4788)"
       }
     ],
     "inputs": [
@@ -6309,8 +6311,95 @@
     "status": "implemented",
     "executed_by": "direct",
     "scenario": null,
-    "uat": "not written: the screen comes with slice 2 (DictionaryPicker and the admin screen); the API is covered by the two test files above.",
-    "browser_scenario": "no: the screen is slice 2",
+    "uat": "the API is covered by the two test files above; the screen is walked by the browser scenario of BP-PLATFORM-69.",
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-69-dictionaries-ui.json (BP-PLATFORM-69)",
     "requirement": "no REQ entry: task T-4745, QA problem report SR-16; slice 1 of 3"
+  },
+  {
+    "id": "BP-PLATFORM-69",
+    "area": "platform",
+    "title": "The tenant administrator manages the tenant's own dictionary values on a settings screen, and a form picks a value by its code with the DictionaryPicker",
+    "description": "BUILT, slice 2 of 3 (T-4774, QA report SR-16, owner D-283/D-284). The settings entry 'Dictionaries' (route admin/dictionaries, permission TenantSettingsManage) lists the four dictionaries (list and detail) and, for the chosen one, every value including the hidden ones: the system values are read-only (a note says why), the tenant's own values are added (code and the names in kk, ru, en), renamed, hidden and shown again; a hidden value stays in the table and stays readable. The refusals of the server are shown where they belong: a duplicate or malformed code under the code field, a system value in a banner. A preview picker on the screen shows how the dictionary appears in a form. The DictionaryPicker component (web/src/components/ui) searches the active values by name in any language or by code, shows the name in the UI language, STORES THE VALUE CODE, keeps showing a value that was hidden later (read by code), clears, says so when a search finds nothing, works from the keyboard, and with allowUnmatched shows an old free-text value that matches no code as 'unmatched: <text>' (for the HR card migration that follows). No server change: the screen uses the routes of BP-PLATFORM-68; no tenant identifier is sent (INV-10) and the query cache is keyed by the session tenant. Not in this slice: the 'Used by' panel (slice 3, built by T-4788) and the HR card fields.",
+    "actors": [
+      {
+        "role": "tenant administrator",
+        "permission": "TenantSettingsManage"
+      },
+      {
+        "role": "any signed-in user of a form that uses the picker",
+        "permission": "MyAccessRead (the picker reads the active values)"
+      }
+    ],
+    "preconditions": [
+      "the tenant exists; BP-PLATFORM-68 (the dictionaries API) is deployed"
+    ],
+    "tasks": [
+      {
+        "actor": "tenant administrator",
+        "forms": [
+          "the settings screen admin/dictionaries"
+        ],
+        "functions": [
+          "DictionariesPage",
+          "DictionaryValuesPanel",
+          "DictionaryUsedBy"
+        ],
+        "route": [
+          "GET /api/v1/dictionaries/:dictionary",
+          "POST /api/v1/dictionaries/:dictionary",
+          "PUT /api/v1/dictionaries/:dictionary/:code",
+          "GET /api/v1/dictionaries/usage/:dictionary"
+        ],
+        "code_refs": [
+          "web/src/pages/admin/dictionaries/DictionariesPage.tsx",
+          "web/src/pages/admin/dictionaries/DictionaryValuesPanel.tsx",
+          "web/src/api/dictionaries.ts",
+          "web/src/pages/admin/dictionaries/DictionaryUsedBy.tsx"
+        ],
+        "result": "a tenant value added, renamed, hidden or shown; a system value shown read-only; the 'Used by' panel lists the module fields that use the dictionary (T-4788)"
+      },
+      {
+        "actor": "any signed-in user of a form that uses the picker",
+        "forms": [
+          "the DictionaryPicker component"
+        ],
+        "functions": [
+          "DictionaryPicker"
+        ],
+        "route": [
+          "GET /api/v1/dictionaries/:dictionary",
+          "GET /api/v1/dictionaries/:dictionary/:code"
+        ],
+        "code_refs": [
+          "web/src/components/ui/DictionaryPicker.tsx",
+          "web/src/hooks/useDictionaries.ts"
+        ],
+        "result": "the code of the picked value is stored; a hidden value or an unmatched old text stays visible"
+      }
+    ],
+    "inputs": [
+      "dictionary",
+      "code",
+      "names kk/ru/en"
+    ],
+    "outputs": [
+      "the values of the dictionary with origin and status",
+      "the code of the picked value"
+    ],
+    "refusals": [
+      "a system value has no rename and no hide on the screen (the server answers 409 system_value_read_only)",
+      "a duplicate or malformed code is refused under the code field",
+      "a user without TenantSettingsManage sees the not-allowed page and no request is sent"
+    ],
+    "tests": [
+      "web/src/components/ui/__tests__/DictionaryPicker.test.tsx",
+      "web/src/pages/admin/dictionaries/__tests__/DictionariesPage.test.tsx"
+    ],
+    "status": "implemented",
+    "executed_by": "direct",
+    "scenario": null,
+    "uat": "browser scenario test/uat/browser/BP-PLATFORM-69-dictionaries-ui.json: the tenant administrator opens Dictionaries from the menu with no prefill, adds a value of the run, is refused a duplicate code, sees the value in the preview picker and hides it.",
+    "browser_scenario": "yes: test/uat/browser/BP-PLATFORM-69-dictionaries-ui.json",
+    "requirement": "no REQ entry: task T-4774, QA problem report SR-16; slice 2 of 3"
   }
 ]

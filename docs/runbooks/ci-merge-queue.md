@@ -48,7 +48,11 @@ Rules to remember:
 ## 2. Main is red
 
 A failing backend run on `main` (push, nightly, dispatch) makes job `full_run_marker` write the
-tag **`ci-main-red`** on that commit. While the tag exists, step "Main red guard (merge queue)"
+tag **`ci-main-red`** on that commit. Exception (T-4739, flake): when a red FULL run (schedule or
+workflow_dispatch) has a GREEN schedule/workflow_dispatch run of the SAME sha, the marker sets no tag, writes
+`flake: sha <sha> red in run <id>, green in run <id> (failed: <jobs>)` to the step summary and to the
+`full-run-flake-log` artifact. A bounded push never counts as that green run, and a failed lookup keeps
+the tag (fail closed). While the tag exists, step "Main red guard (merge queue)"
 fails every merge-group run fast with "main full CI red (since <sha>)". Pull-request runs are not
 blocked, so authors can keep working; only landing stops.
 

@@ -74,6 +74,29 @@ tenant is created, no module is installed. The first slice H1 to H4 is accepted 
 - Every HR form and screen gets a browser UAT (a Playwright spec that opens the screen and fills and clicks every required field) from the first slice (H1 screens); an API scenario test alone does not close an HR row.
 - **No prefill in a slice's browser outline (PM 18 Dec 2026, lesson of SR-15):** every HR or order slice's browser outline starts from the menu with NO prefill (no URL parameter, no card id in the address) and reaches a valid submit using only what a user sees: a picker, a list, a button.
 
+## The kinds of the order register and where each starts (T-4750, 18 Dec 2026)
+
+The "New order" menu of the register is built from the registry of the module
+(`lib/letflow/modules/hr/order_kinds.ex`), so it offers EVERY kind the module knows and every entry opens
+its own start. The registry owns the start; the menu reads it (`GET /api/v1/modules/hr/order-kinds`).
+
+| Kind | Series | The menu entry opens | The screen |
+|---|---|---|---|
+| `bonus` | К | the draft of the kind | the order form in the pane of the register |
+| `weekend_work` | К | the draft of the kind | the order form in the pane of the register |
+| `overtime` | К | the draft of the kind | the order form in the pane of the register |
+| `business_trip` | П | the draft of the kind | the order form in the pane of the register |
+| `hiring` | Л/С | the hiring process starts | the hirings screen (the hiring order is written by the process) |
+| `leave` | К | the employee is chosen with the picker | the Leave tab of that card (the application, then the order) |
+| `dismissal` (by agreement of the parties) | Л/С | the employee is chosen with the picker | the Dismissal tab of that card, at that form |
+| `dismissal` (negative probation result) | Л/С | the employee is chosen with the picker | the Dismissal tab of that card, at that form |
+| `cancellation` | the series of the cancelled order | the order to cancel is chosen among the approved, printed and closed orders (searched by number) | the cancelling section of that order |
+
+A kind the caller may not create is NOT in the menu (the server filters it and the web checks the permission
+the server names). A kind that is registered but has no start in the web yet shows DISABLED with the reason
+"not available yet" instead of disappearing; the registry names such a kind with its reason, and a registered
+kind with neither an entry nor a documented reason is a defect the test of the registry reports.
+
 ## Design rules applied (D-251, D-252, D-253)
 
 - **CORE as in the books; deviations in the tenant (preferred, not absolute, D-253).** Every page marks what is CORE and what is
@@ -136,7 +159,7 @@ refer to `owner-questions.md`.
 | A-18 | Vacation overlap between employees: warning only | Q35 |
 | A-19 | The two dismissal example orders with one number are two variants of one order | Q37 |
 | A-20 | The compensation days are proposed from the balance; the amount is typed | Q39 |
-| A-21 | Dismissed employee: data kept, read-only. **V2 (В9):** no deletion for now; no erase function | Q40, В9 |
+| A-21 | Dismissed employee: data kept, read-only. **V2 (В9):** no deletion for now; no erase function. **T-4742 (SR-15):** a card made by mistake is ARCHIVED (reason required, hidden from the list by default, restorable), never deleted; a dismissed card is read-only, so it is not archived either | Q40, В9 |
 | A-22 | The last working day is typed; the system does not compute a notice period | Q41 |
 | A-23 | A mistaken order is corrected by a new order that cancels it; the old one is kept, marked cancelled. **V3 (В2, D-267):** the number returns only if the cancelled order is the last of its series, else a logged gap; a log line either way | Q42, В2 |
 | A-24 | Unlinked documents = the bonus order only; one bonus order lists several employees; basis is free text | Q43, Q45, Q46 |

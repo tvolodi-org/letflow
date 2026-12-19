@@ -33,7 +33,7 @@ This document's Step A (below) independently re-verified the repro, then
 empirically tested and **falsified** that hypothesis, along with three other
 plausible candidates, before isolating the real mechanism. All of this was
 done live against the running dev stack (`mix run --no-halt` backend already
-up, Vite dev server on `127.0.0.1:4173`), using a throwaway, uncommitted
+up, Vite dev server on `http://127.0.0.1:4173`), using a throwaway, uncommitted
 Playwright script — never committed, and the working tree was returned to a
 clean state (`git status --porcelain web/` empty) after each experiment and
 at the end of this session.

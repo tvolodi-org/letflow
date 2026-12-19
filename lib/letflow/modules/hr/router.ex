@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Permission | Ok |
   |---|---|---|
-  | `GET /employees` (query `surname`, `iin`, `code` (exact), `surname_prefix` (the start of the surname, for the picker of the employee, SR-15), `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
+  | `GET /employees` (query `surname`, `iin`, `code` (exact), `surname_prefix` (the start of the surname, for the picker of the employee, SR-15), `archived=true` to include archived cards, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
   | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
   | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
   | `PATCH /employees/:id` (the changed card fields) | `:HrAccess` | 200 card; 404 unknown id; 422 `card_read_only`, `field_invalid`, `field_not_allowed` |
@@ -110,6 +110,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
   | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
   | `POST /hirings/:id/cancel` (body `reason`, T-4587) | 200 the hiring, state `cancelled`, its draft documents deleted; 422 `field_invalid`, `hiring_not_open`, `hiring_order_approved` (`order_id`: cancel that order by a cancelling order) |
+  | `POST /employees/:id/archive` (body `reason`, required) and `POST /employees/:id/restore` (T-4742; no delete) | 200 the card; 404 unknown or foreign id; 422 `reason_required`, `reason_too_long`, `already_archived`, `not_archived`, `card_read_only` (a dismissed card is read-only, like on every other write path of the card) |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
   T-4451 (H4-1) adds the basis documents of a dismissal (`Letflow.Modules.Hr.DismissalDocuments`),
@@ -159,6 +160,21 @@ defmodule Letflow.Modules.Hr.Router do
   gets the HR routes. The tenant is `scoped_opts[:prefix]` only (INV-1); no route takes a tenant
   identifier and a `tenant_id` in the body is never read (INV-10). The HR routes of B3 to B5 check
   `:HrAccess`, which a user holds through a role that carries the grant.
+
+  T-4776 (HR slice 9, H9-1) adds the working calendar of a year, all `:HrAccess`:
+
+  | Route | Ok |
+  |---|---|
+  | `GET /working-calendar?year=` | 200 `{"items": [...], "year": n, "source": "company"｜"country", "schedule": {...}}`; 422 `field_invalid` |
+  | `GET /working-calendar/:id` | 200 the day; 404 for any id that is not a day of this tenant (INV-5) |
+  | `POST /working-calendar/:year/take-over` | 200 the year; 422 `calendar_year_taken`, `field_invalid` |
+  | `POST /working-calendar` | 201 the day (the other half of a swap carries its `pair_id` and is read through `GET /working-calendar/:id`); 422 `calendar_year_not_taken`, `calendar_kind_unknown`, `calendar_name_required`, `calendar_name_too_long`, `calendar_day_exists`, `calendar_transfer_dates_required`, `calendar_transfer_same_date`, `field_invalid`, `field_not_allowed` |
+  | `PATCH /working-calendar/:id` | 200 the day; 404 for an unknown id; 422 `calendar_day_cancelled`, `calendar_day_exists`, `calendar_transfer_dates_required`, `calendar_transfer_same_date`, `field_invalid`, `field_not_allowed` |
+  | `POST /working-calendar/:id/cancel` | 200 the day, state `cancelled`; 422 `calendar_day_cancelled` |
+  | `DELETE /working-calendar/:id` | 204 (the row, or both rows of a swap); 422 `calendar_day_in_use` |
+
+  The print routes of H9-2 (`/working-calendar/print` and `/working-calendar/print-empty`) come
+  with the template `hr_working_calendar`; they are declared BEFORE `GET /working-calendar/:id`.
   """
 
   use Letflow.Api.AuthorizedRouter
@@ -183,6 +199,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.TimesheetPrint
   alias Letflow.Modules.Hr.Signers
+  alias Letflow.Modules.Hr.WorkingCalendar
 
   @not_found [
     :not_found,
@@ -617,6 +634,16 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4750: the kinds of the register the caller may create, with the start of each one. The
+  # "New order" menu of the register is built from this list, so it cannot drift from the kinds the
+  # module knows (the registry owns the start of every kind). A kind the caller may not create is
+  # not in the list; a kind with no start in the web yet is in it with its reason, and the web shows
+  # it disabled.
+  authz_get "/order-kinds", :HrAccess, scope: :tenant_wide do
+    kinds = OrderKinds.creatable_kinds(&Letflow.Plugs.Authorize.permits?(conn, &1))
+    Response.ok(conn, %{"items" => kinds})
+  end
+
   # T-4436 (H3 B3): the hiring process and the probation mark.
   authz_get "/hirings", :HrAccess, scope: :tenant_wide do
     {:ok, %{items: items, truncated: truncated}} = HiringProcess.list(prefix(conn))
@@ -651,6 +678,32 @@ defmodule Letflow.Modules.Hr.Router do
     case HiringProcess.cancel(prefix(conn), id, conn.body_params, user) do
       {:ok, hiring} -> Response.ok(conn, hiring)
       {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
+  # T-4742 (SR-15, D-283/D-284): archive and restore of a card. There is no delete route: the
+  # owner answer В9 of 7 Dec 2026 keeps every card (docs/bp/hr/README.md, A-21).
+  authz_post "/employees/:id/archive", :HrAccess, scope: :tenant_wide do
+    body = if is_map(conn.body_params), do: conn.body_params, else: %{}
+
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.archive(prefix(conn), id, Map.get(body, "reason"), actor)
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
+    end
+  end
+
+  authz_post "/employees/:id/restore", :HrAccess, scope: :tenant_wide do
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.restore(prefix(conn), id, actor)
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
     end
   end
 
@@ -752,6 +805,77 @@ defmodule Letflow.Modules.Hr.Router do
 
       {:error, reason} ->
         register_error(conn, reason)
+    end
+  end
+
+  # T-4776 (HR slice 9, H9-1): the working calendar of a year -- the company's own rows over the
+  # country default of the country pack (design `docs/bp/hr/h9-working-calendar.md` sections 3.5,
+  # 4 and 5). All `:HrAccess`, the permission of the Chief HR Officer; no route takes a tenant
+  # identifier (INV-10) and the tenant is the prefix of the token (INV-1).
+  #
+  # The year is the filter of the list, not a record: `GET /working-calendar?year=` answers the
+  # effective days of the year and the state of the year (the country's rows while the company
+  # has not opened it, the company's own rows after the take-over).
+  #
+  # The print routes of H9-2 (`/working-calendar/print` and `/working-calendar/print-empty`) must
+  # be declared BEFORE `GET /working-calendar/:id`, or the literal path is read as a day id.
+  authz_get "/working-calendar", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    case WorkingCalendar.list(prefix(conn), query) do
+      {:ok, page} -> Response.ok(conn, page)
+      {:error, reason} -> calendar_error(conn, reason)
+    end
+  end
+
+  authz_get "/working-calendar/:id", :HrAccess, scope: :tenant_wide do
+    case WorkingCalendar.read(prefix(conn), conn.params["id"]) do
+      {:ok, day} -> Response.ok(conn, day)
+      {:error, :not_found} -> Response.not_found(conn)
+    end
+  end
+
+  # The take-over of the country default: the country's rows of the year become the company's own
+  # days and the year becomes the company's own. The second take-over of the same year is refused
+  # (`calendar_year_taken`).
+  authz_post "/working-calendar/:year/take-over", :HrAccess, scope: :tenant_wide do
+    case WorkingCalendar.take_over(prefix(conn), conn.params["year"], opts(conn)) do
+      {:ok, year} -> Response.ok(conn, year)
+      {:error, reason} -> calendar_error(conn, reason)
+    end
+  end
+
+  # The create of a day: one row, or the two linked rows of a swap (the day that becomes a day off
+  # and the weekend day that is worked instead).
+  authz_post "/working-calendar", :HrAccess, scope: :tenant_wide do
+    case WorkingCalendar.create(prefix(conn), params(conn), opts(conn)) do
+      {:ok, day} -> Response.created(conn, day)
+      {:error, reason} -> calendar_error(conn, reason)
+    end
+  end
+
+  # The correction of a day. A cancelled row is not edited (`calendar_day_cancelled`).
+  authz_patch "/working-calendar/:id", :HrAccess, scope: :tenant_wide do
+    case WorkingCalendar.update(prefix(conn), conn.params["id"], params(conn), opts(conn)) do
+      {:ok, day} -> Response.ok(conn, day)
+      {:error, reason} -> calendar_error(conn, reason)
+    end
+  end
+
+  # The cancel of a day: the row stays with the state `cancelled`.
+  authz_post "/working-calendar/:id/cancel", :HrAccess, scope: :tenant_wide do
+    case WorkingCalendar.cancel(prefix(conn), conn.params["id"], opts(conn)) do
+      {:ok, day} -> Response.ok(conn, day)
+      {:error, reason} -> calendar_error(conn, reason)
+    end
+  end
+
+  # The delete of a row of the company's own calendar: refused for a year with a closed timesheet
+  # month (`calendar_day_in_use`).
+  authz_delete "/working-calendar/:id", :HrAccess, scope: :tenant_wide do
+    case WorkingCalendar.delete(prefix(conn), conn.params["id"], opts(conn)) do
+      {:ok, :deleted} -> Response.no_content(conn)
+      {:error, reason} -> calendar_error(conn, reason)
     end
   end
 
@@ -909,6 +1033,22 @@ defmodule Letflow.Modules.Hr.Router do
   # T-4441 (H3 B10): the registers answer a bad filter with the plain 422 of the module.
   defp register_error(conn, {:field_invalid, _key}),
     do: Response.unprocessable(conn, "field_invalid")
+
+  # -- the working calendar (T-4776, H9-1) ------------------------------------------------------
+
+  # The reason codes of the calendar's writes (design section 5.4). A refusal writes nothing.
+  defp calendar_error(conn, :not_found), do: Response.not_found(conn)
+
+  defp calendar_error(conn, {:field_invalid, key}),
+    do: RouterKit.unprocessable(conn, "field_invalid", %{"field" => key})
+
+  defp calendar_error(conn, {:field_not_allowed, key}),
+    do: RouterKit.unprocessable(conn, "field_not_allowed", %{"field" => key})
+
+  defp calendar_error(conn, reason) when is_atom(reason),
+    do: RouterKit.unprocessable(conn, Atom.to_string(reason), %{})
+
+  defp calendar_error(conn, _other), do: Response.internal_error(conn)
 
   # -- the print of an order (T-4428, H2 B5) -----------------------------------------------------
 

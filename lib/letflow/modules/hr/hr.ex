@@ -110,6 +110,11 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## T-4742, version 0.11.0
+
+  The card gets the archive fields (`archived`, `archived_at`, `archived_by`, `archive_reason`); the routes
+  `POST /employees/:id/archive|restore`. No delete of a card (owner answer В9, 7 Dec 2026).
+
   ## H7-1 (T-4442), no version change
 
   Adds the module setting `unlinked_kinds` (`Letflow.Modules.Hr.Settings`, start value `["bonus"]`; stored in the tenant row, so the manifest declares no schema: a generic settings write would replace the whole map)
@@ -270,6 +275,18 @@ defmodule Letflow.Modules.Hr do
         route: "/admin/hr/orders",
         permission: :HrAccess,
         label: %{"en" => "Orders", "ru" => "Приказы", "kk" => "Бұйрықтар"}
+      },
+      %{
+        key: "hr.series",
+        parent: "hr.staff_records",
+        order: 25,
+        route: "/admin/hr/series",
+        permission: :HrAccess,
+        label: %{
+          "en" => "Order numbering",
+          "ru" => "Нумерация приказов",
+          "kk" => "Бұйрықтарды нөмірлеу"
+        }
       },
       %{
         key: "hr.timesheets",

@@ -1,0 +1,234 @@
+{
+  "id": "BP-PLATFORM-69-dictionaries-ui",
+  "bp_entry": "BP-PLATFORM-69",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "Reference dictionaries, slice 2 (T-4774; BP-PLATFORM-69). The tenant administrator of the rehearsal company sss-rehearsal starts from the menu with NO prefill: opens the settings entry 'Dictionaries', sees the four dictionaries and the system values of Countries as read-only, adds a value of the company's own with a run code (the code of a value is never reused, so every run needs a code of its own: the operator sets uat_code per run), is refused a second time with the same code under the field of the code, sees the new value in the preview picker of the screen, and hides it again (a value is hidden, never deleted). The credentials come from the acceptance credential source of QA, never from this file: UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME and UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD (the account sss-rehearsal-admin, a TENANT_ADMIN). The first nightly verdict of this file goes to the PM. Slice 3 (T-4788) adds step U7: the 'Used by' panel of the chosen dictionary (no prefill; a dictionary that no module manifest names says 'Not used by any module yet.').",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "uat_code"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-rehearsal",
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "uat_code": "UAT1219A"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "The tenant administrator signs in at the company's own address through the identity provider's own form.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${tenant_admin_username}"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${tenant_admin_password}"
+          }
+        },
+        {
+          "record_text": "the sign-in page of the identity provider"
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Dictionaries entry of the settings menu: the four dictionaries, and the system values of Countries are marked read-only.",
+      "ui": [
+        {
+          "open": "menu:Dictionaries"
+        },
+        {
+          "expect_visible": "Countries"
+        },
+        {
+          "expect_visible": "Legal document types"
+        },
+        {
+          "expect_visible": "State organizations"
+        },
+        {
+          "expect_visible": "Education levels"
+        },
+        {
+          "expect_row": "Kazakhstan"
+        },
+        {
+          "expect_text": "System, read-only"
+        },
+        {
+          "screenshot": "dictionaries-list"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "The administrator adds a value of the company's own: a code of the run and the name in the three languages.",
+      "ui": [
+        {
+          "fill": {
+            "Code": "${uat_code}"
+          }
+        },
+        {
+          "fill": {
+            "Name in Kazakh": "UAT мән"
+          }
+        },
+        {
+          "fill": {
+            "Name in Russian": "UAT значение"
+          }
+        },
+        {
+          "fill": {
+            "Name in English": "UAT value"
+          }
+        },
+        {
+          "click": {
+            "id": "dict-add-submit"
+          }
+        },
+        {
+          "expect_text": "The value is added."
+        },
+        {
+          "expect_row": "UAT value"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the same code again: the server refuses it under the field of the code.",
+      "ui": [
+        {
+          "fill": {
+            "Code": "${uat_code}"
+          }
+        },
+        {
+          "fill": {
+            "Name in Kazakh": "UAT мән 2"
+          }
+        },
+        {
+          "fill": {
+            "Name in Russian": "UAT значение 2"
+          }
+        },
+        {
+          "fill": {
+            "Name in English": "UAT value 2"
+          }
+        },
+        {
+          "click": {
+            "id": "dict-add-submit"
+          }
+        },
+        {
+          "expect_readable_refusal": "Code"
+        },
+        {
+          "expect_text": "This code is already used in the dictionary."
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the preview picker of the screen and sees the new value in the list of choices.",
+      "ui": [
+        {
+          "click": {
+            "id": "dict-preview-input"
+          }
+        },
+        {
+          "expect_visible": "UAT value"
+        },
+        {
+          "screenshot": "dictionaries-preview"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator hides the new value: its status turns to Hidden and the value stays in the table.",
+      "ui": [
+        {
+          "click": {
+            "id": "dict-toggle-${uat_code}"
+          }
+        },
+        {
+          "expect_text": "Hidden"
+        },
+        {
+          "expect_row": "UAT value"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the 'Used by' panel of Countries: the module fields that use the dictionary, or 'not used by any module yet'.",
+      "ui": [
+        {
+          "expect_visible": "Used by"
+        },
+        {
+          "expect_text": "Not used by any module yet."
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "The value of the run is hidden whatever the run did: a hidden value stays readable and a code is never reused, so the run leaves no active value behind.",
+      "do": {
+        "api": "PUT",
+        "path": "//${tenant_slug}.${hostname_suffix}/api/v1/dictionaries/countries/${uat_code}",
+        "body": {
+          "active": false
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

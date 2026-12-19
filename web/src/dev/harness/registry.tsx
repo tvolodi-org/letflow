@@ -171,6 +171,7 @@ import { hrRegistersScreens } from './fixtures/hrRegisters'
 import { hrHiringsScreens } from './fixtures/hrHirings'
 import { hrSeriesScreens } from './fixtures/hrSeries'
 import { timeCodesScreens } from './fixtures/timeCodes'
+import { dictionariesScreens } from './fixtures/dictionaries'
 import { tenantsPageScreens } from './fixtures/tenantsPage'
 import { moduleInstallScreens } from './fixtures/moduleInstall'
 import { hrTimesheetScreens } from './fixtures/hrTimesheet'
@@ -553,5 +554,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrLeaveScreens,
     ...conclusionScreens,
     ...hrScreens,
+    ...dictionariesScreens,
   ].map(s => [s.name, s]),
 )

@@ -183,6 +183,7 @@ defmodule Letflow.Gh2622CiCdTimeoutsTest do
           {"SHARDS", shards},
           {"UAT_FILTER", uat_filter},
           {"UAT", uat},
+          {"CITATIONS", "success"},
           {"MODE", "selective"},
           {"REASON", "timeout regression"},
           {"GITHUB_STEP_SUMMARY", "/dev/null"}

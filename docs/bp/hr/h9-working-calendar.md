@@ -138,10 +138,10 @@ change of `working_day?/2`; (C) keep the five-day week and let the tenant expres
 would then be a `worked_instead` row, and that kind may stand alone on its own — D3). **BA recommendation: (C) now, (A) in p3** —
 (C) needs no core change and no new setting, and the `worked_instead` kind is exactly what it means.
 
-Two honest limits of (C), both said here so that nobody is surprised: the row itself does not exist today (no tenant can write any
-row of any calendar — this slice builds that), and a tenant `worked_instead` Saturday becomes a working day of the timesheet only
-when the readers switch onto the tenant's rows (p3, section 7). Until then the country table decides, as it decides today. The owner
-decides; nothing of this is built in H9.
+Two honest limits of (C), both said here so that nobody is surprised: the row itself did not exist when this page was written (no
+tenant could write any row of any calendar — H9-1 builds that: the take-over and the writes of a day), and a tenant
+`worked_instead` Saturday becomes a working day of the timesheet only when the readers switch onto the tenant's rows (p3, section
+7). Until then the country table decides, as it decides today. The owner decides; the switch of the readers is not built in H9.
 
 ### 3.5 The routes of the screen (planned, not on main)
 
@@ -150,7 +150,7 @@ decides; nothing of this is built in H9.
 | `GET /api/v1/modules/hr/working-calendar?year=` | `:HrAccess` | 200 `{"items": [...], "year": n, "source": "company"|"country", "schedule": {...}}` — the effective days of the year and the state of the year |
 | `GET /api/v1/modules/hr/working-calendar/:id` | `:HrAccess` | 200 the day; 404 for an id that is not a day of this tenant (INV-5) |
 | `POST /api/v1/modules/hr/working-calendar/:year/take-over` | `:HrAccess` | 200 the year (the company's own calendar of that year); 422 `calendar_year_taken` |
-| `POST /api/v1/modules/hr/working-calendar` | `:HrAccess` | 201 the day (or the two rows of a swap); 422 the reason codes of section 5.4 |
+| `POST /api/v1/modules/hr/working-calendar` | `:HrAccess` | 201 the day (the other half of a swap carries its `pair_id` and is read through `GET /api/v1/modules/hr/working-calendar/:id`); 422 the reason codes of section 5.4 |
 | `PATCH /api/v1/modules/hr/working-calendar/:id` | `:HrAccess` | 200 the day; 422 `calendar_day_cancelled` |
 | `DELETE /api/v1/modules/hr/working-calendar/:id` | `:HrAccess` | 204 (the row, or both rows of a swap); 422 `calendar_day_in_use` |
 | `POST /api/v1/modules/hr/working-calendar/:id/cancel` | `:HrAccess` | 200 the day, state `cancelled`; 422 `calendar_day_cancelled` |
@@ -256,8 +256,9 @@ the default over (D2) and then edits the company's own rows. The `source` column
 the row, the old and the new values), as every tenant configuration change does. The log of a day is read on the card; the pattern
 is the HR card's change log (`GET /employees/:id/history`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history`).
 
-**D8. The refusals.** A caller without `:HrAccess` gets the plain 404 (INV-5) on every route, and the id is no oracle. The reason
-codes of the writes are in section 5.4. Nothing is written when a write is refused.
+**D8. The refusals.** A caller without `:HrAccess` is refused with 403 on every route (the permission is not concealed; the
+platform's own rule, `lib/letflow/plugs/authorize.ex`), and an id that is not a day of this tenant gets the plain 404 (INV-5), so
+the id is no oracle. The reason codes of the writes are in section 5.4. Nothing is written when a write is refused.
 
 **D9. The screen is the Chief HR Officer's; the company's director does not get it.** The calendar carries no personal data, but it
 is HR configuration and the officer owns the entry of the calendar (A-11). The tenant administrator has no `:HrAccess` (the carve-out
@@ -475,7 +476,7 @@ docs test` returned nothing on 15 Dec 2026, and no open branch holds one. All ro
 | BP-HR-94 | Correct, cancel or delete a day of the working calendar | Chief HR Officer (`HrAccess`) | the edit form in the panel (`PATCH .../:id`); the cancel (`POST .../:id/cancel`); the delete (`DELETE .../:id`) | the day is corrected, kept as cancelled, or removed |
 | BP-HR-95 | Print the working calendar of a year | Chief HR Officer (`HrAccess`) | the print buttons of the list; the filled print of the year (`GET /api/v1/modules/hr/working-calendar/print`); the empty print (`GET /api/v1/modules/hr/working-calendar/print-empty`); the KZ default template `hr_working_calendar`; the print log line | the printed calendar of the year |
 
-The refusal of every row: a caller without `:HrAccess` gets the plain 404 on every route and nothing changes; a day of another
+The refusal of every row: a caller without `:HrAccess` is refused with 403 on every route and nothing changes; a day of another
 tenant is not reachable (INV-1, and no route takes a tenant id, INV-10).
 
 **Which side of the rule of thumb (D-223) each row is on.** The calendar is master data with a human typing it: no routing, no
@@ -500,13 +501,14 @@ files: `ru`; viewport 1440x900. All data invented.
 ## 11. Build tasks of the slice (in order; each under about 500 lines and 15 files)
 
 The audit sized the calendar entry as a missing screen of a known row; this slice is one small module. Paths under
-`lib/letflow/modules/hr/` and `web/src/modules/hr/` are **planned, not yet on main** for the calendar parts (the module itself is on
-main since H1). Every backend task adds a tenant data path: it goes through the security review and moves the route-count and scope
+`lib/letflow/modules/hr/` and `web/src/modules/hr/` were **planned, not yet on main** when this page was written for the calendar
+parts (the module itself is on main since H1; the backend of the slice is on main since H9-1, the web parts come with H9-3 and H9-4).
+Every backend task adds a tenant data path: it goes through the security review and moves the route-count and scope
 pins (`length(snapshot) ==`). Every web task carries its browser scenario file and the screenshot matrix.
 
 | # | Task (title proposal) | Files (planned) | Needs | Acceptance (checkable) |
 |---|---|---|---|---|
-| H9-1 | `feat(hr): the working calendar of a year (the company's own rows over the country default)` | the two tenant tables and their migrations (registered in the manifest of `Letflow.TenantProvisioning`), the module `Letflow.Modules.Hr.WorkingCalendar` (the effective rows, the rows-aware readers of the reader section, the take-over, the create, the edit, the cancel, the delete), the routes and their rows in the module's access file `priv/modules/hr/access.json`, the change-log line, the tests (the refusals of the fields-of-the-day section, a cross-tenant negative test, a no-permission test as not found); about five hundred lines, eleven files | H1 merged (the module and the `:HrAccess`) | the list answers the effective days of the year and the state of the year; a company's rows win over the country rows; the take-over writes the country rows as the company's rows and is refused the second time; a day cannot be typed into a year that is not the company's own; the four kinds are refused outside the list; the delete is refused for a year with a closed month; the rows-aware readers answer as the reader section says |
+| H9-1 | `feat(hr): the working calendar of a year (the company's own rows over the country default)` | the two tenant tables and their migrations (registered in the manifest of `Letflow.TenantProvisioning`), the module `Letflow.Modules.Hr.WorkingCalendar` (the effective rows, the rows-aware readers of the reader section, the take-over, the create, the edit, the cancel, the delete), the routes and their rows in the module's access file `priv/modules/hr/access.json`, the change-log line, the tests (the refusals of the fields-of-the-day section, a cross-tenant negative test, a no-permission test); about five hundred lines, eleven files | H1 merged (the module and the `:HrAccess`) | the list answers the effective days of the year and the state of the year; a company's rows win over the country rows; the take-over writes the country rows as the company's rows and is refused the second time; a day cannot be typed into a year that is not the company's own; the four kinds are refused outside the list; the delete is refused for a year with a closed month; the rows-aware readers answer as the reader section says; the refusals of the two tests are the platform's own: a caller without `:HrAccess` is refused and an id of another tenant is a plain not-found (the codes are in D8) |
 | H9-2 | `feat(hr): the print of the working calendar (the KZ default template `hr_working_calendar`, filled and empty)` | the layout file `priv/print_forms/hr_working_calendar.json`, the labels in `priv/print_forms/messages.json`, the entry in the print forms of the KZ pack, the mapper and the two print routes, the print log line, the registry of the web and its messages, the tests; about three hundred and fifty lines, eight files | H9-1 | the filled sheet carries the months table and the register of the days; the empty sheet carries no date and no name and is never refused for an empty year; a tenant's own copy of the template is used when it has one |
 | H9-3 | `feat(web): the working calendar screen (the ONE ListDetail: the days of the year, the month grid, the day card and the forms in the panel)` | the screen, the routes of `hrRoutes.tsx`, the messages (ru/en/kk), the unit tests, the harness fixture, the shots, the browser file `BP-HR-91-calendar-ui.json`; about four hundred and fifty lines, ten files | H9-1 | the list shows the days of the year with the source; the panel holds the card and the forms; the grid opens the day; the browser file passes the format guard; the shots matrix is complete |
 | H9-4 | `feat(web): the create, the edit, the cancel and the delete of a day, and the swap form` | the forms of the panel (holiday, shortened day, swap, substitute day off), the refusal messages, the unit tests, the browser files `BP-HR-92`, `BP-HR-93`; about four hundred lines, nine files | H9-3 | the refusals of the fields-of-the-day section are shown on the form; the two halves of a swap move together; a substitute day off stands alone; the delete of a row of a year with a closed month is refused |
@@ -521,7 +523,7 @@ the nine call sites of section 7.2).
 
 1. **The 6-day week and the extra working days** (section 3.4): a deviation of the platform, flagged to the owner with the three
    options. The BA recommends (C) now (a working Saturday is a `worked_instead` row) and (A) in p3. Two limits of (C) are named in
-   section 3.4: the row itself does not exist until this slice is built, and it only reaches the timesheet when the readers switch
+   section 3.4: the row itself did not exist until H9-1 built it, and it only reaches the timesheet when the readers switch
    (p3).
 2. **The switch of the readers** (section 7): the timesheet and the leave day count read the tenant's calendar in the WORKFLOW slice
    (p3), not here. Until then the country's rows are what they read, and the entity and the rows-aware reader are in place for the

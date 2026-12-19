@@ -240,12 +240,12 @@ describe('side menu hierarchy', { timeout: 30_000 }, () => {
     expect(stockLinks()).toHaveLength(6)
   })
 
-  it('a failed answer gives today’s flat menu', async () => {
+  it('a failed answer draws no module item and no group (T-4711: the web keeps no list of its own)', async () => {
     getMenu.mockRejectedValue(new Error('boom'))
     const client = await renderShell()
     await vi.waitFor(() => expect(client.getQueryState(['tenant', 'tid', 'me', 'modules', 'menu'])?.status).toBe('error'))
-    await screen.findByRole('link', { name: 'Stock documents' })
+    await screen.findByRole('link', { name: 'Instances' })
     expect(document.querySelectorAll('.lf-sidenav__branch')).toHaveLength(0)
-    expect(stockLinks()).toContain('/admin/stock/quick-count')
+    expect(stockLinks()).toEqual([])
   })
 })
