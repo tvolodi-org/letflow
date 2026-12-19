@@ -6,6 +6,7 @@ export const hrNavLabels: ModuleWords = {
   en: {
     '/admin/hr/employees': 'Employees (HR)',
     '/admin/hr/orders': 'Orders',
+    '/admin/hr/series': 'Order numbering',
     '/hr/timesheets': 'Timesheet',
     '/admin/hr/hirings': 'Hirings',
     '/admin/hr/registers/contracts': 'Registers (HR)',
@@ -13,6 +14,7 @@ export const hrNavLabels: ModuleWords = {
   ru: {
     '/admin/hr/employees': 'Сотрудники (HR)',
     '/admin/hr/orders': 'Приказы',
+    '/admin/hr/series': 'Нумерация приказов',
     '/hr/timesheets': 'Табель',
     '/admin/hr/hirings': 'Наймы',
     '/admin/hr/registers/contracts': 'Реестры (HR)',
@@ -20,6 +22,7 @@ export const hrNavLabels: ModuleWords = {
   kk: {
     '/admin/hr/employees': 'Қызметкерлер (HR)',
     '/admin/hr/orders': 'Бұйрықтар',
+    '/admin/hr/series': 'Бұйрықтарды нөмірлеу',
     '/hr/timesheets': 'Табель',
     '/admin/hr/hirings': 'Жалдаулар',
     '/admin/hr/registers/contracts': 'Реестрлер (HR)',

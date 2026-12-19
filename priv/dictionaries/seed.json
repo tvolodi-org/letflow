@@ -1,0 +1,697 @@
+{
+ "version": 1,
+ "dictionaries": {
+  "countries": [
+   {
+    "code": "KZ",
+    "names": {
+     "kk": "Қазақстан",
+     "ru": "Казахстан",
+     "en": "Kazakhstan"
+    },
+    "sort": 10
+   },
+   {
+    "code": "RU",
+    "names": {
+     "kk": "Ресей",
+     "ru": "Россия",
+     "en": "Russia"
+    },
+    "sort": 20
+   },
+   {
+    "code": "UZ",
+    "names": {
+     "kk": "Өзбекстан",
+     "ru": "Узбекистан",
+     "en": "Uzbekistan"
+    },
+    "sort": 30
+   },
+   {
+    "code": "KG",
+    "names": {
+     "kk": "Қырғызстан",
+     "ru": "Киргизия",
+     "en": "Kyrgyzstan"
+    },
+    "sort": 40
+   },
+   {
+    "code": "TJ",
+    "names": {
+     "kk": "Тәжікстан",
+     "ru": "Таджикистан",
+     "en": "Tajikistan"
+    },
+    "sort": 50
+   },
+   {
+    "code": "TM",
+    "names": {
+     "kk": "Түрікменстан",
+     "ru": "Туркменистан",
+     "en": "Turkmenistan"
+    },
+    "sort": 60
+   },
+   {
+    "code": "AZ",
+    "names": {
+     "kk": "Әзербайжан",
+     "ru": "Азербайджан",
+     "en": "Azerbaijan"
+    },
+    "sort": 70
+   },
+   {
+    "code": "AM",
+    "names": {
+     "kk": "Армения",
+     "ru": "Армения",
+     "en": "Armenia"
+    },
+    "sort": 80
+   },
+   {
+    "code": "GE",
+    "names": {
+     "kk": "Грузия",
+     "ru": "Грузия",
+     "en": "Georgia"
+    },
+    "sort": 90
+   },
+   {
+    "code": "BY",
+    "names": {
+     "kk": "Беларусь",
+     "ru": "Беларусь",
+     "en": "Belarus"
+    },
+    "sort": 100
+   },
+   {
+    "code": "UA",
+    "names": {
+     "kk": "Украина",
+     "ru": "Украина",
+     "en": "Ukraine"
+    },
+    "sort": 110
+   },
+   {
+    "code": "MD",
+    "names": {
+     "kk": "Молдова",
+     "ru": "Молдова",
+     "en": "Moldova"
+    },
+    "sort": 120
+   },
+   {
+    "code": "CN",
+    "names": {
+     "kk": "Қытай",
+     "ru": "Китай",
+     "en": "China"
+    },
+    "sort": 130
+   },
+   {
+    "code": "MN",
+    "names": {
+     "kk": "Моңғолия",
+     "ru": "Монголия",
+     "en": "Mongolia"
+    },
+    "sort": 140
+   },
+   {
+    "code": "AF",
+    "names": {
+     "kk": "Ауғанстан",
+     "ru": "Афганистан",
+     "en": "Afghanistan"
+    },
+    "sort": 150
+   },
+   {
+    "code": "TR",
+    "names": {
+     "kk": "Түркия",
+     "ru": "Турция",
+     "en": "Turkey"
+    },
+    "sort": 160
+   },
+   {
+    "code": "IR",
+    "names": {
+     "kk": "Иран",
+     "ru": "Иран",
+     "en": "Iran"
+    },
+    "sort": 170
+   },
+   {
+    "code": "PK",
+    "names": {
+     "kk": "Пәкістан",
+     "ru": "Пакистан",
+     "en": "Pakistan"
+    },
+    "sort": 180
+   },
+   {
+    "code": "IN",
+    "names": {
+     "kk": "Үндістан",
+     "ru": "Индия",
+     "en": "India"
+    },
+    "sort": 190
+   },
+   {
+    "code": "JP",
+    "names": {
+     "kk": "Жапония",
+     "ru": "Япония",
+     "en": "Japan"
+    },
+    "sort": 200
+   },
+   {
+    "code": "KR",
+    "names": {
+     "kk": "Корея Республикасы",
+     "ru": "Республика Корея",
+     "en": "South Korea"
+    },
+    "sort": 210
+   },
+   {
+    "code": "KP",
+    "names": {
+     "kk": "КХДР",
+     "ru": "КНДР",
+     "en": "North Korea"
+    },
+    "sort": 220
+   },
+   {
+    "code": "VN",
+    "names": {
+     "kk": "Вьетнам",
+     "ru": "Вьетнам",
+     "en": "Vietnam"
+    },
+    "sort": 230
+   },
+   {
+    "code": "TH",
+    "names": {
+     "kk": "Тайланд",
+     "ru": "Таиланд",
+     "en": "Thailand"
+    },
+    "sort": 240
+   },
+   {
+    "code": "ID",
+    "names": {
+     "kk": "Индонезия",
+     "ru": "Индонезия",
+     "en": "Indonesia"
+    },
+    "sort": 250
+   },
+   {
+    "code": "MY",
+    "names": {
+     "kk": "Малайзия",
+     "ru": "Малайзия",
+     "en": "Malaysia"
+    },
+    "sort": 260
+   },
+   {
+    "code": "SG",
+    "names": {
+     "kk": "Сингапур",
+     "ru": "Сингапур",
+     "en": "Singapore"
+    },
+    "sort": 270
+   },
+   {
+    "code": "AE",
+    "names": {
+     "kk": "Біріккен Араб Әмірліктері",
+     "ru": "Объединённые Арабские Эмираты",
+     "en": "United Arab Emirates"
+    },
+    "sort": 280
+   },
+   {
+    "code": "SA",
+    "names": {
+     "kk": "Сауд Арабиясы",
+     "ru": "Саудовская Аравия",
+     "en": "Saudi Arabia"
+    },
+    "sort": 290
+   },
+   {
+    "code": "IL",
+    "names": {
+     "kk": "Израиль",
+     "ru": "Израиль",
+     "en": "Israel"
+    },
+    "sort": 300
+   },
+   {
+    "code": "EG",
+    "names": {
+     "kk": "Мысыр",
+     "ru": "Египет",
+     "en": "Egypt"
+    },
+    "sort": 310
+   },
+   {
+    "code": "DE",
+    "names": {
+     "kk": "Германия",
+     "ru": "Германия",
+     "en": "Germany"
+    },
+    "sort": 320
+   },
+   {
+    "code": "FR",
+    "names": {
+     "kk": "Франция",
+     "ru": "Франция",
+     "en": "France"
+    },
+    "sort": 330
+   },
+   {
+    "code": "GB",
+    "names": {
+     "kk": "Ұлыбритания",
+     "ru": "Великобритания",
+     "en": "United Kingdom"
+    },
+    "sort": 340
+   },
+   {
+    "code": "IT",
+    "names": {
+     "kk": "Италия",
+     "ru": "Италия",
+     "en": "Italy"
+    },
+    "sort": 350
+   },
+   {
+    "code": "ES",
+    "names": {
+     "kk": "Испания",
+     "ru": "Испания",
+     "en": "Spain"
+    },
+    "sort": 360
+   },
+   {
+    "code": "PT",
+    "names": {
+     "kk": "Португалия",
+     "ru": "Португалия",
+     "en": "Portugal"
+    },
+    "sort": 370
+   },
+   {
+    "code": "NL",
+    "names": {
+     "kk": "Нидерланд",
+     "ru": "Нидерланды",
+     "en": "Netherlands"
+    },
+    "sort": 380
+   },
+   {
+    "code": "BE",
+    "names": {
+     "kk": "Бельгия",
+     "ru": "Бельгия",
+     "en": "Belgium"
+    },
+    "sort": 390
+   },
+   {
+    "code": "CH",
+    "names": {
+     "kk": "Швейцария",
+     "ru": "Швейцария",
+     "en": "Switzerland"
+    },
+    "sort": 400
+   },
+   {
+    "code": "AT",
+    "names": {
+     "kk": "Аустрия",
+     "ru": "Австрия",
+     "en": "Austria"
+    },
+    "sort": 410
+   },
+   {
+    "code": "PL",
+    "names": {
+     "kk": "Польша",
+     "ru": "Польша",
+     "en": "Poland"
+    },
+    "sort": 420
+   },
+   {
+    "code": "CZ",
+    "names": {
+     "kk": "Чехия",
+     "ru": "Чехия",
+     "en": "Czechia"
+    },
+    "sort": 430
+   },
+   {
+    "code": "SK",
+    "names": {
+     "kk": "Словакия",
+     "ru": "Словакия",
+     "en": "Slovakia"
+    },
+    "sort": 440
+   },
+   {
+    "code": "HU",
+    "names": {
+     "kk": "Венгрия",
+     "ru": "Венгрия",
+     "en": "Hungary"
+    },
+    "sort": 450
+   },
+   {
+    "code": "RO",
+    "names": {
+     "kk": "Румыния",
+     "ru": "Румыния",
+     "en": "Romania"
+    },
+    "sort": 460
+   },
+   {
+    "code": "BG",
+    "names": {
+     "kk": "Болгария",
+     "ru": "Болгария",
+     "en": "Bulgaria"
+    },
+    "sort": 470
+   },
+   {
+    "code": "RS",
+    "names": {
+     "kk": "Сербия",
+     "ru": "Сербия",
+     "en": "Serbia"
+    },
+    "sort": 480
+   },
+   {
+    "code": "GR",
+    "names": {
+     "kk": "Грекия",
+     "ru": "Греция",
+     "en": "Greece"
+    },
+    "sort": 490
+   },
+   {
+    "code": "SE",
+    "names": {
+     "kk": "Швеция",
+     "ru": "Швеция",
+     "en": "Sweden"
+    },
+    "sort": 500
+   },
+   {
+    "code": "NO",
+    "names": {
+     "kk": "Норвегия",
+     "ru": "Норвегия",
+     "en": "Norway"
+    },
+    "sort": 510
+   },
+   {
+    "code": "FI",
+    "names": {
+     "kk": "Финляндия",
+     "ru": "Финляндия",
+     "en": "Finland"
+    },
+    "sort": 520
+   },
+   {
+    "code": "DK",
+    "names": {
+     "kk": "Дания",
+     "ru": "Дания",
+     "en": "Denmark"
+    },
+    "sort": 530
+   },
+   {
+    "code": "LT",
+    "names": {
+     "kk": "Литва",
+     "ru": "Литва",
+     "en": "Lithuania"
+    },
+    "sort": 540
+   },
+   {
+    "code": "LV",
+    "names": {
+     "kk": "Латвия",
+     "ru": "Латвия",
+     "en": "Latvia"
+    },
+    "sort": 550
+   },
+   {
+    "code": "EE",
+    "names": {
+     "kk": "Эстония",
+     "ru": "Эстония",
+     "en": "Estonia"
+    },
+    "sort": 560
+   },
+   {
+    "code": "US",
+    "names": {
+     "kk": "Америка Құрама Штаттары",
+     "ru": "Соединённые Штаты Америки",
+     "en": "United States"
+    },
+    "sort": 570
+   },
+   {
+    "code": "CA",
+    "names": {
+     "kk": "Канада",
+     "ru": "Канада",
+     "en": "Canada"
+    },
+    "sort": 580
+   },
+   {
+    "code": "BR",
+    "names": {
+     "kk": "Бразилия",
+     "ru": "Бразилия",
+     "en": "Brazil"
+    },
+    "sort": 590
+   },
+   {
+    "code": "MX",
+    "names": {
+     "kk": "Мексика",
+     "ru": "Мексика",
+     "en": "Mexico"
+    },
+    "sort": 600
+   },
+   {
+    "code": "AU",
+    "names": {
+     "kk": "Аустралия",
+     "ru": "Австралия",
+     "en": "Australia"
+    },
+    "sort": 610
+   }
+  ],
+  "legal_document_types": [
+   {
+    "code": "id_card",
+    "names": {
+     "kk": "Азаматтың жеке куәлігі",
+     "ru": "Удостоверение личности гражданина",
+     "en": "ID card of a citizen"
+    },
+    "sort": 10
+   },
+   {
+    "code": "passport",
+    "names": {
+     "kk": "Азаматтың төлқұжаты",
+     "ru": "Паспорт гражданина",
+     "en": "Passport of a citizen"
+    },
+    "sort": 20
+   },
+   {
+    "code": "residence_permit",
+    "names": {
+     "kk": "Тұруға ықтиярхат",
+     "ru": "Вид на жительство",
+     "en": "Residence permit"
+    },
+    "sort": 30
+   },
+   {
+    "code": "stateless_certificate",
+    "names": {
+     "kk": "Азаматтығы жоқ адамның куәлігі",
+     "ru": "Удостоверение лица без гражданства",
+     "en": "Certificate of a stateless person"
+    },
+    "sort": 40
+   },
+   {
+    "code": "foreign_passport",
+    "names": {
+     "kk": "Шетел азаматының төлқұжаты",
+     "ru": "Паспорт иностранного гражданина",
+     "en": "Passport of a foreigner"
+    },
+    "sort": 50
+   },
+   {
+    "code": "refugee_certificate",
+    "names": {
+     "kk": "Босқын куәлігі",
+     "ru": "Удостоверение беженца",
+     "en": "Refugee certificate"
+    },
+    "sort": 60
+   }
+  ],
+  "state_organizations": [
+   {
+    "code": "mia",
+    "names": {
+     "kk": "Ішкі істер министрлігі",
+     "ru": "Министерство внутренних дел",
+     "en": "Ministry of Internal Affairs"
+    },
+    "sort": 10
+   },
+   {
+    "code": "moj",
+    "names": {
+     "kk": "Әділет министрлігі",
+     "ru": "Министерство юстиции",
+     "en": "Ministry of Justice"
+    },
+    "sort": 20
+   },
+   {
+    "code": "migration_service",
+    "names": {
+     "kk": "Көші-қон қызметі",
+     "ru": "Миграционная служба",
+     "en": "Migration service"
+    },
+    "sort": 30
+   }
+  ],
+  "education_levels": [
+   {
+    "code": "secondary",
+    "names": {
+     "kk": "Орта білім",
+     "ru": "Среднее",
+     "en": "Secondary"
+    },
+    "sort": 10
+   },
+   {
+    "code": "vocational",
+    "names": {
+     "kk": "Техникалық және кәсіптік білім",
+     "ru": "Среднее специальное",
+     "en": "Vocational"
+    },
+    "sort": 20
+   },
+   {
+    "code": "incomplete_higher",
+    "names": {
+     "kk": "Аяқталмаған жоғары білім",
+     "ru": "Неполное высшее",
+     "en": "Incomplete higher"
+    },
+    "sort": 30
+   },
+   {
+    "code": "higher",
+    "names": {
+     "kk": "Жоғары білім",
+     "ru": "Высшее",
+     "en": "Higher"
+    },
+    "sort": 40
+   },
+   {
+    "code": "master",
+    "names": {
+     "kk": "Магистр",
+     "ru": "Магистр",
+     "en": "Master"
+    },
+    "sort": 50
+   },
+   {
+    "code": "doctor",
+    "names": {
+     "kk": "Doctor/PhD",
+     "ru": "Доктор/PhD",
+     "en": "Doctor / PhD"
+    },
+    "sort": 60
+   }
+  ]
+ }
+}

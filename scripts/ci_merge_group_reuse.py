@@ -39,7 +39,12 @@ LEGS = {
     "mobile": "Mobile gate (flutter analyze + test + build)",
     "uat": "UAT tooling tests",
 }
-CI_MAY_SKIP = set(LEGS.values()) | {"Selective CI markers (main)", "Merge-group reuse decision"}
+CI_MAY_SKIP = set(LEGS.values()) | {
+    "Selective CI markers (main)",
+    "Merge-group reuse decision",
+    "Extended proof dispatch (fix PR)",
+    "Extended proof verdict (fix PR)",
+}
 CI_MUST_PASS = {
     "Detect changed paths",
     "Backend static checks + isolated tails",

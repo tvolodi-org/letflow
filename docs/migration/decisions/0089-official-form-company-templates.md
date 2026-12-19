@@ -51,6 +51,18 @@ The texts of the skeleton come only from the platform's catalog `priv/print_form
 (ru or kk); a company never types a legal word. Free text typed by the company prints as typed, in both languages; its
 correctness is the company's responsibility (UAT assumption, to be confirmed by the process owner).
 
+**Amendment (T-4732, 18 Dec 2026).** The print language of a form is the set of languages its own catalog texts exist
+in: the state forms (З-1..З-7, Инв-8/10/18, ДА-1..4) carry the legal wording, which exists in Russian and Kazakh only,
+and they keep exactly that; a working form (the plain acts, the plain count paperwork) carries the application's own
+neutral labels, which exist in the product's three languages, and its print language follows the active interface
+language (REQ-738). The engine prints a form in a third language when the catalog holds that language's text for every
+label of the form, and refuses it with `{:error, :lang_not_supported}` (no bytes) when one label has none: a form is
+never printed half in a language.
+Sources: REQ-736 (gh 3861), REQ-737 (gh 3860) and REQ-738 (gh 3859) of `docs/requirements.yaml`;
+`docs/status/official-forms-audit.md` (T-1906, 13 Nov 2026); the owner's standard-practice baseline of the team
+repository (`project/skills/letflow-standard-practice.md`), items 7 (one way to do a thing, platform-wide) and 10
+(small companies can use it).
+
 **Reasons.** The owner wants the printed forms to follow the company's Word layout; the order prescribes the wording, the
 columns and the signatures, not the margins. Keeping the wording in one reviewed catalog is the rule the mapping already
 follows (design section 1.1).
@@ -150,6 +162,15 @@ process owner, and S1 may only tighten it):
   atom without an explicit `false` clause above it); not granted to any other ready-made role; a company-defined role may
   be given it under [0088](0088-permission-only-access-tenant-defined-roles.md). It is distinct from 0068's
   `DocumentPrintTemplatesManage`. Printing keeps the module's own read permission.
+
+**Amendment (T-4732, 18 Dec 2026).** A print takes the language of the form, as the D1 amendment states: the print
+engine renders a form in every language its own catalog texts exist in, and refuses a language the form has no text for
+(`{:error, :lang_not_supported}`, no bytes) instead of printing it half. The company template of a form serves every
+language of that form: the platform's own words are filled from the catalog per language, the company's own text prints
+as typed, in every language. The stored locales of a template stay `default`, `ru` and `kk` (the language row wins over
+`default`), so a print in a third language reads the `default` row of the form.
+Sources: REQ-736 (gh 3861), REQ-737 (gh 3860) and REQ-738 (gh 3859) of `docs/requirements.yaml`;
+`docs/status/official-forms-audit.md` (T-1906, 13 Nov 2026); the D1 amendment above.
 
 ### D6. PDF stays the platform layout
 

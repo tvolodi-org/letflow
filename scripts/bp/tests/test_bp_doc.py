@@ -35,10 +35,10 @@ class ToolCase(unittest.TestCase):
         shutil.copytree(FIXTURE, self.root)
 
     def run_tool(self, *args):
-        """Run the tool on the fixture; returns (exit code, stdout)."""
+        """Run the tool on the fixture; returns (exit code, stdout and stderr)."""
         argv = ["--root", str(self.root)] + list(args)
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = bp_doc.main(argv)
         return code, out.getvalue()
 
@@ -229,6 +229,115 @@ class Product(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = bp_doc.main(["--root", str(ROOT), "--check"])
         self.assertEqual(code, 0, out.getvalue())
+
+
+class Rows(ToolCase):
+    """A map that is split: the row files are the source of truth, the map is generated."""
+
+    def rows_path(self, name):
+        return self.root / "docs/bp/rowsdemo/rows" / name
+
+    def write_row(self, name, row):
+        self.rows_path(name).write_text(
+            json.dumps(row, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+
+    def test_the_write_mode_builds_the_map_from_the_row_files(self):
+        code, out = self.run_tool("--write", "rowsdemo")
+        self.assertEqual(code, 0, out)
+        self.assertIn("wrote docs/bp/rowsdemo.json (from docs/bp/rowsdemo/rows/)", out)
+        self.assertIn("wrote docs/bp/rowsdemo.md", out)
+        entries = json.loads((self.root / "docs/bp/rowsdemo.json").read_text(encoding="utf-8"))
+        self.assertEqual([e["id"] for e in entries], ["BP-ROWSDEMO-01", "BP-ROWSDEMO-02"])
+
+    def test_the_write_mode_leaves_the_bytes_of_an_unchanged_map_alone(self):
+        before = (self.root / "docs/bp/rowsdemo.json").read_bytes()
+        code, _out = self.run_tool("--write", "rowsdemo")
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / "docs/bp/rowsdemo.json").read_bytes(), before)
+
+    def test_the_check_passes_when_the_map_equals_the_row_files(self):
+        code, out = self.run_tool("--check", "rowsdemo")
+        self.assertEqual(code, 0, out)
+        self.assertIn("bp_doc --check: PASS", out)
+
+    def test_the_check_fails_when_a_row_changed_and_the_map_did_not(self):
+        row = json.loads(self.rows_path("BP-ROWSDEMO-01.json").read_text(encoding="utf-8"))
+        row["title"] = "Receive the goods of the demo, edited"
+        self.write_row("BP-ROWSDEMO-01.json", row)
+        code, out = self.run_tool("--check", "rowsdemo")
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR docs/bp/rowsdemo.json: differs from the map the row files generate", out)
+        self.assertIn("python3 scripts/bp/bp_doc.py --write rowsdemo", out)
+        self.assertIn("bp_doc --check: FAIL", out)
+
+    def test_the_write_mode_repairs_the_map_after_a_row_changed(self):
+        row = json.loads(self.rows_path("BP-ROWSDEMO-01.json").read_text(encoding="utf-8"))
+        row["title"] = "Receive the goods of the demo, edited"
+        self.write_row("BP-ROWSDEMO-01.json", row)
+        code, out = self.run_tool("--write", "rowsdemo")
+        self.assertEqual(code, 0, out)
+        code, out = self.run_tool("--check", "rowsdemo")
+        self.assertEqual(code, 0, out)
+        self.assertIn("bp_doc --check: PASS", out)
+
+    def test_the_check_fails_when_the_map_was_edited_by_hand(self):
+        path = self.root / "docs/bp/rowsdemo.json"
+        entries = json.loads(path.read_text(encoding="utf-8"))
+        entries[0]["title"] = "edited by hand"
+        path.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        code, out = self.run_tool("--check", "rowsdemo")
+        self.assertEqual(code, 1)
+        self.assertIn("differs from the map the row files generate", out)
+        self.assertIn("bp_doc --check: FAIL", out)
+
+    def test_the_check_fails_when_a_row_file_is_not_in_the_order(self):
+        self.write_row("BP-ROWSDEMO-03.json", {"id": "BP-ROWSDEMO-03", "area": "rowsdemo"})
+        code, out = self.run_tool("--check", "rowsdemo")
+        self.assertEqual(code, 1)
+        self.assertIn("the order file does not name this row", out)
+        self.assertIn("bp_doc --check: FAIL", out)
+
+    def test_the_check_fails_when_the_order_names_a_row_without_a_file(self):
+        self.rows_path("BP-ROWSDEMO-02.json").unlink()
+        code, out = self.run_tool("--check", "rowsdemo")
+        self.assertEqual(code, 1)
+        self.assertIn("the order file lists this row, but the file is missing", out)
+        self.assertIn("bp_doc --check: FAIL", out)
+
+    def test_the_check_fails_when_a_row_does_not_say_its_own_id(self):
+        self.write_row("BP-ROWSDEMO-02.json", {"id": "BP-ROWSDEMO-09", "area": "rowsdemo"})
+        code, out = self.run_tool("--check", "rowsdemo")
+        self.assertEqual(code, 1)
+        self.assertIn("the row says id", out)
+        self.assertIn("bp_doc --check: FAIL", out)
+
+    def test_the_write_mode_refuses_a_broken_set_of_rows(self):
+        self.rows_path("BP-ROWSDEMO-02.json").unlink()
+        code, out = self.run_tool("--write", "rowsdemo")
+        self.assertEqual(code, 2)
+        self.assertIn("the order file lists this row, but the file is missing", out)
+
+    def test_a_map_without_rows_is_not_split(self):
+        self.assertFalse(bp_doc.is_split(self.root, "demo"))
+        self.assertTrue(bp_doc.is_split(self.root, "rowsdemo"))
+
+
+class ProductRows(unittest.TestCase):
+    """The committed map of a split area equals the map its row files generate."""
+
+    def test_the_committed_hr_map_equals_the_map_its_row_files_generate(self):
+        entries, problems = bp_doc.load_rows(ROOT, "hr")
+        self.assertEqual(problems, [])
+        committed = (ROOT / "docs/bp/hr.json").read_text(encoding="utf-8")
+        self.assertEqual(committed, bp_doc.map_text(entries))
+
+    def test_the_row_files_of_the_hr_area_carry_every_row_of_the_map(self):
+        entries = bp_doc.load_map(ROOT, "hr")
+        rows, problems = bp_doc.load_rows(ROOT, "hr")
+        self.assertEqual(problems, [])
+        self.assertEqual([e["id"] for e in entries], [e["id"] for e in rows])
+        self.assertEqual(len(rows), 29)
 
 
 if __name__ == "__main__":

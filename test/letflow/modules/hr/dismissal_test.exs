@@ -4,7 +4,9 @@ defmodule Letflow.Modules.Hr.DismissalTest do
   documents and the `dismissal` order. D-1..D-6 are the refusal rules R1 to R6 (nothing written);
   D-7 the copied fields; D-8 the notice series; D-9 the other tenant and a user without the HR
   permission; D-12..D-18 (T-4452, build task H4-2) the effects at approval, their reversal by the
-  cancelling order and the one-dismissal rule at approval.
+  cancelling order and the one-dismissal rule at approval; D-19..D-24 (T-4698, build task H5-5)
+  the proposal of the unused leave days, the date it stands on, the bound of the days and the
+  `compensation` movement of the approval and of the cancelling order.
 
   `async: false` (tenant provisioning). Invented people only (D-261).
   """
@@ -23,6 +25,7 @@ defmodule Letflow.Modules.Hr.DismissalTest do
   alias Letflow.Entities.Records
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.LeaveMovements
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
   alias Letflow.TenantFixture
@@ -521,6 +524,130 @@ defmodule Letflow.Modules.Hr.DismissalTest do
       ok!(approve(ctx, cancelling!(ctx, id)), 200)
       assert card(ctx, emp)["status"] == "working"
       assert org_active?(ctx, emp)
+    end
+
+    defp balance(ctx, emp),
+      do: ok!(hr_call(ctx.a, :get, "/employees/#{emp}/leave-balance", ctx.o), 200)
+
+    defp correct!(ctx, emp, days),
+      do:
+        ok!(
+          hr_call(ctx.a, :post, "/employees/#{emp}/leave-balance/corrections", ctx.o, %{
+            "days" => days,
+            "reason" => "Invented opening balance"
+          }),
+          201
+        )
+
+    defp kinds(ctx, emp), do: for(m <- balance(ctx, emp)["movements"], do: {m["kind"], m["days"]})
+
+    # The balance of the card at a date, read through the route (the query `as_of`; the helper
+    # `hr_call` puts the query in the conn, so the route reads it as it is).
+    defp balance_at(ctx, emp, as_of),
+      do:
+        ok!(
+          hr_call(ctx.a, :get, "/employees/#{emp}/leave-balance", ctx.o, %{}, %{"as_of" => as_of}),
+          200
+        )
+
+    # The whole days of a balance: the proposal is the floor of it (the fraction below one day
+    # stays in the register, D1: whole calendar days).
+    defp whole_days(balance),
+      do:
+        balance["recalculated_balance"]
+        |> Decimal.new()
+        |> Decimal.round(0, :floor)
+        |> Decimal.to_integer()
+
+    test "D-19 (H5-5): an absent compensation_days is proposed from the balance; a sent one wins",
+         ctx do
+      %{emp: emp} = hired!(ctx)
+      correct!(ctx, emp, "20.75")
+
+      proposed = ok!(order(ctx, emp, skipped()), 201)
+      assert proposed["body"]["compensation_days"] == whole_days(balance_at(ctx, emp, day(0)))
+
+      %{emp: other} = hired!(ctx)
+      correct!(ctx, other, "20.75")
+      typed = ok!(order(ctx, other, Map.put(skipped(), "compensation_days", 3)), 201)
+      assert typed["body"]["compensation_days"] == 3
+
+      %{emp: zero} = hired!(ctx)
+      correct!(ctx, zero, "-50")
+      none = ok!(order(ctx, zero, skipped()), 201)
+      refute Map.has_key?(none["body"], "compensation_days")
+    end
+
+    test "D-22 (H5-5): the proposal stands on the order date, not on the last working day", ctx do
+      %{emp: emp} = hired!(ctx)
+      correct!(ctx, emp, "20.75")
+
+      # The last working day is 40 days ahead: at least one accrual month lies between the order
+      # date and that day in every month of the year, so the two balances cannot be equal.
+      body = Map.merge(skipped(), %{"last_working_day" => day(40)})
+      proposed = ok!(order(ctx, emp, body), 201)
+
+      assert proposed["body"]["compensation_days"] == whole_days(balance_at(ctx, emp, day(0)))
+
+      refute balance_at(ctx, emp, day(40))["recalculated_balance"] ==
+               balance_at(ctx, emp, day(0))["recalculated_balance"]
+    end
+
+    test "D-23 (R6, H5-5): the days of the order are the days one movement of the register holds",
+         ctx do
+      %{emp: emp} = hired!(ctx)
+
+      # 1000 days do not fit one movement of the register: the draft refuses them with the plain
+      # field refusal (an order that could not be stored would answer 500 at the approval).
+      refused!(order(ctx, emp, Map.put(skipped(), "compensation_days", 1000)), "field_invalid")
+      assert dismissal_orders(ctx) == []
+
+      # 999 days fit: the order is approved and the movement is written.
+      %{"record_id" => id} =
+        ok!(order(ctx, emp, Map.put(skipped(), "compensation_days", 999)), 201)
+
+      ok!(approve(ctx, id), 200)
+      assert {"compensation", "-999.00"} in kinds(ctx, emp)
+    end
+
+    test "D-24 (INV-8, H5-5): a movement the register cannot hold is refused, not written", ctx do
+      %{emp: emp} = hired!(ctx)
+
+      order = %{
+        "record_id" => Ecto.UUID.generate(),
+        "employees" => [emp],
+        "order_date" => day(0),
+        "body" => %{"compensation_days" => 1000}
+      }
+
+      assert {:error, :days_invalid} =
+               LeaveMovements.record_compensation(ctx.a.schema_name, order, %{actor_id: ctx.o})
+
+      assert kinds(ctx, emp) == []
+    end
+
+    test "D-20 (H5-5): approval writes the compensation movement, the cancelling order writes it back",
+         ctx do
+      %{emp: emp, id: id} = dismissed!(ctx)
+
+      assert {"compensation", "-5.00"} in kinds(ctx, emp)
+      assert Decimal.equal?(Decimal.new(balance(ctx, emp)["balance"]), Decimal.new("-5.00"))
+
+      ok!(approve(ctx, cancelling!(ctx, id)), 200)
+
+      assert {"compensation", "-5.00"} in kinds(ctx, emp)
+      assert {"returned", "5.00"} in kinds(ctx, emp)
+      assert Decimal.equal?(Decimal.new(balance(ctx, emp)["balance"]), Decimal.new(0))
+    end
+
+    test "D-21 (H5-5): an order with no days writes no movement and its reversal none either",
+         ctx do
+      %{emp: emp} = hired!(ctx)
+      %{"record_id" => id} = ok!(order(ctx, emp, Map.put(skipped(), "compensation_days", 0)), 201)
+      ok!(approve(ctx, id), 200)
+      assert kinds(ctx, emp) == []
+      ok!(approve(ctx, cancelling!(ctx, id)), 200)
+      assert kinds(ctx, emp) == []
     end
 
     test "D-16: the rules are checked again at approval; a refusal writes nothing", ctx do

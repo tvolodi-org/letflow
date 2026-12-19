@@ -165,7 +165,7 @@ defmodule Letflow.Api.RouteScope do
 
     @fields [:class, :key, :route, :ruling]
     @methods ~w(GET POST PUT PATCH DELETE)
-    @prefixes ["/me", "/help", "/definitions", "/labels", "/currencies"]
+    @prefixes ["/me", "/help", "/definitions", "/labels", "/currencies", "/dictionaries"]
 
     @typedoc """
     One ruled `/me`, `/help`, `/definitions`, `/labels` or `/currencies` route: `route` is `"METHOD FULL_PATH"`. The guard
@@ -218,7 +218,7 @@ defmodule Letflow.Api.RouteScope do
 
             not Enum.any?(@prefixes, &(path == &1 or String.starts_with?(path, &1 <> "/"))) ->
               {:error,
-               "route #{inspect(route)} is not under /me, /help, /definitions, /labels or /currencies"}
+               "route #{inspect(route)} is not under /me, /help, /definitions, /labels, /currencies or /dictionaries"}
 
             true ->
               :ok
@@ -370,6 +370,18 @@ defmodule Letflow.Api.RouteScope do
       key: :MyAccessRead,
       class: :self_service,
       ruling: "SEC-824-currencies"
+    },
+    %{
+      route: "GET /dictionaries/:dictionary",
+      key: :MyAccessRead,
+      class: :self_service,
+      ruling: "SEC-4745-dictionaries"
+    },
+    %{
+      route: "GET /dictionaries/:dictionary/:code",
+      key: :MyAccessRead,
+      class: :self_service,
+      ruling: "SEC-4745-dictionary-value"
     }
   ]
 

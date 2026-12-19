@@ -1,0 +1,50 @@
+{
+  "id": "BP-HR-26",
+  "area": "hr",
+  "title": "Approve an order by process roles",
+  "description": "An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after the first tasks). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "actors": [
+    {
+      "role": "executor and approver",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)",
+    "a stored hr approval route exists"
+  ],
+  "tasks": [
+    {
+      "actor": "executor and approver",
+      "forms": [
+        "order screen: Execute"
+      ],
+      "functions": [
+        "approval stage route_for/3, decide/5",
+        "then the approve step of BP-HR-21"
+      ],
+      "route": [
+        "planned"
+      ],
+      "code_refs": [],
+      "result": "planned: the order is approved by the route, then numbered",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "the order",
+    "the stored route"
+  ],
+  "outputs": [
+    "the approved order"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "no browser file planned yet (task B7 decides). Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+  "status": "planned"
+}

@@ -75,6 +75,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.Labels, "/labels", :put, "/:message_id", :route},
     {Letflow.Routers.DataExport, "/data-export", :post, "/", :route},
     {Letflow.Routers.Currencies, "/currencies", :put, "/:code", :route},
+    {Letflow.Routers.Dictionaries, "/dictionaries", :put, "/:dictionary/:code", :route},
     {Letflow.Routers.ApprovalRules, "/approval-rules", :put, "/:definition_name/:node_id",
      :route},
     {Letflow.Routers.ApprovalRoutes, "/approval-routes", :put, "/:module", :route},
@@ -776,8 +777,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       # T-4116: 53 with Letflow.Routers.ProcessMetrics.
       # T-4219: 54 with Letflow.Routers.ApprovalRoutes.
       # T-4401: 55 with Letflow.Routers.TimeCodes.
-      # T-4706: 56 with Letflow.Routers.TenantCustomRoles.
-      assert length(named) == 56
+      # T-4706: 57 with Letflow.Routers.TenantCustomRoles.
+      assert length(named) == 57
     end
 
     test "every named :route exists in its router and the auditor does NOT hold its permission (a row cannot pass by naming a permitted route)" do

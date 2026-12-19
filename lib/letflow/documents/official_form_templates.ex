@@ -233,11 +233,15 @@ defmodule Letflow.Documents.OfficialFormTemplates do
   fallback to the standard form. Each refusal writes one warning line with codes, ids and numbers
   only, never a template name, text or byte. A print is a read: no audit row. `opts`: `:scanner`,
   `:catalog` (test seams).
+
+  A language the form has no catalog text for is refused with `{:error, :lang_not_supported}`
+  (the company template of a form serves every language of that form, but it is never filled
+  with words of a language the form does not have).
   """
   @spec print_docx(String.t(), String.t(), map(), String.t(), keyword()) ::
           :standard
           | {:ok, binary()}
-          | {:error, :form_template_outdated | :form_template_unavailable}
+          | {:error, :form_template_outdated | :form_template_unavailable | :lang_not_supported}
   def print_docx(prefix, form, data, lang, opts \\ []) do
     case active_for_print(prefix, form, lang) do
       :none ->
@@ -253,6 +257,9 @@ defmodule Letflow.Documents.OfficialFormTemplates do
              ) do
           {:ok, bin} ->
             {:ok, bin}
+
+          {:error, :lang_not_supported} ->
+            {:error, :lang_not_supported}
 
           {:error, [_ | _] = refusals} ->
             codes = refusals |> Enum.map(& &1.code) |> Enum.uniq()

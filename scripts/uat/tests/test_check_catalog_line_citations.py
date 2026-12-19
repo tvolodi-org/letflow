@@ -35,6 +35,13 @@ class LineCitationTests(unittest.TestCase):
                 "`lib/letflow/modules/stock/router.ex`, http://host:8080, 127.0.0.1:4000, ratio 4.5:1\n")
         self.assertEqual(self.check("docs/guides/x.md", text), [])
 
+    def test_catalog_inputs_the_check_parses_itself_are_not_read(self):
+        # T-4748: docs/bp/<area>.json code_refs and docs/bp/orphans-*.md rows keep the line form the catalog check resolves
+        ref = "lib/letflow/modules/stock/router.ex:9\n"
+        self.assertEqual(self.check("docs/bp/stock.json", ref), [])
+        self.assertEqual(self.check("docs/bp/orphans-stock.md", ref), [])
+        self.assertEqual(len(self.check("docs/bp/backlog-sharpened-stock.md", ref)), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1565,6 +1565,13 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/currencies"), do: :MyAccessRead
   def endpoint_policy_key("PUT", "/currencies/:code"), do: :CurrenciesManage
 
+  # T-4745: the reference dictionaries. The reads reuse the role-agnostic :MyAccessRead; the writes
+  # (a tenant value) reuse the existing :TenantSettingsManage.
+  def endpoint_policy_key("GET", "/dictionaries/:dictionary"), do: :MyAccessRead
+  def endpoint_policy_key("GET", "/dictionaries/:dictionary/:code"), do: :MyAccessRead
+  def endpoint_policy_key("POST", "/dictionaries/:dictionary"), do: :TenantSettingsManage
+  def endpoint_policy_key("PUT", "/dictionaries/:dictionary/:code"), do: :TenantSettingsManage
+
   # T-2597 (pilot gap G14): the per-tenant outbound allow-list -- the channels and the
   # destinations the tenant's own definitions may reach. Only the holder of the narrow atom
   # may change it (never a PROCESS_DESIGNER).

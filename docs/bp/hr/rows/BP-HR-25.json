@@ -1,0 +1,49 @@
+{
+  "id": "BP-HR-25",
+  "area": "hr",
+  "title": "Issue a bonus order for several employees",
+  "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The employee of a line is chosen with the employee picker (web/src/modules/hr/HrEmployeePicker.tsx): a search by personnel number, surname or IIN through the list of the employee cards, shown as surname name, personnel number, position; the IIN is never shown and the line keeps the card id.",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed and the user's role carries the HR permission (BP-HR-01, BP-HR-02)"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "New order, kind bonus"
+      ],
+      "functions": [
+        "BP-HR-21 with kind bonus"
+      ],
+      "route": [
+        "as BP-HR-21 (planned)"
+      ],
+      "code_refs": [],
+      "result": "planned: bonus order in the К register",
+      "inputs": [],
+      "outputs": [],
+      "refusals": []
+    }
+  ],
+  "inputs": [
+    "employees",
+    "amounts",
+    "reason"
+  ],
+  "outputs": [
+    "the bonus order with its К number"
+  ],
+  "refusals": [
+    "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser outline: the bonus steps of BP-HR-21-orders-ui.json. Not walked until built.",
+  "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
+  "status": "planned"
+}

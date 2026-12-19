@@ -69,11 +69,21 @@ defmodule Letflow.Scripts.BackupScriptsTest do
 
   # ── helpers ────────────────────────────────────────────────────────────────────────────────
 
+  # T-4738: every external call is bounded. A hung docker/pg/gpg call used to block the test until
+  # the partition watchdog killed the whole shard (no test completed for 120 s); now `timeout`
+  # kills the process group after @cmd_limit_s and the call returns exit 124 with its output, so the
+  # test fails fast with a readable assertion. The limit sits below the 120 s watchdog.
+  @cmd_limit_s 80
+
+  defp cmd(command, args, opts \\ []) do
+    System.cmd("timeout", ["-k", "5", Integer.to_string(@cmd_limit_s), command | args], opts)
+  end
+
   # The team host runs `letflow-team-postgres-1`; CI runs the job's postgres service container
   # (name `<id>_postgres16_<id>`), the only container that matches there. Off CI only the team's
   # container is accepted, so a sibling checkout's database is never touched.
   defp container! do
-    {out, 0} = System.cmd("docker", ["ps", "--format", "{{.Names}}"])
+    {out, 0} = cmd("docker", ["ps", "--format", "{{.Names}}"])
     names = String.split(out, "\n", trim: true)
     team = Enum.find(names, &(&1 =~ "letflow-team" and &1 =~ "postgres"))
     ci = if System.get_env("CI") == "true", do: Enum.find(names, &(&1 =~ "postgres"))
@@ -90,7 +100,7 @@ defmodule Letflow.Scripts.BackupScriptsTest do
   end
 
   defp psql(container, db, sql) do
-    System.cmd(
+    cmd(
       "docker",
       ["exec", "-i", "-e", "PGUSER=letflow", container, "psql", "-X", "-At", "-d", db, "-c", sql],
       stderr_to_stdout: true
@@ -107,7 +117,7 @@ defmodule Letflow.Scripts.BackupScriptsTest do
     File.write!(file, sql)
 
     {out, code} =
-      System.cmd(
+      cmd(
         "bash",
         [
           "-c",
@@ -132,14 +142,14 @@ defmodule Letflow.Scripts.BackupScriptsTest do
 
   # Runs a script with the env; returns {stdout, exit_code}. stderr is dropped.
   defp run(env, script, args \\ [], extra \\ []) do
-    System.cmd("bash", ["-c", ~s(exec "$@" 2>/dev/null), "_", Path.join(@dir, script) | args],
+    cmd("bash", ["-c", ~s(exec "$@" 2>/dev/null </dev/null), "_", Path.join(@dir, script) | args],
       env: build_env(env, extra),
       stderr_to_stdout: false
     )
   end
 
   defp run_err(env, script, args \\ [], extra \\ []) do
-    System.cmd("bash", [Path.join(@dir, script) | args],
+    cmd("bash", [Path.join(@dir, script) | args],
       env: build_env(env, extra),
       stderr_to_stdout: true
     )
@@ -226,14 +236,14 @@ defmodule Letflow.Scripts.BackupScriptsTest do
       File.chmod!(home, 0o700)
 
       on_exit(fn ->
-        System.cmd("gpgconf", ["--homedir", home, "--kill", "all"], stderr_to_stdout: true)
+        cmd("gpgconf", ["--homedir", home, "--kill", "all"], stderr_to_stdout: true)
         File.rm_rf!(home)
       end)
 
       gpg_env = [{"GNUPGHOME", home}]
 
       {_, 0} =
-        System.cmd(
+        cmd(
           "gpg",
           ~w(--batch --passphrase  --pinentry-mode loopback --quick-generate-key bk-test@example.invalid default default never),
           env: gpg_env,
@@ -251,7 +261,7 @@ defmodule Letflow.Scripts.BackupScriptsTest do
       refute File.exists?(Path.join(dir, "tenant_a.dump"))
 
       {plain, 0} =
-        System.cmd(
+        cmd(
           "gpg",
           [
             "--batch",
@@ -491,14 +501,14 @@ defmodule Letflow.Scripts.BackupScriptsTest do
     } do
       dump!(env)
       env = put_env(env, "RESTORE_TARGET", "container")
-      {before, 0} = System.cmd("docker", ["ps", "-q", "--filter", "ancestor=postgres:16"])
+      {before, 0} = cmd("docker", ["ps", "-q", "--filter", "ancestor=postgres:16"])
 
       {out, code} =
         run(env, "restore_test.sh", [], [{"RESTORE_SMOKE_CMD", ~s(test -n "$DATABASE_URL")}])
 
       assert code == 0, out
       assert out =~ "restore_test PASS env=tst db=#{src}"
-      {after_run, 0} = System.cmd("docker", ["ps", "-q", "--filter", "ancestor=postgres:16"])
+      {after_run, 0} = cmd("docker", ["ps", "-q", "--filter", "ancestor=postgres:16"])
       # no container of ours is left running (siblings may start theirs: only ours must be gone)
       assert Enum.all?(String.split(after_run), &(&1 in String.split(before)))
     end

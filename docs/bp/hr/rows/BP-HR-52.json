@@ -1,0 +1,61 @@
+{
+  "id": "BP-HR-52",
+  "area": "hr",
+  "title": "Keep the leave balance register and correct it",
+  "description": "The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the recalculated balance and of the monthly accrual lines on the card; the tab still shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).",
+  "actors": [
+    {
+      "role": "Chief HR Officer (a user whose role carries the HR permission)",
+      "permission": "HrAccess"
+    }
+  ],
+  "preconditions": [
+    "the hr module is installed, the user's role carries the HR permission, the employee card exists"
+  ],
+  "tasks": [
+    {
+      "actor": "Chief HR Officer (a user whose role carries the HR permission)",
+      "forms": [
+        "the leave tab of the employee card: the balance movements list and the correction form"
+      ],
+      "functions": [
+        "the register of the movements (taken, returned, compensation, correction)",
+        "the plain read of the stored balance",
+        "the correction with refusal R7"
+      ],
+      "route": [
+        "GET /api/v1/modules/hr/employees/:id/leave-balance",
+        "POST /api/v1/modules/hr/employees/:id/leave-balance/corrections"
+      ],
+      "code_refs": [
+        "lib/letflow/modules/hr/leave_movements.ex",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/leave-balance"
+      ],
+      "result": "the stored balance and its movements; a correction movement stored"
+    }
+  ],
+  "inputs": [
+    "the employee card",
+    "the days (two decimals, either sign)",
+    "the reason"
+  ],
+  "outputs": [
+    "the stored balance",
+    "the movements of the register",
+    "a correction movement"
+  ],
+  "refusals": [
+    "R7 no reason, zero days, or more than two decimals",
+    "a caller without HrAccess is refused at the request edge; an id that is not a card of this tenant is the same 404 as an unknown one (INV-5, INV-10); nothing changes"
+  ],
+  "scenario": null,
+  "uat": "browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (written by task H5-6); the full walk is BP-PLATFORM-57 step 4 (task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).",
+  "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276",
+  "status": "partial",
+  "executed_by": "direct",
+  "code_refs": [
+    "lib/letflow/modules/hr/leave_movements.ex",
+    "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/history"
+  ],
+  "browser_scenario": "yes: test/uat/browser/BP-HR-52-leave-ui.json"
+}
