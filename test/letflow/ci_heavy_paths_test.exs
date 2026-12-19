@@ -143,7 +143,7 @@ defmodule Letflow.CiHeavyPathsTest do
     assert ci =~
              "if: ${{ !cancelled() && needs.changes.outputs.uat_tooling == 'true' && needs.merge-group-reuse.outputs.uat != 'true' }}"
 
-    assert ci =~ "needs: [changes, backend_static, backend_shard, uat_tooling, merge-group-reuse]"
+    assert ci =~ "needs: [changes, backend_static, backend_shard, uat_tooling, product_citations, merge-group-reuse]"
     assert ci =~ ~s|require 'uat_tooling' "$UAT" skipped|
     assert ci =~ ~s|require 'uat_tooling' "$UAT" success|
     assert ci =~ "python3 -I -B -m unittest discover -s scripts/uat/tests"

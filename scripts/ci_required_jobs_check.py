@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """T-4749: every job of the CI workflow marked REQUIRED must be a leg of the aggregator.
 
-A job is marked when the comment block right above it, or its `name:`, contains the word
+A job is marked (convention: "REQUIRED leg: required by the aggregator", exact case; ruleset-context
+wording elsewhere does not count) when the comment block above it (a blank line may sit between), or its `name:`, contains the word
 REQUIRED. The aggregator (default job `backend`) must list it in `needs` and must read its
 result (`needs.<job>.result`) in its steps, so a red or skipped leg fails the gate closed.
 Text parsing only (no YAML library): the workflow is regular. Exit 1 lists the jobs.
@@ -22,6 +23,8 @@ def parse(text):
     for n, (name, i) in enumerate(order):
         end = order[n + 1][1] if n + 1 < len(order) else len(lines)
         j, block = i - 1, []
+        while j > start and lines[j].strip() == "":
+            j -= 1
         while j > start and lines[j].startswith("  #"):
             block.append(lines[j])
             j -= 1
@@ -52,6 +55,13 @@ def check(text, aggregator="backend"):
             problems.append(f"{name}: marked REQUIRED but not in `needs` of '{aggregator}'")
         elif f"needs.{name}.result" not in agg["body"]:
             problems.append(f"{name}: in `needs` of '{aggregator}' but its result is not read by the aggregator")
+        else:
+            var = re.search(r"(\w+):\s*\$\{\{\s*needs\.%s\.result" % re.escape(name), agg["body"])
+            ok = var and re.search(
+                r"require\s+'[^']*'\s+\"\$\{?%s(:-)?\}?\"\s+success" % var.group(1), agg["body"]
+            )
+            if not ok:
+                problems.append(f"{name}: the aggregator has no `require ... success` line for its result")
     return problems
 
 

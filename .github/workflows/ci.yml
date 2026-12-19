@@ -1635,7 +1635,7 @@ jobs:
           # T-3710: success when the filter said true, skipped when false; empty/other is red.
           if [ "$UAT_FILTER" = "false" ] || { [ "${REUSE:-false}" = "true" ] && [ "${REUSE_UAT:-}" = "true" ]; }; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
           # T-4749: a REQUIRED leg that has no path filter must have succeeded on every event.
-          require 'product_citations (Doc citations)' "$CITATIONS" success
+          require 'product_citations (Doc citations)' "${CITATIONS:-}" success
           exit "$fail"
 
   # T-4731: the Extended proof of a fix( PR runs ON THE PR BRANCH while main is red, in parallel
