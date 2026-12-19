@@ -27,6 +27,8 @@ export const hrQueryKeys = {
   orders: (tenantId: string, filters?: Record<string, string>) =>
     [...hrQueryKeys.all(tenantId), 'orders', filters ?? {}] as const,
   order: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'orders', id] as const,
+  /** HR slice H2 (row W2): the numbering of the HR series (the counters and the gap log). */
+  series: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'series'] as const,
   /** HR slice H6 (row H6-4): the month sheet and its history. */
   timesheet: (tenantId: string, year: number, month: number) =>
     [...hrQueryKeys.all(tenantId), 'timesheet', year, month] as const,
@@ -60,6 +62,7 @@ export function useHrQueryKeys() {
     signers: (legalEntityId: string) => hrQueryKeys.signers(tenantId, legalEntityId),
     orders: (filters?: Record<string, string>) => hrQueryKeys.orders(tenantId, filters),
     order: (id: string) => hrQueryKeys.order(tenantId, id),
+    series: () => hrQueryKeys.series(tenantId),
     timesheet: (year: number, month: number) => hrQueryKeys.timesheet(tenantId, year, month),
     timesheetHistory: (year: number, month: number) => hrQueryKeys.timesheetHistory(tenantId, year, month),
     hirings: () => hrQueryKeys.hirings(tenantId),

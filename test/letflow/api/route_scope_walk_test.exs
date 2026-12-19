@@ -154,6 +154,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  "GET /definitions/:id",
                  "GET /definitions/active/:name",
                  "GET /definitions/search",
+                 "GET /dictionaries/:dictionary",
+                 "GET /dictionaries/:dictionary/:code",
                  "GET /help/resolved",
                  "GET /labels",
                  "GET /me",
@@ -390,6 +392,10 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # REQ-824: the Currencies router (router-local paths): the directory read and the switch write
                  {"GET", "/", :self_service},
                  {"PUT", "/:code", :tenant_wide},
+                 {"GET", "/:dictionary", :self_service},
+                 {"GET", "/:dictionary/:code", :self_service},
+                 {"POST", "/:dictionary", :tenant_wide},
+                 {"PUT", "/:dictionary/:code", :tenant_wide},
                  # T-1986: the ApprovalRules router (four-eyes switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:definition_name/:node_id", :tenant_wide},
@@ -442,6 +448,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/orders-for-signature", :tenant_wide},
                  {"GET", "/orders-for-signature/:id", :tenant_wide},
                  {"POST", "/orders-for-signature/:id/print", :tenant_wide},
+                 # T-4430 (H2 W2): the numbering of the HR series (the last used number, the next one
+                 # and the gap log), declared tenant-wide
+                 {"GET", "/series", :tenant_wide},
                  # T-4436 (H3 B3): the hiring process routes and the "probation passed" mark
                  {"GET", "/hirings", :tenant_wide},
                  {"POST", "/hirings", :tenant_wide},
@@ -586,6 +595,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  Letflow.Routers.Currencies,
                  Letflow.Routers.DataExport,
                  Letflow.Routers.Definitions,
+                 Letflow.Routers.Dictionaries,
                  Letflow.Routers.Documents,
                  Letflow.Routers.LedgerSettings,
                  Letflow.Routers.Entities,
