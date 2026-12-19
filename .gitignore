@@ -60,6 +60,8 @@ web/dist/
 web/.vite/
 web/test-results/
 web/playwright-report/
+# A vitest run from the ROOT of the repository writes its cache here; it is a cache, not a source.
+/node_modules/
 web/coverage/
 *.tsbuildinfo
 # Test *evidence* (screenshots written by page.screenshot, a11y run reports) is
