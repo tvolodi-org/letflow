@@ -1804,6 +1804,23 @@ jobs:
               fi
               ;;
             failure)
+              # T-4739: a red full run of a sha that has a GREEN full run of the SAME sha is a flake:
+              # no tag, a summary line and a flake log line. A failed lookup stays red (fail closed).
+              case "$EVENT_NAME" in
+                schedule|workflow_dispatch)
+                  runs_file="$RUNNER_TEMP/flake-runs.json"
+                  if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=100" > "$runs_file" 2>/dev/null; then
+                    parts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+                      --jq '[.jobs[] | select(.conclusion=="failure") | .name] | join(" ")' 2>/dev/null || true)
+                    # shellcheck disable=SC2086
+                    if line=$(python3 scripts/ci_fix_proof.py flake-check --sha "$sha" --run-id "$GITHUB_RUN_ID" \
+                        --runs-file "$runs_file" --partitions $parts); then
+                      echo "$line" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/flake-log.txt"
+                      exit 0
+                    fi
+                  fi
+                  ;;
+              esac
               if newer ci-main-red; then
                 git tag -f ci-main-red "$sha" && git push -f origin refs/tags/ci-main-red \
                   && echo "main full CI red: ci-main-red -> $sha" | tee -a "$GITHUB_STEP_SUMMARY"

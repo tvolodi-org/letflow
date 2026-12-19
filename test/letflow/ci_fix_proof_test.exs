@@ -430,4 +430,67 @@ defmodule Letflow.CiFixProofTest do
       assert ci =~ "proof_for_pr must be a pull request number"
     end
   end
+
+  describe "flake rule (T-4739)" do
+    @describetag :tmp_dir
+    @sha String.duplicate("a", 40)
+
+    defp flake(tmp_dir, runs, extra \\ []) do
+      file = Path.join(tmp_dir, "runs.json")
+      body = if is_binary(runs), do: runs, else: Jason.encode!(%{"workflow_runs" => runs})
+      File.write!(file, body)
+
+      py(
+        ["flake-check", "--sha", @sha, "--run-id", "200", "--runs-file", file, "--partitions"] ++
+          extra
+      )
+    end
+
+    defp run(id, sha, conclusion, event),
+      do: %{"id" => id, "head_sha" => sha, "conclusion" => conclusion, "event" => event}
+
+    test "F1 red + green of the same sha: a flake line with the partitions, no tag", %{tmp_dir: t} do
+      {out, 0} = flake(t, [run(100, @sha, "success", "workflow_dispatch")], ["shard4-p16"])
+      assert out =~ "flake: sha #{@sha} red in run 200, green in run 100"
+      assert out =~ "shard4-p16"
+    end
+
+    test "F2 red alone: red", %{tmp_dir: t} do
+      assert {"red\n", 1} = flake(t, [])
+    end
+
+    test "F3 green on a DIFFERENT sha: red", %{tmp_dir: t} do
+      other = String.duplicate("b", 40)
+      assert {"red\n", 1} = flake(t, [run(100, other, "success", "schedule")])
+    end
+
+    test "F4 the lookup fails (garbage, missing file): red, fail closed", %{tmp_dir: t} do
+      assert {"red\n", 1} = flake(t, "not json")
+
+      {out, 1} =
+        py(["flake-check", "--sha", @sha, "--run-id", "200", "--runs-file", "/nonexistent/x"])
+
+      assert out =~ "red"
+    end
+
+    test "F5 the run itself, a failed run and a pull_request run are no green proof", %{
+      tmp_dir: t
+    } do
+      runs = [
+        run(200, @sha, "success", "schedule"),
+        run(101, @sha, "failure", "schedule"),
+        run(102, @sha, "success", "pull_request")
+      ]
+
+      assert {"red\n", 1} = flake(t, runs)
+    end
+
+    test "F6 the workflow wires the flake check before the tag is set" do
+      ci = File.read!(@ci_yml)
+      assert ci =~ "ci_fix_proof.py flake-check"
+      {a, _} = :binary.match(ci, "flake-check")
+      {b, _} = :binary.match(ci, ~s(if newer ci-main-red; then\n                git tag -f))
+      assert a < b
+    end
+  end
 end
