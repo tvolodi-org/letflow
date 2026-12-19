@@ -50,7 +50,7 @@ if __name__ == "__main__":
 class ModuleIndependenceTests(unittest.TestCase):
     """T-4794 (D-286): a core file naming a module in a permission, route or menu list fails the map check."""
 
-    def fake(self, files: dict[str, str]) -> list[str]:
+    def fake(self, files: dict[str, str], allow: dict | None = None) -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             base = {"priv/modules/demo/access.json": '{"permissions": [{"name": "DemoRead", "kind": "restricted"}]}',
@@ -59,7 +59,7 @@ class ModuleIndependenceTests(unittest.TestCase):
                 f = root / rel
                 f.parent.mkdir(parents=True, exist_ok=True)
                 f.write_text(text, encoding="utf-8")
-            return CAT.module_independence_errors(root, {})
+            return CAT.module_independence_errors(root, allow or {})
 
     def test_core_permission_route_and_menu_hits_fail(self):
         errs = self.fake({
@@ -79,6 +79,28 @@ class ModuleIndependenceTests(unittest.TestCase):
             "web/src/modules/demo/nav.ts": "const m = { '/demo/list': 1 }\n",
         }
         self.assertEqual(self.fake(files), [])
+
+    def test_string_form_any_core_lib_file_and_doc_body(self):
+        errs = self.fake({
+            "lib/letflow/other/gate.ex": 'def g, do: ["DemoRead"]\n',
+            "lib/letflow/other/doc.ex": '@moduledoc """\nsee :DemoRead here\n"""\nx = 1\n',
+        })
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("gate.ex:1:", errs[0])
+
+    def test_allow_list_is_exact_lines_a_second_hit_in_the_same_file_fails(self):
+        f = "lib/letflow/api/authorization.ex"
+        ok = "x = [:DemoRead]"
+        allow = {f: {ok}}
+        self.assertEqual(self.fake({f: ok + "\n"}, allow), [])
+        errs = self.fake({f: ok + "\ny = [:DemoRead, 1]\n"}, allow)
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn(f + ":2:", errs[0])
+        # a different module id in the allow-listed file is not silenced either
+        two = {"priv/modules/other/access.json": '{"permissions": [{"name": "OtherRead"}]}'}
+        errs = self.fake({f: ok + "\nz = [:OtherRead]\n", **two}, allow)
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn("module other", errs[0])
 
     def test_the_trunk_passes(self):
         self.assertEqual(CAT.module_independence_errors(SCRIPTS.parent), [])
