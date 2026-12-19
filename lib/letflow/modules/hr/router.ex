@@ -5,7 +5,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Permission | Ok |
   |---|---|---|
-  | `GET /employees` (query `surname`, `iin`, `code` (exact), `surname_prefix` (the start of the surname, for the picker of the employee, SR-15), `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
+  | `GET /employees` (query `surname`, `iin`, `code` (exact), `surname_prefix` (the start of the surname, for the picker of the employee, SR-15), `archived=true` to include archived cards, `limit`, `cursor`) | `:HrAccess` | 200 `{"items", "next_cursor"}` |
   | `POST /employees` (org employee + card, one transaction, `Letflow.Modules.Hr.Cards`) | `:HrAccess` | 201 card, `warnings` |
   | `GET /employees/:id` (card record id) | `:HrAccess` | 200 card; 404 unknown id |
   | `PATCH /employees/:id` (the changed card fields) | `:HrAccess` | 200 card; 404 unknown id; 422 `card_read_only`, `field_invalid`, `field_not_allowed` |
@@ -110,6 +110,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
   | `POST /hirings/:id/steps/:step/not-needed` (body `reason`) | 200 the hiring; 422 `step_required`, `field_invalid` |
   | `POST /hirings/:id/cancel` (body `reason`, T-4587) | 200 the hiring, state `cancelled`, its draft documents deleted; 422 `field_invalid`, `hiring_not_open`, `hiring_order_approved` (`order_id`: cancel that order by a cancelling order) |
+  | `POST /employees/:id/archive` (body `reason`, required) and `POST /employees/:id/restore` (T-4742; no delete) | 200 the card; 404 unknown or foreign id; 422 `reason_required`, `reason_too_long`, `already_archived`, `not_archived`, `card_read_only` (a dismissed card is read-only, like on every other write path of the card) |
   | `POST /employees/:id/probation-passed` | 200 the card; 422 `not_working`, `no_probation`, `already_passed` |
 
   T-4451 (H4-1) adds the basis documents of a dismissal (`Letflow.Modules.Hr.DismissalDocuments`),
@@ -667,6 +668,32 @@ defmodule Letflow.Modules.Hr.Router do
     case HiringProcess.cancel(prefix(conn), id, conn.body_params, user) do
       {:ok, hiring} -> Response.ok(conn, hiring)
       {:error, reason} -> hiring_error(conn, reason)
+    end
+  end
+
+  # T-4742 (SR-15, D-283/D-284): archive and restore of a card. There is no delete route: the
+  # owner answer В9 of 7 Dec 2026 keeps every card (docs/bp/hr/README.md, A-21).
+  authz_post "/employees/:id/archive", :HrAccess, scope: :tenant_wide do
+    body = if is_map(conn.body_params), do: conn.body_params, else: %{}
+
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.archive(prefix(conn), id, Map.get(body, "reason"), actor)
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
+    end
+  end
+
+  authz_post "/employees/:id/restore", :HrAccess, scope: :tenant_wide do
+    case Ecto.UUID.cast(conn.assigns.auth_context.user_id) do
+      {:ok, actor} ->
+        result = Cards.restore(prefix(conn), id, actor)
+        RouterKit.render(conn, result, 200, "hr", @not_found)
+
+      :error ->
+        Response.send_problem(conn, Letflow.Api.Error.forbidden("not permitted"))
     end
   end
 
