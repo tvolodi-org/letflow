@@ -53,6 +53,18 @@ const APPROVED = {
   employees: ['c-1'],
   number: 'HR-2026-03-К',
 }
+/** A closed order: the server cancels an approved, a printed or a closed order, so the picker of the
+ *  cancellation offers it too. */
+const CLOSED = {
+  record_id: 'o-2',
+  kind: 'bonus',
+  series: 'k',
+  state: 'closed',
+  order_date: '2026-11-30',
+  basis: 'Plan of the quarter',
+  employees: ['c-1'],
+  number: 'HR-2026-04-К',
+}
 
 /** The kinds of the registry, with the start of each one (the answer of the server). */
 const REGISTRY = [
@@ -75,18 +87,22 @@ const REGISTRY = [
 
 function fakeServer(
   kinds: unknown[] = REGISTRY,
-  options: { kinds?: 'normal' | 'pending'; list?: 'normal' | 'pending' | 'empty' | 'truncated' } = {},
+  options: {
+    kinds?: 'normal' | 'pending' | 'error'
+    list?: 'normal' | 'pending' | 'empty' | 'truncated'
+  } = {},
 ) {
   clientMock.get.mockImplementation(async (path: string) => {
     if (path === KINDS) {
       if (options.kinds === 'pending') return new Promise(() => undefined)
+      if (options.kinds === 'error') throw new Error('the server refused the registry of the kinds')
       return { items: kinds }
     }
     if (path === LIST) {
       if (options.list === 'pending') return new Promise(() => undefined)
       if (options.list === 'empty') return { items: [], truncated: false }
       if (options.list === 'truncated') return { items: [APPROVED], truncated: true }
-      return { items: [APPROVED], truncated: false }
+      return { items: [APPROVED, CLOSED], truncated: false }
     }
     if (path === `${LIST}/o-1`) return APPROVED
     if (path === EMPLOYEES) return { items: [CARD], next_cursor: null }
@@ -262,6 +278,17 @@ describe('T-4750 the "New order" menu of the register', () => {
     )
   })
 
+  it('the picker of the cancellation offers the closed orders too', async () => {
+    fakeServer()
+    renderPage('/admin/hr/orders')
+    await openMenu()
+
+    fireEvent.click(screen.getByTestId('hr-orders-new-cancellation'))
+    const dialog = await screen.findByTestId('hr-new-order-cancel')
+    // the rule of the server is `approved printed closed`, so a closed order can be cancelled here
+    expect(await within(dialog).findByText('HR-2026-04-К')).toBeInTheDocument()
+  })
+
   it('the picked order is marked in the table of the dialog', async () => {
     fakeServer()
     renderPage('/admin/hr/orders')
@@ -343,6 +370,25 @@ describe('T-4750 the "New order" menu of the register', () => {
     // a disabled entry chooses nothing
     fireEvent.click(entry)
     expect(screen.getByTestId('location')).toHaveTextContent('/admin/hr/orders')
+  })
+
+  it('the error of the registry of the kinds offers a retry that reads the registry again', async () => {
+    fakeServer(REGISTRY, { kinds: 'error' })
+    renderPage('/admin/hr/orders')
+
+    // the banner of the shared catalog with its retry (the menu is not there while the registry
+    // cannot be read)
+    const retry = await screen.findByRole('button', { name: /retry/i })
+    expect(screen.queryByTestId('hr-orders-new')).not.toBeInTheDocument()
+
+    // the server answers now: the retry reads the registry again and the menu is back
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === KINDS) return { items: REGISTRY }
+      return {}
+    })
+    fireEvent.click(retry)
+
+    expect(await screen.findByTestId('hr-orders-new')).toBeInTheDocument()
   })
 
   it('a caller without the HR access sees no menu at all', async () => {

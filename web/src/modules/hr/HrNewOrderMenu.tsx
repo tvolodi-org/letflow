@@ -40,9 +40,11 @@ import { HrEmployeePicker } from './HrEmployeePicker'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { HR_ACCESS } from './hrPermissions'
 
-/** The states of an order that another order may cancel (the rule of the server: an approved, a
- *  printed or a closed order). The picker of the cancellation offers the first two. */
-const CANCELLABLE = ['approved', 'printed']
+/** The states of an order that another order may cancel. The rule of the server is the rule of the
+ *  picker: an approved, a printed or a closed order can be cancelled
+ *  (`Letflow.Modules.Hr.Orders`, the state in `~w(approved printed closed)`), so the picker offers
+ *  all three and a closed order is reachable from here too. */
+const CANCELLABLE = ['approved', 'printed', 'closed']
 
 /** The cap of the register's list (the server reads at most this many orders). The dialog of the
  *  cancellation reads the register's own list, so it shows the same rows and the same cap as the
@@ -180,7 +182,12 @@ export function HrNewOrderMenu({ onDraft }: { onDraft: (kind: string) => void })
 
   return (
     <>
-      <QueryStateBoundary state={kinds.isError ? 'fetch-failure' : 'success'}>
+      {/* The retry of the error banner re-reads the registry: a dead button is a dead screen (the
+          owner checklist 13). */}
+      <QueryStateBoundary
+        state={kinds.isError ? 'fetch-failure' : 'success'}
+        onRetry={() => void kinds.refetch()}
+      >
         <NewMenu label={t('hr.orders.new')} data-testid="hr-orders-new" items={menuItems} />
       </QueryStateBoundary>
       {waiting?.start === 'employee_tab' && (

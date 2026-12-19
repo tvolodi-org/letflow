@@ -90,7 +90,7 @@ its own start. The registry owns the start; the menu reads it (`GET /api/v1/modu
 | `leave` | К | the employee is chosen with the picker | the Leave tab of that card (the application, then the order) |
 | `dismissal` (by agreement of the parties) | Л/С | the employee is chosen with the picker | the Dismissal tab of that card, at that form |
 | `dismissal` (negative probation result) | Л/С | the employee is chosen with the picker | the Dismissal tab of that card, at that form |
-| `cancellation` | the series of the cancelled order | the order to cancel is chosen among the approved and printed orders (searched by number) | the cancelling section of that order |
+| `cancellation` | the series of the cancelled order | the order to cancel is chosen among the approved, printed and closed orders (searched by number) | the cancelling section of that order |
 
 A kind the caller may not create is NOT in the menu (the server filters it and the web checks the permission
 the server names). A kind that is registered but has no start in the web yet shows DISABLED with the reason

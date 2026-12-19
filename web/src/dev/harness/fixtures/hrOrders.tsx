@@ -65,7 +65,20 @@ const LEAVE = {
   employees: ['c-3'],
   number: 'HR-2026-04-К',
 }
-const ORDERS = [ORDER, DRAFT, LEAVE]
+/** An invented closed order of the К series: the server cancels an approved, a printed OR a closed
+ *  order (`Letflow.Modules.Hr.Orders`), so the picker of the cancellation offers it too (T-4750). */
+const CLOSED = {
+  record_id: 'o-7',
+  kind: 'bonus',
+  series: 'k',
+  state: 'closed',
+  order_date: '2026-11-30',
+  basis: 'Plan of the quarter',
+  body: { reason: 'Quarterly bonus', lines: [{ employee_id: 'c-1', amount: '1500.50' }] },
+  employees: ['c-1'],
+  number: 'HR-2026-05-К',
+}
+const ORDERS = [ORDER, DRAFT, LEAVE, CLOSED]
 
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
@@ -117,8 +130,11 @@ const refusedEmptyRoute: FixtureRoute = {
 }
 /** The kinds of the register the caller may create, with the start of each one (T-4750): the
  *  answer of the server, invented here (the registry of the module owns it). A kind with one form per
- *  type names its types (the dismissal). */
+ *  type names its types (the dismissal). The list is in the order of the registry
+ *  (`Letflow.Modules.Hr.OrderKinds.kinds/0` sorts the kinds by name), so the capture of the menu
+ *  shows the order the user reads. */
 const KINDS = [
+  { kind: 'business_trip', available: true, start: 'draft', permission: 'HrAccess' },
   { kind: 'bonus', available: true, start: 'draft', permission: 'HrAccess' },
   { kind: 'cancellation', available: true, start: 'cancel_order', permission: 'HrAccess' },
   {
@@ -131,11 +147,10 @@ const KINDS = [
   },
   { kind: 'hiring', available: true, start: 'hiring', permission: 'HrAccess' },
   { kind: 'leave', available: true, start: 'employee_tab', tab: 'leave', permission: 'HrAccess' },
-  { kind: 'business_trip', available: true, start: 'draft', permission: 'HrAccess' },
   { kind: 'overtime', available: true, start: 'draft', permission: 'HrAccess' },
-  { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
   // A kind the registry knows and the web has no start for yet: the disabled entry with its reason.
   { kind: 'transfer', available: false, reason: 'not_available_yet', permission: 'HrAccess' },
+  { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
 ]
 const kindsRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',

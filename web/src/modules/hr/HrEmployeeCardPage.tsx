@@ -637,9 +637,7 @@ function HrEmployeeCardInner({
                 { id: 'leave', label: t('hr.leave.tab') },
                 { id: 'documents', label: t('hr.employees.card.documentsTab') },
                 { id: 'history', label: t('hr.employees.card.historyTab') },
-                ...(dismissalSeen && current.status === 'working'
-                  ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }]
-                  : []),
+                ...(dismissalSeen ? [{ id: 'dismissal', label: t('hr.dismissal.tab') }] : []),
               ]}
               selected={tab}
               onChange={setTab}
@@ -747,14 +745,23 @@ function HrEmployeeCardInner({
               </div>
             )}
 
-            {dismissalSeen && current.status === 'working' && (
+            {dismissalSeen && (
               <div hidden={tab !== 'dismissal'}>
-                <HrDismissalTab
-                  key={`${current.record_id}:${initialDismissalType ?? ''}`}
-                  cardId={current.record_id}
-                  initialType={initialDismissalType}
-                  onDirtyChange={setDismissalDirty}
-                />
+                {current.status === 'working' ? (
+                  <HrDismissalTab
+                    key={`${current.record_id}:${initialDismissalType ?? ''}`}
+                    cardId={current.record_id}
+                    initialType={initialDismissalType}
+                    onDirtyChange={setDismissalDirty}
+                  />
+                ) : (
+                  /* A card that is not working has nobody to dismiss. The "New order" menu of the
+                     register opens this tab directly, so the pane says why it is empty instead of
+                     showing nothing (the owner checklist 13: a dead screen explains itself). */
+                  <p className="lf-hint" data-testid="hr-employee-card-dismissal-not-working">
+                    {t('hr.dismissal.notWorking')}
+                  </p>
+                )}
               </div>
             )}
 
