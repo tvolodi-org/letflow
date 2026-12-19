@@ -1406,6 +1406,10 @@ defmodule Letflow.TenantProvisioning do
     # permissions. Created empty; no existing row is altered.
     {20_261_218_010_001, Letflow.Repo.Migrations.CreateTenantCustomRoles,
      "20261218010001_create_tenant_custom_roles.exs"},
+    # T-4745 (reference dictionaries 1/3): dictionary_values, the tenant's own dictionary values.
+    # Created empty; the system values are the seed file, not rows.
+    {20_261_218_100_001, Letflow.Repo.Migrations.CreateDictionaryValues,
+     "20261218100001_create_dictionary_values.exs"},
     # T-4776 (HR slice 9, H9-1): hr_calendar_years and hr_calendar_days, the company's own
     # working calendar of a year over the country default of the country pack. Created empty; the
     # country default is read from the pack, never copied by a migration.
