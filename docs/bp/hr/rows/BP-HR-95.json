@@ -46,7 +46,7 @@
     "the print log line"
   ],
   "refusals": [
-    "a caller without HrAccess gets the plain 404 on every route (INV-5)",
+    "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
     "the filled print of a year with no days is refused (calendar_year_empty); the empty print is never refused for it"
   ],
   "scenario": null,
