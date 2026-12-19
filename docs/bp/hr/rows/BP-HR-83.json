@@ -2,7 +2,7 @@
   "id": "BP-HR-83",
   "area": "hr",
   "title": "Cancel a transfer order by a cancelling order",
-  "description": "The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). PLANNED: the cancelling path of the engine is built (H2, BP-HR-22); the reversal clause of the kind `transfer` is the build task H8-1 (without it the order cannot be cancelled: order_not_cancellable). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "description": "The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same К series, its approval marks the transfer order `cancelled` and the number of the transfer order stays used (it is a logged gap). The transfer posted nothing, so the reversal of the kind reverses nothing: the employee's org record and the assignment register are not touched (the effects are the workflow slice p3). BUILT (H8-1): the reversal clause of the kind `transfer` (without it the order cannot be cancelled: order_not_cancellable). The cancelling path of the engine is built (H2, BP-HR-22). Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
   "actors": [
     {
       "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -36,7 +36,7 @@
         "lib/letflow/modules/hr/orders.ex",
         "lib/letflow/modules/hr/order_kinds.ex"
       ],
-      "result": "planned (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
+      "result": "built (H8-1): the transfer order is `cancelled` and its number stays used; nothing of the employee is reversed (the transfer posted nothing)"
     }
   ],
   "inputs": [
@@ -57,5 +57,5 @@
   "scenario": null,
   "uat": "browser outline: the cancellation of the cleanup of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.",
   "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-  "status": "planned"
+  "status": "implemented"
 }

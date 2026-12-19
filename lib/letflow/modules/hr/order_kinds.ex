@@ -14,6 +14,11 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   T-4591 adds `weekend_work`, `overtime` (series К) and `business_trip` (series П), plain documents
   whose approval posts the time rows (T-4697) (`Letflow.Modules.Hr.TimeOrders`).
 
+  T-4775 (HR slice H8, build task H8-1; design `docs/bp/hr/h8-order-transfer.md`) adds
+  `transfer` (series К, one working card): the transfer order of the entity slice. It posts
+  nothing and reverses nothing (the effects on the assignment register and on the org record are
+  the workflow slice p3), but its approval re-runs the data checks of the placement.
+
   `cancellation` has no fixed series: it is numbered in the series of the order it cancels
   (design decision 2), so `series/2` takes that order's series for it.
 
@@ -22,7 +27,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   layouts are `priv/print_forms/hr_order_bonus.json` and `hr_order_cancel.json`, the wording is
   `priv/print_forms/messages.json`), `hiring` the form `hr_order_hire` (T-4437, H3 B6) and `leave`
   the form `hr_order_leave` (T-4459, H5-4). The three T-4591 kinds print `hr_order_weekend_work`,
-  `hr_order_overtime` and `hr_order_business_trip`.
+  `hr_order_overtime` and `hr_order_business_trip`; the transfer prints `hr_order_transfer`
+  (T-4775).
   """
 
   @series ~w(ls k p)
@@ -75,6 +81,7 @@ defmodule Letflow.Modules.Hr.OrderKinds do
       }
     },
     "leave" => %{series: "k", employees: {1, 1}, form: "hr_order_leave"},
+    "transfer" => %{series: "k", employees: {1, 1}, form: "hr_order_transfer"},
     "weekend_work" => %{series: "k", employees: {1, 200}, form: "hr_order_weekend_work"},
     "overtime" => %{series: "k", employees: {1, 1}, form: "hr_order_overtime"},
     "business_trip" => %{series: "p", employees: {1, 1}, form: "hr_order_business_trip"}
@@ -244,6 +251,13 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def post("cancellation", order, ctx),
     do: Letflow.Modules.Hr.Orders.apply_cancellation(order, ctx)
 
+  # T-4775 (HR slice H8, build task H8-1; design `docs/bp/hr/h8-order-transfer.md` 3.3, D8): the
+  # transfer posts NOTHING (the effects on the assignment register and on the org record are the
+  # workflow slice p3), but it re-runs the data checks of the placement at the approval, so a
+  # draft written before a retirement is refused and uses no number. The refusal rolls the whole
+  # approval back.
+  def post("transfer", order, ctx), do: Letflow.Modules.Hr.Orders.check_transfer(order, ctx)
+
   def post(kind, order, ctx) when kind in @time_kinds,
     do: Letflow.Modules.Hr.TimeOrders.post(order, ctx)
 
@@ -265,6 +279,11 @@ defmodule Letflow.Modules.Hr.OrderKinds do
 
   def reverse("dismissal", order, ctx),
     do: Letflow.Modules.Hr.DismissalEffects.reverse(order, ctx)
+
+  # T-4775 (H8-1, design 3.5 and D4): the transfer posted nothing, so its cancellation reverses
+  # nothing. The clause must exist: without it the order cannot be cancelled at all
+  # (`order_not_cancellable`).
+  def reverse("transfer", _order, _ctx), do: :ok
 
   def reverse(kind, order, ctx) when kind in @time_kinds,
     do: Letflow.Modules.Hr.TimeOrders.reverse(order, ctx)
