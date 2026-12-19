@@ -85,7 +85,7 @@ Before the posting every line is checked; one row per check.
 | Check | Source | Provided by |
 |---|---|---|
 | quantity greater than zero | sign rule positive of the cause (0073 D-C) | ledger slice L2 / L4 (stock module cause registration) |
-| unit equals the item's `base_uom_id` (`priv/modules/catalog_items/entity_definitions/catalog_item.json`) | conversion is out of 0073's scope | stock module, slice L4 |
+| unit equals the item's `base_uom_id` (`priv/modules/catalog_items/entity_definitions/catalog_item.json`) | conversion is out of the scope of `0073-domain-neutral-ledger-primitive.md` | stock module, slice L4 |
 | org unit and location linked | D-065, REQ-644, REQ-662 | phase A (links) |
 | lot belongs to the item | REQ-647, REQ-664 | phase A (lots) |
 | lot present when the tracking policy asks for it | REQ-641 | phase A (item tracking policy) |

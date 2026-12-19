@@ -47,7 +47,7 @@ is the thing the port was gated on.
 
 PROVENANCE (historical, not current decision authority):
 **The realm file is the odd one out, and it is a dev fixture.**
-`bpm-default.json` is 175 lines of local bootstrap data, imported by
+`bpm-default.json` is local bootstrap data, imported by
 `start-dev --import-realm`. It is not a specification of the platform's role
 model, and it was never validated against `authorization.zig` — which is
 precisely how it came to omit a role the backend has 48 references to. The
