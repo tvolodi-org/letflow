@@ -1744,6 +1744,7 @@ jobs:
     needs: [changes, backend, frontend, mobile]
     if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
     permissions:
+      actions: read
       contents: write
       pull-requests: read
       statuses: read
@@ -1808,16 +1809,20 @@ jobs:
               # no tag, a summary line and a flake log line. A failed lookup stays red (fail closed).
               case "$EVENT_NAME" in
                 schedule|workflow_dispatch)
-                  runs_file="$RUNNER_TEMP/flake-runs.json"
-                  if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=100" > "$runs_file" 2>/dev/null; then
-                    parts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
-                      --jq '[.jobs[] | select(.conclusion=="failure") | .name] | join(" ")' 2>/dev/null || true)
-                    # shellcheck disable=SC2086
-                    if line=$(python3 scripts/ci_fix_proof.py flake-check --sha "$sha" --run-id "$GITHUB_RUN_ID" \
-                        --runs-file "$runs_file" --partitions $parts); then
-                      echo "$line" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/flake-log.txt"
+                  tmp="${RUNNER_TEMP:-$(mktemp -d)}"
+                  runs_file="$tmp/flake-runs.json"
+                  parts_file="$tmp/flake-parts.txt"
+                  if gh api "repos/${GITHUB_REPOSITORY:-}/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=100" > "$runs_file"; then
+                    # one failed job name per line (jobs API); the partition is in the shard's flake-ledger artifact
+                    gh api "repos/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}/jobs?per_page=100" \
+                      --jq '.jobs[] | select(.conclusion=="failure") | .name' > "$parts_file" 2>/dev/null || : > "$parts_file"
+                    if line=$(python3 scripts/ci_fix_proof.py flake-check --sha "$sha" --run-id "${GITHUB_RUN_ID:-}" \
+                        --runs-file "$runs_file" --partitions-file "$parts_file"); then
+                      echo "$line" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" "$tmp/flake-log.txt"
                       exit 0
                     fi
+                  else
+                    echo "::warning::T-4739 flake lookup failed (API error): treated as red, tag set"
                   fi
                   ;;
               esac
@@ -1828,6 +1833,13 @@ jobs:
               ;;
             *) echo "backend result '$RESULT': markers unchanged" ;;
           esac
+      - name: Upload flake log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-run-flake-log
+          path: ${{ runner.temp }}/flake-log.txt
+          if-no-files-found: ignore
 
   frontend:
     # This job's `name:` string is a required-status-check `context` on main's branch

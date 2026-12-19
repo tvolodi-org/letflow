@@ -20,6 +20,10 @@ the scheme as pure functions plus a small CLI the workflow calls, so each rule h
                   commit of the fix PR, which becomes the new suspect.
   gate            merge-queue guard for a fix group: the `extended-proof` status of the PR head must
                   be success or pending; failure, error or missing blocks the group.
+  flake-check     T-4739: a red FULL run (schedule/workflow_dispatch) of a sha that has a GREEN full run
+                  of the SAME sha is a flake: exit 0 and print the `flake:` line, so the marker sets no
+                  tag. Anything else (no green run, other sha, bounded push, unreadable answer) exits 1:
+                  fail closed, the tag is set as before.
   proof-line      the `Extended proof: run <id> <conclusion>` line for the PR body, from the status.
 
 The status `extended-proof` is written only by the workflow with its own GITHUB_TOKEN.
@@ -93,7 +97,8 @@ def proof_line(run_id, conclusion):
     return "Extended proof: run %s %s" % (run_id, conclusion)
 
 
-FLAKE_EVENTS = ("schedule", "workflow_dispatch", "push")
+# only these events run the FULL suite (ci_select_tests.py); a push run is bounded and proves nothing
+FLAKE_EVENTS = ("schedule", "workflow_dispatch")
 
 
 def flake_decision(sha, this_run_id, runs_json):
@@ -152,7 +157,7 @@ def main(argv):
     f.add_argument("--sha", required=True)
     f.add_argument("--run-id", required=True)
     f.add_argument("--runs-file", default="")
-    f.add_argument("--partitions", nargs="*", default=[])
+    f.add_argument("--partitions-file", default="")
     a = p.parse_args(argv)
 
     if a.cmd == "flake-check":
@@ -160,9 +165,14 @@ def main(argv):
             text = open(a.runs_file).read() if a.runs_file else ""
         except OSError:
             text = ""
+        try:
+            parts = [x.strip() for x in open(a.partitions_file).read().splitlines() if x.strip()] \
+                if a.partitions_file else []
+        except OSError:
+            parts = []
         kind, green = flake_decision(a.sha, a.run_id, text)
         if kind == "flake":
-            print(flake_line(a.sha, a.run_id, green, a.partitions))
+            print(flake_line(a.sha, a.run_id, green, parts))
             return 0
         print("red")
         return 1
