@@ -134,6 +134,8 @@ const KINDS = [
   { kind: 'business_trip', available: true, start: 'draft', permission: 'HrAccess' },
   { kind: 'overtime', available: true, start: 'draft', permission: 'HrAccess' },
   { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
+  // A kind the registry knows and the web has no start for yet: the disabled entry with its reason.
+  { kind: 'transfer', available: false, reason: 'not_available_yet', permission: 'HrAccess' },
 ]
 const kindsRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
@@ -145,6 +147,12 @@ const pendingKindsRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
   pending: true,
   reply: () => ({ status: 200, body: { items: [] } }),
+}
+/** The registry of the kinds that the server refuses: the menu of the register shows the banner with
+ *  the retry (T-4750). */
+const failingKindsRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/order-kinds' && method === 'GET',
+  reply: () => ({ status: 500, body: { title: 'Fixture refusal', status: 500, detail: 'employees_invalid' } }),
 }
 /** The zone of the tenant: the date of a new order is today in this zone. */
 const settingsRoute: FixtureRoute = {
@@ -297,6 +305,12 @@ export const hrOrdersScreens: HarnessScreen[] = [
           <HrOrdersPage />
         </ClickTestIds>,
       ),
+  },
+  {
+    // T-4750: the registry of the kinds cannot be read: the banner with the retry.
+    name: 'hr-orders-new-menu-error',
+    routes: [listRoute(ORDERS), orderRoute, failingKindsRoute, settingsRoute],
+    render: () => page(<HrOrdersPage />),
   },
   {
     // T-4750: the dialog of the order to cancel while the list loads (the skeleton of the table).
