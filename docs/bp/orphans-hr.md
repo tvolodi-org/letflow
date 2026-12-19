@@ -9,10 +9,10 @@ names no row of the map. The screen of the timesheet exists and uses those route
 (`web/src/modules/hr/HrTimesheetPage.tsx`), but no business-process row of the area names them, so
 they are the orphans of the area until the rows of that slice are written.
 
-Checked with `python3 scripts/uat/check_catalog.py hr` (COVERAGE hr: 82/82 = 100.0%: the two web
+Checked with `python3 scripts/uat/check_catalog.py hr` (COVERAGE hr: 84/84 = 100.0%: the two web
 screens of the last two rows are the items the area-only run could not cover before this table
 named them). The all-areas run `python3 scripts/uat/check_catalog.py` prints the same
-"COVERAGE hr: 82/82 = 100.0%" and passes.
+"COVERAGE hr: 84/84 = 100.0%" and passes.
 
 | function | file:line | what it does | history | why it exists | proposed action |
 |---|---|---|---|---|---|

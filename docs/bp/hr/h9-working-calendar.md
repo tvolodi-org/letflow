@@ -138,10 +138,10 @@ change of `working_day?/2`; (C) keep the five-day week and let the tenant expres
 would then be a `worked_instead` row, and that kind may stand alone on its own — D3). **BA recommendation: (C) now, (A) in p3** —
 (C) needs no core change and no new setting, and the `worked_instead` kind is exactly what it means.
 
-Two honest limits of (C), both said here so that nobody is surprised: the row itself does not exist today (no tenant can write any
-row of any calendar — this slice builds that), and a tenant `worked_instead` Saturday becomes a working day of the timesheet only
-when the readers switch onto the tenant's rows (p3, section 7). Until then the country table decides, as it decides today. The owner
-decides; nothing of this is built in H9.
+Two honest limits of (C), both said here so that nobody is surprised: the row itself did not exist when this page was written (no
+tenant could write any row of any calendar — H9-1 builds that: the take-over and the writes of a day), and a tenant
+`worked_instead` Saturday becomes a working day of the timesheet only when the readers switch onto the tenant's rows (p3, section
+7). Until then the country table decides, as it decides today. The owner decides; the switch of the readers is not built in H9.
 
 ### 3.5 The routes of the screen (planned, not on main)
 
@@ -501,8 +501,9 @@ files: `ru`; viewport 1440x900. All data invented.
 ## 11. Build tasks of the slice (in order; each under about 500 lines and 15 files)
 
 The audit sized the calendar entry as a missing screen of a known row; this slice is one small module. Paths under
-`lib/letflow/modules/hr/` and `web/src/modules/hr/` are **planned, not yet on main** for the calendar parts (the module itself is on
-main since H1). Every backend task adds a tenant data path: it goes through the security review and moves the route-count and scope
+`lib/letflow/modules/hr/` and `web/src/modules/hr/` were **planned, not yet on main** when this page was written for the calendar
+parts (the module itself is on main since H1; the backend of the slice is on main since H9-1, the web parts come with H9-3 and H9-4).
+Every backend task adds a tenant data path: it goes through the security review and moves the route-count and scope
 pins (`length(snapshot) ==`). Every web task carries its browser scenario file and the screenshot matrix.
 
 | # | Task (title proposal) | Files (planned) | Needs | Acceptance (checkable) |
@@ -522,7 +523,7 @@ the nine call sites of section 7.2).
 
 1. **The 6-day week and the extra working days** (section 3.4): a deviation of the platform, flagged to the owner with the three
    options. The BA recommends (C) now (a working Saturday is a `worked_instead` row) and (A) in p3. Two limits of (C) are named in
-   section 3.4: the row itself does not exist until this slice is built, and it only reaches the timesheet when the readers switch
+   section 3.4: the row itself did not exist until H9-1 built it, and it only reaches the timesheet when the readers switch
    (p3).
 2. **The switch of the readers** (section 7): the timesheet and the leave day count read the tenant's calendar in the WORKFLOW slice
    (p3), not here. Until then the country's rows are what they read, and the entity and the rows-aware reader are in place for the
