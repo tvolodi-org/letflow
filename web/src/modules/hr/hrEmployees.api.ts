@@ -95,9 +95,11 @@ export interface HrEmployeeDocuments {
   unlinked_kinds: string[]
 }
 
-/** The exact-match filter of the list: the personnel number, the surname or the IIN. */
+/** The filter of the list: the personnel number, the surname or the IIN (exact), and the start of
+ *  a surname (`surname_prefix`, the match the picker of the employee searches with, SR-15). */
 export interface HrEmployeeFilter {
   surname?: string
+  surname_prefix?: string
   iin?: string
   code?: string
 }
