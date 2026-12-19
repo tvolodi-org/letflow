@@ -6,6 +6,7 @@ defmodule Letflow.Routers.Dictionaries do
   | Route | Policy key -> permission | Scope class | Answers |
   |---|---|---|---|
   | `GET /:dictionary` (`?all=true` lists hidden values too) | `:MyAccessRead` | `:self_service` (ruling `SEC-4745-dictionaries`) | 200 `{"items": [...]}`; `all=true` needs `:TenantSettingsManage` tenant-wide, else 403 |
+  | `GET /usage/:dictionary` (T-4788; which module fields use the dictionary) | `:TenantSettingsManage` | `:tenant_wide` | 200 `{"fields": [{"module","entity_type","field"}], "countries": [code]}`; 404 |
   | `GET /:dictionary/:code` (a hidden value stays readable) | `:MyAccessRead` | `:self_service` (ruling `SEC-4745-dictionary-value`) | 200 item; 404 |
   | `POST /:dictionary` (body `code`, `names`, optional `sort`) | `:TenantSettingsManage` | `:tenant_wide` | 201 item; 422 |
   | `PUT /:dictionary/:code` (body `names`, `sort`, `active`; hide = `active: false`) | `:TenantSettingsManage` | `:tenant_wide` | 200 item; 404; 409 `system_value_read_only`; 422 |
@@ -36,6 +37,25 @@ defmodule Letflow.Routers.Dictionaries do
           {:error, conn, _} -> Response.forbidden(conn, "insufficient permissions")
         end
     end
+  end
+
+  # Declared before `/:dictionary/:code`: "usage" is no dictionary, so the path is unambiguous.
+  authz_get "/usage/:dictionary", :TenantSettingsManage, scope: :tenant_wide do
+    guarded(conn, fn conn ->
+      case Dictionaries.usage(conn.params["dictionary"]) do
+        {:ok, usage} ->
+          Response.ok(conn, %{
+            "fields" =>
+              Enum.map(usage.fields, fn f ->
+                %{"module" => f.module, "entity_type" => f.entity_type, "field" => f.field}
+              end),
+            "countries" => usage.countries
+          })
+
+        {:error, _} ->
+          Response.not_found(conn)
+      end
+    end)
   end
 
   authz_get "/:dictionary/:code", :MyAccessRead, scope: :self_service do
