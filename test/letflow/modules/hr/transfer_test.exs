@@ -28,6 +28,7 @@ defmodule Letflow.Modules.Hr.TransferTest do
   alias Letflow.Modules.Hr.OrderPrint
   alias Letflow.Modules.Hr.Router, as: HrRouter
   alias Letflow.Modules.Org
+  alias Letflow.NumberSequences
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
 
@@ -385,7 +386,8 @@ defmodule Letflow.Modules.Hr.TransferTest do
   test "T-7: a transfer order is cancelled by a cancelling order (the reversal of the kind)",
        %{a: a, o: o, emp: emp, other: other, pos_other: pos_other} do
     id = body_of(create(a, o, emp, other, pos_other))["record_id"]
-    assert hr_call(a, :post, "/orders/#{id}/approve", o).status == 200
+    approved = body_of(hr_call(a, :post, "/orders/#{id}/approve", o))
+    assert approved["state"] == "approved"
 
     conn =
       hr_call(a, :post, "/orders/#{id}/cancel", o, %{
@@ -401,6 +403,15 @@ defmodule Letflow.Modules.Hr.TransferTest do
 
     order = body_of(hr_call(a, :get, "/orders/#{id}", o))
     assert order["state"] == "cancelled"
+
+    # The number of the cancelled order stays used: the gap log of the К register carries it
+    # (the row of the register of the order, not the order itself).
+    reg = order["register_row_id"]
+
+    assert [%{outcome: "gap"} = gap] =
+             NumberSequences.list_gap_log(a.schema_name, record_ids: [reg])
+
+    assert gap.number == series_number(approved["number"])
   end
 
   test "T-8: the filled print of an approved transfer order carries the new unit and position, and the order becomes printed",
@@ -436,5 +447,11 @@ defmodule Letflow.Modules.Hr.TransferTest do
   defp printed_date(iso) do
     [y, m, d] = String.split(iso, "-")
     "#{d}.#{m}.#{y}"
+  end
+
+  # The numeric part of a number of the К series ("HR-2026-01-К" -> 1).
+  defp series_number(number) do
+    [_prefix, _year, digits | _rest] = String.split(number, "-")
+    String.to_integer(digits)
   end
 end

@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 3 implemented, 16 partial, 10 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 3 implemented, 17 partial, 9 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -18,7 +18,7 @@ The area `hr` has 29 process(es): 3 implemented, 16 partial, 10 planned. Execute
 | BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-22 | Cancel an order by a cancelling order | The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-23 | Read the order register | The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
-| BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
+| BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-25 | Issue a bonus order for several employees | The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
 | BP-HR-26 | Approve an order by process roles | An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after... | executor and approver | planned | direct | no | no | see report |
 | BP-HR-31 | Hire an employee in five steps | The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at... | Chief HR Officer (a user whose role carries the HR permission) | partial | definition:hr_hiring | no | no | see report |
@@ -249,7 +249,7 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 
 ## BP-HR-24 -- Set the last used number of an HR series
 
-The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. BUILT (row W2): the screen of the order numbering (web/src/modules/hr/HrSeriesPage.tsx), the read of the three HR series with their counters and the gap log (GET /api/v1/modules/hr/series, lib/letflow/modules/hr/series.ex) and the change of the counter through the route of the number sequences (PUT /api/v1/number-sequences/:key/counter, which :HrAccess guards). The browser scenario of the walk is written (test/uat/browser/BP-HR-24-order-numbering-ui.json): the officer saves the number the field already holds, so the counter does not move, and the refusal is proved in the K series, where the run issues a number of its own first. Not walked yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -257,13 +257,13 @@ The Chief HR Officer sets the last used number of a series with a reason; the au
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `nav: Order numbering`, call `planned: HR route of h2-order-engine.md section 3`, function `current_counters/2`, `set_counter/5 with a reason (P-3) and its audit line`, `list_gap_log/2`
-   Result: planned: the next number of the series is the set value plus one
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `nav: Order numbering`, call `GET /api/v1/modules/hr/series`, `PUT /api/v1/number-sequences/:key/counter`, function `current_counters/2`, `set_counter/5 with a reason (P-3) and its audit line`, `list_gap_log/2`
+   Result: built: the screen shows the last used number of every series, the number that follows it and the gap log; a value below an issued number is refused and nothing changes
 
 **Refusals.**
 
 - a value lower than an issued number is refused with a readable sentence; nothing changes
-- a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- a caller without HrAccess gets 403 on the list of the series; nothing changes
 
 **Runner scenario.**
 
@@ -271,8 +271,8 @@ The Chief HR Officer sets the last used number of a series with a reason; the au
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the step writes the same value so the counter is unchanged. Not walked until built.
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.
 - security: no
 
 ## BP-HR-25 -- Issue a bonus order for several employees

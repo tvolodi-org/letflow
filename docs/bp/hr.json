@@ -487,7 +487,7 @@
     "id": "BP-HR-24",
     "area": "hr",
     "title": "Set the last used number of an HR series",
-    "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued number is refused (H2, P-3). Permission: HrAccess, see h2-order-engine.md section 3. BUILT (row W2): the screen of the order numbering (web/src/modules/hr/HrSeriesPage.tsx), the read of the three HR series with their counters and the gap log (GET /api/v1/modules/hr/series, lib/letflow/modules/hr/series.ex) and the change of the counter through the route of the number sequences (PUT /api/v1/number-sequences/:key/counter, which :HrAccess guards). The browser scenario of the walk is written (test/uat/browser/BP-HR-24-order-numbering-ui.json): the officer saves the number the field already holds, so the counter does not move, and the refusal is proved in the K series, where the run issues a number of its own first. Not walked yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -509,13 +509,15 @@
           "list_gap_log/2"
         ],
         "route": [
-          "planned: HR route of h2-order-engine.md section 3"
+          "GET /api/v1/modules/hr/series",
+          "PUT /api/v1/number-sequences/:key/counter"
         ],
-        "code_refs": [],
-        "result": "planned: the next number of the series is the set value plus one",
-        "inputs": [],
-        "outputs": [],
-        "refusals": []
+        "code_refs": [
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/series",
+          "lib/letflow/modules/hr/series.ex",
+          "web/src/modules/hr/hrRoutes.tsx::series -> HrSeriesPage"
+        ],
+        "result": "built: the screen shows the last used number of every series, the number that follows it and the gap log; a value below an issued number is refused and nothing changes"
       }
     ],
     "inputs": [
@@ -530,12 +532,13 @@
     ],
     "refusals": [
       "a value lower than an issued number is refused with a readable sentence; nothing changes",
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess gets 403 on the list of the series; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the step writes the same value so the counter is unchanged. Not walked until built.",
+    "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json"
   },
   {
     "id": "BP-HR-25",
