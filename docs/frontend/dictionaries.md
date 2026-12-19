@@ -1,0 +1,41 @@
+# Reference dictionaries: the picker and the settings screen (slice 2 of 3)
+
+Task T-4774 (QA report SR-16, owner D-283/D-284). Business-process rows: `BP-PLATFORM-68` (the API,
+slice 1) and `BP-PLATFORM-69` (this slice). Read at the trunk of the day the page was written
+(`origin/main` after merge #5829).
+
+## The settings screen
+
+- Route `/admin/dictionaries`, menu group "Tenant administration", entry "Dictionaries"
+  (ru "Справочники", kk "Анықтамалықтар"), permission `TenantSettingsManage`.
+- List and detail (`ListDetail`): the list holds the four dictionaries (`countries`,
+  `legal_document_types`, `state_organizations`, `education_levels`); the detail holds the values of
+  the chosen one, hidden values included (`GET ...?all=true`).
+- System values (origin `system`) are read-only: no rename, no hide, and a note says why.
+- A tenant value is added (code and the names in kk, ru, en), renamed, hidden and shown again.
+  Nothing is deleted: a hidden value stays in the table and stays readable by code.
+- Refusals: a duplicate or malformed code is shown under the code field; a system value or any
+  other refusal is a banner; a 403 is one uniform sentence.
+- A preview picker at the bottom of the detail shows how the dictionary appears in a form.
+- No request carries a tenant identifier; the query cache keys start with the session tenant.
+
+## The DictionaryPicker component
+
+`web/src/components/ui/DictionaryPicker.tsx`
+
+| Prop | Meaning |
+|---|---|
+| `dictionary` | one of the four dictionary names |
+| `value` / `onChange` | the value CODE (never the name); `onChange(null)` on clear |
+| `label`, `hint`, `error`, `optional`, `disabled`, `width` | as `Field` |
+| `allowUnmatched` | a stored value that matches no code is shown as `unmatched: <text>` (the HR card migration) |
+
+- Search: by name in any of the three languages, or by code. The list is a portal, never clipped.
+- The shown name follows the UI language (kk, ru, en; English when a language has none).
+- A value that was hidden later is read by code and shown with the mark "hidden".
+- An empty result says "Nothing found for this search."
+- Keyboard: ArrowDown/ArrowUp move, Enter picks, Escape closes; a clear button resets the value.
+
+## Not in this slice
+
+The "Used by" panel (slice 3) and the HR card fields (the task that follows this one).
