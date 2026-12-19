@@ -3,6 +3,15 @@
 Written by the business analyst for the owner's paperwork walk (PM, 2026-11-13). Docs only: no code, no route, no
 screen changed. The decision note for this task is `docs/uat/ba-decisions/T-1906.md`.
 
+> **Update (T-4733, 2026-12-19).** The three acts (transfer, hand over, return) are now shipped forms of the platform
+> print engine: their layout is `priv/print_forms/stock_act_transfer.json` (and its two siblings), their wording lives
+> in `priv/print_forms/messages.json` under the `stock_act.*` keys, and the mapper that fills them is
+> `lib/letflow/modules/stock/form_act.ex`. The code-built layout of this audit
+> (`lib/letflow/modules/stock/document_print.ex`) is gone with it, so the plain act of the receipt, the issue and the
+> write-off (rows below that mention it) is gone as well: those three kinds answer 422 `print_not_available` and keep
+> only their official forms (З-1, З-2, З-6). The three acts keep their three languages (ru, kk, en), as this audit
+> records.
+
 ## Summary in plain English
 
 Letflow prints **five official forms**, all from the stock module: the issue invoice (З-2), the internal movement

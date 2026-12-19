@@ -13,6 +13,7 @@ defmodule Letflow.Modules.Stock.DocumentPrintRouterTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Letflow.Documents.FormPrint
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
@@ -57,6 +58,9 @@ defmodule Letflow.Modules.Stock.DocumentPrintRouterTest do
     {T.issue!(ctx, body), from, to}
   end
 
+  defp title_of(kind, lang),
+    do: FormPrint.catalog_text(FormPrint.catalog(), "stock_act_#{kind}.title", lang)
+
   defp employee_name(ctx, id) do
     {:ok, r} = Letflow.Modules.Org.lookup(ctx.schema, id)
     r["full_name"]
@@ -87,7 +91,7 @@ defmodule Letflow.Modules.Stock.DocumentPrintRouterTest do
 
         assert "%PDF-" <> _ = conn.resp_body
         text = texts(conn)
-        assert Stock.DocumentPrint.labels()[:"title_#{kind}"].en in text
+        assert title_of(kind, "en") in text
         assert employee_name(ctx, from.employee) in text
         assert employee_name(ctx, to.employee) in text
       end
@@ -115,21 +119,16 @@ defmodule Letflow.Modules.Stock.DocumentPrintRouterTest do
   end
 
   @tag timeout: 120_000
-  test "R1b one-sided issued acts", ctx do
+  test "R1b the one-sided acts print no plain act (T-4733): they have their official forms",
+       ctx do
     for kind <- ~w(receipt issue write_off) do
       extra = if kind == "write_off", do: %{"reason_code" => "damaged"}, else: %{}
       body = if kind == "receipt", do: D.body(ctx.ma), else: plain_body(ctx, kind, extra)
       doc = P.issue!(ctx, body)
       conn = print(ctx, doc["id"], "?lang=en")
-      assert conn.status == 200, conn.resp_body
-      assert Plug.Conn.get_resp_header(conn, "content-type") |> hd() =~ "application/pdf"
-
-      assert Plug.Conn.get_resp_header(conn, "content-disposition") == [
-               ~s(attachment; filename="#{doc["number"]}.pdf")
-             ]
-
-      assert Stock.DocumentPrint.labels()[:"title_#{kind}"].en in texts(conn)
-      assert employee_name(ctx, ctx.ma.employee) in texts(conn)
+      assert conn.status == 422, conn.resp_body
+      assert S.json(conn)["reason"] == "print_not_available"
+      refute conn.resp_body =~ "%PDF"
     end
   end
 
@@ -145,11 +144,9 @@ defmodule Letflow.Modules.Stock.DocumentPrintRouterTest do
   describe "R2 language" do
     test "absent is ru, kk and en are accepted, anything else is 422 invalid_lang", ctx do
       {doc, _, _} = issued_two_side(ctx, "transfer")
-      titles = Stock.DocumentPrint.labels().title_transfer
-
-      assert titles.ru in texts(print(ctx, doc["id"]))
-      assert titles.kk in texts(print(ctx, doc["id"], "?lang=kk"))
-      assert titles.en in texts(print(ctx, doc["id"], "?lang=en"))
+      assert title_of("transfer", "ru") in texts(print(ctx, doc["id"]))
+      assert title_of("transfer", "kk") in texts(print(ctx, doc["id"], "?lang=kk"))
+      assert title_of("transfer", "en") in texts(print(ctx, doc["id"], "?lang=en"))
 
       for bad <- ["?lang=fr", "?lang=RU", "?lang="] do
         conn = print(ctx, doc["id"], bad)

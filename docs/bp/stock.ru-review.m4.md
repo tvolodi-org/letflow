@@ -9,7 +9,7 @@
 `lowStock/lowStockMessages.ts`, `workbook/workbookMessages.ts`, `voice/voiceStrings.ts`,
 `help/stockHelpMessages.ts`, `forms/officialFormMessages.ts`), навигация `web/src/components/layout/navMessages.ts`,
 мобильное приложение `apps/mobile/lib/i18n/l10n/app_ru.arb`, серверные тексты, которые видит пользователь:
-`lib/letflow/modules/stock/count_print.ex`, `document_print.ex`, `stock_workbook_import.ex`,
+`lib/letflow/modules/stock/count_print.ex`, `lib/letflow/modules/stock/form_act.ex`, `stock_workbook_import.ex`,
 `priv/print_forms/messages.json` (тексты печатных форм).
 
 **Правило отбора.** Строка попадает в таблицу, если текст (а) называет не то, что показывает; (б) расходится с
@@ -26,7 +26,7 @@
 | номенклатура | то же, что позиция, НО в печатных формах | тексты форм (`z2.c3`, `z3.item_name`) |
 | артикул | код позиции в файле-остатках | колонка «Артикул» макета файла (`lib/letflow/modules/stock/stock_workbook.ex`) |
 | товар / запас | разговорное; в текстах продукта встречаются вместо «позиции» | «Карточка учёта запасов» (`z3.title`); в экранах оставить «позиция» (см. 3.1) |
-| место хранения | место, где лежит запас | «Место хранения» в печатном акте (`lib/letflow/modules/stock/document_print.ex`); в форме З-7 — «Склад» (`z7.warehouse`) |
+| место хранения | место, где лежит запас | «Место хранения» в печатном акте (`priv/print_forms/messages.json`, `stock_act.location`); в форме З-7 — «Склад» (`z7.warehouse`) |
 | остаток | количество, которое числится на месте | «Остаток» (`z3.c8`), «Остаток на ___» (`z7.g_balance`) |
 | по учёту / фактически | учётное и фактическое количество | печатная ведомость (`lib/letflow/modules/stock/count_print.ex`) |
 | приход / расход | стороны движения запаса | колонки карточки З-3 (`z3.c6`, `z3.c7`) |
@@ -36,7 +36,7 @@
 | сторно | отмена проведённого документа отдельной записью | термин бухгалтерской практики (раздел 4, источник 7) |
 | ведомость | лист инвентаризации; расхождений — сличительная ведомость | «СЛИЧИТЕЛЬНАЯ ВЕДОМОСТЬ РЕЗУЛЬТАТОВ ИНВЕНТАРИЗАЦИИ ЗАПАСОВ» (`inv18.title`) |
 | приказ | приказ о проведении инвентаризации | «Приказ о проведении инвентаризации» (`lib/letflow/modules/stock/count_print.ex`) |
-| ответственный | материально ответственное лицо | «Материально ответственное лицо» (`lib/letflow/modules/stock/count_print.ex`, `document_print.ex`) |
+| ответственный | материально ответственное лицо | «Материально ответственное лицо» (`lib/letflow/modules/stock/count_print.ex`, `priv/print_forms/messages.json` (`stock_act.responsible`)) |
 
 ## 3. Строки ревизии
 
@@ -52,7 +52,7 @@
 | 6 | `apps/mobile/lib/i18n/l10n/app_ru.arb` (`stock.doc.unknown.catalog_item`) | «Неизвестно: товар» | то же | «Неизвестно: позиция» |
 | 7 | `apps/mobile/lib/i18n/l10n/app_ru.arb` (`stock.refusal.*`) | «Товар не активен», «…к этому товару» (×3) | то же | «Позиция не активна», «…к этой позиции» (×3) |
 | 8 | `lib/letflow/modules/stock/stock_workbook_import.ex` (`remark(:r9)`) | «…товар учитывается по партиям или серийным номерам…» | замечание сервера называет позицию иначе, чем экран | «…позиция учитывается по партиям или серийным номерам…» |
-| 9 | `lib/letflow/modules/stock/count_print.ex`, `lib/letflow/modules/stock/document_print.ex` | «Номенклатура» | не менять: это текст печатной формы, слово формы | оставить «Номенклатура» |
+| 9 | `lib/letflow/modules/stock/count_print.ex`, `priv/print_forms/messages.json` (`stock_act.item`) | «Номенклатура» | не менять: это текст печатной формы, слово формы | оставить «Номенклатура» |
 
 ### 3.2 Место: «место хранения» / «место» / «местонахождение»
 
@@ -63,7 +63,7 @@
 | 12 | `web/src/modules/stock/lowStock/lowStockMessages.ts` (`stock.low.col.place`, `stock.low.field.place`) | «Место» | короче, чем в остальной области | «Место хранения» |
 | 13 | `web/src/modules/stock/workbook/workbookMessages.ts` (`stock.wb.col.place`) | «Место» | то же | «Место хранения» |
 | 14 | `apps/mobile/lib/i18n/l10n/app_ru.arb` (`stock.count.place`) | «Место» | то же | «Место хранения» |
-| 15 | `lib/letflow/modules/stock/document_print.ex` (`party`), `lib/letflow/modules/stock/count_print.ex` (`location`) | «Место» | в том же модуле уже есть «Место хранения» (`document_print.ex`) | «Место хранения» |
+| 15 | `priv/print_forms/messages.json` (`stock_act.what`), `lib/letflow/modules/stock/count_print.ex` (`location`) | «Место» | в том же модуле уже есть «Место хранения» (`priv/print_forms/messages.json`, `stock_act.location`); T-4733: акт приёма, отпуска и списания (где было «Место») больше не печатается | «Место хранения» |
 
 ### 3.3 Состояние и статус
 
@@ -79,7 +79,7 @@
 | # | ключ / место | текущий текст | проблема | предлагаемый текст |
 |---|---|---|---|---|
 | 20 | `web/src/modules/stock/documents/documentsMessages.ts` (`stock.doc.action.issue`) (`stock.doc.issue.title`) | «Выдать в работу», «Выдать этот документ в работу?» | одно и то же действие на четырёх экранах названо четырьмя способами (здесь, «Выпустить» в инвентаризациях, «Выдан» в печатных формах, «Выписан» в загрузках) | «Выдать», «Выдать этот документ?»; смысл («передать другому на проведение») остаётся в справке (`web/src/modules/stock/help/stockHelpMessages.ts`) и в подтверждении |
-| 21 | `web/src/modules/stock/documents/documentsMessages.ts` (`stock.doc.state.issued`) | «Выпущен» | печатные формы продукта уже пишут «Выдан» (`lib/letflow/modules/stock/count_print.ex`, `document_print.ex`) | «Выдан» |
+| 21 | `web/src/modules/stock/documents/documentsMessages.ts` (`stock.doc.state.issued`) | «Выпущен» | печатные формы продукта уже пишут «Выдан» (`lib/letflow/modules/stock/count_print.ex`, `priv/print_forms/messages.json` (`stock_act.issued_at`)) | «Выдан» |
 | 22 | `web/src/modules/stock/counts/countsMessages.ts` (`counts.action.issue`, `counts.confirm.issue.ok`, `counts.toast.issued`, `counts.detail.issuedAt`) | «Выпустить», «Выпустить», «Приказ выпущен.», «Выпущен» | то же | «Выдать», «Выдать», «Приказ выдан.», «Выдан» |
 | 23 | `web/src/modules/stock/workbook/workbookMessages.ts` (`stock.wb.loads.state.issued`) | «Выписан» | третье слово для того же состояния | «Выдан» |
 | 24 | `apps/mobile/lib/i18n/l10n/app_ru.arb` (`stock.doc.issue`) | «Выдать в работу» | то же | «Выдать» |
@@ -285,7 +285,7 @@ R18 («нет доступных вам запасов» в подсказке �
 | вопрос | прежняя страница | моя страница | почему так |
 |---|---|---|---|
 | слово состояния документа | «Статус» (R10, глоссарий) | «Состояние» (мои 16–19) | значения столбца — состояния одного жизненного цикла (черновик → выдан → проведён → сторнирован → отменён, `documentsMessages.ts`); «Статус» в платформе означает состояние задачи («Мои задачи»). Мой вариант меняет 4 экрана, вариант прежней — 1 |
-| глагол выдачи | «выпустить / выпущен» (глоссарий; R3, R4) | «выдать / выдан» (мои 20–25) | печатные формы продукта уже пишут «Выдан» (`lib/letflow/modules/stock/count_print.ex`, `document_print.ex`), и приказ инвентаризации — «Приказ о проведении инвентаризации» (`lib/letflow/modules/stock/count_print.ex`); мой вариант не трогает бумагу, вариант прежней заставит поменять и её |
+| глагол выдачи | «выпустить / выпущен» (глоссарий; R3, R4) | «выдать / выдан» (мои 20–25) | печатные формы продукта уже пишут «Выдан» (`lib/letflow/modules/stock/count_print.ex`, `priv/print_forms/messages.json` (`stock_act.issued_at`)), и приказ инвентаризации — «Приказ о проведении инвентаризации» (`lib/letflow/modules/stock/count_print.ex`); мой вариант не трогает бумагу, вариант прежней заставит поменять и её |
 | пара «по учёту / факт» | «По учёту / Факт» (глоссарий) | «По учёту / Фактически» в таблицах, «Учётное количество / Фактическое количество» в полях формы (мои 31–33) | печатная ведомость продукта — «По учёту» / «Фактически» (`lib/letflow/modules/stock/count_print.ex`); «Факт» как отдельное слово в форме выглядит усечённым |
 | название поля причины | «Пояснение к причине» (R15) | «Текст причины» (мой 61) | «Текст причины» уже стоит в двух веб-ключах (`documentsMessages.ts`) — меньше правок |
 

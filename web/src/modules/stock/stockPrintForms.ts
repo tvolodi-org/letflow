@@ -47,5 +47,20 @@ export const stockPrintForms: ModulePrintForms = {
       code: { en: 'Z-7', ru: 'З-7', kk: 'Қ-7' },
       name: { en: 'Stock balance sheet', ru: 'Ведомость учета остатков запасов на складе', kk: 'Қоймадағы қорлардың қалдықтарын есепке алу тізімдемесі' },
     },
+    {
+      id: 'stock_act_transfer',
+      code: { en: 'ACT-TRANSFER', ru: 'ACT-TRANSFER', kk: 'ACT-TRANSFER' },
+      name: { en: 'Act of transfer', ru: 'Акт перемещения', kk: 'Орнын ауыстыру актісі' },
+    },
+    {
+      id: 'stock_act_hand_over',
+      code: { en: 'ACT-HAND-OVER', ru: 'ACT-HAND-OVER', kk: 'ACT-HAND-OVER' },
+      name: { en: 'Act of hand over', ru: 'Акт передачи', kk: 'Тапсыру актісі' },
+    },
+    {
+      id: 'stock_act_return',
+      code: { en: 'ACT-RETURN', ru: 'ACT-RETURN', kk: 'ACT-RETURN' },
+      name: { en: 'Act of return', ru: 'Акт возврата', kk: 'Қайтару актісі' },
+    },
   ],
 }

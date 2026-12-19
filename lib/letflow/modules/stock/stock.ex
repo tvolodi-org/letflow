@@ -182,7 +182,8 @@ defmodule Letflow.Modules.Stock do
 
   One more read route, `GET /documents/:id/print?lang=ru|kk|en` (`StockRead`, the guard of `GET /documents/:id`):
   the printed act of an issued transfer, hand over or return as an A4 PDF with two signer rows
-  (`Letflow.Modules.Stock.DocumentPrint`, `DocumentPrintSource`), rendered from the issued version content.
+  (`Letflow.Modules.Stock.FormAct`, `DocumentPrintSource`), rendered by the platform print engine
+  `Letflow.Documents.FormPrint` from the shipped layout of the act and from the issued version content.
   No migration, record type or permission.
 
   ## Change of kind, stock leg (REQ-760 / GH #3901; version 0.16.0)
