@@ -45,24 +45,6 @@
  "docs/bp/hr/hr-audit-2026-12.md": [
   "value:working_calendar_2026.json:2027"
  ],
- "docs/bp/mes.ru-review.m4.md": [
-  "value:priv/labels/entities_defaults.json:163",
-  "value:priv/labels/entities_defaults.json:172",
-  "value:priv/labels/entities_defaults.json:346",
-  "value:priv/labels/entities_defaults.json:355",
-  "value:priv/labels/entities_defaults.json:528",
-  "value:priv/labels/entities_defaults.json:537",
-  "value:priv/modules/mes_core/pack.json:100",
-  "value:priv/modules/mes_core/pack.json:182",
-  "value:priv/modules/mes_core/pack.json:285",
-  "value:priv/modules/mes_core/pack.json:300",
-  "value:priv/modules/mes_core/pack.json:341",
-  "value:priv/modules/mes_core/pack.json:355",
-  "value:priv/modules/mes_core/pack.json:386",
-  "value:priv/modules/mes_core/pack.json:420",
-  "value:priv/modules/mes_core/pack.json:490",
-  "value:priv/modules/mes_core/pack.json:537"
- ],
  "docs/bp/test-audit-mix.md": [
   "value:shard_manifest.txt:1337",
   "value:shard_manifest.txt:1399",
