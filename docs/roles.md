@@ -165,8 +165,8 @@ These hold for a tenant stored as `on` (REQ-519). The operator runbook `docs/run
 
 ## Custom roles (tenant-defined)
 
-The platform role set above stays closed. On top of it a tenant may define **custom roles**: named
-permission bundles (owner decision 15 Dec 2026, standard RBAC; amendment of 0046 D10).
+The platform role set above stays closed. On top of it a tenant may define **custom roles**:
+named permission bundles (owner decision 15 Dec 2026, standard RBAC; amendment of 0046 D10).
 
 - **What it is.** A name and a list of permissions. It is not one of the built-in roles and never
   becomes one. The tenant administrator manages them with `GET/POST /tenant/custom-roles`,
