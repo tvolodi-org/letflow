@@ -93,7 +93,8 @@ defmodule Letflow.TenantModuleUpgradesMigrationTest do
     # later migrations append after it (REQ-692 added CreateLedgerPerLedgerIdKeys, REQ-710
     # CreateLedgerPartitionedTables, REQ-711 MoveLedgerFksToPartitions, REQ-626 CreateProcurementAttachments,
     # REQ-577 CreateEntityTypeWriteAccessTables, REQ-635 CreateEntityScopeDeclarations, REQ-623, REQ-624, REQ-603, T-1389, T-2040 attachments, T-2133 upload_events, T-2588 AddActorKindToAuditEntries,
-    # T-2589 CreatePlatformStepDispatches, T-2597 CreateOutboundDestinations, T-3580 CreateStockVoicePosting after)
+    # T-2589 CreatePlatformStepDispatches, T-2597 CreateOutboundDestinations, T-3580 CreateStockVoicePosting,
+    # T-4745 CreateDictionaryValues, T-4776 CreateHrCalendar after)
     manifest = TenantProvisioning.tenant_scoped_migrations()
     assert {@version, CreateTenantModuleUpgrades} = Enum.at(manifest, -49)
 

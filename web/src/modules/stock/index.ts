@@ -6,7 +6,7 @@
  */
 import type { ModuleDefinition } from '@/modules/types'
 import { stockRouteObjects } from './stockRoutes'
-import { STOCK_POST, STOCK_QUICK_COUNT, STOCK_READ } from './stockPermissions'
+import { STOCK_POST } from './stockPermissions'
 import { stockMessages } from './stockMessages'
 import { stockNavLabels } from './stockNavLabels'
 import { stockPrintForms } from './stockPrintForms'
@@ -23,13 +23,4 @@ export const stockModuleDefinition: ModuleDefinition = {
   importTypes: [{ entityType: 'stock_opening_line', labels: importLabels('stock_opening_line'), permission: STOCK_POST }],
   printForms: stockPrintForms,
   navLabels: stockNavLabels,
-  navItems: [
-    { to: '/admin/stock/documents', label: 'Stock documents', permission: STOCK_READ },
-    { to: '/admin/stock/balances', label: 'Balances', permission: STOCK_READ },
-    { to: '/admin/stock/movements', label: 'Movements', permission: STOCK_READ },
-    { to: '/admin/stock/counts', label: 'Counts', permission: STOCK_READ },
-    { to: '/admin/stock/low-stock', label: 'Low stock', permission: STOCK_READ },
-    { to: '/admin/stock/conclusions', label: 'Conclusions', permission: STOCK_READ },
-    { to: '/admin/stock/quick-count', label: 'Quick count', permission: STOCK_QUICK_COUNT },
-  ],
 }

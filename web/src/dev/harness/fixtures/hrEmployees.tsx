@@ -59,6 +59,11 @@ const LONG_CARD = {
 /** A dismissed card: read-only (design 4.2, В9). The screen says so and offers no change of the card. */
 const DISMISSED_CARD = { ...CARD, record_id: 'card-dismissed', personnel_number: '000004', status: 'dismissed' }
 
+/** T-4750: a card that is not working (a candidate): there is nobody to dismiss. The "New order" menu
+ *  of the register opens the Dismissal tab of the card the officer picked, so the tab of such a card
+ *  says why it is empty instead of showing nothing. */
+const CANDIDATE_CARD = { ...CARD, record_id: 'card-candidate', personnel_number: '000008', status: 'candidate' }
+
 /** T-4742: an archived card: read-only, with the archive banner (date and reason) and the Restore action. */
 const ARCHIVED_CARD = {
   ...CARD,
@@ -91,7 +96,15 @@ const PROBATION_PASSED_CARD = {
 /** Every card of the company, as the list of the cards shows it. The states that open a card in the pane of the
  *  list serve this list too: the pane of the list is on the screen beside the card, and a list that answers
  *  nothing would show a false "that employee card does not exist" on it. */
-const ALL_CARDS = [...CARDS, LONG_CARD, DISMISSED_CARD, PROBATION_CARD, PROBATION_PASSED_CARD, ARCHIVED_CARD]
+const ALL_CARDS = [
+  ...CARDS,
+  LONG_CARD,
+  DISMISSED_CARD,
+  PROBATION_CARD,
+  PROBATION_PASSED_CARD,
+  ARCHIVED_CARD,
+  CANDIDATE_CARD,
+]
 
 const UNIT = { record_id: 'unit-1', field_values: { name: 'Invented Unit', code: 'U-1' } }
 const POSITION = { record_id: 'pos-1', field_values: { name: 'Invented Position', code: 'P-1' } }
@@ -127,6 +140,11 @@ const longCardRoute: FixtureRoute = {
 const dismissedCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-dismissed' && method === 'GET',
   reply: () => ({ status: 200, body: DISMISSED_CARD }),
+}
+/** T-4750: a card that is not working (a candidate): the Dismissal tab of it says why it is empty. */
+const candidateCardRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/employees/card-candidate' && method === 'GET',
+  reply: () => ({ status: 200, body: CANDIDATE_CARD }),
 }
 const archivedCardRoute: FixtureRoute = {
   match: (path, method) => path === '/api/v1/modules/hr/employees/card-archived' && method === 'GET',
@@ -334,6 +352,29 @@ export const hrEmployeeScreens: HarnessScreen[] = [
     routePattern: '/admin/hr/employees/:id',
     routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute],
     render: () => page(<HrEmployeesPage employeeId="card-1" initialTab="dismissal" />),
+  },
+  {
+    // T-4750: the dismissal tab opened at the form of its type (the "New order" menu of the register
+    // opens the dismissal of a kind at that form).
+    name: 'hr-dismissal-probation',
+    initialPath: '/admin/hr/employees/card-1',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), cardRoute, orgUnitRoute],
+    render: () => (
+      page(
+        <HrEmployeesPage employeeId="card-1" initialTab="dismissal" initialDismissalType="probation_failed" />,
+      )
+    ),
+  },
+  {
+    // T-4750: the Dismissal tab of a card that is not working (a candidate): there is nobody to
+    // dismiss, so the pane says so instead of showing nothing. The "New order" menu of the register
+    // opens this tab of the card the officer picked.
+    name: 'hr-dismissal-not-working',
+    initialPath: '/admin/hr/employees/card-candidate',
+    routePattern: '/admin/hr/employees/:id',
+    routes: [employeesRoute(ALL_CARDS), candidateCardRoute, orgUnitRoute],
+    render: () => page(<HrEmployeesPage employeeId="card-candidate" initialTab="dismissal" />),
   },
   {
     // A saved draft of the notice of a negative probation result: approve or delete.

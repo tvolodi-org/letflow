@@ -34,6 +34,43 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   @series ~w(ls k p)
   @time_kinds ~w(weekend_work overtime business_trip)
 
+  # T-4750: the START of every kind -- how the web opens the order of that kind. The registry owns
+  # it, so the "New order" menu of the register is built from the kinds the module knows and cannot
+  # drift from them.
+  #
+  # | Start | What the web does |
+  # |---|---|
+  # | `:draft` | the draft form of the kind opens in the register (the kinds the officer writes by hand) |
+  # | `:hiring` | the hiring process opens: the hiring order is written by the process, not by hand |
+  # | `:employee_tab` | the officer chooses the employee, then that tab of the card opens (`tab` names it) |
+  # | `:cancel_order` | the officer chooses the order to cancel, then the cancelling section of that order opens |
+  #
+  # A kind with no start in the web yet is in `@not_available` with the reason the web shows beside
+  # its disabled entry. A kind that is in NEITHER map is a defect: `starts_cover_kinds?/0` answers
+  # false and the test of the registry fails.
+  @starts %{
+    "bonus" => %{start: :draft},
+    "weekend_work" => %{start: :draft},
+    "overtime" => %{start: :draft},
+    "business_trip" => %{start: :draft},
+    "hiring" => %{start: :hiring},
+    "leave" => %{start: :employee_tab, tab: "leave"},
+    "dismissal" => %{start: :employee_tab, tab: "dismissal"},
+    "cancellation" => %{start: :cancel_order}
+  }
+
+  # The kinds with no start in the web yet, with the reason the web shows (T-4750). Empty while every
+  # registered kind has a start; a kind added without one lands here with its reason. The transfer order
+  # (T-4775) has no form in the web yet.
+  @not_available %{
+    "transfer" => "not_available_yet"
+  }
+
+  # The permission that guards the creation of a kind (T-4750): the module's access, so every kind
+  # of the register is created by the officer who holds it. A kind that gets its own atom names it
+  # here, and the menu of the register follows the server without a change in the web.
+  @create_permission :HrAccess
+
   @kinds %{
     "cancellation" => %{series: nil, employees: :inherited, form: "hr_order_cancel"},
     "bonus" => %{series: "k", employees: {1, 200}, form: "hr_order_bonus"},
@@ -84,6 +121,92 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   def printable_kinds,
     do:
       Enum.filter(kinds(), &(Map.has_key?(@kinds[&1], :form) or Map.has_key?(@kinds[&1], :forms)))
+
+  @doc """
+  The start of every kind that has one, keyed by the kind (`%{start:, tab:}`).
+  """
+  @spec starts() :: %{String.t() => map()}
+  def starts, do: @starts
+
+  @doc """
+  The kinds with no start in the web yet, with the reason the web shows beside the disabled entry.
+  """
+  @spec not_available() :: %{String.t() => String.t()}
+  def not_available, do: @not_available
+
+  @doc """
+  Every registered kind has a start or a documented reason (the guard of the "New order" menu: a
+  kind that is in neither map has no entry and no reason, and the menu would hide it silently).
+  """
+  @spec starts_cover_kinds?() :: boolean()
+  def starts_cover_kinds? do
+    Enum.all?(kinds(), &(Map.has_key?(@starts, &1) or Map.has_key?(@not_available, &1)))
+  end
+
+  @doc """
+  The kinds the caller may create, with the start of each one: the entries of the "New order" menu
+  of the register (T-4750). `permits?` answers whether the caller holds a permission (the same
+  check the request edge made); a kind the caller may not create is not in the list at all.
+
+  An entry is `%{"kind" =>, "start" =>, "permission" =>, "available" => true, "types" => [...]}`;
+  a kind with no start in the web yet is `%{"kind" =>, "available" => false, "reason" => ...}`.
+  A kind with one print form per type (`dismissal`) names its types, and the web offers one entry
+  per type.
+  """
+  @spec creatable_kinds((atom() -> boolean())) :: [map()]
+  def creatable_kinds(permits?) when is_function(permits?, 1) do
+    Enum.flat_map(kinds(), &entry(&1, permits?))
+  end
+
+  # The entry of a kind, as a list of zero or one entry (the flat map of the list of the kinds).
+  defp entry(kind, permits?) do
+    cond do
+      Map.has_key?(@not_available, kind) ->
+        if permits?.(@create_permission), do: [unavailable(kind)], else: []
+
+      Map.has_key?(@starts, kind) ->
+        if permits?.(@create_permission) do
+          start = @starts[kind]
+
+          [
+            %{
+              "kind" => kind,
+              "available" => true,
+              "start" => Atom.to_string(start.start),
+              "permission" => Atom.to_string(@create_permission),
+              "types" => types_of(kind)
+            }
+            |> maybe_tab(Map.get(start, :tab))
+          ]
+        else
+          []
+        end
+
+      true ->
+        []
+    end
+  end
+
+  defp unavailable(kind) do
+    %{
+      "kind" => kind,
+      "available" => false,
+      "reason" => @not_available[kind],
+      "permission" => Atom.to_string(@create_permission)
+    }
+  end
+
+  defp maybe_tab(entry, nil), do: entry
+  defp maybe_tab(entry, tab), do: Map.put(entry, "tab", tab)
+
+  # The types of a kind that has one print form per type (the dismissal): the web offers one entry
+  # per type ("by agreement", "the probation was not passed").
+  defp types_of(kind) do
+    case Map.get(@kinds[kind], :forms) do
+      nil -> []
+      forms -> forms |> Map.keys() |> Enum.sort()
+    end
+  end
 
   @doc """
   The print form of a kind (the KZ default template of its order, design 4.3: a kind names its

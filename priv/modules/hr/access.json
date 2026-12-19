@@ -69,6 +69,14 @@
     {"method": "POST", "path": "/dismissal-documents/:id/cancel", "permission": "HrAccess"},
     {"method": "POST", "path": "/leave-applications/:id/approve", "permission": "HrAccess"},
     {"method": "GET", "path": "/registers/contracts", "permission": "HrAccess"},
-    {"method": "GET", "path": "/registers/assignments", "permission": "HrAccess"}
+    {"method": "GET", "path": "/registers/assignments", "permission": "HrAccess"},
+    {"method": "GET", "path": "/working-calendar", "permission": "HrAccess"},
+    {"method": "GET", "path": "/working-calendar/:id", "permission": "HrAccess"},
+    {"method": "POST", "path": "/working-calendar", "permission": "HrAccess"},
+    {"method": "POST", "path": "/working-calendar/:year/take-over", "permission": "HrAccess"},
+    {"method": "PATCH", "path": "/working-calendar/:id", "permission": "HrAccess"},
+    {"method": "POST", "path": "/working-calendar/:id/cancel", "permission": "HrAccess"},
+    {"method": "DELETE", "path": "/working-calendar/:id", "permission": "HrAccess"},
+    {"method": "GET", "path": "/order-kinds", "permission": "HrAccess"}
   ]
 }

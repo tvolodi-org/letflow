@@ -8,12 +8,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { UserSession } from '@/types/api'
 import type { AccessState } from '@/auth/access/types'
 import { withAtom, withoutAtom } from './stockTestKit'
+import { MENU_ANSWER_ALL, MENU_BASELINE } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 
 vi.mock('@/auth/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('@/hooks/useInstalledModules', () => ({ useInstalledModules: vi.fn() }))
-const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn(async () => ({ rows: [], next_cursor: null })) }))
+const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), get: vi.fn(async (url?: unknown) => (String(url).includes('/me/menu') ? MENU_ANSWER_ALL : { rows: [], next_cursor: null })) }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const session: UserSession = {
@@ -88,7 +89,7 @@ describe('C1-a definition', () => {
     const paths = stockModuleDefinition.routeObjects.map((r) => r.path)
     expect(paths).toEqual(expect.arrayContaining(['admin/stock/documents', 'admin/stock/documents/new', 'admin/stock/documents/:id']))
     expect(paths.indexOf('admin/stock/documents/new')).toBeLessThan(paths.indexOf('admin/stock/documents/:id'))
-    expect(stockModuleDefinition.navItems).toContainEqual({ to: DOC_LIST, label: 'Stock documents', permission: 'StockRead' })
+    expect(MENU_BASELINE.stock).toContainEqual({ to: DOC_LIST, label: 'Stock documents', permission: 'StockRead' })
   })
 })
 

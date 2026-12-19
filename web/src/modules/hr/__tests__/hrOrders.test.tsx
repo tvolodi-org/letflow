@@ -34,6 +34,7 @@ vi.mock('@/lib/saveBlob', () => ({ saveBlob: saveBlobMock }))
 vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), client: clientMock }))
 
 const LIST = '/api/v1/modules/hr/orders'
+const KINDS_PATH = '/api/v1/modules/hr/order-kinds'
 const SETTINGS = '/api/v1/tenant/settings'
 
 /** The writes of orders: the org lookups of the picker also use `post`, so the order calls are filtered. */
@@ -82,12 +83,36 @@ function problem(status: number, detail: string) {
 }
 
 /** The fake server of the screens: the register, one order and the settings of the tenant. */
+/** The kinds of the register the caller may create (T-4750): the answer of the server, invented
+ *  here. The menu of the register is built from this list. */
+const KINDS = [
+  { kind: 'bonus', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'cancellation', available: true, start: 'cancel_order', permission: 'HrAccess' },
+  {
+    kind: 'dismissal',
+    available: true,
+    start: 'employee_tab',
+    tab: 'dismissal',
+    types: ['agreement', 'probation_failed'],
+    permission: 'HrAccess',
+  },
+  { kind: 'hiring', available: true, start: 'hiring', permission: 'HrAccess' },
+  { kind: 'leave', available: true, start: 'employee_tab', tab: 'leave', permission: 'HrAccess' },
+  { kind: 'business_trip', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'overtime', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
+]
+
+/** The calls of the list of the register (the screen reads the kinds of the registry as well). */
+const listCalls = () => clientMock.get.mock.calls.filter((c) => c[0] === LIST)
+
 function fakeServer(
   items: unknown[] = [ORDER],
   one: unknown = ORDER,
   timezone = 'Asia/Almaty',
 ) {
   clientMock.get.mockImplementation(async (path: string) => {
+    if (path === KINDS_PATH) return { items: KINDS }
     if (path === LIST) return { items, truncated: false }
     if (path === `${LIST}/o-1`) return one
     if (path === EMPLOYEES) return { items: [CARD_C1], next_cursor: null }
@@ -164,16 +189,16 @@ describe('W1 the order register', () => {
     fakeServer()
     renderPage('/admin/hr/orders')
     await screen.findByText('HR-2026-03-К')
-    expect(clientMock.get.mock.calls[0][1]).toMatchObject({ series: 'k' })
+    expect(listCalls()[0][1]).toMatchObject({ series: 'k' })
 
     fireEvent.click(screen.getByRole('tab', { name: 'Л/С' }))
     await waitFor(() =>
-      expect(clientMock.get.mock.calls.at(-1)?.[1]).toMatchObject({ series: 'ls' }),
+      expect(listCalls().at(-1)?.[1]).toMatchObject({ series: 'ls' }),
     )
 
     fireEvent.change(screen.getByLabelText('State'), { target: { value: 'approved' } })
     await waitFor(() =>
-      expect(clientMock.get.mock.calls.at(-1)?.[1]).toMatchObject({ series: 'ls', state: 'approved' }),
+      expect(listCalls().at(-1)?.[1]).toMatchObject({ series: 'ls', state: 'approved' }),
     )
   })
 

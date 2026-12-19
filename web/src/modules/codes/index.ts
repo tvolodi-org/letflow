@@ -8,7 +8,6 @@
  */
 import type { ModuleDefinition } from '@/modules/types'
 import { codesRouteObjects } from './codesRoutes'
-import { CODES_WRITE } from './codesPermissions'
 import { codesNavLabels } from './codesNavLabels'
 
 export const codesModuleDefinition: ModuleDefinition = {
@@ -16,5 +15,4 @@ export const codesModuleDefinition: ModuleDefinition = {
   depends_on: [],
   routeObjects: codesRouteObjects,
   navLabels: codesNavLabels,
-  navItems: [{ to: '/admin/codes', label: 'Codes', permission: CODES_WRITE }],
 }

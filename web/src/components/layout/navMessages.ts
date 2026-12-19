@@ -20,6 +20,8 @@ export interface NavCatalog {
   startTruncated: string
   /** T-4632: the search field over the menu. `found` is read to a screen reader; `{n}` is the number of links shown. */
   search: { placeholder: string; nothingFound: string; found: string }
+  /** T-4711: the module entries come only from the server's menu: the words of its loading and load-error states. */
+  moduleMenu: { loading: string; failed: string; retry: string }
 }
 
 const coreNavMessages: Record<UiLocale, NavCatalog> = {
@@ -30,6 +32,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
     sidebar: 'Sidebar',
     startTruncated: 'Not all processes you can start are listed here.',
     search: { placeholder: 'Search the menu', nothingFound: 'Nothing found', found: 'Found: {n}' },
+    moduleMenu: { loading: 'Loading the menu…', failed: 'The menu of the modules could not be loaded.', retry: 'Retry' },
     items: {
       '/instances': 'Instances',
       '/tasks': 'My Tasks',
@@ -53,6 +56,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       '/admin/scheduled-jobs': 'Scheduled jobs',
       '/admin/ledger-settings': 'Negative balances',
       '/admin/number-sequences': 'Number sequences',
+      '/admin/dictionaries': 'Dictionaries',
       '/admin/time-codes': 'Time codes',
       '/admin/import': 'Import data',
       '/admin/module-lifecycle': 'Module lifecycle',
@@ -75,6 +79,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
     sidebar: 'Боковая панель',
     startTruncated: 'Показаны не все процессы, которые вы можете запустить.',
     search: { placeholder: 'Поиск по меню', nothingFound: 'Ничего не найдено', found: 'Найдено: {n}' },
+    moduleMenu: { loading: 'Загрузка меню…', failed: 'Не удалось загрузить меню модулей.', retry: 'Повторить' },
     items: {
       '/instances': 'Экземпляры',
       '/tasks': 'Мои задачи',
@@ -98,6 +103,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       '/admin/scheduled-jobs': 'Задания по расписанию',
       '/admin/ledger-settings': 'Отрицательные остатки',
       '/admin/number-sequences': 'Нумерация документов',
+      '/admin/dictionaries': 'Справочники',
       '/admin/time-codes': 'Коды времени',
       '/admin/import': 'Импорт данных',
       '/admin/module-lifecycle': 'Жизненный цикл модулей',
@@ -120,6 +126,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
     sidebar: 'Бүйір панелі',
     startTruncated: 'Іске қоса алатын процестердің барлығы көрсетілмеген.',
     search: { placeholder: 'Мәзірден іздеу', nothingFound: 'Ештеңе табылмады', found: 'Табылды: {n}' },
+    moduleMenu: { loading: 'Мәзір жүктелуде…', failed: 'Модульдер мәзірін жүктеу мүмкін болмады.', retry: 'Қайталау' },
     items: {
       '/instances': 'Орындалып жатқан процестер',
       '/tasks': 'Менің тапсырмаларым',
@@ -143,6 +150,7 @@ const coreNavMessages: Record<UiLocale, NavCatalog> = {
       '/admin/scheduled-jobs': 'Кесте бойынша тапсырмалар',
       '/admin/ledger-settings': 'Теріс қалдықтар',
       '/admin/number-sequences': 'Құжаттарды нөмірлеу',
+      '/admin/dictionaries': 'Анықтамалықтар',
       '/admin/time-codes': 'Уақыт кодтары',
       '/admin/import': 'Деректерді импорттау',
       '/admin/module-lifecycle': 'Модульдердің өмірлік циклі',

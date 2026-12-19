@@ -10,7 +10,8 @@ defmodule Letflow.Modules.MenuManifestsTest do
   alias Letflow.Modules.Catalog
   alias Letflow.Modules.Menu
 
-  # Address and permission of every item as the web modules listed them before the move, in order.
+  # Address and permission of every item as the web modules listed them before the move, in order
+  # (T-4711: the same table is `web/src/test-utils/menuBaseline.ts`).
   @today %{
     "assets" => [
       {"/admin/assets/cards", :AssetsCardWrite},
@@ -23,6 +24,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
     "hr" => [
       {"/admin/hr/employees", :HrAccess},
       {"/admin/hr/orders", :HrAccess},
+      {"/admin/hr/series", :HrAccess},
       {"/hr/timesheets", :HrAccess},
       {"/admin/hr/hirings", :HrAccess},
       {"/admin/hr/registers/contracts", :HrAccess}
@@ -55,7 +57,17 @@ defmodule Letflow.Modules.MenuManifestsTest do
       {"/admin/locations/links", :LocationsWrite}
     ],
     "codes" => [{"/admin/codes", :CodesWrite}],
-    "procurement" => [{"/admin/procurement/requests", :ProcurementRequestRead}]
+    "procurement" => [{"/admin/procurement/requests", :ProcurementRequestRead}],
+    # T-4711: stock joins the baseline, so every module with a menu is checked here (the web lists are deleted).
+    "stock" => [
+      {"/admin/stock/documents", :StockRead},
+      {"/admin/stock/balances", :StockRead},
+      {"/admin/stock/movements", :StockRead},
+      {"/admin/stock/counts", :StockRead},
+      {"/admin/stock/low-stock", :StockRead},
+      {"/admin/stock/conclusions", :StockRead},
+      {"/admin/stock/quick-count", :StockQuickCount}
+    ]
   }
 
   defp manifest(id), do: Enum.find(Catalog.all_manifests(), &(&1.id == id))
@@ -96,7 +108,8 @@ defmodule Letflow.Modules.MenuManifestsTest do
              "catalog_items" => ["Catalog"],
              "locations" => ["Locations"],
              "codes" => [],
-             "procurement" => []
+             "procurement" => [],
+             "stock" => ["Warehouse"]
            }
   end
 
@@ -110,6 +123,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
              "/admin/hr/hirings" => "hr.hiring",
              "/admin/hr/employees" => "hr.staff_records",
              "/admin/hr/orders" => "hr.staff_records",
+             "/admin/hr/series" => "hr.staff_records",
              "/admin/hr/registers/contracts" => "hr.staff_records",
              "/hr/timesheets" => "hr.time_and_payroll"
            }
@@ -175,6 +189,25 @@ defmodule Letflow.Modules.MenuManifestsTest do
   end
 
   describe "the answer" do
+    for {id, expected} <- @today do
+      test "#{id}: a person holding every permission of the module sees today's items, in order" do
+        permissions = unquote(Macro.escape(expected)) |> Enum.map(&Atom.to_string(elem(&1, 1)))
+        answer = Menu.for_caller([unquote(id)], permissions)
+
+        routes = answer["items"] |> Enum.sort_by(& &1["order"]) |> Enum.map(& &1["route"])
+        assert routes == unquote(Macro.escape(expected)) |> Enum.map(&elem(&1, 0))
+      end
+
+      test "#{id}: a person holding one permission sees exactly the items of it" do
+        for {permission, entries} <- Enum.group_by(unquote(Macro.escape(expected)), &elem(&1, 1)) do
+          answer = Menu.for_caller([unquote(id)], [Atom.to_string(permission)])
+
+          assert Enum.sort(Enum.map(answer["items"], & &1["route"])) ==
+                   Enum.sort(Enum.map(entries, &elem(&1, 0)))
+        end
+      end
+    end
+
     test "a person with HrAccess gets the HR groups and the five items" do
       answer = Menu.for_caller(["org", "hr"], ["HrAccess"])
 
@@ -183,11 +216,55 @@ defmodule Letflow.Modules.MenuManifestsTest do
       assert Enum.sort(Enum.map(answer["groups"], & &1["key"])) ==
                ["hr.hiring", "hr.hr", "hr.staff_records", "hr.time_and_payroll"]
 
-      assert length(answer["items"]) == 5
+      assert length(answer["items"]) == 6
     end
 
     test "a person without the permission gets the module's name and nothing of it" do
       assert Menu.for_caller(["hr"], []) == %{"modules" => ["hr"], "groups" => [], "items" => []}
+    end
+  end
+
+  describe "the web baseline" do
+    test "web/src/test-utils/menuBaseline.ts holds the same routes, permissions and English labels as @today, per module" do
+      web =
+        "web/src/test-utils/menuBaseline.ts"
+        |> File.read!()
+        |> String.split("\n")
+        |> Enum.reduce({nil, %{}}, fn line, {current, acc} ->
+          module = Regex.run(~r/^  (\w+): \[/, line)
+          entry = Regex.run(~r/to: '([^']+)', label: '([^']+)', permission: '(\w+)'/, line)
+          current = if module, do: Enum.at(module, 1), else: current
+
+          case entry do
+            [_, route, label, permission] when current != nil ->
+              {current,
+               Map.update(
+                 acc,
+                 current,
+                 [{route, label, String.to_atom(permission)}],
+                 &[{route, label, String.to_atom(permission)} | &1]
+               )}
+
+            _ ->
+              {current, acc}
+          end
+        end)
+        |> elem(1)
+
+      assert Map.keys(web) |> Enum.sort() == Map.keys(@today) |> Enum.sort()
+
+      for {id, expected} <- @today do
+        assert Enum.sort(Enum.map(web[id], fn {route, _label, perm} -> {route, perm} end)) ==
+                 Enum.sort(expected),
+               id
+
+        # the English label of every manifest item equals the baseline's (the deleted web list's)
+        labels = Map.new(items(id), &{&1.route, &1.label["en"]})
+
+        for {route, label, _perm} <- web[id] do
+          assert labels[route] == label, "#{id} #{route}"
+        end
+      end
     end
   end
 end

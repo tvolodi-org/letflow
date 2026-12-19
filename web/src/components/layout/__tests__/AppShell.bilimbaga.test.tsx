@@ -14,11 +14,13 @@ import { MemoryRouter } from 'react-router-dom'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import type { UserSession } from '@/types/api'
 import type { AccessFixtureName } from '@/auth/access/fixtures'
+import { MENU_ANSWER_ALL } from '@/test-utils/menuBaseline'
 
 expect.extend(jestDomMatchers)
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: vi.fn(() => ({ data: undefined })),
+  // T-4711: a module's items come from the server's menu answer (the `:menu` of its manifest).
+  useQuery: vi.fn((opts?: { queryKey?: readonly unknown[] }) => ({ data: opts?.queryKey?.includes('menu') ? MENU_ANSWER_ALL : undefined })),
 }))
 
 vi.mock('@/auth/AuthContext', () => ({

@@ -38,6 +38,7 @@ import { examGradingApi } from '../exam.api'
 import { examRouteObjects } from '../examRoutes'
 import { examModuleDefinition } from '../index'
 import { EXAM_UI_LOCALES, examMessages } from '../examMessages'
+import { MENU_BASELINE } from '@/test-utils/menuBaseline'
 
 const api = vi.mocked(examGradingApi)
 
@@ -116,7 +117,7 @@ describe('REQ-589 U-guard', () => {
     expect(paths).toContain('grading')
     expect(paths).toContain('grading/:sessionId/:questionId')
     expect(examModuleDefinition.routeObjects).toBe(examRouteObjects)
-    const nav = examModuleDefinition.navItems.find((n) => n.to === '/exam/grading')
+    const nav = MENU_BASELINE.exam.find((n) => n.to === '/exam/grading')
     expect(nav).toMatchObject({ label: 'Grading', permission: 'ExamGradingRead' })
   })
 })

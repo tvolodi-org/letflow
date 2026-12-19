@@ -25,7 +25,8 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
   # version number and the reason the author typed; mes_core/recipes.ex (T-3795): the recipe audit state is the
   # business fields of the recipe, version and line records: codes, ids, status, decimal quantities, no personal data;
   # hr/cards.ex (T-4406): the audit state is the sorted field names of the card, never values;
-  # hr/signers.ex (T-4408): the audit state is the sorted field names of the signer period, never values; hr/signature_orders.ex (T-4443): the print log holds the order state and kind only, ids no values).
+  # hr/signers.ex (T-4408): the audit state is the sorted field names of the signer period, never values; hr/signature_orders.ex (T-4443): the print log holds the order state and kind only, ids no values;
+  # hr/working_calendar.ex (T-4776): field_values appears only in the query fragment that finds the closed timesheet month of a year; the change log of a day holds the date, the kind and the state of the day, never values).
   # stock/conclusions.ex (T-4599): field_values appears only in query fragments; the audit state is the business
   # fields of the conclusion (authority's number, dates, kind, customs code, state, item ids) and the cancel reason
   # the author typed, never the note or the issuing authority, no personal data.
@@ -45,6 +46,7 @@ defmodule Letflow.Entities.FieldValuesConsumersGuardTest do
     "letflow/modules/hr/hiring_process.ex",
     "letflow/modules/hr/signature_orders.ex",
     "letflow/modules/hr/signers.ex",
+    "letflow/modules/hr/working_calendar.ex",
     "letflow/modules/locations/links.ex",
     "letflow/modules/locations/tree.ex",
     "letflow/modules/maintenance/classes.ex",

@@ -277,6 +277,18 @@ defmodule Letflow.Modules.Hr do
         label: %{"en" => "Orders", "ru" => "Приказы", "kk" => "Бұйрықтар"}
       },
       %{
+        key: "hr.series",
+        parent: "hr.staff_records",
+        order: 25,
+        route: "/admin/hr/series",
+        permission: :HrAccess,
+        label: %{
+          "en" => "Order numbering",
+          "ru" => "Нумерация приказов",
+          "kk" => "Бұйрықтарды нөмірлеу"
+        }
+      },
+      %{
         key: "hr.timesheets",
         parent: "hr.time_and_payroll",
         order: 30,

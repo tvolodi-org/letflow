@@ -33,11 +33,33 @@ vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<ob
 
 const LIST = '/api/v1/modules/hr/orders'
 const SETTINGS = '/api/v1/tenant/settings'
+const KINDS = '/api/v1/modules/hr/order-kinds'
 
 /** The writes of orders: the org lookups of the picker also use `post`, so the order calls are filtered. */
 const orderPosts = () => clientMock.post.mock.calls.filter((c) => String(c[0]).startsWith('/api/v1/modules/hr/orders'))
 const EMPLOYEES = '/api/v1/modules/hr/employees'
 const CARD_C1 = { record_id: 'c-1', surname: 'Invented', name: 'Employee', personnel_number: '000001', iin: '900101300123' }
+
+/** The kinds of the register the caller may create, with the start of each one (T-4750): the "New
+ *  order" menu of the register is built from this list of the server, so the fake server answers
+ *  it. The officer here holds the HR permission, so every kind is offered. */
+const REGISTRY = [
+  { kind: 'bonus', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'cancellation', available: true, start: 'cancel_order', permission: 'HrAccess' },
+  {
+    kind: 'dismissal',
+    available: true,
+    start: 'employee_tab',
+    tab: 'dismissal',
+    types: ['agreement', 'probation_failed'],
+    permission: 'HrAccess',
+  },
+  { kind: 'hiring', available: true, start: 'hiring', permission: 'HrAccess' },
+  { kind: 'leave', available: true, start: 'employee_tab', tab: 'leave', permission: 'HrAccess' },
+  { kind: 'business_trip', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'overtime', available: true, start: 'draft', permission: 'HrAccess' },
+  { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
+]
 
 /** The officer searches the employee of line `index` by personnel number and picks the match. */
 async function pickEmployee(index = 0, text = '000001'): Promise<void> {
@@ -54,6 +76,7 @@ process.env.TZ = 'UTC'
 function fakeServer(items: unknown[] = [], one: unknown = {}) {
   clientMock.get.mockImplementation(async (path: string) => {
     if (path === LIST) return { items, truncated: false }
+    if (path === KINDS) return { items: REGISTRY }
     if (path === EMPLOYEES) return { items: [CARD_C1], next_cursor: null }
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone: 'Asia/Almaty' }
     if (path.startsWith(`${LIST}/`)) return one
