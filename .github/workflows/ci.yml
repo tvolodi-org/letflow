@@ -1574,8 +1574,9 @@ jobs:
   # no mix: seconds. Runs on every event with no path filter (a code change breaks a page as
   # well as a doc change does). Known-stale claims of the trunk sit in
   # scripts/doc_citations_baseline.json; only a claim outside it is red. It is a REQUIRED
-  # status context of the merge queue: the required list lives in the repository ruleset
-  # `main-queue` (repo settings), where the context `Doc citations (merged tree)` is added.
+  # leg: required by the aggregator `backend` (its `needs` and its fail-closed step), so the
+  # required context `Backend gate (mix letflow.check)` is red when this job is not green.
+  # scripts/ci_required_jobs_check.py fails when a job marked REQUIRED is not in that `needs`.
   product_citations:
     name: Doc citations (merged tree)
     runs-on: ubuntu-24.04
@@ -1590,7 +1591,7 @@ jobs:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 15) }}
-    needs: [changes, backend_static, backend_shard, uat_tooling, merge-group-reuse]
+    needs: [changes, backend_static, backend_shard, uat_tooling, product_citations, merge-group-reuse]
     if: ${{ always() }}
     steps:
       - name: Aggregate backend legs (fail closed)
@@ -1601,6 +1602,7 @@ jobs:
           SHARDS: ${{ needs.backend_shard.result }}
           UAT_FILTER: ${{ needs.changes.outputs.uat_tooling }}
           UAT: ${{ needs.uat_tooling.result }}
+          CITATIONS: ${{ needs.product_citations.result }}
           REUSE: ${{ github.event_name == 'merge_group' && needs.merge-group-reuse.result == 'success' && needs.merge-group-reuse.outputs.reuse == 'true' }}
           REUSE_UAT: ${{ needs.merge-group-reuse.outputs.uat }}
           MODE: ${{ needs.changes.outputs.mode }}
@@ -1632,6 +1634,8 @@ jobs:
           fi
           # T-3710: success when the filter said true, skipped when false; empty/other is red.
           if [ "$UAT_FILTER" = "false" ] || { [ "${REUSE:-false}" = "true" ] && [ "${REUSE_UAT:-}" = "true" ]; }; then require 'uat_tooling' "$UAT" skipped; else require 'uat_tooling' "$UAT" success; fi
+          # T-4749: a REQUIRED leg that has no path filter must have succeeded on every event.
+          require 'product_citations (Doc citations)' "$CITATIONS" success
           exit "$fail"
 
   # T-4731: the Extended proof of a fix( PR runs ON THE PR BRANCH while main is red, in parallel
