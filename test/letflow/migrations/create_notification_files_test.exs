@@ -20,7 +20,7 @@ defmodule Letflow.CreateNotificationFilesTest do
     schema = fx.schema_name
 
     assert {@version, CreateNotificationFiles} =
-             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -13)
+             Enum.at(TenantProvisioning.tenant_scoped_migrations(), -14)
 
     assert :ok =
              Ecto.Migrator.down(Repo, @version, CreateNotificationFiles,

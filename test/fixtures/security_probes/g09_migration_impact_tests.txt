@@ -31,6 +31,7 @@ test/letflow/migrations/backfill_exam_tenant_modules_test.exs
 test/letflow/migrations/create_attachments_test.exs
 test/letflow/migrations/create_entity_scope_declarations_test.exs
 test/letflow/migrations/create_entity_type_extensions_test.exs
+test/letflow/migrations/create_hr_calendar_test.exs
 test/letflow/migrations/create_negative_balance_settings_test.exs
 test/letflow/migrations/create_notification_files_test.exs
 test/letflow/migrations/create_outbound_destinations_test.exs
