@@ -51,6 +51,25 @@ const dictionaryRoute = (items: DictionaryValue[], activeOnly = false): FixtureR
     return { status: 200, body: { items: activeOnly ? items.filter((i) => i.active) : items } }
   },
 })
+/** The "Used by" read (slice 3, T-4788): `used` = some module fields use the dictionary, else none yet. */
+const usageRoute = (used: boolean): FixtureRoute => ({
+  match: (path, method) => path.startsWith('/api/v1/dictionaries/usage/') && method === 'GET',
+  reply: (state) =>
+    state === 'error'
+      ? { status: 500, body: { type: 'about:blank', title: 'Fixture error', status: 500 } }
+      : {
+          status: 200,
+          body: {
+            fields: used
+              ? [
+                  { module: 'hr', entity_type: 'employee', field: 'citizenship' },
+                  { module: 'hr', entity_type: 'employee_document', field: 'issuing_country' },
+                ]
+              : [],
+            countries: ['KZ', 'RU', 'TR'],
+          },
+        },
+})
 const writeRoute: FixtureRoute = {
   match: (_path, method) => method === 'POST' || method === 'PUT',
   reply: () => ({ status: 200, body: VALUES[3] }),
@@ -143,12 +162,12 @@ const pickerScreen = (name: string, initial: string | null, open = false, term?:
 })
 
 export const dictionariesScreens: HarnessScreen[] = [
-  { name: 'dictionaries', routes: [dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang) },
-  { name: 'dictionaries-empty', routes: [dictionaryRoute([]), writeRoute], render: ({ lang }) => page(lang) },
+  { name: 'dictionaries', routes: [usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang) },
+  { name: 'dictionaries-empty', routes: [usageRoute(false), dictionaryRoute([]), writeRoute], render: ({ lang }) => page(lang) },
   { name: 'dictionaries-list', routes: [dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => listPage(lang) },
-  { name: 'dictionaries-nav', routes: [...shellRoutes, dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => navPage(lang) },
+  { name: 'dictionaries-nav', routes: [...shellRoutes, usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => navPage(lang) },
   // The rename row of a tenant value open (the shot tool cannot click "Rename").
-  { name: 'dictionaries-rename', routes: [dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang, 'ATL') },
+  { name: 'dictionaries-rename', routes: [usageRoute(true), dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang, 'ATL') },
   pickerScreen('dictionary-picker', null),
   pickerScreen('dictionary-picker-open', null, true),
   pickerScreen('dictionary-picker-chosen', 'KZ'),
