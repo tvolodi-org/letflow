@@ -35,6 +35,15 @@ describe('the harness screens of the dictionaries', () => {
     expect(screen.getByTestId('dict-status-OLD')).toHaveTextContent('Hidden')
   })
 
+  it('the screen shows the "Used by" panel: the module fields, and "not used" when none', async () => {
+    renderHarness('dictionaries')
+    const panel = await screen.findByTestId('dictionary-used-by')
+    expect(await within(panel).findByText('citizenship')).toBeInTheDocument()
+    cleanup()
+    renderHarness('dictionaries-empty')
+    expect(await screen.findByTestId('dictionary-used-by-none')).toHaveTextContent('Not used by any module yet.')
+  })
+
   it('the rename screen opens the rename row of a tenant value with its labels', async () => {
     renderHarness('dictionaries-rename')
     expect(await screen.findByTestId('dict-rename-en-ATL')).toHaveValue('Atlantis')
