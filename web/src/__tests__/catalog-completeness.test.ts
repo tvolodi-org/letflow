@@ -36,6 +36,8 @@ import { scheduledJobsMessages } from '@/pages/scheduledJobs/scheduledJobsMessag
 import { approvalRulesMessages } from '@/pages/admin/approval-rules/approvalRulesMessages'
 import { approvalRoutesMessages } from '@/pages/admin/approval-routes/approvalRoutesMessages'
 import { numberSequencesMessages } from '@/pages/admin/number-sequences/numberSequencesMessages'
+import { dictionariesMessages } from '@/pages/admin/dictionaries/dictionariesMessages'
+import { dictionaryPickerMessages } from '@/components/ui/dictionaryPickerMessages'
 import { timeCodesMessages } from '@/pages/admin/time-codes/timeCodesMessages'
 import { tenantsMessages } from '@/pages/admin/tenants/tenantsMessages'
 import { ledgerSettingsMessages } from '@/pages/admin/ledger-settings/ledgerSettingsMessages'
@@ -376,6 +378,8 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'tasks:colLot': 'lot: Kazakh screens already write Партия/Партиялар',
   'tasks:definition': 'loanword, same spelling in Kazakh',
   'currencies:currencies.col.code': 'loanword, same spelling in Kazakh',
+  'dictionaries:dictionaries.col.code': 'loanword, same spelling in Kazakh',
+  'dictionaries:dictionaries.field.code': 'loanword, same spelling in Kazakh',
   'maintenance:maintenance.calendar.wd2': 'the Kazakh abbreviation of Сәрсенбі is written the same as the Russian one',
   'maintenance:maintenance.calendar.wd5': 'the Kazakh abbreviation of Сенбі is written the same as the Russian one',
   'maintenance:maintenance.common.dash': 'dash: the same typographic dash in Russian and Kazakh',
@@ -483,6 +487,11 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
 
   it('numberSequencesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('numberSequences', numberSequencesMessages)
+  })
+
+  it('dictionariesMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('dictionaries', dictionariesMessages)
+    checkFlatCatalog('dictionaryPicker', dictionaryPickerMessages)
   })
 
   it('timeCodesMessages: all en keys in ru/kk, no empty values', () => {
@@ -700,6 +709,8 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['audit', auditMessages],
       ['reportProblem', reportProblemMessages],
       ['currencies', currenciesMessages],
+      ['dictionaries', dictionariesMessages],
+      ['dictionaryPicker', dictionaryPickerMessages],
       ['integrationMappings', integrationMappingsMessages],
       ['approvalRules', approvalRulesMessages],
       ['approvalRoutes', approvalRoutesMessages],

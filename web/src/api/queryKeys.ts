@@ -262,6 +262,15 @@ export const queryKeys = {
     list: (tenantId: string) => [...queryKeys.timeCodes.all(tenantId), 'list'] as const,
   },
 
+  /** Reference dictionaries, slice 2 (T-4774): the system and tenant values of the four dictionaries. */
+  dictionaries: {
+    all: (tenantId: string) => ['tenant', tenantId, 'dictionaries'] as const,
+    list: (tenantId: string, dictionary: string, all: boolean) =>
+      [...queryKeys.dictionaries.all(tenantId), 'list', dictionary, all ? 'all' : 'active'] as const,
+    value: (tenantId: string, dictionary: string, code: string) =>
+      [...queryKeys.dictionaries.all(tenantId), 'value', dictionary, code] as const,
+  },
+
   help: {
     all: (tenantId: string) => ['tenant', tenantId, 'help'] as const,
     /** REQ-366 §2.2 — one key per (screenId, processDefinitionId) pair
