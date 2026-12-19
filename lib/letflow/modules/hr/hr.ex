@@ -131,6 +131,14 @@ defmodule Letflow.Modules.Hr do
 
   The card carries the tax-deduction ticks (nine yes/no fields and the date of the statement,
   D-267, В11); the pack is regenerated (0.4.0) and `PUT /employees/:id/deductions` writes them.
+
+  ## H8-1 (T-4775), version 0.11.0
+
+  The kind `transfer` of the order registry (the К series, one working card) with its data checks
+  and its KZ default print template `hr_order_transfer`. A new kind and a new print form are a
+  module change, so the version moves from 0.10.0 to 0.11.0. The version is a stamp here: the
+  module has no per-module upgrade hook (`on_upgrade/2` is not a callback of
+  `Letflow.Modules.Module`), and the kind adds no type, no route and no permission.
   """
 
   @behaviour Letflow.Modules.Module

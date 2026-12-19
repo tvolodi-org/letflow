@@ -2,7 +2,7 @@
   "id": "BP-HR-81",
   "area": "hr",
   "title": "Make a transfer order (an employee to another unit or position)",
-  "description": "The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until \"Execute and approve\" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. PLANNED: the order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23); the kind `transfer`, its fields and its data checks are the build task H8-1, the form in the panel of the one orders screen is H8-2. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "description": "The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date the move begins, with the ground (the engine's `basis`). The order is a draft until \"Execute and approve\" gives it the next number of its series (К), writes its line in the К register and freezes it. The order changes nothing else: the employee's org record, the assignment register and the card are not touched by this slice (the effects are the workflow slice p3). The kind `transfer` is one row of the registry of the kinds (the К series, one employee); its data checks are the checks of the org structure (the employee works, the unit and the position exist and are active, the position is in the unit, the move changes something) and they run again at the approval, so a draft written before a retirement is refused and uses no number. BUILT (H8-1): the kind `transfer` of the order registry (the К series, one working card), the fields of its body (the new unit, the new position, the date the move begins), the data checks C1 to C5 and their re-run at the approval, the row of the К register and the KZ default print template. The order engine, its routes, the register and the cancel are built (H2, BP-HR-21 to 23). PLANNED (H8-2): the form in the panel of the one orders screen and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
   "actors": [
     {
       "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -43,7 +43,7 @@
         "web/src/modules/hr/HrOrdersPage.tsx",
         "web/src/modules/hr/HrOrderPage.tsx"
       ],
-      "result": "planned (H8-1, H8-2): the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3)"
+      "result": "built (H8-1): the kind `transfer` with its fields and its data checks, the re-check at the approval and the KZ print template; the transfer order with its К number, a line in the К register and the two history facts; the employee, the org record and the assignment register are untouched (the effects are the workflow slice p3). Planned (H8-2): the form in the panel of the one orders screen and the walk"
     }
   ],
   "inputs": [
@@ -70,5 +70,5 @@
   "scenario": null,
   "uat": "browser outline: test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2); the numbers are read at the start of the run, never hard-coded. BLOCKED-by-environment: the tenant sss-co does not exist yet and the Chief HR Officer login is not in the actor roster. Not walked until built.",
   "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-  "status": "planned"
+  "status": "partial"
 }

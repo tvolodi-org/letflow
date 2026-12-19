@@ -379,6 +379,14 @@ defmodule Letflow.Modules.Org do
   defdelegate transfer_employee(prefix, id, org_unit_id, position_id, opts),
     to: Letflow.Modules.Org.People
 
+  @doc """
+  Checks a placement of this company without writing anything (the unit must exist and be
+  active, the position must exist, be active and belong to the unit); see
+  `Letflow.Modules.Org.People.check_placement/3`.
+  """
+  defdelegate check_placement(prefix, org_unit_id, position_id),
+    to: Letflow.Modules.Org.People
+
   @doc "Retires an employee, never deletes it (GH #3617 / REQ-661); see `Letflow.Modules.Org.People`."
   defdelegate retire_employee(prefix, id, opts), to: Letflow.Modules.Org.People
 
