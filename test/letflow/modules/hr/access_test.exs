@@ -78,7 +78,8 @@ defmodule Letflow.Modules.Hr.AccessTest do
     {"POST", "/leave-applications/:id/approve", :HrAccess},
     {"GET", "/registers/contracts", :HrAccess},
     {"GET", "/registers/assignments", :HrAccess},
-    {"GET", "/order-kinds", :HrAccess}
+    {"GET", "/order-kinds", :HrAccess},
+    {"GET", "/series", :HrAccess}
   ]
 
   describe "the permission of each route" do

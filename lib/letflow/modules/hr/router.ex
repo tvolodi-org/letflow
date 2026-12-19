@@ -81,6 +81,14 @@ defmodule Letflow.Modules.Hr.Router do
   `print_not_available`, `card_read_only` (a dismissed card is read-only:
   `docs/bp/hr/h1-module-shell.md` section 5, В9).
 
+  T-4430 (H2 W2, BP-HR-24) adds the numbering of the HR series, guarded by `:HrAccess` (the Chief
+  HR Officer; the administrator's `GET /number-sequences` is guarded by `:NumberSequencesManage`,
+  which he does not hold):
+
+  | Route | Ok |
+  |---|---|
+  | `GET /series` | 200 `{"series": [{"series", "key", "letters", "period", "counter", "next_number"}], "gap_log": [...]}` |
+
   T-4443 (H7-2) adds the director's read, guarded by `:HrOrdersSignRead` (granted to a role
   through the tenant overlay, never by an administrator's catch-all): `GET /orders-for-signature`
   (approved and printed orders, oldest first), `GET /orders-for-signature/:id` (the printed
@@ -167,6 +175,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.Orders
   alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.Hr.SignatureOrders
+  alias Letflow.Modules.Hr.Series
   alias Letflow.Modules.Hr.Timesheets
   alias Letflow.Modules.Hr.TimesheetPrint
   alias Letflow.Modules.Hr.Signers
@@ -548,6 +557,15 @@ defmodule Letflow.Modules.Hr.Router do
       {:ok, order} -> Response.ok(conn, order)
       {:error, reason} -> order_error(conn, reason)
     end
+  end
+
+  # T-4430 (H2 W2, BP-HR-24): the numbering of the HR series for the Chief HR Officer: the last used
+  # number of every series, the next one and the gap log of the HR series. The administrator's route
+  # `GET /number-sequences` is guarded by `:NumberSequencesManage`, which the officer does not hold;
+  # this route is guarded by `:HrAccess` and names the three HR series only.
+  authz_get "/series", :HrAccess, scope: :tenant_wide do
+    data = Series.list(prefix(conn))
+    Response.ok(conn, %{"series" => Map.get(data, :series), "gap_log" => Map.get(data, :gap_log)})
   end
 
   # T-4443 (H7-2): the director's read of the orders waiting for signature (`:HrOrdersSignRead`,

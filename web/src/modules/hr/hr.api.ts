@@ -116,6 +116,31 @@ export interface HrOrderFilters {
   year?: string
 }
 
+/** One HR series (Л/С, К or П): the last used number of the series and the number that follows it. */
+export interface HrSeries {
+  series: string
+  key: string
+  letters: string
+  period: string
+  counter: number
+  next_number: number
+}
+
+/** One line of the gap log: a number of a cancelled order that stays used (or went back to its series). */
+export interface HrGapLine {
+  number: number
+  formatted?: string
+  series: string
+  outcome: string
+  inserted_at?: string
+}
+
+/** The numbering of the HR series: the three series and the gap log of the HR series. */
+export interface HrSeriesList {
+  series: HrSeries[]
+  gap_log: HrGapLine[]
+}
+
 /** The filters of the printed register: the filters of the list and the language of the form. */
 export interface HrRegisterPrint {
   series: string
@@ -239,6 +264,15 @@ export const hrApi = {
   /** Creates the cancelling draft of an approved, printed or closed order. */
   cancelOrder: (id: string, attrs: { reason: string; basis: string; order_date?: string }) =>
     client.post<HrOrder>(`${BASE}/orders/${id}/cancel`, attrs),
+  /** The numbering of the HR series: the last used number of every series and the gap log. */
+  series: () => client.get<HrSeriesList>(`${BASE}/series`),
+  /** Sets the last used number of a series. The reason is written to the audit log with the change.
+   *  The route is the one of the number sequences (P-3), which the Chief HR Officer holds. */
+  setCounter: (key: string, counter: number, reason: string) =>
+    client.put<{ key: string; period: string; old: number; new: number }>(
+      `/api/v1/number-sequences/${key}/counter`,
+      { counter, reason },
+    ),
   /** The filled form of an approved or printed order; the server moves the order to `printed`. */
   printOrder: (id: string, format: PrintFormat, lang: PrintLang) =>
     client.postFile(`${BASE}/orders/${encodeURIComponent(id)}/print?format=${format}&lang=${lang}`, {}),

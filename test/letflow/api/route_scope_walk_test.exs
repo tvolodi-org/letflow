@@ -448,6 +448,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/orders-for-signature", :tenant_wide},
                  {"GET", "/orders-for-signature/:id", :tenant_wide},
                  {"POST", "/orders-for-signature/:id/print", :tenant_wide},
+                 # T-4430 (H2 W2): the numbering of the HR series (the last used number, the next one
+                 # and the gap log), declared tenant-wide
+                 {"GET", "/series", :tenant_wide},
                  # T-4436 (H3 B3): the hiring process routes and the "probation passed" mark
                  {"GET", "/hirings", :tenant_wide},
                  {"POST", "/hirings", :tenant_wide},
