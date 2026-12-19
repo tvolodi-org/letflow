@@ -1,16 +1,26 @@
 /** Harness fixtures of the Dictionaries settings screen and the DictionaryPicker (reference dictionaries, slice 2,
  *  T-4774; BP-PLATFORM-69): the screen with the values of Countries (system read-only, the tenant's own, a hidden
- *  one), the screen with no values, the picker in its states (empty, chosen, open list, nothing found, a hidden
- *  value, an unmatched old text). Invented values only. Own file (one registry line). */
-import { useState, type ReactElement } from 'react'
+ *  one), the screen with no values, the screen in the REAL AppShell (the side nav with the new menu entry), the
+ *  screen without a forced selection (the list alone on a phone), the picker in its states (empty, chosen, open
+ *  list, nothing found, a hidden value, an unmatched old text). Invented values only. Own file (one registry line). */
+import { lazy, Suspense, useState, type ReactElement } from 'react'
+import { Route, Routes } from 'react-router-dom'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
+import { accessState } from '@/auth/access/fixtures'
 import { RequirePermission } from '@/auth/access'
+import { BrandingProvider } from '@/theming/BrandingProvider'
+import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import DictionariesPage from '@/pages/admin/dictionaries/DictionariesPage'
 import { DictionaryPicker } from '@/components/ui/DictionaryPicker'
 import type { DictionaryValue } from '@/api/dictionaries'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessLang, HarnessScreen } from '../types'
+import { AUTH as SHELL_AUTH, makeRoutes } from './layoutBase'
+
+// Lazy: the real shell pulls the OIDC manager, which reads `window` at import (the harness registry is also
+// imported in node-environment tests).
+const AppShell = lazy(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
 
 const v = (code: string, kk: string, ru: string, en: string, origin: 'system' | 'tenant', active = true, sort = 10): DictionaryValue => ({
   dictionary: 'countries', code, names: { kk, ru, en }, origin, active, sort, version: origin === 'system' ? 1 : null,
@@ -59,6 +69,55 @@ const page = (lang: HarnessLang): ReactElement => (
   </AuthContext.Provider>
 )
 
+/** The screen without a forced selection: on a phone the list stays first (the record is not open). */
+const listPage = (lang: HarnessLang): ReactElement => (
+  <AuthContext.Provider value={AUTH}>
+    <AccessStateProvider state={ACCESS}>
+      <div className="lf-main">
+        <main className="lf-content">
+          <RequirePermission permission="TenantSettingsManage">
+            <DictionariesPage locale={lang} />
+          </RequirePermission>
+        </main>
+      </div>
+    </AccessStateProvider>
+  </AuthContext.Provider>
+)
+
+/** The screen in the REAL AppShell: the side nav carries the new "Dictionaries" entry (the menu the owner
+ *  reaches the screen from), the work area shows the screen the entry opens. */
+const navPage = (lang: HarnessLang): ReactElement => (
+  <AuthContext.Provider value={SHELL_AUTH}>
+    <BrandingProvider>
+      <AccessStateProvider state={accessState('tenantAdmin')}>
+        <LayoutPrefsProvider>
+          <Suspense fallback={null}>
+            <Routes>
+              <Route element={<AppShell />}>
+                <Route
+                  path="*"
+                  element={
+                    <RequirePermission permission="TenantSettingsManage">
+                      <DictionariesPage locale={lang} />
+                    </RequirePermission>
+                  }
+                />
+              </Route>
+            </Routes>
+          </Suspense>
+        </LayoutPrefsProvider>
+      </AccessStateProvider>
+    </BrandingProvider>
+  </AuthContext.Provider>
+)
+
+/** The routes the real shell reads besides the dictionaries. */
+const shellRoutes: FixtureRoute[] = [
+  ...makeRoutes(null),
+  { match: (path, method) => path === '/api/v1/me/modules' && method === 'GET', reply: () => ({ status: 200, body: { installed_modules: [] } }) },
+  { match: (path) => path === '/api/v1/definitions/startable', reply: () => ({ status: 200, body: { items: [] } }) },
+]
+
 function Demo({ initial, open }: { initial: string | null; open?: boolean }): ReactElement {
   const [value, setValue] = useState<string | null>(initial)
   return (
@@ -85,6 +144,8 @@ const pickerScreen = (name: string, initial: string | null, open = false): Harne
 export const dictionariesScreens: HarnessScreen[] = [
   { name: 'dictionaries', routes: [dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => page(lang) },
   { name: 'dictionaries-empty', routes: [dictionaryRoute([]), writeRoute], render: ({ lang }) => page(lang) },
+  { name: 'dictionaries-list', routes: [dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => listPage(lang) },
+  { name: 'dictionaries-nav', routes: [...shellRoutes, dictionaryRoute(VALUES), writeRoute], render: ({ lang }) => navPage(lang) },
   pickerScreen('dictionary-picker', null),
   pickerScreen('dictionary-picker-open', null, true),
   pickerScreen('dictionary-picker-chosen', 'KZ'),

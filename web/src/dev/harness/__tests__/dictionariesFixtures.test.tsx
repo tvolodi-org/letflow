@@ -24,7 +24,7 @@ afterEach(() => cleanup())
 describe('the harness screens of the dictionaries', () => {
   it('registers the screens', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(
-      expect.arrayContaining(['dictionaries', 'dictionaries-empty', 'dictionary-picker', 'dictionary-picker-open', 'dictionary-picker-chosen', 'dictionary-picker-hidden', 'dictionary-picker-unmatched']),
+      expect.arrayContaining(['dictionaries', 'dictionaries-empty', 'dictionaries-list', 'dictionaries-nav', 'dictionary-picker', 'dictionary-picker-open', 'dictionary-picker-chosen', 'dictionary-picker-hidden', 'dictionary-picker-unmatched']),
     )
   })
 
@@ -44,10 +44,21 @@ describe('the harness screens of the dictionaries', () => {
   it('the picker keeps a hidden value and shows an unmatched text', async () => {
     renderHarness('dictionary-picker-hidden')
     const input = await screen.findByTestId('dictionary-picker-input')
-    await screen.findByDisplayValue('Old territory (hidden)')
+    await screen.findByDisplayValue('OLD – Old territory (hidden)')
     expect(input).toBeInTheDocument()
     cleanup()
     renderHarness('dictionary-picker-unmatched')
     expect(await screen.findByDisplayValue('unmatched: Kazakhstan (free text)')).toBeInTheDocument()
+  })
+
+  it('the screen without a forced selection keeps the list first on a narrow host', async () => {
+    renderHarness('dictionaries-list')
+    expect(await screen.findByTestId('dictionary-row-countries')).toBeInTheDocument()
+    expect(screen.queryByTestId('dictionary-values')).toBeNull()
+  })
+
+  it('the screen in the real shell shows the menu entry of the nav', async () => {
+    renderHarness('dictionaries-nav')
+    expect(await screen.findByRole('link', { name: 'Dictionaries' })).toBeInTheDocument()
   })
 })

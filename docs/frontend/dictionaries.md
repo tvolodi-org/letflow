@@ -16,6 +16,8 @@ slice 1) and `BP-PLATFORM-69` (this slice). Read at the trunk of the day the pag
   Nothing is deleted: a hidden value stays in the table and stays readable by code.
 - Refusals: a duplicate or malformed code is shown under the code field; a system value or any
   other refusal is a banner; a 403 is one uniform sentence.
+- The add form is the system's form: the fields in one row (`FormRow`), the action under them
+  (`FormActions`); the rename row of a value is a `FormRow` too.
 - A preview picker at the bottom of the detail shows how the dictionary appears in a form.
 - No request carries a tenant identifier; the query cache keys start with the session tenant.
 
@@ -30,11 +32,16 @@ slice 1) and `BP-PLATFORM-69` (this slice). Read at the trunk of the day the pag
 | `label`, `hint`, `error`, `optional`, `disabled`, `width` | as `Field` |
 | `allowUnmatched` | a stored value that matches no code is shown as `unmatched: <text>` (the HR card migration) |
 
-- Search: by name in any of the three languages, or by code. The list is a portal, never clipped.
-- The shown name follows the UI language (kk, ru, en; English when a language has none).
+- Search: by name in any of the three languages, or by code. The list is the system's reference
+  popup (`lf-ref-pop`): one listbox with the rows of the system (`lf-ref-opt`, the row the arrows
+  moved to marked), in a portal, never clipped.
+- A chosen value is shown as the system shows a reference: `CODE – Name`, the name in the UI
+  language (kk, ru, en; English when a language has none).
+- The field is a search field: focusing it clears the shown value and the typed term replaces it.
 - A value that was hidden later is read by code and shown with the mark "hidden".
 - An empty result says "Nothing found for this search."
-- Keyboard: ArrowDown/ArrowUp move, Enter picks, Escape closes; a clear button resets the value.
+- Keyboard: ArrowDown/ArrowUp move, Enter picks, Escape closes; the clear action (the shared
+  small icon button) resets the value.
 
 ## Not in this slice
 

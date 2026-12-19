@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { DictionaryPicker } from '@/components/ui/DictionaryPicker'
 import { Field } from '@/components/ui/Field'
+import { FormActions, FormRow } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
@@ -102,7 +103,7 @@ export function DictionaryValuesPanel({ dictionary }: { dictionary: string }): R
       header: t('dictionaries.col.name'),
       render: (r) =>
         editing === r.code ? (
-          <div className="lf-btn-row">
+          <FormRow>
             {(['kk', 'ru', 'en'] as const).map((l) => (
               <Field key={l} label={t(`dictionaries.field.name${l === 'kk' ? 'Kk' : l === 'ru' ? 'Ru' : 'En'}`)} hideLabel width="m">
                 <input
@@ -113,7 +114,7 @@ export function DictionaryValuesPanel({ dictionary }: { dictionary: string }): R
                 />
               </Field>
             ))}
-          </div>
+          </FormRow>
         ) : (
           <span data-testid={`dict-name-${r.code}`}>{dictionaryValueName(r, locale)}</span>
         ),
@@ -195,7 +196,7 @@ export function DictionaryValuesPanel({ dictionary }: { dictionary: string }): R
           isLoading={list.isLoading}
           getRowId={(r) => r.code}
           emptyMessage={t('dictionaries.values.empty')}
-          emptyText={t('dictionaries.values.empty')}
+          emptyText={t('dictionaries.values.emptyText')}
           labels={{ loading: t('dictionaries.loading'), retry: t('dictionaries.retry') }}
         />
       </QueryStateBoundary>
@@ -217,23 +218,27 @@ export function DictionaryValuesPanel({ dictionary }: { dictionary: string }): R
             <Banner tone="danger">{bannerError}</Banner>
           </div>
         )}
-        <div className="lf-btn-row lf-dictvalues__fields">
-        <Field label={t('dictionaries.field.code')} hint={t('dictionaries.field.code.hint')} width="s" mono error={codeError}>
-          <input data-testid="dict-add-code" maxLength={32} value={code} onChange={(e) => setCode(e.target.value)} />
-        </Field>
-        <Field label={t('dictionaries.field.nameKk')} width="m" error={namesError}>
-          <input data-testid="dict-add-name-kk" maxLength={200} value={names.kk} onChange={(e) => setNames((n) => ({ ...n, kk: e.target.value }))} />
-        </Field>
-        <Field label={t('dictionaries.field.nameRu')} width="m">
-          <input data-testid="dict-add-name-ru" maxLength={200} value={names.ru} onChange={(e) => setNames((n) => ({ ...n, ru: e.target.value }))} />
-        </Field>
-        <Field label={t('dictionaries.field.nameEn')} width="m">
-          <input data-testid="dict-add-name-en" maxLength={200} value={names.en} onChange={(e) => setNames((n) => ({ ...n, en: e.target.value }))} />
-        </Field>
-        <Button type="submit" variant="primary" data-testid="dict-add-submit" loading={create.isPending}>
-          {t('dictionaries.add.submit')}
-        </Button>
-        </div>
+        <FormRow>
+          <Field label={t('dictionaries.field.code')} hint={t('dictionaries.field.code.hint')} width="s" mono error={codeError}>
+            <input data-testid="dict-add-code" maxLength={32} value={code} onChange={(e) => setCode(e.target.value)} />
+          </Field>
+          <Field label={t('dictionaries.field.nameKk')} width="m" error={namesError}>
+            <input data-testid="dict-add-name-kk" maxLength={200} value={names.kk} onChange={(e) => setNames((n) => ({ ...n, kk: e.target.value }))} />
+          </Field>
+          <Field label={t('dictionaries.field.nameRu')} width="m">
+            <input data-testid="dict-add-name-ru" maxLength={200} value={names.ru} onChange={(e) => setNames((n) => ({ ...n, ru: e.target.value }))} />
+          </Field>
+          <Field label={t('dictionaries.field.nameEn')} width="m">
+            <input data-testid="dict-add-name-en" maxLength={200} value={names.en} onChange={(e) => setNames((n) => ({ ...n, en: e.target.value }))} />
+          </Field>
+        </FormRow>
+        <FormActions
+          primary={
+            <Button type="submit" variant="primary" data-testid="dict-add-submit" loading={create.isPending}>
+              {t('dictionaries.add.submit')}
+            </Button>
+          }
+        />
       </form>
 
       <DictionaryPicker

@@ -611,4 +611,3 @@ samp {
 /* T-4774: the detail of the Dictionaries screen: the sections keep a gap, the add form is one row of fields. */
 .lf-dictvalues form, .lf-dictvalues .lf-dictpicker { margin-top: var(--space-6); }
 .lf-dictvalues form > * + * { margin-top: var(--space-3); }
-.lf-dictvalues__fields { align-items: flex-end; flex-wrap: wrap; }

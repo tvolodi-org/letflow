@@ -26,6 +26,11 @@ const UI: Record<string, Triple> = {
   'dictionaries.retry': ['Retry', 'Повторить', 'Қайталау'],
   'dictionaries.loadError': ['The values could not be loaded.', 'Не удалось загрузить значения.', 'Мәндерді жүктеу мүмкін болмады.'],
   'dictionaries.values.empty': ['This dictionary has no values yet.', 'В этом справочнике пока нет значений.', 'Бұл анықтамалықта әзірге мән жоқ.'],
+  'dictionaries.values.emptyText': [
+    'Add the first value below.',
+    'Добавьте первое значение ниже.',
+    'Төмендегі жолда бірінші мәнді қосыңыз.',
+  ],
   'dictionaries.col.code': ['Code', 'Код', 'Код'],
   'dictionaries.col.name': ['Name', 'Название', 'Атауы'],
   'dictionaries.col.origin': ['Origin', 'Источник', 'Дереккөз'],

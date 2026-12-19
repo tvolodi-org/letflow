@@ -2,7 +2,9 @@
 /**
  * T-4774 component tests of DictionaryPicker (reference dictionaries, slice 2). IDs: DP-1 search by name or code,
  * DP-2 pick stores the CODE, DP-3 clear, DP-4 a hidden value stays visible, DP-5 the empty-result sentence,
- * DP-6 keyboard, DP-7 allowUnmatched, DP-8 the name follows the UI language. Fake window.fetch; real react-query.
+ * DP-6 keyboard, DP-7 allowUnmatched, DP-8 the name follows the UI language, DP-9 the popup is the system's
+ * reference popup (one listbox, the rows of the system), DP-10 the field is a search field, DP-11 the clear
+ * action is the shared icon button. Fake window.fetch; real react-query.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
@@ -88,14 +90,14 @@ describe('DP-1 search', () => {
 })
 
 describe('DP-2 pick', () => {
-  it('stores the CODE and shows the name', async () => {
+  it('stores the CODE and shows the reference', async () => {
     const seen: Array<string | null> = []
     render(<Harness onChange={(c) => seen.push(c)} />)
     fireEvent.focus(input())
     fireEvent.click(await screen.findByTestId('dictionary-picker-option-KZ'))
     expect(seen).toEqual(['KZ'])
     expect(screen.getByTestId('stored')).toHaveTextContent('KZ')
-    await waitFor(() => expect(input().value).toBe('Kazakhstan'))
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
   })
 })
 
@@ -103,7 +105,7 @@ describe('DP-3 clear', () => {
   it('clears the value to null', async () => {
     const seen: Array<string | null> = []
     render(<Harness initial="KZ" onChange={(c) => seen.push(c)} />)
-    await waitFor(() => expect(input().value).toBe('Kazakhstan'))
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
     fireEvent.click(screen.getByTestId('dictionary-picker-clear'))
     expect(seen).toEqual([null])
     expect(input().value).toBe('')
@@ -112,9 +114,9 @@ describe('DP-3 clear', () => {
 })
 
 describe('DP-4 a hidden value stays visible', () => {
-  it('reads the value by code and shows its name with the hidden mark', async () => {
+  it('reads the value by code and shows it with the hidden mark', async () => {
     render(<Harness initial="XX" />)
-    await waitFor(() => expect(input().value).toBe('Hidden land (hidden)'))
+    await waitFor(() => expect(input().value).toBe('XX – Hidden land (hidden)'))
     expect(urls.some((u) => u.endsWith('/countries/XX'))).toBe(true)
   })
 })
@@ -164,10 +166,60 @@ describe('DP-8 the UI language', () => {
   it('shows the name in Russian and in Kazakh', async () => {
     useUiLocaleStore.getState().setLocale('ru')
     const { unmount } = render(<Harness initial="KZ" />)
-    await waitFor(() => expect(input().value).toBe('Казахстан'))
+    await waitFor(() => expect(input().value).toBe('KZ – Казахстан'))
     unmount()
     useUiLocaleStore.getState().setLocale('kk')
     render(<Harness initial="KZ" />)
-    await waitFor(() => expect(input().value).toBe('Қазақстан'))
+    await waitFor(() => expect(input().value).toBe('KZ – Қазақстан'))
+  })
+})
+
+describe('DP-9 the popup is the system\'s reference popup', () => {
+  it('is one listbox whose rows are the rows of the system', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId('dictionary-picker-option-KZ')
+
+    const listbox = screen.getByRole('listbox')
+    expect(listbox).toHaveClass('lf-ref-pop')
+    // The listbox is not buried in a menu: the options are its own children.
+    expect(listbox.querySelectorAll('[role="option"]').length).toBe(3)
+    expect(document.querySelectorAll('[role="menu"]').length).toBe(0)
+
+    const row = screen.getByTestId('dictionary-picker-option-KZ')
+    expect(row).toHaveClass('lf-ref-opt')
+    expect(row.querySelector('.lf-ref__code')).toHaveTextContent('KZ')
+    expect(row.querySelector('.lf-ref__title')).toHaveTextContent('Kazakhstan')
+  })
+
+  it('marks the row the arrow keys moved to', async () => {
+    render(<Harness />)
+    fireEvent.focus(input())
+    await screen.findByTestId('dictionary-picker-option-KZ')
+    expect(screen.getByTestId('dictionary-picker-option-KZ')).toHaveClass('is-active')
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    expect(screen.getByTestId('dictionary-picker-option-RU')).toHaveClass('is-active')
+    expect(screen.getByTestId('dictionary-picker-option-KZ')).not.toHaveClass('is-active')
+  })
+})
+
+describe('DP-10 the field is a search field', () => {
+  it('clears the shown value on focus and takes the typed term', async () => {
+    render(<Harness initial="KZ" />)
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
+    fireEvent.focus(input())
+    expect(input().value).toBe('')
+    fireEvent.change(input(), { target: { value: 'kaz' } })
+    expect(input().value).toBe('kaz')
+  })
+})
+
+describe('DP-11 the clear action', () => {
+  it('is the shared small icon button', async () => {
+    render(<Harness initial="KZ" />)
+    await waitFor(() => expect(input().value).toBe('KZ – Kazakhstan'))
+    const clear = screen.getByTestId('dictionary-picker-clear')
+    expect(clear).toHaveClass('lf-btn', 'lf-btn--ghost', 'lf-btn--s', 'lf-btn--icon')
+    expect(clear).toHaveAttribute('aria-label', 'Clear the value')
   })
 })
