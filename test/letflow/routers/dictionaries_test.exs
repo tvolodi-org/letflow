@@ -123,4 +123,19 @@ defmodule Letflow.Routers.DictionariesTest do
     %{"items" => items} = json(call(:get, "/countries?all=true", b))
     refute Enum.any?(items, &(&1["code"] == "onlya"))
   end
+
+  test "R-7 usage: the shape, the countries of the system values, 404 and 403" do
+    t = S.tenant!()
+    conn = call(:get, "/usage/countries", t)
+    assert conn.status == 200
+    assert %{"fields" => fields, "countries" => countries} = json(conn)
+    assert is_list(fields)
+    assert "KZ" in countries
+
+    assert %{"fields" => _, "countries" => []} =
+             json(call(:get, "/usage/legal_document_types", t))
+
+    assert call(:get, "/usage/nope", t).status == 404
+    assert call(:get, "/usage/countries", t, role: "STOREKEEPER").status == 403
+  end
 end

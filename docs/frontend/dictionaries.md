@@ -54,3 +54,17 @@ after merge #5825, the HR employee card).
 ## Not in this slice
 
 The "Used by" panel (slice 3) and the HR card fields (the task that follows this one).
+
+## Slice 3: the "Used by" panel (T-4788)
+
+- A module manifest says which of its fields hold a dictionary value with the optional key
+  `dictionary_fields`: `[%{entity_type: "employee", field: "citizenship", dictionary: "countries"}]`.
+  `Catalog.validate/2` rule 21 checks it: the `entity_type` is one of `manages_entity_types`, the
+  `dictionary` is one of `Letflow.Dictionaries.names/0`; an unknown code is `{:unknown_dictionary, code}`.
+  The key is not part of the manifest hash.
+- `GET /api/v1/dictionaries/usage/:dictionary` (permission `TenantSettingsManage`, tenant-wide, 404 for
+  an unknown dictionary) answers `{"fields": [{"module", "entity_type", "field"}], "countries": [code]}`.
+  It reads the compiled manifests and the seed only, so no tenant data and no tenant identifier is involved.
+  `countries` holds the codes of the system values for the `countries` dictionary and `[]` for the others.
+- The detail of the settings screen shows the panel "Used by" under the values: the fields as a table,
+  or "Not used by any module yet."; a load error shows the retry state, never the "not used" text.

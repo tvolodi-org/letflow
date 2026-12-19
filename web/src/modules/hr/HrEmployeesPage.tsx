@@ -35,6 +35,7 @@ import { parseFilename } from '@/lib/parseFilename'
 import HrEmployeeCardPage from './HrEmployeeCardPage'
 import HrEmployeeCreatePage from './HrEmployeeCreatePage'
 import { hrApi } from './hr.api'
+import type { DismissalType } from './hrDismissal.api'
 import { hrEmployeesApi, hrRefusal, type HrCard } from './hrEmployees.api'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
@@ -67,11 +68,15 @@ function HrEmployeesInner({
   newEmployee,
   initialSearch,
   initialTab,
+  initialDismissalType,
 }: {
   employeeId?: string
   newEmployee?: boolean
   initialSearch?: HrEmployeeSearch
   initialTab?: 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
+  /** The type of the dismissal the tab opens with (T-4750: the "New order" menu of the register
+   *  opens the dismissal of a kind at its form). */
+  initialDismissalType?: DismissalType
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
@@ -182,7 +187,13 @@ function HrEmployeesInner({
   ) : picked != null ? (
     // The key is the card that is open: the pane of the card is remounted for the next card, so the edit of
     // one card never carries into the next one (the form of the card keeps its own state).
-    <HrEmployeeCardPage key={picked} id={picked} initialTab={initialTab} onDirtyChange={setFormDirty} />
+    <HrEmployeeCardPage
+      key={picked}
+      id={picked}
+      initialTab={initialTab}
+      initialDismissalType={initialDismissalType}
+      onDirtyChange={setFormDirty}
+    />
   ) : null
 
   return (
@@ -388,11 +399,13 @@ export default function HrEmployeesPage({
   newEmployee,
   initialSearch,
   initialTab,
+  initialDismissalType,
 }: {
   employeeId?: string
   newEmployee?: boolean
   initialSearch?: HrEmployeeSearch
   initialTab?: 'card' | 'history' | 'documents' | 'leave' | 'dismissal'
+  initialDismissalType?: DismissalType
 } = {}) {
   return (
     <HrIntlProvider>
@@ -401,6 +414,7 @@ export default function HrEmployeesPage({
         newEmployee={newEmployee}
         initialSearch={initialSearch}
         initialTab={initialTab}
+        initialDismissalType={initialDismissalType}
       />
     </HrIntlProvider>
   )

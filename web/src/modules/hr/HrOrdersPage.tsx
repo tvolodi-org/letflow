@@ -23,7 +23,6 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
 import { ListDetail } from '@/components/ui/listDetail'
-import { NewMenu } from '@/components/ui/NewMenu'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
@@ -34,6 +33,7 @@ import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { parseFilename } from '@/lib/parseFilename'
 import { getUiLocale } from '@/i18n/uiLocaleStore'
 import { hrApi, type HrOrder } from './hr.api'
+import { HrNewOrderMenu } from './HrNewOrderMenu'
 import HrOrderPage from './HrOrderPage'
 import { HrIntlProvider } from './hrMessages'
 import { HrPrintMenu } from './HrPrintMenu'
@@ -41,11 +41,6 @@ import { EMPTY_PRINT_FORMS, printErrorId } from './hrPrint'
 
 /** The series of the register (design 6): the tab of each series, Л/С, К and П. */
 const SERIES = ['ls', 'k', 'p']
-
-/** The kinds the officer starts as a draft from the register: the bonus and the three kinds of the
- *  working time (HR slice H6, row H6-6). The order of the hiring comes from the hiring process and the
- *  order of the leave from the card of the employee, so neither is in this list. */
-const DRAFT_KINDS = ['bonus', 'weekend_work', 'overtime', 'business_trip']
 
 /** The states of an order (design 5.1) and the tone of their pill. */
 const TONES: Record<string, StatusTone> = {
@@ -71,6 +66,9 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   const [params] = useSearchParams()
   const draftKind = params.get('kind') ?? undefined
   const draftEmployee = params.get('employee') ?? undefined
+  /** The address may ask for the cancelling section of the order that is open (T-4750: the "New order"
+   *  menu of the register opens the cancel of the order the officer chose). */
+  const openCancel = params.get('cancel') === '1'
   const [series, setSeries] = useState('k')
   const [state, setState] = useState('')
   const [year, setYear] = useState('')
@@ -155,7 +153,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
       prefillEmployee={draftEmployee}
     />
   ) : picked != null ? (
-    <HrOrderPage key={`order:${picked}`} orderId={picked} />
+    <HrOrderPage key={`order:${picked}`} orderId={picked} openCancel={openCancel} />
   ) : null
 
   return (
@@ -199,15 +197,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                   )
                 }}
               />
-              <NewMenu
-                label={t('hr.orders.new')}
-                data-testid="hr-orders-new"
-                items={DRAFT_KINDS.map((kind) => ({
-                  id: kind,
-                  label: t(`hr.orders.kind.${kind}`),
-                  onSelect: () => startNew(kind),
-                }))}
-              />
+              <HrNewOrderMenu onDraft={startNew} />
             </>
           )
         }

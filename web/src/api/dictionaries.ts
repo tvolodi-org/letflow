@@ -38,11 +38,25 @@ export interface DictionaryUpdateBody {
   active?: boolean
 }
 
+/** One module field that holds a value of a dictionary (manifest key `dictionary_fields`, T-4788). */
+export interface DictionaryUsageField {
+  module: string
+  entity_type: string
+  field: string
+}
+
+/** GET /api/v1/dictionaries/usage/:dictionary (TenantSettingsManage): the fields and the countries of the system values. */
+export interface DictionaryUsage {
+  fields: DictionaryUsageField[]
+  countries: string[]
+}
+
 const base = (dictionary: string) => `/api/v1/dictionaries/${encodeURIComponent(dictionary)}`
 
 export const dictionariesApi = {
   list: (dictionary: string, all = false) =>
     client.get<{ items: DictionaryValue[] }>(`${base(dictionary)}${all ? '?all=true' : ''}`),
+  usage: (dictionary: string) => client.get<DictionaryUsage>(`/api/v1/dictionaries/usage/${encodeURIComponent(dictionary)}`),
   get: (dictionary: string, code: string) =>
     client.get<DictionaryValue>(`${base(dictionary)}/${encodeURIComponent(code)}`),
   create: (dictionary: string, body: DictionaryCreateBody) => client.post<DictionaryValue>(base(dictionary), body),
