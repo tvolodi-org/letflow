@@ -136,6 +136,11 @@ export function useTenantScopedQueryKeys() {
       all: () => queryKeys.timeCodes.all(tenantId),
       list: () => queryKeys.timeCodes.list(tenantId),
     },
+    dictionaries: {
+      all: () => queryKeys.dictionaries.all(tenantId),
+      list: (dictionary: string, all: boolean) => queryKeys.dictionaries.list(tenantId, dictionary, all),
+      value: (dictionary: string, code: string) => queryKeys.dictionaries.value(tenantId, dictionary, code),
+    },
     platformMigrations: {
       all: () => queryKeys.platformMigrations.all(tenantId),
       status: queryKeys.platformMigrations.status.bind(null, tenantId),
