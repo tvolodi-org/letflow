@@ -514,4 +514,81 @@ defmodule Letflow.CiFixProofTest do
       assert ci =~ "full-run-flake-log"
     end
   end
+
+  describe "green push twin rule (T-4818)" do
+    @sha String.duplicate("a", 40)
+    @jobs ["Backend shard 8/8", "Backend gate (mix letflow.check)"]
+
+    defp pjob(run, name, conclusion, event \\ "push"),
+      do: %{run_id: run, event: event, name: name, conclusion: conclusion}
+
+    defp twin(tmp, failed, twins, extra \\ []) do
+      f = Path.join(tmp, "failed.txt")
+      j = Path.join(tmp, "twins.json")
+      File.write!(f, Enum.join(failed, "\n"))
+      File.write!(j, Jason.encode!(twins))
+
+      py(
+        ["twin-check", "--sha", @sha, "--run-id", "200", "--failed-file", f, "--twins-file", j] ++
+          extra
+      )
+    end
+
+    test "T1 dispatch red, every failed job has a green push twin: no marker", %{tmp_dir: t} do
+      twins = Enum.map(@jobs, &pjob(100, &1, "success"))
+      {out, 0} = twin(t, @jobs, twins)
+      assert out =~ "twin: sha #{@sha} red in run 200"
+      assert out =~ "push run 100"
+    end
+
+    test "T2 a failed job without a twin (extended-only, red or missing twin): marker", %{
+      tmp_dir: t
+    } do
+      only_extended = @jobs ++ ["Extended only job"]
+      twins = Enum.map(@jobs, &pjob(100, &1, "success"))
+      assert {"red\n", 1} = twin(t, only_extended, twins)
+
+      red_twin = [
+        pjob(100, "Backend shard 8/8", "failure"),
+        pjob(100, "Backend gate (mix letflow.check)", "success")
+      ]
+
+      assert {"red\n", 1} = twin(t, @jobs, red_twin)
+      assert {"red\n", 1} = twin(t, @jobs, [])
+    end
+
+    test "T3 a push run is the only twin source; a red push run never reaches the check", %{
+      tmp_dir: t
+    } do
+      # green jobs of a dispatched/PR run are no twin; an empty failed list is no proof
+      twins = Enum.map(@jobs, &pjob(100, &1, "success", "workflow_dispatch"))
+      assert {"red\n", 1} = twin(t, @jobs, twins)
+      assert {"red\n", 1} = twin(t, [], [pjob(100, "x", "success")])
+      ci = File.read!(@ci_yml)
+
+      # the twin check sits only in the schedule|workflow_dispatch failure branch, after the lookup
+      {a, _} = :binary.match(ci, "ci_fix_proof.py twin-check --sha")
+      {b, _} = :binary.match(ci, ~s(if newer ci-main-red; then\n                git tag -f))
+      assert a < b
+    end
+
+    test "T4 marker set, a green twin appears later: cleared, the line names both run ids", %{
+      tmp_dir: t
+    } do
+      twins = Enum.map(@jobs, &pjob(101, &1, "success"))
+      {out, 0} = twin(t, @jobs, twins, ["--clear"])
+      assert out =~ "cleared: sha #{@sha} red in run 200"
+      assert out =~ "green in push run 101"
+      ci = File.read!(@ci_yml)
+      assert ci =~ "twin-check --clear"
+    end
+
+    test "T5 unreadable input fails closed", %{tmp_dir: t} do
+      {out, 1} =
+        py(["twin-check", "--sha", @sha, "--run-id", "1", "--failed-file", "/nonexistent/x"])
+
+      assert out =~ "red"
+      _ = t
+    end
+  end
 end

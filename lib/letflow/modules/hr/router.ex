@@ -45,6 +45,10 @@ defmodule Letflow.Modules.Hr.Router do
   T-4426 (H2 B3): `POST /orders/:id/approve` (Execute and approve, mode one person) answers 200 with
   the order and its formatted `number`; 422 `order_not_draft`, `order_date_outside_period`,
   `kind_not_postable`, and for a `dismissal` order the refusals of its rules R1 to R6 (T-4452).
+  T-4431 (B7): with a stored `hr` approval route (mode by process roles) the same route EXECUTES a draft
+  (200 the order, state `executed`) and then takes the stage's decision (body `decision` `approve` or
+  `reject`, default `approve`; 200 the approved order, or the draft again after a rejection); 422
+  `order_not_executed`, `invalid_decision`, `approval_not_pending` and the stage's `approval_route_*` refusals.
 
   T-4427 (H2 B4): `POST /orders/:id/cancel` (body `reason`, `basis`, optional `order_date`) creates
   the cancelling draft, 201; 422 `order_not_cancellable`. Approving that draft through
@@ -457,9 +461,9 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   authz_post "/orders/:id/approve", :HrAccess, scope: :tenant_wide do
-    case Orders.approve(prefix(conn), id, opts(conn)) do
+    case Orders.approve(prefix(conn), id, approve_opts(conn)) do
       {:ok, order} ->
-        hiring_step_done(conn, order)
+        if order["state"] == "approved", do: hiring_step_done(conn, order)
         Response.ok(conn, order)
 
       {:error, reason} ->
@@ -953,7 +957,40 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp opts(conn), do: %{actor_id: conn.assigns.auth_context.user_id}
 
+  # B7: the body may carry `decision` (mode by process roles); the credential kind reaches the stage.
+  defp approve_opts(conn) do
+    decision =
+      case conn.body_params do
+        %{"decision" => d} -> d
+        _ -> "approve"
+      end
+
+    Map.merge(opts(conn), %{
+      decision: decision,
+      credential: Map.get(conn.assigns.auth_context, :credential)
+    })
+  end
+
   defp order_error(conn, :not_found), do: Response.not_found(conn)
+
+  defp order_error(conn, :invalid_decision), do: Response.unprocessable(conn, "invalid_decision")
+
+  defp order_error(conn, :order_not_executed),
+    do: Response.unprocessable(conn, "order_not_executed")
+
+  defp order_error(conn, :approval_not_pending),
+    do: Response.unprocessable(conn, "approval_not_pending")
+
+  defp order_error(conn, reason)
+       when reason in [
+              :approval_route_interactive_only,
+              :approval_route_not_approver,
+              :approval_route_starter,
+              :approval_already_decided,
+              :approval_route_multi_stage,
+              :approval_route_changed
+            ],
+       do: Response.unprocessable(conn, Atom.to_string(reason))
 
   defp order_error(conn, :unknown_order_kind),
     do: Response.unprocessable(conn, "unknown_order_kind")

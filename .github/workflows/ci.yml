@@ -1779,11 +1779,40 @@ jobs:
           newer() { # tag: absent or an ancestor of HEAD
             ! git rev-parse -q --verify "refs/tags/$1" >/dev/null || git merge-base --is-ancestor "refs/tags/$1" HEAD
           }
+          # T-4818: flat JSON of the jobs of every PUSH run of $1 (run_id, event, name, conclusion)
+          twin_jobs() {
+            local out="$2" rid
+            echo "[]" > "$out"
+            for rid in $(gh api "repos/${GITHUB_REPOSITORY:-}/actions/workflows/ci.yml/runs?head_sha=$1&event=push&per_page=100" \
+                --jq '.workflow_runs[].id'); do
+              gh api "repos/${GITHUB_REPOSITORY:-}/actions/runs/$rid/jobs?per_page=100" \
+                --jq "[.jobs[] | {run_id: $rid, event: \"push\", name: .name, conclusion: .conclusion}]" \
+                > "$out.$rid" || return 1
+            done
+            python3 -I -c 'import glob,json,sys; o=sys.argv[1]; json.dump(sum([json.load(open(f)) for f in sorted(glob.glob(o+".*"))],[]), open(o,"w"))' "$out"
+          }
           case "$RESULT" in
             success)
               case "$EVENT_NAME" in
                 schedule|workflow_dispatch) ;;
                 *)
+                  # T-4818: the tag was set by an extended run of THIS sha whose failed jobs all have a
+                  # green twin in a push run: it clears, with a line naming both run ids.
+                  if [ "$EVENT_NAME" = "push" ] && git rev-parse -q --verify refs/tags/ci-main-red >/dev/null \
+                      && [ "$(git rev-parse refs/tags/ci-main-red)" = "$sha" ]; then
+                    tmp="${RUNNER_TEMP:-$(mktemp -d)}"
+                    red_id=$(gh api "repos/${GITHUB_REPOSITORY:-}/actions/workflows/ci.yml/runs?head_sha=$sha&status=failure&per_page=100" \
+                      --jq '[.workflow_runs[] | select(.event=="workflow_dispatch" or .event=="schedule")][0].id // empty' 2>/dev/null || true)
+                    if [ -n "$red_id" ] \
+                        && gh api "repos/${GITHUB_REPOSITORY:-}/actions/runs/$red_id/jobs?per_page=100" \
+                          --jq '.jobs[] | select(.conclusion=="failure") | .name' > "$tmp/twin-failed.txt" \
+                        && twin_jobs "$sha" "$tmp/twins.json" \
+                        && line=$(python3 scripts/ci_fix_proof.py twin-check --clear --sha "$sha" --run-id "$red_id" \
+                          --failed-file "$tmp/twin-failed.txt" --twins-file "$tmp/twins.json"); then
+                      git push origin :refs/tags/ci-main-red && echo "$line" | tee -a "$GITHUB_STEP_SUMMARY" "$tmp/flake-log.txt"
+                      exit 0
+                    fi
+                  fi
                   # T-4731: a fix( PR merged by a push whose Extended proof (on the PR branch) is green
                   # clears the tag now; a red proof sets it again on the merge commit (rule 4a).
                   if [ "$EVENT_NAME" = "push" ] && git rev-parse -q --verify refs/tags/ci-main-red >/dev/null; then
@@ -1822,6 +1851,14 @@ jobs:
                       --jq '.jobs[] | select(.conclusion=="failure") | .name' > "$parts_file" 2>/dev/null || : > "$parts_file"
                     if line=$(python3 scripts/ci_fix_proof.py flake-check --sha "$sha" --run-id "${GITHUB_RUN_ID:-}" \
                         --runs-file "$runs_file" --partitions-file "$parts_file"); then
+                      echo "$line" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" "$tmp/flake-log.txt"
+                      exit 0
+                    fi
+                    # T-4818: no green full run, but every failed job has a same-named job that passed
+                    # in a PUSH run of this sha (the twin): no tag. A job without a twin still sets it.
+                    if twin_jobs "$sha" "$tmp/twins.json" \
+                        && line=$(python3 scripts/ci_fix_proof.py twin-check --sha "$sha" --run-id "${GITHUB_RUN_ID:-}" \
+                          --failed-file "$parts_file" --twins-file "$tmp/twins.json"); then
                       echo "$line" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" "$tmp/flake-log.txt"
                       exit 0
                     fi
