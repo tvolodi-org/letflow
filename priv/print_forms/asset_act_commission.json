@@ -1,0 +1,124 @@
+{
+  "form_layout_version": 1,
+  "form": "asset_act_commission",
+  "page": {
+    "orientation": "portrait",
+    "margins_mm": [
+      15,
+      15,
+      15,
+      15
+    ],
+    "font_pt": 12,
+    "table_font_pt": 10
+  },
+  "blocks": [
+    {
+      "type": "title",
+      "label": "asset_act_commission.title"
+    },
+    {
+      "type": "field",
+      "key": "number",
+      "label": "asset_act.number"
+    },
+    {
+      "type": "field",
+      "key": "version",
+      "label": "asset_act.version"
+    },
+    {
+      "type": "field",
+      "key": "issued_at",
+      "label": "asset_act.issued_at"
+    },
+    {
+      "type": "field",
+      "key": "event_time",
+      "label": "asset_act.event_time"
+    },
+    {
+      "type": "field",
+      "key": "note",
+      "label": "asset_act.note",
+      "hide_if": "hide_note"
+    },
+    {
+      "type": "table",
+      "rows": "sides",
+      "columns": [
+        {
+          "key": "what",
+          "label": "asset_act.what",
+          "width": 2
+        },
+        {
+          "key": "side",
+          "label": "asset_act.party",
+          "width": 6
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "rows": "lines",
+      "columns": [
+        {
+          "key": "line_no",
+          "label": "asset_act.line_no",
+          "width": 0.5
+        },
+        {
+          "key": "inventory_number",
+          "label": "asset_act.inventory_number",
+          "width": 2
+        },
+        {
+          "key": "name",
+          "label": "asset_act.asset",
+          "width": 4
+        },
+        {
+          "key": "quantity",
+          "label": "asset_act.quantity",
+          "width": 1.5
+        }
+      ]
+    },
+    {
+      "type": "text",
+      "label": "asset_act.signatures"
+    },
+    {
+      "type": "table",
+      "rows": "signers",
+      "columns": [
+        {
+          "key": "role",
+          "label": "asset_act.role",
+          "width": 2
+        },
+        {
+          "key": "full_name",
+          "label": "asset_act.full_name",
+          "width": 3
+        },
+        {
+          "key": "code",
+          "label": "asset_act.personnel_code",
+          "width": 2
+        },
+        {
+          "key": "signature",
+          "label": "asset_act.signature",
+          "width": 2
+        },
+        {
+          "key": "date",
+          "label": "asset_act.date",
+          "width": 1
+        }
+      ]
+    }
+  ]
+}

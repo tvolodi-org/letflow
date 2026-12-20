@@ -44,12 +44,17 @@ defmodule Letflow.Documents.FormPrintWideTest do
                    hr_order_bonus hr_order_business_trip hr_order_cancel
                    hr_order_dismissal_agreement hr_order_dismissal_probation hr_order_hire hr_order_leave hr_order_overtime hr_order_register
                    hr_order_transfer hr_order_weekend_work hr_pers_sheet hr_tax_ded hr_timesheet
-                   stock_act_hand_over stock_act_return stock_act_transfer)
+                   stock_act_hand_over stock_act_return stock_act_transfer
+                   asset_act_change asset_act_commission asset_act_handover asset_act_writeoff)
 
     test "every shipped layout validates, every kk entry is official or our own draft" do
       cat = FormPrint.catalog()
 
       assert Enum.sort(FormPrint.forms()) == [
+               "asset_act_change",
+               "asset_act_commission",
+               "asset_act_handover",
+               "asset_act_writeoff",
                "da1",
                "da2",
                "da3",

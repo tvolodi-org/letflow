@@ -5,6 +5,8 @@ import type { Permission } from './types'
 
 interface Props {
   permission: Permission
+  /** A second permission that opens the same page (T-4699: the HR order register for the director's read). */
+  orPermission?: Permission
   /** Also require the platform tenant (platform-only pages). */
   platformOnly?: boolean
   /** Rendered instead of `PermissionDenied` when access is ready but not granted. */
@@ -16,10 +18,10 @@ interface Props {
  * Page guard. Renders nothing of `children` until /me/access has loaded and granted the
  * permission: a neutral loading state, a retry notice on failure, `PermissionDenied` otherwise.
  */
-export function RequirePermission({ permission, platformOnly = false, fallback, children }: Props) {
+export function RequirePermission({ permission, orPermission, platformOnly = false, fallback, children }: Props) {
   const access = useAccess()
   if (!access.isReady) return <AccessPending access={access} />
-  if (!access.can(permission) || (platformOnly && !access.isPlatformTenant)) {
+  if ((!access.can(permission) && !(orPermission && access.can(orPermission))) || (platformOnly && !access.isPlatformTenant)) {
     return <>{fallback ?? <PermissionDenied />}</>
   }
   return <>{children}</>

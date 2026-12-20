@@ -23,15 +23,17 @@ defmodule Letflow.Modules.Assets.FormDa3 do
   accountant mark. The line quantity is not printed: the form has no quantity column.
   """
 
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Assets.FormDa1
 
+  # The reason label of the write-off: the wording of the act (T-4734), the same words the plain
+  # act of a write-off prints.
   @reasons %{
-    "disposed" => :reason_disposed,
-    "lost" => :reason_lost,
-    "broken" => :reason_broken,
-    "expired" => :reason_expired,
-    "other" => :reason_other
+    "disposed" => "asset_act.reason_disposed",
+    "lost" => "asset_act.reason_lost",
+    "broken" => "asset_act.reason_broken",
+    "expired" => "asset_act.reason_expired",
+    "other" => "asset_act.reason_other"
   }
 
   @spec data(map(), map(), String.t()) :: map()
@@ -65,7 +67,7 @@ defmodule Letflow.Modules.Assets.FormDa3 do
     label =
       case Map.get(@reasons, header["reason_code"]) do
         nil -> ""
-        key -> DocumentPrint.labels() |> Map.fetch!(key) |> Map.fetch!(lang)
+        key -> FormPrint.catalog_text(FormPrint.catalog(), key, Atom.to_string(lang))
       end
 
     cond do
