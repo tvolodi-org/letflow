@@ -608,11 +608,12 @@ defmodule Letflow.Identity.Tenant do
         is_list(v) and length(v) <= 50 and
           Enum.all?(
             v,
-            &(is_binary(&1) and Letflow.Modules.Hr.OrderKinds.known?(&1) and &1 != "cancellation")
+            &(is_binary(&1) and byte_size(&1) <= 64 and &1 =~ ~r/\A[a-z][a-z0-9_]*\z/ and
+                &1 != "cancellation")
           ) and
           Enum.uniq(v) == v
       end,
-      "a list of known, distinct order kinds (not cancellation)"
+      "a list of distinct order kind names (not cancellation); unknown kinds are dropped when read"
     )
   end
 

@@ -94,7 +94,7 @@ defmodule Letflow.Modules.Assets.TenantSettingsMovedTest do
           %{"assets.count_freeze_limit_minutes" => "60"},
           %{"assets.expiry_lead_days" => 0},
           %{"assets.expiry_lead_days" => 3651},
-          %{"hr.unlinked_kinds" => ["nope"]},
+          %{"hr.unlinked_kinds" => ["No pe!"]},
           %{"hr.unlinked_kinds" => ["cancellation"]},
           %{"hr.unlinked_kinds" => ["bonus", "bonus"]},
           %{"hr.unlinked_kinds" => "bonus"}
