@@ -98,8 +98,8 @@ defmodule Letflow.Tasks.ScopeNodeIdNoWriterScanTest do
       "defp with_scope_node/2"
     ],
     "lib/letflow/event_store/instance_projection.ex" => ["def insert_changeset/2", "schema"],
-    # REQ-831: stock posting hands the document's org unit to Engine.create/2 as an INSTANCE attr.
-    "lib/letflow/modules/stock/documents/posting.ex" => ["defp attempt/9"],
+    # REQ-831: stock posting hands the document's org unit to Engine.create/2 as an INSTANCE attr. T-4690: the use sits in create_instance/3 (the name lookup split attempt/9); still a stock instance-attr READER, no tasks writer.
+    "lib/letflow/modules/stock/documents/posting.ex" => ["defp create_instance/3"],
     "lib/letflow/routers/instances.ex" => [
       "defp create_attrs/3",
       "defp create_attrs/3 (string)",
