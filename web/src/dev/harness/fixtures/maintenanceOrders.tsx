@@ -4,7 +4,6 @@
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
-import MaintenanceOrderFormPage from '@/modules/maintenance/MaintenanceOrderFormPage'
 import MaintenanceOrdersPage from '@/modules/maintenance/MaintenanceOrdersPage'
 import MyMaintenanceOrdersPage from '@/modules/maintenance/MyMaintenanceOrdersPage'
 import type { EntityRecord, UserSession } from '@/types/api'
@@ -205,14 +204,18 @@ export const maintenanceOrdersScreens: HarnessScreen[] = [
     initialPath: '/new?request=r-1',
     routePattern: '/new',
     routes: routes(),
-    render: () => withAuth(<MaintenanceOrderFormPage />),
+    // The form of a new work order is the pane of the list of the orders (the rule 2a), so the screen shows
+    // the list beside the form.
+    render: () => withAuth(<MaintenanceOrdersPage newOrder />),
   },
   {
     name: 'maintenance-order-form-direct',
     initialPath: '/new',
     routePattern: '/new',
     routes: routes(),
-    render: () => withAuth(<MaintenanceOrderFormPage />),
+    // The form of a new work order is the pane of the list of the orders (the rule 2a), so the screen shows
+    // the list beside the form.
+    render: () => withAuth(<MaintenanceOrdersPage newOrder />),
   },
   {
     name: 'maintenance-my-orders',

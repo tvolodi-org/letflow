@@ -4,7 +4,6 @@ import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { RequirePermission } from '@/auth/access'
-import PurchaseRequestForm from '@/modules/procurement/PurchaseRequestForm'
 import PurchaseRequestsPage from '@/modules/procurement/PurchaseRequestsPage'
 import type { UserSession } from '@/types/api'
 import { holdHarnessReady } from '../fixtureFetch'
@@ -146,7 +145,7 @@ function Driver({ clicks, until }: { clicks: string[]; until: string }): ReactEl
     }, 50)
     return () => stop(timer)
   }, [clicks, until])
-  return <PurchaseRequestForm />
+  return <PurchaseRequestsPage newRequest />
 }
 const closedRoutes: FixtureRoute[] = [routes[0], { ...routes[1], reply: () => ({ status: 200, body: { ...DETAIL, fulfilment_status: 'closed' } }) }, lineRoute]
 const withLines: FixtureRoute[] = [...routes, lineRoute]
@@ -186,7 +185,8 @@ const refuse = (status: number, reason?: string) => ({ status, body: { title: 'R
 
 const listScreen = (name: string): HarnessScreen => ({ name, initialPath: '/requests', routePattern: '/requests', routes, render: () => page() })
 
-/** The form of a request (BP-PROCUREMENT-15): the page a requester raises a request with. */
+/** The form of a request (BP-PROCUREMENT-15): the pane of the list of the requests where a requester raises
+ *  a request (the rule 2a: a record is written in the pane of the list, never on a page of its own). */
 const formPage = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={{ ...ACCESS, info: { ...ACCESS.info, permissions: ['ProcurementRequestRead', 'ProcurementRequestWrite'] } }}>
@@ -212,7 +212,7 @@ export const procurementScreens: HarnessScreen[] = [
   { name: 'procurement-requests-denied', routes, render: () => page([]) },
   { name: 'procurement-request-loading', initialPath: '/d-5', routePattern: '/:id', routes: loadingRoutes, render: () => page() },
   { name: 'procurement-request', initialPath: '/d-5', routePattern: '/:id', routes, render: () => page() },
-  { name: 'procurement-request-form', initialPath: '/new', routePattern: '/new', routes: formRoutes, render: () => formPage(<PurchaseRequestForm />) },
+  { name: 'procurement-request-form', initialPath: '/new', routePattern: '/new', routes: formRoutes, render: () => formPage(<PurchaseRequestsPage newRequest />) },
   formScreen('procurement-request-form-refused', refusedRoutes, REFUSED_FORM),
   formScreen('procurement-request-form-raised', raisedRoutes, RAISED_FORM),
   formScreen('procurement-request-form-submitted', submittedRoutes, SUBMITTED_FORM),

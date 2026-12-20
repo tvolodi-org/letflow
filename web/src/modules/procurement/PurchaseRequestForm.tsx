@@ -4,16 +4,20 @@
  *  controlling what is bought before it is ordered). CORE: the form, the exact totals the server calculates, the
  *  submit of the draft. TENANT: the priority and kind lists, the units and the departments, the approval path (a
  *  process definition owns it). The revise of an issued request is the second part of this item: it needs the
- *  content of the request, which no route returns today. */
-import { useState } from 'react'
+ *  content of the request, which no route returns today.
+ *
+ *  The form is the detail pane of the list of the requests (the rule 2a of the design system: one record is
+ *  written in the pane of the list, never on a page of its own). The address `admin/procurement/requests/new`
+ *  opens it in that pane; the list stays on the screen while it is open. */
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { CheckCircle2, Trash2 } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { DateField } from '@/components/ui/DateField'
+import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
-import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/hooks/useToast'
@@ -73,10 +77,19 @@ function totalsOf(answer: PurchaseRequestAnswer): { total: string; lines: string
   const content = (answer.content ?? {}) as { total?: string; lines?: { line_total?: string }[] }
   return { total: content.total ?? '', lines: (content.lines ?? []).map((l) => l.line_total ?? '') }
 }
-export default function PurchaseRequestForm() {
-  return <ProcurementIntlProvider><RequestForm /></ProcurementIntlProvider>
+export default function PurchaseRequestForm({
+  onCancel,
+  onDirtyChange,
+}: {
+  /** The pane closes: the form is the pane of the list, so Cancel closes the pane and not a page. */
+  onCancel?: () => void
+  /** True while the form holds an unsaved change: the pane keeps the Escape key then (a close would drop
+   *  what the user wrote). */
+  onDirtyChange?: (dirty: boolean) => void
+} = {}) {
+  return <ProcurementIntlProvider><RequestForm onCancel={onCancel} onDirtyChange={onDirtyChange} /></ProcurementIntlProvider>
 }
-function RequestForm() {
+function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
@@ -177,14 +190,36 @@ function RequestForm() {
   /** The state of the reference lists: pending while they load, refused when the server cannot answer them. */
   const failed = departments.isError ? departments.error : units.isError ? units.error : null
   const optionsState = departments.isPending || units.isPending ? 'loading' : failed ? classifyError(failed) : 'success'
+  /** The form holds a change while a field of the header or of a line differs from the value it started with:
+   *  the pane of the list keeps the Escape key then, so a close does not drop what the user wrote. A raised
+   *  draft is on the server and the fields are locked, so the form is clean from then on. */
+  const headerDirty = Object.entries(head).some(([key, value]) => value !== (key === 'priority' ? 'normal' : ''))
+  const linesDirty = lines.some(
+    (l) =>
+      l.kind !== 'material' ||
+      l.description !== '' ||
+      l.quantity !== '' ||
+      l.unit_id !== '' ||
+      l.estimated_unit_cost !== '',
+  )
+  const dirty = !locked && (headerDirty || linesDirty)
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
   return (
     <>
-      <PageHeader eyebrow={t('procurement.eyebrow')} title={t('procurement.form.title')} lede={t('procurement.form.lede')} />
+      <DetailHeader title={t('procurement.form.title')} />
       <QueryStateBoundary state={optionsState} onRetry={() => { void departments.refetch(); void units.refetch() }}>
         <form className="lf-card__body" onSubmit={(e) => { e.preventDefault(); void onRaise() }}>
-          <div className="lf-form__row">
-            {HEADER.map((s) => field(s, head[s.key] ?? '', (v) => setHead((h) => ({ ...h, [s.key]: v })), errorFor(s.key)))}
-          </div>
+          {/* The header of the form is a section of its own: the lede and the fields of the header get the room
+              the design system gives a section (the same section the lines of the request are in). */}
+          <section className="lf-form__section">
+            <p className="lf-hint">{t('procurement.form.lede')}</p>
+            <div className="lf-form__row">
+              {HEADER.map((s) => field(s, head[s.key] ?? '', (v) => setHead((h) => ({ ...h, [s.key]: v })), errorFor(s.key)))}
+            </div>
+          </section>
           {/* The lines are a titled section of the form (the design system's own markup: the title inside a
               lf-form__section, which gives it the room above it and the rule that separates it from the fields). */}
           <section className="lf-form__section">
@@ -218,6 +253,11 @@ function RequestForm() {
             <Button variant="secondary" disabled={draft == null || issued != null} loading={send.isPending} onClick={() => void onSubmit()} data-testid="pr-submit" aria-describedby="pr-hint">
               {t('procurement.form.submit')}
             </Button>
+            {/* The way out of the pane: the form is the pane of the list, and the list shows no close
+                button on a wide host, so the form carries the Cancel the two maintenance forms have. */}
+            {onCancel != null ? (
+              <Button variant="ghost" onClick={onCancel} data-testid="pr-cancel">{t('procurement.form.cancel')}</Button>
+            ) : null}
             <span className="lf-hint" id="pr-hint" data-testid="pr-hint">{hint}</span>
           </div>
           {draft ? <p className="lf-hint" data-testid="pr-draft">{t('procurement.form.draft', { n: draft.version_no })}</p> : null}
