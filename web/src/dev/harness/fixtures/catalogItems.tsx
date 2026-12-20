@@ -7,7 +7,7 @@ import { LayoutPrefsProvider } from '@/hooks/useLayoutPrefs'
 import { makeRoutes as prefRoutes } from './layoutBase'
 import ItemsPage from '@/modules/catalog_items/items/ItemsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
-import type { FixtureRoute, HarnessScreen } from '../types'
+import type { FixtureRoute, HarnessScreen, HarnessState } from '../types'
 
 function rec(id: string, type: string, fields: Record<string, unknown>): EntityRecord {
   return {
@@ -103,14 +103,18 @@ const AUTH = {
   isAuthenticated: true,
 } as unknown as AuthContextValue
 
-function screen(selected: boolean, itemId: string = SELECTED): ReactElement {
+function screen(selected: boolean, itemId: string = SELECTED, filters: { search?: string; tracking?: 'lot' } = {}): ReactElement {
   return (
     <AuthContext.Provider value={AUTH}>
       <AccessStateProvider state={{ status: 'ready', info: { roles: [], platform_tenant: false, permissions: ['StockRead'] } }}>
         <LayoutPrefsProvider>
           <div className="lf-main">
             <main className="lf-content lf-content--fluid">
-              <ItemsPage initialItemId={selected ? itemId : undefined} />
+              <ItemsPage
+                initialItemId={selected ? itemId : undefined}
+                initialSearch={filters.search}
+                initialTracking={filters.tracking}
+              />
             </main>
           </div>
         </LayoutPrefsProvider>
@@ -118,6 +122,20 @@ function screen(selected: boolean, itemId: string = SELECTED): ReactElement {
     </AuthContext.Provider>
   )
 }
+
+/** The routes of a screen whose data is always in one state (the empty list). */
+function routesInState(state: Exclude<HarnessState, 'loading'>): FixtureRoute[] {
+  return catalogItemsDataRoutes.map((r) => ({ ...r, reply: (_s, path, body) => r.reply(state, path, body) }))
+}
+
+/** The routes of the screen that never answers: the list shows its loading skeleton. */
+const PENDING_ROUTES: FixtureRoute[] = catalogItemsDataRoutes.map((r) => ({ ...r, pending: true }))
+
+/** The routes of the screen whose read fails: the list shows its error banner with the retry. */
+const ERROR_ROUTES: FixtureRoute[] = catalogItemsDataRoutes.map((r) => ({
+  ...r,
+  reply: () => ({ status: 500, body: { type: 'about:blank', title: 'Fixture error', status: 500 } }),
+}))
 
 /** A stored layout (what the preferences route answers): list pane 45 %, code column 24 %. */
 const SEED_REMEMBERED = {
@@ -134,4 +152,12 @@ export const catalogItemsScreens: HarnessScreen[] = [
   // the same screen at 1920 / 2560 / 3440 (the shot script sets the viewport): fluid, no centred column
   { name: 'catalog-items-wide', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(true) },
   { name: 'catalog-items-remembered', routes: [...prefRoutes(SEED_REMEMBERED), ...catalogItemsDataRoutes], render: () => screen(true) },
+  // T-4812: the states of the list the GUI review asks for: the chip of an active filter, the no-match state
+  // with its clear action, the empty list, the loading skeleton and the load error.
+  { name: 'catalog-items-filtered', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, { tracking: 'lot' }) },
+  { name: 'catalog-items-nomatch', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, { search: 'zzz' }) },
+  { name: 'catalog-items-empty', routes: [...prefRoutes(null), ...routesInState('empty')], render: () => screen(false) },
+  // the record is open too, so the picture holds the loading state of the RECORD pane as well
+  { name: 'catalog-items-loading', routes: [...prefRoutes(null), ...PENDING_ROUTES], render: () => screen(true) },
+  { name: 'catalog-items-error', routes: [...prefRoutes(null), ...ERROR_ROUTES], render: () => screen(false) },
 ]

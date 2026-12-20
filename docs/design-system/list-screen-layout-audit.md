@@ -20,7 +20,7 @@ in the header's right side.
 | Asset balances, movements (`modules/assets/register/*`) | PageHeader + ListDetail / journal | header | none (read only) | FilterBar in the list pane | no |
 | Stock balances, movements (`modules/stock/register/*`) | PageHeader + ListDetail / journal | header | none | FilterBar | no |
 | Stock counts (`modules/stock/counts/CountsPage.tsx`) | PageHeader + ListDetail | header | header right "New count" | `tools` | no |
-| Catalog items (`modules/catalog_items/items/ItemsPage.tsx`) | PageHeader + RegistryList | header | none yet (create wiring pending); reset layout in the header | RegistryList tools | no |
+| Catalog items (`modules/catalog_items/items/ItemsPage.tsx`) | PageHeader + ListDetail | header | none yet (create wiring pending); reset layout in the header | `tools` (FilterBar) | no |
 | Lots (`modules/catalog_items/LotsPage.tsx`) | PageHeader + ListDetail | header | header right `createAction` | `tools` | no |
 | Codes (`modules/codes/CodesPage.tsx`) | PageHeader + ListDetail | header | header right "Receive codes" | `tools` | no |
 | Locations (`modules/locations/LocationTreePage.tsx`) | LocationsShell + ListDetail tree | header | header right "Create"; "add child" in the detail panel (R2 exception) | `tools` | no |
