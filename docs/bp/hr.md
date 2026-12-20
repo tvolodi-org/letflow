@@ -461,11 +461,13 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `print buttons of the five forms`, call `GET /api/v1/modules/hr/employees/:id/print`, `GET /api/v1/modules/hr/employees/print-empty`, `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
-   Result: built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built
+   Result: built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built; the scenario that walks the ten prints is on main (test/uat/browser/BP-HR-35-hiring-print-ui.json) and the walk itself is the nightly UAT runner's, so the row stays `partial`
 
 **Refusals.**
 
-- a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- a caller without HrAccess gets 403 on the print routes (the permission is refused before the route reads anything); nothing changes
+- a card id that is not a card of this tenant gets the same 404 as an unknown one (INV-5); nothing changes
+- a form the module does not print is 422 invalid_form; a format or a language the print does not know is 422 invalid_format or invalid_lang; nothing changes
 
 **Runner scenario.**
 
@@ -474,7 +476,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-35-hiring-print-ui.json -- the ten prints of the five forms: the hiring application, the labour contract, the tax-deduction statement and the personal sheet empty from the list of the cards and filled from the card of the employee; the hiring order empty from the register of the orders and filled from the card of the order; the filled print of the order is read back in the state `printed` and is shown printed on the card of the order. WHAT THE SCENARIO DOES NOT COVER: the content of the printed file (the runner reads a status, not a PDF), the Kazakh wording and the Word format (the menu offers the four choices, the run takes the PDF in Russian), the tenant's own copy of the template (the tenant administrator edits it, OfficialFormTemplatesManage), the refusals (a caller without HrAccess, an order that is not approved) and the number of the order, which the print fixes. NOT WALKED YET: the scenario is on main; the walk is the nightly UAT runner's, so the row stays `partial` until the operator has a green verdict.
 - security: no
 
 ## BP-HR-41 -- Dismiss an employee: application or notice, then the dismissal order
@@ -715,7 +717,7 @@ The Chief HR Officer prints a transfer order: the filled form of the approved or
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: the print steps of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.
+- UAT: NO SCENARIO YET: the web has no order form for the kind (the kind is marked not_available_yet in lib/letflow/modules/hr/order_kinds.ex), so there is nothing for the robot to walk; the print steps of the transfer come with the form of the kind (the web slice of the gap analysis of the owner, P-10). WHAT THE SERVER DOES TODAY: the kind carries the form `hr_order_transfer` and the two print routes answer it -- `GET /api/v1/modules/hr/orders/print-empty?kind=transfer` gives the empty form and `POST /api/v1/modules/hr/orders/:id/print` prints the filled one and moves the order to `printed` -- so the print of a transfer is possible through the API; the web does not offer it (the transfer is not in PRINTABLE_KINDS, web/src/modules/hr/hrPrint.ts, so neither the filled print of the card of the order nor the empty form of the menu of the register is there). The row stays `partial`: the walk is the nightly UAT runner's, and the operator flips the row only after a green verdict.
 - security: no
 
 ## BP-HR-83 -- Cancel a transfer order by a cancelling order
@@ -903,6 +905,7 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 | POST /api/v1/modules/hr/timesheets/:year/:month/reopen | lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/reopen | reopens a closed month of the timesheet | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | a closed month is reopened with a reason; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/print-empty | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/print-empty | prints the empty form of a timesheet (the officer's blank copy) | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the empty print of every HR form; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/:year/:month/print | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/print | prints the timesheet of one month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer prints the sheet of the month; no business-process row of the area names the route yet | give a process |
+| GET /api/v1/modules/hr/timesheets/:year/:month/history | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/history | reads the history of the changes of one month of the timesheet | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reads who changed the month and when; no business-process row of the area names the route yet | give a process |
 | hr | web/src/modules/hr/hrRoutes.tsx::hr | the menu entry of the HR module of the web | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reaches the HR screens; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |
 | timesheets -> TimesheetPage | web/src/modules/hr/hrRoutes.tsx::timesheets -> TimesheetPage | the screen of the timesheet month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reads the timesheet of the month; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |
 
