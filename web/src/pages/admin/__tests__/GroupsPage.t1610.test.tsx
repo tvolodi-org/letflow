@@ -67,6 +67,7 @@ vi.mock('@/api/useTenantScopedQueryKeys', () => ({
     admin: {
       groups: () => ['groups'],
       roleGrants: () => ['roleGrants'],
+      customRoles: () => ['customRoles'],
       groupMembers: (id: string) => ['groupMembers', id],
       users: (f: unknown) => ['users', f],
       roles: () => ['roles'],

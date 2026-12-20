@@ -11,6 +11,7 @@ import { UI_LOCALES, useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { usersMessages } from '../usersMessages'
 expect.extend(jestDomMatchers)
 
+vi.mock('../UserCustomRolesLine', () => ({ default: () => null }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return { ...actual, useNavigate: () => vi.fn(), useParams: () => ({ userId: 'u1' }) }

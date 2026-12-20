@@ -17,6 +17,8 @@ import { classifyError, type RendererState } from '@/utils/classifyError'
 import { getRetryAfterSeconds } from '@/utils/getRetryAfterSeconds'
 import { deferClickState } from '@/utils/deferClickState'
 import RolePermissionsCard from './RolePermissionsCard'
+import CustomRolesCard from './CustomRolesCard'
+import GroupRoleBinding from './GroupRoleBinding'
 import { fillGroups, groupsMessages } from './groupsMessages'
 
 type GroupRow = Group & {
@@ -282,7 +284,7 @@ export default function GroupsPage() {
         return (
           <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap' }}>
             {canManage && (
-              <Button variant="primary" size="sm" onClick={() => openManageMembers(g)}>
+              <Button variant="primary" size="sm" data-testid={`manage-members-${groupId(g)}`} onClick={() => openManageMembers(g)}>
                 Manage members
               </Button>
             )}
@@ -316,6 +318,7 @@ export default function GroupsPage() {
         <p role="alert" data-testid="group-action-error" style={{ margin: '0 0 1rem' }}>{actionError}</p>
       )}
 
+      {canManage && <CustomRolesCard />}
       {canManage && <RolePermissionsCard />}
 
       {creating && (
@@ -369,6 +372,8 @@ export default function GroupsPage() {
               </div>
               <Button variant="ghost" size="sm" onClick={closeManageMembers}>Close</Button>
             </div>
+
+            {canManage && <GroupRoleBinding groupId={activeGroupId} roles={roles} />}
 
             <div style={{ display: 'grid', gap: '.5rem', marginBottom: '1rem' }}>
               <label style={{ display: 'grid', gap: '.25rem' }}>
