@@ -5,7 +5,7 @@
   "language": "ru",
   "viewport": "1440x900",
   "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B10 (BP-HR-35): the Chief HR Officer of the company prints the five forms of the hiring, each of them empty and filled, ten prints in all. The hiring application, the labour contract, the tax-deduction statement and the personal sheet are printed empty from the list of the cards and filled from the card of the employee; the hiring order is printed empty from the register of the orders and filled from the card of the order. Each print is clicked in the menu; the answer of the server for the same form is read through the API (status 200) where the print is a read, and the filled order is read back in the state printed. Not asserted here: the content of the files (the runner reads a status and JSON, not a PDF), so that an empty form carries no name and no number is proved by the server tests of the print forms, not by this run. The card is an invented person of the company (D-261) and the order is an approved hiring order of that person: their ids come as inputs of the run.",
+  "description": "HR slice H3, row B10 (BP-HR-35): the Chief HR Officer of the company prints the five forms of the hiring, each of them empty and filled, ten prints in all. The hiring application, the labour contract, the tax-deduction statement and the personal sheet are printed empty from the list of the cards and filled from the card of the employee; the hiring order is printed empty from the register of the orders and filled from the card of the order. Each print is clicked in the menu; the answer of the server for the same form is read through the API (status 200) where the print is a read, and the filled print of the order is read back in the state printed and is shown printed on the card of the order. WHAT THE RUN DOES NOT PROVE: the content of the files (the runner reads a status and JSON, not a PDF), so that an empty form carries no name and no number is proved by the server tests of the print forms, not by this run; the Kazakh wording and the Word format (the menu offers the four choices, the run takes the PDF in Russian); the tenant's own copy of the template (the tenant administrator edits it, OfficialFormTemplatesManage); the refusals (a caller without HrAccess, an order that is not approved); the number of the order, which the print fixes (only the state is read back). The card is an invented person of the company (D-261) and the order is an approved hiring order of that person: their ids come as inputs of the run.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -46,13 +46,14 @@
     {"id": "U17", "actor": "hr_officer", "says": "Print the empty form of the hiring order from the register of the orders.", "ui": [{"open": "menu:Приказы"}, {"click": {"id": "hr-orders-print-empty"}}, {"expect_visible": "Приём на работу"}, {"click": {"id": "hr-orders-print-empty-hiring-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-order"}], "wait_s": 60},
     {"id": "U18", "actor": "hr_officer", "says": "The server answers the empty form of the hiring order with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/orders/print-empty?kind=hiring&format=pdf&lang=ru"}, "expect": {"status": 200}},
     {"id": "U19", "actor": "hr_officer", "says": "Print the filled hiring order from its card.", "ui": [{"open": "/admin/hr/orders/${hiring_order_id}"}, {"click": {"id": "hr-order-print"}}, {"click": {"id": "hr-order-print-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-filled-order"}], "wait_s": 60},
+    {"id": "U19b", "actor": "hr_officer", "says": "The card of the order shows the printed state: the print moved the order to `printed`. The pill of the card is read by its test id, because the register of the orders shows the state of every order in words as well.", "ui": [{"expect_value_shape": {"id": "hr-order-state", "pattern": "^Напечатан$"}}], "poll": {"every_s": 2, "for_s": 60}},
     {"id": "U20", "actor": "hr_officer", "says": "The filled print was made: the server has moved the order to the state printed.", "do": {"api": "GET", "path": "/api/v1/modules/hr/orders/${hiring_order_id}"}, "expect": {"status": 200, "json": {"$.state": "printed"}}}
   ],
   "cleanup": [
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "The run deletes nothing: a card print changes nothing and the printed order stays printed. The card is read back.",
+      "says": "The run deletes nothing: a card print changes nothing and the printed order stays printed (the number of a printed order is fixed, so the order cannot be taken back). The card is read back.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
       "expect": { "status": 200 }
     }
