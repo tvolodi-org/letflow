@@ -48,7 +48,7 @@ describe('T-1960 Items codes', () => {
     await open('BOLT')
     const section = await screen.findByTestId('record-codes')
     expect(await within(section).findByText('BOLT-BC-1')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Codes/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Codes/ })).toBeInTheDocument()
     expect(within(section).getByText('Barcode')).toBeInTheDocument()
   })
 
