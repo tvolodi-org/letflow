@@ -46,14 +46,19 @@ function rowWith(text: string): HTMLElement {
 async function openPage() {
   fakeServer(clientMock, DATA)
   renderLocations('/admin/locations/links')
-  await screen.findByLabelText('Org unit')
+  await screen.findByText('Unit one')
+}
+
+/** The list row of an end (the left pane): a click selects it. */
+function pick(text: string) {
+  fireEvent.click(rowWith(text))
 }
 
 describe('L1 by unit', () => {
   it('lists the locations of the chosen unit, querying by org_unit_id', async () => {
     await openPage()
     expect(queryBodies(clientMock, 'location_org_unit_link')).toHaveLength(0)
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    pick('Unit one')
     await screen.findAllByText('Loc one')
     const row = rowWith('Loc one')
     expect(within(row).getByText('Loc one')).toBeInTheDocument()
@@ -67,9 +72,11 @@ describe('L2 by location', () => {
   it('lists the units of the chosen location, querying by location_id', async () => {
     await openPage()
     fireEvent.click(screen.getByRole('tab', { name: 'By location' }))
-    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'l-1' } })
-    await screen.findByText('Unit one')
-    expect(screen.getByText('Unit two')).toBeInTheDocument()
+    await screen.findByText('Loc two')
+    pick('Loc one')
+    await screen.findByTestId('links-panel')
+    await waitFor(() => expect(queryBodies(clientMock, 'location_org_unit_link').length).toBeGreaterThan(0))
+    expect(await within(screen.getByTestId('links-panel')).findByText('Unit two')).toBeInTheDocument()
     const filters = queryBodies(clientMock, 'location_org_unit_link')[0]['filters'] as { field: string; value: unknown }[]
     expect(filters).toContainEqual({ field: 'location_id', op: 'eq', value: 'l-1' })
   })
@@ -78,7 +85,7 @@ describe('L2 by location', () => {
 describe('L3 link and unlink', () => {
   it('posts both keys and the idempotency key and nothing else; offers only active, unlinked ends', async () => {
     await openPage()
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    pick('Unit one')
     await screen.findAllByText('Loc one')
     const add = screen.getByLabelText('Location to link') as HTMLSelectElement
     // l-1 is linked already and l-3 is retired
@@ -90,10 +97,30 @@ describe('L3 link and unlink', () => {
     expect(Object.keys(writeCalls(clientMock)[0].body).sort()).toEqual(['idempotency_key', 'location_id', 'org_unit_id'])
     expect(writeCalls(clientMock)[0].body).toMatchObject({ org_unit_id: 'u-1', location_id: 'l-2' })
 
-    fireEvent.click(within(rowWith('Loc one')).getByRole('button', { name: 'Unlink' }))
+    fireEvent.click(within(within(screen.getByTestId('links-panel')).getByText('Loc one').closest('tr') as HTMLElement).getByRole('button', { name: 'Unlink' }))
     await waitFor(() => expect(writeCalls(clientMock)).toHaveLength(2))
     expect(writeCalls(clientMock)[1].path).toBe(`${BASE}/links/retire`)
     expect(Object.keys(writeCalls(clientMock)[1].body).sort()).toEqual(['idempotency_key', 'location_id', 'org_unit_id'])
     expect(writeCalls(clientMock)[1].body).toMatchObject({ org_unit_id: 'u-1', location_id: 'l-1' })
+  })
+})
+
+describe('L4 selection, list and the dirty-form guard', () => {
+  it('keeps the list mounted, keys the panel by the selection and guards a half-chosen link', async () => {
+    await openPage()
+    expect(screen.queryByTestId('links-panel')).toBeNull()
+    pick('Unit one')
+    await screen.findAllByText('Loc one')
+    fireEvent.change(screen.getByLabelText('Location to link'), { target: { value: 'l-2' } })
+    // a switch while the choice is unsaved asks first; Cancel keeps the record and the choice
+    pick('Unit two')
+    expect(await screen.findByTestId('links-discard')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect((screen.getByLabelText('Location to link') as HTMLSelectElement).value).toBe('l-2')
+    // Leave drops the choice and opens the next record with a fresh form
+    pick('Unit two')
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave' }))
+    await waitFor(() => expect((screen.getByLabelText('Location to link') as HTMLSelectElement).value).toBe(''))
+    expect(screen.getByText('Unit one')).toBeInTheDocument()
   })
 })

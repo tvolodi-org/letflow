@@ -360,6 +360,22 @@ task, to be given to the design repo's owner): append
 > definitions, instances) stays list-then-page; a screen whose detail is also its create form (print templates) stays
 > as is until it has an explicit "New" action. Each exception is named with its reason in the product's guard file.
 
+## 9. Accepted exceptions (T-4747, owner decision D-136)
+
+Two families of screens keep a shell that is not `ListDetail`, and this is accepted by the owner (D-136); a review
+does not ask to move them:
+
+- **The document shells.** The stock and asset documents (list, new, card) and the count orders of both modules sit on
+  `DocLayout` / `DocumentWorkspace`: a document has a header, lines and a status flow, and the user chooses the
+  arrangement (Row or Tabs) in the layout setting, which `ListDetail` does not offer. The list is still on the left, the
+  record on the right and the address follows the selection (`/admin/stock/counts/:id`, `/admin/assets/counts/:id`).
+- **The Movements journals** (stock and assets). They are read-only registers with their own filters and paging
+  (`RegistryList`), not a list of records one edits; no record panel exists to put beside the list.
+
+Everything else that shows a list and one record beside it is on `ListDetail` (rule 2a). The location links screen
+moved in T-4747; the catalog items screen was already on it, and its list and details still use the registry pieces
+(`RegistryList`, `RegistryDetails`) as content inside the shell.
+
 ## Appendix: commands
 
 All commands ran in the T-1885 worktree at origin/main `589c2817b`.
