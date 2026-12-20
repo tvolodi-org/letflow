@@ -104,7 +104,7 @@ describe('AC1 the order form', () => {
 
   it('direct it sends asset_card_id, description and urgency, with the chosen assignee', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment of the order')
+    const card = await screen.findByLabelText('Equipment')
     // the option of the form, not the one of the filter of the list beside it
     await within(card).findByRole('option', { name: /FA-1/ })
     fireEvent.change(card, { target: { value: 'c-1' } })
@@ -121,7 +121,7 @@ describe('AC1 the order form', () => {
 
   it('direct without a description sends nothing', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment of the order')
+    const card = await screen.findByLabelText('Equipment')
     // the option of the form, not the one of the filter of the list beside it
     await within(card).findByRole('option', { name: /FA-1/ })
     fireEvent.change(card, { target: { value: 'c-1' } })
@@ -201,12 +201,12 @@ describe('the form of a new order is the pane of the list of the orders', () => 
   it('a chosen equipment keeps the Escape key: the pane does not close', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
     await screen.findByTestId('order-description')
-    const card = screen.getByLabelText('Equipment of the order')
+    const card = screen.getByLabelText('Equipment')
     await within(card).findByRole('option', { name: /FA-1/ })
     fireEvent.change(card, { target: { value: 'c-1' } })
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
     // the equipment is a required field: the choice is not dropped by a key pressed to leave the field
-    expect((screen.getByLabelText('Equipment of the order') as HTMLSelectElement).value).toBe('c-1')
+    expect((screen.getByLabelText('Equipment') as HTMLSelectElement).value).toBe('c-1')
   })
 
   it('a changed urgency keeps the Escape key: the pane does not close', async () => {
@@ -222,6 +222,18 @@ describe('the form of a new order is the pane of the list of the orders', () => 
     await screen.findByTestId('order-card-readonly')
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('order-card-readonly')).not.toBeInTheDocument())
+  })
+
+  it('the parameter of the form does not outlive it: the next new order is the direct one', async () => {
+    renderMaintenance('/admin/maintenance/orders/new?request=r-1', WITH_ALL)
+    await screen.findByTestId('order-card-readonly')
+    // Cancel closes the pane of the list
+    fireEvent.click(screen.getByTestId('order-cancel'))
+    await waitFor(() => expect(screen.queryByTestId('order-card-readonly')).not.toBeInTheDocument())
+    // the header of the list opens the DIRECT form: the request of the other form is not bound any more
+    fireEvent.click(screen.getByTestId('order-create'))
+    await screen.findByTestId('order-description')
+    expect(screen.queryByTestId('order-card-readonly')).toBeNull()
   })
 })
 

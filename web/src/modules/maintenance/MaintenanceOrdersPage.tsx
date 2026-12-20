@@ -122,18 +122,26 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     },
   })
 
+  /** The address of the list: the filters of the list (status, card) stay, the parameter of the form (the
+   *  request the work order is made from) does not — it belongs to the form, and it must not open that
+   *  form again: the direct work order stays reachable from the header of the list. */
+  const listSearch = () => {
+    const next = new URLSearchParams(search)
+    next.delete('request')
+    return next.toString()
+  }
   const open = (id: string) => {
     setPicked(id)
-    navigate({ pathname: `/admin/maintenance/orders/${id}`, search: search.toString() })
+    navigate({ pathname: `/admin/maintenance/orders/${id}`, search: listSearch() })
   }
   const close = () => {
     setPicked(null)
-    navigate({ pathname: '/admin/maintenance/orders', search: search.toString() })
+    navigate({ pathname: '/admin/maintenance/orders', search: listSearch() })
   }
   /** The form of a new work order opens in the pane of this list: the address names it, the list stays. */
   const startNew = () => {
     setPicked(null)
-    navigate({ pathname: '/admin/maintenance/orders/new', search: search.toString() })
+    navigate({ pathname: '/admin/maintenance/orders/new', search: listSearch() })
   }
   const setFilter = (key: 'status' | 'card', value: string) => {
     const next = new URLSearchParams(search)

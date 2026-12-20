@@ -239,6 +239,28 @@ describe('the form of a new request is the pane of the list of the requests', ()
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('request-card-readonly')).not.toBeInTheDocument())
   })
+
+  it('the parameter of the form does not outlive it: the next new request is a clean one', async () => {
+    renderMaintenance('/admin/maintenance/requests/new?card=c-1', WITH_ALL)
+    await screen.findByTestId('request-card-readonly')
+    // Cancel closes the pane of the list
+    fireEvent.click(screen.getByTestId('request-cancel'))
+    await waitFor(() => expect(screen.queryByTestId('request-card-readonly')).not.toBeInTheDocument())
+    // the header of the list opens a clean form: the equipment of the card is not bound any more
+    fireEvent.click(screen.getByTestId('request-create'))
+    await screen.findByTestId('request-description')
+    expect(screen.queryByTestId('request-card-readonly')).toBeNull()
+  })
+
+  it('the pane prints its title once: the form does not repeat it', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    // the title of the pane is in the header of the pane
+    expect(within(screen.getByTestId('detail-header')).getByText('Report a problem')).toBeInTheDocument()
+    // the form of the pane does not print it a second time
+    const form = screen.getByRole('form', { name: 'Report a problem' })
+    expect(within(form).queryByText('Report a problem')).toBeNull()
+  })
 })
 
 describe('the pane of the record is keyed by the id of the record', () => {

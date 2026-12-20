@@ -78,15 +78,18 @@ function totalsOf(answer: PurchaseRequestAnswer): { total: string; lines: string
   return { total: content.total ?? '', lines: (content.lines ?? []).map((l) => l.line_total ?? '') }
 }
 export default function PurchaseRequestForm({
+  onCancel,
   onDirtyChange,
 }: {
+  /** The pane closes: the form is the pane of the list, so Cancel closes the pane and not a page. */
+  onCancel?: () => void
   /** True while the form holds an unsaved change: the pane keeps the Escape key then (a close would drop
    *  what the user wrote). */
   onDirtyChange?: (dirty: boolean) => void
 } = {}) {
-  return <ProcurementIntlProvider><RequestForm onDirtyChange={onDirtyChange} /></ProcurementIntlProvider>
+  return <ProcurementIntlProvider><RequestForm onCancel={onCancel} onDirtyChange={onDirtyChange} /></ProcurementIntlProvider>
 }
-function RequestForm({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+function RequestForm({ onCancel, onDirtyChange }: { onCancel?: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
@@ -250,6 +253,11 @@ function RequestForm({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => vo
             <Button variant="secondary" disabled={draft == null || issued != null} loading={send.isPending} onClick={() => void onSubmit()} data-testid="pr-submit" aria-describedby="pr-hint">
               {t('procurement.form.submit')}
             </Button>
+            {/* The way out of the pane: the form is the pane of the list, and the list shows no close
+                button on a wide host, so the form carries the Cancel the two maintenance forms have. */}
+            {onCancel != null ? (
+              <Button variant="ghost" onClick={onCancel} data-testid="pr-cancel">{t('procurement.form.cancel')}</Button>
+            ) : null}
             <span className="lf-hint" id="pr-hint" data-testid="pr-hint">{hint}</span>
           </div>
           {draft ? <p className="lf-hint" data-testid="pr-draft">{t('procurement.form.draft', { n: draft.version_no })}</p> : null}

@@ -230,7 +230,8 @@ function MaintenanceRequestForm({
             submit()
           }}
         >
-          <FormSection title={t('maintenance.requests.newTitle')}>
+          {/* The pane carries the title (the header above): the section of the form does not repeat it. */}
+          <FormSection>
             <p className="lf-hint">{t('maintenance.requests.newLede')}</p>
             {serverError != null && (
               <p className="lf-error" data-testid="request-form-error">

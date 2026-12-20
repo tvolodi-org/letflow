@@ -252,4 +252,48 @@ describe('the form of a new request is the pane of the list', () => {
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('pr-save')).not.toBeInTheDocument())
   })
+
+  it('the Cancel of the form closes the pane of the list', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    await screen.findByTestId('pr-save')
+    // the form is the pane of the list: the list shows no close button on a wide host, so the form has one
+    fireEvent.click(screen.getByTestId('pr-cancel'))
+    await waitFor(() => expect(screen.queryByTestId('pr-save')).not.toBeInTheDocument())
+    // the list of the requests is on the screen again
+    expect(await screen.findByText('PR-1')).toBeInTheDocument()
+  })
+})
+
+describe('the pane of the record is keyed by the id of the record', () => {
+  const LINE = {
+    line_no: 1, quantity: '1', fulfilled_quantity: '0', status: null,
+    officer: null, supplier: null, procurement_document: null, cancelled: null,
+    history: { officer: [], supplier: [], procurement_document: [] },
+  }
+  // The two requests answer a version of their own, so the reader knows which one is open.
+  const withLines = () =>
+    client.get.mockImplementation(async (path: string) => {
+      if (/\/purchase-requests\/[^/]+\/lines\/\d+$/.test(path)) return LINE
+      if (path.startsWith(`${API}/`)) return path.endsWith('/d-2') ? { ...DETAIL, current_version_no: 42 } : { ...DETAIL, current_version_no: 7 }
+      return { items: [ROW, { ...ROW, document_id: 'd-2', number: 'PR-2' }], next_cursor: null }
+    })
+
+  it('the lines of the record that comes back start from their own line', async () => {
+    withLines()
+    renderAt('/admin/procurement/requests/d-1', ['ProcurementRequestRead', 'ProcurementLineRecord'])
+    await screen.findByTestId('pr-line-section')
+    // the other request is read once, so it is in the cache: its pane opens without a loading state
+    fireEvent.click(screen.getByText('PR-2'))
+    await screen.findByText('42')
+    // the user picks the second line of that request and types a value in it
+    fireEvent.change(screen.getByLabelText('Line'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('Officer user id'), { target: { value: 'u-7' } })
+    expect((screen.getByLabelText('Line') as HTMLSelectElement).value).toBe('2')
+    // the first request comes back: it is in the cache too, so its pane opens without a loading state
+    fireEvent.click(screen.getByText('PR-1'))
+    await screen.findByText('7')
+    // the lines start from the first line again: the state of the other request does not carry into it
+    expect((screen.getByLabelText('Line') as HTMLSelectElement).value).toBe('1')
+    expect((screen.getByLabelText('Officer user id') as HTMLInputElement).value).toBe('')
+  })
 })

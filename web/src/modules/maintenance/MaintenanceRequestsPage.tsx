@@ -118,18 +118,25 @@ function MaintenanceRequestsScreen({ newRequest }: { newRequest: boolean }) {
     onError: (err) => setRejectError(t(errorMessageId(err))),
   })
 
+  /** The address of the list: the filter of the list stays, the parameter of the form (the equipment the
+   *  address presets) does not — it belongs to the form, and it must not open that form again. */
+  const listSearch = () => {
+    const next = new URLSearchParams(search)
+    next.delete('card')
+    return next.toString()
+  }
   const open = (id: string) => {
     setPicked(id)
-    navigate({ pathname: `/admin/maintenance/requests/${id}`, search: search.toString() })
+    navigate({ pathname: `/admin/maintenance/requests/${id}`, search: listSearch() })
   }
   const close = () => {
     setPicked(null)
-    navigate({ pathname: '/admin/maintenance/requests', search: search.toString() })
+    navigate({ pathname: '/admin/maintenance/requests', search: listSearch() })
   }
   /** The form of a new request opens in the pane of this list: the address names it, the list stays. */
   const startNew = () => {
     setPicked(null)
-    navigate({ pathname: '/admin/maintenance/requests/new', search: search.toString() })
+    navigate({ pathname: '/admin/maintenance/requests/new', search: listSearch() })
   }
   const setStatus = (value: string) => {
     const next = new URLSearchParams(search)

@@ -159,8 +159,8 @@ function PurchaseRequestsScreen({ newRequest }: { newRequest: boolean }) {
 
   const detail = creating ? (
     // The form of a new request is the pane of the list: it reports its unsaved change, so the pane keeps
-    // the Escape key while the user writes.
-    <PurchaseRequestForm onDirtyChange={setFormDirty} />
+    // the Escape key while the user writes, and its Cancel closes the pane.
+    <PurchaseRequestForm onCancel={close} onDirtyChange={setFormDirty} />
   ) : selectedId ? (
     <QueryStateBoundary
       state={record.isPending ? 'loading' : record.isError ? classifyError(record.error) : 'success'}
