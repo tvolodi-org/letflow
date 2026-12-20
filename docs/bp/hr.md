@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 5 implemented, 22 partial, 2 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -35,7 +35,7 @@ The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed
 | BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
-| BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | partial | direct | no | no | see report |
+| BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | implemented | direct | no | no | see report |
 | BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | partial | direct | no | no | see report |
 | BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH... | Chief HR Officer | partial | direct | no | no | see report |
 | BP-HR-94 | Correct, cancel or delete a day of the working calendar | The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the ro... | Chief HR Officer | partial | direct | no | no | see report |
@@ -751,7 +751,7 @@ The Chief HR Officer cancels an approved (or printed) transfer order by a cancel
 
 ## BP-HR-91 -- See the working calendar of a year and the day in it
 
-The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.) TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json, marked UNVERIFIED in its own source line); a company enters its own calendar through the routes of H9-1 (the take-over and the writes of a day), but the entry SCREEN does not exist yet (hr-audit-2026-12.md section 1.2: 'entry screen: no task yet'; the screen is H9-3). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx). The permission is the existing :HrAccess (priv/modules/hr/access.json); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).
+The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a weekend worked instead, a shortened day), the panel holds the day that is open, and a read-only month grid (the shared CalendarGrid) is the second view of the same list. The year is the filter of the list and it carries the state of that year: while the company has not opened the year, the country rows are the calendar and are read-only; the officer takes the country default over with one button, and the country's rows become the company's own days (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is built (H9-3, T-4830) and the print is H9-2.) TODAY: the country table and its read functions exist (lib/letflow/country_pack/working_calendar.ex rows/2, :85 working_day?/2) and the KZ file of 2026 (priv/country_pack/KZ/working_calendar_2026.json, marked UNVERIFIED in its own source line); a company enters its own calendar through the routes of H9-1 (the take-over and the writes of a day), and the entry SCREEN exists since H9-3 (T-4830): the ONE ListDetail with the days of the year, the month grid and the day that is open in the panel (the forms of a day in the panel come with H9-4). The screen is the ONE ListDetail (web/src/components/ui/listDetail/ListDetail.tsx), the same shell as the employee list (web/src/modules/hr/HrEmployeesPage.tsx). The permission is the existing :HrAccess (priv/modules/hr/access.json); the module declares its routes and their permission in the same file (:15). CORE: the calendar of a year is entered once and the months are worked from it. TENANT CUSTOMIZATION: the days of the company's own calendar. Design: docs/bp/hr/h9-working-calendar.md sections 3 to 5. No personal data, no flag and no new permission (D-277).
 
 **Actors and their permissions.**
 
@@ -759,10 +759,10 @@ The Chief HR Officer opens the working calendar of a year: the list holds the da
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `admin/hr/calendar (planned)`, `admin/hr/calendar/day/:id (planned)`, call `GET /api/v1/modules/hr/working-calendar`, `GET /api/v1/modules/hr/working-calendar/:id`, function `Letflow.CountryPack.WorkingCalendar.rows/2`, `Letflow.CountryPack.WorkingCalendar.kinds/0`, `the shared month grid (CalendarGrid)`
-   Result: the days of the year and the day that is open
-2. **Chief HR Officer**: screen `the year header of the calendar list (planned): the button 'take the country default'`, call `POST /api/v1/modules/hr/working-calendar/:year/take-over`, function `the effective rows of a year Letflow.Modules.Hr.WorkingCalendar.effective_rows/2`, `Letflow.CountryPack.WorkingCalendar.rows/2`
-   Result: the year is the company's own; the country's rows of that year are the company's own days; the second take-over of the same year is refused (calendar_year_taken)
+1. **Chief HR Officer**: screen `Working calendar of a year (admin/hr/calendar)`, `The day of the year that is open in the panel (admin/hr/calendar/day/:id)`, call `GET /api/v1/modules/hr/working-calendar`, `GET /api/v1/modules/hr/working-calendar/:id`, function `Letflow.CountryPack.WorkingCalendar.rows/2`, `Letflow.CountryPack.WorkingCalendar.kinds/0`, `the shared month grid (CalendarGrid)`
+   Result: built (H9-3, T-4830): the list of the days of the year with the source of every row, the read-only month grid of the same list, and the day that is open in the panel
+2. **Chief HR Officer**: screen `the year header of the calendar list: the button 'take the country default'`, call `POST /api/v1/modules/hr/working-calendar/:year/take-over`, function `the effective rows of a year Letflow.Modules.Hr.WorkingCalendar.effective_rows/2`, `Letflow.CountryPack.WorkingCalendar.rows/2`
+   Result: built (the route of H9-1, T-4776; the button of H9-3, T-4830): the year is the company's own; the country's rows of that year are the company's own days; the second take-over of the same year is refused (calendar_year_taken)
 
 **Refusals.**
 
@@ -776,8 +776,8 @@ The Chief HR Officer opens the working calendar of a year: the list holds the da
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (written by task H9-3); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked until built.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the walk of the slice is task P-09); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.
 - security: no
 
 ## BP-HR-92 -- Enter a public holiday or a shortened day of the working calendar
@@ -912,4 +912,4 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 ## Gaps of the area
 
 - 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 25 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 24 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
