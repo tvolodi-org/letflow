@@ -49,8 +49,14 @@ defmodule Letflow.Modules.Assets.BoundCopyRunTest do
       })
       |> Repo.insert!(prefix: schema)
 
+    # the activator must be an ACTIVE user of the tenant (the run-time check); the admin of the token is one
+    admin =
+      Repo.one!(from(u in Letflow.Identity.User, where: u.status == :active, limit: 1),
+        prefix: schema
+      )
+
     activator = %{
-      user_id: Ecto.UUID.generate(),
+      user_id: admin.id,
       roles: ["TENANT_ADMIN"],
       entities_records_write?: true,
       permissions: ["DefinitionsActivate", "EntitiesRecordsWrite"]
@@ -76,11 +82,21 @@ defmodule Letflow.Modules.Assets.BoundCopyRunTest do
   defp second_card(ctx),
     do: D.body(ctx.ma, %{"lines" => [%{"asset_id" => ctx.ma.fixed2, "quantity" => "1"}]})
 
-  defp definition_id(schema, doc_id) do
+  defp definition_id(schema, doc_id, instance_id \\ nil) do
+    base =
+      from(p in InstanceProjection,
+        where: fragment("?->>'document_id' = ?", p.variables, ^doc_id)
+      )
+
+    base = if instance_id, do: from(p in base, where: p.instance_id == ^instance_id), else: base
+    Repo.one!(from(p in base, select: p.definition_id), prefix: schema)
+  end
+
+  defp definition_instance(schema, doc_id) do
     Repo.one!(
       from(p in InstanceProjection,
         where: fragment("?->>'document_id' = ?", p.variables, ^doc_id),
-        select: p.definition_id
+        select: p.instance_id
       ),
       prefix: schema
     )
@@ -94,7 +110,10 @@ defmodule Letflow.Modules.Assets.BoundCopyRunTest do
     copy = bind_copy!(ctx.schema)
     doc = D.issue!(ctx, second_card(ctx))
     assert definition_id(ctx.schema, doc["id"]) == copy.id
-    # completing the copy's write needs the full activation of B3 (T-4870): not this slice's start
+
+    # the copy's own post task is claimed and completed (B3, on the trunk): the ledger entry is written
+    assert D.run_task!(ctx, doc["id"])["state"] == "posted"
+    assert D.counts(ctx, doc["id"]).entries |> Map.values() |> Enum.sum() == 1
 
     # the running instance of the standard still completes on its own row
     assert definition_id(ctx.schema, running["id"]) == standard.id
@@ -110,13 +129,25 @@ defmodule Letflow.Modules.Assets.BoundCopyRunTest do
     assert definition_id(ctx.b.schema_name, doc_b["id"]) == standard!(ctx.b.schema_name).id
   end
 
-  test "BC-3 the retry count of the idempotency key includes the copy's instances", ctx do
+  test "BC-3 the pending task of a bound document is found; a retried start moves the key", ctx do
     _ = D.issue!(ctx)
     copy = bind_copy!(ctx.schema)
     doc = D.issue!(ctx, second_card(ctx))
-    ids = Bindings.ids_for(ctx.schema, @key)
-    assert ids == [copy.id]
     assert definition_id(ctx.schema, doc["id"]) == copy.id
+    assert Bindings.ids_for(ctx.schema, @key) == [copy.id]
+
+    # pending/2 and the withdraw route read the copy's instance through definition_ids
+    assert %{post: true} = Posting.pending(ctx.schema, doc["id"])
+    assert D.run_task!(ctx, doc["id"])["state"] == "posted"
+    assert %{post: false} = Posting.pending(ctx.schema, doc["id"])
+
+    # a second start of the same issued version counts the copy's first instance: n = 2, a new key
+    {:ok, view} = Letflow.Modules.Assets.Documents.fetch(ctx.schema, doc["id"])
+    issued = Posting.issued(ctx.schema, doc["id"])
+    first = definition_instance(ctx.schema, doc["id"])
+    assert {:ok, second} = Posting.start_post(ctx.schema, view, issued, Ecto.UUID.generate())
+    assert second != first
+    assert definition_id(ctx.schema, doc["id"], second) == copy.id
   end
 
   test "BC-4 a bound copy that is not active is refused", ctx do
