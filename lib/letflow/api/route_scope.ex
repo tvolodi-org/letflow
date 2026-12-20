@@ -90,6 +90,8 @@ defmodule Letflow.Api.RouteScope do
     :RoleScopeGrantsManage,
     :RoleGrantsRead,
     :RoleGrantsManage,
+    :CustomRolesRead,
+    :CustomRolesManage,
     :ServicePrincipalManage
   ]
 

@@ -23,7 +23,7 @@ defmodule Letflow.Api.TenantCustomRoles do
     * every write has one audit line (`tenant_custom_role.changed`, before and after state);
     * resolution fails closed: a read error, a missing row or an unknown name is NO permission.
 
-  No HTTP route here (slice 2). The routes will call this module.
+  The routes (`/tenant/custom-roles`, slice 2) call this module.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -103,13 +103,21 @@ defmodule Letflow.Api.TenantCustomRoles do
     end)
   end
 
-  @spec delete(String.t(), String.t(), actor()) :: {:ok, item()} | {:error, error()}
-  def delete(prefix, name, actor) when is_binary(prefix) and is_binary(name) do
+  @doc """
+  Deletes a custom role. Refused with `:role_in_use` while a group is bound to it, unless
+  `unbind: true`: then the binding is removed in the same transaction and the audit line says so
+  (`after_state` = `%{deleted: true, unbound_groups: n}`).
+  """
+  @spec delete(String.t(), String.t(), actor(), keyword()) :: {:ok, item()} | {:error, error()}
+  def delete(prefix, name, actor, opts \\ []) when is_binary(prefix) and is_binary(name) do
+    unbind? = Keyword.get(opts, :unbind, false) == true
+
     transact(prefix, fn ->
       with {:ok, row} <- fetch_row(prefix, name),
-           :ok <- check_unbound(prefix, name) do
+           {:ok, unbound} <- release_bindings(prefix, name, unbind?) do
         Repo.delete!(row, prefix: prefix)
-        audit!(prefix, row.id, row, nil, actor)
+        after_state = if unbound > 0, do: %{deleted: true, unbound_groups: unbound}, else: nil
+        audit!(prefix, row.id, row, after_state, actor)
         item(row)
       else
         {:error, reason} -> Repo.rollback(reason)
@@ -180,10 +188,34 @@ defmodule Letflow.Api.TenantCustomRoles do
     end
   end
 
-  defp check_unbound(prefix, name) do
-    if Repo.exists?(from(t in TenantRole, where: t.name == ^name), prefix: prefix),
-      do: {:error, :role_in_use},
-      else: :ok
+  # `{:ok, n}`: n bindings were removed (unbind) or none existed; refused while bound otherwise.
+  defp release_bindings(prefix, name, unbind?) do
+    query = from(t in TenantRole, where: t.name == ^name)
+
+    cond do
+      not Repo.exists?(query, prefix: prefix) ->
+        {:ok, 0}
+
+      unbind? ->
+        {n, _} = Repo.delete_all(query, prefix: prefix)
+        {:ok, n}
+
+      true ->
+        {:error, :role_in_use}
+    end
+  end
+
+  @doc "Per custom role name, the number of groups bound to it (`tenant_role.name` is unique: 0 or 1)."
+  @spec bound_counts(String.t()) :: %{String.t() => non_neg_integer()}
+  def bound_counts(prefix) when is_binary(prefix) do
+    from(t in TenantRole,
+      join: r in Row,
+      on: r.name == t.name,
+      group_by: t.name,
+      select: {t.name, count(t.id)}
+    )
+    |> Repo.all(prefix: prefix)
+    |> Map.new()
   end
 
   # Refuses (never silently widens or narrows) a bundle that carries anything outside the closed list.
@@ -210,6 +242,7 @@ defmodule Letflow.Api.TenantCustomRoles do
   end
 
   defp row_state(nil), do: nil
+  defp row_state(%{deleted: true} = state), do: state
   defp row_state(%Row{} = row), do: %{name: row.name, permissions: row.permissions}
 
   defp audit!(prefix, row_id, old, new, actor) do
