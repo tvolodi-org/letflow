@@ -197,6 +197,32 @@ describe('the form of a new order is the pane of the list of the orders', () => 
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('order-description')).not.toBeInTheDocument())
   })
+
+  it('a chosen equipment keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await screen.findByTestId('order-description')
+    const card = screen.getByLabelText('Equipment of the order')
+    await within(card).findByRole('option', { name: /FA-1/ })
+    fireEvent.change(card, { target: { value: 'c-1' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // the equipment is a required field: the choice is not dropped by a key pressed to leave the field
+    expect((screen.getByLabelText('Equipment of the order') as HTMLSelectElement).value).toBe('c-1')
+  })
+
+  it('a changed urgency keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await screen.findByTestId('order-description')
+    fireEvent.change(screen.getByLabelText('Urgency'), { target: { value: 'urgent' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    expect((screen.getByLabelText('Urgency') as HTMLSelectElement).value).toBe('urgent')
+  })
+
+  it('a form from a request holds nothing to change: the Escape key closes its pane', async () => {
+    renderMaintenance('/admin/maintenance/orders/new?request=r-1', WITH_ALL)
+    await screen.findByTestId('order-card-readonly')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('order-card-readonly')).not.toBeInTheDocument())
+  })
 })
 
 describe('AC2 the list and the page', () => {

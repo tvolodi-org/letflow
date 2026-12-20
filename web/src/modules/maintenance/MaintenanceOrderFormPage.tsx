@@ -152,9 +152,12 @@ function MaintenanceOrderForm({
       ? `${source.asset.inventory_number ?? ''}${source.asset.name != null && source.asset.name !== '' ? ` · ${source.asset.name}` : ''}`
       : ''
 
-  /** The form holds a change while a text is written or an assignee is chosen: the pane of the list keeps the
-   *  Escape key then, so a key pressed to leave a field does not drop what the user wrote. */
-  const dirty = assignee !== '' || description !== ''
+  /** The form holds a change while a field differs from the value it started with: the pane of the list keeps
+   *  the Escape key then, so a key pressed to leave a field does not drop what the user wrote. Every field the
+   *  user can change counts, the dropdowns included: the equipment and the urgency of the direct form against
+   *  the empty value and the default they started with, the assignee against the empty value. From a request
+   *  the equipment, the description and the urgency are read-only, so only the assignee can change there. */
+  const dirty = assignee !== '' || description !== '' || cardId !== '' || urgency !== 'normal'
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)

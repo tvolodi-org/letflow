@@ -195,9 +195,12 @@ function MaintenanceRequestForm({
 
   const chosen = cardOptions.find((o) => o.value === cardId)
 
-  /** The form holds a change while a text is written or a photo is staged: the pane of the list keeps the
-   *  Escape key then, so a key pressed to leave a field does not drop what the user wrote. */
-  const dirty = description !== '' || photos.length > 0
+  /** The form holds a change while a field differs from the value it started with: the pane of the list keeps
+   *  the Escape key then, so a key pressed to leave a field does not drop what the user wrote. Every field the
+   *  user can change counts, the dropdowns included: the equipment against the card the address preset (the
+   *  field is read-only then), the urgency against its default and the description and the photos against the
+   *  empty value they started with. */
+  const dirty = cardId !== presetCard || description !== '' || photos.length > 0 || urgency !== 'normal'
   useEffect(() => {
     onDirtyChange?.(dirty)
     return () => onDirtyChange?.(false)

@@ -213,6 +213,32 @@ describe('the form of a new request is the pane of the list of the requests', ()
     fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByTestId('request-description')).not.toBeInTheDocument())
   })
+
+  it('a chosen equipment keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    const card = screen.getByLabelText('Equipment')
+    await within(card).findByRole('option', { name: /FA-1/ })
+    fireEvent.change(card, { target: { value: 'c-1' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // the equipment is a required field: the choice is not dropped by a key pressed to leave the field
+    expect((screen.getByLabelText('Equipment') as HTMLSelectElement).value).toBe('c-1')
+  })
+
+  it('a changed urgency keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    fireEvent.change(screen.getByLabelText('Urgency'), { target: { value: 'urgent' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    expect((screen.getByLabelText('Urgency') as HTMLSelectElement).value).toBe('urgent')
+  })
+
+  it('a form with the equipment preset by the address is clean: the Escape key closes its pane', async () => {
+    renderMaintenance('/admin/maintenance/requests/new?card=c-1', WITH_ALL)
+    await screen.findByTestId('request-card-readonly')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('request-card-readonly')).not.toBeInTheDocument())
+  })
 })
 
 describe('the pane of the record is keyed by the id of the record', () => {
