@@ -61,7 +61,7 @@ Summary: 6 of the 7 `runner.py` places moved by 1-3 lines (a recent commit shift
 
 **T-3767 (BP-MASTER-06): agree, NEEDS A CHANGE OF THE ROW.** Scenario file and four fixtures exist; map status "implemented". Corrected text for the page's point 3: "Upload step: `scripts/uat/runner.py`." and for point 2 the customization text of 2.1 above. Close the build task only after the merge is confirmed, as the page says.
 
-**T-3768 (BP-MASTER-07): agree, NEEDS A CHANGE OF THE ROW.** File and `master07_code_tags.csv` exist, status "implemented". Add the "load order not configurable" clause. The "134 places" number correctly stays out.
+**T-3768 (BP-MASTER-07): agree, NEEDS A CHANGE OF THE ROW.** File and master07_code_tags.csv exist, status "implemented". Add the "load order not configurable" clause. The "134 places" number correctly stays out.
 
 **T-3769 (BP-MASTER-15): agree, NEEDS A CHANGE OF THE ROW; one correction.** The page says "the map owner may lift it to implemented after the QA dry run". That conflicts with the rule on this page's own side: status "implemented" only when code and a test exist; the scenario file exists, the dry run is the gate step, not a build. Corrected text: "Status stays `partial` until the dry-run step passes; this is the validator's call, not the map owner's." Also open decision 0077 and REQ-557/650/651 before claiming "satisfied" (see section 1).
 

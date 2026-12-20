@@ -74,8 +74,8 @@ and cannot see the tenant's rows (section 7).**
 The audit row 1.2 of `hr-audit-2026-12.md` ends with "**entry screen: no task yet**" (`docs/bp/hr/hr-audit-2026-12.md`). The platform
 today has the country table and the two read functions, but a company cannot enter its own calendar: the KZ pack has a file for 2026
 only, and the H5 design already names the consequence — "the working calendar of 2027 is not on the trunk (only
-`working_calendar_2026.json`); with the default `excluded`, every leave that touches 2027 is refused at approval until the yearly
-calendar is entered" (`docs/bp/hr/h5-vacation.md`). This slice is the screen that enters it.
+the 2026 calendar file, `working_calendar_2026`); with the default `excluded`, every leave that touches 2027 is refused at approval
+until the yearly calendar is entered" (`docs/bp/hr/h5-vacation.md`). This slice is the screen that enters it.
 
 ## 3. The screen
 
