@@ -20,9 +20,13 @@ All three are intentionally language-neutral: `acme` is a placeholder slug examp
 
 ## Print
 
-Checked: `CountPrint.labels/0` and `DocumentPrint.labels/0` (T-1461, 2026-11-07).
+Checked: `CountPrint.labels/0` (T-1461, 2026-11-07) and the wording of the shipped acts in
+`priv/print_forms/messages.json` (`stock_act.*` since T-4733, `asset_act.*` since T-4734; the
+code-built `DocumentPrint.labels/0` is gone).
 The backend test `test/letflow/modules/stock/print_labels_i18n_test.exs` fails when a label
-has a missing or empty ru or kk text, naming table and key.
+has a missing or empty ru or kk text, naming table and key; `test/letflow/documents/form_print_wide_test.exs`
+and `test/letflow/modules/assets/document_print_test.exs` fail when a shipped act's wording has a
+missing or empty ru, kk or en text.
 
 All print label keys have non-empty ru and kk text. No gaps.
 

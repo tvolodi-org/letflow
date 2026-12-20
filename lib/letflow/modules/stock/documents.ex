@@ -763,8 +763,9 @@ defmodule Letflow.Modules.Stock.Documents do
             select: d.id
           ),
           prefix: prefix
-        )
+        ) ++ Letflow.Definitions.Bindings.ids_for(prefix, name)
       end)
+      |> Enum.uniq()
 
     if all_def_ids == [] do
       MapSet.new()

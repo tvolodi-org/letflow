@@ -3587,7 +3587,7 @@
     "id": "BP-TENANT-ADMIN-49",
     "area": "tenant-admin",
     "title": "Define a custom role (a named bundle of grantable permissions)",
-    "description": "The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a group to one with the ordinary role binding. The platform role set stays closed (0046 D10 amended 15 Dec 2026).",
+    "description": "The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a group to one with the ordinary role binding. The platform role set stays closed (0046 D10 amended 15 Dec 2026). T-4821 (3/3): the card 'Custom roles' on Users and groups (create with permission checkboxes grouped by module, edit, delete with the unbind choice, a readable text for every refusal), the role picker of the members dialog of a group (built-in and custom roles; a role bound to another group is moved with a confirmation), the read-only line of the custom roles on the user page, and the yardman browser scenario. The HR permissions in a role apply to every member of the groups bound to it.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -3648,6 +3648,24 @@
           "lib/letflow/routers/tenant_custom_roles.ex::DELETE /api/v1/tenant/custom-roles/:name"
         ],
         "result": "the custom role is deleted (with unbind=true its group binding goes too) and audited"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [
+          "Custom roles (admin groups)",
+          "Role of this group (members dialog)"
+        ],
+        "functions": [
+          "the custom roles card and the group role picker (task T-4821, built)"
+        ],
+        "route": "POST /api/v1/identity/roles",
+        "code_refs": [
+          "web/src/pages/admin/CustomRolesCard.tsx",
+          "web/src/pages/admin/GroupRoleBinding.tsx",
+          "web/src/pages/admin/UserCustomRolesLine.tsx",
+          "web/src/api/customRoles.ts"
+        ],
+        "result": "a group gives the custom role and every member holds it; the user page lists it read only"
       }
     ],
     "inputs": [
@@ -3664,7 +3682,7 @@
       "a built-in or routing role name is refused",
       "delete while a group is bound is 409 custom_role_in_use"
     ],
-    "scenario": null,
+    "scenario": "test/uat/browser/BP-TENANT-ADMIN-49-custom-role-hr-clerk-ui.json",
     "status": "implemented"
   }
 ]

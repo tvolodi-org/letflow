@@ -1,0 +1,73 @@
+{
+  "id": "BP-HR-01",
+  "bp_entry": "BP-HR-01",
+  "title": "Install the HR module in a company",
+  "description": "Walk of BP-HR-01 (T-4840, P-16 of docs/bp/hr-gap-analysis.md; written from the code, NOT yet played on a live stack, so the dry_run is blocked_by and the map row stays partial). The tenant administrator installs the org module (a 409 means it was already there) and then the hr module through POST /api/v1/tenant/modules (lib/letflow/routers/tenant_modules.ex, ModulesManage); the install runs Letflow.Modules.Hr.on_install/3 (lib/letflow/modules/hr/hr.ex), which activates the 16 HR record types, creates the order series and restricts the types with no user grant (test/letflow/modules/hr/install_test.exs I-2, I-3, I-4). A storekeeper, who does not hold ModulesManage, is refused 403 (the permission is checked before the module lookup). NOT SCRIPTED, to be checked by the QA walk (no step of the runner reads the restriction table or an HR record type without a grant): (a) after the install the administrator's generic query of an HR type (POST /api/v1/entities/query) and the history call (GET /api/v1/entities/records/hr_employee_card/<record_id>/history) answer exactly what they answer for an unknown type (B1, TypeAccess; there is no GET /entities/records/<type> route); (b) hr is in the installed list of GET /api/v1/me/modules (entries carry module_id and version, active modules only). No cleanup: there is no uninstall step here (the module stays installed on the QA tenant, which later HR scenarios need). UAT assumption, to be confirmed by the process owner: the install runs on a fixture tenant where org may be installed.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "Written from the code and not yet played on QA (T-4840): the QA walk of the three steps and of the two unscripted checks in the description is queued by the operator. Lift this marker only with a smoke verdict of this file."
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The org module (the dependency of hr) is installed; 409 means it already was.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "org",
+          "rationale": "UAT ${run_id}: HR install walk, dependency"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "The administrator installs the hr module; 409 means it already was installed.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "hr",
+          "rationale": "UAT ${run_id}: HR install walk"
+        }
+      },
+      "expect": {
+        "status": [
+          201,
+          409
+        ]
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "storekeeper",
+      "says": "A storekeeper has no ModulesManage: the install call is refused with 403 and nothing changes.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenant/modules",
+        "body": {
+          "module_id": "hr",
+          "rationale": "UAT ${run_id}: HR install walk, refused"
+        }
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ]
+}

@@ -171,6 +171,7 @@ export const queryKeys = {
     userDetail: (tenantId: string, id: string) => ['tenant', tenantId, 'admin', 'user', id] as const,
     roles: (tenantId: string) => ['tenant', tenantId, 'admin', 'roles'] as const,
     roleGrants: (tenantId: string) => ['tenant', tenantId, 'admin', 'role-grants'] as const,
+    customRoles: (tenantId: string) => ['tenant', tenantId, 'admin', 'custom-roles'] as const,
     services: (tenantId: string, filters?: { after_id?: string; limit?: number }) =>
       ['tenant', tenantId, 'admin', 'services', filters ?? {}] as const,
 

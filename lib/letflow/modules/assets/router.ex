@@ -45,7 +45,7 @@ defmodule Letflow.Modules.Assets.Router do
   | `GET /documents/:id` | `AssetsRead` | `Documents.fetch/3` | 200 document |
   | `POST /counts`, `PUT /counts/:id` (whole-document replace of a draft), `POST /counts/:id/issue`, `POST /counts/:id/cancel` (empty bodies; REQ-816) | `AssetsCountOrder` | 201 / 200 `Counts` order view |
   | `GET /counts` (`status`, `org_unit_id`, `limit`, `cursor`), `GET /counts/:id` (REQ-816) | `AssetsRead` | 200 `rows, next_cursor` / order view |
-  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (T-1915) | `AssetsRead` | `DocumentPrintSource.read/4`, `DocumentPrint.build/3`; with `form=da1\|da3\|da4&format=pdf\|docx&lang=ru\|kk` (T-1921, T-1922) `FormDa1.data/3`, `FormDa3.data/3`, `FormDa4.data/3`, `FormPrint.build/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued version; 404 as `GET /documents/:id`; 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`, `form_template_outdated` (docx, 0089 S3) |
+  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (T-1915; the acts of T-4734) | `AssetsRead` | `DocumentPrintSource.read/4`, `FormAct.data/4`, `FormPrint.build/5`; with `form=da1\|da3\|da4&format=pdf\|docx&lang=ru\|kk` (T-1921, T-1922) `FormDa1.data/3`, `FormDa3.data/3`, `FormDa4.data/3`, `FormPrint.build/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued version; 404 as `GET /documents/:id`; 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`, `form_template_outdated` (docx, 0089 S3) |
 
   Asset count routes (REQ-816, K1): after the `authz_*` permission check (403 for a caller whose roles lack it) every
   count route asks `Access.check/2` and then the flag `Settings.count_enabled?/1`; a refusal or a flag that is off is
@@ -165,7 +165,7 @@ defmodule Letflow.Modules.Assets.Router do
   alias Letflow.Modules.Assets.FormDa2
   alias Letflow.Modules.Assets.FormDa3
   alias Letflow.Modules.Assets.FormDa4
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Modules.Assets.FormAct
   alias Letflow.Modules.Assets.DocumentPrintSource
   alias Letflow.Modules.Assets.Settings
   alias Letflow.Modules.Assets.Views
@@ -455,7 +455,7 @@ defmodule Letflow.Modules.Assets.Router do
     end)
   end
 
-  # T-1915: the printed act of an issued commission, change, hand over or write-off; same guard as the read.
+  # T-1915 / T-4734: the printed act of an issued commission, change, hand over or write-off; same guard as the read.
   authz_get "/documents/:id/print", :AssetsRead do
     with_doc_access(conn, :read, fn conn, access ->
       query = Plug.Conn.fetch_query_params(conn).query_params
@@ -689,7 +689,7 @@ defmodule Letflow.Modules.Assets.Router do
         with {:ok, %{issued: issued, names: names}} <-
                CountPrintSource.read(prefix, conn.params["id"], tenant_id),
              {:ok, pdf} <- CountSheetPrint.build(issued, names, lang) do
-          send_pdf(conn, pdf, DocumentPrint.file_name(issued.number_label))
+          send_pdf(conn, pdf, file_name(issued.number_label))
         else
           {:error, :not_found} -> Response.not_found(conn)
           {:error, reason} -> form_failure(conn, reason)
@@ -899,13 +899,23 @@ defmodule Letflow.Modules.Assets.Router do
 
   defp print_lang(_), do: :invalid_lang
 
+  # T-4734: the printed act of an issued commission, change, hand over or write-off, through the
+  # platform print engine (`Letflow.Documents.FormPrint`) and the shipped layout of the act
+  # (`priv/print_forms/asset_act_<kind>.json`).
   defp print_document(conn, prefix, lang) do
     tenant_id = conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:tenant_id)
 
     with {:ok, %{issued: issued, names: names}} <-
            DocumentPrintSource.read(prefix, conn.params["id"], tenant_id),
-         {:ok, pdf} <- DocumentPrint.build(issued, names, lang) do
-      send_pdf(conn, pdf, DocumentPrint.file_name(issued.number_label))
+         kind = issued.content["kind"],
+         {:ok, pdf} <-
+           FormPrint.build(
+             FormAct.form(kind),
+             FormAct.data(issued, names, kind, lang),
+             Atom.to_string(lang),
+             :pdf
+           ) do
+      send_pdf(conn, pdf, file_name(issued.number_label))
     else
       {:error, :not_found} ->
         Response.not_found(conn)
@@ -915,6 +925,9 @@ defmodule Letflow.Modules.Assets.Router do
 
       {:error, :unsupported_glyph} ->
         unprocessable(conn, "print_unsupported_character")
+
+      {:error, :lang_not_supported} ->
+        unprocessable(conn, "invalid_lang")
 
       {:error, {:render_failed, rules}} ->
         Logger.error(
@@ -1031,6 +1044,13 @@ defmodule Letflow.Modules.Assets.Router do
 
   defp form_type(:docx),
     do: {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"}
+
+  # The download file name of a plain printed paper (the act of T-4734 and the count sheet): the
+  # number label with unsafe characters replaced, plus `.pdf`.
+  defp file_name(label) do
+    safe = label |> to_string() |> String.replace(~r/[^A-Za-z0-9._-]/, "_")
+    if(safe == "", do: "document", else: safe) <> ".pdf"
+  end
 
   defp form_file_name(label, suffix, ext) do
     safe = (to_string(label) <> suffix) |> String.replace(~r/[^A-Za-z0-9._-]/, "_")
