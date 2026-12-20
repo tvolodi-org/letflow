@@ -21,6 +21,7 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
 
   alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
+  alias Letflow.Modules.Stock.DocumentPrint
   alias Letflow.Modules.Stock.FormAct
 
   @org_a "00000000-0000-0000-0000-0000000000a1"
@@ -126,6 +127,20 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
       "to_location_id" => @loc_a,
       "from_responsible_id" => @emp_b,
       "to_responsible_id" => @emp_a
+    }
+  end
+
+  # T-4857: the header of the one-sided kinds, the plain act of which the code-built layout
+  # prints again.
+  defp header(kind) when kind in ["receipt", "issue", "write_off"] do
+    %{
+      "org_unit_id" => @org_a,
+      "location_id" => @loc_a,
+      "responsible_id" => @emp_a,
+      "counterparty_id" => "supplier",
+      "supplier_document_ref" => "SUP-1",
+      "reason_code" => "damaged",
+      "reason_text" => "Broken"
     }
   end
 
@@ -269,6 +284,67 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
   defp labels_of(%{"type" => "boxed_pairs", "cells" => cells}), do: Enum.map(cells, & &1["label"])
   defp labels_of(%{"label" => label}), do: [label]
   defp labels_of(_), do: []
+
+  # T-4857: the plain act of the one-sided kinds (a receipt, an issue, a write-off) is printed by
+  # the code-built layout of `Letflow.Modules.Stock.DocumentPrint` again: the route without a
+  # `form=` answers it, as it did before T-4733.
+  describe "T-4857 the plain act of the one-sided kinds" do
+    for kind <- ~w(receipt issue write_off), lang <- [:ru, :kk, :en] do
+      test "#{kind} #{lang}: the title, the side and the number print" do
+        kind = unquote(kind)
+        lang = unquote(lang)
+        {:ok, pdf} = DocumentPrint.build(issued(kind), names(), lang)
+        text = PdfProbe.items(pdf)
+        assert DocumentPrint.labels()[:"title_#{kind}"][lang] in text
+        assert "UA Alpha" in text and "LA ShelfA" in text and "Anna Alpha E-1" in text
+        assert Enum.any?(text, &String.ends_with?(&1, "TR-2026-000007"))
+      end
+    end
+
+    test "the one side column and the signer rules of every kind" do
+      for {kind, roles} <- [
+            {"receipt", [:role_to, :role_from]},
+            {"issue", [:role_from, :role_to]},
+            {"write_off", [:role_responsible]}
+          ] do
+        {layout, projection} = DocumentPrint.layout(issued(kind), names(), :en)
+        sides = Enum.find(layout["blocks"], &(&1["entity_type"] == "sides"))
+        assert Enum.map(sides["columns"], & &1["field_name"]) == ~w(what side)
+        assert length(projection["sides"]) == 3
+
+        assert Enum.map(projection["signers"], & &1["role"]) ==
+                 Enum.map(roles, &DocumentPrint.labels()[&1].en)
+
+        assert hd(projection["signers"])["full_name"] == "Anna Alpha"
+        assert Enum.all?(tl(projection["signers"]), &(&1["full_name"] == "" and &1["code"] == ""))
+      end
+    end
+
+    test "the supplier and the closed reason labels" do
+      for lang <- [:ru, :kk, :en] do
+        {_, projection} = DocumentPrint.layout(issued("write_off"), names(), lang)
+        assert projection["doc"]["reason"] == DocumentPrint.labels().reason_damaged[lang]
+        assert projection["doc"]["reason_text"] == "Broken"
+      end
+
+      bad = put_in(issued("write_off"), [:content, "header", "reason_code"], "bogus")
+      {_, projection} = DocumentPrint.layout(bad, names(), :en)
+      assert projection["doc"]["reason"] == ""
+      {_, projection} = DocumentPrint.layout(issued("receipt"), names(), :en)
+      assert projection["doc"]["counterparty"] == "Supplier 123"
+      assert projection["doc"]["supplier_document_ref"] == "SUP-1"
+    end
+
+    test "the kinds of the code-built plain act are the three one-sided kinds" do
+      assert DocumentPrint.kinds() == ~w(receipt issue write_off)
+    end
+
+    test "every label has a non-empty text in ru, kk and en" do
+      for {key, texts} <- DocumentPrint.labels(), lang <- [:ru, :kk, :en] do
+        assert is_binary(texts[lang]) and texts[lang] != "", "#{key} #{lang}"
+      end
+    end
+  end
 end
 
 defmodule Letflow.Modules.Stock.UnknownUnitTest do
