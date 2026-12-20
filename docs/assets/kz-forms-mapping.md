@@ -27,7 +27,8 @@ written from this file after the owner has answered the questions in section 4.
   `docs/assets/asset-register.md`, `docs/assets/government-lists.md`, the entity definitions under
   `priv/modules/*/entity_definitions/`, and the print code of E1a/E1b
   (`lib/letflow/modules/stock/count_print.ex`, `lib/letflow/modules/stock/form_act.ex`,
-  `lib/letflow/modules/stock/document_print_source.ex`; the wording of the acts is in
+  `lib/letflow/modules/stock/document_print_source.ex`, `lib/letflow/modules/assets/form_act.ex`,
+  `lib/letflow/modules/assets/document_print_source.ex`; the wording of the acts is in
   `priv/print_forms/messages.json`).
 * Section 8 (T-1453, owner decisions of 2026-11-07) gives every one of the 51 forms its checked ru/kk code pair, its
   BIN/IIN source, its signer rule and its VAT rule, or the requirement registered for the gap (REQ-776 to REQ-778);
@@ -56,9 +57,11 @@ written from this file after the owner has answered the questions in section 4.
 | Asset documents | commission, change of responsible or user, hand over, write off (specified in `asset-workflow-documents.md`) | `material_responsible_id`, `actual_user_id`, `from_/to_` pairs, `location_id`, `reason_code`, `reason_text` |
 
 Print code today (E1a/E1b): a PDF in ru, kk and en for the count order, count sheet and differences sheet
-(`CountPrint`), and for transfer, hand over and return (`DocumentPrint`, the issued version only). Both say in their
-moduledocs that they are **not official forms** (machine-draft wording, decision 0068 D6). There is **no print**
-for receipt, issue, write off, the stock card, or any asset document. Neither print shows a BIN, a position, a price
+(`CountPrint`), and for the acts — the stock transfer, hand over and return (`stock_act_*`) and the asset commission,
+change of holder, hand over and write-off (`asset_act_*`) — the issued version only, printed through the platform print
+engine `Letflow.Documents.FormPrint` and the shipped layouts of `priv/print_forms/` (the code-built `DocumentPrint` is
+gone). The wording of the acts is a machine draft (decision 0068 D6), so their moduledocs and the catalog say so. There
+is **no print** for receipt, issue, write off or the stock card. Neither print shows a BIN, a position, a price
 or an account number.
 
 ## 2. The gaps (common to many forms), with the question for the owner

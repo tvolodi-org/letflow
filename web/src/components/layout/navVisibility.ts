@@ -50,7 +50,17 @@ export function visibleNavGroups(args: {
       (!n.needsImportTypes || args.importTypeCount > 0) &&
       (!n.platformOnly || args.isPlatformTenant),
   )
+  // One page, one entry: an entry that reaches the page of an earlier visible one (the same path, another
+  // query) is dropped, so a holder of two permissions of one page sees it once (T-4699).
+  const seen = new Set<string>()
+  const unique = visible.filter((n) => {
+    const path = n.to.split('?')[0]
+    if (path === n.to) return true
+    if (seen.has(path) || visible.some((o) => o.to === path)) return false
+    seen.add(path)
+    return true
+  })
   return args.groups
-    .map((g) => ({ ...g, items: visible.filter((n) => n.group === g.id) }))
+    .map((g) => ({ ...g, items: unique.filter((n) => n.group === g.id) }))
     .filter((g) => g.items.length > 0)
 }

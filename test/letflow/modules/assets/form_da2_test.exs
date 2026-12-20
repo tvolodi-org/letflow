@@ -9,7 +9,7 @@ defmodule Letflow.Modules.Assets.FormDa2Test do
   use ExUnit.Case, async: true
 
   alias Letflow.Documents.FormPrint
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Modules.Assets.PrintText
   alias Letflow.Modules.Assets.FormDa2
   alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
 
@@ -139,9 +139,9 @@ defmodule Letflow.Modules.Assets.FormDa2Test do
                "name" => "Lathe",
                "inv" => "INV-7",
                "acquired" => "01.03.2026",
-               "cost" => DocumentPrint.number("1200000.000000000", atom),
-               "depr" => DocumentPrint.number("49360.500000000", atom),
-               "book" => DocumentPrint.number("1150639.500000000", atom)
+               "cost" => PrintText.number("1200000.000000000", atom),
+               "depr" => PrintText.number("49360.500000000", atom),
+               "book" => PrintText.number("1150639.500000000", atom)
              }
     end
   end

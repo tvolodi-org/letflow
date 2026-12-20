@@ -26,6 +26,10 @@ export const hrQueryKeys = {
   /** HR slice H2 (row W1): the order register and one order of it. */
   orders: (tenantId: string, filters?: Record<string, string>) =>
     [...hrQueryKeys.all(tenantId), 'orders', filters ?? {}] as const,
+  /** T-4699: the director's list of the orders waiting for signature and one order of it (read-only). */
+  signOrders: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'sign-orders'] as const,
+  signOrder: (tenantId: string, id: string, lang: string) =>
+    [...hrQueryKeys.all(tenantId), 'sign-orders', id, lang] as const,
   order: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'orders', id] as const,
   /** T-4750: the kinds of the register the caller may create, with the start of each one. The
    *  "New order" menu of the register is built from this list (the registry of the server owns it). */
@@ -60,6 +64,8 @@ export function useHrQueryKeys() {
     employeeHistory: (id: string) => hrQueryKeys.employeeHistory(tenantId, id),
     employeeDocuments: (id: string) => hrQueryKeys.employeeDocuments(tenantId, id),
     leaveBalance: (id: string) => hrQueryKeys.leaveBalance(tenantId, id),
+    signOrders: () => hrQueryKeys.signOrders(tenantId),
+    signOrder: (id: string, lang: string) => hrQueryKeys.signOrder(tenantId, id, lang),
     orgUnits: () => hrQueryKeys.orgUnits(tenantId),
     orgPositions: () => hrQueryKeys.orgPositions(tenantId),
     signers: (legalEntityId: string) => hrQueryKeys.signers(tenantId, legalEntityId),

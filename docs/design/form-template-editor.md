@@ -341,7 +341,7 @@ that table, not here; they improve the starter templates of S2 for free.
 ## 8. Not covered
 
 * Changing legal wording, column sets or signature roles (only by a platform release, after an accountant confirms).
-* The generic renderer and its overrides (0068), the plain machine-draft acts (`document_print.ex`), xlsx paperwork.
+* The generic renderer and its overrides (0068), the plain machine-draft acts (`priv/print_forms/asset_act_*.json`, `priv/print_forms/stock_act_*.json`), xlsx paperwork.
 * PDF from a company template (S6), in-browser docx preview, a visual designer (closed candidate).
 * Forms not built yet (DA-2, Z-7): they join when their layout file lands.
 * Production: QA only; the process owner configures production.
