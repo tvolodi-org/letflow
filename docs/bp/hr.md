@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 7 implemented, 20 partial, 2 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -26,9 +26,9 @@ The area `hr` has 29 process(es): 7 implemented, 20 partial, 2 planned. Executed
 | BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user whose role carries the HR permission), TENANT_ADMIN | partial | direct | no | no | see report |
-| BP-HR-41 | Dismiss an employee: application or notice, then the dismissal order | The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probat... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
-| BP-HR-51 | Grant a leave: application and leave order | The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row i... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
-| BP-HR-52 | Keep the leave balance register and correct it | The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
+| BP-HR-41 | Dismiss an employee: application or notice, then the dismissal order | The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probat... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-51 | Grant a leave: application and leave order | The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row i... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-52 | Keep the leave balance register and correct it | The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
@@ -505,7 +505,7 @@ The Chief HR Officer records the basis document of a dismissal (the employee's a
 
 **Tests.**
 
-- `test/uat/browser/BP-HR-41-dismissal-ui.json`
+- `test/uat/browser/BP-HR-41-dismissal-ui.json (written; not played on QA yet)`
 
 **Runner scenario.**
 
@@ -513,9 +513,13 @@ The Chief HR Officer records the basis document of a dismissal (the employee's a
 
 **Status.**
 
-- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H4 design docs/bp/hr/h4-dismissal.md section 5 (H4-1 to H4-5); owner D-276, D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H4 design docs/bp/hr/h4-dismissal.md section 5 (H4-1 to H4-5); owner D-276, D-277)
 - UAT: browser scenario: test/uat/browser/BP-HR-41-dismissal-ui.json (the dismissal tab of the card: the type choice, the draft of the application, its deletion and the fields of the order when no application is needed; the run approves nothing and creates no order, so the card stays working); the two full walks to an approved order are test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json and BP-PLATFORM-65-dismissal-probation-ui.json (H4-5, built). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
+
+**Gaps.**
+
+- the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026).
 
 ## BP-HR-51 -- Grant a leave: application and leave order
 
@@ -528,7 +532,7 @@ The Chief HR Officer records the leave application of a working employee and iss
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the leave tab of the employee card: application form and order form (HrLeaveTab, HrLeaveForms)`, call `POST /api/v1/modules/hr/leave-applications`, `GET /api/v1/modules/hr/leave-applications/:id`, `PATCH /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/leave-applications/:id/approve`, `DELETE /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/orders`, `POST /api/v1/modules/hr/orders/:id/approve`, function `create, change, approve, delete a draft of, or mark not needed an application (built)`, `order kind leave: count stored at approval (built)`
-   Result: built (API and the card tab): a numbered K order that carries its counted days
+   Result: built (API and the card tab; the walk on QA is pending, D-275): a numbered K order that carries its counted days
 
 **Refusals.**
 
@@ -542,7 +546,7 @@ The Chief HR Officer records the leave application of a working employee and iss
 
 **Tests.**
 
-- `test/uat/browser/BP-HR-52-leave-ui.json`
+- `test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)`
 
 **Runner scenario.**
 
@@ -550,9 +554,13 @@ The Chief HR Officer records the leave application of a working employee and iss
 
 **Status.**
 
-- implementation: `implemented` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276)
+- implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276)
 - UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts) and test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (the full walk to the approved order, task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
+
+**Gaps.**
+
+- the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026).
 
 ## BP-HR-52 -- Keep the leave balance register and correct it
 
@@ -574,7 +582,7 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 
 **Tests.**
 
-- `test/uat/browser/BP-HR-52-leave-ui.json`
+- `test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)`
 
 **Runner scenario.**
 
@@ -582,13 +590,13 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 
 **Status.**
 
-- implementation: `implemented` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
+- implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
 - UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 **Gaps.**
 
-- the monthly accrual lines and the recalculated balance are not displayed in the register of the card (the leave tab shows the sum of the recorded movements only): the web slice is not built (the design says the card shows the accrual as one line per month on demand, docs/bp/hr/h5-vacation.md section 3).
+- the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026). And the display of the monthly accrual lines and of the recalculated balance is not built: the register of the card shows the sum of the recorded movements only (the leave tab shows the sum of the recorded movements; the earned days are added in the balance shown on the application and on the order); the design says the card shows the accrual as one line per month on demand (docs/bp/hr/h5-vacation.md section 3).
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card
 
@@ -925,4 +933,4 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 ## Gaps of the area
 
 - 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 22 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 25 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95

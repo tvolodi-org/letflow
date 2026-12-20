@@ -36,7 +36,7 @@
         "web/src/modules/hr/HrLeaveTab.tsx",
         "web/src/modules/hr/HrEmployeeCardPage.tsx"
       ],
-      "result": "built (API and the card tab): a numbered K order that carries its counted days",
+      "result": "built (API and the card tab; the walk on QA is pending, D-275): a numbered K order that carries its counted days",
       "inputs": [],
       "outputs": [],
       "refusals": []
@@ -61,9 +61,10 @@
   "scenario": null,
   "uat": "browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts) and test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (the full walk to the approved order, task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).",
   "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276",
-  "status": "implemented",
+  "status": "partial",
+  "gap": "the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026).",
   "tests": [
-    "test/uat/browser/BP-HR-52-leave-ui.json"
+    "test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)"
   ],
   "browser_scenario": "yes: test/uat/browser/BP-HR-52-leave-ui.json",
   "executed_by": "direct",
