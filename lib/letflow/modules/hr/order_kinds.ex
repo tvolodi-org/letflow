@@ -18,6 +18,8 @@ defmodule Letflow.Modules.Hr.OrderKinds do
   `transfer` (series К, one working card): the transfer order of the entity slice. It posts
   nothing and reverses nothing (the effects on the assignment register and on the org record are
   the workflow slice p3), but its approval re-runs the data checks of the placement.
+  T-4835 (the gap analysis P-10, BP-HR-81) gives the transfer its start in the web: a `draft` of
+  the register, like the bonus and the three kinds of the working time.
 
   `cancellation` has no fixed series: it is numbered in the series of the order it cancels
   (design decision 2), so `series/2` takes that order's series for it.
@@ -56,15 +58,15 @@ defmodule Letflow.Modules.Hr.OrderKinds do
     "hiring" => %{start: :hiring},
     "leave" => %{start: :employee_tab, tab: "leave"},
     "dismissal" => %{start: :employee_tab, tab: "dismissal"},
-    "cancellation" => %{start: :cancel_order}
+    "cancellation" => %{start: :cancel_order},
+    # T-4835 (the gap analysis P-10, BP-HR-81): the transfer order is written by hand like the bonus
+    # and the three kinds of the working time, so it opens as a draft in the register.
+    "transfer" => %{start: :draft}
   }
 
   # The kinds with no start in the web yet, with the reason the web shows (T-4750). Empty while every
-  # registered kind has a start; a kind added without one lands here with its reason. The transfer order
-  # (T-4775) has no form in the web yet.
-  @not_available %{
-    "transfer" => "not_available_yet"
-  }
+  # registered kind has a start; a kind added without one lands here with its reason.
+  @not_available %{}
 
   # The permission that guards the creation of a kind (T-4750): the module's access, so every kind
   # of the register is created by the officer who holds it. A kind that gets its own atom names it

@@ -88,6 +88,9 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
       assert starts["dismissal"].start == :employee_tab
       assert starts["dismissal"].tab == "dismissal"
       assert starts["cancellation"].start == :cancel_order
+      # T-4835 (the gap analysis P-10, BP-HR-81): the transfer order is written by hand, so it
+      # opens as a draft in the register.
+      assert starts["transfer"].start == :draft
     end
 
     test "the kinds the caller may create carry the start, the permission and the types" do
@@ -95,16 +98,15 @@ defmodule Letflow.Modules.Hr.OrderKindsTest do
 
       assert length(items) == length(OrderKinds.kinds())
 
-      for item <- items, item["kind"] != "transfer" do
+      for item <- items do
         assert item["available"] == true
         assert item["permission"] == "HrAccess"
         assert is_binary(item["start"])
       end
 
-      # the transfer order has no start in the web yet: a disabled entry with a reason
+      # the transfer order has its start in the web: a draft of the register
       transfer = Enum.find(items, &(&1["kind"] == "transfer"))
-      assert transfer["available"] == false
-      assert transfer["reason"] == "not_available_yet"
+      assert transfer["start"] == "draft"
 
       bonus = Enum.find(items, &(&1["kind"] == "bonus"))
       assert bonus["start"] == "draft"

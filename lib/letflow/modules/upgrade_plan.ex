@@ -251,12 +251,30 @@ defmodule Letflow.Modules.UpgradePlan do
         "definition_id" => binding.definition_id,
         "based_on_version" => binding.based_on_version,
         "standard_version_in_this_upgrade" => standard_version,
-        "stale" =>
-          is_integer(binding.based_on_version) and is_integer(standard_version) and
-            binding.based_on_version < standard_version
+        "stale" => stale?(binding.based_on_version, standard_version)
       }
     end
   end
+
+  # `based_on_version` is an integer, a pack's per-definition version is semver text ("2.0.0"):
+  # both are read as the integer MAJOR number, the one domain they share (T-4877 ruling).
+  defp stale?(based_on, standard) do
+    case major(standard) do
+      nil -> false
+      number -> is_integer(based_on) and based_on < number
+    end
+  end
+
+  defp major(version) when is_integer(version), do: version
+
+  defp major(version) when is_binary(version) do
+    case Integer.parse(version) do
+      {number, _rest} -> number
+      :error -> nil
+    end
+  end
+
+  defp major(_other), do: nil
 
   # ── data steps (REQ-773) ───────────────────────────────────────────────────────────────
 

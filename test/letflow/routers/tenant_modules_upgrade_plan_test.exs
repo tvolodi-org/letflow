@@ -164,6 +164,57 @@ defmodule Letflow.Routers.TenantModulesUpgradePlanTest do
       refute report["up_to_date"]
     end
 
+    test "P4b T-4877 the report lists the tenant's bound copies of this module's keys", ctx do
+      age!(ctx.schema, "0.9.0", @old_hash)
+      assert plan!(ctx.tok_a)["bound_copies"] == []
+
+      copy =
+        %ProcessDefinition{}
+        |> Ecto.Changeset.change(%{
+          name: "my-receipt",
+          version: "1",
+          status: :active,
+          graph: %{"nodes" => [], "edges" => []},
+          created_by: Ecto.UUID.generate()
+        })
+        |> Repo.insert!(prefix: ctx.schema)
+
+      for key <- ["stock_receipt", "not_a_stock_key"] do
+        Repo.insert!(
+          %Letflow.Definitions.ProcessDefinitionBinding{
+            standard_key: key,
+            definition_id: copy.id,
+            based_on_key: key,
+            based_on_version: 1,
+            changed_by: Ecto.UUID.generate(),
+            changed_at: DateTime.utc_now(),
+            reason: "test"
+          },
+          prefix: ctx.schema
+        )
+      end
+
+      assert [row] = plan!(ctx.tok_a)["bound_copies"]
+      assert row["standard_key"] == "stock_receipt"
+      assert row["definition_id"] == copy.id
+      assert row["based_on_version"] == 1
+      assert Map.has_key?(row, "standard_version_in_this_upgrade")
+      # the stock pack's definitions are at 1.0.0: a copy based on version 1 is not stale
+      assert row["stale"] == false
+
+      # a copy based on an older standard (0) is stale
+      Repo.update_all(
+        from(b in Letflow.Definitions.ProcessDefinitionBinding,
+          where: b.standard_key == "stock_receipt"
+        ),
+        [set: [based_on_version: 0]],
+        prefix: ctx.schema
+      )
+
+      assert [stale_row] = plan!(ctx.tok_a)["bound_copies"]
+      assert stale_row["stale"] == true
+    end
+
     test "P4c the marker follows the path and moves the hash; neither case is a 409", ctx do
       age!(ctx.schema, "0.9.0", @old_hash)
       without = plan(ctx.tok_a) |> P.status!(200)
