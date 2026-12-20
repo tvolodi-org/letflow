@@ -69,7 +69,7 @@ Legend: **DONE** = built, with the place. **PARTLY** = built in part, the missin
 
 | What the owner asked | DONE | PARTLY | MISSING | Tasks |
 |---|---|---|---|---|
-| Working calendar per country (holidays, transferred days) | table and functions: `lib/letflow/country_pack/working_calendar.ex` (`working_day?`) (`working_days_in_month`); KZ 2026 seed (the file `working_calendar_2026.json` of the KZ pack folder, marked UNVERIFIED in its own `source` line) | the seed is not yet checked against the official calendar (README "Still open" 2); no screen where the Chief HR Officer enters next year's calendar | entering the calendar for 2027 and later years | T-4217 (done, BP-PLATFORM-34); entry screen: no task yet |
+| Working calendar per country (holidays, transferred days) | table and functions: `lib/letflow/country_pack/working_calendar.ex` (`working_day?`) (`working_days_in_month`); KZ 2026 seed (the file working_calendar_2026.json of the KZ pack folder, marked UNVERIFIED in its own `source` line) | the seed is not yet checked against the official calendar (README "Still open" 2); no screen where the Chief HR Officer enters next year's calendar | entering the calendar for 2027 and later years | T-4217 (done, BP-PLATFORM-34); entry screen: no task yet |
 | Month sheet derived from approved orders, correct a day, close, reopen with a reason | - | - | all of it | no task yet |
 | Weekend or holiday work, overtime, business trip orders | - | - | all three | no task yet |
 | Rounding of hours as a tenant setting (В7) | - | - | the setting (not among the allowed tenant setting keys, `lib/letflow/identity/tenant_settings.ex`) | no task yet |
