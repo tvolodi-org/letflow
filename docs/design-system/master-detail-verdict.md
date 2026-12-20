@@ -373,8 +373,9 @@ does not ask to move them:
   (`RegistryList`), not a list of records one edits; no record panel exists to put beside the list.
 
 Everything else that shows a list and one record beside it is on `ListDetail` (rule 2a). The location links screen
-moved in T-4747; the catalog items screen was already on it, and its list and details still use the registry pieces
-(`RegistryList`, `RegistryDetails`) as content inside the shell.
+moved in T-4747; the catalog items screen moved in T-4812: its list and its record are the shared pieces of the design
+system (`FilterBar`, `DataTable`, `PaginationControls`, `DetailHeader`, `DetailTabs`) inside the shell, not the registry
+pieces (`RegistryList`, `RegistryDetails`), which stay for the Movements journals of the exception above.
 
 ## Appendix: commands
 
