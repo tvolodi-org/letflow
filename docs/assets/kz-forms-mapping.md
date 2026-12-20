@@ -26,7 +26,9 @@ written from this file after the owner has answered the questions in section 4.
 * Letflow facts come from `docs/assets/stock-workflow-documents.md`, `docs/assets/asset-workflow-documents.md`,
   `docs/assets/asset-register.md`, `docs/assets/government-lists.md`, the entity definitions under
   `priv/modules/*/entity_definitions/`, and the print code of E1a/E1b
-  (`lib/letflow/modules/stock/count_print.ex`, `document_print.ex`, `document_print_source.ex`).
+  (`lib/letflow/modules/stock/count_print.ex`, `lib/letflow/modules/stock/form_act.ex`,
+  `lib/letflow/modules/stock/document_print_source.ex`; the wording of the acts is in
+  `priv/print_forms/messages.json`).
 * Section 8 (T-1453, owner decisions of 2026-11-07) gives every one of the 51 forms its checked ru/kk code pair, its
   BIN/IIN source, its signer rule and its VAT rule, or the requirement registered for the gap (REQ-776 to REQ-778);
   it settles G1 for printing and the signer and VAT parts of G4 and G5 that decisions (b) to (d) cover.
