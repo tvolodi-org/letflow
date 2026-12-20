@@ -156,7 +156,7 @@ which calendar kinds count as holidays (D2), the numbering at approval, the refu
 1. A tenant whose law or practice also excludes transferred days off (D2) cannot express it by a setting. Options: (a) keep D2 and
    correct by a balance correction; (b) a third value of the setting `excluded_with_transfers`; (c) a core change of D2 after a
    person reads the Code. Recommended: (a) until a tenant asks; it is UNVERIFIED either way.
-2. The working calendar of 2027 is not on the trunk (only `working_calendar_2026.json`); with the default `excluded`, every leave
+2. The working calendar of 2027 is not on the trunk (only the 2026 calendar file, `working_calendar_2026`); with the default `excluded`, every leave
    that touches 2027 is refused at approval (R5) until the yearly calendar is entered (README "Still open"; the entry screen has no
    task yet, audit 1.2). This is intended (an honest count) and is named in the build task H5-2 as a precondition of the UAT.
 
