@@ -1,0 +1,648 @@
+{
+  "id": "BP-TENANT-ADMIN-49-custom-role-hr-clerk-ui",
+  "bp_entry": "BP-TENANT-ADMIN-49",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "T-4821 (tenant-defined roles 3/3, owner decision 15 Dec 2026, standard RBAC): the yardman scenario. On a throw-away tenant of the run (registered through the platform's own form; made-up uat-tmp-<run> address and made-up persons on example.test / gmail.com-style addresses, never a real mailbox) the tenant administrator installs the HR module, opens the card 'Custom roles' of Users and groups, creates the role 'HR clerk <run>' with the HR permission, creates a group, binds the role to it with the picker of the members dialog, and adds ONE person (the yardman) to the group. The yardman signs in on the tenant's own address and sees the HR menu and the employees list; a second person who is not in the group signs in and does NOT see the HR menu, and the HR address answers the ordinary no-access state. Every name carries the run id so the nightly can repeat it; nothing is cleaned by hand except the throw-away tenant (the retention reaper owns the rest). Limits (named): the group, the two persons and their sign-ins are created through the identity API (the group form has no labelled fields and the sign-in is the administrator's own API action); the card, the role and the binding are driven in the browser. The temporary passwords come once in the API answer and are masked in the run text.",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    },
+    "yardman": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    },
+    "colleague": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        {
+          "open": "menu:Register tenant"
+        },
+        {
+          "expect_visible": "Slug"
+        },
+        {
+          "expect_visible": "Administrator e-mail"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        {
+          "fill": {
+            "Slug": "${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Name": "UAT custom role ${slug}"
+          }
+        },
+        {
+          "fill": {
+            "Hostname": "${slug}.${hostname_suffix}"
+          }
+        },
+        {
+          "fill": {
+            "Administrator e-mail": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Tenant type": "test"
+          }
+        },
+        {
+          "fill": {
+            "Invitation language": "en"
+          }
+        },
+        {
+          "screenshot": "form-filled"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        {
+          "click": "Complete"
+        },
+        {
+          "expect_text": "Task completed"
+        },
+        {
+          "expect_not_text": "The action failed"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made. The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "realm": "$.idp_realm_id"
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": {
+          "first_password": "^Temporary password: (.+)$"
+        }
+      },
+      "poll": {
+        "every_s": 5,
+        "for_s": 150
+      }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${slug}@gmail.com"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${first_password}"
+          }
+        },
+        {
+          "record_text": "the sign-in page of the identity provider"
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        {
+          "expect_visible": "Update password"
+        },
+        {
+          "fill": {
+            "New Password": "${new_password}"
+          }
+        },
+        {
+          "fill": {
+            "Confirm password": "${new_password}"
+          }
+        },
+        {
+          "record_text": "the password-change page of the identity provider"
+        },
+        {
+          "click": "Submit"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The HR row is there with its Install button (the button is found by its own test id, because every row of the table carries a button named Install).",
+      "ui": [
+        {
+          "open": "menu:Module lifecycle"
+        },
+        {
+          "expect_visible": "Install modules"
+        },
+        {
+          "expect_row": "HR"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the HR module: it needs only the organisation, which every new tenant carries, so the press succeeds and the screen tells it with the notification that names the module.",
+      "ui": [
+        {
+          "click": {
+            "id": "install-hr"
+          }
+        },
+        {
+          "expect_visible": "Install hr?"
+        },
+        {
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Module hr is installed."
+        },
+        {
+          "screenshot": "hr-installed"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The administrator opens Users and groups: the card 'Custom roles' is there (above the card of the built-in roles) and says in one line that the HR permissions in a role apply to every member of the groups bound to it.",
+      "ui": [
+        {
+          "open": "/admin/groups"
+        },
+        {
+          "expect_visible": "Custom roles"
+        },
+        {
+          "expect_visible": "The HR permissions in a role apply to every member of the groups bound to it."
+        },
+        {
+          "record_text": "the card of the custom roles"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the role of the run (name made unique by the run id) and ticks the HR permission. The card says that a person who holds the role gets exactly these permissions and nothing else; the save writes one audit line.",
+      "ui": [
+        {
+          "click": {
+            "id": "custom-role-new"
+          }
+        },
+        {
+          "expect_visible": "A person who holds this role gets exactly these permissions and nothing else."
+        },
+        {
+          "fill": {
+            "Role name": "HR clerk ${run_id}"
+          }
+        },
+        {
+          "check": "Work with HR: employee cards, orders and time sheets"
+        },
+        {
+          "screenshot": "custom-role-form"
+        },
+        {
+          "click": {
+            "id": "custom-role-save"
+          }
+        },
+        {
+          "expect_text": "Saved."
+        },
+        {
+          "expect_row": "HR clerk ${run_id}"
+        },
+        {
+          "screenshot": "custom-role-saved"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the group of the run through the identity API (the group form of the screen has no labelled fields) and keeps its id.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/groups",
+        "body": {
+          "name": "uat-hr-clerks-${run_id}",
+          "display_name": "HR clerks ${run_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "group_id": "$.id"
+      }
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "Two invented persons of the run are created: the yardman (he will be in the group) and a colleague (he will not).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users",
+        "body": {
+          "username": "uat-yardman-${run_id}",
+          "display_name": "UAT Yardman ${run_id}",
+          "email": "uat-yardman-${run_id}@example.test"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "yard_id": "$.id"
+      }
+    },
+    {
+      "id": "U14",
+      "actor": "tenant_admin",
+      "says": "The colleague of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users",
+        "body": {
+          "username": "uat-colleague-${run_id}",
+          "display_name": "UAT Colleague ${run_id}",
+          "email": "uat-colleague-${run_id}@example.test"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "other_id": "$.id"
+      }
+    },
+    {
+      "id": "U14b",
+      "actor": "tenant_admin",
+      "says": "The sign-in names of the two persons are the e-mail addresses of the run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/identity/users/${yard_id}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "yard_email": "$.email"
+      }
+    },
+    {
+      "id": "U14c",
+      "actor": "tenant_admin",
+      "says": "The colleague's e-mail.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/identity/users/${other_id}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "other_email": "$.email"
+      }
+    },
+    {
+      "id": "U15",
+      "actor": "tenant_admin",
+      "says": "The administrator gives the yardman a sign-in; the temporary password comes once in the answer.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users/${yard_id}/sign-in",
+        "body": {}
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "yard_password": "$.temporary_password"
+      }
+    },
+    {
+      "id": "U16",
+      "actor": "tenant_admin",
+      "says": "The same for the colleague.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users/${other_id}/sign-in",
+        "body": {}
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "other_password": "$.temporary_password"
+      }
+    },
+    {
+      "id": "U17",
+      "actor": "tenant_admin",
+      "says": "On the groups screen the administrator opens the members of the group of the run and binds the role to it with the picker (the picker lists built-in and custom roles; the custom one by its stored name).",
+      "ui": [
+        {
+          "open": "/admin/groups"
+        },
+        {
+          "click": {
+            "id": "manage-members-${group_id}"
+          }
+        },
+        {
+          "expect_visible": "Role of this group"
+        },
+        {
+          "select": {
+            "Role to bind": "HR clerk ${run_id}"
+          }
+        },
+        {
+          "click": {
+            "id": "group-role-bind"
+          }
+        },
+        {
+          "expect_text": "The group now gives this role."
+        },
+        {
+          "screenshot": "group-bound"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U18",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the yardman, and only him, to the group.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/groups/${group_id}/members",
+        "body": {
+          "user_id": "${yard_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      }
+    },
+    {
+      "id": "U19a",
+      "actor": "yardman",
+      "says": "The person opens the company's own address: the sign-in page of the identity provider; signs in with the e-mail and the temporary password the administrator's sign-in gave.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${yard_email}"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${yard_password}"
+          }
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U19b",
+      "actor": "yardman",
+      "says": "The identity provider makes the person set a new password; the person sets one and submits.",
+      "ui": [
+        {
+          "expect_visible": "Update password"
+        },
+        {
+          "fill": {
+            "New Password": "${new_password}"
+          }
+        },
+        {
+          "fill": {
+            "Confirm password": "${new_password}"
+          }
+        },
+        {
+          "click": "Submit"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U20",
+      "actor": "yardman",
+      "says": "The yardman holds the role through the group: the HR menu is there (both entries) and the register of the HR orders opens.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_visible": "Employees (HR)"
+        },
+        {
+          "expect_visible": "Orders"
+        },
+        {
+          "open": "menu:Employees (HR)"
+        },
+        {
+          "record_text": "the employees list of the HR module"
+        },
+        {
+          "screenshot": "yardman-hr-employees"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U21a",
+      "actor": "colleague",
+      "says": "The person opens the company's own address: the sign-in page of the identity provider; signs in with the e-mail and the temporary password the administrator's sign-in gave.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "fill": {
+            "Username or email": "${other_email}"
+          }
+        },
+        {
+          "fill": {
+            "Password": "${other_password}"
+          }
+        },
+        {
+          "click": "Sign In"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U21b",
+      "actor": "colleague",
+      "says": "The identity provider makes the person set a new password; the person sets one and submits.",
+      "ui": [
+        {
+          "expect_visible": "Update password"
+        },
+        {
+          "fill": {
+            "New Password": "${new_password}"
+          }
+        },
+        {
+          "fill": {
+            "Confirm password": "${new_password}"
+          }
+        },
+        {
+          "click": "Submit"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U22",
+      "actor": "colleague",
+      "says": "The colleague is not in the group: the HR menu entries are absent, and the HR address answers the ordinary no-access state.",
+      "ui": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_not_text": "Employees (HR)"
+        },
+        {
+          "open": "/admin/hr/orders"
+        },
+        {
+          "expect_text": "You do not have access to this area. Contact your tenant administrator."
+        },
+        {
+          "expect_not_text": "New order"
+        },
+        {
+          "screenshot": "colleague-no-hr"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

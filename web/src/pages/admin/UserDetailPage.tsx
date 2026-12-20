@@ -15,6 +15,7 @@ import { useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { saveErrorText } from '@/utils/saveError'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { usersMessages } from './usersMessages'
+import UserCustomRolesLine from './UserCustomRolesLine'
 import { signInErrorText, signInMessages } from './signInMessages'
 import { conflictText, fillEmail, hintText, passwordResetBlock, passwordResetMessages } from './passwordResetMessages'
 
@@ -176,6 +177,11 @@ export default function UserDetailPage() {
                 )
               })}
             </div>
+            <UserCustomRolesLine
+              groupIds={userQuery.data.group_ids ?? []}
+              roles={rolesQuery.data?.items ?? []}
+              groups={(groupsQuery.data?.items ?? []).map((g) => ({ id: g.group_id ?? g.id, label: g.display_name || g.name }))}
+            />
           </div>
 
           <div style={{ marginTop: 16 }}>
