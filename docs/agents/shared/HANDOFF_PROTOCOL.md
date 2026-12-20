@@ -251,8 +251,8 @@ whenever CI reaches that check in the `letflow.check` alias — see that task's 
 `--autofix` section for the mapping this step mirrors.
 
 **The incident this rule was written against.** In `WF03-ISS0117-20260821`, a receiving
-agent completing `step-03d-reviewer-regate.json` replaced ORCH's own **6,290-character**
-dispatched `task.description` with a **156-character** pointer reading "See the PENDING
+agent completing the `step-03d-reviewer-regate` step file replaced ORCH's own
+**6,290-character** dispatched `task.description` with a **156-character** pointer reading "See the PENDING
 copy of this handoff" — a copy that does not exist, since it is the same file (§3's `task`
 row tells this incident in full; it is not restated a third time here). Because the file
 was untracked from the moment ORCH wrote it until that same completing agent's own commit,
