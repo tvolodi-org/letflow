@@ -9,7 +9,7 @@ export const MODULE_ATOMS_TENANT_ADMIN = [
   'IntegrationMappingsManage', 'LabelsManage', 'LedgerSettingsManage', 'LocationsWrite', 'MaintenanceMeterReadingEnter', 'MaintenanceOrderManage', 'MaintenancePlanManage', 'MaintenanceRead', 'MaintenanceRequestCreate', 'NotificationTemplatesManage', 'NumberSequencesManage',
   'OfficialFormTemplatesManage', 'OrgEmployeesWrite', 'OrgStructureWrite', 'PhotosAdd', 'PhotosDelete', 'ProcurementLineRecord', 'ProcurementRequestDecide', 'ProcurementRequestRead',
   'ProcurementRequestWrite', 'ScheduledJobsManage', 'StockApprove', 'StockCountOrder', 'StockCountRecord', 'StockInspect', 'StockPost', 'StockQuickCount', 'StockRead', 'StockReconcile',
-  'StockReverse', 'StockWithdraw', 'StockWorkbookApply', 'TasksReadAll', 'TasksReassignRouted', 'TenantSecurityManage', 'TimeCodesManage',
+  'StockReverse', 'StockWithdraw', 'StockWorkbookApply', 'TasksReadAll', 'TasksReassignRouted', 'TenantSecurityManage', 'TimeCodesManage', 'ProcessBindingsManage',
 ]
 
 export const NAV_ROLE_PERMISSIONS = {

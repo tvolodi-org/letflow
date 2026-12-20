@@ -12,7 +12,7 @@ defmodule Letflow.Api.ApprovalRoutesManageTest do
   @perm :ApprovalRoutesManage
 
   test "P-1 last core permission, tenant scope, both routes carry the key" do
-    assert Enum.at(Authorization.core_permissions(), -2) == @perm
+    assert Enum.at(Authorization.core_permissions(), -3) == @perm
     assert Authorization.permission_scope(@perm) == :tenant
     assert Authorization.required_permission(@perm) == @perm
     assert Authorization.endpoint_policy_key("GET", "/approval-routes") == @perm
