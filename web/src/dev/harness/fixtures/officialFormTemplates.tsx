@@ -186,6 +186,10 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   // selected. The screen shows the code and the name of the selected form, so the shot carries
   // the new names of the catalog of the screen.
   mkScreen('official-forms-hr-transfer', { props: { initialSelectedKey: 'hr_order_transfer' } }),
+  // T-4832 (H9, the print of the working calendar): the working calendar of the list, selected.
+  // The screen shows the code and the name of the form, so the shot carries the new names of the
+  // catalog of the screen.
+  mkScreen('official-forms-hr-calendar', { props: { initialSelectedKey: 'hr_working_calendar' } }),
   mkScreen('official-forms-history', { props: { initialSelectedKey: 'z1' } }),
   mkScreen('official-forms-upload', { props: { initialSelectedKey: 'z1', initialUploadOpen: true, initialFile: FILE() } }),
   mkScreen('official-forms-refused', {
