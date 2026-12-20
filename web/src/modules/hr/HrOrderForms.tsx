@@ -23,18 +23,22 @@
  *  structure (the same read the employee card form uses, `useHrOrgOptions`) and the date the move
  *  begins. A retired unit or position is not offered (the server refuses it: `unit_inactive`,
  *  `position_inactive`) and a position of another unit is not offered either (`position_not_in_unit`).
+ *  A read that FAILED is a danger banner with a retry (the rule 3 of the design system: a load error
+ *  is a banner, never a faint hint), so the officer can read the list again without leaving the form.
  *
  *  Nothing here is masked and nothing is revealed (D-277: postponed by the owner). The values are
  *  invented (D-261).
  */
 import { useRef, type ReactElement } from 'react'
 import { useIntl } from 'react-intl'
+import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { Select } from '@/components/ui/Select'
+import { useUiMessages } from '@/components/ui/uiMessages'
 import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { useHrQueryKeys } from './hrQueryKeys'
 
@@ -401,6 +405,7 @@ export interface HrTransferFormProps {
 export function HrTransferForm({ body, onChange, showMissingDate, disabled }: HrTransferFormProps): ReactElement {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const ui = useUiMessages()
   const keys = useHrQueryKeys()
   const org = useHrOrgOptions(keys)
 
@@ -418,9 +423,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
   return (
     <FormSection title={t('hr.transfer.section')}>
       {org.unitsUnavailable ? (
-        <p className="lf-hint" data-testid="hr-transfer-units-unavailable">
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void org.retryUnits()}>
+              {ui.retry}
+            </Button>
+          }
+        >
           {t('hr.transfer.unitsUnavailable')}
-        </p>
+        </Banner>
       ) : (
         <Select
           name="hr-transfer-unit"
@@ -441,9 +453,16 @@ export function HrTransferForm({ body, onChange, showMissingDate, disabled }: Hr
         </p>
       )}
       {org.positionsUnavailable ? (
-        <p className="lf-hint" data-testid="hr-transfer-positions-unavailable">
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void org.retryPositions()}>
+              {ui.retry}
+            </Button>
+          }
+        >
           {t('hr.transfer.positionsUnavailable')}
-        </p>
+        </Banner>
       ) : (
         <Select
           name="hr-transfer-position"

@@ -185,3 +185,45 @@ describe('the form of the transfer order (the gap analysis P-10, BP-HR-81)', () 
     ).toBeInTheDocument()
   })
 })
+
+/** The load error of the pickers (the rule 3 of the design system): a danger banner with a retry. */
+describe('the load error of the pickers of the transfer', () => {
+  /** The read of the org structure fails: the units or the positions cannot be read. */
+  function failingOrg(failing: 'unit' | 'position') {
+    fakeServer()
+    entitiesMock.queryRecords.mockImplementation(async (type: string) => {
+      if ((failing === 'unit' && type === 'org_unit') || (failing === 'position' && type === 'org_position')) {
+        throw new Error('the read failed')
+      }
+      return { items: [], next_cursor: null }
+    })
+  }
+
+  it('shows the units that could not be read as a danger banner with a retry', async () => {
+    failingOrg('unit')
+    renderPage('/admin/hr/orders/o-1')
+    const banner = await screen.findByText('The units of the company could not be read.')
+    // the banner of a load error is a banner, not a faint hint (the rule 3, the contrast rule)
+    expect(banner.closest('[role="alert"]')).not.toBeNull()
+    expect(banner.closest('.lf-hint')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+
+  it('shows the positions that could not be read as a danger banner with a retry', async () => {
+    failingOrg('position')
+    renderPage('/admin/hr/orders/o-1')
+    const banner = await screen.findByText('The positions of the company could not be read.')
+    expect(banner.closest('[role="alert"]')).not.toBeNull()
+    expect(banner.closest('.lf-hint')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+
+  it('the retry reads the units again', async () => {
+    failingOrg('unit')
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByText('The units of the company could not be read.')
+    const before = entitiesMock.queryRecords.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(entitiesMock.queryRecords.mock.calls.length).toBeGreaterThan(before))
+  })
+})
