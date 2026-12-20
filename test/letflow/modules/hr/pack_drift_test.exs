@@ -84,7 +84,7 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
     end
   end
 
-  test "P-01: the pack holds the fourteen entity definitions and the hiring process, nothing else" do
+  test "P-01: the pack holds the fourteen entity definitions and the hiring and order approval processes, nothing else" do
     document = pack()
 
     assert document["pack_id"] == "letflow-hr"
@@ -92,8 +92,11 @@ defmodule Letflow.Modules.Hr.PackDriftTest do
     assert document["entity_definitions"] |> Enum.map(& &1["name"]) |> Enum.sort() ==
              Enum.sort(@types)
 
-    assert [%{"process_key" => "hr_hiring", "graph" => %{"nodes" => nodes}}] =
-             document["definitions"]
+    assert [
+             %{"process_key" => "hr_hiring", "graph" => %{"nodes" => nodes}},
+             %{"process_key" => "hr_order_approval"}
+           ] =
+             Enum.sort_by(document["definitions"], & &1["process_key"])
 
     assert Enum.map(nodes, & &1["id"]) ==
              ["start"] ++ Letflow.Modules.Hr.HiringProcess.steps() ++ ["end"]

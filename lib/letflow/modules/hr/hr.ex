@@ -110,6 +110,11 @@ defmodule Letflow.Modules.Hr do
   that the trunk has already taken, and `mix letflow.permission_matrix` refuses a declaration of
   a module whose version moves when no narrowing row matches it.
 
+  ## B7 (T-4431), version 0.12.0
+
+  The pack ships the process `hr_order_approval` (one approval-stage task, `approval_route`), started by
+  `Letflow.Modules.Hr.OrderApproval` when the module has a stored approval route (mode by process roles).
+
   ## T-4742, version 0.11.0
 
   The card gets the archive fields (`archived`, `archived_at`, `archived_by`, `archive_reason`); the routes
@@ -185,7 +190,7 @@ defmodule Letflow.Modules.Hr do
   @impl true
   defmanifest(
     id: "hr",
-    version: "0.11.0",
+    version: "0.12.0",
     min_upgradable_from: "0.1.0",
     depends_on: ["org"],
     pack: "modules/hr/pack.json",

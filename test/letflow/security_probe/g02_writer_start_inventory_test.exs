@@ -170,6 +170,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"lib/letflow/engine.ex", "Letflow.Engine.SubProcess", :prepare_child_activation, :call},
     {"lib/letflow/modules/assets/documents/posting.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/hr/hiring_process.ex", "Letflow.Engine", :create, :call},
+    {"lib/letflow/modules/hr/order_approval.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/maintenance/orders.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/modules/stock/documents/posting.ex", "Letflow.Engine", :create, :call},
     {"lib/letflow/platform_processes.ex", "Letflow.Engine", :create, :call},
@@ -185,6 +186,7 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
   @module_start_paths [
     "lib/letflow/modules/assets/documents/posting.ex",
     "lib/letflow/modules/hr/hiring_process.ex",
+    "lib/letflow/modules/hr/order_approval.ex",
     "lib/letflow/modules/maintenance/orders.ex",
     "lib/letflow/modules/stock/documents/posting.ex"
   ]

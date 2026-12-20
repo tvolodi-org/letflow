@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 3 implemented, 21 partial, 5 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 4 implemented, 21 partial, 4 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -20,7 +20,7 @@ The area `hr` has 29 process(es): 3 implemented, 21 partial, 5 planned. Executed
 | BP-HR-23 | Read the order register | The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-25 | Issue a bonus order for several employees | The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
-| BP-HR-26 | Approve an order by process roles | An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after... | executor and approver | planned | direct | no | no | see report |
+| BP-HR-26 | Approve an order by process roles | An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7). | executor and approver | implemented | direct | no | no | see report |
 | BP-HR-31 | Hire an employee in five steps | The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at... | Chief HR Officer (a user whose role carries the HR permission) | partial | definition:hr_hiring | no | no | see report |
 | BP-HR-32 | Conclude a labour contract with probation | The Chief HR Officer fills the contract form, approves it and prints it (H3). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
@@ -305,7 +305,7 @@ The Chief HR Officer issues an order of the kind bonus: lines of employee and am
 
 ## BP-HR-26 -- Approve an order by process roles
 
-An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after the first tasks). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7). BUILT (T-4431): the process hr_order_approval of the HR pack (one approval-stage task, approval_route), the same approve route EXECUTES a draft when the module has a stored approval route and a second holder of the route role decides it (lib/letflow/modules/hr/order_approval.ex), then the approve step of BP-HR-21 numbers and posts it. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -313,8 +313,8 @@ An executor and an approver (HrAccess) approve an order by a stored hr route ins
 
 **Steps.**
 
-1. **executor and approver**: screen `order screen: Execute`, call `planned`, function `approval stage route_for/3, decide/5`, `then the approve step of BP-HR-21`
-   Result: planned: the order is approved by the route, then numbered
+1. **executor and approver**: screen `hr_order_approval/approve`, `order screen: Execute`, call `POST /api/v1/modules/hr/orders/:id/approve`, function `lib/letflow/modules/hr/order_approval.ex`, `approval stage route_for/3, decide/5 (built)`, `then the approve step of BP-HR-21`
+   Result: built: the order is executed, then approved by the route, then numbered
 
 **Refusals.**
 
@@ -326,8 +326,8 @@ An executor and an approver (HrAccess) approve an order by a stored hr route ins
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: no browser file planned yet (task B7 decides). Not walked until built.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- UAT: no browser file: the screen is unchanged (B7 is server-only); covered by test/letflow/modules/hr/order_approval_test.exs
 - security: no
 
 ## BP-HR-31 -- Hire an employee in five steps
@@ -909,4 +909,4 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 ## Gaps of the area
 
 - 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 26 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 25 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
