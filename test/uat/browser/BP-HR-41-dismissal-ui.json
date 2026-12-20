@@ -72,7 +72,7 @@
       "actor": "hr_officer",
       "says": "When no application is needed, the fields of the draft order stand at once and ask for the reason.",
       "ui": [
-        { "click": "Заявление не требуется" },
+        { "check": "Заявление не требуется" },
         { "expect_visible": "Приказ об увольнении" },
         { "expect_visible": "Последний рабочий день" },
         { "expect_visible": "Укажите, почему заявление не требуется" },
