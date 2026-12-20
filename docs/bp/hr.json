@@ -438,7 +438,7 @@
     "id": "BP-HR-23",
     "area": "hr",
     "title": "Read the order register",
-    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list and the read of one order are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). The history of one order is built too (T-4826, the gap analysis P-02): GET /api/v1/modules/hr/orders/:id/history answers the facts of the order's life (created, changed, executed, approved, printed, closed, cancelled, deleted) with the actor and the instant, and the history of a deleted draft keeps its delete event. PLANNED: the section of the history on the order screen (the web half, P-03) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, \"Printed registers\"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.",
+    "description": "The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list and the read of one order are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). The history of one order is built too (T-4826, the gap analysis P-02): GET /api/v1/modules/hr/orders/:id/history answers the facts of the order's life (created, changed, executed, approved, printed, closed, cancelled, deleted) with the actor and the instant, and the history of a deleted draft keeps its delete event. PLANNED: the walk of the browser scenario. BUILT (the web half, T-4829; the gap analysis P-03): the section of the history under the order shows the facts of its life -- what happened, who did it and when, oldest first (web/src/modules/hr/HrOrderPage.tsx; the words in web/src/modules/hr/hrOrderHistoryMessages.ts). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, \"Printed registers\"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -473,6 +473,8 @@
           "lib/letflow/modules/hr/orders.ex",
           "web/src/modules/hr/hrRoutes.tsx::employees/:id -> HrEmployeesRoute",
           "web/src/modules/hr/HrOrdersPage.tsx",
+          "web/src/modules/hr/HrOrderPage.tsx",
+          "web/src/modules/hr/hrOrderHistoryMessages.ts",
           "lib/letflow/modules/hr/router.ex::PUT /api/v1/modules/hr/employees/:id/deductions",
           "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-register",
@@ -480,7 +482,7 @@
           "lib/letflow/modules/hr/order_print.ex",
           "priv/print_forms/hr_order_register.json"
         ],
-        "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number); the history of one order (T-4826: the facts of the order's life, the actor and the instant; the delete event of a deleted draft)",
+        "result": "built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number); the history of one order (T-4826: the facts of the order's life, the actor and the instant; the delete event of a deleted draft); the section of the history on the order screen (T-4829: the facts of the life of the order, the actor and the instant, oldest first; the name of the actor, never a raw id)",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -499,9 +501,9 @@
       "a caller without HrAccess is refused at the request edge (403, the same answer for every id, so an id is no oracle); an id that is not an order of this tenant (unknown, another tenant) gets the plain 404; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. Not walked until built.",
+    "uat": "browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. The section of the history (T-4829) has no step of its own yet: the walk of the scenario is due.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "partial"
+    "status": "implemented"
   },
   {
     "id": "BP-HR-24",
