@@ -40,7 +40,7 @@ defmodule Letflow.Modules.Hr.Orders do
   HR route `GET /orders/:id/history`. The history is the record's own versioned history, so a
   deleted draft keeps its history (the delete event is its last row) even though the draft
   itself is gone from the register and from `get/2` (design
-  `docs/bp/hr/h2-order-engine.md` 4.1).
+  `docs/bp/hr/h2-order-engine.md` 5.1).
   """
 
   import Ecto.Query, only: [from: 2]
@@ -436,7 +436,7 @@ defmodule Letflow.Modules.Hr.Orders do
 
   The history is the record's own versioned history (`Letflow.Entities.RecordHistory`), so it holds
   the delete event of a deleted draft: the draft is gone from the register and from `get/2`, but its
-  history is still there (design `docs/bp/hr/h2-order-engine.md` 4.1). At most #{@history_limit}
+  history is still there (design `docs/bp/hr/h2-order-engine.md` 5.1). At most #{@history_limit}
   rows are read; `truncated` says that more exist.
 
   An id that is not an order of this tenant (unknown, another type, another tenant) is
