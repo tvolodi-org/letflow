@@ -397,6 +397,7 @@ defmodule Letflow.Identity.Tenant do
     |> validate_outbound_caps(settings)
     |> validate_conclusion_warning_days(settings)
     |> validate_conclusion_warning_user_ids(settings)
+    |> validate_module_settings_moved(settings)
   end
 
   defp validate_settings_value(:settings, _nil_or_other), do: []
@@ -571,6 +572,63 @@ defmodule Letflow.Identity.Tenant do
   end
 
   defp conclusion_warning_user_id?(_id), do: false
+
+  # T-4820: the module settings that moved from the module row to the tenant settings. nil clears
+  # the key (the reader then falls back to the legacy module-row value, then to the default).
+  defp validate_module_settings_moved(errors, settings) do
+    errors
+    |> check_moved(
+      "assets.count_signer_role",
+      settings,
+      fn v ->
+        is_binary(v) and byte_size(v) <= 512 and String.length(v) in 1..128
+      end,
+      "a role name of 1 to 128 characters"
+    )
+    |> check_moved(
+      "assets.count_freeze_limit_minutes",
+      settings,
+      fn v ->
+        is_integer(v) and v in 1..5760
+      end,
+      "a whole number from 1 to 5760"
+    )
+    |> check_moved(
+      "assets.expiry_lead_days",
+      settings,
+      fn v ->
+        is_integer(v) and v in 1..3650
+      end,
+      "a whole number from 1 to 3650"
+    )
+    |> check_moved(
+      "hr.unlinked_kinds",
+      settings,
+      fn v ->
+        is_list(v) and length(v) <= 50 and
+          Enum.all?(
+            v,
+            &(is_binary(&1) and byte_size(&1) <= 64 and &1 =~ ~r/\A[a-z][a-z0-9_]*\z/ and
+                &1 != "cancellation")
+          ) and
+          Enum.uniq(v) == v
+      end,
+      "a list of distinct order kind names (not cancellation); unknown kinds are dropped when read"
+    )
+  end
+
+  defp check_moved(errors, key, settings, valid?, what) do
+    case settings do
+      %{^key => nil} ->
+        errors
+
+      %{^key => v} ->
+        if valid?.(v), do: errors, else: [{:settings, "#{key} must be #{what}"} | errors]
+
+      _ ->
+        errors
+    end
+  end
 
   @doc """
   The platform CEILING of the tenant's outbound send cap (T-2592, pilot gap G4):

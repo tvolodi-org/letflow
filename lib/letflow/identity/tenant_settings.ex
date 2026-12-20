@@ -17,7 +17,7 @@ defmodule Letflow.Identity.TenantSettings do
 
   ## Allowed keys
 
-  Exactly nineteen string keys, no more, no fewer: `"app_name"`, `"logo_url"`,
+  Exactly twenty-three string keys, no more, no fewer: `"app_name"`, `"logo_url"`,
   `"brand_colors"`, `"locales"`, `"default_locale"`, `"signatory_name"`,
   `"signatory_title"` (REQ-595), `"timezone"` (REQ-703),
   `"ui.document_layout_default"` (T-1390), `"notifications.email_copy"` (T-1571, boolean, absent = off),
@@ -33,6 +33,10 @@ defmodule Letflow.Identity.TenantSettings do
   `"stock.conclusion_warning_user_ids"` (T-4605, slice S8 of `docs/bp/stock/conclusions.md`
   section 6: how many days before the end of a customs conclusion the warning goes out —
   absent = 30 — and the users of the company that are warned — absent or empty = nobody).
+  T-4820 (D-277, one way for all modules) moves four module settings here from the module row
+  (`tenant_modules.settings`): `"assets.count_signer_role"`, `"assets.count_freeze_limit_minutes"`,
+  `"assets.expiry_lead_days"` and `"hr.unlinked_kinds"`. Readers fall back to the legacy module-row
+  value while the tenant key is absent, so existing companies keep their values.
   String-keyed (not atom)
   to match how a value arrives after JSON-decoding at the (out-of-scope-here)
   HTTP boundary, and this codebase's existing convention for `:map`-typed
@@ -41,12 +45,77 @@ defmodule Letflow.Identity.TenantSettings do
 
   use Ecto.Type
 
-  @allowed_keys ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat country leave.days_per_year leave.public_holidays stock.conclusion_warning_days stock.conclusion_warning_user_ids)
+  @allowed_keys ~w(app_name logo_url brand_colors locales default_locale signatory_name signatory_title timezone ui.document_layout_default notifications.email_copy module_upgrade.window notifications.outbound_cap_per_hour notifications.outbound_cap_per_day org.flat country leave.days_per_year leave.public_holidays stock.conclusion_warning_days stock.conclusion_warning_user_ids assets.count_signer_role assets.count_freeze_limit_minutes assets.expiry_lead_days hr.unlinked_kinds)
 
   # T-4605 (slice S8 of `docs/bp/stock/conclusions.md` section 6): the warning window of the
   # stock conclusion register when the company set none, and the bound of the recipient list.
   @default_conclusion_warning_days 30
   @max_conclusion_warning_user_ids 20
+
+  @assets_default_signer_role "accountant"
+  @assets_default_freeze_limit 120
+  @hr_default_unlinked_kinds ["bonus"]
+
+  @doc "The default role that signs an asset count sheet (T-4820)."
+  @spec assets_default_signer_role() :: String.t()
+  def assets_default_signer_role, do: @assets_default_signer_role
+
+  @doc "The default longest freeze of locations for an asset count, in minutes (T-4820)."
+  @spec assets_default_freeze_limit() :: pos_integer()
+  def assets_default_freeze_limit, do: @assets_default_freeze_limit
+
+  @doc "The default unlinked order kinds of the employee card (T-4820)."
+  @spec hr_default_unlinked_kinds() :: [String.t()]
+  def hr_default_unlinked_kinds, do: @hr_default_unlinked_kinds
+
+  @doc """
+  The tenant settings map of the company the schema `prefix` names, or `nil` (T-4820).
+
+  The prefix is inverted to the tenant id on the server, never read from a request (INV-1).
+  """
+  @spec of_prefix(String.t()) :: map() | nil
+  def of_prefix(prefix) when is_binary(prefix) do
+    with {:ok, tenant_id} <- Letflow.TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, tenant} <- Letflow.Identity.get_tenant(tenant_id) do
+      tenant.settings
+    else
+      _other -> nil
+    end
+  rescue
+    _ -> nil
+  end
+
+  @doc "The tenant value of `assets.count_signer_role` (1..128 codepoints), or `nil` when absent or invalid."
+  @spec assets_count_signer_role(map() | nil) :: String.t() | nil
+  def assets_count_signer_role(%{"assets.count_signer_role" => r}) when is_binary(r) do
+    if String.length(r) in 1..128, do: r, else: nil
+  end
+
+  def assets_count_signer_role(_settings), do: nil
+
+  @doc "The tenant value of `assets.count_freeze_limit_minutes` (1..5760), or `nil`."
+  @spec assets_count_freeze_limit_minutes(map() | nil) :: pos_integer() | nil
+  def assets_count_freeze_limit_minutes(%{"assets.count_freeze_limit_minutes" => m})
+      when is_integer(m) and m in 1..5760,
+      do: m
+
+  def assets_count_freeze_limit_minutes(_settings), do: nil
+
+  @doc "The tenant value of `assets.expiry_lead_days` (1..3650), or `nil`."
+  @spec assets_expiry_lead_days(map() | nil) :: pos_integer() | nil
+  def assets_expiry_lead_days(%{"assets.expiry_lead_days" => d})
+      when is_integer(d) and d in 1..3650,
+      do: d
+
+  def assets_expiry_lead_days(_settings), do: nil
+
+  @doc "The tenant value of `hr.unlinked_kinds` as a list of strings, or `nil` when absent."
+  @spec hr_unlinked_kinds(map() | nil) :: [String.t()] | nil
+  def hr_unlinked_kinds(%{"hr.unlinked_kinds" => kinds}) when is_list(kinds) do
+    Enum.filter(kinds, &is_binary/1)
+  end
+
+  def hr_unlinked_kinds(_settings), do: nil
 
   @doc false
   @impl Ecto.Type
