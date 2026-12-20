@@ -379,10 +379,78 @@ describe('T-4812 the column resize of the list (the shared hook on the ListDetai
     expect((table.querySelector('th[data-col=name]') as HTMLElement).style.width).toBe('22%')
   })
 
-  it('the reset layout button is on the page: the stored widths can be forgotten', async () => {
+  it('the reset layout button is on the page and it forgets the stored widths of the screen', async () => {
+    // the stored width of the screen (the local copy of the layout of an anonymous reader)
+    localStorage.setItem(
+      'lf.prefs.ui.layout.v1.anon',
+      JSON.stringify({ v: 1, screens: { 'stock.registry.items': { cols: { list: { code: 25 } } } } }),
+    )
+    const { resetDefaultLayoutStore } = await import('@/hooks/useLayoutPrefs')
+    resetDefaultLayoutStore()
     renderLots(ITEMS)
     await row('BOLT')
-    expect(screen.getByTestId('reset-layout')).toHaveTextContent('Reset layout')
+    const table = screen.getByTestId('data-table').querySelector('table') as HTMLTableElement
+    withLayout(table)
+    // the hook re-attaches after every render of the table
+    fireEvent.click(screen.getByLabelText('Show retired'))
+    await waitFor(() => expect(table).toHaveClass('lf-colresize'))
+    const code = () => table.querySelector('th[data-col=code]') as HTMLElement
+    // the remembered width is the one that is painted
+    await waitFor(() => expect(code().style.width).toBe('25%'))
+    fireEvent.click(screen.getByTestId('reset-layout'))
+    // the width of the screen is forgotten: the default of the column is back
+    await waitFor(() => expect(code().style.width).toBe('24%'))
+    localStorage.removeItem('lf.prefs.ui.layout.v1.anon')
+    resetDefaultLayoutStore()
+  })
+})
+
+describe('T-4812 the pieces of the screen that the review round named', () => {
+  it('the name cell is cut with an ellipsis and keeps the full name in its tooltip', async () => {
+    renderLots(ITEMS)
+    const r = await row('BOLT')
+    const name = within(r).getByText('Steel bolt')
+    expect(name).toHaveClass('lf-reg__title')
+    expect(name).toHaveAttribute('title', 'Steel bolt')
+  })
+
+  it('the tab list of the RECORD is named after the record, not after the list of rows', async () => {
+    renderLots(`${ITEMS}?item=${I1}`)
+    await screen.findByRole('heading', { level: 2, name: /BOLT/ })
+    const tabs = screen.getByRole('tablist')
+    expect(tabs).toHaveAttribute('aria-label', catalogItemsMessages.en['catalog_items.items.tabs'])
+    expect(tabs).not.toHaveAttribute('aria-label', catalogItemsMessages.en['catalog_items.items.listTitle'])
+  })
+
+  it('the load error reads as one sentence (no double stop)', async () => {
+    clientMock.post.mockReset()
+    clientMock.post.mockRejectedValue({ status: 500, message: 'x', code: 'x' })
+    renderLots(ITEMS)
+    const banner = await screen.findByTestId('datatable-error')
+    expect(banner).toHaveTextContent('The items could not be loaded. Check the connection and try again.')
+    expect(banner.textContent).not.toContain('..')
+  })
+
+  it('the record pane shows a skeleton of the record (the head and the field rows) while it loads', async () => {
+    clientMock.post.mockReset()
+    clientMock.post.mockImplementation(() => new Promise(() => {}))
+    renderLots(`${ITEMS}?item=${I1}`)
+    const skeleton = await screen.findByTestId('registry-details-loading')
+    expect(skeleton).toHaveAttribute('aria-busy', 'true')
+    expect(skeleton.querySelector('.lf-reg__sechead')).toBeInTheDocument()
+    expect(skeleton.querySelector('.lf-reg__skel--fields')?.querySelectorAll('.lf-skel').length).toBe(12)
+  })
+
+  it('the Show retired control sits in a plain row: the toolbar has one end of its own', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    // with an active filter the FilterBar renders its own end (the chip and the clear link)
+    fireEvent.change(screen.getByLabelText('Tracking'), { target: { value: 'lot' } })
+    await screen.findByTestId('filter-bar-chip')
+    const bar = screen.getByTestId('filter-bar')
+    expect(bar.querySelectorAll('.lf-toolbar__end')).toHaveLength(1)
+    expect(screen.getByTestId('items-show-retired').closest('.lf-toolbar__end')).toBeNull()
+    expect(screen.getByTestId('items-show-retired').closest('.lf-btn-row')).toBeInTheDocument()
   })
 })
 

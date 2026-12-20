@@ -125,7 +125,18 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
 
   const columns: DataTableColumn<ItemRow>[] = [
     { id: 'code', header: t('col.code'), mono: true, sortable: true, render: (r) => r.code },
-    { id: 'name', header: t('col.title'), sortable: true, render: (r) => r.name },
+    {
+      id: 'name',
+      header: t('col.title'),
+      sortable: true,
+      // the title cell is cut with an ellipsis in the narrow pane (the class `lf-reg__title`), so the
+      // full name stays in the tooltip of the cell (it was the behaviour of the registry list)
+      render: (r) => (
+        <span className="lf-reg__title" title={r.name}>
+          {r.name}
+        </span>
+      ),
+    },
     { id: 'unit', header: t('col.unit'), mono: true, render: (r) => label('catalog_uom', r.uomId) },
     { id: 'tracking', header: t('col.tracking'), render: (r) => t(`tracking.${r.tracking}`) },
     {
@@ -167,7 +178,9 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
         placeholder={`${t('filterTracking')}: ${t('all')}`}
         options={TRACKING_POLICIES.map((p) => ({ value: p, label: t(`tracking.${p}`) }))}
       />
-      <div className="lf-toolbar__end">
+      {/* the control of the toolbar sits in a plain row: the FilterBar renders its own `lf-toolbar__end`
+          (the chip and the clear link), and two of them would split the free space of the toolbar */}
+      <div className="lf-btn-row">
         <Checkbox label={t('showRetired')} checked={showRetired} onChange={reset(setShowRetired)} data-testid="items-show-retired" />
       </div>
     </FilterBar>
@@ -190,7 +203,7 @@ function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialT
       onRowClick={(r) => open(r.id)}
       density="compact"
       isLoading={query.isPending}
-      error={query.isError && !query.data ? `${t('error.title')}. ${t('error.text')}` : undefined}
+      error={query.isError && !query.data ? `${t('error.title')} ${t('error.text')}` : undefined}
       onRetry={() => void query.refetch()}
       emptyMessage={hasFilter ? t('noMatch.title') : t('empty.title')}
       emptyText={hasFilter ? t('noMatch.text') : t('empty.text')}

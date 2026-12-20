@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { DetailTabs } from '@/components/ui/listDetail'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { formatDateTimeInZone } from '@/i18n/format'
@@ -183,7 +184,8 @@ export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" |
           {t('importLink')}
         </Link>
       </p>
-      <DetailTabs tabs={tabs} selected={tab} onChange={setTab} aria-label={t('listTitle')} />
+      {/* the tab list of the RECORD is named after the record's own sections, not after the list of rows */}
+      <DetailTabs tabs={tabs} selected={tab} onChange={setTab} aria-label={t('tabs')} />
     </div>
   )
 }
@@ -192,11 +194,23 @@ function Blank(props: { title: string; text: string }) {
   return <EmptyState icon={<Layers className="lf-icon lf-empty__icon" aria-hidden="true" />} title={props.title} text={props.text} data-testid="registry-blank" />
 }
 
+/** The record pane while its read is pending: the head of the record and its field rows, so the pane keeps
+ *  the shape it has when the record is open (the registry skeleton it replaces). */
 export function ItemDetailsSkeleton() {
   return (
-    <div aria-busy="true" data-testid="registry-details-loading">
-      <span className="lf-skel" />
-    </div>
+    <section className="lf-reg__section" aria-busy="true" data-testid="registry-details-loading">
+      <div className="lf-reg__sechead">
+        <Skeleton width="45%" />
+      </div>
+      <div className="lf-reg__skel lf-reg__skel--fields">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i}>
+            <Skeleton />
+            <Skeleton />
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }
 

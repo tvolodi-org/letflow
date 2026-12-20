@@ -157,6 +157,7 @@ export const catalogItemsScreens: HarnessScreen[] = [
   { name: 'catalog-items-filtered', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, { tracking: 'lot' }) },
   { name: 'catalog-items-nomatch', routes: [...prefRoutes(null), ...catalogItemsDataRoutes], render: () => screen(false, SELECTED, { search: 'zzz' }) },
   { name: 'catalog-items-empty', routes: [...prefRoutes(null), ...routesInState('empty')], render: () => screen(false) },
-  { name: 'catalog-items-loading', routes: [...prefRoutes(null), ...PENDING_ROUTES], render: () => screen(false) },
+  // the record is open too, so the picture holds the loading state of the RECORD pane as well
+  { name: 'catalog-items-loading', routes: [...prefRoutes(null), ...PENDING_ROUTES], render: () => screen(true) },
   { name: 'catalog-items-error', routes: [...prefRoutes(null), ...ERROR_ROUTES], render: () => screen(false) },
 ]
