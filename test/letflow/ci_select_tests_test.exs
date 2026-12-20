@@ -84,6 +84,38 @@ defmodule Letflow.CiSelectTestsTest do
     end
   end
 
+  @stock_print_tests [
+    "test/letflow/modules/stock/form_z1_router_test.exs",
+    "test/letflow/modules/stock/form_z2_router_test.exs",
+    "test/letflow/modules/stock/form_z6_router_test.exs",
+    "test/letflow/modules/stock/document_print_router_test.exs",
+    "test/letflow/documents/form_print_company_template_test.exs"
+  ]
+
+  for path <- [
+        "lib/letflow/modules/stock/router.ex",
+        "lib/letflow/modules/stock/document_print_source.ex",
+        "lib/letflow/modules/stock/form_act.ex",
+        "lib/letflow/documents/form_print.ex",
+        "priv/print_forms/stock_act_transfer.json"
+      ] do
+    test "I6 T-4858: #{path} reserves the stock print route tests" do
+      {_, plan} = select([unquote(path)])
+
+      for test <- @stock_print_tests do
+        assert Enum.any?(plan, &String.ends_with?(&1, " " <> test)), "missing #{test}"
+      end
+    end
+  end
+
+  test "I6a T-4858: an unrelated web change reserves none of the stock print route tests" do
+    {_, plan} = select(["web/src/x.tsx"])
+
+    for test <- @stock_print_tests do
+      refute Enum.any?(plan, &String.ends_with?(&1, " " <> test))
+    end
+  end
+
   test "I3a: repository data readers are mapped and required by selective plans" do
     code = """
     import importlib.util
