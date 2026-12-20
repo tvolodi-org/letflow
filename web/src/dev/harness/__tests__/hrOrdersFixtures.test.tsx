@@ -100,8 +100,16 @@ describe('the harness screens of the transfer order', () => {
         'hr-order-transfer-refusal',
         'hr-order-transfer-no-date',
         'hr-order-transfer-print-menu',
+        'hr-order-transfer-units-unavailable',
       ]),
     )
+  })
+
+  it('the pickers of the transfer show the load error with its retry when the org structure cannot be read', async () => {
+    renderHarness('hr-order-transfer-units-unavailable')
+    const banner = await screen.findByText('The units of the company could not be read.')
+    expect(banner.closest('[role="alert"]')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
   })
 
   it('the refusal of the server is a banner with the sentence of the check of the placement', async () => {

@@ -272,6 +272,12 @@ const orgRoute: FixtureRoute = {
     },
   }),
 }
+/** The org structure of the company that the server never answers: the pickers of the transfer then
+ *  show the load error (the danger banner with its retry, the rule 3 of the design system). */
+const failingOrgRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: () => ({ status: 500, body: { title: 'Fixture refusal', status: 500, detail: 'employees_invalid' } }),
+}
 
 const page = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
@@ -727,6 +733,21 @@ export const hrOrdersScreens: HarnessScreen[] = [
           <HrOrdersPage orderId="o-10" />
         </ClickTestIds>,
       ),
+  },
+  {
+    // The gap analysis P-10 (BP-HR-81): the org structure cannot be read, so the pickers of the
+    // transfer show the load error (the danger banner with its retry).
+    name: 'hr-order-transfer-units-unavailable',
+    routes: [
+      failingOrgRoute,
+      listRoute(ORDERS),
+      orderRoute,
+      kindsRoute,
+      settingsRoute,
+      pickerListRoute(PICKER_CARDS),
+      pickerCardRoute,
+    ],
+    render: () => page(<HrOrdersPage orderId="o-8" />),
   },
   {
     // The gap analysis P-10 (BP-HR-81): the approved transfer order with its print menu open (the
