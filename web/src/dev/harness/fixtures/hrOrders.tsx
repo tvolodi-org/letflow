@@ -3,7 +3,9 @@
  *  an order, the approved order with its number and the approved
  *  order with the cancelling section open, and the states the user meets on the way there: the skeleton of
  *  the loading, the banner of the load error with its retry, the missing permission of the register and of
- *  the order, the refusal under the field of the basis and the refusal of the server. Invented employees
+ *  the order, the refusal under the field of the basis and the refusal of the server. The transfer order
+ *  (the gap analysis P-10, BP-HR-81) has its own states: the new draft, the saved draft, the refusal of
+ *  the server, the empty date the move begins and the print menu of the approved order. Invented employees
  *  only (D-261). Own file (one registry line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -79,6 +81,42 @@ const CLOSED = {
   number: 'HR-2026-05-К',
 }
 const ORDERS = [ORDER, DRAFT, LEAVE, CLOSED]
+/** An invented draft of a transfer order (the gap analysis P-10, BP-HR-81): the new unit, the new
+ *  position and the date the move begins are in its body, its employee is its own field. */
+const TRANSFER_DRAFT = {
+  record_id: 'o-8',
+  kind: 'transfer',
+  series: 'k',
+  state: 'draft',
+  order_date: '2026-12-01',
+  basis: 'Plan of the reorganisation',
+  body: { new_unit_id: 'u-2', new_position_id: 'p-2', from_date: '2026-12-15' },
+  employees: ['c-1'],
+}
+/** The same draft without the date the move begins: the screen names the empty date under its field
+ *  and writes nothing (the server refuses it: `field_invalid`). */
+const TRANSFER_DRAFT_NO_DATE = {
+  ...TRANSFER_DRAFT,
+  record_id: 'o-10',
+  body: { new_unit_id: 'u-2', new_position_id: 'p-2', from_date: '' },
+}
+/** The approved transfer order: it has its number of the К series, so it can be printed (the kind
+ *  has a print form, `hr_order_transfer`). */
+const TRANSFER_APPROVED = {
+  ...TRANSFER_DRAFT,
+  record_id: 'o-11',
+  state: 'approved',
+  number: 'HR-2026-06-К',
+}
+/** The save of the transfer the server refuses: the banner of the order says why (the data checks of
+ *  the placement: the employee is already in that unit and in that position). */
+const refusedTransferSaveRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/orders/o-8' && method === 'PATCH',
+  reply: () => ({
+    status: 422,
+    body: { title: 'Fixture refusal', status: 422, detail: 'transfer_no_change' },
+  }),
+}
 
 /** The facts of the life of an invented order (T-4829, the gap analysis P-03; the route of the gap
  *  analysis P-02): the oldest first, with the actor and the instant of every fact. The last fact has
@@ -121,7 +159,15 @@ const orderRoute: FixtureRoute = {
       ? { status: 200, body: { items: HISTORY, truncated: false } }
       : {
           status: 200,
-          body: [...ORDERS, DRAFT_NO_BASIS, DRAFT_NO_DATES, DRAFT_LONG_OVERTIME].find((o) => path.endsWith(o.record_id)) ?? ORDER,
+          body: [
+            ...ORDERS,
+            DRAFT_NO_BASIS,
+            DRAFT_NO_DATES,
+            DRAFT_LONG_OVERTIME,
+            TRANSFER_DRAFT,
+            TRANSFER_DRAFT_NO_DATE,
+            TRANSFER_APPROVED,
+          ].find((o) => path.endsWith(o.record_id)) ?? ORDER,
         },
 }
 /** The list of the register that the server never answers: the screen shows the skeleton of the loading. */
@@ -171,8 +217,9 @@ const KINDS = [
   { kind: 'hiring', available: true, start: 'hiring', permission: 'HrAccess' },
   { kind: 'leave', available: true, start: 'employee_tab', tab: 'leave', permission: 'HrAccess' },
   { kind: 'overtime', available: true, start: 'draft', permission: 'HrAccess' },
-  // A kind the registry knows and the web has no start for yet: the disabled entry with its reason.
-  { kind: 'transfer', available: false, reason: 'not_available_yet', permission: 'HrAccess' },
+  // The transfer order (the gap analysis P-10, BP-HR-81): it opens as a draft in the register, like
+  // the bonus and the three kinds of the working time.
+  { kind: 'transfer', available: true, start: 'draft', permission: 'HrAccess' },
   { kind: 'weekend_work', available: true, start: 'draft', permission: 'HrAccess' },
 ]
 const kindsRoute: FixtureRoute = {
@@ -199,6 +246,37 @@ const settingsRoute: FixtureRoute = {
     status: 200,
     body: { tenant_id: 'harness-tenant', app_name: 'Steppe Supply LLP', timezone: 'Asia/Almaty' },
   }),
+}
+
+/** The org structure of the company: the units and the positions the form of the transfer names
+ *  (the gap analysis P-10, BP-HR-81). The read is the generic entity query, the same read the
+ *  employee card form uses (`useHrOrgOptions`). Invented data only (D-261); a retired unit and a
+ *  retired position are in the list, so the pickers show that they are not offered. */
+const ORG_UNITS = [
+  { record_id: 'u-1', field_values: { name: 'Production', code: 'PRD', active: true } },
+  { record_id: 'u-2', field_values: { name: 'Sales', code: 'SLS', active: true } },
+  { record_id: 'u-3', field_values: { name: 'Retired unit', code: 'OLD', active: false } },
+]
+const ORG_POSITIONS = [
+  { record_id: 'p-1', field_values: { name: 'Engineer', code: 'ENG', active: true, org_unit_id: 'u-1' } },
+  { record_id: 'p-2', field_values: { name: 'Manager', code: 'MGR', active: true, org_unit_id: 'u-2' } },
+  { record_id: 'p-3', field_values: { name: 'Retired post', code: 'RET', active: false, org_unit_id: 'u-2' } },
+]
+const orgRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: (_state, _path, body) => ({
+    status: 200,
+    body: {
+      items: (body as { entity_type?: string })?.entity_type === 'org_position' ? ORG_POSITIONS : ORG_UNITS,
+      next_cursor: null,
+    },
+  }),
+}
+/** The org structure of the company that the server never answers: the pickers of the transfer then
+ *  show the load error (the danger banner with its retry, the rule 3 of the design system). */
+const failingOrgRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/entities/query' && method === 'POST',
+  reply: () => ({ status: 500, body: { title: 'Fixture refusal', status: 500, detail: 'employees_invalid' } }),
 }
 
 const page = (children: ReactElement): ReactElement => (
@@ -336,7 +414,9 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-orders-new-menu',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    // The panel of the selected order reads the card of its employee, so the fixture answers that
+    // read: the screen then shows the employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-orders-new']}>
@@ -580,7 +660,9 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-orders-print-empty',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    // The panel of the selected order reads the card of its employee, so the fixture answers that
+    // read: the screen then shows the employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-orders-print-empty']}>
@@ -601,6 +683,85 @@ export const hrOrdersScreens: HarnessScreen[] = [
   timeDraft('weekend_work'),
   timeDraft('overtime'),
   timeDraft('business_trip'),
+  {
+    // The gap analysis P-10 (BP-HR-81): the transfer order opens as a draft in the register, with
+    // the pickers of the units and of the positions of the chosen unit.
+    name: 'hr-order-transfer',
+    initialPath: '/orders/new?kind=transfer',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
+    render: () => page(<HrOrdersPage newOrder />),
+  },
+  {
+    // The gap analysis P-10 (BP-HR-81): the saved draft of a transfer, with the values of its body
+    // and its employee.
+    name: 'hr-order-transfer-draft',
+    // The card of the employee is read by the panel of the order (the transfer names its employee in
+    // the order itself), so the fixture answers the read of the card: the screen then shows the
+    // employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
+    render: () => page(<HrOrdersPage orderId="o-8" />),
+  },
+  {
+    // The gap analysis P-10 (BP-HR-81): the server refuses the save of the transfer (the data
+    // checks of the placement), so the panel shows the refusal in its banner.
+    name: 'hr-order-transfer-refusal',
+    routes: [
+      refusedTransferSaveRoute,
+      listRoute(ORDERS),
+      orderRoute,
+      kindsRoute,
+      settingsRoute,
+      orgRoute,
+      pickerListRoute(PICKER_CARDS),
+      pickerCardRoute,
+    ],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-save']}>
+          <HrOrdersPage orderId="o-8" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // The gap analysis P-10 (BP-HR-81): the transfer names no date the move begins: the screen
+    // names the empty date under its field and writes nothing.
+    name: 'hr-order-transfer-no-date',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-save']}>
+          <HrOrdersPage orderId="o-10" />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    // The gap analysis P-10 (BP-HR-81): the org structure cannot be read, so the pickers of the
+    // transfer show the load error (the danger banner with its retry).
+    name: 'hr-order-transfer-units-unavailable',
+    routes: [
+      failingOrgRoute,
+      listRoute(ORDERS),
+      orderRoute,
+      kindsRoute,
+      settingsRoute,
+      pickerListRoute(PICKER_CARDS),
+      pickerCardRoute,
+    ],
+    render: () => page(<HrOrdersPage orderId="o-8" />),
+  },
+  {
+    // The gap analysis P-10 (BP-HR-81): the approved transfer order with its print menu open (the
+    // kind has a print form, so the button of a draft says "not approved yet" and the button of an
+    // approved order opens the menu of the format and the language).
+    name: 'hr-order-transfer-print-menu',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-order-print']}>
+          <HrOrdersPage orderId="o-11" />
+        </ClickTestIds>,
+      ),
+  },
   {
     name: 'hr-orders-director',
     routes: [signListRoute, signOneRoute, settingsRoute],
