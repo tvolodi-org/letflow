@@ -50,8 +50,8 @@ defmodule Letflow.Modules.Assets.PrintText do
 
   @doc """
   The time of a printed paper, localized like the UI plus the zone offset the stored instant was
-  shifted by: `04-11-2026 10:00 (UTC+05:00)` (ru/kk), `2026-11-04 10:00 (UTC+05:00)` (en).
-  A text that is not a time prints as stored.
+  shifted by, in parentheses: `04-11-2026 10:00 (UTC+05:00)` (ru/kk), `2026-11-04 10:00 (UTC+05:00)`
+  (en). A text that is not a time prints as stored.
 
   `key` is the offset to read (`names.offsets[key]`): the issued moment and the moment of the
   event are shifted by the offsets of their own instants.
