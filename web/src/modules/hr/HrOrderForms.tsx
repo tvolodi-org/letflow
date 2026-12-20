@@ -1,11 +1,16 @@
-/** HrOrderForms — the three order forms of the working time (HR slice H6, build row H6-6; design
- *  `docs/bp/hr/h6-timesheet.md` 4.2; BP-PLATFORM-61, BP-PLATFORM-62 and BP-PLATFORM-63).
+/** HrOrderForms — the order forms of the register (HR slice H6, build row H6-6; design
+ *  `docs/bp/hr/h6-timesheet.md` 4.2; BP-PLATFORM-61, BP-PLATFORM-62 and BP-PLATFORM-63) and the form
+ *  of the transfer order (the gap analysis P-10, BP-HR-81; design `docs/bp/hr/h8-order-transfer.md`
+ *  3.1 and 3.4).
  *
- *  The three kinds are the body of an order of the HR order engine: `weekend_work` (work on a day
- *  off or a holiday, series К), `overtime` (series К) and `business_trip` (series П). The server
- *  holds them in the `body` of the order and checks them (`Letflow.Modules.Hr.TimeOrders`, T-4591):
- *  the screen writes the keys the server reads and nothing else, because the server refuses a body
- *  that carries a key it does not know (`field_invalid`).
+ *  The three kinds of the working time are the body of an order of the HR order engine:
+ *  `weekend_work` (work on a day off or a holiday, series К), `overtime` (series К) and
+ *  `business_trip` (series П). The server holds them in the `body` of the order and checks them
+ *  (`Letflow.Modules.Hr.TimeOrders`, T-4591): the screen writes the keys the server reads and
+ *  nothing else, because the server refuses a body that carries a key it does not know
+ *  (`field_invalid`). The transfer (T-4835) is the same rule: its body names the new unit, the new
+ *  position and the date the move begins, and nothing else
+ *  (`Letflow.Modules.Hr.Orders.check_transfer/2`).
  *
  *  The fields are the ones of the owner's sample (read in place, D-261): the work on a day off names
  *  the dates with the hours of each, the consent of the employee and the order of the payment; the
@@ -13,6 +18,11 @@
  *  order, the server refuses a blank basis: `consent_required`); the trip names the destination, the
  *  purpose, the dates, the daily rate and the expense lines, and the form shows the count of the
  *  calendar days of the trip.
+ *
+ *  The transfer names one employee, the new unit and the new position of the pickers of the org
+ *  structure (the same read the employee card form uses, `useHrOrgOptions`) and the date the move
+ *  begins. A retired unit or position is not offered (the server refuses it: `unit_inactive`,
+ *  `position_inactive`) and a position of another unit is not offered either (`position_not_in_unit`).
  *
  *  Nothing here is masked and nothing is revealed (D-277: postponed by the owner). The values are
  *  invented (D-261).
@@ -24,6 +34,9 @@ import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
+import { Select } from '@/components/ui/Select'
+import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
+import { useHrQueryKeys } from './hrQueryKeys'
 
 /** The kinds this file holds the form of (the server's registry: `Letflow.Modules.Hr.OrderKinds`). */
 export const TIME_ORDER_KINDS = ['weekend_work', 'overtime', 'business_trip'] as const
@@ -330,6 +343,131 @@ function BusinessTripForm({ body, onChange, showMissingDates }: FormProps): Reac
           onChange={e => onChange({ ...body, expense_lines: e.target.value })}
         />
       </Field>
+    </FormSection>
+  )
+}
+
+/** The body of a transfer order (the gap analysis P-10, BP-HR-81): the new unit, the new position
+ *  (may be empty: the employee takes no position) and the date the move begins. The keys are the
+ *  keys the server reads (`Letflow.Modules.Hr.Orders.check_transfer/2`): a body with a key outside
+ *  of them is refused (`field_invalid`). */
+export interface TransferBody {
+  new_unit_id: string
+  new_position_id: string
+  from_date: string
+}
+
+/** The body the transfer form starts with: nothing is filled in. */
+const EMPTY_TRANSFER_BODY: TransferBody = { new_unit_id: '', new_position_id: '', from_date: '' }
+
+/** Reads the body of a loaded transfer order into the shape of the form. */
+export function readTransferBody(body: Record<string, unknown> | undefined): TransferBody {
+  const read = (key: string): string => (typeof body?.[key] === 'string' ? String(body?.[key]) : '')
+  return {
+    ...EMPTY_TRANSFER_BODY,
+    new_unit_id: read('new_unit_id'),
+    new_position_id: read('new_position_id'),
+    from_date: read('from_date'),
+  }
+}
+
+/** The body of the transfer: the three keys the server reads, nothing else. */
+export function bodyOfTransfer(body: TransferBody): Record<string, unknown> {
+  return {
+    new_unit_id: body.new_unit_id,
+    new_position_id: body.new_position_id,
+    from_date: body.from_date,
+  }
+}
+
+/** Whether the transfer names no date the move begins (the server refuses it: `field_invalid`). */
+export function hasMissingTransferDate(body: TransferBody): boolean {
+  return body.from_date === ''
+}
+
+export interface HrTransferFormProps {
+  body: TransferBody
+  /** The whole body comes back: the screen keeps it and sends the keys of the kind. */
+  onChange: (body: TransferBody) => void
+  /** True after a save was tried: an empty date the move begins is named under its field. */
+  showMissingDate?: boolean
+  /** True when the order is not a draft: the fields of the form are closed. */
+  disabled?: boolean
+}
+
+/** The form of a transfer order: the new unit, the new position and the date the move begins.
+ *  The pickers are the read of the org structure the employee card form uses
+ *  (`useHrOrgOptions`): the units of the company and the positions of the chosen unit. */
+export function HrTransferForm({ body, onChange, showMissingDate, disabled }: HrTransferFormProps): ReactElement {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const keys = useHrQueryKeys()
+  const org = useHrOrgOptions(keys)
+
+  // A retired unit or position is not offered: the server refuses it (`unit_inactive`,
+  // `position_inactive`).
+  const activeUnits = org.units.filter(u => u.active)
+  // The positions of the chosen unit only: a position of another unit is refused by the server
+  // (`position_not_in_unit`). A list of positions that does not name its unit is shown whole (the
+  // read of the screen may not carry the field); the refusal then has its own sentence.
+  const positionsWithUnit = org.positions.filter(p => p.unitId !== undefined)
+  const positionOptions = (positionsWithUnit.length > 0 ? positionsWithUnit : org.positions).filter(
+    p => p.active && (body.new_unit_id === '' || p.unitId === undefined || p.unitId === body.new_unit_id),
+  )
+
+  return (
+    <FormSection title={t('hr.transfer.section')}>
+      {org.unitsUnavailable ? (
+        <p className="lf-hint" data-testid="hr-transfer-units-unavailable">
+          {t('hr.transfer.unitsUnavailable')}
+        </p>
+      ) : (
+        <Select
+          name="hr-transfer-unit"
+          label={t('hr.transfer.field.newUnit')}
+          value={body.new_unit_id}
+          options={activeUnits.map(u => ({ value: u.id, label: u.label }))}
+          placeholder={t('hr.transfer.chooseUnit')}
+          // The position of the old unit cannot stay in a new unit: the server refuses it
+          // (`position_not_in_unit`), so the picker starts empty with the new unit.
+          onChange={v => onChange({ ...body, new_unit_id: v, new_position_id: '' })}
+          width="m"
+          disabled={disabled}
+        />
+      )}
+      {org.unitsTruncated && (
+        <p className="lf-hint" data-testid="hr-transfer-units-truncated">
+          {t('hr.transfer.unitsTruncated')}
+        </p>
+      )}
+      {org.positionsUnavailable ? (
+        <p className="lf-hint" data-testid="hr-transfer-positions-unavailable">
+          {t('hr.transfer.positionsUnavailable')}
+        </p>
+      ) : (
+        <Select
+          name="hr-transfer-position"
+          label={t('hr.transfer.field.newPosition')}
+          value={body.new_position_id}
+          options={positionOptions.map(p => ({ value: p.id, label: p.label }))}
+          // The position may be empty: the employee takes no position (design 3.1, D2).
+          placeholder={t('hr.transfer.noPosition')}
+          onChange={v => onChange({ ...body, new_position_id: v })}
+          width="m"
+          disabled={disabled}
+        />
+      )}
+      {org.positionsTruncated && (
+        <p className="lf-hint" data-testid="hr-transfer-positions-truncated">
+          {t('hr.transfer.positionsTruncated')}
+        </p>
+      )}
+      <DateField
+        label={t('hr.transfer.field.fromDate')}
+        value={body.from_date}
+        error={showMissingDate && hasMissingTransferDate(body) ? t('hr.transfer.dateRequired') : undefined}
+        onChange={(value: string) => onChange({ ...body, from_date: value })}
+      />
     </FormSection>
   )
 }
