@@ -109,7 +109,8 @@ describe('the harness screens of the transfer order', () => {
     renderHarness('hr-order-transfer-units-unavailable')
     const banner = await screen.findByText('The units of the company could not be read.')
     expect(banner.closest('[role="alert"]')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    // the banner of the units and the banner of the positions, each with its own retry
+    expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBe(2)
   })
 
   it('the refusal of the server is a banner with the sentence of the check of the placement', async () => {
