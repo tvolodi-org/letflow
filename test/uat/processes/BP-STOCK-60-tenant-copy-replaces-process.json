@@ -1,0 +1,111 @@
+{
+  "id": "BP-STOCK-60",
+  "bp_entry": "BP-STOCK-60",
+  "title": "A tenant copy of stock_receipt, bound to the standard name, replaces the module's process for that tenant; unbinding restores the standard",
+  "description": "D-221 Q1: the scenario never edits the real stock_receipt. It copies it to a tenant definition under a throwaway name, changes the COPY, binds it to the standard name through the per-tenant binding (docs/bp/tenant-process-binding.md) and runs the module's issue route; the run follows the copy. Cleanup removes the binding and the copy. BUILD STATE (20 Dec 2026): only the binding row, the name lookup at start and ensure_locked for a bound copy are on the trunk (T-4690); the routes (B2), the activation check for module_writes copies (B3) and the four-eyes switch (P4) are not, so steps s2..s8 carry blocked_by with the piece's name and only the baseline s0, s1 run. The blockers are lifted by the task that delivers the piece; expectations of the lifted steps are then taken from a real smoke run (state/uat-runs/smoke-*/run.jsonl). The browser twin for the binding screen is test/uat/browser/BP-STOCK-60-process-binding-ui.json (D-275). NOT IN THE FILE YET (each needs a route or switch that is not built, so a step would match no route and the static check would refuse it; the build task of the piece adds it, expectations from a real smoke run): s3 bind the copy to stock_receipt with a reason (B2: binding routes and the ProcessBindingsManage permission); s4 the storekeeper issues a receipt and the step log follows the copy's order (B2, B3); s5 the instance's definition id is the copy's and the balance rises by the quantity (B2, B3); s6 refusals: locked_node_changed 422, the storekeeper refused like an unknown key, a POST /instances start of stock_receipt 404 (B2); s7 four eyes OFF then ON on stock_opening v2: OFF posts at once and the audit holds task.self_approved, ON refuses the same person at approve (P4); s8 unbind and compare that the next receipt runs the stamped definition (B2); cleanup c1 removes the binding before the copy (B2).",
+  "tenant": "${tenant}",
+  "inputs": [
+    "item",
+    "place",
+    "org_unit",
+    "responsible"
+  ],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {
+      "item": "005fb8be-cf30-4e8f-a113-acd5abf7f9b4",
+      "place": "fb5ba528-6d0c-4298-aec7-b8ee58e3a9f2",
+      "org_unit": "e83ea09f-c216-459b-9081-d5db82a7d917",
+      "responsible": "bbc4b1fa-0f65-4528-b933-815681680dfc"
+    }
+  },
+  "outputs": {},
+  "steps": [
+    {
+      "id": "s0",
+      "actor": "storekeeper",
+      "says": "Baseline: the balance of the item at the place before anything is posted.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item}&location=${place}&org_unit=${org_unit}&responsible=${responsible}"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "balance_before": {
+          "pick": "$.rows[0].quantity",
+          "default": "0"
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "Step 1. The module's standard process is the stamped stock_receipt of the stock module (no binding yet, so it is the one that runs).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/stock_receipt"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "name": "stock_receipt",
+          "owner_module": "stock",
+          "status": "ACTIVE"
+        }
+      },
+      "save": {
+        "std_def_id": "$.id"
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "Step 2. The administrator copies stock_receipt to a tenant draft under a throwaway name and changes the COPY: a notify step moved before post_task (reordered).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-tmp-bindcopy-${run_id}",
+          "version": "b",
+          "description": "UAT ${run_id}: tenant copy of stock_receipt, reordered",
+          "copy_of": "${std_def_id}"
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "copy_id": "$.id"
+      },
+      "blocked_by": "B3 of docs/bp/tenant-process-binding.md section 8 (activation of a copy that holds module_writes nodes): not built"
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c2",
+      "actor": "admin",
+      "requires": [
+        "copy_id"
+      ],
+      "says": "Remove the throwaway copy (a draft is deleted, an active one is deprecated and archived).",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/${copy_id}"
+      },
+      "expect": {
+        "status": [
+          200,
+          204,
+          404,
+          409
+        ]
+      }
+    }
+  ]
+}
