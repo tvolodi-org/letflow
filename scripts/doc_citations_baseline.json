@@ -1,7 +1,4 @@
 {
- "docs/agents/shared/HANDOFF_PROTOCOL.md": [
-  "value:step-03d-reviewer-regate.json:290"
- ],
  "docs/bp/assets.ru-review.m4.md": [
   "value:priv/print_forms/messages.json:106",
   "value:priv/print_forms/messages.json:130",
@@ -29,12 +26,6 @@
  "docs/bp/hr/h1-module-shell.md": [
   "value:web/.eslintrc.json:0039"
  ],
- "docs/bp/hr/h2-order-engine.md": [
-  "value:priv/country_pack/KZ/pack.json:450"
- ],
- "docs/bp/hr/h5-vacation.md": [
-  "value:working_calendar_2026.json:2027"
- ],
  "docs/bp/hr/h6-timesheet.md": [
   "value:priv/modules/hr/entity_definitions/hr_time_record.json:450",
   "value:priv/print_forms/messages.json:400"
@@ -59,9 +50,6 @@
  ],
  "docs/security-probes/G-12.md": [
   "value:priv/security/advisory-allow.json:2026"
- ],
- "docs/status/ci-minutes-after-batch4.md": [
-  "value:test/shard_manifest.txt:1214"
  ],
  "docs/status/ci-shard-balance-2026-10-24.md": [
   "value:test/shard_manifest.txt:40115295981",

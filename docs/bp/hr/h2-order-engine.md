@@ -223,8 +223,8 @@ Detail and new routes go into `docs/design-system/navigation-exceptions.md` in t
 mechanism: the tenant's active copy of the kind's template (`lib/letflow/documents/official_form_templates.ex`
 `active_for_print/3`), copied from the KZ default ( `copy_default/5`); the order fields and the Company signer valid on
 the order date (H1 `signer_on/3`) are added to the field picker (`lib/letflow/documents/form_template/fields.ex` `catalog/1`).
-The KZ pack lists no HR form today (`priv/country_pack/KZ/pack.json`); H2 adds `hr_order_bonus` and `hr_order_cancel`
-(Russian, our own templates, A-25: the officer's approval of our templates is a later step, UNVERIFIED).
+The KZ pack already lists the HR forms, among them `hr_order_bonus` and `hr_order_cancel` (its print_forms array);
+H2 uses these two (Russian, our own templates, A-25: the officer's approval of our templates is a later step, UNVERIFIED).
 
 ## 7. Process rows (BP ids; the JSON entries come with the `hr` area)
 
@@ -290,7 +290,7 @@ Every backend task adds a tenant data path: it goes through the security review 
 | B2 | feat(hr): draft orders: create, edit, delete, read, list (register) | `lib/letflow/modules/hr/orders.ex`, the hr router (order routes), tests incl. INV-5 404 and the cross-tenant negative test | B1 | ~450 lines, ~5 files |
 | B3 | feat(hr): execute and approve (mode one person): number at approval, two history facts, kind `post/3` | `orders.ex` (`approve/3`), router, tests (number at approval, rollback on a refused post uses no number, two facts, year rule) | B2 | ~350 lines, ~4 files |
 | B4 | feat(hr): cancel by a cancelling order: reversal and gap log | `orders.ex` (`cancel/3`), router, tests (gap line, second cancel refused, cancelling order not cancellable) | B3 | ~300 lines, ~4 files |
-| B5 | feat(hr): print of an order (filled and empty), print and close states; KZ default templates `hr_order_bonus`, `hr_order_cancel` | `priv/country_pack/KZ/pack.json`, `priv/print_forms/` (two templates and titles), `lib/letflow/documents/form_template/fields.ex` (HR order fields), router, tests | B3; H1 B5 (`signer_on/3`) | ~450 lines, ~8 files |
+| B5 | feat(hr): print of an order (filled and empty), print and close states; KZ default templates `hr_order_bonus`, `hr_order_cancel` (already listed in the pack, so B5 only wires them) | the KZ country pack (priv/country_pack/KZ/pack.json), `priv/print_forms/` (two templates and titles), `lib/letflow/documents/form_template/fields.ex` (HR order fields), router, tests | B3; H1 B5 (`signer_on/3`) | size: 450 lines in about 8 files |
 | W1 | feat(hr): order register and order screens + browser scenarios BP-HR-21, BP-HR-22 | `web/src/modules/hr/` (register page, order page, hooks, messages en/ru/kk), navigation-exceptions, nav pins, the two browser files, shots | B4, H1 W1 | ~500 lines, ~12 files (split register from order page if it grows) |
 | W2 | feat(hr): "Order numbering" screen + browser scenario BP-HR-24 | page, hook, messages, browser file, shots | B1, W1 (and the HR route of section 3 if P-3 does not grant the edit to `HrAccess`) | ~300 lines, ~6 files |
 | B7 | feat(hr): approval mode by process roles through the module's approval route | `orders.ex`, an approval process definition of the hr pack, tests | B3; one stage only until slice 2B | ~400 lines, ~6 files |
