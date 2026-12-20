@@ -225,16 +225,43 @@ hiring_definition = %{
   }
 }
 
+# T-4431 (H2 B7): the approval process of the mode `by process roles`: one stage task, addressed by the
+# stored route of the module (`approval_route`); only the HR order routes move it (`module_task`).
+order_approval_definition = %{
+  "definition_id" => "00501000-0000-0040-0090-000000004431",
+  "process_key" => "hr_order_approval",
+  "version" => "1.0.0",
+  "graph" => %{
+    "nodes" => [
+      %{"id" => "start", "node_type" => "START"},
+      %{
+        "id" => "approve",
+        "node_type" => "HUMAN_TASK",
+        "attributes" => %{
+          "role" => "HR_CHIEF_OFFICER",
+          "module_task" => true,
+          "approval_route" => true
+        }
+      },
+      %{"id" => "end", "node_type" => "END"}
+    ],
+    "edges" => [
+      %{"id" => "e1", "source" => "start", "target" => "approve"},
+      %{"id" => "e2", "source" => "approve", "target" => "end"}
+    ]
+  }
+}
+
 document = %{
   "pack_id" => "letflow-hr",
-  "version" => "0.11.0",
+  "version" => "0.12.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   # Carried for symmetry with export/3's output, which emits it.
   # parse_document/1 never reads this key -- a document omitting it still
   # parses. Fixed, not DateTime.utc_now/0, so regeneration from unchanged
   # sources is byte-identical and a spurious diff never appears.
   "exported_at" => "2026-10-19T00:00:00Z",
-  "definitions" => [hiring_definition],
+  "definitions" => [hiring_definition, order_approval_definition],
   "variable_schemas" => [],
   # MUST stay []. decision 0027 makes a non-empty array permanently rejected by
   # check_unsupported_sections/1 with {:error, :unsupported_pack_section}.
