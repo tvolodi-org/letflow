@@ -6,6 +6,7 @@ import { AccessStateProvider } from '@/auth/access/AccessContext'
 import AppearanceSettingsPage from '@/pages/admin/AppearanceSettingsPage'
 import { CompanyNameTimezone } from '@/pages/admin/CompanyNameTimezone'
 import { ConclusionWarnings } from '@/pages/admin/ConclusionWarnings'
+import { ModuleSettings } from '@/pages/admin/ModuleSettings'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
@@ -41,6 +42,11 @@ const routes: FixtureRoute[] = [
         // The company warns Dmitry. He is not on the first page of the list, so the card reads
         // his own record to name him. The `empty` state of the harness has nobody to warn.
         'stock.conclusion_warning_user_ids': state === 'empty' ? [] : [USER_B.id],
+        // T-4820: the module settings that moved here; the `empty` state has none set.
+        'assets.count_signer_role': state === 'empty' ? null : 'chief_accountant',
+        'assets.count_freeze_limit_minutes': state === 'empty' ? null : 90,
+        'assets.expiry_lead_days': state === 'empty' ? null : 30,
+        'hr.unlinked_kinds': state === 'empty' ? null : ['bonus', 'leave'],
       },
     }),
   },
@@ -102,6 +108,7 @@ function withAuth(page: ReactElement): ReactElement {
 export const companySettingsScreens: HarnessScreen[] = [
   { name: 'company-name-timezone', routes, render: () => withAuth(<CompanyNameTimezone />) },
   { name: 'conclusion-warnings', routes, render: () => withAuth(<ConclusionWarnings />) },
+  { name: 'module-settings', routes, render: () => withAuth(<ModuleSettings />) },
   // The company settings page itself: the card of the "Conclusion warnings" section in the
   // place the page shows it (the third card of the page).
   { name: 'appearance-settings', routes, render: () => withAuth(<AppearanceSettingsPage />) },
