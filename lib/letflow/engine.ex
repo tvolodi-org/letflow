@@ -517,6 +517,7 @@ defmodule Letflow.Engine do
   alias Letflow.Audit
   alias Letflow.Definitions
   alias Letflow.Definitions.ActivatedBy
+  alias Letflow.Definitions.Bindings
   alias Letflow.Approval.Stage, as: ApprovalStage
   alias Letflow.Definitions.Graph
   alias Letflow.Definitions.InstanceDefinitionSnapshot
@@ -4911,7 +4912,7 @@ defmodule Letflow.Engine do
          :ok <- check_activator_active(activator_id, prefix),
          # INV-3 (design 6.1 P0b): stamp, install state, hashes, handler and arguments are
          # authorized against the tenant's CURRENT state BEFORE `prepare/2` and every lock.
-         owner = owner_stamp(definition),
+         owner = owner_stamp(definition) || Bindings.run_stamp(definition, prefix),
          :ok <-
            authorize_module_writes(task, module_lines, owner, raw_graph, lines, actor_id, prefix),
          :ok <- check_applied_event_schema(task, module_lines, lines, actor_id, prefix) do
@@ -8008,7 +8009,7 @@ defmodule Letflow.Engine do
          {:ok, definition} <- Definitions.get_by_id(definition_id, prefix: prefix),
          {:ok, activator_id, authorized} <- recorded_activator(definition, prefix),
          :ok <- check_activator_active(activator_id, prefix),
-         owner = owner_stamp(definition),
+         owner = owner_stamp(definition) || Bindings.run_stamp(definition, prefix),
          :ok <- authorize_service_module_writes(module_lines, owner, raw_graph, lines, prefix),
          :ok <- check_service_applied_event_schema(module_lines, lines, prefix) do
       plan = %{

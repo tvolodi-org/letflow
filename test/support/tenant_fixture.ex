@@ -226,6 +226,7 @@ defmodule Letflow.TenantFixture do
     "problem_report_comments",
     "problem_report_images",
     "problem_reports",
+    "process_definition_bindings",
     "process_definitions",
     "procurement_attachments",
     "procurement_decisions",
