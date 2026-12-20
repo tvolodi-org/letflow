@@ -5,6 +5,11 @@ defmodule Letflow.Modules.Stock.Documents.OpeningImport do
   ctx)` for one row of an xlsx file (decision 0079 D5, 0077). It writes DRAFT lines only: it never
   posts and does not run the line checks of 0079 D3 (the check route does).
 
+  The shared part of the import (the header, the reference cells, the draft and org-unit checks and
+  the write) lives in `Letflow.Entities.OpeningLineImport`; the assets module writes its opening
+  lines the same way and the owner read the two copies as one import written twice (T-4819). This
+  file holds the stock's own parts: the reference cells, the shape of the line and the write.
+
   Per row, the first refusal wins and a refusal before the write writes nothing:
 
     1. each reference cell holds the external id of its target under the SAME external-ref system as
@@ -25,17 +30,14 @@ defmodule Letflow.Modules.Stock.Documents.OpeningImport do
   unused: the core owns the rollback. This file names no `Records` call and holds no Owner.
   """
 
-  import Ecto.Query, only: [from: 2]
-
   alias Letflow.Entities.ExternalRef
-  alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.OpeningLineImport
   alias Letflow.Modules.CatalogItems
   alias Letflow.Modules.Locations
   alias Letflow.Modules.Org
   alias Letflow.Modules.Stock.Documents
   alias Letflow.Modules.Stock.Documents.OpeningShape
   alias Letflow.Modules.Stock.PostingRules
-  alias Letflow.Repo
 
   # {cell, owning module, entity type, required}
   @refs [
@@ -55,89 +57,33 @@ defmodule Letflow.Modules.Stock.Documents.OpeningImport do
           | {:error, term()}
   def row(
         prefix,
-        %{entity_type: "stock_opening_line", external_ref: %ExternalRef{} = ref} = entry,
+        %{entity_type: "stock_opening_line", external_ref: %ExternalRef{}} = entry,
         ctx
       )
       when is_binary(prefix) do
-    cells = entry.field_values
-
-    with {:ok, header} <- find_header(prefix, cells, ref.system),
-         {:ok, resolved} <- resolve(prefix, cells, ref.system),
-         {:ok, document} <- fetch_document(prefix, header),
-         :ok <- draft(document),
-         :ok <- same_unit(document, resolved),
-         {:ok, line} <- line(prefix, cells, resolved, ref),
-         {:ok, {line_id, outcome}} <-
-           Documents.upsert_opening_line(prefix, header["document_id"], line, ctx.actor_id) do
-      {:ok, %{record_id: line_id, outcome: outcome}}
-    end
+    OpeningLineImport.row(prefix, entry, ctx, spec())
   end
 
-  # -- references ---------------------------------------------------------------------------------
-
-  defp find_header(prefix, cells, system) do
-    case cells["header_id"] do
-      cell when is_binary(cell) ->
-        query =
-          from(r in Latest,
-            where:
-              r.entity_type == "stock_opening" and not r.deleted and
-                fragment("?->>'external_ref_system' = ?", r.field_values, ^system) and
-                fragment("?->>'external_ref_id' = ?", r.field_values, ^cell),
-            order_by: [asc: r.record_id],
-            select: r.field_values,
-            limit: 1
-          )
-
-        case Repo.one(query, prefix: prefix) do
-          %{"document_id" => id} = fv when is_binary(id) -> {:ok, fv}
-          _none -> {:error, {:reference_not_found, "header_id"}}
-        end
-
-      _absent_or_not_text ->
-        {:error, {:reference_not_found, "header_id"}}
-    end
+  defp spec do
+    %{
+      header_entity_type: "stock_opening",
+      refs: Enum.map(@refs, &ref_spec/1),
+      fetch_document: &Documents.fetch/2,
+      upsert_line: &Documents.upsert_opening_line/4,
+      build_line: &build_line/5
+    }
   end
 
-  defp resolve(prefix, cells, system) do
-    Enum.reduce_while(@refs, {:ok, %{}}, fn {field, mod, type, required}, {:ok, acc} ->
-      case {Map.get(cells, field), required} do
-        {nil, false} ->
-          {:cont, {:ok, acc}}
-
-        {cell, _} when is_binary(cell) ->
-          case mod.lookup_by_external_ref(prefix, type, system, cell) do
-            {:ok, %{"active" => false}} -> {:halt, {:error, {:reference_inactive, field}}}
-            {:ok, %{"record_id" => id}} -> {:cont, {:ok, Map.put(acc, field, id)}}
-            {:error, :not_found} -> {:halt, {:error, {:reference_not_found, field}}}
-          end
-
-        _absent_or_not_text ->
-          {:halt, {:error, {:reference_not_found, field}}}
-      end
-    end)
+  defp ref_spec({field, mod, type, required}) do
+    {field, fn prefix, system, cell -> mod.lookup_by_external_ref(prefix, type, system, cell) end,
+     required}
   end
-
-  # -- document -----------------------------------------------------------------------------------
-
-  defp fetch_document(prefix, header) do
-    case Documents.fetch(prefix, header["document_id"]) do
-      {:ok, %{kind: "opening"} = document} -> {:ok, document}
-      _other -> {:error, {:reference_not_found, "header_id"}}
-    end
-  end
-
-  defp draft(%{state: "draft"}), do: :ok
-  defp draft(_document), do: {:error, :document_not_draft}
-
-  defp same_unit(%{org_unit_id: unit}, %{"org_unit_id" => unit}), do: :ok
-  defp same_unit(_document, _resolved), do: {:error, :org_unit_mismatch}
 
   # -- the line -----------------------------------------------------------------------------------
 
   # The cells that reach the shape check: the plain value cells, the resolved ids (not the header and
   # org unit, which the module sets) and the row's own ref pair (it wins over any cell).
-  defp line(prefix, cells, resolved, %ExternalRef{system: system, id: id}) do
+  defp build_line(prefix, cells, resolved, _document, %ExternalRef{system: system, id: id}) do
     raw =
       cells
       |> Map.take(@plain)

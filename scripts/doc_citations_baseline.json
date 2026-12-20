@@ -10,9 +10,6 @@
  "docs/bp/hr/codes-table.md": [
   "value:priv/country_pack/KZ/time_codes.json:400"
  ],
- "docs/bp/hr/h9-working-calendar.md": [
-  "value:working_calendar_2026.json:2027"
- ],
  "docs/bp/hr/hr-audit-2026-12.md": [
   "value:working_calendar_2026.json:2027"
  ],
@@ -21,9 +18,5 @@
  ],
  "docs/frontend/frontend-requirements.md": [
   "value:priv/keycloak/realms/bpm-default.json:0035"
- ],
- "docs/status/ci-shard-balance-2026-10-24.md": [
-  "value:test/shard_manifest.txt:40115295981",
-  "value:test/shard_manifest.txt:40137149046"
  ]
 }

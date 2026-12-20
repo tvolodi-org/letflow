@@ -508,6 +508,8 @@ defmodule Letflow.Api.Authorization do
           | :RoleScopeGrantsManage
           | :RoleGrantsRead
           | :RoleGrantsManage
+          | :CustomRolesRead
+          | :CustomRolesManage
           | :ServicePrincipalManage
           | :TenantSettingsManage
           | :PromotionsRead
@@ -1695,6 +1697,14 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("GET", "/tenant/role-grants"), do: :RoleGrantsRead
   def endpoint_policy_key("PUT", "/tenant/role-grants"), do: :RoleGrantsManage
 
+  # T-4706 -- Letflow.Routers.TenantCustomRoles, mounted at /tenant/custom-roles (tenant-defined
+  # roles, owner decision 15 Dec 2026): policy keys over the EXISTING :UsersGroupsRolesManage.
+  def endpoint_policy_key("GET", "/tenant/custom-roles"), do: :CustomRolesRead
+  def endpoint_policy_key("GET", "/tenant/custom-roles/grantable"), do: :CustomRolesRead
+  def endpoint_policy_key("POST", "/tenant/custom-roles"), do: :CustomRolesManage
+  def endpoint_policy_key("PUT", "/tenant/custom-roles/:name"), do: :CustomRolesManage
+  def endpoint_policy_key("DELETE", "/tenant/custom-roles/:name"), do: :CustomRolesManage
+
   # REQ-403 — Letflow.Routers.Me's new route, mounted at /me (full path
   # /api/v1/me/modules). See this module's moduledoc "MyModulesRead" section
   # and lib/letflow/design/req403-module-install-route.md §5.3.
@@ -2046,6 +2056,8 @@ defmodule Letflow.Api.Authorization do
              :RoleScopeGrantsManage,
              :RoleGrantsRead,
              :RoleGrantsManage,
+             :CustomRolesRead,
+             :CustomRolesManage,
              :ServicePrincipalManage
            ],
       do: :UsersGroupsRolesManage
