@@ -4649,5 +4649,56 @@
     "scenario": null,
     "status": "planned",
     "requirement": "no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3)"
+  },
+  {
+    "id": "BP-STOCK-60",
+    "area": "stock",
+    "title": "A tenant copy of the receipt process replaces the module's process for that tenant (binding)",
+    "description": "PARTLY built (20 Dec 2026). The tenant administrator copies stock_receipt, changes the copy, binds it to the standard name and the module's issue route runs the copy for that tenant only; unbinding restores the standard. Built: the binding row, the lookup at start, ensure_locked for a bound copy (T-4690). NOT built: the binding routes and permission (B2), the activation of a copy with module_writes (B3), the four-eyes switch (P4), the web screen (B8). The runner scenario plays the baseline now and carries blocked_by on every step that needs an unbuilt piece. Design: docs/bp/tenant-process-binding.md; docs/design/module-process-conversion.md section 5.",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "ProcessBindingsManage (not built)"
+      },
+      {
+        "role": "STOREKEEPER",
+        "permission": "StockPost"
+      }
+    ],
+    "preconditions": [
+      "the stock module is installed on the company"
+    ],
+    "inputs": [
+      "item",
+      "place",
+      "org_unit",
+      "responsible"
+    ],
+    "outputs": [],
+    "refusals": [
+      "422 locked_node_changed for a copy whose locked node was edited (not built)"
+    ],
+    "status": "partial",
+    "automation": "scripted",
+    "security": false,
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "stock_receipt/post"
+        ],
+        "route": [
+          "POST /api/v1/modules/stock/documents"
+        ],
+        "code_refs": [
+          "lib/letflow/definitions/bindings.ex",
+          "lib/letflow/definitions/process_definition_binding.ex",
+          "lib/letflow/modules/stock/documents/posting.ex"
+        ],
+        "result": "baseline read runs; binding steps blocked until B2, B3, P4 are built"
+      }
+    ],
+    "scenario": "test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json"
   }
 ]
