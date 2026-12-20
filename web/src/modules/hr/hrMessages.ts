@@ -3,6 +3,7 @@
  *  browser scenario checks its labels against this catalogue. The Chief HR Officer screen's texts are gone with
  *  the screen itself (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of people). */
 import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
+import { hrOrderHistoryMessages } from './hrOrderHistoryMessages'
 
 /** The three languages of the screens of the module (the catalogue, the tables of labels). */
 type Lang = 'en' | 'ru' | 'kk'
@@ -2372,5 +2373,11 @@ export const TIME_KIND_LABELS: Record<string, { en: string; ru: string; kk: stri
   absence: { en: 'Absence without a reason', ru: 'Отсутствие без уважительной причины', kk: 'Дәлелді себепсіз келмеу' },
 }
 
-export const hrMessages = { en, ru, kk }
+export const hrMessages = {
+  // The words of the history section of the order screen (the gap analysis P-03, BP-HR-23) live in
+  // their own file, so a task of the module that adds its own words does not write into these lines.
+  en: { ...en, ...hrOrderHistoryMessages.en },
+  ru: { ...ru, ...hrOrderHistoryMessages.ru },
+  kk: { ...kk, ...hrOrderHistoryMessages.kk },
+}
 export const HrIntlProvider = createModuleIntlProvider(hrMessages)
