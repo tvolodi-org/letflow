@@ -50,8 +50,11 @@
     "a caller without HrAccess gets 403 on the list of the series; nothing changes"
   ],
   "scenario": null,
-  "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.",
+  "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. NOT WALKED YET: the row stays 'partial' until the first nightly verdict of the file is green (the operator adds the file to the nightly set, D-275); no status is flipped before that verdict. The desk-walk of task T-4827 (gap analysis P-04) checked the file against the code at origin/main = b9dde1c77: every API path of the run is a route of the product, every Russian text of the run is in the catalogue of the module and every test id of the run is in the screen it addresses (the verifier of the task folder: 74 checks over the three files of the task, 0 failed). WHAT THE FILE CHECKS: the officer reads the numbering of the three series with their counters and the gap log, sets the last used number of the Л/С series to the number it already holds (the counter does not move, the audit line is written) and asks for a number below the one the К series has issued (the server refuses it with a readable sentence and nothing changes). WHAT IT DOES NOT COVER: the rows of the gap log (only its heading is checked); the П series (only the Л/С and the К series are set); the refusal of a caller without HrAccess (no step of the run asks for a 403); the print of the order that took the number.",
   "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
   "status": "partial",
-  "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json"
+  "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json",
+  "tests": [
+    "test/uat/browser/BP-HR-24-order-numbering-ui.json"
+  ]
 }
