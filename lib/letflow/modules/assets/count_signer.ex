@@ -3,8 +3,16 @@ defmodule Letflow.Modules.Assets.CountSigner do
   REQ-819 / GH #4372 (asset count slice K4, owner decision D-128, spec `docs/assets/asset-count.md`
   section 5): who may decide the lines of a count result and sign it.
 
-  The signer is a member of the group of a `tenant_role` row of kind `process_routing_role` whose
-  name is the tenant setting `count_signer_role` (default `accountant`, `Settings.count_signer_role/1`).
+  T-4880 (owner, 15 Dec: one way to do a thing across modules): WHO signs is decided by the platform approval
+  route of the module `assets` (`Letflow.Approval.Routes`, saved by `PUT /approval-routes/assets`). Its FIRST stage
+  names a role or one person; the caller must be that person or hold that role. A count is signed by one person,
+  so a route of several stages or a `how_many` above 1 is read through its first stage only (the count carries no
+  decision rows). No row is no route, and then today's rule stays: the tenant setting `count_signer_role`
+  (default `accountant`, `Settings.count_signer_role/1`) names the role, so an existing tenant behaves as before
+  without a data migration (the setting IS its default route). The self-approval audit is unchanged: `sign/3`
+  stores `signer_id` and `signer_in_commission`.
+
+  A role signer is a member of the group of a `tenant_role` row of kind `process_routing_role`.
   There is no fallback to another role and no administrator bypass: the roles of the token are never
   read. `Letflow.Tasks.resolve_principal_scope/2` lists the role names of every kind, so this module
   checks the kind itself: a `platform_role` row of the same name makes the role "not configured".
@@ -14,26 +22,48 @@ defmodule Letflow.Modules.Assets.CountSigner do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Letflow.Approval.Route
   alias Letflow.Identity.TenantRole
   alias Letflow.Modules.Assets.Settings
   alias Letflow.Repo
   alias Letflow.Tasks
 
-  @doc "The configured role name of the tenant."
+  @module_id "assets"
+
+  @doc "The role name that signs (the route's first stage, else the tenant setting); \"\" for a route that names a person."
   @spec role(String.t()) :: String.t()
-  def role(prefix) when is_binary(prefix), do: Settings.count_signer_role(prefix)
+  def role(prefix) when is_binary(prefix) do
+    case signer(prefix) do
+      {:role, name} -> name
+      {:user, _id} -> ""
+    end
+  end
+
+  # The route of the module wins; no route (or no readable stage) is the setting.
+  defp signer(prefix) do
+    case Repo.get_by(Route, [module_id: @module_id], prefix: prefix) do
+      %Route{stages: [%{"who" => %{"role" => role}} | _]} when is_binary(role) -> {:role, role}
+      %Route{stages: [%{"who" => %{"user_id" => id}} | _]} when is_binary(id) -> {:user, id}
+      _none -> {:role, Settings.count_signer_role(prefix)}
+    end
+  end
 
   @doc "`%{\"name\", \"configured\", \"held\"}`: whether the role is set up and whether `user_id` holds it."
   @spec status(String.t(), term()) :: map()
   def status(prefix, user_id) when is_binary(prefix) do
-    name = role(prefix)
-    configured = configured?(prefix, name)
+    case signer(prefix) do
+      {:user, id} ->
+        %{"name" => "", "configured" => true, "held" => to_string(user_id) == id}
 
-    %{
-      "name" => name,
-      "configured" => configured,
-      "held" => configured and held?(prefix, user_id, name)
-    }
+      {:role, name} ->
+        configured = configured?(prefix, name)
+
+        %{
+          "name" => name,
+          "configured" => configured,
+          "held" => configured and held?(prefix, user_id, name)
+        }
+    end
   end
 
   @doc "`:ok`, `{:error, :signer_role_not_configured}` or `{:error, :signer_role_not_held}`."

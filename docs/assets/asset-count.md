@@ -141,15 +141,20 @@ Rules (K4 fixed these, in `CountResult`):
 
 ## 5. Signed result and the signer [D]
 
-- **Signer = a configured role.** Module setting `count_signer_role` of the tenant's `assets` install (a string of 1 to
-  128 codepoints, the `RoleRegistry` name limit); absent means the default `"accountant"`. The tenant administrator
-  sets it with the existing `PUT /tenant/modules/assets/settings` (`ModulesManage`). The tenant maps people to it in the
-  role-based access subsystem as for any process step: a `process_routing_role` row with that name bound to a group
-  (`POST /roles`), and users in that group. A tenant that uses the swiftroute naming sets `role-accountant`.
+- **Signer = the first stage of the platform approval route of `assets`** (T-4880, owner 15 Dec: one way to do a
+  thing across modules). The tenant administrator saves the route with `PUT /approval-routes/assets`; its first stage
+  names a role (every holder may sign) or one person (only that person may sign). A route of several stages or a
+  `how_many` above 1 is read through its first stage only: a count is signed by one call and carries no decision rows.
+- **No route row = the setting.** Without an `assets` route the module setting `count_signer_role` of the tenant's
+  `assets` install names the role (a string of 1 to 128 codepoints, the `RoleRegistry` name limit; absent means the
+  default `"accountant"`), set with `PUT /tenant/modules/assets/settings` (`ModulesManage`). Existing tenants keep this
+  behaviour unchanged. The tenant maps people to a role as for any process step: a `process_routing_role` row with that
+  name bound to a group (`POST /roles`). A tenant that uses the swiftroute naming sets `role-accountant`.
 - **Who may sign**: an interactive user who reaches the asset routes (`AssetsRead`, tenant-wide, the existing guard) AND
-  holds the configured role through a group (`Letflow.Tasks.resolve_principal_scope/2`, only rows of kind
-  `process_routing_role` count). TENANT_ADMIN and PLATFORM_ADMIN get no bypass: an administrator who is not in the
-  role's group is refused like anyone else.
+  is the person the route's first stage names, or holds its role (or the setting's role when there is no route) through
+  a group (`Letflow.Tasks.resolve_principal_scope/2`, only rows of kind `process_routing_role` count). TENANT_ADMIN and
+  PLATFORM_ADMIN get no bypass: an administrator who is not the named person or in the role's group is refused like
+  anyone else.
 - **No silent fallback**: if the tenant has no `process_routing_role` row with the configured name, the count screen
   shows "the signing role <name> is not set up in this company" and the sign action is refused
   `signer_role_not_configured`; a user outside the role gets `signer_role_not_held`. The count stays `sheet_signed`.

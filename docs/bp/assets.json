@@ -1165,10 +1165,10 @@
     "id": "BP-ASSETS-12",
     "area": "assets",
     "title": "Asset count: result decisions and signing",
-    "description": "The person holding the tenant's signer role reads the count result, records a decision per line and signs; signing saves DRAFT asset documents and issues the result document; it never posts.",
+    "description": "The signer (the first stage of the platform approval route of assets; the count_signer_role setting only when the tenant has no route) reads the count result, records a decision per line and signs; signing saves DRAFT asset documents and issues the result document; it never posts.",
     "actors": [
       {
-        "role": "tenant signer role (count_signer_role, default accountant)",
+        "role": "signer of the assets approval route (no route: count_signer_role, default accountant)",
         "permission": "AssetsRead + the signer role check in the handler"
       }
     ],
