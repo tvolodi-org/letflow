@@ -9,7 +9,7 @@ defmodule Letflow.Modules.Assets.FormDa3Test do
   use ExUnit.Case, async: true
 
   alias Letflow.Documents.FormPrint
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Modules.Assets.PrintText
   alias Letflow.Modules.Assets.FormDa3
   alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
 
@@ -70,7 +70,7 @@ defmodule Letflow.Modules.Assets.FormDa3Test do
   end
 
   defp line(data), do: data |> Map.fetch!("lines") |> hd()
-  defp money(v), do: DocumentPrint.number(v, :ru)
+  defp money(v), do: PrintText.number(v, :ru)
 
   test "F1 maps the stored facts" do
     data = FormDa3.data(writeoff(), names(), "ru")
