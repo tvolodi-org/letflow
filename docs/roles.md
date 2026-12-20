@@ -3,7 +3,7 @@
 Decision record: `docs/migration/decisions/0046-admin-scopes-and-role-charter.md` (cite as "0046 D<n>").
 This is the current state after REQ-446..448. Nine built-in roles, in the order of
 `Letflow.Api.Authorization.roles/0` (the six existing roles, then TENANT_ADMIN, TENANT_AUDITOR, STOREKEEPER).
-The set is closed: a module cannot create a role (0046 D10). STOREKEEPER (D-093) was added by a human decision, see `docs/migration/decisions/0081-storekeeper-role.md`.
+The platform role set is closed: a module cannot create a role (0046 D10). A tenant may define named permission bundles from a closed list of grantable permissions (see Custom roles). STOREKEEPER (D-093) was added by a human decision, see `docs/migration/decisions/0081-storekeeper-role.md`.
 
 Two scopes. Platform scope = the organisation operating Letflow. Tenant scope = one customer
 organisation, inside its own tenant only. The platform tenant is the one tenant named by server
@@ -162,6 +162,26 @@ These hold for a tenant stored as `on` (REQ-519). The operator runbook `docs/run
 - LIMIT-MULTI-NODE-SHADOW-FLUSH: the evidence flush before an `on` flip (`ShadowWindow.flush_evidence/0`) flushes only the local node's in-memory counters. With several nodes, the other nodes' unflushed would-deny counters are invisible to the gate (a failed flush only makes the gate stricter on that node). CONDITION: a multi-node deployment needs a cross-node flush of ShadowWindow counters before an `on` flip.
 - LIMIT-IDP-SERVICE-ACCOUNT-ADMIN: "interactive" means the credential is `:oidc`. An unflagged IdP service account holding TENANT_ADMIN passes the flip PUT and is counted by gate fact 4 (`zero_tenant_wide_admins`) as an interactive admin. Flag every such account as a service principal (`PUT /users/:id/service-principal`) before any pilot.
 - LIMIT-EMERGENCY-RESHADOW: the shadow window starts at the latest flip entry (both `scope.enforcement_enabled` and `scope.enforcement_disabled`), so an emergency `on` to `shadow` makes the shadow window restart: a full new window is needed before `on` can be set again. This is safe by design.
+
+## Custom roles (tenant-defined)
+
+The platform role set above stays closed. On top of it a tenant may define **custom roles**:
+named permission bundles (owner decision 15 Dec 2026, standard RBAC; amendment of 0046 D10).
+
+- **What it is.** A name and a list of permissions. It is not one of the built-in roles and never
+  becomes one. The tenant administrator manages them with `GET/POST /tenant/custom-roles`,
+  `PUT/DELETE /tenant/custom-roles/:name` and reads the choices from `GET /tenant/custom-roles/grantable`.
+  The permission is `UsersGroupsRolesManage` held tenant-wide by an interactive credential.
+- **What may be in a bundle.** Only the closed list of grantable permissions
+  (`Authorization.grantable_custom/0`: the permissions a tenant may already add to a built-in role,
+  such as the module-restricted ones like `HrAccess`). Anything else is refused with 422 naming it.
+- **How it is assigned.** By group binding: a group is bound to the custom role's name with the
+  ordinary `POST /roles` and `POST /roles/:id/rebind`, and every member of the group holds the bundle.
+  A custom role cannot be deleted while a group is bound, unless the delete asks to unbind (the audit
+  line says so).
+- **What it cannot do.** It carries no administrator permission and no platform permission, it
+  cannot change a built-in role, its name may not be a built-in role name or a process-routing role
+  name, and it is never visible to another tenant. Every write is audited.
 
 ## Matrix
 
