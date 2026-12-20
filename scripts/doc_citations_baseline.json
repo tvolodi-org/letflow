@@ -1,14 +1,4 @@
 {
- "docs/bp/assets.ru-review.m4.md": [
-  "value:priv/print_forms/messages.json:106",
-  "value:priv/print_forms/messages.json:130",
-  "value:priv/print_forms/messages.json:131",
-  "value:priv/print_forms/messages.json:189",
-  "value:priv/print_forms/messages.json:207",
-  "value:priv/print_forms/messages.json:222",
-  "value:priv/print_forms/messages.json:237",
-  "value:priv/print_forms/messages.json:438"
- ],
  "docs/bp/backlog-sharpened-master.review.md": [
   "value:master07_code_tags.csv:134"
  ],
@@ -30,9 +20,6 @@
   "value:priv/modules/hr/entity_definitions/hr_time_record.json:450",
   "value:priv/print_forms/messages.json:400"
  ],
- "docs/bp/hr/h9-working-calendar.md": [
-  "value:working_calendar_2026.json:2027"
- ],
  "docs/bp/hr/hr-audit-2026-12.md": [
   "value:working_calendar_2026.json:2027"
  ],
@@ -50,9 +37,5 @@
  ],
  "docs/security-probes/G-12.md": [
   "value:priv/security/advisory-allow.json:2026"
- ],
- "docs/status/ci-shard-balance-2026-10-24.md": [
-  "value:test/shard_manifest.txt:40115295981",
-  "value:test/shard_manifest.txt:40137149046"
  ]
 }
