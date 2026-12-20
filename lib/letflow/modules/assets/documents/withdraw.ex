@@ -28,6 +28,7 @@ defmodule Letflow.Modules.Assets.Documents.Withdraw do
   require Logger
 
   alias Letflow.Audit
+  alias Letflow.Definitions.Bindings
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Documents
   alias Letflow.Engine
@@ -170,7 +171,7 @@ defmodule Letflow.Modules.Assets.Documents.Withdraw do
         select: d.id
       ),
       prefix: prefix
-    )
+    ) ++ Enum.flat_map(names, &Bindings.ids_for(prefix, &1))
   end
 
   # Stage 2 of D-224 (an administrator override) is not built: only the author passes.
