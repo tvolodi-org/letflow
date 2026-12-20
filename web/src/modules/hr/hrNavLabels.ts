@@ -5,6 +5,7 @@ import type { ModuleWords } from '@/modules/types'
 export const hrNavLabels: ModuleWords = {
   en: {
     '/admin/hr/employees': 'Employees (HR)',
+    '/admin/hr/calendar': 'Working calendar',
     '/admin/hr/orders': 'Orders',
     '/admin/hr/orders?filter=signature': 'Orders waiting for signature',
     '/admin/hr/series': 'Order numbering',
@@ -14,6 +15,7 @@ export const hrNavLabels: ModuleWords = {
   },
   ru: {
     '/admin/hr/employees': 'Сотрудники (HR)',
+    '/admin/hr/calendar': 'Рабочий календарь',
     '/admin/hr/orders': 'Приказы',
     '/admin/hr/orders?filter=signature': 'Приказы, ожидающие подписи',
     '/admin/hr/series': 'Нумерация приказов',
@@ -23,6 +25,7 @@ export const hrNavLabels: ModuleWords = {
   },
   kk: {
     '/admin/hr/employees': 'Қызметкерлер (HR)',
+    '/admin/hr/calendar': 'Жұмыс күнделі',
     '/admin/hr/orders': 'Бұйрықтар',
     '/admin/hr/orders?filter=signature': 'Қол қоюды күтетін бұйрықтар',
     '/admin/hr/series': 'Бұйрықтарды нөмірлеу',

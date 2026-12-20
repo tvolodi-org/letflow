@@ -23,6 +23,9 @@ defmodule Letflow.Modules.MenuManifestsTest do
     ],
     "hr" => [
       {"/admin/hr/employees", :HrAccess},
+      # T-4830 (HR slice H9, build row H9-3): the working calendar of a year is a page of the
+      # module and is in the side menu (the owner checklist 6 and 22).
+      {"/admin/hr/calendar", :HrAccess},
       {"/admin/hr/orders", :HrAccess},
       {"/admin/hr/orders?filter=signature", :HrOrdersSignRead},
       {"/admin/hr/series", :HrAccess},
@@ -127,6 +130,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
              "/admin/hr/orders?filter=signature" => "hr.staff_records",
              "/admin/hr/series" => "hr.staff_records",
              "/admin/hr/registers/contracts" => "hr.staff_records",
+             "/admin/hr/calendar" => "hr.time_and_payroll",
              "/hr/timesheets" => "hr.time_and_payroll"
            }
   end
@@ -210,7 +214,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
       end
     end
 
-    test "a person with HrAccess gets the HR groups and the five items" do
+    test "a person with HrAccess gets the HR groups and the seven items" do
       answer = Menu.for_caller(["org", "hr"], ["HrAccess"])
 
       assert answer["modules"] == ["org", "hr"]
@@ -218,7 +222,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
       assert Enum.sort(Enum.map(answer["groups"], & &1["key"])) ==
                ["hr.hiring", "hr.hr", "hr.staff_records", "hr.time_and_payroll"]
 
-      assert length(answer["items"]) == 6
+      assert length(answer["items"]) == 7
     end
 
     test "a person without the permission gets the module's name and nothing of it" do
