@@ -90,6 +90,21 @@ STOCK_PACK_BUMP_SOURCE_RE = re.compile(
     r"lib/letflow/definitions/module_writes\.ex$|test/fixtures/previous_packs/stock_|"
     r"test/letflow/modules/stock/pack_bump_fixture\.exs$)"
 )
+# T-4858: the stock print routes of the plain act (no form) and the FormPrint call sites. T-4733
+# broke them (422 for 200) and the merge CI stayed green: the router tests that serve the
+# routes were only candidates, deferred to the nightly run by the budget. For a diff that
+# touches the print code they are mandatory checks.
+STOCK_PRINT_TESTS = [
+    "test/letflow/modules/stock/form_z1_router_test.exs",
+    "test/letflow/modules/stock/form_z2_router_test.exs",
+    "test/letflow/modules/stock/form_z6_router_test.exs",
+    "test/letflow/modules/stock/document_print_router_test.exs",
+    "test/letflow/documents/form_print_company_template_test.exs",
+]
+STOCK_PRINT_SOURCE_RE = re.compile(
+    r"^(lib/letflow/modules/stock/(router\.ex$|document_print[^/]*\.ex$|form_[^/]*\.ex$)|"
+    r"lib/letflow/documents/form_print[^/]*(\.ex$|/)|priv/print_forms/)"
+)
 # T-2137: single-module selective mode.
 # Regex to extract <m> from module-scoped paths: priv/modules/<m>/*, lib/letflow/modules/<m>/*,
 # test/letflow/modules/<m>/*.  Top-level files (no subdirectory) do not match.
@@ -1100,6 +1115,8 @@ def inventory_tests(changed, all_tests, root):
         required.update(activation_tests(root))
     if any(STOCK_PACK_BUMP_SOURCE_RE.search(p) for p in changed):
         required.add(STOCK_PACK_BUMP_TEST)
+    if any(STOCK_PRINT_SOURCE_RE.search(p) for p in changed):
+        required.update(STOCK_PRINT_TESTS)
     # T-2691: the whole-tree source scans pin the tree they read, so a backend-source diff
     # may break them. They are mandatory checks, not candidates: a deferred scan is a scan
     # that does not run until the nightly job.
