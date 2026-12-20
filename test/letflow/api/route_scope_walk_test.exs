@@ -412,6 +412,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/orders/:id", :tenant_wide},
                  {"PATCH", "/orders/:id", :tenant_wide},
                  {"DELETE", "/orders/:id", :tenant_wide},
+                 # T-4826: the history of one order (P-02), declared tenant-wide
+                 {"GET", "/orders/:id/history", :tenant_wide},
                  # T-4442: the documents of one employee card (H7-1), declared tenant-wide
                  {"GET", "/employees/:id/documents", :tenant_wide},
                  # T-4407: the change of a card and its change log (H1 B4), declared tenant-wide
@@ -600,7 +602,11 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  # T-4401: the time-codes table routes (router-local paths), all tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:kind", :tenant_wide},
-                 {"DELETE", "/:kind", :tenant_wide}
+                 {"DELETE", "/:kind", :tenant_wide},
+                 # T-4861: the process-bindings routes (router-local paths), all tenant-wide
+                 {"GET", "/", :tenant_wide},
+                 {"PUT", "/:standard_key", :tenant_wide},
+                 {"DELETE", "/:standard_key", :tenant_wide}
                ])
 
       assert scopes |> Enum.map(fn {router, _entry} -> router end) |> Enum.uniq() |> Enum.sort() ==
@@ -620,6 +626,7 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  Letflow.Routers.Labels,
                  Letflow.Routers.NotificationTemplates,
                  Letflow.Routers.TimeCodes,
+                 Letflow.Routers.ProcessBindings,
                  Letflow.Routers.NotificationDeliveries,
                  # REQ-575
                  Letflow.Routers.NumberSequences,

@@ -41,6 +41,7 @@ defmodule Letflow.Modules.Hr.Router do
   | `GET /orders/:id` | 200 the order; 404 for any id that is not an order of this tenant (INV-5) |
   | `PATCH /orders/:id` | 200 the order; 422 `order_not_draft` |
   | `DELETE /orders/:id` | 204; 422 `order_not_draft` |
+  | `GET /orders/:id/history` | 200 `{"items": [...], "truncated": bool}` (the facts of the order's life); 404 for any id that is not an order of this tenant (INV-5) |
 
   T-4426 (H2 B3): `POST /orders/:id/approve` (Execute and approve, mode one person) answers 200 with
   the order and its formatted `number`; 422 `order_not_draft`, `order_date_outside_period`,
@@ -53,6 +54,11 @@ defmodule Letflow.Modules.Hr.Router do
   T-4427 (H2 B4): `POST /orders/:id/cancel` (body `reason`, `basis`, optional `order_date`) creates
   the cancelling draft, 201; 422 `order_not_cancellable`. Approving that draft through
   `/approve` cancels the cited order, reverses its kind and logs its number in the gap log.
+
+  T-4826 (H2; the gap analysis P-02, BP-HR-23) adds the history of one order:
+  `GET /orders/:id/history` answers 200 `{"items": [...], "truncated": bool}` with the facts of the
+  order's life (the row is the fact, the actor, the display name of the actor and the instant), and
+  404 for any id that is not an order of this tenant (INV-5, INV-10).
 
   T-4428 (H2 B5) adds the print of an order and the two states after the approval:
 
@@ -440,6 +446,17 @@ defmodule Letflow.Modules.Hr.Router do
     case Orders.delete(prefix(conn), id, opts(conn)) do
       {:ok, _order} -> Response.no_content(conn)
       {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
+  # T-4826 (H2; the gap analysis P-02, BP-HR-23): the history of one order -- the facts of its
+  # life (created, changed, executed, approved, printed, closed, cancelled, deleted), oldest
+  # first. The history is the record's own versioned history, so a deleted draft keeps it.
+  # 404 for any id that is not an order of this tenant (INV-5, INV-10).
+  authz_get "/orders/:id/history", :HrAccess, scope: :tenant_wide do
+    case Orders.history(prefix(conn), conn.params["id"]) do
+      {:ok, page} -> Response.ok(conn, page)
+      {:error, :not_found} -> Response.not_found(conn)
     end
   end
 
