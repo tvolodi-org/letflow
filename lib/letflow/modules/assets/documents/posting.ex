@@ -38,6 +38,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   require Logger
 
   alias Letflow.Definitions
+  alias Letflow.Definitions.Bindings
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Documents.Document
@@ -75,10 +76,21 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
   """
   @spec ensure_active(String.t(), String.t(), map() | nil) :: :ok | :error
   def ensure_active(prefix, name, activator) when is_binary(prefix) and is_binary(name) do
-    case Definitions.get_active_by_name(name, prefix: prefix) do
-      {:ok, row} -> if assets_stamped?(row), do: :ok, else: :error
-      {:error, :not_found} -> activate_draft(prefix, name, activator)
-      _other -> :error
+    # T-4872 (D-253): a tenant that bound its own copy of `name` runs the copy; a bound copy that is not
+    # active or not eligible is refused, never a silent fall back to the module's row.
+    case Bindings.resolve(prefix, name) do
+      :standard ->
+        case Definitions.get_active_by_name(name, prefix: prefix) do
+          {:ok, row} -> if assets_stamped?(row), do: :ok, else: :error
+          {:error, :not_found} -> activate_draft(prefix, name, activator)
+          _other -> :error
+        end
+
+      {:bound, copy} ->
+        if Bindings.eligible?(copy, name, prefix), do: :ok, else: :error
+
+      {:error, :bound_definition_not_active} ->
+        :error
     end
   end
 
@@ -356,14 +368,32 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
 
   defp attempt(prefix, name, key_prefix, version_id, doc_id, vars, actor, tries_left) do
     n = 1 + instance_count(prefix, name, doc_id)
+    retry = {name, key_prefix, version_id, doc_id, vars, actor, tries_left}
 
     attrs = %{
-      definition_name: name,
       initial_variables: vars,
       actor_id: actor,
       idempotency_key: "#{key_prefix}:#{version_id}:#{n}"
     }
 
+    # T-4872: the key resolves first; a bound copy is started BY ID (`module_start: true` still applies).
+    case Bindings.resolve(prefix, name) do
+      :standard ->
+        create_instance(Map.put(attrs, :definition_name, name), prefix, retry)
+
+      {:bound, copy} ->
+        create_instance(Map.put(attrs, :definition_id, copy.id), prefix, retry)
+
+      {:error, :bound_definition_not_active} ->
+        {:error, :definition_not_active}
+    end
+  end
+
+  defp create_instance(
+         attrs,
+         prefix,
+         {name, key_prefix, version_id, doc_id, vars, actor, tries_left}
+       ) do
     # T-2444: module code starts its own write definitions (the public start is refused)
     case Engine.create(attrs, prefix: prefix, module_start: true) do
       {:ok, %{replayed: true, status: status}} when status != :active and tries_left > 1 ->
@@ -388,7 +418,7 @@ defmodule Letflow.Modules.Assets.Documents.Posting do
         select: d.id
       ),
       prefix: prefix
-    )
+    ) ++ Bindings.ids_for(prefix, name)
   end
 
   defp instance_count(prefix, name, doc_id) do
