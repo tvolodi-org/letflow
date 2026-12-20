@@ -38,7 +38,7 @@ import { useToast } from '@/hooks/useToast'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import type { RendererState } from '@/utils/classifyError'
 import { calendarRefusalId, hrCalendarApi, hrCalendarQueryKeys, type CalendarDay } from './hrCalendar.api'
-import { HrIntlProvider, WEEKDAY_LETTERS } from './hrMessages'
+import { HrIntlProvider, MONTH_NAMES, WEEKDAY_LETTERS } from './hrMessages'
 
 /** The address of the screen: the list of the days, and the day that is open in the panel. */
 const CALENDAR_PATH = '/admin/hr/calendar'
@@ -125,6 +125,9 @@ function HrCalendarInner() {
 
   const weekdays = mondayFirst(WEEKDAY_LETTERS[(intl.locale as 'en' | 'ru' | 'kk')] ?? WEEKDAY_LETTERS.en)
   const gridMonth = `${year}-${pad(month)}`
+  /** The month of the grid as a NAME and a year: the heading of the grid shows a name, not the code of
+   *  the month (the names are the module's own table, `MONTH_NAMES`, the shape of the timesheet). */
+  const monthLabel = `${(MONTH_NAMES[(intl.locale as 'en' | 'ru' | 'kk')] ?? MONTH_NAMES.en)[month - 1]} ${year}`
   const day = openDay.data
   /** The other half of a swap: it is a day of the same year, so the list holds it. */
   const pair = day?.pair_id ? days.find((row) => row.id === day.pair_id) : undefined
@@ -260,7 +263,7 @@ function HrCalendarInner() {
                     {t('hr.calendar.month.prev')}
                   </Button>
                   <h2 className="lf-calendar-month mono" data-testid="hr-calendar-month">
-                    {gridMonth}
+                    {monthLabel}
                   </h2>
                   <Button
                     variant="secondary"

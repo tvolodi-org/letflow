@@ -12,6 +12,7 @@ import { MemoryRouter, useRoutes } from 'react-router-dom'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import { ToastContainer } from '@/components/ui/Toast'
 import { hrRouteObjects } from '../hrRoutes'
+import { MONTH_NAMES } from '../hrMessages'
 
 expect.extend(jestDomMatchers)
 
@@ -108,6 +109,15 @@ describe('H9-3 the working calendar of a year', () => {
     expect(screen.getByText("This year is the calendar of this company.")).toBeInTheDocument()
     expect(screen.getByText('Schedule: 5 days a week, 8 hours a day')).toBeInTheDocument()
     expect(clientMock.get).toHaveBeenCalledWith(BASE, { year: String(YEAR) })
+  })
+
+  it('names the month of the grid in the language of the screen', async () => {
+    fakeServer()
+    renderPage()
+    const heading = await screen.findByTestId('hr-calendar-month')
+    expect(heading).toHaveTextContent(`${MONTH_NAMES.en[new Date().getUTCMonth()]} ${YEAR}`)
+    // The code of the month is not what the heading shows.
+    expect(heading.textContent).not.toContain(`${YEAR}-${pad(new Date().getUTCMonth() + 1)}`)
   })
 
   it('shows the country default and takes it over with one button', async () => {
