@@ -1,7 +1,11 @@
 /** MaintenanceOrdersPage — GH 4801 / REQ-899. The list of the work orders and the record in the detail pane
  *  (skill rule 2a). Columns: number, equipment, status, assignee, urgency, created; the status and the equipment
  *  are server-side filters. The primary action (New work order) sits in the page header for a holder of
- *  MaintenanceOrderManage. Assign opens a short dialog with the user picker. */
+ *  MaintenanceOrderManage. Assign opens a short dialog with the user picker.
+ *
+ *  The form of a new work order is the pane of this list as well (the rule 2a: a record is written in the pane
+ *  of the list, never on a page of its own): the address `admin/maintenance/orders/new` opens it in the pane and
+ *  the list stays on the screen while it is open. */
 import { useEffect, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -24,6 +28,7 @@ import { classifyError } from '@/utils/classifyError'
 import { MaintenanceAssigneeSelect, useAssignees, userLabel } from './MaintenanceAssigneeSelect'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { MaintenanceOrderDetail } from './MaintenanceOrderDetail'
+import MaintenanceOrderFormPage from './MaintenanceOrderFormPage'
 import { maintenanceApi, ORDER_STATUSES, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
@@ -32,15 +37,15 @@ import { errorMessageId, formatWhen, orderStatusMessageId, orderStatusTone, urge
 const LIST_SCREEN = 'maintenance.orders'
 
 /** The screen inside the module's own IntlProvider (the labels come from the module's catalog). */
-export default function MaintenanceOrdersPage() {
+export default function MaintenanceOrdersPage({ newOrder = false }: { newOrder?: boolean } = {}) {
   return (
     <MaintenanceIntlProvider>
-      <MaintenanceOrdersScreen />
+      <MaintenanceOrdersScreen newOrder={newOrder} />
     </MaintenanceIntlProvider>
   )
 }
 
-function MaintenanceOrdersScreen() {
+function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const { can } = useAccess()
@@ -56,6 +61,12 @@ function MaintenanceOrdersScreen() {
     if (params.id != null) setPicked(params.id)
   }, [params.id])
   const selectedId = params.id ?? picked
+  // The form of a new work order is the pane of this list: the address `orders/new` opens it here, and the
+  // list stays on the screen while it is open.
+  const creating = newOrder
+  // True while the form of the pane holds an unsaved change: the Escape key belongs to the form then, not to
+  // the pane (a close would drop what the user wrote).
+  const [formDirty, setFormDirty] = useState(false)
   const status = search.get('status') ?? ''
   const card = search.get('card') ?? ''
   const [assignOpen, setAssignOpen] = useState(false)
@@ -92,7 +103,7 @@ function MaintenanceOrdersScreen() {
   const order = useQuery({
     queryKey: maintenanceQueryKeys.order(tenantId, selectedId ?? ''),
     queryFn: () => maintenanceApi.getOrder(selectedId as string),
-    enabled: canRead && selectedId != null,
+    enabled: canRead && selectedId != null && !creating,
     retry: false,
   })
 
@@ -118,6 +129,11 @@ function MaintenanceOrdersScreen() {
   const close = () => {
     setPicked(null)
     navigate({ pathname: '/admin/maintenance/orders', search: search.toString() })
+  }
+  /** The form of a new work order opens in the pane of this list: the address names it, the list stays. */
+  const startNew = () => {
+    setPicked(null)
+    navigate({ pathname: '/admin/maintenance/orders/new', search: search.toString() })
   }
   const setFilter = (key: 'status' | 'card', value: string) => {
     const next = new URLSearchParams(search)
@@ -168,7 +184,7 @@ function MaintenanceOrdersScreen() {
       variant="primary"
       size="md"
       icon={<Plus className="lf-icon" aria-hidden="true" />}
-      onClick={() => navigate('/admin/maintenance/orders/new')}
+      onClick={startNew}
       data-testid="order-create"
     >
       {t('maintenance.orders.create')}
@@ -192,8 +208,15 @@ function MaintenanceOrdersScreen() {
     />
   )
 
-  const detail = order.data ? (
+  const detail = creating ? (
+    // The form of a new work order is the pane of the list: it reports its unsaved change, so the pane keeps
+    // the Escape key while the user writes.
+    <MaintenanceOrderFormPage onCancel={close} onDirtyChange={setFormDirty} />
+  ) : order.data ? (
+    // The key is the order that is open: the pane of the record is remounted for the next one, so the state
+    // of one order never carries into the next one.
     <MaintenanceOrderDetail
+      key={selectedId}
       order={order.data}
       nameOf={nameOf}
       canManage={canManage}
@@ -225,6 +248,9 @@ function MaintenanceOrdersScreen() {
           onDefaultSelect={(id) => setPicked(id)}
           detailOpen={detail != null}
           onClose={close}
+          // An unsaved form owns the Escape key: the pane stays open while the user writes, so nothing he
+          // typed is dropped by a key he pressed to leave a field.
+          escapeCloses={!formDirty}
           list={listBody}
           listFooter={
             list.hasNextPage ? (

@@ -2,8 +2,12 @@
  *  (`?request=<id>`, opened by Make work order): the card, the description and the urgency of the request are shown
  *  read-only and Save sends `request_id` only. Direct: the card, the description (1 to 2000 characters) and the
  *  urgency are chosen and sent. An optional assignee comes from the active users. One POST /orders with an
- *  idempotency key, then the order page opens. The server stays the authority: a refusal is shown in words. */
-import { useMemo, useState } from 'react'
+ *  idempotency key, then the order page opens. The server stays the authority: a refusal is shown in words.
+ *
+ *  The form is the detail pane of the list of the work orders (the rule 2a of the design system: one record is
+ *  written in the pane of the list, never on a page of its own). The address `admin/maintenance/orders/new`
+ *  opens it in that pane; the list stays on the screen while it is open. */
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -12,9 +16,9 @@ import { useAuth } from '@/auth/AuthContext'
 import { useToast } from '@/hooks/useToast'
 import { ACTIVE_TRUE, DELETED_FALSE, fetchCardsPage } from '@/modules/assets/assets.api'
 import { Button } from '@/components/ui/Button'
+import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
-import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
@@ -32,15 +36,30 @@ function newKey(): string {
 }
 
 /** The form inside the module's own IntlProvider (the labels come from the module's catalog). */
-export default function MaintenanceOrderFormPage() {
+export default function MaintenanceOrderFormPage({
+  onCancel,
+  onDirtyChange,
+}: {
+  /** The pane closes: the form is the pane of the list, so Cancel closes the pane and not a page. */
+  onCancel?: () => void
+  /** True while the form holds an unsaved change: the pane keeps the Escape key then (a close would drop
+   *  what the user wrote). */
+  onDirtyChange?: (dirty: boolean) => void
+} = {}) {
   return (
     <MaintenanceIntlProvider>
-      <MaintenanceOrderForm />
+      <MaintenanceOrderForm onCancel={onCancel} onDirtyChange={onDirtyChange} />
     </MaintenanceIntlProvider>
   )
 }
 
-function MaintenanceOrderForm() {
+function MaintenanceOrderForm({
+  onCancel,
+  onDirtyChange,
+}: {
+  onCancel?: () => void
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const { can } = useAccess()
@@ -133,13 +152,26 @@ function MaintenanceOrderForm() {
       ? `${source.asset.inventory_number ?? ''}${source.asset.name != null && source.asset.name !== '' ? ` · ${source.asset.name}` : ''}`
       : ''
 
+  /** The form holds a change while a text is written or an assignee is chosen: the pane of the list keeps the
+   *  Escape key then, so a key pressed to leave a field does not drop what the user wrote. */
+  const dirty = assignee !== '' || description !== ''
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+
+  /** Cancel closes the pane of the list; without a pane (the form on its own) it returns to the list. */
+  const cancel = () => {
+    if (onCancel != null) {
+      onCancel()
+      return
+    }
+    navigate(fromRequest ? '/admin/maintenance/requests' : '/admin/maintenance/orders')
+  }
+
   return (
     <>
-      <PageHeader
-        eyebrow={t('maintenance.common.eyebrow')}
-        title={t('maintenance.orders.newTitle')}
-        lede={t('maintenance.orders.newLede')}
-      />
+      <DetailHeader title={t('maintenance.orders.newTitle')} />
       <QueryStateBoundary
         state={sourceError}
         onRetry={() => void (fromRequest ? request.refetch() : cards.refetch())}
@@ -159,6 +191,7 @@ function MaintenanceOrderForm() {
                 : t('maintenance.orders.direct')
             }
           >
+            <p className="lf-hint">{t('maintenance.orders.newLede')}</p>
             {serverError != null && (
               <p className="lf-error" data-testid="order-form-error">
                 {serverError}
@@ -180,7 +213,7 @@ function MaintenanceOrderForm() {
               <>
                 <Select
                   name="asset_card_id"
-                  label={t('maintenance.requests.card')}
+                  label={t('maintenance.orders.card')}
                   width="l"
                   value={cardId}
                   options={cardOptions}
@@ -226,7 +259,7 @@ function MaintenanceOrderForm() {
             />
           </FormSection>
           <FormActions
-            dirty={assignee !== '' || description !== ''}
+            dirty={dirty}
             saving={save.isPending}
             primary={
               <Button
@@ -243,7 +276,7 @@ function MaintenanceOrderForm() {
               <Button
                 variant="ghost"
                 size="md"
-                onClick={() => navigate(fromRequest ? '/admin/maintenance/requests' : '/admin/maintenance/orders')}
+                onClick={cancel}
                 data-testid="order-cancel"
               >
                 {t('maintenance.common.cancel')}

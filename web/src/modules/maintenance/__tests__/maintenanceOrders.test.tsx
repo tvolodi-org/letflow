@@ -104,8 +104,9 @@ describe('AC1 the order form', () => {
 
   it('direct it sends asset_card_id, description and urgency, with the chosen assignee', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
+    const card = await screen.findByLabelText('Equipment of the order')
+    // the option of the form, not the one of the filter of the list beside it
+    await within(card).findByRole('option', { name: /FA-1/ })
     fireEvent.change(card, { target: { value: 'c-1' } })
     fireEvent.change(screen.getByTestId('order-description'), { target: { value: 'Belt is torn' } })
     fireEvent.change(screen.getByLabelText('Urgency'), { target: { value: 'urgent' } })
@@ -120,8 +121,9 @@ describe('AC1 the order form', () => {
 
   it('direct without a description sends nothing', async () => {
     renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
-    const card = await screen.findByLabelText('Equipment')
-    await screen.findByRole('option', { name: /FA-1/ })
+    const card = await screen.findByLabelText('Equipment of the order')
+    // the option of the form, not the one of the filter of the list beside it
+    await within(card).findByRole('option', { name: /FA-1/ })
     fireEvent.change(card, { target: { value: 'c-1' } })
     fireEvent.click(screen.getByTestId('order-save'))
     await waitFor(() => expect(screen.getByText('Describe the fault.')).toBeInTheDocument())
@@ -157,6 +159,45 @@ describe('AC1 the order form', () => {
   it('the form needs MaintenanceOrderManage', async () => {
     renderMaintenance('/admin/maintenance/orders/new', READ_ONLY)
     await waitFor(() => expect(screen.queryByTestId('order-save')).not.toBeInTheDocument())
+  })
+})
+
+describe('the form of a new order is the pane of the list of the orders', () => {
+  it('the list stays on the screen while the form is open in its pane', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    // the pane of the form is open beside the list of the orders
+    expect(await screen.findByTestId('order-description')).toBeInTheDocument()
+    expect(screen.getByTestId('registry')).toHaveAttribute('data-detail', 'open')
+    // the list of the orders is on the screen and is not a page of its own
+    expect(await screen.findByText('WO-2026-000001')).toBeInTheDocument()
+  })
+
+  it('the list stays mounted: the same list is on the screen when the form opens', async () => {
+    renderMaintenance('/admin/maintenance/orders', WITH_ALL)
+    await screen.findByText('WO-2026-000001')
+    const list = document.querySelector('.lf-reg__list')
+    expect(list).not.toBeNull()
+    fireEvent.click(screen.getByTestId('order-create'))
+    expect(await screen.findByTestId('order-description')).toBeInTheDocument()
+    // the same DOM node of the list: the address of the form did not remount the list
+    expect(document.querySelector('.lf-reg__list')).toBe(list)
+  })
+
+  it('an unsaved form keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await screen.findByTestId('order-description')
+    fireEvent.change(screen.getByTestId('order-description'), { target: { value: 'Belt is torn' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // nothing the user wrote is dropped by a key he pressed to leave a field
+    expect(screen.getByTestId('order-description')).toBeInTheDocument()
+    expect((screen.getByTestId('order-description') as HTMLTextAreaElement).value).toBe('Belt is torn')
+  })
+
+  it('a form without an unsaved change closes its pane with the Escape key', async () => {
+    renderMaintenance('/admin/maintenance/orders/new', WITH_ALL)
+    await screen.findByTestId('order-description')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('order-description')).not.toBeInTheDocument())
   })
 })
 

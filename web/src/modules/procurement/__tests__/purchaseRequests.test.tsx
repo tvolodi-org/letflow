@@ -20,6 +20,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 vi.mock('@/hooks/useToast', () => ({ useToast: () => toast }))
 
 const API = '/api/v1/modules/procurement/purchase-requests'
+const ENTITIES = '/api/v1/entities/query'
 const ROW = { document_id: 'd-1', number: 'PR-1', status: 'submitted', requester: 'u-1', version_no: 2, line_count: 3, updated_at: '2026-12-01T09:30:00Z' }
 const DETAIL = {
   document_id: 'd-1', current_version_no: 2, state: 'approved', approved: true, content_hash: 'h'.repeat(64), fulfilment_status: 'partial',
@@ -217,5 +218,38 @@ describe('decision actions on one version', () => {
     const keys = client.post.mock.calls.map((c) => (c[1] as { idempotency_key: string }).idempotency_key)
     expect(keys[0]).toBe(keys[1])
     expect(client.get.mock.calls.filter((c) => c[0] === `${API}/d-1`).length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('the form of a new request is the pane of the list', () => {
+  const WRITE = ['ProcurementRequestRead', 'ProcurementRequestWrite']
+  // The pickers of the form read the reference lists; an empty list answers them.
+  beforeEach(() => {
+    client.post.mockImplementation(async (path: string) => (path === ENTITIES ? { items: [], next_cursor: null } : {}))
+  })
+
+  it('the list stays on the screen while the form is open in its pane', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    // the pane of the form is open beside the list of the requests
+    expect(await screen.findByTestId('pr-save')).toBeInTheDocument()
+    expect(screen.getByTestId('registry')).toHaveAttribute('data-detail', 'open')
+    // the list of the requests is on the screen and is not a page of its own
+    expect(await screen.findByText('PR-1')).toBeInTheDocument()
+  })
+
+  it('an unsaved form keeps the Escape key: the pane does not close', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    const justification = await screen.findByLabelText('Justification')
+    fireEvent.change(justification, { target: { value: 'Paper for the office' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // nothing the user wrote is dropped by a key he pressed to leave a field
+    expect((screen.getByLabelText('Justification') as HTMLTextAreaElement).value).toBe('Paper for the office')
+  })
+
+  it('a form without an unsaved change closes its pane with the Escape key', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    await screen.findByTestId('pr-save')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('pr-save')).not.toBeInTheDocument())
   })
 })

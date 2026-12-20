@@ -1,7 +1,11 @@
 /** MaintenanceRequestsPage — GH 4802 / REQ-898. The list of the maintenance work requests and the record in the
  *  detail pane (skill rule 2a: one record is read in the panel of the list, never in a modal). The list shows the
  *  number, the equipment (inventory number and name), the urgency, the status and the time of the request; the
- *  status filter is a server-side filter. The primary action (Report a problem) sits in the page header. */
+ *  status filter is a server-side filter. The primary action (Report a problem) sits in the page header.
+ *
+ *  The form of a new request is the pane of this list as well (the rule 2a: a record is written in the pane of
+ *  the list, never on a page of its own): the address `admin/maintenance/requests/new` opens it in the pane and
+ *  the list stays on the screen while it is open. */
 import { useEffect, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -23,6 +27,7 @@ import { classifyError } from '@/utils/classifyError'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { MaintenanceRequestDetail } from './MaintenanceRequestDetail'
+import MaintenanceRequestFormPage from './MaintenanceRequestFormPage'
 import { maintenanceApi, REQUEST_STATUSES, type MaintenanceRequest } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ, MAINTENANCE_REQUEST_CREATE } from './maintenancePermissions'
@@ -31,15 +36,15 @@ import { errorMessageId, formatWhen, statusTone, urgencyTone } from './maintenan
 const LIST_SCREEN = 'maintenance.requests'
 
 /** The screen inside the module's own IntlProvider (the labels come from the module's catalog). */
-export default function MaintenanceRequestsPage() {
+export default function MaintenanceRequestsPage({ newRequest = false }: { newRequest?: boolean } = {}) {
   return (
     <MaintenanceIntlProvider>
-      <MaintenanceRequestsScreen />
+      <MaintenanceRequestsScreen newRequest={newRequest} />
     </MaintenanceIntlProvider>
   )
 }
 
-function MaintenanceRequestsScreen() {
+function MaintenanceRequestsScreen({ newRequest }: { newRequest: boolean }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const { can } = useAccess()
@@ -59,6 +64,12 @@ function MaintenanceRequestsScreen() {
     if (params.id != null) setPicked(params.id)
   }, [params.id])
   const selectedId = params.id ?? picked
+  // The form of a new request is the pane of this list: the address `requests/new` opens it here, and the
+  // list stays on the screen while it is open.
+  const creating = newRequest
+  // True while the form of the pane holds an unsaved change: the Escape key belongs to the form then, not to
+  // the pane (a close would drop what the user wrote).
+  const [formDirty, setFormDirty] = useState(false)
   const status = search.get('status') ?? ''
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
@@ -82,13 +93,13 @@ function MaintenanceRequestsScreen() {
   const request = useQuery({
     queryKey: maintenanceQueryKeys.request(tenantId, selectedId ?? ''),
     queryFn: () => maintenanceApi.get(selectedId as string),
-    enabled: canRead && selectedId != null,
+    enabled: canRead && selectedId != null && !creating,
     retry: false,
   })
   const photos = useQuery({
     queryKey: maintenanceQueryKeys.photos(tenantId, selectedId ?? ''),
     queryFn: () => maintenanceApi.listPhotos(selectedId as string),
-    enabled: canRead && selectedId != null,
+    enabled: canRead && selectedId != null && !creating,
     retry: false,
   })
 
@@ -114,6 +125,11 @@ function MaintenanceRequestsScreen() {
   const close = () => {
     setPicked(null)
     navigate({ pathname: '/admin/maintenance/requests', search: search.toString() })
+  }
+  /** The form of a new request opens in the pane of this list: the address names it, the list stays. */
+  const startNew = () => {
+    setPicked(null)
+    navigate({ pathname: '/admin/maintenance/requests/new', search: search.toString() })
   }
   const setStatus = (value: string) => {
     const next = new URLSearchParams(search)
@@ -180,7 +196,7 @@ function MaintenanceRequestsScreen() {
             variant="primary"
             size="md"
             icon={<Plus className="lf-icon" aria-hidden="true" />}
-            onClick={() => navigate('/admin/maintenance/requests/new')}
+            onClick={startNew}
             data-testid="request-empty-create"
           >
             {t('maintenance.requests.create')}
@@ -196,8 +212,15 @@ function MaintenanceRequestsScreen() {
     />
   )
 
-  const detail = request.data ? (
+  const detail = creating ? (
+    // The form of a new request is the pane of the list: it reports its unsaved change, so the pane keeps
+    // the Escape key while the user writes.
+    <MaintenanceRequestFormPage onCancel={close} onDirtyChange={setFormDirty} />
+  ) : request.data ? (
+    // The key is the request that is open: the pane of the record is remounted for the next one, so the
+    // state of one record never carries into the next one.
     <MaintenanceRequestDetail
+      key={selectedId}
       request={request.data}
       photos={photos.data?.photos ?? []}
       canManage={canManage}
@@ -225,7 +248,7 @@ function MaintenanceRequestsScreen() {
               variant="primary"
               size="md"
               icon={<Plus className="lf-icon" aria-hidden="true" />}
-              onClick={() => navigate('/admin/maintenance/requests/new')}
+              onClick={startNew}
               data-testid="request-create"
             >
               {t('maintenance.requests.create')}
@@ -246,6 +269,9 @@ function MaintenanceRequestsScreen() {
           onDefaultSelect={(id) => setPicked(id)}
           detailOpen={detail != null}
           onClose={close}
+          // An unsaved form owns the Escape key: the pane stays open while the user writes, so nothing he
+          // typed is dropped by a key he pressed to leave a field.
+          escapeCloses={!formDirty}
           list={listBody}
           listFooter={
             list.hasNextPage ? (
