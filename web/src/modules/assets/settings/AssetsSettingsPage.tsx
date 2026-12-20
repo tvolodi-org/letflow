@@ -1,4 +1,4 @@
-/** AssetsSettingsPage — T-4249 / BP-ASSETS-19 (A9, D-269). The six settings of the assets module on one screen, for whoever
+/** AssetsSettingsPage — T-4249 / BP-ASSETS-19 (A9, D-269). The module flag of the assets module (the signer role, the freeze limit and the expiry lead moved to the company settings, T-4820), for whoever
  *  holds ModulesManage. The PUT replaces the whole map: the page re-reads the latest stored map right before it saves and
  *  overwrites only the keys the user changed. Currency and the storekeeper grants are shown read-only (they have their own
  *  owners). A key the company never set stays absent: the screen writes no default. */
@@ -11,7 +11,6 @@ import { useAccess } from '@/auth/access/useAccess'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
-import { Field } from '@/components/ui/Field'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -22,7 +21,7 @@ import type { ApiError } from '@/types/api'
 import { AssetsIntlProvider } from '../AssetsIntlProvider'
 import { assetsQueryKeys } from '../assetsQueryKeys'
 import { assetsSettingsApi, type AssetsSettingsMap } from './assetsSettings.api'
-import { buildBody, failedFields, isDirty, toForm, validate, type SettingsField, type SettingsForm } from './assetsSettingsModel'
+import { buildBody, isDirty, toForm, type SettingsForm } from './assetsSettingsModel'
 
 function SettingsInner() {
   const intl = useIntl()
@@ -38,8 +37,6 @@ function SettingsInner() {
 
   const [initial, setInitial] = useState<SettingsForm | null>(null)
   const [form, setForm] = useState<SettingsForm | null>(null)
-  const [problems, setProblems] = useState<Partial<Record<SettingsField, string>>>({})
-  const [serverText, setServerText] = useState<Partial<Record<SettingsField, string>>>({})
   const [banner, setBanner] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -56,23 +53,15 @@ function SettingsInner() {
   const notInstalled = query.isError && (query.error as unknown as ApiError | null)?.status === 404
   const dirty = form !== null && initial !== null && isDirty(form, initial)
 
-  const edit = (patch: Partial<SettingsForm>, field?: SettingsField) => {
+  const edit = (patch: Partial<SettingsForm>) => {
     setForm((f) => (f ? { ...f, ...patch } : f))
-    if (field) {
-      setProblems((p) => ({ ...p, [field]: undefined }))
-      setServerText((p) => ({ ...p, [field]: undefined }))
-    }
     setBanner(null)
   }
 
   async function save() {
     if (!form || !initial || saving) return
-    const found = validate(form)
-    setProblems(found)
-    if (Object.keys(found).length > 0) return
     setSaving(true)
     setBanner(null)
-    setServerText({})
     try {
       // The latest stored map, so a grant changed meanwhile on Users and groups is not overwritten.
       const fresh = await assetsSettingsApi.get()
@@ -84,15 +73,12 @@ function SettingsInner() {
       toast.success(t('assets.settings.saved'))
     } catch (err) {
       const e = err as ApiError
-      const fields = e?.status === 422 ? failedFields(e.message ?? '') : []
-      if (fields.length > 0) setServerText(Object.fromEntries(fields.map((k) => [k, e.message])))
-      else setBanner(e?.status === 422 && e.message ? e.message : t('assets.settings.saveFailed'))
+      setBanner(e?.status === 422 && e.message ? e.message : t('assets.settings.saveFailed'))
     } finally {
       setSaving(false)
     }
   }
 
-  const err = (k: SettingsField) => (problems[k] ? t(problems[k] as string) : serverText[k])
   const grants = stored?.storekeeper_grants ?? []
   const yn = (on: boolean) => t(on ? 'assets.settings.yes' : 'assets.settings.no')
   const effectiveCurrency = currency.code !== '' ? currency.describe(currency.code) : (stored?.currency ?? '')
@@ -126,19 +112,6 @@ function SettingsInner() {
               <div className="lf-card__body">
                 {banner && <Banner tone="danger">{banner}</Banner>}
                 <div className="lf-form">
-                <FormSection title={t('assets.settings.reminders')}>
-                <Checkbox
-                  label={t('assets.settings.remindOn')}
-                  checked={form.remindOn}
-                  onChange={(on) => edit({ remindOn: on }, 'leadDays')}
-                  data-testid="settings-remind"
-                />
-                {form.remindOn && (
-                  <Field label={t('assets.settings.leadDays')} mono width="s" error={err('leadDays')}>
-                    <input inputMode="numeric" value={form.leadDays} onChange={(e) => edit({ leadDays: e.target.value }, 'leadDays')} />
-                  </Field>
-                )}
-                </FormSection>
                 <FormSection title={t('assets.settings.counts')}>
                 <Checkbox
                   label={t('assets.settings.countEnabled')}
@@ -146,12 +119,6 @@ function SettingsInner() {
                   onChange={(on) => edit({ countEnabled: on })}
                   data-testid="settings-count-enabled"
                 />
-                <Field label={t('assets.settings.signerRole')} hint={t('assets.settings.signerRoleHint')} width="m" optional error={err('signerRole')}>
-                  <input value={form.signerRole} onChange={(e) => edit({ signerRole: e.target.value }, 'signerRole')} />
-                </Field>
-                <Field label={t('assets.settings.freeze')} hint={t('assets.settings.freezeHint')} mono width="s" optional error={err('freeze')}>
-                  <input inputMode="numeric" placeholder="120" value={form.freeze} onChange={(e) => edit({ freeze: e.target.value }, 'freeze')} />
-                </Field>
                 </FormSection>
                 <FormSection title={t('assets.settings.elsewhere')}>
                 <dl className="lf-dl">

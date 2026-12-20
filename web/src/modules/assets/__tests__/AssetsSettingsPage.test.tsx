@@ -41,21 +41,21 @@ describe('assets settings page', () => {
   it('W1 shows the stored values: editable controls and the read-only currency and grants', async () => {
     fake(STORED)
     renderAssets(ROUTE, ADMIN)
-    expect(await screen.findByLabelText('Days before expiry')).toHaveValue('30')
-    expect(screen.getByTestId('settings-remind')).toBeChecked()
+    expect(await screen.findByTestId('settings-form')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Days before expiry')).not.toBeInTheDocument()
     expect(screen.getByTestId('settings-count-enabled')).not.toBeChecked()
     expect(screen.getByTestId('settings-currency')).toHaveTextContent('KZT')
     expect(screen.getByTestId('settings-grants')).toHaveTextContent('Read assets: yes; Post asset documents: no')
     expect(screen.getByRole('link', { name: 'Open the currency directory' })).toBeInTheDocument()
   })
 
-  it('W2 saves the whole map: changed key overwritten, grants and currency sent back', async () => {
+  it('W2 saves the whole map: the flag overwritten, grants and currency sent back', async () => {
     fake(STORED)
-    clientMock.put.mockResolvedValue({ settings: { ...STORED, count_freeze_limit_minutes: 90 } })
+    clientMock.put.mockResolvedValue({ settings: { ...STORED, count_enabled: true } })
     renderAssets(ROUTE, ADMIN)
-    await userEvent.type(await screen.findByLabelText(/Longest freeze/), '90')
+    await userEvent.click(await screen.findByTestId('settings-count-enabled'))
     await userEvent.click(screen.getByTestId('settings-save'))
-    await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(PATH, { ...STORED, count_freeze_limit_minutes: 90 }))
+    await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(PATH, { ...STORED, count_enabled: true }))
     await waitFor(() => expect(screen.getByTestId('settings-save')).toBeDisabled())
   })
 
@@ -70,26 +70,13 @@ describe('assets settings page', () => {
     await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(PATH, { ...current, count_enabled: true }))
   })
 
-  it('W4 reminders: an absent key is unchecked; turning on prefills no number; turning off removes the key', async () => {
-    fake({})
-    clientMock.put.mockResolvedValue({ settings: {} })
-    renderAssets(ROUTE, ADMIN)
-    const box = await screen.findByTestId('settings-remind')
-    expect(box).not.toBeChecked()
-    await userEvent.click(box)
-    expect(screen.getByLabelText('Days before expiry')).toHaveValue('')
-    await userEvent.click(screen.getByTestId('settings-save'))
-    expect(await screen.findByText('Enter whole days from 1 to 3650')).toBeInTheDocument()
-    expect(clientMock.put).not.toHaveBeenCalled()
-  })
-
-  it('W4b turning reminders off removes the key on save', async () => {
+  it('W4 the moved settings (signer role, freeze, expiry lead) are no longer fields of this screen', async () => {
     fake(STORED)
-    clientMock.put.mockResolvedValue({ settings: { currency: 'KZT', storekeeper_grants: ['AssetsRead'] } })
     renderAssets(ROUTE, ADMIN)
-    await userEvent.click(await screen.findByTestId('settings-remind'))
-    await userEvent.click(screen.getByTestId('settings-save'))
-    await waitFor(() => expect(clientMock.put).toHaveBeenCalledWith(PATH, { currency: 'KZT', storekeeper_grants: ['AssetsRead'] }))
+    await screen.findByTestId('settings-form')
+    expect(screen.queryByTestId('settings-remind')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Longest freeze/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Role that signs/)).not.toBeInTheDocument()
   })
 
   it('W5 nothing edited: Save is disabled and no PUT is sent', async () => {
@@ -110,13 +97,13 @@ describe('assets settings page', () => {
     }
   })
 
-  it('W8 a server 422 is shown next to the field', async () => {
+  it('W8 a server 422 is shown in a banner', async () => {
     fake(STORED)
-    clientMock.put.mockRejectedValue({ status: 422, message: '/count_freeze_limit_minutes: maximum', code: '422' })
+    clientMock.put.mockRejectedValue({ status: 422, message: '/count_enabled: type', code: '422' })
     renderAssets(ROUTE, ADMIN)
-    await userEvent.type(await screen.findByLabelText(/Longest freeze/), '9')
+    await userEvent.click(await screen.findByTestId('settings-count-enabled'))
     await userEvent.click(screen.getByTestId('settings-save'))
-    expect(await screen.findByText('/count_freeze_limit_minutes: maximum')).toBeInTheDocument()
+    expect(await screen.findByText('/count_enabled: type')).toBeInTheDocument()
   })
 
   it('W9 a 404 shows the not-installed state; a load error offers Retry', async () => {

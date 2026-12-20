@@ -41,6 +41,11 @@ export interface TenantSettingsAnswer {
   timezone: string
   'stock.conclusion_warning_days': number
   'stock.conclusion_warning_user_ids': string[]
+  /** T-4820 — the module settings that moved from the module row; null = never set at tenant level. */
+  'assets.count_signer_role'?: string | null
+  'assets.count_freeze_limit_minutes'?: number | null
+  'assets.expiry_lead_days'?: number | null
+  'hr.unlinked_kinds'?: string[] | null
 }
 
 export const tenantSettingsApi = {
@@ -60,5 +65,12 @@ export const tenantSettingsApi = {
   patchConclusionWarnings: (body: {
     'stock.conclusion_warning_days': number
     'stock.conclusion_warning_user_ids': string[]
+  }) => client.patch<TenantSettingsPatchResponse>('/api/v1/tenant/settings', body),
+  /** T-4820 — the module settings that moved here (flat keys; null clears a key). */
+  patchModuleSettings: (body: {
+    'assets.count_signer_role': string | null
+    'assets.count_freeze_limit_minutes': number | null
+    'assets.expiry_lead_days': number | null
+    'hr.unlinked_kinds': string[] | null
   }) => client.patch<TenantSettingsPatchResponse>('/api/v1/tenant/settings', body),
 }
