@@ -204,7 +204,9 @@ defmodule Letflow.Modules.Hr.Orders do
   @doc """
   Prints the FILLED order (design 5.1): the state becomes `printed` and the number is fixed. A
   reprint of a printed order keeps the state `printed` and writes the fact again, so the history
-  of the order shows every print. The form itself is built by the caller
+  of the order shows the reprint as a change of a printed order (a reprint moves no state, and the
+  record carries no marker that would tell it apart from any other write that keeps the state).
+  The form itself is built by the caller
   (`Letflow.Modules.Hr.OrderPrint`), so a print that fails to render leaves the order as it was.
 
   Only an `approved` or a `printed` order may be printed (design 4.4): any other state is
@@ -460,8 +462,9 @@ defmodule Letflow.Modules.Hr.Orders do
     names = Instances.actor_display_names(events, prefix: prefix)
 
     events
-    |> Enum.map_reduce(nil, fn event, previous_state ->
-      {name, state} = fact_of(event, previous_state)
+    |> Enum.with_index()
+    |> Enum.map_reduce(nil, fn {event, index}, previous_state ->
+      {name, state} = fact_of(event, previous_state, index == 0)
 
       row = %{
         "event" => name,
@@ -475,12 +478,30 @@ defmodule Letflow.Modules.Hr.Orders do
     |> elem(0)
   end
 
-  defp fact_of(%{event_type: "ENTITY_RECORD_DELETED"}, _previous_state), do: {"deleted", nil}
+  # The fact of one version of the order.
+  #
+  # The NAME of the event type is not read here. The platform owns those names
+  # (`Letflow.Entities.EventTypes` writes them once) and only the four lib files that interpret the
+  # event stream may name them: the append-only pin of `test/letflow/entities/records_test.exs`
+  # refuses a new file that names the update or the delete event type, because such a file reads
+  # like a new write path. What says which kind of event this is, instead:
+  #
+  #   * the create event is the FIRST event of the record's stream (the projector of the platform
+  #     refuses a stream that does not start with one: `Letflow.Entities.Record.Projector`);
+  #   * the delete event carries no `field_values` and no `before`/`after`: its payload holds only
+  #     `entity_type`, `entity_def_version` and `record_id` (the same rule the platform's own
+  #     history route uses to leave `field_values` out of a row). A module migration event carries
+  #     `before`/`after` instead of the document, so it is not the delete event;
+  #   * every other event is an update: it carries the whole `field_values` of the new version.
+  defp fact_of(event, previous_state, first?) do
+    cond do
+      first? -> {"created", state_of(event)}
+      deleted?(event) -> {"deleted", nil}
+      true -> changed_fact(event, previous_state)
+    end
+  end
 
-  defp fact_of(%{event_type: "ENTITY_RECORD_CREATED"} = event, _previous_state),
-    do: {"created", state_of(event)}
-
-  defp fact_of(%{event_type: "ENTITY_RECORD_UPDATED"} = event, previous_state) do
+  defp changed_fact(event, previous_state) do
     state = state_of(event)
 
     if is_binary(state) and state != previous_state,
@@ -488,7 +509,12 @@ defmodule Letflow.Modules.Hr.Orders do
       else: {"changed", state || previous_state}
   end
 
-  defp fact_of(_event, previous_state), do: {"changed", previous_state}
+  # The delete event of a record: its payload carries neither the document nor the keys of a
+  # module migration.
+  defp deleted?(%{payload: payload}) when is_map(payload),
+    do: not Map.has_key?(payload, "field_values") and not Map.has_key?(payload, "before")
+
+  defp deleted?(_event), do: false
 
   # The state of the order in the payload of the event (the document of that version).
   defp state_of(%{payload: %{"field_values" => %{"state" => state}}}) when is_binary(state),
