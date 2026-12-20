@@ -63,7 +63,7 @@ defmodule Letflow.Modules.Installs do
   transaction (install: after the `tenant_modules` row and before `on_install`; reactivate: after the
   status change and before the audit entry). It is never done inside a posting. A refusal makes
   install return `{:error, :module_install_ddl_failed}` and reactivate return
-  `{:error, {:ledger_contract, reason}}`, with everything rolled back. Uninstall drops nothing.
+  `{:error, {:ledger_contract, reason}}`, with everything rolled back. Uninstall drops no table or partition.
 
   OUT OF SCOPE (0039 D5, REQ-402's own BUILDS): installing several modules
   in dependency order in one request (solution install, REQ-415); settings
@@ -71,9 +71,12 @@ defmodule Letflow.Modules.Installs do
 
   ## Status (decision 0066, REQ-578)
 
-  A `tenant_modules` row is `:active` or `:uninstalled`. `uninstall/3` and `reactivate/3` only flip
+  A `tenant_modules` row is `:active` or `:uninstalled`. `uninstall/3` and `reactivate/3` flip
   that status (the row, its settings, version and manifest hash stay), each in one transaction with
-  exactly one audit entry. `list_installed/1`, `installed?/2`, `installed_manifest_hash/2`,
+  the transition's own audit entry. `uninstall/3` also deletes the tenant's process BINDING rows of
+  the module's own pack keys (T-4877, design `docs/bp/tenant-process-binding.md` section 5), one
+  `process_binding_changed` audit entry per deleted row; the copies, the stamped definitions and
+  every other module's bindings stay, and `reactivate/3` does not restore the bindings. `list_installed/1`, `installed?/2`, `installed_manifest_hash/2`,
   `put_settings/3` and the dependency check of `install/3` see an uninstalled row as not installed;
   `install/3` of it stays `{:error, :already_installed}` (reactivate, not reinstall).
   `list_all/1` reads rows of any status (scope declarations keep their pre-uninstall filters, D3).
@@ -85,7 +88,7 @@ defmodule Letflow.Modules.Installs do
   `owner_module` is this module (the stamp decides, not the name). The counts are plain reads taken after
   the row is locked FOR UPDATE; a start of a stamped definition share-locks the same row (see
   `Letflow.Modules.StartGate`), so start and uninstall serialize on it. Both take the `tenant_modules` lock
-  before the audit chain (decision 0061 class 6), so no order is added. Nothing is deleted.
+  before the audit chain (decision 0061 class 6), so no order is added. No data row is deleted except the binding rows named above.
 
   The HTTP routes for both transitions are gated by `uninstall_enabled?/0` (default off); the two
   functions themselves do not read the flag.
@@ -226,6 +229,7 @@ defmodule Letflow.Modules.Installs do
         prefix: prefix
       )
       |> maybe_ledger_storage_step(module_id, prefix, to)
+      |> maybe_unbind_step(module_id, actor_id, prefix, to)
       |> Multi.run(:audit, fn repo, %{row: row} ->
         Audit.insert_entry(
           repo,
@@ -267,6 +271,37 @@ defmodule Letflow.Modules.Installs do
   end
 
   defp maybe_ledger_storage_step(multi, _module_id, _prefix, _to), do: multi
+
+  # T-4877 (process binding B7, design `docs/bp/tenant-process-binding.md` section 5, function 12):
+  # uninstalling a module deletes the bindings of ITS process keys (the pack's `definitions`), and
+  # nothing else: the copies stay ordinary definitions, other modules' bindings stay. Reactivation
+  # does not restore them.
+  defp maybe_unbind_step(multi, module_id, actor_id, prefix, :uninstalled) do
+    Multi.run(multi, :unbind, fn repo, _changes ->
+      {:ok, unbind_module_keys(repo, module_id, actor_id, prefix)}
+    end)
+  end
+
+  defp maybe_unbind_step(multi, _module_id, _actor_id, _prefix, _to), do: multi
+
+  defp unbind_module_keys(repo, module_id, actor_id, prefix),
+    do:
+      Letflow.Definitions.Bindings.remove_keys(
+        repo,
+        prefix,
+        module_process_keys(module_id),
+        actor_id
+      )
+
+  defp module_process_keys(module_id) do
+    with {:ok, entry_module} <- Catalog.fetch(module_id),
+         pack_path when is_binary(pack_path) <- Map.get(entry_module.manifest(), :pack),
+         {:ok, %{} = document} <- read_pack_document(pack_path) do
+      for %{"process_key" => key} <- List.wrap(document["definitions"]), is_binary(key), do: key
+    else
+      _no_pack -> []
+    end
+  end
 
   # The ledger ids come only from the compiled manifest (Catalog rule 18 validated them), the prefix
   # only from `opts[:prefix]`. A manifest without the `:ledger` key runs no statement. Ids are unique
