@@ -104,7 +104,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `GET /counts/:id` | `StockRead` | 200 order view |
   | `GET /counts/:id/document` | `StockRead` | 200 issued summary, no content bytes |
   | `GET /counts/:id/paperwork/:kind[?lang=ru\|kk\|en]` (`kind` exactly `order`, `sheet` or `differences`) | `StockRead` | 200 `.xlsx` of the issued document (labels and times localized with `lang`, snake_case keys without), 422 `document_not_issued` or `invalid_lang` |
-  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (REQ-737; receipt, issue, write-off, transfer, hand over, return; `lang` default `ru`; with `form=z2&format=pdf\|docx&lang=ru\|kk` the official form Z-2 / Q-2 of an issued `issue`, T-1416; `form=z5` the form Z-5 / Q-5 of an issued `transfer`, `hand_over` or `return`, T-1417/T-1959; `form=z1` the form Z-1 / Қ-1 of an issued or posted `receipt`, T-1912; `form=z6` the form Z-6 / Қ-6 of an issued or posted `write_off`, T-1914) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued version, 404 as `GET /documents/:id`, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`) |
+  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (REQ-737; transfer, hand over, return (T-4733); `lang` default `ru`; with `form=z2&format=pdf\|docx&lang=ru\|kk` the official form Z-2 / Q-2 of an issued `issue`, T-1416; `form=z5` the form Z-5 / Q-5 of an issued `transfer`, `hand_over` or `return`, T-1417/T-1959; `form=z1` the form Z-1 / Қ-1 of an issued or posted `receipt`, T-1912; `form=z6` the form Z-6 / Қ-6 of an issued or posted `write_off`, T-1914) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued version, 404 as `GET /documents/:id`, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`) |
   | `GET /stock-card/print?sku&location[&lot]&format=pdf\|docx&lang=ru\|kk` (T-1417; official form Z-3 / Q-3, the stock card of one item at one place, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_format`, `invalid_lang`, `card_too_long` (more than 1000 entries), `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`) |
   | `GET /stock-sheet/print?location&from&to&format=pdf\|docx&lang=ru\|kk` (T-1925; official form Z-7 / Q-7, the stock balances sheet of one location for one period: opening, income, expense, closing per item, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_period`, `period_in_future`, `invalid_format`, `invalid_lang`, `sheet_too_long` (more than 5000 entries or 1000 rows), `print_unsupported_character` |
   | `POST /stock-workbook/check?org_unit_id=` (REQ-884; an `.xlsx` body in the Qoimeks layout checked against the stock of one org unit, `StockWorkbookImport.check/3`, writes nothing; `docs/runbooks/stock-workbook-import.md`) | `StockRead` | 200 `sheet, rows_read, remarks, changes, unchanged_count, too_many_changes`, 404 for a scoped reader, 422 `org_unit_required`, `org_unit_not_found`, `invalid_filter`, `xlsx_unreadable`, `header_missing`, `workbook_too_large`, 413 over the 2 MiB body |
@@ -194,11 +194,11 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Modules.Stock.CountPaperworkSource
   alias Letflow.Modules.Stock.CountPrint
   alias Letflow.Modules.Stock.CountWorksheet
-  alias Letflow.Modules.Stock.DocumentPrint
   alias Letflow.Modules.Stock.DocumentPrintSource
   alias Letflow.Modules.Stock.DocumentNumbers
   alias Letflow.Modules.Stock.Documents
   alias Letflow.Modules.Stock.Documents.Posting
+  alias Letflow.Modules.Stock.FormAct
   alias Letflow.Modules.Stock.FormCountInv10
   alias Letflow.Modules.Stock.FormCountInv18
   alias Letflow.Modules.Stock.FormZ1
@@ -963,7 +963,7 @@ defmodule Letflow.Modules.Stock.Router do
     end)
   end
 
-  # REQ-737: the printed act of an issued receipt, issue, write-off, transfer, hand over or return; same guard as the read.
+  # REQ-737: the printed act of an issued transfer, hand over or return (T-4733); same guard as the read.
   authz_get "/documents/:id/print", :StockRead do
     with_access(conn, :read, fn conn, access ->
       query = query_params(conn)
@@ -1559,12 +1559,23 @@ defmodule Letflow.Modules.Stock.Router do
     end)
   end
 
+  # T-4733: the printed act of an issued transfer, hand over or return, through the platform print
+  # engine (`Letflow.Documents.FormPrint`) and the shipped layout of the act
+  # (`priv/print_forms/stock_act_<kind>.json`). The other kinds print no plain act: the receipt,
+  # the issue and the write-off have their official forms (Z-1, Z-2, Z-6).
   defp print_document(conn, prefix, lang) do
     tenant_id = conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:tenant_id)
 
     with {:ok, %{issued: issued, names: names}} <-
-           DocumentPrintSource.read(prefix, conn.params["id"], tenant_id),
-         {:ok, pdf} <- DocumentPrint.build(issued, names, lang) do
+           DocumentPrintSource.read(prefix, conn.params["id"], tenant_id, kinds: FormAct.kinds()),
+         kind = issued.content["kind"],
+         {:ok, pdf} <-
+           FormPrint.build(
+             FormAct.form(kind),
+             FormAct.data(issued, names, kind, lang),
+             Atom.to_string(lang),
+             :pdf
+           ) do
       send_pdf(conn, pdf, CountPaperworkSource.file_name(issued.number_label, "pdf"))
     else
       {:error, :not_found} ->
@@ -1575,6 +1586,9 @@ defmodule Letflow.Modules.Stock.Router do
 
       {:error, :unsupported_glyph} ->
         unprocessable(conn, "print_unsupported_character")
+
+      {:error, :lang_not_supported} ->
+        unprocessable(conn, "invalid_lang")
 
       {:error, {:render_failed, rules}} ->
         Logger.error(
