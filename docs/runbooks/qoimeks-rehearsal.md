@@ -185,9 +185,9 @@ directory **outside** the repository:
 python3 -I scripts/pilot/qoimeks_gen.py --out /tmp/qoimeks-qa-input
 ```
 
-This writes `locations.csv` (134 rack locations plus a warehouse and zones, 142 nodes
-total), `items.csv` (666 SKUs, unit `pcs`, quantities up to three decimal places) and
-`balances.csv` (600 positive rows, 3 negative opening rows, 3 zero rows the converter
+This writes locations.csv (134 rack locations plus a warehouse and zones, 142 nodes
+total), items.csv (666 SKUs, unit `pcs`, quantities up to three decimal places) and
+balances.csv (600 positive rows, 3 negative opening rows, 3 zero rows the converter
 skips and 4 comma-decimal rows it drops — to exercise the converter's G4 and G8 rules). The seed
 is fixed (`--seed 42`) so each run produces identical files. Pass the directory as
 `--in` to `qoimeks_convert.py convert` with `--allow-drops` to proceed through the
