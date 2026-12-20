@@ -33,13 +33,13 @@ defmodule Letflow.Modules.Assets.DocumentPrintSource do
   alias Letflow.Identity
   alias Letflow.Identity.TenantTimezone
   alias Letflow.Modules.Assets.Documents
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Modules.Assets.FormAct
   alias Letflow.Modules.Locations
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
 
-  @kinds DocumentPrint.kinds()
+  @kinds FormAct.kinds()
   @issued_states ["issued", "posted", "reversed"]
 
   @spec read(String.t(), term(), term(), keyword()) ::
