@@ -9,7 +9,7 @@
 `lowStock/lowStockMessages.ts`, `workbook/workbookMessages.ts`, `voice/voiceStrings.ts`,
 `help/stockHelpMessages.ts`, `forms/officialFormMessages.ts`), навигация `web/src/components/layout/navMessages.ts`,
 мобильное приложение `apps/mobile/lib/i18n/l10n/app_ru.arb`, серверные тексты, которые видит пользователь:
-`lib/letflow/modules/stock/count_print.ex`, `lib/letflow/modules/stock/form_act.ex`, `stock_workbook_import.ex`,
+`lib/letflow/modules/stock/count_print.ex`, `lib/letflow/modules/stock/form_act.ex`, `lib/letflow/modules/stock/document_print.ex`, `stock_workbook_import.ex`,
 `priv/print_forms/messages.json` (тексты печатных форм).
 
 **Правило отбора.** Строка попадает в таблицу, если текст (а) называет не то, что показывает; (б) расходится с
@@ -63,7 +63,7 @@
 | 12 | `web/src/modules/stock/lowStock/lowStockMessages.ts` (`stock.low.col.place`, `stock.low.field.place`) | «Место» | короче, чем в остальной области | «Место хранения» |
 | 13 | `web/src/modules/stock/workbook/workbookMessages.ts` (`stock.wb.col.place`) | «Место» | то же | «Место хранения» |
 | 14 | `apps/mobile/lib/i18n/l10n/app_ru.arb` (`stock.count.place`) | «Место» | то же | «Место хранения» |
-| 15 | `priv/print_forms/messages.json` (`stock_act.location`), `lib/letflow/modules/stock/count_print.ex` (`location`) | «Место» | слово «Место» ушло вместе с кодовым актом; в том же модуле уже есть «Место хранения» (`priv/print_forms/messages.json`, `stock_act.location`); T-4733: акт приёма, отпуска и списания (где было «Место») больше не печатается | «Место хранения» |
+| 15 | `priv/print_forms/messages.json` (`stock_act.location`), `lib/letflow/modules/stock/count_print.ex` (`location`) | «Место» | слово «Место» ушло вместе с кодовым актом; в том же модуле уже есть «Место хранения» (`priv/print_forms/messages.json`, `stock_act.location`); T-4733 убрал кодовый акт, T-4857 вернул его для приёма, отпуска и списания (там «Место» снова печатается, как в `document_print.ex`) | «Место хранения» |
 
 ### 3.3 Состояние и статус
 

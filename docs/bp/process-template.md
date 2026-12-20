@@ -71,6 +71,18 @@ what from a definition), and the pilot design `docs/platform-register-tenant-v2.
     to `definition:<key>` once the engine runs it and the routes only start it, and links this page. Do not flip
     it earlier: the map says what is true today.
 
+## Module family (a process the module ships, not a platform process)
+
+A process shipped by a module (stock receipt, issue, and so on) is started by the module's own route by NAME, so the
+runner scenario never edits the real definition (D-221 Q1). Its scenario follows `docs/design/module-process-conversion.md`
+section 5 on a tenant COPY: (1) read the module's active definition and save its id and version; (2) copy it to a
+throwaway tenant draft (`uat-tmp-` prefix) and change the COPY (reordered, removed, added step, four eyes); (3) bind the
+copy to the standard name through the per-tenant binding (`docs/bp/tenant-process-binding.md`); (4) run the module's own
+issue route and compare the step log with the copy's node order; (5) refusals (a locked node edited, a caller without the
+binding permission, a module-only start through `POST /instances`); (6) cleanup removes the binding and then the copy.
+A step that needs a piece not yet built carries `blocked_by` with the piece's name; expectations are taken from a real
+smoke run. Worked example: `test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json`.
+
 ## Guardrails every converted process keeps
 
 | Rule | Where |
