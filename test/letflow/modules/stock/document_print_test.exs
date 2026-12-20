@@ -9,8 +9,10 @@ defmodule Letflow.Modules.Stock.DocumentPrintTest do
   The golden of the test is the text the CODE-BUILT layout printed before T-4733
   (`lib/letflow/modules/stock/document_print.ex`, gone since): it was captured from the PDF of that
   layout with the script of the task folder (`red-proof/dump_old.exs`, the capture in
-  `red-proof/before.txt`) and is frozen here. The same text must come out of the FormPrint layout:
-  the title, the number label, the issued and the event time with the offset, both sides'
+  `red-proof/before.txt`) and is frozen here. Every item below must come out of the FormPrint layout
+  (containment, not identity: the engine adds its platform-wide conventions, the numbered column
+  headers "1. Party", the page footer and, in kk, the machine-draft notice; the owner confirms them).
+  The items are: the title, the number label, the issued and the event time with the offset, both sides'
   organisation, place and responsible person, the stored decimal quantity of every line and the
   two signer rows.
   """

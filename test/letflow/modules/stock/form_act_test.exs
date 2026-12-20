@@ -183,6 +183,18 @@ defmodule Letflow.Modules.Stock.FormActTest do
     assert one["full_name"] == "" and two["full_name"] == ""
   end
 
+  test "F5b a malformed header and lines never raise (INV-8)" do
+    doc = %{content: %{"kind" => "transfer", "header" => nil, "lines" => "bad"}}
+
+    for lang <- [:ru, :kk, :en] do
+      data = FormAct.data(doc, %{}, "transfer", lang)
+      assert data["lines"] == []
+
+      assert {:ok, "%PDF-" <> _} =
+               FormPrint.build("stock_act_transfer", data, Atom.to_string(lang), :pdf)
+    end
+  end
+
   test "F6 the mapper is pure: no database, no clock, no process" do
     src = File.read!("lib/letflow/modules/stock/form_act.ex")
     refute src =~ "Repo"

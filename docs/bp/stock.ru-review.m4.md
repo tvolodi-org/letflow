@@ -63,7 +63,7 @@
 | 12 | `web/src/modules/stock/lowStock/lowStockMessages.ts` (`stock.low.col.place`, `stock.low.field.place`) | «Место» | короче, чем в остальной области | «Место хранения» |
 | 13 | `web/src/modules/stock/workbook/workbookMessages.ts` (`stock.wb.col.place`) | «Место» | то же | «Место хранения» |
 | 14 | `apps/mobile/lib/i18n/l10n/app_ru.arb` (`stock.count.place`) | «Место» | то же | «Место хранения» |
-| 15 | `priv/print_forms/messages.json` (`stock_act.what`), `lib/letflow/modules/stock/count_print.ex` (`location`) | «Место» | в том же модуле уже есть «Место хранения» (`priv/print_forms/messages.json`, `stock_act.location`); T-4733: акт приёма, отпуска и списания (где было «Место») больше не печатается | «Место хранения» |
+| 15 | `priv/print_forms/messages.json` (`stock_act.location`), `lib/letflow/modules/stock/count_print.ex` (`location`) | «Место» | слово «Место» ушло вместе с кодовым актом; в том же модуле уже есть «Место хранения» (`priv/print_forms/messages.json`, `stock_act.location`); T-4733: акт приёма, отпуска и списания (где было «Место») больше не печатается | «Место хранения» |
 
 ### 3.3 Состояние и статус
 
