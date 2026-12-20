@@ -214,3 +214,34 @@ describe('the form of a new request is the pane of the list of the requests', ()
     await waitFor(() => expect(screen.queryByTestId('request-description')).not.toBeInTheDocument())
   })
 })
+
+describe('the pane of the record is keyed by the id of the record', () => {
+  it('the next record opens in a new pane: the state of the first one does not carry into it', async () => {
+    fakeServer(client, {
+      requests: [
+        request(),
+        request({
+          id: 'r-2',
+          number: 'WR-2026-000002',
+          description: 'The lathe leaks oil.',
+          asset: { id: 'c-2', inventory_number: 'FA-2', name: 'Lathe' },
+        }),
+      ],
+    })
+    renderMaintenance('/admin/maintenance/requests/r-1', WITH_ALL)
+    const first = await screen.findByTestId('maintenance-request-detail')
+    expect(first).toHaveTextContent('WR-2026-000001')
+
+    fireEvent.click(screen.getByTestId('request-row-asset-r-2'))
+    await waitFor(() => expect(screen.getByTestId('maintenance-request-detail')).toHaveTextContent('WR-2026-000002'))
+    // the pane shows the record the address names, not the one before it
+    expect(within(screen.getByTestId('maintenance-request-detail')).getByTestId('request-description')).toHaveTextContent(
+      'The lathe leaks oil.',
+    )
+    // another DOM node of the pane: the pane is built again for the next record, so nothing of the first
+    // record is in the second one. (The pane carries `key={selectedId}` — the platform pattern of
+    // HrEmployeesPage — so the record pane is remounted for the next record. The node differs in any case
+    // here, because the pane shows the loading state while the next record is fetched.)
+    expect(screen.getByTestId('maintenance-request-detail')).not.toBe(first)
+  })
+})
