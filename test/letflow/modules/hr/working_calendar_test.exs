@@ -76,6 +76,13 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       assert kinds == ["day_off_moved", "public_holiday"]
     end
 
+    test "the page carries the day of the tenant (the server's date in its zone)", %{a: a} do
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+
+      assert {:ok, date} = Date.from_iso8601(page["today"])
+      assert Date.diff(date, Date.utc_today()) in [-1, 0, 1]
+    end
+
     test "the company's own rows win over the country rows after the take-over", %{a: a, o: o} do
       assert {:ok, taken} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
       assert taken["source"] == "country"

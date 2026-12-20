@@ -18,7 +18,7 @@ entry; they do not each need their own menu item.
 | `/admin/bilimbaga` | Legacy exam administration landing route. |
 | `/admin/bilimbaga/:entityType` | Exam entity browser from exam administration. |
 | `/admin/bilimbaga/exam-builder/:examId` | Builder action on an exam. |
-| `/admin/hr/calendar` | Working calendar of a year (HR slice H9). The menu entry of the calendar comes with the backend slice that opens the year; until then the page is reached by its address. |
+| `/admin/hr/calendar` | Working calendar of a year (HR slice H9). The screen has no entry in the side menu yet: the menu of a module is read from the module manifest of the server (`GET /me/menu`) and the calendar is not in it. The page is reached by its address. |
 | `/admin/hr/calendar/day/:id` | Selected day of the working calendar, from the list of the days. |
 | `/admin/hr/employees/new` | New employee action on Employees (HR). |
 | `/admin/hr/employees/:id` | Selected employee card from Employees (HR). |

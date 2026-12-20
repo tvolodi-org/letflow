@@ -27,6 +27,8 @@ export interface CalendarDay {
   source: string
   pair_id: string | null
   changed_by: string | null
+  /** The readable name of the person who changed the day (the server resolves it; the id is never shown). */
+  changed_by_name: string | null
   updated_at: string | null
 }
 
@@ -36,6 +38,8 @@ export interface CalendarYear {
   year: number
   source: 'company' | 'country'
   schedule: { hours_per_day: number }
+  /** The day of the tenant — the server's date in the tenant's own zone (the day the grid marks). */
+  today: string
 }
 
 export const hrCalendarApi = {
@@ -58,14 +62,19 @@ const REFUSALS = ['calendar_year_taken', 'calendar_year_not_taken', 'calendar_da
 
 /** The message id of a refusal of a calendar route; the code is the problem detail of the server.
  *
+ *  The server answers a refusal with `RouterKit.unprocessable/3`: the body carries the constant
+ *  `detail: "request refused"` and the CODE in its extension `reason` (`lib/letflow/api/error.ex`
+ *  merges the extensions into the top level of the body). The client keeps the whole problem body in
+ *  `details` (`web/src/api/client.ts`), so the code is `details.reason` — the shape of the employee
+ *  screen, `web/src/modules/hr/hrEmployees.api.ts::hrRefusalId/1`.
+ *
  *  A caller without the HR permission gets the 403 of the request edge; the codes of the server name the
- *  rest, and an unnamed refusal falls back to the generic sentence (the shape of the employee screen,
- *  `web/src/modules/hr/hrEmployees.api.ts::hrRefusalId/1`). */
+ *  rest, and an unnamed refusal falls back to the generic sentence. */
 export function calendarRefusalId(err: unknown): string {
-  const e = err as { status?: number; details?: { detail?: unknown } } | null | undefined
+  const e = err as { status?: number; details?: { reason?: unknown } } | null | undefined
   if (e?.status === 403) return 'hr.calendar.refusal.forbidden'
-  const detail = e?.details?.detail
-  return typeof detail === 'string' && REFUSALS.includes(detail)
-    ? `hr.calendar.refusal.${detail}`
+  const reason = e?.details?.reason
+  return typeof reason === 'string' && REFUSALS.includes(reason)
+    ? `hr.calendar.refusal.${reason}`
     : 'hr.calendar.refusal.failed'
 }

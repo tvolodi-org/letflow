@@ -28,6 +28,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
 /** The year and the month the screen opens on: the year and the month of the day (no literal calendar date). */
 const YEAR = new Date().getUTCFullYear()
 const iso = (n: number) => `${YEAR}-${pad(new Date().getUTCMonth() + 1)}-${pad(n)}`
+/** The day of the "server" of the fake: the payload carries it (the grid marks it as "today"). */
+const TODAY = `${YEAR}-${pad(new Date().getUTCMonth() + 1)}-${pad(new Date().getUTCDate())}`
 
 /** An invented day of the company's own calendar. */
 const DAY = {
@@ -38,24 +40,48 @@ const DAY = {
   state: 'active',
   source: 'company',
   pair_id: null,
-  changed_by: null,
-  updated_at: null,
+  changed_by: 'u-1',
+  changed_by_name: 'Aigerim Sadykova',
+  updated_at: `${TODAY}T09:00:00Z`,
 }
 /** The second day of a swap: the day off that is moved and the Saturday that is worked instead. */
 const DAY2 = { ...DAY, id: 'd-2', date: iso(8), kind: 'day_off_moved', name: 'The day off of the 8th', pair_id: 'd-3' }
 const DAY3 = { ...DAY, id: 'd-3', date: iso(15), kind: 'worked_instead', name: 'Worked instead of the day off', pair_id: 'd-2' }
 
-const OWN_YEAR = { items: [DAY, DAY2, DAY3], year: YEAR, source: 'company', schedule: { hours_per_day: 8 } }
+const OWN_YEAR = {
+  items: [DAY, DAY2, DAY3],
+  year: YEAR,
+  source: 'company',
+  schedule: { hours_per_day: 8 },
+  today: TODAY,
+}
 /** The rows of the country default: they carry no id, so there is no day of them to open. */
 const COUNTRY_YEAR = {
-  items: [DAY, DAY2, DAY3].map((row) => ({ ...row, id: null, source: 'country', pair_id: null })),
+  items: [DAY, DAY2, DAY3].map((row) => ({
+    ...row,
+    id: null,
+    source: 'country',
+    pair_id: null,
+    changed_by: null,
+    changed_by_name: null,
+    updated_at: null,
+  })),
   year: YEAR,
   source: 'country',
   schedule: { hours_per_day: 8 },
+  today: TODAY,
 }
 
-function problem(status: number, detail: string) {
-  return { status, message: 'x', code: String(status), details: { type: 'about:blank', title: 'x', status, detail } }
+/** The problem of the server: the CODE is in the extension `reason` and `detail` is the constant
+ *  "request refused" (`RouterKit.unprocessable/3` and `Error.serialise/1`); the client keeps the whole
+ *  problem body in `details` (`web/src/api/client.ts`), so the code is `details.reason`. */
+function problem(status: number, reason?: string) {
+  return {
+    status,
+    message: 'x',
+    code: String(status),
+    details: { type: 'about:blank', title: 'x', status, detail: 'request refused', reason },
+  }
 }
 
 /** The fake server of the screen: the days of the year, the day that is open and the take-over. */
@@ -144,7 +170,7 @@ describe('H9-3 the working calendar of a year', () => {
   })
 
   it('names the refusal of the take-over when the officer may not keep the calendar', async () => {
-    fakeServer(COUNTRY_YEAR, problem(403, 'forbidden'))
+    fakeServer(COUNTRY_YEAR, problem(403))
     renderPage()
     fireEvent.click(await screen.findByTestId('hr-calendar-take-over'))
     fireEvent.click(await screen.findByText('Take it over'))
@@ -179,16 +205,36 @@ describe('H9-3 the working calendar of a year', () => {
   })
 
   it('says why the calendar could not be loaded and offers the retry', async () => {
-    clientMock.get.mockRejectedValue(problem(500, 'boom'))
+    clientMock.get.mockRejectedValue(problem(500))
     renderPage()
     expect(await screen.findByText('Something went wrong loading this content.')).toBeInTheDocument()
     expect(screen.getByText('Retry')).toBeInTheDocument()
   })
 
   it('says that the HR module is not installed in this company', async () => {
-    clientMock.get.mockRejectedValue(problem(404, 'not_found'))
+    clientMock.get.mockRejectedValue(problem(404))
     renderPage()
     expect(await screen.findByText('The HR module is not installed in this company.')).toBeInTheDocument()
+  })
+
+  it('names who changed the day and when, in the card and in the list', async () => {
+    fakeServer()
+    renderPage()
+    fireEvent.click(await screen.findByTestId(`hr-calendar-row-${iso(1)}`))
+
+    const facts = await screen.findByTestId('hr-calendar-day-facts')
+    expect(within(facts).getByText('Aigerim Sadykova')).toBeInTheDocument()
+
+    const row = await screen.findByTestId(`hr-calendar-row-${iso(1)}`)
+    expect(within(row).getByTestId('datatable-cell-changed')).toHaveTextContent('Aigerim Sadykova')
+  })
+
+  it('marks the day of the server as today in the month grid', async () => {
+    fakeServer()
+    renderPage()
+    await screen.findByTestId('hr-calendar-month')
+    const cell = document.querySelector(`[data-date="${TODAY}"]`)
+    expect(cell?.className).toContain('lf-calendar__day--today')
   })
 
   // The first open: the owner checklist 4 ("on first open the first item is selected"). The selection of the

@@ -19,11 +19,12 @@
  *  for a day that is not a day of this tenant (INV-5). The calendar holds no personal data (D-277).
  *  The writes of a day (enter, swap, correct, cancel, delete) come with the next slice of the design
  *  (build row H9-4); this screen reads the calendar and takes the country default over. */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useQueryKeyTenantId } from '@/api/useTenantScopedQueryKeys'
+import { formatDateTime } from '@/i18n/format'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { CalendarGrid, shiftMonth } from '@/components/ui/CalendarGrid'
@@ -83,6 +84,25 @@ function HrCalendarInner() {
     retry: false,
   })
 
+  /** The day of the tenant: the server's date in the tenant's own zone (the payload of the calendar
+   *  carries it — the pattern of the maintenance calendar, `MaintenanceCalendarPage.tsx`). The browser's
+   *  clock only opens the first request; the answer of the server moves the screen to its own year and
+   *  month, and the grid marks its day as "today" (never the browser's). */
+  const serverToday = calendar.data?.today ?? null
+  /** The date of the server is applied once: it opens the screen on the year and the month of the company. */
+  const serverDateApplied = useRef(false)
+  /** The year the officer asked for wins over the year of the server. */
+  const yearChosen = useRef(false)
+  useEffect(() => {
+    if (!serverToday || serverDateApplied.current) return
+    serverDateApplied.current = true
+    setMonth(Number(serverToday.slice(5, 7)))
+    if (yearChosen.current) return
+    const serverYear = Number(serverToday.slice(0, 4))
+    setYear(serverYear)
+    setYearInput(String(serverYear))
+  }, [serverToday])
+
   /** The day that is open in the panel. It is read by its own route (`GET /working-calendar/:id`). */
   const openDay = useQuery({
     queryKey: hrCalendarQueryKeys.day(tenantId, openDayId ?? ''),
@@ -116,6 +136,7 @@ function HrCalendarInner() {
   const yearInvalid = !Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2999
   const applyYear = (): void => {
     if (yearInvalid) return
+    yearChosen.current = true
     setYear(parsedYear)
     // The day that is open belongs to the year that was open: the year the officer asks for opens with no
     // day in the panel.
@@ -131,6 +152,12 @@ function HrCalendarInner() {
   const day = openDay.data
   /** The other half of a swap: it is a day of the same year, so the list holds it. */
   const pair = day?.pair_id ? days.find((row) => row.id === day.pair_id) : undefined
+  /** The "who changed it and when" of a day: the name of the person and the moment of the change. The
+   *  rows of the country default carry neither: nobody changed them, so the cell shows the dash. */
+  const changedText = (row: CalendarDay): string => {
+    const when = row.updated_at ? formatDateTime(row.updated_at, undefined, intl.locale) : ''
+    return [row.changed_by_name, when].filter(Boolean).join(' · ') || t('hr.calendar.changed.none')
+  }
   /** The first day of the company's own year: the day the panel opens on the first open (the owner checklist
    *  4). The rows of the country default carry no id, so there is no day of them to open. */
   const firstDayId = ownYear ? (days.find((row) => row.id)?.id ?? null) : null
@@ -250,6 +277,11 @@ function HrCalendarInner() {
                       label: t('hr.calendar.column.source'),
                       render: (row) => t(`hr.calendar.source.${row.source}`),
                     },
+                    {
+                      key: 'changed',
+                      label: t('hr.calendar.column.changed'),
+                      render: (row) => changedText(row),
+                    },
                   ]}
                 />
                 <div className="lf-calendar-bar">
@@ -278,6 +310,7 @@ function HrCalendarInner() {
                 <div className="lf-calendar-scroll">
                   <CalendarGrid
                     month={gridMonth}
+                    today={serverToday}
                     weekdayLabels={weekdays}
                     label={t('hr.calendar.grid')}
                     renderDay={(iso) => {
@@ -317,6 +350,12 @@ function HrCalendarInner() {
                     <dd>{day.name}</dd>
                     <dt>{t('hr.calendar.column.source')}</dt>
                     <dd>{t(`hr.calendar.source.${day.source}`)}</dd>
+                    <dt>{t('hr.calendar.day.changedBy')}</dt>
+                    <dd>{day.changed_by_name ?? t('hr.calendar.changed.none')}</dd>
+                    <dt>{t('hr.calendar.day.changedAt')}</dt>
+                    <dd className="mono">
+                      {day.updated_at ? formatDateTime(day.updated_at, undefined, intl.locale) : t('hr.calendar.changed.none')}
+                    </dd>
                     {pair && (
                       <>
                         <dt>{t('hr.calendar.day.pair')}</dt>
