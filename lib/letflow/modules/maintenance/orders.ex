@@ -48,6 +48,7 @@ defmodule Letflow.Modules.Maintenance.Orders do
 
   alias Letflow.Audit
   alias Letflow.Definitions
+  alias Letflow.Definitions.Bindings
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Documents
@@ -350,7 +351,6 @@ defmodule Letflow.Modules.Maintenance.Orders do
     card = lookup_card(prefix, fv["asset_card_id"])
 
     attrs = %{
-      definition_name: @definition,
       initial_variables: %{
         "maintenance_order_id" => order_id,
         "maintenance_order_number" => number(prefix, document_id),
@@ -363,7 +363,9 @@ defmodule Letflow.Modules.Maintenance.Orders do
       idempotency_key: "maintenance-order:" <> order_id
     }
 
+    # T-4872 (D-253): the key resolves first; a bound copy is started BY ID.
     with :ok <- start_seam(),
+         {:ok, attrs} <- put_definition(attrs, prefix),
          {:ok, %{instance_id: instance_id}} <-
            Engine.create(attrs, prefix: prefix, module_start: true) do
       {:ok, instance_id}
@@ -377,6 +379,14 @@ defmodule Letflow.Modules.Maintenance.Orders do
     end
   end
 
+  defp put_definition(attrs, prefix) do
+    case Bindings.resolve(prefix, @definition) do
+      :standard -> {:ok, Map.put(attrs, :definition_name, @definition)}
+      {:bound, copy} -> {:ok, Map.put(attrs, :definition_id, copy.id)}
+      {:error, :bound_definition_not_active} -> {:error, :definition_not_active}
+    end
+  end
+
   # Test seam: forces a start failure inside the transaction. Read here only.
   defp start_seam do
     if Application.get_env(:letflow, :maintenance_order_start_fail?) == true,
@@ -387,10 +397,21 @@ defmodule Letflow.Modules.Maintenance.Orders do
   # --- lazy activation --------------------------------------------------------------------------
 
   defp ensure_active(prefix, activator) do
-    case Definitions.get_active_by_name(@definition, prefix: prefix) do
-      {:ok, row} -> if stamped?(row), do: :ok, else: {:error, :definition_not_active}
-      {:error, :not_found} -> activate_draft(prefix, activator)
-      _other -> {:error, :definition_not_active}
+    case Bindings.resolve(prefix, @definition) do
+      :standard ->
+        case Definitions.get_active_by_name(@definition, prefix: prefix) do
+          {:ok, row} -> if stamped?(row), do: :ok, else: {:error, :definition_not_active}
+          {:error, :not_found} -> activate_draft(prefix, activator)
+          _other -> {:error, :definition_not_active}
+        end
+
+      {:bound, copy} ->
+        if Bindings.eligible?(copy, @definition, prefix),
+          do: :ok,
+          else: {:error, :definition_not_active}
+
+      {:error, :bound_definition_not_active} ->
+        {:error, :definition_not_active}
     end
   end
 
