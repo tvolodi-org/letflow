@@ -104,7 +104,7 @@ request. Recommendation: (a). A change of the `kind` set (fixed / low value / in
 (IAS 16 / IAS 38) and stays core: it cannot live in a tenant, FOR THE OWNER only if a tenant needs a fourth kind.
 
 **G6. Print forms and act layouts.** Books: not a standards matter; the forms are national. The tenant can
-neither choose forms nor change the layout of the plain act (`document_print.ex`). Options: (a) tenant template
+neither choose forms nor change the layout of the plain act (`priv/print_forms/asset_act_*.json`). Options: (a) tenant template
 upload (see M10, UNVERIFIED whether it exists); (b) setting for default language and form; (c) core. Recommendation:
 (a) after M10 is traced; (b) default print language is a small, safe setting.
 

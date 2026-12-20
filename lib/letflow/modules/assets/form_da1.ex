@@ -28,7 +28,7 @@ defmodule Letflow.Modules.Assets.FormDa1 do
   location (no fallback to the location of the giving side).
   """
 
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Modules.Assets.PrintText
 
   @spec data(map(), map(), String.t()) :: map()
   def data(issued, names, lang) do
@@ -107,7 +107,7 @@ defmodule Letflow.Modules.Assets.FormDa1 do
 
   @doc false
   def money(nil, _lang), do: ""
-  def money(value, lang), do: DocumentPrint.number(value, lang)
+  def money(value, lang), do: PrintText.number(value, lang)
 
   # An empty as-of keeps the value; a later as-of than the act date is a value from after the act.
   @doc false
@@ -176,7 +176,7 @@ defmodule Letflow.Modules.Assets.FormDa1 do
   def lookup(_names, _group, _id), do: %{}
 
   @doc false
-  def text(v), do: DocumentPrint.text(v)
+  def text(v), do: PrintText.text(v)
 
   defp map(%{} = m), do: m
   defp map(_), do: %{}

@@ -4,7 +4,7 @@ defmodule Letflow.Modules.Assets.CountSheetPrint do
   as an A4 PDF in ru, kk or en, for the count team to take along. Pure: the output of
   `CountPrintSource.read/3` in, PDF bytes out; no database, no clock, no process. The layout is built in
   code and rendered by `Letflow.Documents.PrintLayout.render/3`, which is not changed (the pattern of
-  `Letflow.Modules.Assets.DocumentPrint`). The official form is `FormCountInv8`.
+  `Letflow.Modules.Assets.PrintText`). The official form is `FormCountInv8`.
 
   Every literal comes from `labels/0`, never from data; all data goes through the projection. Quantities
   are the stored decimal text regrouped, never rounded. A name that no longer resolves prints as empty
@@ -17,7 +17,7 @@ defmodule Letflow.Modules.Assets.CountSheetPrint do
 
   alias Letflow.Documents.PrintLayout
   alias Letflow.Modules.Assets.CountPrintSource
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Modules.Assets.PrintText
   alias Letflow.Modules.Assets.FormCountInv8
   alias Letflow.Modules.Assets.FormDa1
 
@@ -177,10 +177,10 @@ defmodule Letflow.Modules.Assets.CountSheetPrint do
       "org_unit" =>
         [unit[:code], unit[:name]] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" "),
       "number" => text(issued[:number_label]),
-      "issued_at" => DocumentPrint.print_time(issued[:issued_at], names, :issued_at, lang),
+      "issued_at" => PrintText.print_time(issued[:issued_at], names, :issued_at, lang),
       "order_no" => order_no,
-      "order_date" => DocumentPrint.print_time(order[:issued_at], names, :order_issued_at, lang),
-      "cut_off" => DocumentPrint.print_time(content["cut_off_at"], names, :cut_off_at, lang),
+      "order_date" => PrintText.print_time(order[:issued_at], names, :order_issued_at, lang),
+      "cut_off" => PrintText.print_time(content["cut_off_at"], names, :cut_off_at, lang),
       "location" => location(content, names),
       "total_lines" => Integer.to_string(length(rows)),
       "total_counted" =>
@@ -259,7 +259,7 @@ defmodule Letflow.Modules.Assets.CountSheetPrint do
 
   defp acquired(_, _), do: ""
 
-  defp number(value, lang), do: DocumentPrint.number(value, lang)
+  defp number(value, lang), do: PrintText.number(value, lang)
 
   # -- signers --------------------------------------------------------------------------------
 
@@ -290,5 +290,5 @@ defmodule Letflow.Modules.Assets.CountSheetPrint do
   defp col(field, header, width),
     do: %{"field_name" => field, "header" => header, "width" => width}
 
-  defp text(v), do: DocumentPrint.text(v)
+  defp text(v), do: PrintText.text(v)
 end

@@ -282,6 +282,19 @@ defmodule Letflow.Modules.Hr do
         label: %{"en" => "Orders", "ru" => "Приказы", "kk" => "Бұйрықтар"}
       },
       %{
+        # T-4699 (owner 15 Dec 2026): the director's read of the SAME register, no screen of its own.
+        key: "hr.orders_for_signature",
+        parent: "hr.staff_records",
+        order: 22,
+        route: "/admin/hr/orders?filter=signature",
+        permission: :HrOrdersSignRead,
+        label: %{
+          "en" => "Orders waiting for signature",
+          "ru" => "Приказы, ожидающие подписи",
+          "kk" => "Қол қоюды күтетін бұйрықтар"
+        }
+      },
+      %{
         key: "hr.series",
         parent: "hr.staff_records",
         order: 25,

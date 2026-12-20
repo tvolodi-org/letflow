@@ -1341,7 +1341,7 @@
     "id": "BP-HR-72",
     "area": "hr",
     "title": "The director reads and prints the HR orders waiting for signature",
-    "description": "The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). The three routes and the permission HrOrdersSignRead are built (task H7-2, lib/letflow/modules/hr/signature_orders.ex); the screen comes with H7-5. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's active template; no state change, a print log line (H7). The three routes and the permission HrOrdersSignRead are built (task H7-2, lib/letflow/modules/hr/signature_orders.ex); the web screen is the existing order register opened read-only (T-4699), no separate screen. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Director",
@@ -1356,7 +1356,7 @@
       {
         "actor": "Director",
         "forms": [
-          "nav: Orders for signature"
+          "nav: Orders (the existing order register, read-only for the director)"
         ],
         "functions": [
           "active_for_print/3",

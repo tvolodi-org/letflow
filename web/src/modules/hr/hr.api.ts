@@ -84,6 +84,26 @@ export interface HrOrderList {
   truncated: boolean
 }
 
+/** One row of the director's list of the orders waiting for signature (T-4699, `GET /orders-for-signature`):
+ *  the first short name of the order's employees, "+N more" when there are more. Never an IIN. */
+export interface HrSignOrderRow {
+  id: string
+  kind: string
+  number: string | null
+  order_date: string
+  employee: string
+  state: string
+}
+
+export interface HrSignOrderList {
+  items: HrSignOrderRow[]
+  truncated: boolean
+}
+
+/** The printed fields of one order, as the server narrows them for the director: nothing of the card. */
+export type HrSignOrder = Record<string, unknown> & { id: string; kind: string; state: string; title?: string | null }
+
+
 /** One kind of the register the caller may create (T-4750). The registry of the server owns the
  *  kinds and the start of each one, so the "New order" menu of the register cannot drift from them.
  *
@@ -291,6 +311,14 @@ export const hrApi = {
       year: filters.year,
       lang: filters.lang,
     }),
+  /** The director's list: approved and printed orders, oldest first (needs `HrOrdersSignRead`). */
+  signOrders: () => client.get<HrSignOrderList>(`${BASE}/orders-for-signature`),
+  /** One order of that list with the printed fields only; a refusal is the 404 of a record that does not exist. */
+  signOrder: (id: string, lang: PrintLang) =>
+    client.get<HrSignOrder>(`${BASE}/orders-for-signature/${seg(id)}`, { lang }),
+  /** The director's print: the same form, the state of the order is NOT changed. */
+  printSignOrder: (id: string, format: PrintFormat, lang: PrintLang) =>
+    client.postFile(`${BASE}/orders-for-signature/${seg(id)}/print?format=${format}&lang=${lang}`, {}),
   /** The hirings of the company, newest first. */
   hirings: () => client.get<HrHiringList>(`${BASE}/hirings`),
   /** One hiring with its five steps. */
