@@ -73,6 +73,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
 
   alias Letflow.Audit
   alias Letflow.Definitions
+  alias Letflow.Definitions.Bindings
   alias Letflow.Definitions.OwnerStamp
   alias Letflow.Definitions.ProcessDefinition
   alias Letflow.Documents
@@ -134,7 +135,29 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
       :error
   end
 
+  # T-4690 (D-253, design `docs/bp/tenant-process-binding.md` sections 2-3): a tenant that bound its own
+  # copy of `name` runs the copy. No row = the module's own stamped definition, as before; a bound copy
+  # that is not active is refused (never a silent fall back to the standard).
   defp ensure_locked(prefix, name, activator) do
+    case Bindings.resolve(prefix, name) do
+      :standard ->
+        ensure_standard_locked(prefix, name, activator)
+
+      {:bound, copy} ->
+        if Bindings.eligible?(copy, name, prefix) do
+          :ok
+        else
+          log_refusal(:foreign, prefix, name, row_facts(copy))
+          Repo.rollback(:foreign_definition)
+        end
+
+      {:error, :bound_definition_not_active} ->
+        log_refusal(:bound_not_active, prefix, name, "rows=bound")
+        Repo.rollback(:activation_refused)
+    end
+  end
+
+  defp ensure_standard_locked(prefix, name, activator) do
     rows =
       Repo.all(
         from(d in ProcessDefinition,
@@ -506,12 +529,37 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
     n = 1 + instance_count(prefix, name, doc_id)
 
     attrs = %{
-      definition_name: name,
       initial_variables: vars,
       actor_id: actor,
       idempotency_key: "#{key_prefix}:#{version_id}:#{n}"
     }
 
+    # T-4690: the key resolves first; a bound copy is started BY ID (`module_start: true` still applies).
+    case Bindings.resolve(prefix, name) do
+      :standard ->
+        create_instance(
+          Map.put(attrs, :definition_name, name),
+          prefix,
+          {name, key_prefix, version_id, doc_id, vars, actor, node, tries_left}
+        )
+
+      {:bound, copy} ->
+        create_instance(
+          Map.put(attrs, :definition_id, copy.id),
+          prefix,
+          {name, key_prefix, version_id, doc_id, vars, actor, node, tries_left}
+        )
+
+      {:error, :bound_definition_not_active} ->
+        {:error, :definition_not_active}
+    end
+  end
+
+  defp create_instance(
+         attrs,
+         prefix,
+         {name, key_prefix, version_id, doc_id, vars, actor, node, tries_left}
+       ) do
     # REQ-831: the document's org unit is the instance's scope node (nil: an unscoped start).
     attrs = if node, do: Map.put(attrs, :scope_node_id, node), else: attrs
 
@@ -539,7 +587,7 @@ defmodule Letflow.Modules.Stock.Documents.Posting do
         select: d.id
       ),
       prefix: prefix
-    )
+    ) ++ Bindings.ids_for(prefix, name)
   end
 
   defp instance_count(prefix, name, doc_id) do
