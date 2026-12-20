@@ -199,7 +199,20 @@ defmodule Letflow.Routers.TenantModulesUpgradePlanTest do
       assert row["definition_id"] == copy.id
       assert row["based_on_version"] == 1
       assert Map.has_key?(row, "standard_version_in_this_upgrade")
-      assert is_boolean(row["stale"])
+      # the stock pack's definitions are at 1.0.0: a copy based on version 1 is not stale
+      assert row["stale"] == false
+
+      # a copy based on an older standard (0) is stale
+      Repo.update_all(
+        from(b in Letflow.Definitions.ProcessDefinitionBinding,
+          where: b.standard_key == "stock_receipt"
+        ),
+        [set: [based_on_version: 0]],
+        prefix: ctx.schema
+      )
+
+      assert [stale_row] = plan!(ctx.tok_a)["bound_copies"]
+      assert stale_row["stale"] == true
     end
 
     test "P4c the marker follows the path and moves the hash; neither case is a 409", ctx do

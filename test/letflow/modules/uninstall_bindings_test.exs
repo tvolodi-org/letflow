@@ -86,14 +86,22 @@ defmodule Letflow.Modules.UninstallBindingsTest do
     assert Repo.get(ProcessDefinition, foreign_copy.id, prefix: prefix)
   end
 
-  test "U1b an uninstall of a module without a binding changes no row" do
+  test "U1b an uninstall writes one audit entry per deleted binding" do
     prefix = tenant!("b7-u1b")
     actor = Ecto.UUID.generate()
     install_all!(prefix, actor)
-    insert_binding!(prefix, @foreign_key, copy!(prefix, "foreign-copy"))
+    insert_binding!(prefix, @own_key, copy!(prefix, "own-copy"))
 
     assert {:ok, _} = Installs.uninstall("maintenance", actor, prefix: prefix, rationale: "test")
-    assert keys(prefix) == [@foreign_key]
+    assert keys(prefix) == []
+
+    %{rows: [[n]]} =
+      Repo.query!(
+        ~s|SELECT count(*) FROM "#{prefix}".audit_entries WHERE action = 'process_binding_changed' AND resource_id = $1|,
+        [@own_key]
+      )
+
+    assert n == 1
   end
 
   # maintenance depends on other modules: install each missing dependency first (recursively).
