@@ -3,9 +3,10 @@ Code.require_file("../stock/count_print_probe.exs", __DIR__)
 
 defmodule Letflow.Modules.Assets.DocumentPrintRouterTest do
   @moduledoc """
-  T-1915 / GH #4443 (design tests R1..R8): `GET /documents/:id/print` of the asset module through
-  the full `Letflow.Router` with real OIDC bearer tokens on committed tenants (Sandbox `:auto`).
-  `async: false`.
+  T-1915 / GH #4443 (design tests R1..R8); T-4734: `GET /documents/:id/print` of the asset module
+  through the full `Letflow.Router` with real OIDC bearer tokens on committed tenants (Sandbox
+  `:auto`). The four acts print through the platform print engine (`Letflow.Documents.FormPrint`)
+  and the shipped layout of the act. `async: false`.
   """
 
   use Letflow.DataCase, async: false
@@ -13,7 +14,8 @@ defmodule Letflow.Modules.Assets.DocumentPrintRouterTest do
   alias Letflow.AssetsDocsFixture, as: D
   alias Letflow.Identity
   alias Letflow.ModuleConnCase, as: M
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Documents.FormPrint
+  alias Letflow.Modules.Assets.FormAct
   alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
   alias Letflow.OrgFixture
   alias Letflow.Repo
@@ -33,7 +35,9 @@ defmodule Letflow.Modules.Assets.DocumentPrintRouterTest do
   defp texts(conn), do: PdfProbe.items(conn.resp_body)
   defp strip(conn), do: M.strip_conn(conn)
 
-  defp title(kind, lang), do: DocumentPrint.labels()[:"title_#{kind}"][lang]
+  defp title(kind, lang),
+    do:
+      FormPrint.catalog_text(FormPrint.catalog(), "asset_act_#{kind}.title", Atom.to_string(lang))
 
   # One issued document of each kind (the card is commissioned and posted first).
   defp issued_of(ctx, "commission"), do: D.issue!(ctx)
@@ -58,7 +62,7 @@ defmodule Letflow.Modules.Assets.DocumentPrintRouterTest do
   end
 
   describe "R1 R3 R5 each kind prints" do
-    for kind <- DocumentPrint.kinds() do
+    for kind <- FormAct.kinds() do
       test "#{kind}: 200 application/pdf, number as file name, content of the issued version",
            ctx do
         kind = unquote(kind)

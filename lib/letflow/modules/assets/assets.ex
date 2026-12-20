@@ -74,7 +74,7 @@ defmodule Letflow.Modules.Assets do
 
   **Document print** (T-1915, version 0.21.0): `GET /documents/:id/print[?lang=ru|kk|en]` (`AssetsRead`, the guard of
   `GET /documents/:id`) answers the plain A4 act (PDF) of an issued, posted or reversed commission, change, hand over
-  or write-off, from the ISSUED version (`DocumentPrint`, `DocumentPrintSource`). Code and route only, no definition or
+  or write-off, from the ISSUED version (`FormAct`, `DocumentPrintSource`). Code and route only, no definition or
   pack change (class A). T-1921: the same route with `form=da1&format=pdf|docx&lang=ru|kk` answers the official form
   ДА-1 / ҰМА-1 (annex 16) of an issued commission or hand over (`FormDa1`, `priv/print_forms/da1.json`); code only, no
   version bump. T-1922: `form=da4` answers ДА-4 / ҰМА-4 (annex 19, `FormDa4`) of an issued change or hand over;

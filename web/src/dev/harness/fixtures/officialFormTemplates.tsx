@@ -225,4 +225,11 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-stock-act-transfer', { props: { initialSelectedKey: 'stock_act_transfer' } }),
   mkScreen('official-forms-stock-act-hand-over', { props: { initialSelectedKey: 'stock_act_hand_over' } }),
   mkScreen('official-forms-stock-act-return', { props: { initialSelectedKey: 'stock_act_return' } }),
+  // T-4734: the four asset acts of the list (the commission, the change of holder, the hand over
+  // and the write-off), each selected. The screen shows the code and the name of the selected
+  // form, so the shot carries the new names of the catalog of the screen.
+  mkScreen('official-forms-asset-act-commission', { props: { initialSelectedKey: 'asset_act_commission' } }),
+  mkScreen('official-forms-asset-act-change', { props: { initialSelectedKey: 'asset_act_change' } }),
+  mkScreen('official-forms-asset-act-handover', { props: { initialSelectedKey: 'asset_act_handover' } }),
+  mkScreen('official-forms-asset-act-writeoff', { props: { initialSelectedKey: 'asset_act_writeoff' } }),
 ]
