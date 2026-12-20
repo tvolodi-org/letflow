@@ -12,6 +12,7 @@ defmodule Letflow.Modules.Hr.Settings do
   (it is made by the cancel action). Own file: the entry file is scanned by the H4 purity scan.
   """
 
+  alias Letflow.Identity.TenantSettings
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
@@ -25,6 +26,14 @@ defmodule Letflow.Modules.Hr.Settings do
   @doc "The unlinked kinds of the tenant, in the stored order, known kinds only."
   @spec unlinked_kinds(String.t()) :: [String.t()]
   def unlinked_kinds(prefix) when is_binary(prefix) do
+    # T-4820 (D-277): the tenant setting `hr.unlinked_kinds` first, then the legacy module row.
+    case TenantSettings.hr_unlinked_kinds(TenantSettings.of_prefix(prefix)) do
+      kinds when is_list(kinds) -> kinds |> Enum.filter(&offered?/1) |> Enum.uniq()
+      nil -> legacy_unlinked_kinds(prefix)
+    end
+  end
+
+  defp legacy_unlinked_kinds(prefix) do
     case Repo.get_by(TenantModule, [module_id: "hr", status: :active], prefix: prefix) do
       %TenantModule{settings: %{"unlinked_kinds" => kinds}} when is_list(kinds) ->
         kinds |> Enum.filter(&offered?/1) |> Enum.uniq()
