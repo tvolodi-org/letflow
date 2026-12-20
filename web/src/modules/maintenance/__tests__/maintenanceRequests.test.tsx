@@ -177,3 +177,40 @@ describe('AC4 the list and the request page', () => {
     )
   })
 })
+
+describe('the form of a new request is the pane of the list of the requests', () => {
+  it('the list stays on the screen while the form is open in its pane', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    // the pane of the form is open beside the list of the requests
+    expect(await screen.findByTestId('request-description')).toBeInTheDocument()
+    expect(screen.getByTestId('registry')).toHaveAttribute('data-detail', 'open')
+    // the list of the requests is on the screen and is not a page of its own
+    expect(await screen.findByTestId('request-row-asset-r-1')).toBeInTheDocument()
+  })
+
+  it('the list stays mounted: the same list is on the screen when the form opens', async () => {
+    renderMaintenance('/admin/maintenance/requests', WITH_ALL)
+    const row = await screen.findByTestId('request-row-asset-r-1')
+    fireEvent.click(screen.getByTestId('request-create'))
+    expect(await screen.findByTestId('request-description')).toBeInTheDocument()
+    // the same DOM node of a row of the list: the address of the form did not remount the list
+    expect(screen.getByTestId('request-row-asset-r-1')).toBe(row)
+  })
+
+  it('an unsaved form keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    fireEvent.change(screen.getByTestId('request-description'), { target: { value: 'The press does not start.' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // nothing the user wrote is dropped by a key he pressed to leave a field
+    expect(screen.getByTestId('request-description')).toBeInTheDocument()
+    expect((screen.getByTestId('request-description') as HTMLTextAreaElement).value).toBe('The press does not start.')
+  })
+
+  it('a form without an unsaved change closes its pane with the Escape key', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('request-description')).not.toBeInTheDocument())
+  })
+})

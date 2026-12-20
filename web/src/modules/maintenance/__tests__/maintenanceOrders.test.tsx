@@ -174,13 +174,11 @@ describe('the form of a new order is the pane of the list of the orders', () => 
 
   it('the list stays mounted: the same list is on the screen when the form opens', async () => {
     renderMaintenance('/admin/maintenance/orders', WITH_ALL)
-    await screen.findByText('WO-2026-000001')
-    const list = document.querySelector('.lf-reg__list')
-    expect(list).not.toBeNull()
+    const row = await screen.findByTestId('order-row-asset-o-1')
     fireEvent.click(screen.getByTestId('order-create'))
     expect(await screen.findByTestId('order-description')).toBeInTheDocument()
-    // the same DOM node of the list: the address of the form did not remount the list
-    expect(document.querySelector('.lf-reg__list')).toBe(list)
+    // the same DOM node of a row of the list: the address of the form did not remount the list
+    expect(screen.getByTestId('order-row-asset-o-1')).toBe(row)
   })
 
   it('an unsaved form keeps the Escape key: the pane does not close', async () => {
