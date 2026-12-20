@@ -3582,5 +3582,89 @@
     "tests": [
       "test/letflow/api/pagination_test.exs"
     ]
+  },
+  {
+    "id": "BP-TENANT-ADMIN-49",
+    "area": "tenant-admin",
+    "title": "Define a custom role (a named bundle of grantable permissions)",
+    "description": "The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a group to one with the ordinary role binding. The platform role set stays closed (0046 D10 amended 15 Dec 2026).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "CustomRolesManage"
+      }
+    ],
+    "preconditions": [
+      "signed in",
+      "UsersGroupsRolesManage held tenant-wide"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "GET /api/v1/tenant/custom-roles",
+        "code_refs": [
+          "lib/letflow/routers/tenant_custom_roles.ex::GET /api/v1/tenant/custom-roles"
+        ],
+        "result": "the custom roles are listed with the number of groups bound"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "GET /api/v1/tenant/custom-roles/grantable",
+        "code_refs": [
+          "lib/letflow/routers/tenant_custom_roles.ex::GET /api/v1/tenant/custom-roles/grantable"
+        ],
+        "result": "the closed list of grantable permissions and their modules is listed"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "POST /api/v1/tenant/custom-roles",
+        "code_refs": [
+          "lib/letflow/routers/tenant_custom_roles.ex::POST /api/v1/tenant/custom-roles"
+        ],
+        "result": "a custom role is created and audited"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "PUT /api/v1/tenant/custom-roles/:name",
+        "code_refs": [
+          "lib/letflow/routers/tenant_custom_roles.ex::PUT /api/v1/tenant/custom-roles/:name"
+        ],
+        "result": "the permission list is replaced and audited"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [],
+        "route": "DELETE /api/v1/tenant/custom-roles/:name",
+        "code_refs": [
+          "lib/letflow/routers/tenant_custom_roles.ex::DELETE /api/v1/tenant/custom-roles/:name"
+        ],
+        "result": "the custom role is deleted (with unbind=true its group binding goes too) and audited"
+      }
+    ],
+    "inputs": [
+      "name",
+      "permissions",
+      "unbind"
+    ],
+    "outputs": [
+      "custom roles"
+    ],
+    "refusals": [
+      "a caller without UsersGroupsRolesManage tenant-wide gets 403 (test/letflow/routers/tenant_custom_roles_router_test.exs)",
+      "a permission outside the grantable list is 422 naming it",
+      "a built-in or routing role name is refused",
+      "delete while a group is bound is 409 custom_role_in_use"
+    ],
+    "scenario": null,
+    "status": "implemented"
   }
 ]

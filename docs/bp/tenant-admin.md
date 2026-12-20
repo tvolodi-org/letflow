@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `tenant-admin` has 48 process(es): 37 implemented, 11 partial. Executed by: 48 direct, 0 definition.
+The area `tenant-admin` has 49 process(es): 38 implemented, 11 partial. Executed by: 49 direct, 0 definition.
 
 ## The processes of the area
 
@@ -59,6 +59,7 @@ The area `tenant-admin` has 48 process(es): 37 implemented, 11 partial. Executed
 | BP-TENANT-ADMIN-46 | SECURITY: Platform routes need the platform role; the platform administrator is kept out of a company's approval and ledger switches | The company list, one company's record (also the caller's own), the company create and the backup status are refused to a tenant administ... | PLATFORM_ADMIN (platform company), TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-47 | SECURITY: The storekeeper does not hold the stock approve permission; the tenant administrator does (decision 0093) | Decision 0093: the stock approve, post and reverse tasks require StockApprove, checked at claim and completion before the addressing rule... | STOREKEEPER, TENANT_ADMIN | partial | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-48 | Scroll a long list past a day: the My Tasks inbox | A storekeeper or administrator opens My Tasks (the task inbox) on a tenant with a long inbox, some of it older than 24 hours, and scrolls... | STOREKEEPER or TENANT_ADMIN | implemented | direct | yes | no | see report |
+| BP-TENANT-ADMIN-49 | Define a custom role (a named bundle of grantable permissions) | The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a gr... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-TENANT-ADMIN-01 -- Sign in to the company's own address and map the person to the company
 
@@ -1824,6 +1825,44 @@ A storekeeper or administrator opens My Tasks (the task inbox) on a tenant with 
 - UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
+## BP-TENANT-ADMIN-49 -- Define a custom role (a named bundle of grantable permissions)
+
+The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a group to one with the ordinary role binding. The platform role set stays closed (0046 D10 amended 15 Dec 2026).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- CustomRolesManage
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `GET /api/v1/tenant/custom-roles`
+   Result: the custom roles are listed with the number of groups bound
+2. **TENANT_ADMIN**: call `GET /api/v1/tenant/custom-roles/grantable`
+   Result: the closed list of grantable permissions and their modules is listed
+3. **TENANT_ADMIN**: call `POST /api/v1/tenant/custom-roles`
+   Result: a custom role is created and audited
+4. **TENANT_ADMIN**: call `PUT /api/v1/tenant/custom-roles/:name`
+   Result: the permission list is replaced and audited
+5. **TENANT_ADMIN**: call `DELETE /api/v1/tenant/custom-roles/:name`
+   Result: the custom role is deleted (with unbind=true its group binding goes too) and audited
+
+**Refusals.**
+
+- a caller without UsersGroupsRolesManage tenant-wide gets 403 (test/letflow/routers/tenant_custom_roles_router_test.exs)
+- a permission outside the grantable list is 422 naming it
+- a built-in or routing role name is refused
+- delete while a group is bound is 409 custom_role_in_use
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented`
+- UAT: planned -- no runner scenario yet.
+- security: no
+
 ## Orphans (docs/bp/orphans-tenant-admin.md)
 
 | function | file:line | what it does | history | why it exists | proposed action |
@@ -1835,5 +1874,5 @@ A storekeeper or administrator opens My Tasks (the task inbox) on a tenant with 
 
 ## Gaps of the area
 
-- 28 process(es) have no runner scenario: BP-TENANT-ADMIN-03, BP-TENANT-ADMIN-04, BP-TENANT-ADMIN-05, BP-TENANT-ADMIN-06, BP-TENANT-ADMIN-07, BP-TENANT-ADMIN-08, BP-TENANT-ADMIN-09, BP-TENANT-ADMIN-10, BP-TENANT-ADMIN-11, BP-TENANT-ADMIN-12, BP-TENANT-ADMIN-13, BP-TENANT-ADMIN-14, BP-TENANT-ADMIN-15, BP-TENANT-ADMIN-16, BP-TENANT-ADMIN-17, BP-TENANT-ADMIN-18, BP-TENANT-ADMIN-20, BP-TENANT-ADMIN-21, BP-TENANT-ADMIN-22, BP-TENANT-ADMIN-25, BP-TENANT-ADMIN-26, BP-TENANT-ADMIN-28, BP-TENANT-ADMIN-29, BP-TENANT-ADMIN-30, BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41
+- 29 process(es) have no runner scenario: BP-TENANT-ADMIN-03, BP-TENANT-ADMIN-04, BP-TENANT-ADMIN-05, BP-TENANT-ADMIN-06, BP-TENANT-ADMIN-07, BP-TENANT-ADMIN-08, BP-TENANT-ADMIN-09, BP-TENANT-ADMIN-10, BP-TENANT-ADMIN-11, BP-TENANT-ADMIN-12, BP-TENANT-ADMIN-13, BP-TENANT-ADMIN-14, BP-TENANT-ADMIN-15, BP-TENANT-ADMIN-16, BP-TENANT-ADMIN-17, BP-TENANT-ADMIN-18, BP-TENANT-ADMIN-20, BP-TENANT-ADMIN-21, BP-TENANT-ADMIN-22, BP-TENANT-ADMIN-25, BP-TENANT-ADMIN-26, BP-TENANT-ADMIN-28, BP-TENANT-ADMIN-29, BP-TENANT-ADMIN-30, BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41, BP-TENANT-ADMIN-49
 - 11 process(es) are not implemented: BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-33, BP-TENANT-ADMIN-34, BP-TENANT-ADMIN-35, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-37, BP-TENANT-ADMIN-38, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41, BP-TENANT-ADMIN-44, BP-TENANT-ADMIN-47
