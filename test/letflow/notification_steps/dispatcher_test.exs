@@ -99,7 +99,15 @@ defmodule Letflow.NotificationSteps.DispatcherTest do
     )
   end
 
-  defp rows(fx), do: Repo.all(Delivery, prefix: fx.schema_name)
+  # Ordered (inserted_at, then id): an unordered read may return the rows of one
+  # test in any order, and N20 compares the list as a sequence.
+  defp rows(fx) do
+    import Ecto.Query, only: [from: 2]
+
+    Repo.all(from(d in Delivery, order_by: [asc: d.inserted_at, asc: d.id]),
+      prefix: fx.schema_name
+    )
+  end
 
   defp set_settings!(fx, settings) do
     {:ok, _} =
@@ -444,17 +452,21 @@ defmodule Letflow.NotificationSteps.DispatcherTest do
     test "N19 a cap that cannot be read is a failed row, not a rate limit", %{fx: fx} do
       Repo.query!("DROP TABLE \"#{fx.schema_name}\".notification_outbound_counters")
 
+      trigger_ref = Ecto.UUID.generate()
+
       assert {"failed", "adapter_error"} =
                Notifications.deliver_to_address(
                  "tenant_registered",
                  "admin@example.com",
-                 Ecto.UUID.generate(),
+                 trigger_ref,
                  %{"tenant_name" => "Acme", "tenant_slug" => "acme", "registered_by" => "V"},
                  fx.schema_name
                )
 
       refute_receive {:deliver_message, _message}, 200
-      assert [%{status: "failed", reason: "adapter_error"}] = rows(fx)
+
+      assert [%{status: "failed", reason: "adapter_error", trigger_ref: ^trigger_ref}] =
+               rows(fx)
     end
 
     test "N20 over the cap inside a caller's transaction: row written, transaction usable",
@@ -480,7 +492,7 @@ defmodule Letflow.NotificationSteps.DispatcherTest do
       assert {:ok, {"skipped", "rate_limited"}} = Repo.transaction(send)
 
       assert [{"sent", nil}, {"skipped", "rate_limited"}] =
-               rows(fx) |> Enum.sort_by(& &1.inserted_at) |> Enum.map(&{&1.status, &1.reason})
+               rows(fx) |> Enum.map(&{&1.status, &1.reason})
     end
   end
 end
