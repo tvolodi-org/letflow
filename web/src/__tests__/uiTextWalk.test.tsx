@@ -67,6 +67,7 @@ vi.mock('@/api/useTenantScopedQueryKeys', () => ({
   useTenantScopedQueryKeys: () => ({
     admin: { users: () => ['users'], roles: () => ['roles'] },
     instances: { all: () => ['instances'] },
+    processBindings: { list: () => ['process-bindings'] },
   }),
 }))
 vi.mock('@/hooks/useDefinitions', () => ({
