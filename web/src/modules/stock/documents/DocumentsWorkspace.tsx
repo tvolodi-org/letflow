@@ -16,6 +16,7 @@ import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { NewMenu } from '@/components/ui/NewMenu'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { ProcessBindingStrip } from '@/components/processBindings/ProcessBindingStrip'
 import { StockHelpLink } from '@/modules/stock/help/StockHelpLink'
 import { PermissionDenied } from '@/components/ui/PermissionDenied'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -351,6 +352,7 @@ export function DocumentsWorkspace({ mode }: { mode: WorkspaceMode }) {
           </>
         }
       />
+      <ProcessBindingStrip keyPrefix="stock_" />
       <DocLayout screen={DOCUMENTS_LAYOUT_SCREEN} detailOpen={mode !== 'list'} docState={docState} docKey={`${mode}:${id ?? ''}`} data-testid="document-workspace">
         <DocumentList selectedId={mode === 'view' ? id : undefined} />
         {mode === 'list' && <DocBlank title={t('stock.doc.blank.title')} text={t('stock.doc.blank.text')} />}

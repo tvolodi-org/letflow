@@ -15,6 +15,7 @@ import { definitionsApi } from '@/api/definitions'
 import type { GraphValidationViolation } from '@/api/definitions'
 import { mapSemanticViolationsToValidationErrors } from '@/utils/canvas/semanticViolationMapping'
 import { P, useAccess } from '@/auth/access'
+import { ProcessBindingBlock } from '@/components/processBindings/ProcessBindingBlock'
 import { useTenantContext } from '@/auth/useTenantContext'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
 import type { DefinitionGraph, ProcessDefinition } from '@/types/api'
@@ -1062,6 +1063,9 @@ export default function DefinitionEditorPage() {
           {promoteError}
         </div>
       )}
+
+      {/* ── Process binding B8 (T-4881): use this copy for the module's standard process ── */}
+      {!isNew && def && access.can(P.ProcessBindingsManage) && <ProcessBindingBlock def={def} />}
 
       {/* ── New definition metadata (create mode) ───────────────── */}
       {isNew && (

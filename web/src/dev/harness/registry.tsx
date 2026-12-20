@@ -146,6 +146,7 @@ import { a11yDialogScreens } from './fixtures/a11yDialogs'
 import { currenciesScreens } from './fixtures/currencies'
 import { approvalRulesScreens } from './fixtures/approvalRules'
 import { approvalRoutesScreens } from './fixtures/approvalRoutes'
+import { processBindingScreens } from './fixtures/processBindings'
 import { integrationMappingsScreens } from './fixtures/integrationMappings'
 import { officialFormTemplatesScreens } from './fixtures/officialFormTemplates'
 import { problemReportsScreens } from './fixtures/problemReports'
@@ -557,5 +558,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrScreens,
     ...dictionariesScreens,
     ...customRoleScreens,
+    ...processBindingScreens,
   ].map(s => [s.name, s]),
 )

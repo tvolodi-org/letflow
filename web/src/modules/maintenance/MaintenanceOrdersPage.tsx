@@ -21,6 +21,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { ProcessBindingStrip } from '@/components/processBindings/ProcessBindingStrip'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { StatusPill } from '@/components/ui/StatusPill'
@@ -246,6 +247,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
         lede={t('maintenance.orders.lede')}
         actions={newOrderButton}
       />
+      <ProcessBindingStrip keyPrefix="maintenance_" />
       <QueryStateBoundary state={list.isError ? classifyError(list.error) : 'success'} onRetry={() => void list.refetch()}>
         <ListDetail
           screen={LIST_SCREEN}
