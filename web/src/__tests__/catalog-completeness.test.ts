@@ -138,6 +138,7 @@ import { usersMessages } from '@/pages/admin/usersMessages'
 import { passwordResetMessages } from '@/pages/admin/passwordResetMessages'
 import { groupsMessages } from '@/pages/admin/groupsMessages'
 import { tokensMessages } from '@/pages/admin/tokensMessages'
+import { customRoleMessages } from '@/pages/admin/customRolesMessages'
 import { signInMessages } from '@/pages/admin/signInMessages'
 import { roleGrantMessages, roleGrantPermissionLabels } from '@/pages/admin/roleGrantMessages'
 import { companySettingsMessages } from '@/pages/admin/companySettingsMessages'
@@ -656,6 +657,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
     ['signIn', signInMessages],
     ['groups', groupsMessages],
     ['tokens', tokensMessages],
+    ['customRoles', customRoleMessages],
     ['roleGrant', roleGrantMessages],
     ['companySettings', companySettingsMessages],
     ['conclusionWarnings', conclusionWarningsMessages],
@@ -751,6 +753,7 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
       ['signIn', signInMessages],
       ['groups', groupsMessages],
       ['tokens', tokensMessages],
+      ['customRoles', customRoleMessages],
       ['roleGrant', roleGrantMessages],
       ['roleGrantPermissionLabels', roleGrantPermissionLabels],
       ['companySettings', companySettingsMessages],
