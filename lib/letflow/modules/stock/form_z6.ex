@@ -21,16 +21,19 @@ defmodule Letflow.Modules.Stock.FormZ6 do
   """
 
   alias Letflow.Modules.Stock.CountPaperwork
-  alias Letflow.Modules.Stock.DocumentPrint
   alias Letflow.Modules.Stock.FormCount
 
-  @langs %{"ru" => :ru, "kk" => :kk}
+  # The closed words of the write-off reason (the wording of the act, T-4733, lives in the print
+  # catalog; the write-off form has its own closed list here).
   @reasons %{
-    "lost" => :reason_lost,
-    "damaged" => :reason_damaged,
-    "used_up" => :reason_used_up,
-    "damaged_on_receipt" => :reason_damaged_on_receipt,
-    "other" => :reason_other
+    "lost" => %{"ru" => "Утеряно", "kk" => "Жоғалған"},
+    "damaged" => %{"ru" => "Повреждено", "kk" => "Зақымдалған"},
+    "used_up" => %{"ru" => "Израсходовано", "kk" => "Пайдаланылған"},
+    "damaged_on_receipt" => %{
+      "ru" => "Повреждено при приёмке",
+      "kk" => "Қабылдау кезінде зақымдалған"
+    },
+    "other" => %{"ru" => "Другое", "kk" => "Басқа"}
   }
 
   @spec data(map(), map(), String.t()) :: map()
@@ -54,13 +57,8 @@ defmodule Letflow.Modules.Stock.FormZ6 do
   end
 
   defp reason(header, lang) do
-    key = Map.get(@reasons, header["reason_code"])
-    atom = Map.get(@langs, lang)
-
-    label =
-      if key && atom,
-        do: DocumentPrint.labels() |> Map.get(key, %{}) |> Map.get(atom, ""),
-        else: ""
+    texts = Map.get(@reasons, header["reason_code"])
+    label = if texts, do: Map.get(texts, lang, ""), else: ""
 
     case {label, header["reason_text"]} do
       {l, text} when is_binary(text) and text != "" and l != "" -> l <> ": " <> text
