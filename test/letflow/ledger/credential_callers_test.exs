@@ -27,7 +27,9 @@ defmodule Letflow.Ledger.CredentialCallersTest do
     "lib/letflow/modules/stock/documents/posting.ex" => :submit_node_no_write,
     "lib/letflow/modules/assets/documents/posting.ex" => :submit_node_no_write,
     # T-4436: the steps of the HR hiring write no module data (T-SEC-3j)
-    "lib/letflow/modules/hr/hiring_process.ex" => :hiring_step_no_write
+    "lib/letflow/modules/hr/hiring_process.ex" => :hiring_step_no_write,
+    # T-4431: the route stage of the second HR process `hr_order_approval` is decided here; no module write
+    "lib/letflow/modules/hr/order_approval.ex" => :approval_stage_no_write
   }
 
   defp complete_calls(ast) do
@@ -226,16 +228,17 @@ defmodule Letflow.Ledger.CredentialCallersTest do
         do: refute(Map.has_key?(node["attributes"] || %{}, "module_writes"))
   end
 
+  # T-4431: the pack holds a second HR process (`hr_order_approval`), so every HR definition is scanned
   test "T-SEC-3j no step of the HR hiring process carries a module write" do
-    [hiring] =
+    definitions =
       "priv/modules/hr/pack.json"
       |> File.read!()
       |> Jason.decode!()
       |> Map.fetch!("definitions")
 
-    assert hiring["process_key"] == "hr_hiring"
+    assert "hr_hiring" in Enum.map(definitions, & &1["process_key"])
 
-    for node <- hiring["graph"]["nodes"] do
+    for definition <- definitions, node <- definition["graph"]["nodes"] do
       attributes = node["attributes"] || %{}
       refute Map.has_key?(attributes, "module_writes")
       refute Map.has_key?(attributes, "module_call")

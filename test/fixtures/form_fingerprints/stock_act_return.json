@@ -1,0 +1,12 @@
+{
+  "form": "stock_act_return",
+  "annex": null,
+  "fingerprint_version": 1,
+  "page": {"height": 16838, "orientation": "portrait", "width": 11906},
+  "margins": {"bottom": 850, "left": 850, "right": 850, "top": 850},
+  "tables": [
+    {"columns": 3, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [25.0, 37.5, 37.5]},
+    {"columns": 5, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [7.1, 35.7, 14.3, 21.4, 21.4]},
+    {"columns": 5, "head_merged": {"gridspan": 0, "vmerge": 0}, "nested_in": null, "shares": [20.0, 30.0, 20.0, 20.0, 10.0]}
+  ]
+}

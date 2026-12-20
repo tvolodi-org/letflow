@@ -89,6 +89,44 @@
       },
       "process_key": "hr_hiring",
       "version": "1.0.0"
+    },
+    {
+      "definition_id": "00501000-0000-0040-0090-000000004431",
+      "graph": {
+        "edges": [
+          {
+            "id": "e1",
+            "source": "start",
+            "target": "approve"
+          },
+          {
+            "id": "e2",
+            "source": "approve",
+            "target": "end"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "node_type": "START"
+          },
+          {
+            "attributes": {
+              "approval_route": true,
+              "module_task": true,
+              "role": "HR_CHIEF_OFFICER"
+            },
+            "id": "approve",
+            "node_type": "HUMAN_TASK"
+          },
+          {
+            "id": "end",
+            "node_type": "END"
+          }
+        ]
+      },
+      "process_key": "hr_order_approval",
+      "version": "1.0.0"
     }
   ],
   "entity_definitions": [
@@ -1211,5 +1249,5 @@
   "pack_id": "letflow-hr",
   "service_catalog_entries": [],
   "variable_schemas": [],
-  "version": "0.11.0"
+  "version": "0.12.0"
 }
