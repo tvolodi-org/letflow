@@ -34,13 +34,22 @@ defmodule Letflow.Modules.Hr.Orders do
 
   No masking, encryption, reveal action or read log (D-277, postponed). The history of a draft
   is the record history of the versioned record, including the delete event.
+
+  T-4826 (HR slice H2; the gap analysis of the BA page `docs/bp/hr-gap-analysis.md`, proposal
+  P-02, BP-HR-23) adds `history/2`: the facts of one order's life, oldest first, read by the
+  HR route `GET /orders/:id/history`. The history is the record's own versioned history, so a
+  deleted draft keeps its history (the delete event is its last row) even though the draft
+  itself is gone from the register and from `get/2` (design
+  `docs/bp/hr/h2-order-engine.md` 4.1).
   """
 
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.RecordHistory
   alias Letflow.Entities.Records
+  alias Letflow.Instances
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.OrderApproval
   alias Letflow.Modules.Hr.OrderKinds
@@ -55,6 +64,7 @@ defmodule Letflow.Modules.Hr.Orders do
   @employee "org_employee"
   @text_max 500
   @list_cap 500
+  @history_limit 200
   @create_keys ~w(kind order_date place title legal_basis basis body employees)
   @update_keys ~w(order_date place title legal_basis basis body employees)
   @states ~w(draft executed approved printed closed cancelled)
@@ -415,6 +425,76 @@ defmodule Letflow.Modules.Hr.Orders do
   @doc "The live order `id`, or `{:error, :not_found}` for any id that is not one of this tenant."
   @spec get(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
   def get(prefix, id), do: ReadApi.lookup(prefix, id, [@type_name])
+
+  @doc """
+  The history of one order (T-4826, the gap analysis P-02): the facts of the order's life, oldest
+  first, one row per record version -- "created", "changed" (a change that did not move the
+  state), the state the order reached ("executed", "approved", "printed", "closed", "cancelled")
+  and "deleted" (the delete event of a deleted draft). Each row carries the actor of the version,
+  the instant of it and the display name of the actor (nil for a system write or for a user that
+  no longer exists), so the screen never shows a raw id.
+
+  The history is the record's own versioned history (`Letflow.Entities.RecordHistory`), so it holds
+  the delete event of a deleted draft: the draft is gone from the register and from `get/2`, but its
+  history is still there (design `docs/bp/hr/h2-order-engine.md` 4.1). At most #{@history_limit}
+  rows are read; `truncated` says that more exist.
+
+  An id that is not an order of this tenant (unknown, another type, another tenant) is
+  `{:error, :not_found}` (INV-5, INV-10).
+  """
+  @spec history(String.t(), term()) :: {:ok, map()} | {:error, :not_found}
+  def history(prefix, id) when is_binary(prefix) do
+    with {:ok, record_id} <- Ecto.UUID.cast(id),
+         {:ok, _row} <- Latest.get(record_id, @type_name, prefix),
+         {:ok, events} <-
+           RecordHistory.events_page(prefix, @type_name, record_id, nil, @history_limit + 1) do
+      {page, rest} = Enum.split(events, @history_limit)
+      {:ok, %{"items" => facts(page, prefix), "truncated" => rest != []}}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+
+  # One row per record version: the fact of the version, its actor and its instant.
+  defp facts(events, prefix) do
+    names = Instances.actor_display_names(events, prefix: prefix)
+
+    events
+    |> Enum.map_reduce(nil, fn event, previous_state ->
+      {name, state} = fact_of(event, previous_state)
+
+      row = %{
+        "event" => name,
+        "actor_id" => event.actor_id,
+        "actor_display_name" => Map.get(names, event.actor_id),
+        "at" => DateTime.to_iso8601(event.created_at)
+      }
+
+      {row, state}
+    end)
+    |> elem(0)
+  end
+
+  defp fact_of(%{event_type: "ENTITY_RECORD_DELETED"}, _previous_state), do: {"deleted", nil}
+
+  defp fact_of(%{event_type: "ENTITY_RECORD_CREATED"} = event, _previous_state),
+    do: {"created", state_of(event)}
+
+  defp fact_of(%{event_type: "ENTITY_RECORD_UPDATED"} = event, previous_state) do
+    state = state_of(event)
+
+    if is_binary(state) and state != previous_state,
+      do: {state, state},
+      else: {"changed", state || previous_state}
+  end
+
+  defp fact_of(_event, previous_state), do: {"changed", previous_state}
+
+  # The state of the order in the payload of the event (the document of that version).
+  defp state_of(%{payload: %{"field_values" => %{"state" => state}}}) when is_binary(state),
+    do: state
+
+  defp state_of(_event), do: nil
 
   @doc """
   The number of orders the list of the register reads at most. The screen shows the same number
