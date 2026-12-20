@@ -37,7 +37,19 @@ import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
 import { parseFilename } from '@/lib/parseFilename'
 import { hrApi, type HrOrder } from './hr.api'
-import { HrOrderForms, bodyOfKind, hasMissingDate, isTimeOrderKind, readTimeBody, type TimeOrderBody } from './HrOrderForms'
+import {
+  HrOrderForms,
+  HrTransferForm,
+  bodyOfKind,
+  bodyOfTransfer,
+  hasMissingDate,
+  hasMissingTransferDate,
+  isTimeOrderKind,
+  readTimeBody,
+  readTransferBody,
+  type TimeOrderBody,
+  type TransferBody,
+} from './HrOrderForms'
 import { EMPTY_LEAVE, LeaveFields, LeaveOrderEmployee, LeavePreviewLines, leaveAttrs, readLeaveValues, type LeaveValues } from './HrLeaveForms'
 import { leaveRefusalId, leaveRefusalYear } from './hrLeave.api'
 import { DismissalOrderFields, todayIn } from './HrDismissal'
@@ -82,6 +94,11 @@ function refusalId(err: unknown): string {
     'consent_required',
     'period_invalid',
     'destination_required',
+    // The transfer order (the gap analysis P-10, BP-HR-81): the data checks of the placement.
+    'unit_inactive',
+    'position_inactive',
+    'position_not_in_unit',
+    'transfer_no_change',
   ]
   if (detail && known.includes(detail)) return `hr.order.refusal.${detail}`
   const dismissalId = dismissalRefusalId(err)
@@ -156,12 +173,17 @@ export default function HrOrderPage({
   const [basisError, setBasisError] = useState<string | null>(null)
   /** True after a save or an approval was tried: the form names its empty required dates. */
   const [showMissingDates, setShowMissingDates] = useState(false)
+  /** True after a save or an approval was tried: the transfer names its empty date under its field. */
+  const [showMissingTransferDate, setShowMissingTransferDate] = useState(false)
   /** The body of the three time kinds (HR slice H6, row H6-6): the fields of the kind of the order. */
   const [timeBody, setTimeBody] = useState<TimeOrderBody>(() => readTimeBody(undefined))
   /** The fields of a leave order (HR slice H5, row H5-6); the application it cites stays as loaded. */
   const [leave, setLeave] = useState<LeaveValues>(EMPTY_LEAVE)
   /** The typed fields of a dismissal order (HR slice H4, row H4-4); the type and the basis stay as loaded. */
   const [dismissal, setDismissal] = useState(() => readDismissalValues(undefined))
+  /** The body of a transfer order (the gap analysis P-10, BP-HR-81): the new unit, the new position
+   *  and the date the move begins. */
+  const [transfer, setTransfer] = useState<TransferBody>(() => readTransferBody(undefined))
   const [cancelling, setCancelling] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
   const [cancelBasis, setCancelBasis] = useState('')
@@ -189,13 +211,16 @@ export default function HrOrderPage({
         : isTimeOrderKind(loaded.kind)
           ? // The time kinds name their employees in the order itself, not in the lines of the body.
             (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
-          : loaded.kind === 'leave' || loaded.kind === 'dismissal'
-            ? (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
+          : loaded.kind === 'leave' || loaded.kind === 'dismissal' || loaded.kind === 'transfer'
+            ? // The leave, the dismissal and the transfer name their employees in the order itself,
+              // not in the lines of the body.
+              (loaded.employees ?? []).map((id) => ({ employee_id: id, amount: '' }))
             : [{ ...EMPTY_LINE }],
     )
     setTimeBody(readTimeBody(loaded.body))
     setLeave(readLeaveValues(loaded.body))
     setDismissal(readDismissalValues(loaded.body))
+    setTransfer(readTransferBody(loaded.body))
     setDirty(false)
   }, [loaded])
 
@@ -216,12 +241,15 @@ export default function HrOrderPage({
   const isLeave = orderKind === 'leave'
   /** A dismissal order (HR slice H4, row H4-4): one employee, the last working day and the compensation. */
   const isDismissal = orderKind === 'dismissal'
+  /** A transfer order (the gap analysis P-10, BP-HR-81): one employee, the new unit, the new position
+   *  and the date the move begins. */
+  const isTransfer = orderKind === 'transfer'
   /** The kinds whose employee comes from the card that made the draft: shown, never edited. */
   const fixedEmployee = isLeave || isDismissal
   /** The overtime order: the consent of the employee is its basis. */
   const isOvertime = orderKind === 'overtime'
   /** The overtime order names one employee; the work on a day off names many. */
-  const oneEmployee = fixedEmployee || (isTimeKind && orderKind !== 'weekend_work')
+  const oneEmployee = fixedEmployee || isTransfer || (isTimeKind && orderKind !== 'weekend_work')
   const employees = lines.map((l) => l.employee_id).filter((id) => id !== '')
 
   const body = isCancellation
@@ -237,7 +265,11 @@ export default function HrOrderPage({
           }
         : isDismissal
           ? dismissalBody(String(loaded?.body?.type ?? ''), loaded?.body ?? {}, dismissal)
-          : { reason, lines: lines.filter((l) => l.employee_id !== '') }
+          : isTransfer
+            ? // The body of a transfer names three keys and nothing else: the server refuses a body
+              // with a key it does not know (`field_invalid`).
+              bodyOfTransfer(transfer)
+            : { reason, lines: lines.filter((l) => l.employee_id !== '') }
   const attrs = {
     order_date: orderDate,
     place,
@@ -267,7 +299,10 @@ export default function HrOrderPage({
     )
     const missingDate = isTimeOrderKind(orderKind) && hasMissingDate(orderKind, timeBody)
     setShowMissingDates(missingDate)
-    return !noBasis && !missingDate
+    // The transfer names the date the move begins (the server refuses it: `field_invalid`).
+    const missingTransferDate = isTransfer && hasMissingTransferDate(transfer)
+    setShowMissingTransferDate(missingTransferDate)
+    return !noBasis && !missingDate && !missingTransferDate
   }
 
   /** The basis is required (design 4.4): the screen refuses it under the field, without a request.
@@ -484,7 +519,7 @@ export default function HrOrderPage({
                 }}
               />
             </Field>
-            {!isTimeKind && !fixedEmployee && (
+            {!isTimeKind && !fixedEmployee && !isTransfer && (
               <Field label={t('hr.order.field.reason')} width="m">
                 <input
                   id="hr-order-reason"
@@ -504,6 +539,18 @@ export default function HrOrderPage({
                 body={timeBody}
                 onChange={(next) => {
                   setTimeBody(next)
+                  setDirty(true)
+                }}
+              />
+            )}
+
+            {isTransfer && (
+              <HrTransferForm
+                showMissingDate={showMissingTransferDate}
+                body={transfer}
+                disabled={!isDraft}
+                onChange={(next) => {
+                  setTransfer(next)
                   setDirty(true)
                 }}
               />
@@ -566,7 +613,7 @@ export default function HrOrderPage({
                         setDirty(true)
                       }}
                     />
-                    {!isTimeKind && !fixedEmployee && (
+                    {!isTimeKind && !fixedEmployee && !isTransfer && (
                       <Field label={t('hr.order.field.amount')} width="s">
                         <input
                           name={`hr-order-amount-${index}`}

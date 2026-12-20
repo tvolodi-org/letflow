@@ -1,6 +1,10 @@
 /** PurchaseRequestsPage — BP-PROCUREMENT-14. The purchase requests (list, newest first) with the record in the
  *  detail pane (skill rule 2a). Read only: the list route filters by requester on the server, so a requester sees
- *  their own requests and a holder of ProcurementRequestDecide the whole queue. The status filter is server-side. */
+ *  their own requests and a holder of ProcurementRequestDecide the whole queue. The status filter is server-side.
+ *
+ *  The form a requester raises a request with is the pane of this list as well (the rule 2a: a record is written
+ *  in the pane of the list, never on a page of its own): the address `admin/procurement/requests/new` opens it in
+ *  the pane and the list stays on the screen while it is open. */
 import { useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -19,8 +23,9 @@ import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
 import { useToast } from '@/hooks/useToast'
 import { classifyError } from '@/utils/classifyError'
 import { ProcurementIntlProvider } from './procurementMessages'
-import { PROCUREMENT_REQUEST_WRITE } from './procurementPermissions'
+import { PROCUREMENT_REQUEST_READ, PROCUREMENT_REQUEST_WRITE } from './procurementPermissions'
 import { procurementApi, procurementQueryKeys, REQUEST_STATUSES, type DecisionKind, type PurchaseRequestRow } from './procurement.api'
+import PurchaseRequestForm from './PurchaseRequestForm'
 import { PurchaseRequestLines } from './PurchaseRequestLines'
 
 export const PROCUREMENT_REQUEST_DECIDE = 'ProcurementRequestDecide'
@@ -34,15 +39,15 @@ const REFUSALS = ['self_decision', 'version_closed', 'idempotency_key_reused'] a
 const DECISIONS: DecisionKind[] = ['approve', 'reject', 'return']
 const when = (iso: string) => (Number.isNaN(new Date(iso).getTime()) ? iso : iso.slice(0, 16).replace('T', ' '))
 
-export default function PurchaseRequestsPage() {
+export default function PurchaseRequestsPage({ newRequest = false }: { newRequest?: boolean } = {}) {
   return (
     <ProcurementIntlProvider>
-      <PurchaseRequestsScreen />
+      <PurchaseRequestsScreen newRequest={newRequest} />
     </ProcurementIntlProvider>
   )
 }
 
-function PurchaseRequestsScreen() {
+function PurchaseRequestsScreen({ newRequest }: { newRequest: boolean }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   // A status the server sends that the catalog does not know is shown as the dash, never as a raw code.
@@ -58,6 +63,12 @@ function PurchaseRequestsScreen() {
   const [search, setSearch] = useSearchParams()
   const [picked, setPicked] = useState<string | null>(params.id ?? null)
   const selectedId = params.id ?? picked
+  // The form of a new request is the pane of this list: the address `requests/new` opens it here, and the list
+  // stays on the screen while it is open.
+  const creating = newRequest
+  // True while the form of the pane holds an unsaved change: the Escape key belongs to the form then, not to
+  // the pane (a close would drop what the user wrote).
+  const [formDirty, setFormDirty] = useState(false)
   const status = search.get('status') ?? ''
 
   const list = useInfiniteQuery({
@@ -65,6 +76,7 @@ function PurchaseRequestsScreen() {
     queryFn: ({ pageParam }) => procurementApi.list(status, pageParam as string | undefined),
     initialPageParam: '' as string,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled: can(PROCUREMENT_REQUEST_READ),
     retry: false,
   })
   const rows = list.data?.pages.flatMap((p) => p.items) ?? []
@@ -72,7 +84,7 @@ function PurchaseRequestsScreen() {
   const record = useQuery({
     queryKey: procurementQueryKeys.request(tenantId, selectedId ?? ''),
     queryFn: () => procurementApi.get(selectedId as string),
-    enabled: selectedId != null,
+    enabled: selectedId != null && !creating,
     retry: false,
   })
 
@@ -116,6 +128,12 @@ function PurchaseRequestsScreen() {
     setRefusal(null)
     navigate({ pathname: '/admin/procurement/requests', search: search.toString() })
   }
+  /** The form of a new request opens in the pane of this list: the address names it, the list stays. */
+  const startNew = () => {
+    setPicked(null)
+    setRefusal(null)
+    navigate({ pathname: '/admin/procurement/requests/new', search: search.toString() })
+  }
   const setStatus = (value: string) => {
     const next = new URLSearchParams(search)
     if (value === '') next.delete('status')
@@ -139,13 +157,18 @@ function PurchaseRequestsScreen() {
     { key: 'updated', label: t('procurement.updated'), mono: true, render: (r) => when(r.updated_at) },
   ]
 
-  const detail = selectedId ? (
+  const detail = creating ? (
+    // The form of a new request is the pane of the list: it reports its unsaved change, so the pane keeps
+    // the Escape key while the user writes, and its Cancel closes the pane.
+    <PurchaseRequestForm onCancel={close} onDirtyChange={setFormDirty} />
+  ) : selectedId ? (
     <QueryStateBoundary
       state={record.isPending ? 'loading' : record.isError ? classifyError(record.error) : 'success'}
       onRetry={() => void record.refetch()}
     >
       {d ? (
-        <div data-testid="pr-detail">
+        // The key is the request that is open: the pane of the record is remounted for the next one.
+        <div key={selectedId} data-testid="pr-detail">
           <DetailHeader
             title={row?.number ?? t('procurement.dash')}
             path={row?.requester ?? undefined}
@@ -204,7 +227,7 @@ function PurchaseRequestsScreen() {
         title={t('procurement.title')}
         lede={t('procurement.lede')}
         actions={can(PROCUREMENT_REQUEST_WRITE) ? (
-          <Button variant="primary" size="sm" onClick={() => navigate('/admin/procurement/requests/new')}>{t('procurement.form.title')}</Button>
+          <Button variant="primary" size="sm" onClick={startNew}>{t('procurement.form.title')}</Button>
         ) : undefined}
       />
       <QueryStateBoundary state={list.isError ? classifyError(list.error) : 'success'} onRetry={() => void list.refetch()}>
@@ -215,8 +238,11 @@ function PurchaseRequestsScreen() {
           listMin={320}
           defaultSelectId={rows.length > 0 ? rows[0]!.document_id : null}
           onDefaultSelect={(id) => setPicked(id)}
-          detailOpen={selectedId != null}
+          detailOpen={detail != null}
           onClose={close}
+          // An unsaved form owns the Escape key: the pane stays open while the user writes, so nothing he
+          // typed is dropped by a key he pressed to leave a field.
+          escapeCloses={!formDirty}
           list={
             <DataTable
               columns={columns}

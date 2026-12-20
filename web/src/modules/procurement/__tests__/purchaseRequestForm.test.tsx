@@ -58,7 +58,8 @@ const answer = (path: string, body: unknown) => {
 beforeEach(() => {
   client.get.mockReset()
   client.post.mockReset()
-  client.get.mockImplementation(async () => DETAIL)
+  // The form is the pane of the list of the requests, so the list is read too: an empty list answers it.
+  client.get.mockImplementation(async (path: string) => (path === API ? { items: [], next_cursor: null } : DETAIL))
   client.post.mockImplementation(async (path: string, body: unknown) => answer(path, body))
 })
 afterEach(cleanup)

@@ -5,6 +5,7 @@
 import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
 import { hrCalendarMessages } from './hrCalendarMessages'
 import { hrOrderHistoryMessages } from './hrOrderHistoryMessages'
+import { hrTransferMessages } from './hrTransferMessages'
 
 /** The three languages of the screens of the module (the catalogue, the tables of labels). */
 type Lang = 'en' | 'ru' | 'kk'
@@ -2377,8 +2378,9 @@ export const TIME_KIND_LABELS: Record<string, { en: string; ru: string; kk: stri
 export const hrMessages = {
   // The words of the history section of the order screen (the gap analysis P-03, BP-HR-23) live in
   // their own file, so a task of the module that adds its own words does not write into these lines.
-  en: { ...en, ...hrCalendarMessages.en, ...hrOrderHistoryMessages.en },
-  ru: { ...ru, ...hrCalendarMessages.ru, ...hrOrderHistoryMessages.ru },
-  kk: { ...kk, ...hrCalendarMessages.kk, ...hrOrderHistoryMessages.kk },
+  // The words of the transfer order (the gap analysis P-10, BP-HR-81) live in theirs, for the same reason.
+  en: { ...en, ...hrCalendarMessages.en, ...hrOrderHistoryMessages.en, ...hrTransferMessages.en },
+  ru: { ...ru, ...hrCalendarMessages.ru, ...hrOrderHistoryMessages.ru, ...hrTransferMessages.ru },
+  kk: { ...kk, ...hrCalendarMessages.kk, ...hrOrderHistoryMessages.kk, ...hrTransferMessages.kk },
 }
 export const HrIntlProvider = createModuleIntlProvider(hrMessages)

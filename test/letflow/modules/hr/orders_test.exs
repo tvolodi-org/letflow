@@ -362,13 +362,14 @@ defmodule Letflow.Modules.Hr.OrdersTest do
     items = body_of(conn)["items"]
     assert Enum.map(items, & &1["kind"]) == Letflow.Modules.Hr.OrderKinds.kinds()
 
-    for item <- items, item["kind"] != "transfer" do
+    for item <- items do
       assert item["available"] == true
       assert item["permission"] == "HrAccess"
       assert is_binary(item["start"])
     end
 
-    assert Enum.find(items, &(&1["kind"] == "transfer"))["available"] == false
+    # T-4835 (the gap analysis P-10, BP-HR-81): the transfer order opens as a draft.
+    assert Enum.find(items, &(&1["kind"] == "transfer"))["start"] == "draft"
     assert Enum.find(items, &(&1["kind"] == "bonus"))["start"] == "draft"
     assert Enum.find(items, &(&1["kind"] == "hiring"))["start"] == "hiring"
     assert Enum.find(items, &(&1["kind"] == "leave"))["tab"] == "leave"

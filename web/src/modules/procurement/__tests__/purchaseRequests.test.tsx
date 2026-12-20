@@ -20,6 +20,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(
 vi.mock('@/hooks/useToast', () => ({ useToast: () => toast }))
 
 const API = '/api/v1/modules/procurement/purchase-requests'
+const ENTITIES = '/api/v1/entities/query'
 const ROW = { document_id: 'd-1', number: 'PR-1', status: 'submitted', requester: 'u-1', version_no: 2, line_count: 3, updated_at: '2026-12-01T09:30:00Z' }
 const DETAIL = {
   document_id: 'd-1', current_version_no: 2, state: 'approved', approved: true, content_hash: 'h'.repeat(64), fulfilment_status: 'partial',
@@ -217,5 +218,82 @@ describe('decision actions on one version', () => {
     const keys = client.post.mock.calls.map((c) => (c[1] as { idempotency_key: string }).idempotency_key)
     expect(keys[0]).toBe(keys[1])
     expect(client.get.mock.calls.filter((c) => c[0] === `${API}/d-1`).length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe('the form of a new request is the pane of the list', () => {
+  const WRITE = ['ProcurementRequestRead', 'ProcurementRequestWrite']
+  // The pickers of the form read the reference lists; an empty list answers them.
+  beforeEach(() => {
+    client.post.mockImplementation(async (path: string) => (path === ENTITIES ? { items: [], next_cursor: null } : {}))
+  })
+
+  it('the list stays on the screen while the form is open in its pane', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    // the pane of the form is open beside the list of the requests
+    expect(await screen.findByTestId('pr-save')).toBeInTheDocument()
+    expect(screen.getByTestId('registry')).toHaveAttribute('data-detail', 'open')
+    // the list of the requests is on the screen and is not a page of its own
+    expect(await screen.findByText('PR-1')).toBeInTheDocument()
+  })
+
+  it('an unsaved form keeps the Escape key: the pane does not close', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    const justification = await screen.findByLabelText('Justification')
+    fireEvent.change(justification, { target: { value: 'Paper for the office' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // nothing the user wrote is dropped by a key he pressed to leave a field
+    expect((screen.getByLabelText('Justification') as HTMLTextAreaElement).value).toBe('Paper for the office')
+  })
+
+  it('a form without an unsaved change closes its pane with the Escape key', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    await screen.findByTestId('pr-save')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('pr-save')).not.toBeInTheDocument())
+  })
+
+  it('the Cancel of the form closes the pane of the list', async () => {
+    renderAt('/admin/procurement/requests/new', WRITE)
+    await screen.findByTestId('pr-save')
+    // the form is the pane of the list: the list shows no close button on a wide host, so the form has one
+    fireEvent.click(screen.getByTestId('pr-cancel'))
+    await waitFor(() => expect(screen.queryByTestId('pr-save')).not.toBeInTheDocument())
+    // the list of the requests is on the screen again
+    expect(await screen.findByText('PR-1')).toBeInTheDocument()
+  })
+})
+
+describe('the pane of the record is keyed by the id of the record', () => {
+  const LINE = {
+    line_no: 1, quantity: '1', fulfilled_quantity: '0', status: null,
+    officer: null, supplier: null, procurement_document: null, cancelled: null,
+    history: { officer: [], supplier: [], procurement_document: [] },
+  }
+  // The two requests answer a version of their own, so the reader knows which one is open.
+  const withLines = () =>
+    client.get.mockImplementation(async (path: string) => {
+      if (/\/purchase-requests\/[^/]+\/lines\/\d+$/.test(path)) return LINE
+      if (path.startsWith(`${API}/`)) return path.endsWith('/d-2') ? { ...DETAIL, current_version_no: 42 } : { ...DETAIL, current_version_no: 7 }
+      return { items: [ROW, { ...ROW, document_id: 'd-2', number: 'PR-2' }], next_cursor: null }
+    })
+
+  it('the lines of the record that comes back start from their own line', async () => {
+    withLines()
+    renderAt('/admin/procurement/requests/d-1', ['ProcurementRequestRead', 'ProcurementLineRecord'])
+    await screen.findByTestId('pr-line-section')
+    // the other request is read once, so it is in the cache: its pane opens without a loading state
+    fireEvent.click(screen.getByText('PR-2'))
+    await screen.findByText('42')
+    // the user picks the second line of that request and types a value in it
+    fireEvent.change(screen.getByLabelText('Line'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText('Officer user id'), { target: { value: 'u-7' } })
+    expect((screen.getByLabelText('Line') as HTMLSelectElement).value).toBe('2')
+    // the first request comes back: it is in the cache too, so its pane opens without a loading state
+    fireEvent.click(screen.getByText('PR-1'))
+    await screen.findByText('7')
+    // the lines start from the first line again: the state of the other request does not carry into it
+    expect((screen.getByLabelText('Line') as HTMLSelectElement).value).toBe('1')
+    expect((screen.getByLabelText('Officer user id') as HTMLInputElement).value).toBe('')
   })
 })

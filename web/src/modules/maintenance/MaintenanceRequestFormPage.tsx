@@ -2,8 +2,12 @@
  *  from the card action or chosen), the description (required, at most 2000 characters, counted), the urgency
  *  (normal preselected) and up to five photos. Save creates the request with an idempotency key and then uploads
  *  every photo; a refused photo is named with the server's reason, the created request stays and the screen opens
- *  it. The server stays the authority: a refusal of the request is shown in words, not as a code. */
-import { useMemo, useState } from 'react'
+ *  it. The server stays the authority: a refusal of the request is shown in words, not as a code.
+ *
+ *  The form is the detail pane of the list of the requests (the rule 2a of the design system: one record is
+ *  written in the pane of the list, never on a page of its own). The address `admin/maintenance/requests/new`
+ *  opens it in that pane; the list stays on the screen while it is open. */
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -13,9 +17,9 @@ import { useToast } from '@/hooks/useToast'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { ACTIVE_TRUE, DELETED_FALSE, fetchCardsPage } from '@/modules/assets/assets.api'
 import { Button } from '@/components/ui/Button'
+import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { FormActions, FormSection } from '@/components/ui/FormSection'
-import { PageHeader } from '@/components/ui/PageHeader'
 import { PhotoUploadPicker } from '@/components/ui/PhotoUploadPicker'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
@@ -70,15 +74,30 @@ function StagedPhotoRow(props: { photo: StagedPhoto; onRemove: () => void }) {
 }
 
 /** The form inside the module's own IntlProvider (the labels come from the module's catalog). */
-export default function MaintenanceRequestFormPage() {
+export default function MaintenanceRequestFormPage({
+  onCancel,
+  onDirtyChange,
+}: {
+  /** The pane closes: the form is the pane of the list, so Cancel closes the pane and not a page. */
+  onCancel?: () => void
+  /** True while the form holds an unsaved change: the pane keeps the Escape key then (a close would drop
+   *  what the user wrote). */
+  onDirtyChange?: (dirty: boolean) => void
+} = {}) {
   return (
     <MaintenanceIntlProvider>
-      <MaintenanceRequestForm />
+      <MaintenanceRequestForm onCancel={onCancel} onDirtyChange={onDirtyChange} />
     </MaintenanceIntlProvider>
   )
 }
 
-function MaintenanceRequestForm() {
+function MaintenanceRequestForm({
+  onCancel,
+  onDirtyChange,
+}: {
+  onCancel?: () => void
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const { can } = useAccess()
@@ -176,13 +195,29 @@ function MaintenanceRequestForm() {
 
   const chosen = cardOptions.find((o) => o.value === cardId)
 
+  /** The form holds a change while a field differs from the value it started with: the pane of the list keeps
+   *  the Escape key then, so a key pressed to leave a field does not drop what the user wrote. Every field the
+   *  user can change counts, the dropdowns included: the equipment against the card the address preset (the
+   *  field is read-only then), the urgency against its default and the description and the photos against the
+   *  empty value they started with. */
+  const dirty = cardId !== presetCard || description !== '' || photos.length > 0 || urgency !== 'normal'
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+
+  /** Cancel closes the pane of the list; without a pane (the form on its own) it returns to the list. */
+  const cancel = () => {
+    if (onCancel != null) {
+      onCancel()
+      return
+    }
+    navigate('/admin/maintenance/requests')
+  }
+
   return (
     <>
-      <PageHeader
-        eyebrow={t('maintenance.common.eyebrow')}
-        title={t('maintenance.requests.newTitle')}
-        lede={t('maintenance.requests.newLede')}
-      />
+      <DetailHeader title={t('maintenance.requests.newTitle')} />
       <QueryStateBoundary
         state={cards.isError ? classifyError(cards.error) : 'success'}
         onRetry={() => void cards.refetch()}
@@ -195,7 +230,9 @@ function MaintenanceRequestForm() {
             submit()
           }}
         >
-          <FormSection title={t('maintenance.requests.newTitle')}>
+          {/* The pane carries the title (the header above): the section of the form does not repeat it. */}
+          <FormSection>
+            <p className="lf-hint">{t('maintenance.requests.newLede')}</p>
             {serverError != null && (
               <p className="lf-error" data-testid="request-form-error">
                 {serverError}
@@ -285,7 +322,7 @@ function MaintenanceRequestForm() {
             )}
           </FormSection>
           <FormActions
-            dirty={description !== '' || photos.length > 0}
+            dirty={dirty}
             saving={save.isPending}
             primary={
               <Button variant="primary" size="md" type="submit" disabled={save.isPending} data-testid="request-save">
@@ -296,7 +333,7 @@ function MaintenanceRequestForm() {
               <Button
                 variant="ghost"
                 size="md"
-                onClick={() => navigate('/admin/maintenance/requests')}
+                onClick={cancel}
                 data-testid="request-cancel"
               >
                 {t('maintenance.common.cancel')}

@@ -177,3 +177,119 @@ describe('AC4 the list and the request page', () => {
     )
   })
 })
+
+describe('the form of a new request is the pane of the list of the requests', () => {
+  it('the list stays on the screen while the form is open in its pane', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    // the pane of the form is open beside the list of the requests
+    expect(await screen.findByTestId('request-description')).toBeInTheDocument()
+    expect(screen.getByTestId('registry')).toHaveAttribute('data-detail', 'open')
+    // the list of the requests is on the screen and is not a page of its own
+    expect(await screen.findByTestId('request-row-asset-r-1')).toBeInTheDocument()
+  })
+
+  it('the list stays mounted: the same list is on the screen when the form opens', async () => {
+    renderMaintenance('/admin/maintenance/requests', WITH_ALL)
+    const row = await screen.findByTestId('request-row-asset-r-1')
+    fireEvent.click(screen.getByTestId('request-create'))
+    expect(await screen.findByTestId('request-description')).toBeInTheDocument()
+    // the same DOM node of a row of the list: the address of the form did not remount the list
+    expect(screen.getByTestId('request-row-asset-r-1')).toBe(row)
+  })
+
+  it('an unsaved form keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    fireEvent.change(screen.getByTestId('request-description'), { target: { value: 'The press does not start.' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // nothing the user wrote is dropped by a key he pressed to leave a field
+    expect(screen.getByTestId('request-description')).toBeInTheDocument()
+    expect((screen.getByTestId('request-description') as HTMLTextAreaElement).value).toBe('The press does not start.')
+  })
+
+  it('a form without an unsaved change closes its pane with the Escape key', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('request-description')).not.toBeInTheDocument())
+  })
+
+  it('a chosen equipment keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    const card = screen.getByLabelText('Equipment')
+    await within(card).findByRole('option', { name: /FA-1/ })
+    fireEvent.change(card, { target: { value: 'c-1' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    // the equipment is a required field: the choice is not dropped by a key pressed to leave the field
+    expect((screen.getByLabelText('Equipment') as HTMLSelectElement).value).toBe('c-1')
+  })
+
+  it('a changed urgency keeps the Escape key: the pane does not close', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    fireEvent.change(screen.getByLabelText('Urgency'), { target: { value: 'urgent' } })
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    expect((screen.getByLabelText('Urgency') as HTMLSelectElement).value).toBe('urgent')
+  })
+
+  it('a form with the equipment preset by the address is clean: the Escape key closes its pane', async () => {
+    renderMaintenance('/admin/maintenance/requests/new?card=c-1', WITH_ALL)
+    await screen.findByTestId('request-card-readonly')
+    fireEvent.keyDown(screen.getByTestId('registry'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('request-card-readonly')).not.toBeInTheDocument())
+  })
+
+  it('the parameter of the form does not outlive it: the next new request is a clean one', async () => {
+    renderMaintenance('/admin/maintenance/requests/new?card=c-1', WITH_ALL)
+    await screen.findByTestId('request-card-readonly')
+    // Cancel closes the pane of the list
+    fireEvent.click(screen.getByTestId('request-cancel'))
+    await waitFor(() => expect(screen.queryByTestId('request-card-readonly')).not.toBeInTheDocument())
+    // the header of the list opens a clean form: the equipment of the card is not bound any more
+    fireEvent.click(screen.getByTestId('request-create'))
+    await screen.findByTestId('request-description')
+    expect(screen.queryByTestId('request-card-readonly')).toBeNull()
+  })
+
+  it('the pane prints its title once: the form does not repeat it', async () => {
+    renderMaintenance('/admin/maintenance/requests/new', WITH_ALL)
+    await screen.findByTestId('request-description')
+    // the title of the pane is in the header of the pane
+    expect(within(screen.getByTestId('detail-header')).getByText('Report a problem')).toBeInTheDocument()
+    // the form of the pane does not print it a second time
+    const form = screen.getByRole('form', { name: 'Report a problem' })
+    expect(within(form).queryByText('Report a problem')).toBeNull()
+  })
+})
+
+describe('the pane of the record is keyed by the id of the record', () => {
+  it('the next record opens in a new pane: the state of the first one does not carry into it', async () => {
+    fakeServer(client, {
+      requests: [
+        request(),
+        request({
+          id: 'r-2',
+          number: 'WR-2026-000002',
+          description: 'The lathe leaks oil.',
+          asset: { id: 'c-2', inventory_number: 'FA-2', name: 'Lathe' },
+        }),
+      ],
+    })
+    renderMaintenance('/admin/maintenance/requests/r-1', WITH_ALL)
+    const first = await screen.findByTestId('maintenance-request-detail')
+    expect(first).toHaveTextContent('WR-2026-000001')
+
+    fireEvent.click(screen.getByTestId('request-row-asset-r-2'))
+    await waitFor(() => expect(screen.getByTestId('maintenance-request-detail')).toHaveTextContent('WR-2026-000002'))
+    // the pane shows the record the address names, not the one before it
+    expect(within(screen.getByTestId('maintenance-request-detail')).getByTestId('request-description')).toHaveTextContent(
+      'The lathe leaks oil.',
+    )
+    // another DOM node of the pane: the pane is built again for the next record, so nothing of the first
+    // record is in the second one. (The pane carries `key={selectedId}` — the platform pattern of
+    // HrEmployeesPage — so the record pane is remounted for the next record. The node differs in any case
+    // here, because the pane shows the loading state while the next record is fetched.)
+    expect(screen.getByTestId('maintenance-request-detail')).not.toBe(first)
+  })
+})

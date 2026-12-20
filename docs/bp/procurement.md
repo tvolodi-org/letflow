@@ -553,7 +553,7 @@ A person sees purchase requests and their state in the web app instead of callin
 
 ## BP-PROCUREMENT-15 -- Raise and submit form
 
-A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the server calculates, the submit of the draft. Practice: a purchase requisition with line items, released after a check (D-251: Monczka/Handfield/Giunipero/Patterson, the requisition-approval-ordering sequence; ISO 9001 clause 8.4 on controlling what is bought before it is ordered). CORE: the form, the totals, the submit. TENANT CUSTOMIZATION: the priority and kind lists, the units and the departments, the approval path (a process definition owns it). The revise of an issued request is the second part of this item: no route returns the content of a request today, so this row covers the raise and the submit.
+A requester raises a purchase request with its lines in the web app and submits the draft for approval: the form, the exact totals the server calculates, the submit of the draft. Practice: a purchase requisition with line items, released after a check (D-251: Monczka/Handfield/Giunipero/Patterson, the requisition-approval-ordering sequence; ISO 9001 clause 8.4 on controlling what is bought before it is ordered). CORE: the form, the totals, the submit. TENANT CUSTOMIZATION: the priority and kind lists, the units and the departments, the approval path (a process definition owns it). The revise of an issued request is the second part of this item: no route returns the content of a request today, so this row covers the raise and the submit. The form is the pane of the list of the purchase requests now (the rule 2a of the design system: a record is written in the pane of the list, never on a page of its own): the address admin/procurement/requests/new opens it there and the list stays mounted (T-4846, 2026-12-20).
 
 **Actors and their permissions.**
 
@@ -562,7 +562,7 @@ A requester raises a purchase request with its lines in the web app and submits 
 **Steps.**
 
 1. **requester**: screen `new`, call `POST /api/v1/modules/procurement/purchase-requests`, `POST /api/v1/modules/procurement/purchase-requests/:id/submit`, function `Letflow.Modules.Procurement.PurchaseRequests.create`, `Letflow.Modules.Procurement.PurchaseRequests.submit_for_bpm`
-   Result: the form saves a draft, shows its version and the totals the server calculated, and locks the fields (a draft is changed on its own page, BP-PROCUREMENT-19); the submit issues it and shows its number and its version, then the submit action is closed and the row says why; a retry of the submit carries the same idempotency key and issues nothing twice
+   Result: the form saves a draft, shows its version and the totals the server calculated, and locks the fields (a draft is changed on its own page, BP-PROCUREMENT-19); the submit issues it and shows its number and its version, then the submit action is closed and the row says why; a retry of the submit carries the same idempotency key and issues nothing twice; the form is the pane of the list of the purchase requests (the list stays on the screen while it is open)
 
 **Refusals.**
 
