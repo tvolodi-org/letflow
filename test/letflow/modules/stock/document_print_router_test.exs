@@ -119,16 +119,21 @@ defmodule Letflow.Modules.Stock.DocumentPrintRouterTest do
   end
 
   @tag timeout: 120_000
-  test "R1b the one-sided acts print no plain act (T-4733): they have their official forms",
-       ctx do
+  test "R1b one-sided issued acts print their plain act (T-4857)", ctx do
     for kind <- ~w(receipt issue write_off) do
       extra = if kind == "write_off", do: %{"reason_code" => "damaged"}, else: %{}
       body = if kind == "receipt", do: D.body(ctx.ma), else: plain_body(ctx, kind, extra)
       doc = P.issue!(ctx, body)
       conn = print(ctx, doc["id"], "?lang=en")
-      assert conn.status == 422, conn.resp_body
-      assert S.json(conn)["reason"] == "print_not_available"
-      refute conn.resp_body =~ "%PDF"
+      assert conn.status == 200, conn.resp_body
+      assert Plug.Conn.get_resp_header(conn, "content-type") |> hd() =~ "application/pdf"
+
+      assert Plug.Conn.get_resp_header(conn, "content-disposition") == [
+               ~s(attachment; filename="#{doc["number"]}.pdf")
+             ]
+
+      assert Stock.DocumentPrint.labels()[:"title_#{kind}"].en in texts(conn)
+      assert employee_name(ctx, ctx.ma.employee) in texts(conn)
     end
   end
 

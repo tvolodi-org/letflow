@@ -343,7 +343,8 @@ defmodule Letflow.Modules.Stock.RegistrationTest do
     # T-4599: conclusions.ex (the conclusion register writes; Repo for its advisory lock and own-type reads) makes 68.
     # T-4600: conclusion_reads.ex (the conclusion register reads; Repo for own-type and catalog record reads) makes 69.
     # T-4606: conclusion_reminders.ex (the conclusion expiry sweep; Repo for its own-type and delivery-log reads) makes 70.
-    assert length(files) == 70
+    # T-4857: document_print.ex (the code-built plain act of the one-sided kinds, restored) makes 71.
+    assert length(files) == 71
 
     sources = Enum.map(files, &{&1, File.read!(&1)})
     assert Mix.Tasks.Letflow.CheckBoundaries.rule_8_violations(sources) == []
