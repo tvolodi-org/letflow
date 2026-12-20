@@ -32,5 +32,25 @@ export const assetsPrintForms: ModulePrintForms = {
       code: { en: 'Inv-8', ru: 'Инв-8', kk: 'Түг-8' },
       name: { en: 'Inventory list of long-term assets', ru: 'Инвентаризационная опись долгосрочных активов', kk: 'Ұзақ мерзімді активтерді түгендеу тізімдемесі' },
     },
+    {
+      id: 'asset_act_commission',
+      code: { en: 'ACT-COMMISSION', ru: 'ACT-COMMISSION', kk: 'ACT-COMMISSION' },
+      name: { en: 'Act of commissioning', ru: 'Акт ввода в эксплуатацию', kk: 'Пайдалануға беру актісі' },
+    },
+    {
+      id: 'asset_act_change',
+      code: { en: 'ACT-CHANGE', ru: 'ACT-CHANGE', kk: 'ACT-CHANGE' },
+      name: { en: 'Act of change of holder', ru: 'Акт смены держателя', kk: 'Ұстаушыны ауыстыру актісі' },
+    },
+    {
+      id: 'asset_act_handover',
+      code: { en: 'ACT-HANDOVER', ru: 'ACT-HANDOVER', kk: 'ACT-HANDOVER' },
+      name: { en: 'Act of hand over', ru: 'Акт передачи', kk: 'Тапсыру актісі' },
+    },
+    {
+      id: 'asset_act_writeoff',
+      code: { en: 'ACT-WRITEOFF', ru: 'ACT-WRITEOFF', kk: 'ACT-WRITEOFF' },
+      name: { en: 'Act of write-off', ru: 'Акт списания', kk: 'Есептен шығару актісі' },
+    },
   ],
 }

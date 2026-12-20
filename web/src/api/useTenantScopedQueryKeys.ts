@@ -87,6 +87,7 @@ export function useTenantScopedQueryKeys() {
       userDetail: queryKeys.admin.userDetail.bind(null, tenantId),
       roles: () => queryKeys.admin.roles(tenantId),
       roleGrants: () => queryKeys.admin.roleGrants(tenantId),
+      customRoles: () => queryKeys.admin.customRoles(tenantId),
       services: queryKeys.admin.services.bind(null, tenantId),
       // NOT tenant-scoped — passed through unchanged.
       all: queryKeys.admin.all,

@@ -59,7 +59,7 @@ The area `tenant-admin` has 49 process(es): 38 implemented, 11 partial. Executed
 | BP-TENANT-ADMIN-46 | SECURITY: Platform routes need the platform role; the platform administrator is kept out of a company's approval and ledger switches | The company list, one company's record (also the caller's own), the company create and the backup status are refused to a tenant administ... | PLATFORM_ADMIN (platform company), TENANT_ADMIN, STOREKEEPER | implemented | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-47 | SECURITY: The storekeeper does not hold the stock approve permission; the tenant administrator does (decision 0093) | Decision 0093: the stock approve, post and reverse tasks require StockApprove, checked at claim and completion before the addressing rule... | STOREKEEPER, TENANT_ADMIN | partial | direct | yes | yes | see report |
 | BP-TENANT-ADMIN-48 | Scroll a long list past a day: the My Tasks inbox | A storekeeper or administrator opens My Tasks (the task inbox) on a tenant with a long inbox, some of it older than 24 hours, and scrolls... | STOREKEEPER or TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-TENANT-ADMIN-49 | Define a custom role (a named bundle of grantable permissions) | The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a gr... | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-TENANT-ADMIN-49 | Define a custom role (a named bundle of grantable permissions) | The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a gr... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 
 ## BP-TENANT-ADMIN-01 -- Sign in to the company's own address and map the person to the company
 
@@ -1827,7 +1827,7 @@ A storekeeper or administrator opens My Tasks (the task inbox) on a tenant with 
 
 ## BP-TENANT-ADMIN-49 -- Define a custom role (a named bundle of grantable permissions)
 
-The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a group to one with the ordinary role binding. The platform role set stays closed (0046 D10 amended 15 Dec 2026).
+The administrator defines named permission bundles from the closed list of grantable permissions, changes or deletes them, and binds a group to one with the ordinary role binding. The platform role set stays closed (0046 D10 amended 15 Dec 2026). T-4821 (3/3): the card 'Custom roles' on Users and groups (create with permission checkboxes grouped by module, edit, delete with the unbind choice, a readable text for every refusal), the role picker of the members dialog of a group (built-in and custom roles; a role bound to another group is moved with a confirmation), the read-only line of the custom roles on the user page, and the yardman browser scenario. The HR permissions in a role apply to every member of the groups bound to it.
 
 **Actors and their permissions.**
 
@@ -1845,6 +1845,8 @@ The administrator defines named permission bundles from the closed list of grant
    Result: the permission list is replaced and audited
 5. **TENANT_ADMIN**: call `DELETE /api/v1/tenant/custom-roles/:name`
    Result: the custom role is deleted (with unbind=true its group binding goes too) and audited
+6. **TENANT_ADMIN**: screen `Custom roles (admin groups)`, `Role of this group (members dialog)`, call `POST /api/v1/identity/roles`, function `the custom roles card and the group role picker (task T-4821, built)`
+   Result: a group gives the custom role and every member holds it; the user page lists it read only
 
 **Refusals.**
 
@@ -1856,11 +1858,12 @@ The administrator defines named permission bundles from the closed list of grant
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/browser/BP-TENANT-ADMIN-49-custom-role-hr-clerk-ui.json`
 
 **Status.**
 
 - implementation: `implemented`
-- UAT: planned -- no runner scenario yet.
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## Orphans (docs/bp/orphans-tenant-admin.md)
@@ -1874,5 +1877,5 @@ The administrator defines named permission bundles from the closed list of grant
 
 ## Gaps of the area
 
-- 29 process(es) have no runner scenario: BP-TENANT-ADMIN-03, BP-TENANT-ADMIN-04, BP-TENANT-ADMIN-05, BP-TENANT-ADMIN-06, BP-TENANT-ADMIN-07, BP-TENANT-ADMIN-08, BP-TENANT-ADMIN-09, BP-TENANT-ADMIN-10, BP-TENANT-ADMIN-11, BP-TENANT-ADMIN-12, BP-TENANT-ADMIN-13, BP-TENANT-ADMIN-14, BP-TENANT-ADMIN-15, BP-TENANT-ADMIN-16, BP-TENANT-ADMIN-17, BP-TENANT-ADMIN-18, BP-TENANT-ADMIN-20, BP-TENANT-ADMIN-21, BP-TENANT-ADMIN-22, BP-TENANT-ADMIN-25, BP-TENANT-ADMIN-26, BP-TENANT-ADMIN-28, BP-TENANT-ADMIN-29, BP-TENANT-ADMIN-30, BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41, BP-TENANT-ADMIN-49
+- 28 process(es) have no runner scenario: BP-TENANT-ADMIN-03, BP-TENANT-ADMIN-04, BP-TENANT-ADMIN-05, BP-TENANT-ADMIN-06, BP-TENANT-ADMIN-07, BP-TENANT-ADMIN-08, BP-TENANT-ADMIN-09, BP-TENANT-ADMIN-10, BP-TENANT-ADMIN-11, BP-TENANT-ADMIN-12, BP-TENANT-ADMIN-13, BP-TENANT-ADMIN-14, BP-TENANT-ADMIN-15, BP-TENANT-ADMIN-16, BP-TENANT-ADMIN-17, BP-TENANT-ADMIN-18, BP-TENANT-ADMIN-20, BP-TENANT-ADMIN-21, BP-TENANT-ADMIN-22, BP-TENANT-ADMIN-25, BP-TENANT-ADMIN-26, BP-TENANT-ADMIN-28, BP-TENANT-ADMIN-29, BP-TENANT-ADMIN-30, BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41
 - 11 process(es) are not implemented: BP-TENANT-ADMIN-31, BP-TENANT-ADMIN-33, BP-TENANT-ADMIN-34, BP-TENANT-ADMIN-35, BP-TENANT-ADMIN-36, BP-TENANT-ADMIN-37, BP-TENANT-ADMIN-38, BP-TENANT-ADMIN-40, BP-TENANT-ADMIN-41, BP-TENANT-ADMIN-44, BP-TENANT-ADMIN-47
