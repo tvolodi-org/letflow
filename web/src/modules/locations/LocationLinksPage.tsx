@@ -1,12 +1,18 @@
-/** LocationLinksPage — GH 3607 / REQ-671. Links between org units and locations, seen by org unit or by location:
- *  list the links of the chosen end, link another, unlink. Org units are read through the generic query route
+/** LocationLinksPage — GH 3607 / REQ-671. Links between org units and locations, seen by org unit or by location.
+ *  On ListDetail (rule 2a, T-4747): the list on the left holds the org units (or the locations), the panel on the
+ *  right holds the links of the one that is selected - the links, the link-another select, unlink. The address
+ *  follows the selection (`?unit=` / `?location=`); the panel is keyed by the id so a half-chosen link never
+ *  carries into the next record, and a switch away from one asks first (dirty-form guard). The list stays mounted. Org units are read through the generic query route
  *  (no org module code is imported). A 403 on the org unit read is an error state of the page. */
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { Dialog } from '@/components/ui/Dialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
+import { ListDetail } from '@/components/ui/listDetail'
 import { Select } from '@/components/ui/Select'
 import { Tabs } from '@/components/ui/Tabs'
 import { useToast } from '@/hooks/useToast'
@@ -29,13 +35,17 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
   const toast = useToast()
-  const [mode, setMode] = useState<Mode>('unit')
-  const [unitId, setUnitId] = useState(initialUnitId ?? '')
-  const [locationId, setLocationId] = useState('')
+  const [params, setParams] = useSearchParams()
   const [addId, setAddId] = useState('')
+  /** The row the reader asked for while the link form held an unsaved choice: it waits for the answer. */
+  const [pending, setPending] = useState<{ mode: Mode; id: string } | null>(null)
+  const unitParam = params.get('unit') ?? initialUnitId ?? ''
+  const locationParam = params.get('location') ?? ''
+  const mode: Mode = locationParam !== '' && unitParam === '' ? 'location' : params.get('mode') === 'location' ? 'location' : 'unit'
+  const chosen = mode === 'unit' ? unitParam : locationParam
+  const dirty = addId !== ''
   const units = useLocationRows(ORG_UNIT, 'active', [DELETED_FALSE, ACTIVE_TRUE])
   const locations = useLocationRows(LOCATION_NODE, 'links-all', [DELETED_FALSE])
-  const chosen = mode === 'unit' ? unitId : locationId
   const links = useLocationRows(
     LINK,
     `${mode}:${chosen}`,
@@ -56,6 +66,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
   // the other end of every link of the chosen end
   const otherKey = mode === 'unit' ? 'location_id' : 'org_unit_id'
   const otherRows: EntityRecord[] = mode === 'unit' ? locationRows : unitRows
+  const endRows: EntityRecord[] = mode === 'unit' ? unitRows : locationRows
   const linkedIds = new Set(linkRows.map((l) => textOf(l, otherKey)))
   const pickable =
     mode === 'unit'
@@ -63,7 +74,7 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
       : treeOptions(unitRows, 'parent').filter((o) => !linkedIds.has(o.value))
 
   function bodyFor(otherId: string): LinkBody {
-    return mode === 'unit' ? { org_unit_id: unitId, location_id: otherId } : { org_unit_id: otherId, location_id: locationId }
+    return mode === 'unit' ? { org_unit_id: chosen, location_id: otherId } : { org_unit_id: otherId, location_id: chosen }
   }
 
   async function submit(op: Cmd['op'], otherId: string) {
@@ -74,10 +85,18 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
     }
   }
 
-  function switchMode(next: Mode) {
+  /** The address names the selection: the unit or the location (and the mode when nothing is chosen yet). */
+  function go(next: Mode, id: string) {
     write.clearError()
-    setMode(next)
     setAddId('')
+    setPending(null)
+    setParams(id === '' ? (next === 'location' ? { mode: 'location' } : {}) : { [next]: id }, { replace: true })
+  }
+  /** A request to leave the record: it goes through the guard while the link form holds a choice. */
+  function request(next: Mode, id: string) {
+    if (next === mode && id === chosen) return
+    if (dirty) setPending({ mode: next, id })
+    else go(next, id)
   }
 
   const otherOf = (l: EntityRecord) => otherRows.find((r) => r.record_id === textOf(l, otherKey))
@@ -97,95 +116,95 @@ function LinksInner({ initialUnitId }: { initialUnitId?: string }) {
       ),
     },
   ]
+  const listColumns: DataTableColumn<EntityRecord>[] = [
+    { key: 'code', label: t('locations.common.code'), mono: true, render: (r) => textOf(r, 'code') || dash },
+    { key: 'name', label: t('locations.common.name'), render: (r) => textOf(r, 'name') || dash },
+  ]
+
+  const detail =
+    chosen === '' ? null : (
+      <div className="lf-card" key={`${mode}:${chosen}`} data-testid="links-panel">
+        <div className="lf-card__body">
+          <LocationsErrorAlert error={write.error} link />
+          <FormSection title={t(mode === 'unit' ? 'locations.links.linkedLocations' : 'locations.links.linkedUnits')}>
+            <DataTable columns={columns} data={linkRows} getRowId={(l) => l.record_id} emptyMessage={t('locations.links.nothingLinked')} />
+          </FormSection>
+          <FormSection>
+            <FormRow>
+              <Select
+                name="add"
+                label={t(mode === 'unit' ? 'locations.links.addLocation' : 'locations.links.addUnit')}
+                width="l"
+                value={addId}
+                options={pickable}
+                placeholder={t('locations.common.choose')}
+                onChange={setAddId}
+              />
+            </FormRow>
+            <FormActions
+              primary={
+                <Button
+                  variant="primary"
+                  size="md"
+                  loading={write.isPending}
+                  disabled={write.isPending || addId === '' || !otherRows.some((r) => r.record_id === addId && isActive(r))}
+                  onClick={() => void submit('link', addId)}
+                  data-testid="link-add"
+                >
+                  {t('locations.common.link')}
+                </Button>
+              }
+            />
+          </FormSection>
+        </div>
+      </div>
+    )
 
   return (
     <LocationsShell title={t('locations.links.title')} eyebrow={t('locations.links.eyebrow')} lede={t('locations.links.lede')} queries={[units, locations, links]}>
-      <LocationsErrorAlert error={write.error} link />
-      <div className="lf-card">
-        <div className="lf-card__body">
+      <ListDetail
+        screen="locations.links"
+        listLabel={t('locations.links.listPane')}
+        listDefault={45}
+        listMin={320}
+        detailOpen={detail !== null}
+        onClose={() => request(mode, '')}
+        escapeCloses={!dirty}
+        empty={<EmptyState title={t(mode === 'unit' ? 'locations.links.chooseUnitHint' : 'locations.links.chooseLocationHint')} />}
+        tools={
           <Tabs
             aria-label={t('locations.links.modeLabel')}
             selected={mode}
-            onChange={(id) => switchMode(id as Mode)}
+            onChange={(id) => request(id as Mode, '')}
             items={[
               { id: 'unit', label: t('locations.links.modeUnit') },
               { id: 'location', label: t('locations.links.modeLocation') },
             ]}
           />
-          <FormSection>
-            <FormRow>
-              {mode === 'unit' ? (
-                <Select
-                  name="unit"
-                  label={t('locations.links.pickUnit')}
-                  width="l"
-                  value={unitId}
-                  options={treeOptions(unitRows, 'parent')}
-                  placeholder={t('locations.common.choose')}
-                  onChange={(v) => {
-                    setUnitId(v)
-                    setAddId('')
-                  }}
-                />
-              ) : (
-                <Select
-                  name="location"
-                  label={t('locations.links.pickLocation')}
-                  width="l"
-                  value={locationId}
-                  options={treeOptions(locationRows, 'parent_id')}
-                  placeholder={t('locations.common.choose')}
-                  onChange={(v) => {
-                    setLocationId(v)
-                    setAddId('')
-                  }}
-                />
-              )}
-            </FormRow>
-          </FormSection>
-          {chosen === '' ? (
-            <EmptyState title={t(mode === 'unit' ? 'locations.links.chooseUnitHint' : 'locations.links.chooseLocationHint')} />
-          ) : (
-            <>
-              <FormSection title={t(mode === 'unit' ? 'locations.links.linkedLocations' : 'locations.links.linkedUnits')}>
-                <DataTable
-                  columns={columns}
-                  data={linkRows}
-                  getRowId={(l) => l.record_id}
-                  emptyMessage={t('locations.links.nothingLinked')}
-                />
-              </FormSection>
-              <FormSection>
-                <FormRow>
-                  <Select
-                    name="add"
-                    label={t(mode === 'unit' ? 'locations.links.addLocation' : 'locations.links.addUnit')}
-                    width="l"
-                    value={addId}
-                    options={pickable}
-                    placeholder={t('locations.common.choose')}
-                    onChange={setAddId}
-                  />
-                </FormRow>
-                <FormActions
-                  primary={
-                    <Button
-                      variant="primary"
-                      size="md"
-                      loading={write.isPending}
-                      disabled={write.isPending || addId === '' || !otherRows.some((r) => r.record_id === addId && isActive(r))}
-                      onClick={() => void submit('link', addId)}
-                      data-testid="link-add"
-                    >
-                      {t('locations.common.link')}
-                    </Button>
-                  }
-                />
-              </FormSection>
-            </>
-          )}
-        </div>
-      </div>
+        }
+        list={
+          <DataTable
+            columns={listColumns}
+            data={endRows}
+            getRowId={(r) => r.record_id}
+            selectedId={chosen === '' ? null : chosen}
+            onRowClick={(r) => request(mode, r.record_id)}
+            emptyMessage={t('locations.links.nothingToPick')}
+          />
+        }
+        detail={detail}
+      />
+      <Dialog
+        open={pending !== null}
+        title={t('locations.links.discardTitle')}
+        confirmText={t('locations.links.discardConfirm')}
+        cancelText={t('locations.common.cancel')}
+        onConfirm={() => pending && go(pending.mode, pending.id)}
+        onCancel={() => setPending(null)}
+        testId="links-discard"
+      >
+        <p>{t('locations.links.discardText')}</p>
+      </Dialog>
     </LocationsShell>
   )
 }
