@@ -24,6 +24,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
     "hr" => [
       {"/admin/hr/employees", :HrAccess},
       {"/admin/hr/orders", :HrAccess},
+      {"/admin/hr/orders?filter=signature", :HrOrdersSignRead},
       {"/admin/hr/series", :HrAccess},
       {"/hr/timesheets", :HrAccess},
       {"/admin/hr/hirings", :HrAccess},
@@ -123,6 +124,7 @@ defmodule Letflow.Modules.MenuManifestsTest do
              "/admin/hr/hirings" => "hr.hiring",
              "/admin/hr/employees" => "hr.staff_records",
              "/admin/hr/orders" => "hr.staff_records",
+             "/admin/hr/orders?filter=signature" => "hr.staff_records",
              "/admin/hr/series" => "hr.staff_records",
              "/admin/hr/registers/contracts" => "hr.staff_records",
              "/hr/timesheets" => "hr.time_and_payroll"
