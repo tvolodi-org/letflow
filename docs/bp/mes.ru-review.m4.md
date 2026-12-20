@@ -2,7 +2,11 @@
 
 Docs only: строки не менялись. Прочитано на `origin/main` (read-only, `git show origin/main:<path>`, продукт не клонировался). Номера строк относятся к `origin/main` на 2026-12-10; их надо перепроверить после движения trunk.
 
-**Что прочитано.** Веб: `web/src/pages/entities/EntityCrudPage.tsx` (заголовок типа и подписи полей: 160–182, 300–341, 386–420), `web/src/i18n/entitiesMessages.ts` (en 100–172, ru 285–355, kk 490–537), `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx` (весь файл) и `moduleLifecycleErrors.ts` (весь файл), `web/src/pages/admin/AuditLogPage.tsx–126, 264–265`, `web/src/i18n/auditMessages.ts–2`. Пакет площадки: `priv/modules/mes_core/pack.json` (все 9 типов и их 47 полей). Сервер: `lib/letflow/modules/mes_core/{recipes,work_orders,deviations,qc}.ex` (статусы и коды отказов), `lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds` (тексты отказов при установке модуля), `lib/letflow/api/error.ex–473` (`entity_type_managed`), `lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/export–568`. Мобильное: `apps/mobile/lib/i18n/l10n/app_ru.arb` (ключи `codes.*`, `stock.*`, `maintenance.*`; ключей MES нет). Сверка терминов с другими площадками: `web/src/modules/{stock,catalog_items,locations,assets,maintenance}` и `apps/mobile/lib/i18n/l10n/app_ru.arb`.
+**Что прочитано.** Веб: `web/src/pages/entities/EntityCrudPage.tsx` (заголовок типа и подписи полей: 160–182, 300–341, 386–420), `web/src/i18n/entitiesMessages.ts` (en 100–172, ru 285–355, kk 490–537), `web/src/pages/admin/moduleLifecycle/ModuleUninstallPage.tsx` (весь файл) и `moduleLifecycleErrors.ts` (весь файл), `web/src/pages/admin/AuditLogPage.tsx–126, 264–265`, `web/src/i18n/auditMessages.ts–2`.
+
+Пакет площадки: `priv/modules/mes_core/pack.json` (все 9 типов и их 47 полей).
+
+Сервер: `lib/letflow/modules/mes_core/{recipes,work_orders,deviations,qc}.ex` (статусы и коды отказов), `lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules/:module_id/ensure-seeds` (тексты отказов при установке модуля), `lib/letflow/api/error.ex–473` (`entity_type_managed`), `lib/letflow/routers/entities.ex::POST /api/v1/entities/records/:entity_type/export–568`. Мобильное: `apps/mobile/lib/i18n/l10n/app_ru.arb` (ключи `codes.*`, `stock.*`, `maintenance.*`; ключей MES нет). Сверка терминов с другими площадками: `web/src/modules/{stock,catalog_items,locations,assets,maintenance}` и `apps/mobile/lib/i18n/l10n/app_ru.arb`.
 
 **Не прочитано (честно):** `web/src/pages/entities/EntityListBrowserPage.tsx` (прочитан только поиск по строкам с текстами ошибок), `web/src/pages/entities/ReportBuilderPage.tsx`, справочник `priv/labels/entities_defaults.json` (прочитан ключ `entities.*`), каталог `web/src/i18n/uiMessages.ts` (только поиск терминов), мобильные экраны (в площадке MES их нет), `docs/design/mes/*` (кроме §5–6 файла 06 — список стандартов).
 
@@ -79,7 +83,9 @@ Docs only: строки не менялись. Прочитано на `origin/m
 
 ### B. Названия типов записей MES на общих экранах записей
 
-Заголовок экрана и список берут название типа из пакета (`web/src/pages/entities/EntityCrudPage.tsx`: `definition?.display_name ?? entityType`), поэтому в русском интерфейсе тип называется по-английски. В каталоге `web/src/i18n/entitiesMessages.ts` есть ключи `entities.entityType.*` только для десяти типов экзамена (en 163–172, ru 346–355, kk 528–537); ключей `entities.entityType.mes_*` нет ни в вебе, ни в `priv/labels/entities_defaults.json`. Названия в каталоге стоят во множественном числе («Категории», «Вопросы») — предлагаем держать тот же вид.
+Заголовок экрана и список берут название типа из пакета (`web/src/pages/entities/EntityCrudPage.tsx`: `definition?.display_name ?? entityType`), поэтому в русском интерфейсе тип называется по-английски. В каталоге `web/src/i18n/entitiesMessages.ts` есть ключи `entities.entityType.*` только для десяти типов экзамена (en 163–172, ru 346–355, kk 528–537); ключей `entities.entityType.mes_*` в вебе нет.
+
+В справочнике `priv/labels/entities_defaults.json` их тоже нет. Названия в каталоге стоят во множественном числе («Категории», «Вопросы») — предлагаем держать тот же вид.
 
 | № | Место (файл:строка) | Текущий текст | Тип | Проблема | Предлагаемый текст |
 |---|---|---|---|---|---|
