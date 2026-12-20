@@ -6,10 +6,10 @@ defmodule Letflow.Modules.Hr.OrderHistoryTest do
   Tests: H-1 the history names the facts of the order's life (created, changed, executed,
   approved), each with the actor, the display name of the actor and the instant; H-2 a deleted
   draft keeps its history (the delete event is its last row) and is gone from the register;
-  H-3 an unknown id, a malformed id and another tenant's order answer the same 404 (INV-5,
-  INV-10); H-4 a caller without `:HrAccess` is refused with the same answer for a real and an
-  unknown id; H-5 the rows carry no field values of the order (INV-2: the body of an order may
-  hold personal data).
+  H-3 an unknown id, a malformed id, another tenant's order and an id of another type answer the
+  same 404 (INV-5, INV-10); H-4 a caller without `:HrAccess` is refused with the same answer for
+  a real and an unknown id; H-5 the rows carry no field values of the order (INV-2: the body of an
+  order may hold personal data).
 
   `async: false`: tenant provisioning switches the sandbox to `:auto`. Invented people only (D-261).
   """
@@ -251,7 +251,8 @@ defmodule Letflow.Modules.Hr.OrderHistoryTest do
     assert List.last(items)["actor_id"] == o
   end
 
-  test "H-3: an unknown id, a malformed id and another tenant's order answer the same 404", ctx do
+  test "H-3: an unknown id, a malformed id, another tenant's order and another type: one 404",
+       ctx do
     %{a: a, b: b, o: o, ob: ob, c1: c1, cb: cb} = ctx
     create!(a, o, [c1])
     foreign = create!(b, ob, [cb])["record_id"]
@@ -259,12 +260,16 @@ defmodule Letflow.Modules.Hr.OrderHistoryTest do
     unknown = hr_call(a, :get, "/orders/#{Ecto.UUID.generate()}/history", o)
     malformed = hr_call(a, :get, "/orders/not-a-uuid/history", o)
     other = hr_call(a, :get, "/orders/#{foreign}/history", o)
+    # the card of the same tenant: a real id, but of another type (INV-5)
+    other_type = hr_call(a, :get, "/orders/#{c1}/history", o)
 
     assert unknown.status == 404
     assert malformed.status == 404
     assert other.status == 404
+    assert other_type.status == 404
     assert unknown.resp_body == malformed.resp_body
     assert unknown.resp_body == other.resp_body
+    assert unknown.resp_body == other_type.resp_body
   end
 
   test "H-4: a caller without HrAccess is refused with the same answer for a real and an unknown id",
