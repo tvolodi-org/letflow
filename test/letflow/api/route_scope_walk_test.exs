@@ -412,6 +412,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"GET", "/orders/:id", :tenant_wide},
                  {"PATCH", "/orders/:id", :tenant_wide},
                  {"DELETE", "/orders/:id", :tenant_wide},
+                 # T-4826: the history of one order (P-02), declared tenant-wide
+                 {"GET", "/orders/:id/history", :tenant_wide},
                  # T-4442: the documents of one employee card (H7-1), declared tenant-wide
                  {"GET", "/employees/:id/documents", :tenant_wide},
                  # T-4407: the change of a card and its change log (H1 B4), declared tenant-wide
