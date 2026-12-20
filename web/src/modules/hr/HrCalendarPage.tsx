@@ -6,6 +6,10 @@
  *  list, never on a page of its own): the list of the days and the day that is open are two panes of one
  *  screen, and the address names the day that is open (`admin/hr/calendar/day/:id`).
  *
+ *  The day that is open is the one the address names, the one the reader clicks, and — on the first open —
+ *  the first day of the list (the owner checklist 4: on first open the first item is selected; the employee
+ *  screen opens its first card the same way, `web/src/modules/hr/HrEmployeesPage.tsx`).
+ *
  *  The year is the FILTER of the list and it carries the state of that year: while the company has not
  *  opened the year, the country rows are the calendar and they are read-only (they carry no id, so there is
  *  no day to open in the panel); the officer takes the country default over with one button, and the
@@ -57,8 +61,15 @@ function HrCalendarInner() {
   const toast = useToast()
   const tenantId = useQueryKeyTenantId()
   const navigate = useNavigate()
-  const { id: dayId } = useParams()
+  const { id: routeDayId } = useParams()
   const queryClient = useQueryClient()
+
+  /** The day that is open in the panel. The address names it (`admin/hr/calendar/day/:id`) and the reader
+   *  clicks it; the state below carries the day the screen opened by itself (the first day of the list, the
+   *  owner checklist 4). The address wins when it names one: the day the screen opened by itself is dropped
+   *  when the reader opens another day, closes the pane or asks for another year. */
+  const [pickedDayId, setPickedDayId] = useState<string | null>(null)
+  const openDayId = routeDayId ?? pickedDayId
 
   const today = new Date()
   const [year, setYear] = useState(today.getUTCFullYear())
@@ -74,9 +85,9 @@ function HrCalendarInner() {
 
   /** The day that is open in the panel. It is read by its own route (`GET /working-calendar/:id`). */
   const openDay = useQuery({
-    queryKey: hrCalendarQueryKeys.day(tenantId, dayId ?? ''),
-    queryFn: () => hrCalendarApi.day(dayId as string),
-    enabled: !!dayId,
+    queryKey: hrCalendarQueryKeys.day(tenantId, openDayId ?? ''),
+    queryFn: () => hrCalendarApi.day(openDayId as string),
+    enabled: !!openDayId,
     retry: false,
   })
 
@@ -106,6 +117,10 @@ function HrCalendarInner() {
   const applyYear = (): void => {
     if (yearInvalid) return
     setYear(parsedYear)
+    // The day that is open belongs to the year that was open: the year the officer asks for opens with no
+    // day in the panel.
+    setPickedDayId(null)
+    if (routeDayId) navigate(CALENDAR_PATH)
   }
 
   const weekdays = mondayFirst(WEEKDAY_LETTERS[(intl.locale as 'en' | 'ru' | 'kk')] ?? WEEKDAY_LETTERS.en)
@@ -113,6 +128,9 @@ function HrCalendarInner() {
   const day = openDay.data
   /** The other half of a swap: it is a day of the same year, so the list holds it. */
   const pair = day?.pair_id ? days.find((row) => row.id === day.pair_id) : undefined
+  /** The first day of the company's own year: the day the panel opens on the first open (the owner checklist
+   *  4). The rows of the country default carry no id, so there is no day of them to open. */
+  const firstDayId = ownYear ? (days.find((row) => row.id)?.id ?? null) : null
 
   return (
     <>
@@ -138,8 +156,15 @@ function HrCalendarInner() {
             listLabel={t('hr.calendar.listPane')}
             listDefault={55}
             listMin={360}
-            detailOpen={!!dayId}
-            onClose={() => navigate(CALENDAR_PATH)}
+            detailOpen={!!openDayId}
+            defaultSelectId={firstDayId}
+            // The first day of the year opens in the pane without changing the address (the employee screen
+            // does the same): the address names the day the reader opened.
+            onDefaultSelect={(id) => setPickedDayId(id)}
+            onClose={() => {
+              setPickedDayId(null)
+              navigate(CALENDAR_PATH)
+            }}
             listHeader={
               <div className="lf-toolbar">
                 <div>
@@ -197,11 +222,13 @@ function HrCalendarInner() {
                   data={days}
                   getRowId={(row) => row.id ?? row.date}
                   rowProps={(row) => ({ 'data-testid': `hr-calendar-row-${row.date}` })}
-                  selectedId={dayId ?? null}
+                  selectedId={openDayId ?? null}
                   onRowClick={
                     ownYear
                       ? (row) => {
-                          if (row.id) navigate(`${CALENDAR_PATH}/day/${encodeURIComponent(row.id)}`)
+                          if (!row.id) return
+                          setPickedDayId(null)
+                          navigate(`${CALENDAR_PATH}/day/${encodeURIComponent(row.id)}`)
                         }
                       : undefined
                   }
@@ -260,6 +287,7 @@ function HrCalendarInner() {
                           to={`${CALENDAR_PATH}/day/${encodeURIComponent(row.id)}`}
                           className="lf-calendar__item"
                           data-testid={`hr-calendar-day-${iso}`}
+                          onClick={() => setPickedDayId(null)}
                         >
                           {row.name}
                         </Link>

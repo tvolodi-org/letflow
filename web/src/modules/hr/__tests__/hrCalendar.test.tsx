@@ -133,6 +133,15 @@ describe('H9-3 the working calendar of a year', () => {
     expect(await screen.findByText('This year is already the calendar of this company.')).toBeInTheDocument()
   })
 
+  it('names the refusal of the take-over when the officer may not keep the calendar', async () => {
+    fakeServer(COUNTRY_YEAR, problem(403, 'forbidden'))
+    renderPage()
+    fireEvent.click(await screen.findByTestId('hr-calendar-take-over'))
+    fireEvent.click(await screen.findByText('Take it over'))
+
+    expect(await screen.findByText('You may not keep the working calendar of this company.')).toBeInTheDocument()
+  })
+
   it('opens a day of the list in the panel', async () => {
     fakeServer()
     renderPage()
@@ -170,5 +179,35 @@ describe('H9-3 the working calendar of a year', () => {
     clientMock.get.mockRejectedValue(problem(404, 'not_found'))
     renderPage()
     expect(await screen.findByText('The HR module is not installed in this company.')).toBeInTheDocument()
+  })
+
+  // The first open: the owner checklist 4 ("on first open the first item is selected"). The selection of the
+  // first item belongs to the wide host (a narrow one keeps the list first), so the width of the host is
+  // faked here — the same way the test of the shell does it (`useListSelection.test.tsx`).
+  describe('on a wide host', () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 1200 })
+    })
+    afterEach(() => {
+      if (original) Object.defineProperty(HTMLElement.prototype, 'clientWidth', original)
+    })
+
+    it('opens the first day of the year in the panel', async () => {
+      fakeServer()
+      renderPage()
+      const facts = await screen.findByTestId('hr-calendar-day-facts')
+      expect(within(facts).getByText('The first day of the month')).toBeInTheDocument()
+      expect(within(facts).getByText('Public holiday')).toBeInTheDocument()
+    })
+
+    it('opens no day of the country default: its rows carry no id', async () => {
+      fakeServer(COUNTRY_YEAR)
+      renderPage()
+      expect(
+        await screen.findByText('This year is still the country default. Take it over to make it the calendar of this company.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByTestId('hr-calendar-day-facts')).toBeNull()
+    })
   })
 })

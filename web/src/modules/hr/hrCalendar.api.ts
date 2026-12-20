@@ -56,9 +56,15 @@ export const hrCalendarQueryKeys = {
 /** The refusals of the calendar routes the server names in the problem detail. */
 const REFUSALS = ['calendar_year_taken', 'calendar_year_not_taken', 'calendar_day_cancelled', 'calendar_day_exists']
 
-/** The message id of a refusal of a calendar route; the code is the problem detail of the server. */
+/** The message id of a refusal of a calendar route; the code is the problem detail of the server.
+ *
+ *  A caller without the HR permission gets the 403 of the request edge; the codes of the server name the
+ *  rest, and an unnamed refusal falls back to the generic sentence (the shape of the employee screen,
+ *  `web/src/modules/hr/hrEmployees.api.ts::hrRefusalId/1`). */
 export function calendarRefusalId(err: unknown): string {
-  const detail = (err as { details?: { detail?: unknown } } | null | undefined)?.details?.detail
+  const e = err as { status?: number; details?: { detail?: unknown } } | null | undefined
+  if (e?.status === 403) return 'hr.calendar.refusal.forbidden'
+  const detail = e?.details?.detail
   return typeof detail === 'string' && REFUSALS.includes(detail)
     ? `hr.calendar.refusal.${detail}`
     : 'hr.calendar.refusal.failed'

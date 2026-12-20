@@ -1549,7 +1549,7 @@ const ru: Record<string, string> = {
   'hr.calendar.listTitle': 'Дни {year} года',
   'hr.calendar.empty.title': 'В этом году нет особых дней',
   'hr.calendar.empty.text':
-    'Обычный понедельник — пятница рабочий, и в списке он не значится. Год без правил страны открывает сам сотрудник.',
+    'Обычный понедельник — пятница рабочий, и в списке он не значится. Год без правил страны открывает ответственный за HR.',
   'hr.calendar.column.date': 'Дата',
   'hr.calendar.column.kind': 'Вид',
   'hr.calendar.column.name': 'Название',
@@ -2331,7 +2331,7 @@ const kk: Record<string, string> = {
   'hr.calendar.listTitle': '{year} жылдың күндері',
   'hr.calendar.empty.title': 'Бұл жылда ерекше күндер жоқ',
   'hr.calendar.empty.text':
-    'Қарапайым дүйсенбі — жұма күні жұмыс күні, ол тізімде жоқ. Ел ережесі жоқ жылды өзі ашады.',
+    'Қарапайым дүйсенбі — жұма күні жұмыс күні, ол тізімде жоқ. Ел ережесі жоқ жылды HR жауаптысы ашады.',
   'hr.calendar.column.date': 'Күні',
   'hr.calendar.column.kind': 'Түрі',
   'hr.calendar.column.name': 'Атауы',
