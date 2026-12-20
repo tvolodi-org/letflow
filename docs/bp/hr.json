@@ -601,7 +601,7 @@
     "id": "BP-HR-26",
     "area": "hr",
     "title": "Approve an order by process roles",
-    "description": "An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7, after the first tasks). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7). BUILT (T-4431): the process hr_order_approval of the HR pack (one approval-stage task, approval_route), the same approve route EXECUTES a draft when the module has a stored approval route and a second holder of the route role decides it (lib/letflow/modules/hr/order_approval.ex), then the approve step of BP-HR-21 numbers and posts it. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "executor and approver",
@@ -616,17 +616,21 @@
       {
         "actor": "executor and approver",
         "forms": [
+          "hr_order_approval/approve",
           "order screen: Execute"
         ],
         "functions": [
-          "approval stage route_for/3, decide/5",
+          "lib/letflow/modules/hr/order_approval.ex",
+          "approval stage route_for/3, decide/5 (built)",
           "then the approve step of BP-HR-21"
         ],
         "route": [
-          "planned"
+          "POST /api/v1/modules/hr/orders/:id/approve"
         ],
-        "code_refs": [],
-        "result": "planned: the order is approved by the route, then numbered",
+        "code_refs": [
+          "lib/letflow/modules/hr/order_approval.ex"
+        ],
+        "result": "built: the order is executed, then approved by the route, then numbered",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -643,9 +647,9 @@
       "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
     ],
     "scenario": null,
-    "uat": "no browser file planned yet (task B7 decides). Not walked until built.",
+    "uat": "no browser file: the screen is unchanged (B7 is server-only); covered by test/letflow/modules/hr/order_approval_test.exs",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "implemented"
   },
   {
     "id": "BP-HR-31",
