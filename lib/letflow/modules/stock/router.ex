@@ -104,7 +104,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `GET /counts/:id` | `StockRead` | 200 order view |
   | `GET /counts/:id/document` | `StockRead` | 200 issued summary, no content bytes |
   | `GET /counts/:id/paperwork/:kind[?lang=ru\|kk\|en]` (`kind` exactly `order`, `sheet` or `differences`) | `StockRead` | 200 `.xlsx` of the issued document (labels and times localized with `lang`, snake_case keys without), 422 `document_not_issued` or `invalid_lang` |
-  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (REQ-737; transfer, hand over, return (T-4733); `lang` default `ru`; with `form=z2&format=pdf\|docx&lang=ru\|kk` the official form Z-2 / Q-2 of an issued `issue`, T-1416; `form=z5` the form Z-5 / Q-5 of an issued `transfer`, `hand_over` or `return`, T-1417/T-1959; `form=z1` the form Z-1 / Қ-1 of an issued or posted `receipt`, T-1912; `form=z6` the form Z-6 / Қ-6 of an issued or posted `write_off`, T-1914) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued version, 404 as `GET /documents/:id`, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`) |
+  | `GET /documents/:id/print[?lang=ru\|kk\|en]` (REQ-737; the plain act of an issued receipt, issue or write-off (`DocumentPrint.build/3`, T-4857) and of an issued transfer, hand over or return (`FormPrint.build/5 (tenant:)`, the shipped layout, T-4733); `lang` default `ru`; with `form=z2&format=pdf\|docx&lang=ru\|kk` the official form Z-2 / Q-2 of an issued `issue`, T-1416; `form=z5` the form Z-5 / Q-5 of an issued `transfer`, `hand_over` or `return`, T-1417/T-1959; `form=z1` the form Z-1 / Қ-1 of an issued or posted `receipt`, T-1912; `form=z6` the form Z-6 / Қ-6 of an issued or posted `write_off`, T-1914) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued version, 404 as `GET /documents/:id`, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `print_not_available`, `document_not_issued`, `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`) |
   | `GET /stock-card/print?sku&location[&lot]&format=pdf\|docx&lang=ru\|kk` (T-1417; official form Z-3 / Q-3, the stock card of one item at one place, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_format`, `invalid_lang`, `card_too_long` (more than 1000 entries), `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`) |
   | `GET /stock-sheet/print?location&from&to&format=pdf\|docx&lang=ru\|kk` (T-1925; official form Z-7 / Q-7, the stock balances sheet of one location for one period: opening, income, expense, closing per item, from the ledger movements the caller may read) | `StockRead` | 200 `application/pdf` (or `.docx`), 404 when the caller sees no movement (absent and hidden look the same), 422 `invalid_filter`, `invalid_period`, `period_in_future`, `invalid_format`, `invalid_lang`, `sheet_too_long` (more than 5000 entries or 1000 rows), `print_unsupported_character` |
   | `POST /stock-workbook/check?org_unit_id=` (REQ-884; an `.xlsx` body in the Qoimeks layout checked against the stock of one org unit, `StockWorkbookImport.check/3`, writes nothing; `docs/runbooks/stock-workbook-import.md`) | `StockRead` | 200 `sheet, rows_read, remarks, changes, unchanged_count, too_many_changes`, 404 for a scoped reader, 422 `org_unit_required`, `org_unit_not_found`, `invalid_filter`, `xlsx_unreadable`, `header_missing`, `workbook_too_large`, 413 over the 2 MiB body |
@@ -194,6 +194,7 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Modules.Stock.CountPaperworkSource
   alias Letflow.Modules.Stock.CountPrint
   alias Letflow.Modules.Stock.CountWorksheet
+  alias Letflow.Modules.Stock.DocumentPrint
   alias Letflow.Modules.Stock.DocumentPrintSource
   alias Letflow.Modules.Stock.DocumentNumbers
   alias Letflow.Modules.Stock.Documents
@@ -1559,23 +1560,22 @@ defmodule Letflow.Modules.Stock.Router do
     end)
   end
 
-  # T-4733: the printed act of an issued transfer, hand over or return, through the platform print
-  # engine (`Letflow.Documents.FormPrint`) and the shipped layout of the act
-  # (`priv/print_forms/stock_act_<kind>.json`). The other kinds print no plain act: the receipt,
-  # the issue and the write-off have their official forms (Z-1, Z-2, Z-6).
+  # The printed act of an issued stock document, without an official form.
+  #
+  # The one-sided acts (a receipt, an issue, a write-off) print their plain act with the code-built
+  # layout of `Letflow.Modules.Stock.DocumentPrint` (T-4857 restored it: before T-4733 the route
+  # answered the plain act of these three kinds as well). The two-sided acts (a transfer, a hand
+  # over, a return) print through the platform print engine (`Letflow.Documents.FormPrint`) and the
+  # shipped layout of the act (`priv/print_forms/stock_act_<kind>.json`, T-4733).
   defp print_document(conn, prefix, lang) do
     tenant_id = conn.assigns |> Map.get(:auth_context, %{}) |> Map.get(:tenant_id)
 
     with {:ok, %{issued: issued, names: names}} <-
-           DocumentPrintSource.read(prefix, conn.params["id"], tenant_id, kinds: FormAct.kinds()),
+           DocumentPrintSource.read(prefix, conn.params["id"], tenant_id,
+             kinds: DocumentPrint.kinds() ++ FormAct.kinds()
+           ),
          kind = issued.content["kind"],
-         {:ok, pdf} <-
-           FormPrint.build(
-             FormAct.form(kind),
-             FormAct.data(issued, names, kind, lang),
-             Atom.to_string(lang),
-             :pdf
-           ) do
+         {:ok, pdf} <- plain_act(kind, issued, names, lang, prefix) do
       send_pdf(conn, pdf, CountPaperworkSource.file_name(issued.number_label, "pdf"))
     else
       {:error, :not_found} ->
@@ -1598,6 +1598,22 @@ defmodule Letflow.Modules.Stock.Router do
         Response.internal_error(conn)
     end
   end
+
+  # The plain act of one kind: the code-built layout for the three one-sided acts, the shipped
+  # layout of the platform print engine for the two-sided ones. The engine call names the tenant,
+  # so a company template of the tenant is used (0089 S3, T-1985).
+  defp plain_act(kind, issued, names, lang, _prefix) when kind in ~w(receipt issue write_off),
+    do: DocumentPrint.build(issued, names, lang)
+
+  defp plain_act(kind, issued, names, lang, prefix),
+    do:
+      FormPrint.build(
+        FormAct.form(kind),
+        FormAct.data(issued, names, kind, lang),
+        Atom.to_string(lang),
+        :pdf,
+        tenant: prefix
+      )
 
   # T-1416/T-1417/T-1912/T-1914: `?form=z1|z2|z5|z6&format=pdf|docx&lang=ru|kk`, the official form Z-1 / Қ-1 of an
   # issued `receipt`, Z-2 / Q-2 of an issued `issue`, Z-5 / Q-5 of an issued `transfer`, `hand_over` or `return`, or Z-6 / Қ-6 of an issued
