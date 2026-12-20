@@ -312,6 +312,7 @@ CurrenciesManage                yes            no               no              
 ApprovalRulesManage            no             no               no               no          no           no        yes          no             no             tenant
 ApprovalRoutesManage            no             no               no               no          no           no        yes          no             no             tenant
 TimeCodesManage                 no             no               no               no          no           no        yes          no             no             tenant
+ProcessBindingsManage           no             no               no               no          no           no        yes          no             no             tenant
 LedgerSettingsManage            no             no               no               no          no           no        yes          no             no             tenant
 EntitiesViewsManage            yes            no               no               no          no           no        yes          no             no            tenant
 NotificationTemplatesManage     yes            no               no               no          no           no        yes          no             no            tenant
