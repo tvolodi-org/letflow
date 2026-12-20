@@ -58,3 +58,20 @@ describe('the HR menu entry follows the HR permission', () => {
     expect(targets).not.toContain(HR_ORDERS)
   })
 })
+
+describe('the director entry of the order register (T-4699)', () => {
+  const SIGN = '/admin/hr/orders?filter=signature'
+
+  it('shows the waiting-for-signature entry to the director and not the HR entries', () => {
+    const targets = navTargets(['HrOrdersSignRead'])
+    expect(targets).toContain(SIGN)
+    expect(targets).not.toContain(HR_ORDERS)
+    expect(targets).not.toContain(HR_EMPLOYEES)
+  })
+
+  it('shows a holder of both permissions the one Orders entry', () => {
+    const targets = navTargets([HR_ACCESS, 'HrOrdersSignRead'])
+    expect(targets).toContain(HR_ORDERS)
+    expect(targets).not.toContain(SIGN)
+  })
+})
