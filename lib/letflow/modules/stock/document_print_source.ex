@@ -2,7 +2,7 @@ defmodule Letflow.Modules.Stock.DocumentPrintSource do
   @moduledoc """
   REQ-737 / GH #3860: the impure side of the printed stock document. `read/3` checks, in
   this order and with nothing built before all pass: the document exists in the caller's tenant
-  (`Documents.fetch/3`, the read behind `GET /documents/:id`), its kind is receipt, issue, write-off, transfer, hand over or
+  (`Documents.fetch/3`, the read behind `GET /documents/:id`), its kind is transfer, hand over or
   return (or the `kinds:` option, see `read/4`), its live version is issued (posted and reversed documents are issued ones), then reads
   the ISSUED version content (never the live header and line records) and the names.
 
@@ -24,12 +24,13 @@ defmodule Letflow.Modules.Stock.DocumentPrintSource do
   alias Letflow.Modules.Stock.CountPaperworkSource
   alias Letflow.Modules.Stock.Documents
 
-  @kinds Letflow.Modules.Stock.DocumentPrint.kinds()
+  @kinds Letflow.Modules.Stock.FormAct.kinds()
   @issued_states ["issued", "posted", "reversed"]
 
   @doc """
   Options: `kinds:` (default the act kinds above) lets the official-form print (T-1416, Z-2) read
-  an `issue` document; `legal_entities: true` adds `names.legal_entities`, the name and BIN of
+  an `issue` document, or the Z-1 / Z-6 print a receipt or a write-off; `legal_entities: true`
+  adds `names.legal_entities`, the name and BIN of
   the legal entity of the header `org_unit_id`, keyed by that org unit id (two bound reads,
   `Org.lookup` of the unit and of its legal entity, both through the tenant prefix).
   """

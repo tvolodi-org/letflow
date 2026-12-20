@@ -1,0 +1,30 @@
+{
+  "form_layout_version": 1,
+  "form": "stock_act_hand_over",
+  "page": {"orientation": "portrait", "margins_mm": [15, 15, 15, 15], "font_pt": 12, "table_font_pt": 10},
+  "blocks": [
+    {"type": "title", "label": "stock_act_hand_over.title"},
+    {"type": "field", "key": "number", "label": "stock_act.number"},
+    {"type": "field", "key": "version", "label": "stock_act.version"},
+    {"type": "field", "key": "issued_at", "label": "stock_act.issued_at"},
+    {"type": "field", "key": "event_time", "label": "stock_act.event_time"},
+    {"type": "field", "key": "note", "label": "stock_act.note", "hide_if": "hide_note"},
+    {"type": "table", "rows": "sides", "columns": [
+      {"key": "what", "label": "stock_act.what", "width": 2},
+      {"key": "from", "label": "stock_act.from", "width": 3},
+      {"key": "to", "label": "stock_act.to", "width": 3}]},
+    {"type": "table", "rows": "lines", "columns": [
+      {"key": "line_no", "label": "stock_act.line_no", "width": 0.5},
+      {"key": "item", "label": "stock_act.item", "width": 2.5},
+      {"key": "lot", "label": "stock_act.lot", "width": 1},
+      {"key": "unit", "label": "stock_act.unit", "width": 1.5},
+      {"key": "quantity", "label": "stock_act.quantity", "width": 1.5}]},
+    {"type": "text", "label": "stock_act.signatures"},
+    {"type": "table", "rows": "signers", "columns": [
+      {"key": "role", "label": "stock_act.role", "width": 2},
+      {"key": "full_name", "label": "stock_act.full_name", "width": 3},
+      {"key": "code", "label": "stock_act.personnel_code", "width": 2},
+      {"key": "signature", "label": "stock_act.signature", "width": 2},
+      {"key": "date", "label": "stock_act.date", "width": 1}]}
+  ]
+}
