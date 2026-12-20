@@ -8,8 +8,10 @@ that now holds, so the list may only shrink.
 The burn-down of the list (T-4759, batch 1 of 8) rewrote it: it held 976 entries in 151 pages, of
 which 908 already held on the tree (the trunk fixed those pages without regenerating the file), so
 the list was stale in bulk and did not say what it claimed to say. After the rewrite the list is
-the exact set of the claims that do not hold. The batches since (T-4799, batch 2 of 8) fix the
-claims of their batch on their pages and remove them from the list.
+the exact set of the claims that do not hold. The batches since (T-4799, batch 2 of 8; T-4813,
+batch 6 of 8) fix the claims of their batch on their pages and remove them from the list. Batch 6
+pins its own claims below; the batches 3 to 5 fixed theirs without adding a constant here, so the
+constants below are not continuous.
 
 This test reads the REAL tree (the checkout the suite runs in), so the list cannot rot again:
 
@@ -70,6 +72,29 @@ BATCH_2 = {
         "value:priv/print_forms/da2.json:422",
         "value:priv/print_forms/inv8.json:422",
     ],
+}
+
+# T-4813, batch 6 of 8: the claims of the batch, as the baseline wrote them. Every one of them was
+# the checker's line-scoped VALUE rule again: the line named ONE artifact file in a code span and
+# quoted numbers of three digits or more that belong to something else (the seconds of a shard
+# partition, a count of lines, the year of a date), so the line asserted that the artifact holds
+# that number. The pages were fixed in prose: the artifact is named in words instead of in a code
+# span, so the line is no longer read as a value claim, and no artifact was changed to fit a page.
+BATCH_6 = {
+    "docs/bp/test-audit-mix.md": [
+        "value:shard_manifest.txt:1337",
+        "value:shard_manifest.txt:1399",
+        "value:shard_manifest.txt:1671",
+        "value:shard_manifest.txt:764",
+    ],
+    "docs/bp/hr/h1-module-shell.md": ["value:web/.eslintrc.json:0039"],
+    "docs/bp/backlog-sharpened-procurement.md": ["value:rc-sec-procurement.json:120"],
+    "docs/bp/hr/h6-timesheet.md": [
+        "value:priv/modules/hr/entity_definitions/hr_time_record.json:450",
+        "value:priv/print_forms/messages.json:400",
+    ],
+    "docs/security-probes/G-12.md": ["value:priv/security/advisory-allow.json:2026"],
+    "docs/bp/assets.ru-review.m4.md": ["value:priv/print_forms/messages.json:106"],
 }
 
 
@@ -135,6 +160,12 @@ class DocCitationsBaselineTest(unittest.TestCase):
 
     def test_the_claims_of_batch_2_are_not_in_the_baseline(self):
         self.assert_batch_is_not_in_the_baseline(BATCH_2)
+
+    def test_the_claims_of_batch_6_hold_on_their_pages(self):
+        self.assert_batch_holds_on_its_pages(BATCH_6)
+
+    def test_the_claims_of_batch_6_are_not_in_the_baseline(self):
+        self.assert_batch_is_not_in_the_baseline(BATCH_6)
 
 
 if __name__ == "__main__":
