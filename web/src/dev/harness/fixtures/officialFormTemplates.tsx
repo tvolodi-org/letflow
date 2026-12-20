@@ -219,4 +219,10 @@ export const officialFormTemplatesScreens: HarnessScreen[] = [
   mkScreen('official-forms-loading', { get: 'pending' }),
   mkScreen('official-forms-error', { get: { status: 500 } }),
   mkScreen('official-forms-denied', { denied: true }),
+  // T-4733 (GH 3860): the three stock acts of the list (the transfer, the hand over and the
+  // return), each selected. The screen shows the code and the name of the selected form, so the
+  // shot carries the new names of the catalog of the screen.
+  mkScreen('official-forms-stock-act-transfer', { props: { initialSelectedKey: 'stock_act_transfer' } }),
+  mkScreen('official-forms-stock-act-hand-over', { props: { initialSelectedKey: 'stock_act_hand_over' } }),
+  mkScreen('official-forms-stock-act-return', { props: { initialSelectedKey: 'stock_act_return' } }),
 ]

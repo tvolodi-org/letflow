@@ -132,7 +132,7 @@ test.afterAll(async () => {
 test('P1 receipt act and Z-1, then posted act', async () => {
   test.setTimeout(120_000)
   receiptNumber = await createDocument('Receipt')
-  await expectDownload(() => printItem('document-print'), 'pdf', '/print', 'Act of receipt')
+  // T-4733: the plain act of a receipt is gone (422 print_not_available); the official form Z-1 is the paper.
   await formDownloads('z1')
   if (lastHow === 'issued') await claimAndComplete(page, receiptNumber)
   receiptPosted = true
@@ -140,7 +140,6 @@ test('P1 receipt act and Z-1, then posted act', async () => {
     await reopen(receiptNumber)
     await expect(page.locator('.lf-doc__id')).toContainText('Posted')
   }).toPass({ timeout: 60_000 })
-  await expectDownload(() => printItem('document-print'), 'pdf', '/print')
 })
 for (const [step, kind, title, official] of [
   ['P2', 'Issue', 'Act of issue', 'z2'],
@@ -152,7 +151,8 @@ for (const [step, kind, title, official] of [
   test(`${step} ${kind} print buttons`, async () => {
     test.setTimeout(120_000)
     const number = await createDocument(kind)
-    await expectDownload(() => printItem('document-print'), 'pdf', '/print', title)
+    // T-4733: only the act of transfer, hand over and return prints through the platform engine; the other kinds keep their official forms.
+    if (['Transfer', 'Hand over', 'Return'].includes(kind)) await expectDownload(() => printItem('document-print'), 'pdf', '/print', title)
     if (official) await formDownloads(official, official === 'z6' ? 'АКТ списания запасов' : official === 'z5' ? 'Накладная на внутреннее перемещение запасов' : undefined)
     else {
       await page.getByTestId('official-form-menu').click()
