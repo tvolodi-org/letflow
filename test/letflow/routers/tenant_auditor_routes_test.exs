@@ -142,7 +142,9 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     # :UsersGroupsRolesManage (tenant-admin class), which TENANT_AUDITOR does not hold.
     {Letflow.Routers.TenantRoleScopeGrants, "/tenant/role-scope-grants", :post, "/", :route},
     # T-1570 (D-097): the per-tenant storekeeper grant switch needs :UsersGroupsRolesManage.
-    {Letflow.Routers.TenantRoleGrants, "/tenant/role-grants", :put, "/", :route}
+    {Letflow.Routers.TenantRoleGrants, "/tenant/role-grants", :put, "/", :route},
+    # T-4706: the tenant's custom roles need :UsersGroupsRolesManage held tenant-wide.
+    {Letflow.Routers.TenantCustomRoles, "/tenant/custom-roles", :post, "/", :route}
   ]
 
   # Additional named routes (design 7.2 "also" column and the supervisor's decisions).
@@ -158,6 +160,9 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
     {Letflow.Routers.TenantRoleScopeGrants, :delete, "/:id"},
     {Letflow.Routers.TenantRoleScopeGrants, :post, "/make-tenant-wide"},
     {Letflow.Routers.TenantRoleGrants, :get, "/"},
+    {Letflow.Routers.TenantCustomRoles, :get, "/"},
+    {Letflow.Routers.TenantCustomRoles, :put, "/:name"},
+    {Letflow.Routers.TenantCustomRoles, :delete, "/:name"},
     {Letflow.Routers.Tenants, :post, "/:test_tenant_id/promote/:process_key"},
     {Letflow.Routers.Instances, :post, "/:id/cancel"},
     {Letflow.Routers.Instances, :post, "/:id/attachments"},
@@ -755,7 +760,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
   # --- AC2: 403 block --------------------------------------------------------------------------
 
   describe "AC2 completeness guards" do
-    test "the routers mounted in ApiPipeline are exactly the 55 named in the table: a new router fails here" do
+    test "the routers mounted in ApiPipeline are exactly the 56 named in the table: a new router fails here" do
       mounted = mounted_routers()
       named = Enum.map(@named_routes, &elem(&1, 0))
 
@@ -772,7 +777,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       # T-4116: 53 with Letflow.Routers.ProcessMetrics.
       # T-4219: 54 with Letflow.Routers.ApprovalRoutes.
       # T-4401: 55 with Letflow.Routers.TimeCodes.
-      assert length(named) == 56
+      # T-4706: 57 with Letflow.Routers.TenantCustomRoles.
+      assert length(named) == 57
     end
 
     test "every named :route exists in its router and the auditor does NOT hold its permission (a row cannot pass by naming a permitted route)" do
