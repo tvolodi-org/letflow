@@ -12,6 +12,7 @@ defmodule Letflow.Modules.Assets.CountResultTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Letflow.Approval.Route
   alias Letflow.Audit.Entry
   alias Letflow.AssetsCountsFixture, as: F
   alias Letflow.AssetsDocsFixture, as: D
@@ -336,6 +337,48 @@ defmodule Letflow.Modules.Assets.CountResultTest do
       assert %{"configured" => false, "held" => false} = read_as(ctx, ctx.admin)["signer_role"]
       assert {:error, :signer_role_not_configured} = sign(ctx, ctx.id, ctx.admin)
     end
+
+    # T-4880: the approval route of the module `assets` decides who signs; no row keeps the setting.
+    test "S6: a route role wins over the setting; clearing it returns to the setting", ctx do
+      s = ctx.schema
+      other = F.user!(ctx)
+      F.signer!(s, other, "chief-accountant")
+      route!(ctx, %{"role" => "chief-accountant"})
+
+      assert %{"name" => "chief-accountant", "configured" => true, "held" => true} =
+               read_as(ctx, other)["signer_role"]
+
+      # the default role of the setting no longer signs while the route names another
+      assert {:error, :signer_role_not_held} = sign(ctx, ctx.id)
+
+      Repo.delete_all(Route, prefix: s)
+      assert read!(ctx, ctx.id)["signer_role"]["name"] == "accountant"
+      assert %{"held" => true} = read!(ctx, ctx.id)["signer_role"]
+    end
+
+    test "S7: a route that names one person lets only that person sign", ctx do
+      route!(ctx, %{"user_id" => ctx.admin})
+
+      assert %{"configured" => true, "held" => true} = read_as(ctx, ctx.admin)["signer_role"]
+      assert %{"held" => false} = read!(ctx, ctx.id)["signer_role"]
+      assert {:error, :signer_role_not_held} = sign(ctx, ctx.id)
+      assert CountSigner.check(ctx.schema, ctx.admin) == :ok
+    end
+  end
+
+  defp route!(ctx, who) do
+    {:ok, tid} = Letflow.TenantProvisioning.tenant_id_for_schema_name(ctx.schema)
+
+    Repo.insert!(
+      %Route{
+        tenant_id: tid,
+        module_id: "assets",
+        stages: [%{"who" => who, "how_many" => 1, "one_action" => false}],
+        changed_by: ctx.admin,
+        reason: "t"
+      },
+      prefix: ctx.schema
+    )
   end
 
   defp read_as(ctx, who) do
