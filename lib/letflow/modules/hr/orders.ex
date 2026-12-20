@@ -42,6 +42,7 @@ defmodule Letflow.Modules.Hr.Orders do
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
+  alias Letflow.Modules.Hr.OrderApproval
   alias Letflow.Modules.Hr.OrderKinds
   alias Letflow.Modules.Hr.TimeOrders
   alias Letflow.Modules.Org
@@ -122,6 +123,14 @@ defmodule Letflow.Modules.Hr.Orders do
     actor = Map.get(opts, :actor_id)
     if not is_binary(actor), do: raise(ArgumentError, "Hr.Orders: opts need :actor_id")
 
+    # B7: a stored approval route for `hr` is the mode `by process roles` (design 5.4).
+    case OrderApproval.mode(prefix) do
+      :process_roles -> OrderApproval.step(prefix, id, opts)
+      :one_person -> approve_one_person(prefix, id, actor)
+    end
+  end
+
+  defp approve_one_person(prefix, id, actor) do
     locked_transaction(prefix, id, fn ->
       with {:ok, order} <- get(prefix, id),
            :ok <- lock(prefix, order["record_id"]),
@@ -144,6 +153,43 @@ defmodule Letflow.Modules.Hr.Orders do
       end
     end)
   end
+
+  @doc """
+  The approval of an `executed` order after the route stage approved it (mode by process roles,
+  design 5.4), in ONE transaction: the same steps as `approve/3` from "create the register row"
+  on. `{:error, :order_not_executed}` for any other state, so a repeat is refused and writes nothing.
+  """
+  @spec complete_approval(String.t(), term(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
+  def complete_approval(prefix, id, actor) do
+    locked_transaction(prefix, id, fn ->
+      with {:ok, order} <- get(prefix, id),
+           :ok <- lock(prefix, order["record_id"]),
+           {:ok, order} <- get(prefix, id),
+           :ok <- check_executed(order),
+           :ok <- check_period(prefix, order),
+           {:ok, reg_id} <- create_register_row(prefix, order, actor),
+           approved = %{"state" => "approved", "register_row_id" => reg_id},
+           {:ok, _} <- set_state(prefix, order, approved, actor),
+           {:ok, order} <- get(prefix, id),
+           :ok <- OrderKinds.post(order["kind"], order, %{prefix: prefix, actor_id: actor}),
+           {:ok, order} <- get(prefix, id) do
+        {:ok, type} = OrderKinds.register_type(order["series"])
+        Map.put(order, "number", NumberSequences.number_for(type, reg_id, prefix))
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  @doc false
+  def check_executed(%{"state" => "executed"}), do: :ok
+  def check_executed(_), do: {:error, :order_not_executed}
+
+  @doc false
+  def check_draft_state(order), do: check_draft(order)
+
+  @doc false
+  def check_period_of(prefix, order), do: check_period(prefix, order)
 
   @doc """
   Prints the FILLED order (design 5.1): the state becomes `printed` and the number is fixed. A
@@ -860,7 +906,8 @@ defmodule Letflow.Modules.Hr.Orders do
 
   # A dismissal and the order that cancels it change the card and count the employee's open
   # dismissals, so their approval runs under the card's lock like the draft writers (R4).
-  defp locked_transaction(prefix, id, fun) do
+  @doc false
+  def locked_transaction(prefix, id, fun) do
     with {:ok, order} <- get(prefix, id),
          do: with_approval_lock(prefix, order, fn -> Repo.transaction(fun) end)
   end

@@ -235,6 +235,7 @@ defmodule Letflow.Engine.ModuleStartTest do
     assert hits == [
              "lib/letflow/modules/assets/documents/posting.ex",
              "lib/letflow/modules/hr/hiring_process.ex",
+             "lib/letflow/modules/hr/order_approval.ex",
              "lib/letflow/modules/maintenance/orders.ex",
              "lib/letflow/modules/stock/documents/posting.ex"
            ]

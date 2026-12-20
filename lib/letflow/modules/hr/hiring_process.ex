@@ -580,18 +580,22 @@ defmodule Letflow.Modules.Hr.HiringProcess do
 
   # --- lazy activation -------------------------------------------------------------------------
 
-  defp ensure_active(prefix) do
-    case Definitions.get_active_by_name(@definition, prefix: prefix) do
+  defp ensure_active(prefix), do: ensure_active(prefix, @definition)
+
+  # Also used by `OrderApproval` (B7) for the process `hr_order_approval`: the same lazy activation.
+  @doc false
+  def ensure_active(prefix, definition) do
+    case Definitions.get_active_by_name(definition, prefix: prefix) do
       {:ok, row} -> if hr_stamped?(row), do: :ok, else: {:error, :definition_not_active}
-      {:error, :not_found} -> activate_draft(prefix)
+      {:error, :not_found} -> activate_draft(prefix, definition)
       _ -> {:error, :definition_not_active}
     end
   end
 
-  defp activate_draft(prefix) do
+  defp activate_draft(prefix, definition) do
     rows =
       from(d in ProcessDefinition,
-        where: d.name == ^@definition,
+        where: d.name == ^definition,
         order_by: [desc: d.created_at, desc: d.id]
       )
       |> Repo.all(prefix: prefix)
@@ -605,12 +609,15 @@ defmodule Letflow.Modules.Hr.HiringProcess do
     else
       refused ->
         # A concurrent first start may have activated it.
-        case Definitions.get_active_by_name(@definition, prefix: prefix) do
+        case Definitions.get_active_by_name(definition, prefix: prefix) do
           {:ok, _} ->
             :ok
 
           _ ->
-            Logger.warning("hr hiring definition not activated: #{inspect(elem_or(refused))}")
+            Logger.warning(
+              "hr definition #{definition} not activated: #{inspect(elem_or(refused))}"
+            )
+
             {:error, :definition_not_active}
         end
     end
