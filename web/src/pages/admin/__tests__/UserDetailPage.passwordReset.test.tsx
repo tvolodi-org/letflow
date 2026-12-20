@@ -9,6 +9,7 @@ import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 import { passwordResetMessages } from '../passwordResetMessages'
 expect.extend(jestDomMatchers)
 
+vi.mock('../UserCustomRolesLine', () => ({ default: () => null }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return { ...actual, useNavigate: () => vi.fn(), useParams: () => ({ userId: 'u1' }) }

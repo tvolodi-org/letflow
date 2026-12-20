@@ -124,6 +124,8 @@ defmodule Letflow.SecurityProbe.G02WriterStartInventoryTest do
     {"Letflow.Definitions", :record_audit, 6} => :supporting_write,
     {"Letflow.Definitions", :record_refused_attempt, 3} => :supporting_write,
     {"Letflow.Definitions", :register_variable_schemas, 3} => :supporting_write,
+    {"Letflow.Definitions.Bindings", :bind, 4} => :supporting_write,
+    {"Letflow.Definitions.Bindings", :unbind, 3} => :supporting_write,
     {"Letflow.Definitions.ActivatedBy", :ensure, 1} => :activation_write,
     {"Letflow.Definitions.ActivatedBy", :sign, 3} => :activation_write,
     {"Letflow.Definitions.PromotionReviewStore", :approve_review, 4} => :review_write,

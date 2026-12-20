@@ -82,6 +82,14 @@ export const rolesApi = {
   create: (body: { name: string; description?: string }) =>
     client.post<Role>('/api/v1/identity/roles', body),
 
+  /** T-4821: bind a role (built-in or custom, by name) to a group. 409 `role_already_bound` when another group holds it. */
+  bind: (name: string, groupId: string) =>
+    client.post<Role>('/api/v1/identity/roles', { name, kind: 'platform_role', group_id: groupId }),
+
+  /** T-4821: move the binding of a role to another group (the explicit second step after `role_already_bound`). */
+  rebind: (roleId: string, groupId: string, reason: string) =>
+    client.post<Role>(`/api/v1/identity/roles/${roleId}/rebind`, { group_id: groupId, reason }),
+
   // rolesApi.get, rolesApi.update, rolesApi.delete, rolesApi.grantPermission, and
   // rolesApi.revokePermission were removed in ISS-0813.
   // `GET/PATCH/DELETE /roles/:id` and `POST/DELETE /roles/:id/permissions` do not
