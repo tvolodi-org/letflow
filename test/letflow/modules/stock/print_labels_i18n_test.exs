@@ -1,13 +1,13 @@
 defmodule Letflow.Modules.Stock.PrintLabelsI18nTest do
   @moduledoc """
-  T-1461: verifies that every label key in CountPrint and DocumentPrint has non-empty ru and kk
+  T-1461: verifies that every label key in CountPrint and the stock acts (catalog `stock_act.*`) has non-empty ru and kk
   text, naming table and key on failure.
   """
 
   use ExUnit.Case, async: true
 
   alias Letflow.Modules.Stock.CountPrint
-  alias Letflow.Modules.Stock.DocumentPrint
+  alias Letflow.Documents.FormPrint
 
   @required_langs [:ru, :kk]
 
@@ -19,6 +19,8 @@ defmodule Letflow.Modules.Stock.PrintLabelsI18nTest do
       "#{table}.#{key} missing or empty #{lang}"
     end
   end
+
+  defp atomize(texts), do: Map.new(texts, fn {k, v} -> {String.to_atom(k), v} end)
 
   defp blank?(nil), do: true
   defp blank?(v) when is_binary(v), do: String.trim(v) == ""
@@ -46,9 +48,17 @@ defmodule Letflow.Modules.Stock.PrintLabelsI18nTest do
   end
 
   describe "print label completeness" do
-    test "every label key in CountPrint and DocumentPrint has non-empty ru and kk text" do
-      found =
-        gaps("CountPrint", CountPrint.labels()) ++ gaps("DocumentPrint", DocumentPrint.labels())
+    test "every label key in CountPrint and the stock acts (catalog `stock_act.*`) has non-empty ru and kk text" do
+      acts =
+        for {key, texts} <- FormPrint.catalog(),
+            is_binary(key) and String.starts_with?(key, "stock_act."),
+            is_map(texts),
+            into: %{},
+            do: {key, atomize(texts)}
+
+      assert acts != %{}
+
+      found = gaps("CountPrint", CountPrint.labels()) ++ gaps("StockAct", acts)
 
       assert found == [],
              "Print labels with missing or empty ru/kk text:\n" <> Enum.join(found, "\n")
