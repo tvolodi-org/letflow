@@ -12,8 +12,10 @@ const en: Record<string, string> = {
   'hr.calendar.listPane': 'The days of the year',
   'hr.calendar.listTitle': 'The days of {year}',
   'hr.calendar.empty.title': 'No special day in this year',
-  'hr.calendar.empty.text':
-    'A plain Monday to Friday is a working day and is not a row of this list. A year without a country default is opened by the officer.',
+  'hr.calendar.empty.text.own':
+    'A plain Monday to Friday is a working day and is not a row of this list.',
+  'hr.calendar.empty.text.noDefault':
+    'The country has no default for {year}. Open the calendar of this company and enter the days of the year.',
   'hr.calendar.column.date': 'Date',
   'hr.calendar.column.kind': 'Kind',
   'hr.calendar.column.name': 'Name',
@@ -30,12 +32,19 @@ const en: Record<string, string> = {
   'hr.calendar.state.company': "This year is the calendar of this company.",
   'hr.calendar.state.country':
     'This year is still the country default. Take it over to make it the calendar of this company.',
+  'hr.calendar.state.noCountryDefault':
+    'The country has no default for {year}. Open the calendar of this company for that year.',
   'hr.calendar.schedule': 'Schedule: 5 days a week, {hours} hours a day',
   'hr.calendar.takeOver': 'Take the country default over',
   'hr.calendar.takeOver.title': 'Take the country default of {year} over?',
   'hr.calendar.takeOver.body':
     "The days of the country become the days of this company. The company can change them afterwards.",
   'hr.calendar.takeOver.confirm': 'Take it over',
+  'hr.calendar.openYear': "Open the company's calendar for {year}",
+  'hr.calendar.openYear.title': "Open the calendar of this company for {year}?",
+  'hr.calendar.openYear.body':
+    'The year starts empty: the days of the year are the ones you enter. The company can change them afterwards.',
+  'hr.calendar.openYear.confirm': 'Open it',
   'hr.calendar.takenOver': 'The year is the calendar of this company now.',
   'hr.calendar.day.pair': 'The other day of the swap',
   'hr.calendar.grid': 'The month grid of the year',
@@ -64,8 +73,10 @@ const ru: Record<string, string> = {
   'hr.calendar.listPane': 'Дни года',
   'hr.calendar.listTitle': 'Дни {year} года',
   'hr.calendar.empty.title': 'В этом году нет особых дней',
-  'hr.calendar.empty.text':
-    'Обычный понедельник — пятница рабочий, и в списке он не значится. Год без правил страны открывает ответственный за HR.',
+  'hr.calendar.empty.text.own':
+    'Обычный понедельник — пятница рабочий, и в списке он не значится.',
+  'hr.calendar.empty.text.noDefault':
+    'В {year} году нет правил страны. Откройте календарь этой компании и внесите дни года.',
   'hr.calendar.column.date': 'Дата',
   'hr.calendar.column.kind': 'Вид',
   'hr.calendar.column.name': 'Название',
@@ -82,12 +93,19 @@ const ru: Record<string, string> = {
   'hr.calendar.state.company': 'Этот год — календарь этой компании.',
   'hr.calendar.state.country':
     'Этот год пока по правилам страны. Возьмите их на себя, и он станет календарём компании.',
+  'hr.calendar.state.noCountryDefault':
+    'В {year} году нет правил страны. Откройте календарь этой компании на этот год.',
   'hr.calendar.schedule': 'График: 5 дней в неделю, {hours} часов в день',
   'hr.calendar.takeOver': 'Взять правила страны',
   'hr.calendar.takeOver.title': 'Взять правила страны за {year} год?',
   'hr.calendar.takeOver.body':
     'Дни страны становятся днями этой компании. После этого компания может их менять.',
   'hr.calendar.takeOver.confirm': 'Взять на себя',
+  'hr.calendar.openYear': 'Открыть календарь компании за {year} год',
+  'hr.calendar.openYear.title': 'Открыть календарь этой компании за {year} год?',
+  'hr.calendar.openYear.body':
+    'Год начинается пустым: дни года вносите вы сами. После этого компания может их менять.',
+  'hr.calendar.openYear.confirm': 'Открыть',
   'hr.calendar.takenOver': 'Теперь этот год — календарь компании.',
   'hr.calendar.day.pair': 'Второй день переноса',
   'hr.calendar.grid': 'Месячная сетка года',
@@ -115,8 +133,10 @@ const kk: Record<string, string> = {
   'hr.calendar.listPane': 'Жылдың күндері',
   'hr.calendar.listTitle': '{year} жылдың күндері',
   'hr.calendar.empty.title': 'Бұл жылда ерекше күндер жоқ',
-  'hr.calendar.empty.text':
-    'Қарапайым дүйсенбі — жұма күні жұмыс күні, ол тізімде жоқ. Ел ережесі жоқ жылды HR жауаптысы ашады.',
+  'hr.calendar.empty.text.own':
+    'Қарапайым дүйсенбі — жұма күні жұмыс күні, ол тізімде жоқ.',
+  'hr.calendar.empty.text.noDefault':
+    '{year} жылға ел ережесі жоқ. Осы компанияның күнтізбесін ашып, жылдың күндерін енгізіңіз.',
   'hr.calendar.column.date': 'Күні',
   'hr.calendar.column.kind': 'Түрі',
   'hr.calendar.column.name': 'Атауы',
@@ -132,12 +152,19 @@ const kk: Record<string, string> = {
   'hr.calendar.year.invalid': 'Жылды жазыңыз: 1900-ден 2999-ға дейінгі сан.',
   'hr.calendar.state.company': 'Бұл жыл — компанияның күнтізбесі.',
   'hr.calendar.state.country': 'Бұл жыл әлі ел ережесінде. Оны алыңыз — сонда ол компанияның күнтізбесі болар.',
+  'hr.calendar.state.noCountryDefault':
+    '{year} жылға ел ережесі жоқ. Осы компанияның күнтізбесін сол жылға ашыңыз.',
   'hr.calendar.schedule': 'Кесте: аптасына 5 күн, күніне {hours} сағат',
   'hr.calendar.takeOver': 'Ел ережесін алу',
   'hr.calendar.takeOver.title': '{year} жылға ел ережесін аласыз ба?',
   'hr.calendar.takeOver.body':
     'Ел күндері осы компанияның күндері болар. Одан кейін компания оларды өзгерте алады.',
   'hr.calendar.takeOver.confirm': 'Алу',
+  'hr.calendar.openYear': '{year} жылға компанияның күнтізбесін ашу',
+  'hr.calendar.openYear.title': '{year} жылға осы компанияның күнтізбесін ашасыз ба?',
+  'hr.calendar.openYear.body':
+    'Жыл бос басталады: жылдың күндерін өзіңіз енгізесіз. Одан кейін компания оларды өзгерте алады.',
+  'hr.calendar.openYear.confirm': 'Ашу',
   'hr.calendar.takenOver': 'Енді бұл жыл — компанияның күнтізбесі.',
   'hr.calendar.day.pair': 'Ауыстырудың екінші күні',
   'hr.calendar.grid': 'Жылдың айлық торы',

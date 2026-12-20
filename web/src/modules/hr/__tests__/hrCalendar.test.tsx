@@ -72,6 +72,13 @@ const COUNTRY_YEAR = {
   today: TODAY,
 }
 
+/** A year the country has no default for (the pack holds no file for it): the list carries no row. */
+const NO_DEFAULT_YEAR = {
+  ...OWN_YEAR,
+  items: [],
+  source: 'country',
+}
+
 /** The problem of the server: the CODE is in the extension `reason` and `detail` is the constant
  *  "request refused" (`RouterKit.unprocessable/3` and `Error.serialise/1`); the client keeps the whole
  *  problem body in `details` (`web/src/api/client.ts`), so the code is `details.reason`. */
@@ -158,6 +165,38 @@ describe('H9-3 the working calendar of a year', () => {
 
     await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${BASE}/${YEAR}/take-over`, {}))
     expect(await screen.findByText('The year is the calendar of this company now.')).toBeInTheDocument()
+  })
+
+  it('says that the country has no default for the year and opens the company calendar for it', async () => {
+    fakeServer(NO_DEFAULT_YEAR)
+    renderPage()
+
+    // the country default is NOT in force for this year: the screen says so
+    expect(
+      await screen.findByText(
+        `The country has no default for ${YEAR}. Open the calendar of this company for that year.`,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        'This year is still the country default. Take it over to make it the calendar of this company.',
+      ),
+    ).toBeNull()
+    expect(
+      await screen.findByText(
+        `The country has no default for ${YEAR}. Open the calendar of this company and enter the days of the year.`,
+      ),
+    ).toBeInTheDocument()
+
+    // the button opens the company's own calendar for that year, not the country default
+    const button = screen.getByTestId('hr-calendar-take-over')
+    expect(button).toHaveTextContent(`Open the company's calendar for ${YEAR}`)
+
+    fireEvent.click(button)
+    expect(await screen.findByText(`Open the calendar of this company for ${YEAR}?`)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Open it'))
+
+    await waitFor(() => expect(clientMock.post).toHaveBeenCalledWith(`${BASE}/${YEAR}/take-over`, {}))
   })
 
   it('refuses the second take-over of the same year with a readable sentence', async () => {

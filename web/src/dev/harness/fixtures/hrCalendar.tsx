@@ -1,7 +1,8 @@
 /** Harness fixtures of the working calendar (HR slice H9, build row H9-3; BP-HR-91): the days of a year with
  *  the state of the year, the day that is open in the panel, the take-over of the country default and the
- *  states the officer meets on the way there: the skeleton of the loading, the banner of the load error with
- *  its retry, the missing permission, the module that is not installed and the refusal of the take-over.
+ *  states the officer meets on the way there: the year the country has no default for, the skeleton of the
+ *  loading, the banner of the load error with its retry, the missing permission, the module that is not
+ *  installed and the refusal of the take-over.
  *  The dates are clock-relative (the year of the screen is the year of the day), invented names only
  *  (D-261). Own file (one registry line). */
 import { useEffect, type ReactElement } from 'react'
@@ -84,6 +85,14 @@ const COUNTRY_YEAR = {
   source: 'country',
 }
 
+/** A year the country has no default for (the pack holds no file for it): the list carries no row and
+ *  the screen says that the country has no default for that year. */
+const NO_DEFAULT_YEAR = {
+  ...OWN_YEAR,
+  items: [],
+  source: 'country',
+}
+
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
@@ -107,6 +116,11 @@ const countryRoute: FixtureRoute = {
 const emptyRoute: FixtureRoute = {
   match: (path, method) => path === BASE && method === 'GET',
   reply: () => ({ status: 200, body: { ...OWN_YEAR, items: [] } }),
+}
+/** A year the country has no default for: the country source and no row at all. */
+const noDefaultRoute: FixtureRoute = {
+  match: (path, method) => path === BASE && method === 'GET',
+  reply: () => ({ status: 200, body: NO_DEFAULT_YEAR }),
 }
 /** One day of the calendar, open in the panel. */
 const dayRoute: FixtureRoute = {
@@ -181,6 +195,11 @@ export const hrCalendarScreens: HarnessScreen[] = [
   {
     name: 'hr-calendar-country',
     routes: [countryRoute, dayRoute, takeOverRoute],
+    render: () => page(<HrCalendarPage />),
+  },
+  {
+    name: 'hr-calendar-no-default',
+    routes: [noDefaultRoute, dayRoute, takeOverRoute],
     render: () => page(<HrCalendarPage />),
   },
   {

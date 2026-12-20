@@ -13,7 +13,10 @@
  *  The year is the FILTER of the list and it carries the state of that year: while the company has not
  *  opened the year, the country rows are the calendar and they are read-only (they carry no id, so there is
  *  no day to open in the panel); the officer takes the country default over with one button, and the
- *  country's rows become the company's own days.
+ *  country's rows become the company's own days. A year the country has NO default for (the pack holds no
+ *  file for it) is a state of its own: the list carries no row, the screen says that the country has no
+ *  default for that year, and the same button opens the company's own calendar for it empty — the officer
+ *  enters the days of the year (the design, D2).
  *
  *  The permission is the existing `HrAccess`; the server refuses a caller without it (403) and answers 404
  *  for a day that is not a day of this tenant (INV-5). The calendar holds no personal data (D-277).
@@ -123,6 +126,11 @@ function HrCalendarInner() {
   const days: CalendarDay[] = calendar.data?.items ?? []
   /** A year the company has not opened carries the rows of the country: they are read-only. */
   const ownYear = calendar.data?.source === 'company'
+  /** The country has no default for this year (the pack holds no file for it): the list is empty and
+   *  the officer opens the company's own calendar for that year (the design, D2). The payload tells
+   *  the two country states apart: a covered country year carries rows, a year without a default
+   *  carries none. */
+  const noCountryDefault = !ownYear && days.length === 0
   const status = (calendar.error as { status?: number } | null | undefined)?.status
   const notInstalled = calendar.isError && status === 404
   const forbidden = calendar.isError && (status === 401 || status === 403)
@@ -200,7 +208,11 @@ function HrCalendarInner() {
                 <div>
                   <h3 className="lf-card__title">{t('hr.calendar.listTitle', { year })}</h3>
                   <p className="lf-hint" data-testid="hr-calendar-state">
-                    {ownYear ? t('hr.calendar.state.company') : t('hr.calendar.state.country')}
+                    {ownYear
+                      ? t('hr.calendar.state.company')
+                      : noCountryDefault
+                        ? t('hr.calendar.state.noCountryDefault', { year })
+                        : t('hr.calendar.state.country')}
                   </p>
                   <p className="lf-hint">
                     {t('hr.calendar.schedule', { hours: calendar.data?.schedule.hours_per_day ?? 8 })}
@@ -213,7 +225,7 @@ function HrCalendarInner() {
                     onClick={() => setConfirming(true)}
                     data-testid="hr-calendar-take-over"
                   >
-                    {t('hr.calendar.takeOver')}
+                    {noCountryDefault ? t('hr.calendar.openYear', { year }) : t('hr.calendar.takeOver')}
                   </Button>
                 )}
               </div>
@@ -263,7 +275,11 @@ function HrCalendarInner() {
                       : undefined
                   }
                   emptyMessage={t('hr.calendar.empty.title')}
-                  emptyText={t('hr.calendar.empty.text')}
+                  emptyText={
+                    ownYear
+                      ? t('hr.calendar.empty.text.own')
+                      : t('hr.calendar.empty.text.noDefault', { year })
+                  }
                   columns={[
                     { key: 'date', label: t('hr.calendar.column.date'), mono: true, render: (row) => row.date },
                     {
@@ -374,9 +390,13 @@ function HrCalendarInner() {
 
       <ConfirmDialog
         open={confirming}
-        title={t('hr.calendar.takeOver.title', { year })}
-        body={t('hr.calendar.takeOver.body')}
-        confirmText={t('hr.calendar.takeOver.confirm')}
+        title={
+          noCountryDefault
+            ? t('hr.calendar.openYear.title', { year })
+            : t('hr.calendar.takeOver.title', { year })
+        }
+        body={noCountryDefault ? t('hr.calendar.openYear.body') : t('hr.calendar.takeOver.body')}
+        confirmText={noCountryDefault ? t('hr.calendar.openYear.confirm') : t('hr.calendar.takeOver.confirm')}
         onConfirm={() => takeOver.mutate()}
         onCancel={() => setConfirming(false)}
         isLoading={takeOver.isPending}
