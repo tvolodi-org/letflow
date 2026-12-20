@@ -1414,7 +1414,11 @@ defmodule Letflow.TenantProvisioning do
     # working calendar of a year over the country default of the country pack. Created empty; the
     # country default is read from the pack, never copied by a migration.
     {20_261_219_090_001, Letflow.Repo.Migrations.CreateHrCalendar,
-     "20261219090001_create_hr_calendar.exs"}
+     "20261219090001_create_hr_calendar.exs"},
+    # T-4690 (per-tenant process binding, B1): process_definition_bindings, created empty; no row = the
+    # module's own stamped definition runs.
+    {20_261_220_000_001, Letflow.Repo.Migrations.CreateProcessDefinitionBindings,
+     "20261220000001_create_process_definition_bindings.exs"}
   ]
 
   @doc """

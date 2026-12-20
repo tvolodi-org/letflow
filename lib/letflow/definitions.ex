@@ -128,6 +128,7 @@ defmodule Letflow.Definitions do
   alias Ecto.Multi
   alias Letflow.Api.Pagination
   alias Letflow.Audit
+  alias Letflow.Definitions.Bindings
   alias Letflow.Definitions.ActivatedBy
   alias Letflow.Definitions.Activator
   alias Letflow.Definitions.DefinitionSequence
@@ -3068,7 +3069,15 @@ defmodule Letflow.Definitions do
         if declared == [] and module_declared == [] do
           :ok
         else
-          check_declared_writes(definition, prefix, activator, declared, module_declared, nodes)
+          check_declared_writes(
+            definition,
+            prefix,
+            activator,
+            declared,
+            module_declared,
+            nodes,
+            bound_copy_stamped(definition, prefix)
+          )
         end
     end
   end
@@ -3409,7 +3418,37 @@ defmodule Letflow.Definitions do
     end
   end
 
-  defp check_declared_writes(definition, prefix, activator, declared, module_declared, nodes) do
+  # D-253 (per-tenant binding): a tenant's bound copy carries no owner stamp, so its `module_writes`
+  # nodes could never pass the stamp check. For a bound copy whose locked nodes are identical to the
+  # active standard's, the module-writes check runs against the standard's stamp (with the copy's own
+  # body hash): the install state, hashes, handler, arguments and the signed activator are all still
+  # validated. Any other definition is validated as before. Accepts the struct or a plain map.
+  defp bound_copy_stamped(%{owner_module: nil, id: _id} = definition, prefix) do
+    case Bindings.run_stamp(definition, prefix) do
+      nil ->
+        definition
+
+      stamp ->
+        Map.merge(definition, %{
+          owner_module: stamp.module_id,
+          owner_module_version: stamp.module_version,
+          owner_manifest_hash: stamp.manifest_hash,
+          owner_body_hash: stamp.body_hash
+        })
+    end
+  end
+
+  defp bound_copy_stamped(definition, _prefix), do: definition
+
+  defp check_declared_writes(
+         definition,
+         prefix,
+         activator,
+         declared,
+         module_declared,
+         nodes,
+         module_definition
+       ) do
     activator_codes = activator_codes(activator, prefix)
     activator_user_id = if activator_codes == [], do: activator.user_id, else: nil
 
@@ -3437,7 +3476,7 @@ defmodule Letflow.Definitions do
         node
         |> ModuleWrites.violations(
           writes,
-          definition,
+          module_definition,
           entity_write_count(node),
           activator_codes,
           prefix
