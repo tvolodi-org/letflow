@@ -209,9 +209,8 @@ describe('S10 links page states', () => {
   it('asks to choose an end first, then shows an empty text for an end without links and a toast after linking', async () => {
     fakeServer(clientMock, { ...LINK_DATA, location_org_unit_link: [] })
     renderLocations('/admin/locations/links')
-    await screen.findByLabelText('Org unit')
-    expect(screen.getByText('Choose an org unit to see its locations.')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+    fireEvent.click(await screen.findByText('Unit one'))
+    expect(screen.queryByText('Choose an org unit to see its locations.')).not.toBeInTheDocument()
     expect(await screen.findByText('No links yet.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Location to link'), { target: { value: 'l-1' } })
     fireEvent.click(screen.getByTestId('link-add'))
@@ -221,7 +220,7 @@ describe('S10 links page states', () => {
   it('the two ends are tabs that follow the arrow keys', async () => {
     fakeServer(clientMock, LINK_DATA)
     renderLocations('/admin/locations/links')
-    await screen.findByLabelText('Org unit')
+    await screen.findByText('Unit one')
     const tabs = screen.getAllByRole('tab')
     expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false'])
     fireEvent.keyDown(tabs[0], { key: 'ArrowRight' })
