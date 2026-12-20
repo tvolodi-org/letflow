@@ -1,5 +1,10 @@
 defmodule Letflow.Modules.Assets.Settings do
   @moduledoc """
+  T-4820 (D-277): `expiry_lead_days/1`, `count_signer_role/1` and `count_freeze_limit_minutes/1` read the
+  tenant settings first (`assets.expiry_lead_days`, `assets.count_signer_role`,
+  `assets.count_freeze_limit_minutes`) and fall back to the legacy module-row value, then to the default,
+  so a company that never moved its values keeps them.
+
   The module-setting readers of `Letflow.Modules.Assets` (`currency/1`, `expiry_lead_days/1`, and since REQ-816 the
   asset count settings `count_enabled?/1`, `count_signer_role/1`, `count_freeze_limit_minutes/1`),
   moved out of the entry file in C10 (GH #3890 / REQ-752): once the module declares write handlers,
@@ -12,6 +17,7 @@ defmodule Letflow.Modules.Assets.Settings do
   """
 
   alias Letflow.Currencies
+  alias Letflow.Identity.TenantSettings
   alias Letflow.Modules.TenantModule
   alias Letflow.Repo
 
@@ -58,6 +64,13 @@ defmodule Letflow.Modules.Assets.Settings do
   @doc "The reminder lead time in days (1..3650), `nil` when absent, invalid or the module is not installed."
   @spec expiry_lead_days(prefix :: String.t()) :: pos_integer() | nil
   def expiry_lead_days(prefix) when is_binary(prefix) do
+    case TenantSettings.assets_expiry_lead_days(TenantSettings.of_prefix(prefix)) do
+      d when is_integer(d) -> d
+      nil -> legacy_expiry_lead_days(prefix)
+    end
+  end
+
+  defp legacy_expiry_lead_days(prefix) do
     case Repo.get_by(TenantModule, [module_id: "assets", status: :active], prefix: prefix) do
       %TenantModule{settings: %{"expiry_reminder_lead_days" => d}}
       when is_integer(d) and d >= 1 and d <= 3650 ->
@@ -80,6 +93,13 @@ defmodule Letflow.Modules.Assets.Settings do
   @doc "REQ-816: the role that signs a count sheet (1..128 codepoints); `\"accountant\"` when absent or invalid."
   @spec count_signer_role(prefix :: String.t()) :: String.t()
   def count_signer_role(prefix) when is_binary(prefix) do
+    case TenantSettings.assets_count_signer_role(TenantSettings.of_prefix(prefix)) do
+      r when is_binary(r) -> r
+      nil -> legacy_count_signer_role(prefix)
+    end
+  end
+
+  defp legacy_count_signer_role(prefix) do
     case active_settings(prefix) do
       %{"count_signer_role" => r} when is_binary(r) ->
         if String.length(r) in 1..128, do: r, else: @default_signer_role
@@ -92,6 +112,13 @@ defmodule Letflow.Modules.Assets.Settings do
   @doc "REQ-816: the longest freeze of locations in minutes (1..5760); 120 when absent or invalid."
   @spec count_freeze_limit_minutes(prefix :: String.t()) :: 1..5760
   def count_freeze_limit_minutes(prefix) when is_binary(prefix) do
+    case TenantSettings.assets_count_freeze_limit_minutes(TenantSettings.of_prefix(prefix)) do
+      m when is_integer(m) -> m
+      nil -> legacy_count_freeze_limit_minutes(prefix)
+    end
+  end
+
+  defp legacy_count_freeze_limit_minutes(prefix) do
     case active_settings(prefix) do
       %{"count_freeze_limit_minutes" => m} when is_integer(m) and m >= 1 and m <= 5760 -> m
       _ -> @default_freeze_limit
