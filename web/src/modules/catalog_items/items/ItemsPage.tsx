@@ -6,13 +6,14 @@
  *  Read only: no write route exists for catalog_item (the generic entity routes answer 403 entity_type_managed and
  *  a new route needs a module manifest change), so the details head shows a view-only line and no Edit / Retire
  *  button. Wiring an edit form waits for the backend routes. */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { Select } from '@/components/ui/Select'
 import { ResetLayoutButton } from '@/components/ui/layout/ResetLayoutButton'
+import { useColResize } from '@/components/ui/layout/ColumnResize'
 import { ListDetail } from '@/components/ui/listDetail'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -34,6 +35,15 @@ const ITEM_PARAM = 'item'
 const FILTERS = [DELETED_FALSE]
 /** Layout screen id: splitter and column widths are remembered under it (ui.layout). */
 const ITEMS_SCREEN = 'stock.registry.items'
+/** The widths of the columns of the list (percent, and the smallest width in px). The last column is the
+ *  flexible one: it takes what is left. The list is resizable by drag and remembers the widths per screen. */
+const COLUMN_WIDTHS = [
+  { id: 'code', w: 25, min: 80 },
+  { id: 'name', w: 28, min: 100 },
+  { id: 'unit', w: 10, min: 50 },
+  { id: 'tracking', w: 14, min: 70 },
+  { id: 'status', w: 0, min: 90 },
+]
 
 interface ItemsProps { initialItemId?: string; initialCodesDialog?: "new" | "pick" }
 
@@ -53,6 +63,15 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
   const [page, setPage] = useState(1)
 
   const [codesDialogOpen, setCodesDialogOpen] = useState(false)
+  // The columns of the list are resizable by drag and remembered per screen (the shared hook of the design system;
+  // the handles need a wide host, so the list under 900 px shows the card layout without them).
+  const tableRef = useRef<HTMLTableElement>(null)
+  useColResize(tableRef, {
+    id: 'list',
+    screen: ITEMS_SCREEN,
+    cols: COLUMN_WIDTHS,
+    enabled: () => (tableRef.current?.closest('.lf-reg')?.clientWidth ?? 0) > 900,
+  })
   const query = useLotRows(CATALOG_ITEM, 'items', FILTERS, { sortField: 'code' })
   const all = useMemo(() => (query.data ?? []).map(toItemRow), [query.data])
   const filtered = useMemo(() => filterItems(all, { q, tracking, showRetired }), [all, q, tracking, showRetired])
@@ -149,6 +168,7 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
     <DataTable
       columns={columns}
       data={shown.rows}
+      tableRef={tableRef}
       getRowId={(r) => r.id}
       selectedId={selectedId}
       rowState={(r) => (r.active ? undefined : 'retired')}

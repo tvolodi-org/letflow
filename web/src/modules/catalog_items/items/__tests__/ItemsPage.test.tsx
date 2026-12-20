@@ -315,6 +315,44 @@ describe('A7 states', () => {
   })
 })
 
+describe('T-4812 the column resize of the list (the shared hook on the ListDetail path)', () => {
+  /** jsdom has no layout: the table and its headers have to report a size, or the shared hook finds no column. */
+  function withLayout(table: HTMLTableElement) {
+    const rect = (width: number) =>
+      ({ width, left: 0, right: width, top: 0, bottom: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+    table.getBoundingClientRect = () => rect(1000)
+    table.querySelectorAll('th').forEach((th) => {
+      th.getClientRects = () => [{}] as unknown as DOMRectList
+      th.getBoundingClientRect = () => rect(100)
+    })
+    const host = table.closest('.lf-reg') as HTMLElement
+    Object.defineProperty(host, 'clientWidth', { value: 1200, configurable: true })
+  }
+
+  it('the headers carry their column key and a wide host resizes the columns', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    const table = screen.getByTestId('data-table').querySelector('table') as HTMLTableElement
+    expect(screen.getAllByRole('columnheader').map((h) => h.getAttribute('data-col'))).toEqual([
+      'code', 'name', 'unit', 'tracking', 'status',
+    ])
+    withLayout(table)
+    // the hook re-attaches after every render of the table
+    fireEvent.click(screen.getByLabelText('Show retired'))
+    await waitFor(() => expect(table).toHaveClass('lf-colresize'))
+    expect(table.querySelectorAll('.lf-colhandle').length).toBe(4)
+    // the last column is the flexible one, the others carry their width
+    expect((table.querySelector('th[data-col=code]') as HTMLElement).style.width).toBe('25%')
+    expect((table.querySelector('th[data-col=status]') as HTMLElement).style.width).toBe('')
+  })
+
+  it('the reset layout button is on the page: the stored widths can be forgotten', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    expect(screen.getByTestId('reset-layout')).toHaveTextContent('Reset layout')
+  })
+})
+
 describe('A9 languages', () => {
   for (const locale of ['ru', 'kk'] as const) {
     it(`renders the title in ${locale}`, async () => {
