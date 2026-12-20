@@ -12,7 +12,7 @@ defmodule Letflow.Modules.Assets.FormDa1RouterTest do
   alias Letflow.AssetsDocsFixture, as: D
   alias Letflow.AssetsRegisterFixture, as: S
   alias Letflow.ModuleConnCase, as: M
-  alias Letflow.Modules.Assets.DocumentPrint
+  alias Letflow.Documents.FormPrint
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
   alias Letflow.Modules.Stock.CountPrintTest.PdfProbe
@@ -228,7 +228,9 @@ defmodule Letflow.Modules.Assets.FormDa1RouterTest do
       assert header(conn, "content-disposition") ==
                ~s(attachment; filename="#{doc["number"]}.pdf")
 
-      assert DocumentPrint.labels()[:title_commission][:ru] in PdfProbe.items(conn.resp_body)
+      assert FormPrint.catalog_text(FormPrint.catalog(), "asset_act_commission.title", "ru") in PdfProbe.items(
+               conn.resp_body
+             )
     end
   end
 

@@ -47,7 +47,8 @@ text, field, table and spacer only, so this path cannot draw an image, a stamp o
 - stock — the count paperwork: the order, the sheet and the differences sheet
   (`lib/letflow/modules/stock/count_print.ex`). **Reused.**
 - assets — the count sheet (`lib/letflow/modules/assets/count_sheet_print.ex`) and the document
-  print (`lib/letflow/modules/assets/document_print.ex`). **Reused.**
+  print (`lib/letflow/modules/assets/form_act.ex` with the shipped layouts
+  `priv/print_forms/asset_act_*.json`). **Reused.**
 - exam — the certificate: its own renderer, not either engine. **Deviates because the certificate
   carries a QR code and a readable verification URL, and neither print engine has a block that
   draws an image** (`lib/letflow/documents/print_layout.ex`).

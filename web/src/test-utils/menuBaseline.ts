@@ -69,6 +69,7 @@ export const MENU_BASELINE: Record<string, BaselineItem[]> = {
   hr: [
     { to: '/admin/hr/employees', label: 'Employees (HR)', permission: 'HrAccess' },
     { to: '/admin/hr/orders', label: 'Orders', permission: 'HrAccess' },
+    { to: '/admin/hr/orders?filter=signature', label: 'Orders waiting for signature', permission: 'HrOrdersSignRead' },
     { to: '/admin/hr/series', label: 'Order numbering', permission: 'HrAccess' },
     { to: '/hr/timesheets', label: 'Timesheet', permission: 'HrAccess' },
     { to: '/admin/hr/hirings', label: 'Hirings', permission: 'HrAccess' },

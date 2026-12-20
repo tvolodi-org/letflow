@@ -45,7 +45,7 @@ import HrSeriesPage from './HrSeriesPage'
 import TimesheetPage from './TimesheetPage'
 import HrRegistersPage from './HrRegistersPage'
 import { DISMISSAL_TYPES } from './hrDismissal.api'
-import { HR_ACCESS } from './hrPermissions'
+import { HR_ACCESS, HR_ORDERS_SIGN_READ } from './hrPermissions'
 
 /** The tabs of the employee card that the address may name (T-4750). */
 const CARD_TABS = ['card', 'history', 'documents', 'leave', 'dismissal'] as const
@@ -126,7 +126,7 @@ export const hrRouteObjects: RouteObject[] = [
       {
         path: 'orders',
         element: (
-          <RequirePermission permission={HR_ACCESS}>
+          <RequirePermission permission={HR_ACCESS} orPermission={HR_ORDERS_SIGN_READ}>
             <HrOrdersPage />
           </RequirePermission>
         ),
@@ -169,7 +169,7 @@ export const hrRouteObjects: RouteObject[] = [
       {
         path: 'orders/:id',
         element: (
-          <RequirePermission permission={HR_ACCESS}>
+          <RequirePermission permission={HR_ACCESS} orPermission={HR_ORDERS_SIGN_READ}>
             <HrOrderRoute />
           </RequirePermission>
         ),
