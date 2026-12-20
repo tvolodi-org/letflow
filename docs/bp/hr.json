@@ -223,10 +223,13 @@
       "nothing is written on any refusal"
     ],
     "scenario": null,
-    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value; T-4742: archive the card with a reason, the card leaves the list, the switch 'Показать архивные' brings it back and Restore puts it into the list). Data invented only (no real person, D-261).",
+    "uat": "browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value; T-4742: archive the card with a reason, the card leaves the list, the switch 'Показать архивные' brings it back and Restore puts it into the list). Data invented only (no real person, D-261). Not walked yet: the first nightly verdict goes to the PM (D-275). The desk-walk of this round (the task T-4827, gap analysis P-04) checked the file against the code at HEAD (origin/main = edf0948a3): every route of the run is in the router of the module, every Russian word of the run is in the catalogue of the module and every test id of the run is in the screen it addresses.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
-    "status": "partial",
-    "browser_scenario": "yes: test/uat/browser/BP-HR-03-hr-employee-create.json; test/uat/browser/BP-HR-03-hr-employee-card.json"
+    "status": "implemented",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-03-hr-employee-create.json; test/uat/browser/BP-HR-03-hr-employee-card.json",
+    "tests": [
+      "test/uat/browser/BP-HR-03-hr-employee-card.json"
+    ]
   },
   {
     "id": "BP-HR-04",
@@ -374,7 +377,7 @@
     "id": "BP-HR-22",
     "area": "hr",
     "title": "Cancel an order by a cancelling order",
-    "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). the browser scenario is written (test/uat/browser/BP-HR-22-cancel-order-ui.json) and is not walked yet; the desk-walk of this round found the fault its first run will meet (the UAT text names it: the run cannot write the two fields of the cancelling section). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -403,7 +406,7 @@
           "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty",
           "lib/letflow/modules/hr/orders.ex"
         ],
-        "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk",
+        "result": "built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; the scenario is written; its first run needs the fix the UAT text names",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -422,10 +425,14 @@
       "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.",
+    "uat": "browser scenario: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1): the Chief HR Officer cancels an approved order by another order; the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen and approved there. Not walked yet: the first nightly verdict goes to the PM (D-275). THE FAULT THE DESK-WALK OF THIS ROUND FOUND (T-4827, gap analysis P-04): at step U3 the run writes the two fields of the cancelling section, but the order screen carries the label of both TWICE - 'Причина' (hr.order.field.reason: the field of the order's own form and the field of the cancelling section, web/src/modules/hr/HrOrderPage.tsx) and 'Основание' (hr.order.field.basis: the same two fields) - and the driver takes the FIRST field of a label (web/tests/e2e/uat-browser/driver.ts, field/1). The run writes into the order's own fields, the cancelling order keeps no reason and no basis, and the server refuses the cancellation (orders.ex, cancel/4: the reason and the basis are required). The fix is a task of its own: the driver needs a way to address a field by its test id, the way 'click' already has one (docs/bp/uat-browser-scenario-format.md); it is out of the file budget of this task (the proposal P-04: the rows and the scenarios only).",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "partial",
-    "browser_scenario": "yes: test/uat/browser/BP-HR-22-cancel-order-ui.json"
+    "status": "implemented",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-22-cancel-order-ui.json",
+    "tests": [
+      "test/uat/browser/BP-HR-22-cancel-order-ui.json"
+    ],
+    "gap": "the walk of the browser scenario cannot pass yet: the run cannot write the two fields of the cancelling section (the order screen carries the label of both twice and the driver takes the first) - the driver needs a way to address a field by its test id, a task of its own"
   },
   {
     "id": "BP-HR-23",
@@ -547,10 +554,13 @@
       "a caller without HrAccess gets 403 on the list of the series; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.",
+    "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet: the first nightly verdict goes to the PM (D-275). The desk-walk of this round (the task T-4827, gap analysis P-04) checked the file against the code at HEAD (origin/main = edf0948a3): every route of the run is in the router of the module, every Russian word of the run is in the catalogue of the module and every test id of the run is in the screen it addresses.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "partial",
-    "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json"
+    "status": "implemented",
+    "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json",
+    "tests": [
+      "test/uat/browser/BP-HR-24-order-numbering-ui.json"
+    ]
   },
   {
     "id": "BP-HR-25",

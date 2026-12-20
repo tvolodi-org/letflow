@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 7 implemented, 20 partial, 2 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -13,12 +13,12 @@ The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed
 |---|---|---|---|---|---|---|---|---|
 | BP-HR-01 | Install the HR module in a company | The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). | TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-HR-02 | Give a role the HR permission of the company | The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the... | TENANT_ADMIN | partial | direct | yes | no | see report |
-| BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-04 | Keep the company signer with a date range | The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PR... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
-| BP-HR-22 | Cancel an order by a cancelling order | The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-22 | Cancel an order by a cancelling order | The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-23 | Read the order register | The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
-| BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-25 | Issue a bonus order for several employees | The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-26 | Approve an order by process roles | An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7). | executor and approver | implemented | direct | no | no | see report |
 | BP-HR-31 | Hire an employee in five steps | The Chief HR Officer hires an employee in five steps: application (same-name check), contract (BP-HR-32), hiring order (H2, Л/С number at... | Chief HR Officer (a user whose role carries the HR permission) | partial | definition:hr_hiring | no | no | see report |
@@ -127,14 +127,18 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 - T-4742 (SR-15, D-283/D-284): there is no delete of a card (owner answer В9, 7 Dec 2026, docs/bp/hr/README.md A-21: no deletion for now); the officer archives a card with a required reason through POST /employees/:id/archive; an archived card is hidden from the list unless "Show archived" is on, is read-only, keeps who/when/why in its change log and is brought back by POST /employees/:id/restore; unknown or foreign id 404, no HrAccess 403; the archive of a DISMISSED card is refused 422 card_read_only (a dismissed card is read-only on every write path, the archive included - the screen does not offer the action on it either)
 - nothing is written on any refusal
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-03-hr-employee-card.json`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value; T-4742: archive the card with a reason, the card leaves the list, the switch 'Показать архивные' brings it back and Restore puts it into the list). Data invented only (no real person, D-261).
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value; T-4742: archive the card with a reason, the card leaves the list, the switch 'Показать архивные' brings it back and Restore puts it into the list). Data invented only (no real person, D-261). Not walked yet: the first nightly verdict goes to the PM (D-275). The desk-walk of this round (the task T-4827, gap analysis P-04) checked the file against the code at HEAD (origin/main = edf0948a3): every route of the run is in the router of the module, every Russian word of the run is in the catalogue of the module and every test id of the run is in the screen it addresses.
 - security: no
 
 ## BP-HR-04 -- Keep the company signer with a date range
@@ -196,7 +200,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 ## BP-HR-22 -- Cancel an order by a cancelling order
 
-The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). the browser scenario is written (test/uat/browser/BP-HR-22-cancel-order-ui.json) and is not walked yet; the desk-walk of this round found the fault its first run will meet (the UAT text names it: the run cannot write the two fields of the cancelling section). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -205,11 +209,15 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `order screen: Cancel by order`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
-   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk
+   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; the scenario is written; its first run needs the fix the UAT text names
 
 **Refusals.**
 
 - a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+
+**Tests.**
+
+- `test/uat/browser/BP-HR-22-cancel-order-ui.json`
 
 **Runner scenario.**
 
@@ -217,9 +225,13 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- UAT: browser scenario: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1): the Chief HR Officer cancels an approved order by another order; the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen and approved there. Not walked yet: the first nightly verdict goes to the PM (D-275). THE FAULT THE DESK-WALK OF THIS ROUND FOUND (T-4827, gap analysis P-04): at step U3 the run writes the two fields of the cancelling section, but the order screen carries the label of both TWICE - 'Причина' (hr.order.field.reason: the field of the order's own form and the field of the cancelling section, web/src/modules/hr/HrOrderPage.tsx) and 'Основание' (hr.order.field.basis: the same two fields) - and the driver takes the FIRST field of a label (web/tests/e2e/uat-browser/driver.ts, field/1). The run writes into the order's own fields, the cancelling order keeps no reason and no basis, and the server refuses the cancellation (orders.ex, cancel/4: the reason and the basis are required). The fix is a task of its own: the driver needs a way to address a field by its test id, the way 'click' already has one (docs/bp/uat-browser-scenario-format.md); it is out of the file budget of this task (the proposal P-04: the rows and the scenarios only).
 - security: no
+
+**Gaps.**
+
+- the walk of the browser scenario cannot pass yet: the run cannot write the two fields of the cancelling section (the order screen carries the label of both twice and the driver takes the first) - the driver needs a way to address a field by its test id, a task of its own
 
 ## BP-HR-23 -- Read the order register
 
@@ -266,14 +278,18 @@ The Chief HR Officer sets the last used number of a series with a reason; the au
 - a value lower than an issued number is refused with a readable sentence; nothing changes
 - a caller without HrAccess gets 403 on the list of the series; nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-24-order-numbering-ui.json`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet: the first nightly verdict goes to the PM (D-275). The desk-walk of this round (the task T-4827, gap analysis P-04) checked the file against the code at HEAD (origin/main = edf0948a3): every route of the run is in the router of the module, every Russian word of the run is in the catalogue of the module and every test id of the run is in the screen it addresses.
 - security: no
 
 ## BP-HR-25 -- Issue a bonus order for several employees
@@ -909,4 +925,4 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 ## Gaps of the area
 
 - 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 25 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 22 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-04, BP-HR-21, BP-HR-23, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95

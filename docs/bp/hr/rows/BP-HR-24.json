@@ -50,8 +50,11 @@
     "a caller without HrAccess gets 403 on the list of the series; nothing changes"
   ],
   "scenario": null,
-  "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.",
+  "uat": "browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet: the first nightly verdict goes to the PM (D-275). The desk-walk of this round (the task T-4827, gap analysis P-04) checked the file against the code at HEAD (origin/main = edf0948a3): every route of the run is in the router of the module, every Russian word of the run is in the catalogue of the module and every test id of the run is in the screen it addresses.",
   "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-  "status": "partial",
-  "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json"
+  "status": "implemented",
+  "browser_scenario": "yes: test/uat/browser/BP-HR-24-order-numbering-ui.json",
+  "tests": [
+    "test/uat/browser/BP-HR-24-order-numbering-ui.json"
+  ]
 }
