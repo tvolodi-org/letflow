@@ -3,7 +3,6 @@
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
-import MaintenanceRequestFormPage from '@/modules/maintenance/MaintenanceRequestFormPage'
 import MaintenanceRequestsPage from '@/modules/maintenance/MaintenanceRequestsPage'
 import type { EntityRecord, UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
@@ -168,6 +167,8 @@ export const maintenanceScreens: HarnessScreen[] = [
     initialPath: '/new',
     routePattern: '/new',
     routes: routes(),
-    render: () => withAuth(<MaintenanceRequestFormPage />),
+    // The form of a new request is the pane of the list of the requests (the rule 2a), so the screen shows
+    // the list beside the form.
+    render: () => withAuth(<MaintenanceRequestsPage newRequest />),
   },
 ]
