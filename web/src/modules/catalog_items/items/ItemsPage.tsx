@@ -5,8 +5,7 @@
  *
  *  Read only: no write route exists for catalog_item (the generic entity routes answer 403 entity_type_managed and
  *  a new route needs a module manifest change), so the details head shows a view-only line and no Edit / Retire
- *  button. The in-pane edit and create form is the generic RegistryForm (tested there); wiring it to items waits
- *  for the backend routes. */
+ *  button. Wiring an edit form waits for the backend routes. */
 import { useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { useSearchParams } from 'react-router-dom'
@@ -15,16 +14,20 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import { Select } from '@/components/ui/Select'
 import { ResetLayoutButton } from '@/components/ui/layout/ResetLayoutButton'
 import { ListDetail } from '@/components/ui/listDetail'
-import { RegistryDetailsSkeleton, RegistryList, type RegistryColumn, type RegistryChip } from '@/components/ui/registry'
+import { X } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
+import { Field } from '@/components/ui/Field'
 import { useReferenceLabels } from '@/lib/references'
 import { DELETED_FALSE } from '../catalogItems.api'
 import { CatalogItemsIntlProvider } from '../CatalogItemsIntlProvider'
 import { CatalogItemsBoundary, useLotRows } from '../CatalogItemsShell'
 import { CATALOG_ITEM } from '../catalogItemsModel'
-import { ItemBlank, ItemDetails, ItemNotFound } from './ItemDetails'
+import { ItemBlank, ItemDetails, ItemDetailsSkeleton, ItemNotFound } from './ItemDetails'
 import {
   TRACKING_POLICIES, filterItems, pageCountOf, pageOf, sortItems, toItemRow,
-  type ItemSortKey, type SortDir, type TrackingPolicy,
+  type ItemRow, type ItemSortKey, type SortDir, type TrackingPolicy,
 } from './itemsModel'
 
 const ITEM_PARAM = 'item'
@@ -87,21 +90,15 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
     setPage(1)
   }
 
-  const columns: RegistryColumn<(typeof all)[number]>[] = [
-    { key: 'code', header: t('col.code'), mono: true, sortable: true, width: { w: 25, min: 80 }, render: (r) => r.code },
-    { key: 'name', header: t('col.title'), sortable: true, width: { w: 28, min: 100 }, render: (r) => (
-        <span className="lf-reg__title" title={r.name}>
-          {r.name}
-        </span>
-      ),
-    },
-    { key: 'unit', header: t('col.unit'), mono: true, optional: true, width: { w: 10, min: 50 }, render: (r) => label('catalog_uom', r.uomId) },
-    { key: 'tracking', header: t('col.tracking'), optional: true, width: { w: 14, min: 70 }, render: (r) => t(`tracking.${r.tracking}`) },
+  const columns: DataTableColumn<ItemRow>[] = [
+    { id: 'code', header: t('col.code'), mono: true, sortable: true, render: (r) => r.code },
+    { id: 'name', header: t('col.title'), sortable: true, render: (r) => r.name },
+    { id: 'unit', header: t('col.unit'), mono: true, render: (r) => label('catalog_uom', r.uomId) },
+    { id: 'tracking', header: t('col.tracking'), render: (r) => t(`tracking.${r.tracking}`) },
     {
-      key: 'status',
+      id: 'status',
       header: t('col.status'),
       sortable: true,
-      width: { w: 0, min: 90 },
       render: (r) => (
         <StatusPill tone={r.active ? 'success' : 'neutral'} glyph={r.active ? 'dot' : 'ring'}>
           {t(r.active ? 'status.active' : 'status.retired')}
@@ -110,70 +107,80 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
     },
   ]
 
-  const chips: RegistryChip[] = tracking
-    ? [{ id: 'tracking', label: `${t('filterTracking')}: ${t(`tracking.${tracking}`)}`, onRemove: () => reset(setTracking)('') }]
-    : []
-
+  const hasFilter = q.trim() !== '' || tracking !== ''
   const selected = selectedId ? all.find((r) => r.id === selectedId) : undefined
   const detailOpen = selectedId !== null
+  const pageCount = pageCountOf(sorted.length)
+
+  const toolbar = (
+    <div className="lf-toolbar">
+      <Field label={t('search')} hideLabel width="m">
+        <input autoComplete="off" placeholder={t('search')} value={q} onChange={(e) => reset(setQ)(e.target.value)} data-testid="items-search" />
+      </Field>
+      <Select
+        label={t('filterTracking')}
+        hideLabel
+        width="s"
+        value={tracking}
+        onChange={(v) => reset(setTracking)(v as TrackingPolicy | '')}
+        placeholder={`${t('filterTracking')}: ${t('all')}`}
+        options={TRACKING_POLICIES.map((p) => ({ value: p, label: t(`tracking.${p}`) }))}
+      />
+      <div className="lf-toolbar__end">
+        <Checkbox label={t('showRetired')} checked={showRetired} onChange={reset(setShowRetired)} data-testid="items-show-retired" />
+      </div>
+      {tracking && (
+        <div className="lf-chips">
+          <button type="button" className="lf-chip" aria-label={`${t('removeFilter')}: ${t('filterTracking')}`} onClick={() => reset(setTracking)('')} data-testid="items-chip-tracking">
+            {t('filterTracking')}: {t(`tracking.${tracking}`)} <X className="lf-icon" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+
+  const emptyAction = hasFilter ? (
+    <Button variant="secondary" size="md" onClick={clearFilters} data-testid="items-clear-empty">
+      {t('clear')}
+    </Button>
+  ) : undefined
 
   const list = (
-    <RegistryList
-      title={t('listTitle')}
-      titleId="catalog-items-list"
-      labels={{
-        search: t('search'),
-        showRetired: t('showRetired'),
-        clearFilters: t('clear'),
-        removeFilter: t('removeFilter'),
-        retry: t('retry'),
-        pages: t('pages'),
-        prev: t('prev'),
-        next: t('next'),
-      }}
-      state={query.isPending ? 'loading' : query.isError && !query.data ? 'error' : 'ready'}
-      errorTitle={t('error.title')}
-      errorText={t('error.text')}
-      onRetry={() => void query.refetch()}
+    <DataTable
       columns={columns}
-      rows={shown.rows}
-      rowId={(r) => r.id}
-      isRetired={(r) => !r.active}
+      data={shown.rows}
+      getRowId={(r) => r.id}
       selectedId={selectedId}
-      onOpen={(r) => open(r.id)}
-      query={q}
-      onQuery={reset(setQ)}
-      filters={
-        <Select
-          label={t('filterTracking')}
-          hideLabel
-          value={tracking}
-          onChange={(v) => reset(setTracking)(v as TrackingPolicy | '')}
-          placeholder={`${t('filterTracking')}: ${t('all')}`}
-          options={TRACKING_POLICIES.map((p) => ({ value: p, label: t(`tracking.${p}`) }))}
-        />
-      }
-      chips={chips}
-      onClearFilters={clearFilters}
-      filtered={q.trim() !== '' || tracking !== ''}
-      showRetired={showRetired}
-      onShowRetired={reset(setShowRetired)}
-      sortKey={sortKey}
-      sortDir={sortDir}
-      onSort={sortBy}
-      page={shown.page}
-      pageCount={pageCountOf(sorted.length)}
-      onPage={setPage}
-      rangeText={t('range', { from: shown.from, to: shown.to, total: sorted.length })}
-      empty={{ title: t('empty.title'), text: t('empty.text') }}
-      noMatch={{ title: t('noMatch.title'), text: t('noMatch.text') }}
-      colResize={{ screen: ITEMS_SCREEN }}
+      rowState={(r) => (r.active ? undefined : 'retired')}
+      onRowClick={(r) => open(r.id)}
+      density="compact"
+      isLoading={query.isPending}
+      error={query.isError && !query.data ? `${t('error.title')}. ${t('error.text')}` : undefined}
+      onRetry={() => void query.refetch()}
+      emptyMessage={hasFilter ? t('noMatch.title') : t('empty.title')}
+      emptyText={hasFilter ? t('noMatch.text') : t('empty.text')}
+      emptyAction={emptyAction}
+      labels={{ loading: t('loading'), retry: t('retry') }}
+      sort={{ columnId: sortKey, direction: sortDir }}
+      onSortChange={(id) => sortBy(id)}
     />
   )
 
+  const footer = sorted.length > 0 ? (
+    <div className="lf-pager" data-testid="items-pager">
+      <span className="lf-muted" data-testid="items-range">{t('range', { from: shown.from, to: shown.to, total: sorted.length })}</span>
+      <Button variant="secondary" size="sm" disabled={shown.page <= 1} onClick={() => setPage(shown.page - 1)} data-testid="items-prev">
+        {t('prev')}
+      </Button>
+      <Button variant="secondary" size="sm" disabled={shown.page >= pageCount} onClick={() => setPage(shown.page + 1)} data-testid="items-next">
+        {t('next')}
+      </Button>
+    </div>
+  ) : undefined
+
   let details
   if (!detailOpen) details = null
-  else if (query.isPending) details = <RegistryDetailsSkeleton />
+  else if (query.isPending) details = <ItemDetailsSkeleton />
   else if (!selected) details = <ItemNotFound />
   else details = <ItemDetails key={selected.id} item={selected} initialCodesDialog={initialCodesDialog} onCodesDialogChange={setCodesDialogOpen} />
 
@@ -182,7 +189,10 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
       escapeCloses={!codesDialogOpen}
       screen={ITEMS_SCREEN}
       listLabel={t('listTitle')}
-      listPane={list}
+      listHeader={<h2 className="lf-reg__sectitle">{t('listTitle')}</h2>}
+      tools={toolbar}
+      list={list}
+      listFooter={footer}
       detail={details}
       empty={<ItemBlank />}
       detailOpen={detailOpen}

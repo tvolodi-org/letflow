@@ -4,14 +4,14 @@
  *  the head carries the view-only line instead of buttons. */
 import { RecordCodes } from "@/components/record-codes/RecordCodes"
 import { useCodesAvailable, useRecordCodes } from "@/hooks/useRecordCodes"
-import { useId } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
+import { Layers } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
-import {
-  RegistryBlank, RegistryFields, RegistryHead, RegistryHistory, RegistryNote, RegistrySection,
-  type RegistryFieldItem,
-} from '@/components/ui/registry'
+import { DetailHeader } from '@/components/ui/DetailHeader'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { DetailTabs } from '@/components/ui/listDetail'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { formatDateTimeInZone } from '@/i18n/format'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
@@ -25,6 +25,28 @@ import { causeKey, type ItemRow } from './itemsModel'
 
 const TIME_ZONE = 'Asia/Almaty'
 
+interface FieldItem { key: string; label: string; value: ReactNode; mono?: boolean; full?: boolean; empty?: boolean }
+
+/** A short line inside a tab (nothing to show, no permission, a load failure). */
+function Note({ children, testId }: { children: ReactNode; testId?: string }) {
+  return <p className="lf-muted" data-testid={testId}>{children}</p>
+}
+
+function Fields({ fields }: { fields: FieldItem[] }) {
+  return (
+    <dl className="lf-reg__fields">
+      {fields.map((f) => (
+        <div className={f.full ? 'lf-reg__field lf-reg__field--full' : 'lf-reg__field'} key={f.key} data-field={f.key}>
+          <dt className="lf-reg__label">{f.label}</dt>
+          <dd className={['lf-reg__value', f.mono ? 'lf-reg__value--mono' : '', f.empty ? 'is-empty' : ''].filter(Boolean).join(' ')}>
+            {f.empty ? '—' : f.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" | "pick"; onCodesDialogChange?: (open: boolean) => void }) {
   const { item } = props
   const codesAvailable = useCodesAvailable()
@@ -33,7 +55,7 @@ export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" |
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `catalog_items.items.${id}` }, values)
   const access = useAccess()
   const canStock = access.can(STOCK_READ_ATOM)
-  const uid = useId()
+  const [tab, setTab] = useState('overview')
   const docTypes = REFERENCE_MESSAGES[useUiLocale()].docType
 
   const balances = useItemBalances(item.id, canStock)
@@ -49,7 +71,7 @@ export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" |
     },
   ])
 
-  const fields: RegistryFieldItem[] = [
+  const fields: FieldItem[] = [
     { key: 'code', label: t('field.code'), value: item.code, mono: true, empty: item.code === '' },
     { key: 'title', label: t('field.title'), value: item.name, empty: item.name === '' },
     { key: 'unit', label: t('field.unit'), value: label('catalog_uom', item.uomId), empty: item.uomId === '' },
@@ -65,10 +87,10 @@ export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" |
   }
 
   function related() {
-    if (!canStock || (balances.isError && forbidden(balances.error))) return <RegistryNote testId="registry-related-noperm">{t('related.noPermission')}</RegistryNote>
-    if (balances.isPending) return <RegistryNote testId="registry-related-loading">{t('related.loading')}</RegistryNote>
-    if (balances.isError) return <RegistryNote testId="registry-related-error">{t('related.error')}</RegistryNote>
-    if (balRows.length === 0) return <RegistryNote testId="registry-related-empty">{t('related.empty')}</RegistryNote>
+    if (!canStock || (balances.isError && forbidden(balances.error))) return <Note testId="registry-related-noperm">{t('related.noPermission')}</Note>
+    if (balances.isPending) return <Note testId="registry-related-loading">{t('related.loading')}</Note>
+    if (balances.isError) return <Note testId="registry-related-error">{t('related.error')}</Note>
+    if (balRows.length === 0) return <Note testId="registry-related-empty">{t('related.empty')}</Note>
     return (
       <>
         <div className="lf-reg__body lf-table-wrap">
@@ -95,7 +117,7 @@ export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" |
           </tbody>
         </table>
         </div>
-        {balances.data?.next_cursor && <RegistryNote testId="registry-related-more">{t('related.more')}</RegistryNote>}
+        {balances.data?.next_cursor && <Note testId="registry-related-more">{t('related.more')}</Note>}
       </>
     )
   }
@@ -114,66 +136,74 @@ export function ItemDetails(props: { item: ItemRow; initialCodesDialog?: "new" |
   }
 
   function history() {
-    if (!canStock || (movements.isError && forbidden(movements.error))) return <RegistryNote testId="registry-history-noperm">{t('history.noPermission')}</RegistryNote>
-    if (movements.isPending) return <RegistryNote testId="registry-history-loading">{t('history.loading')}</RegistryNote>
-    if (movements.isError) return <RegistryNote testId="registry-history-error">{t('history.error')}</RegistryNote>
+    if (!canStock || (movements.isError && forbidden(movements.error))) return <Note testId="registry-history-noperm">{t('history.noPermission')}</Note>
+    if (movements.isPending) return <Note testId="registry-history-loading">{t('history.loading')}</Note>
+    if (movements.isError) return <Note testId="registry-history-error">{t('history.error')}</Note>
     const rows = movements.data.rows
-    if (rows.length === 0) return <RegistryNote testId="registry-history-empty">{t('history.empty')}</RegistryNote>
+    if (rows.length === 0) return <Note testId="registry-history-empty">{t('history.empty')}</Note>
     return (
-      <RegistryHistory
-        items={rows.map((m) => ({
-          id: m.entry_id,
-          iso: m.event_time ?? undefined,
-          when: formatDateTimeInZone(m.event_time, { timeZone: TIME_ZONE, locale: intl.locale }),
-          text: (
-            <>
-              {historyText(m)}
-            </>
-          ),
-        }))}
-      />
+      <ol className="lf-reg__history" data-testid="registry-history">
+        {rows.map((m) => (
+          <li key={m.entry_id}>
+            <time dateTime={m.event_time ?? undefined}>{formatDateTimeInZone(m.event_time, { timeZone: TIME_ZONE, locale: intl.locale })}</time>
+            <span>{historyText(m)}</span>
+          </li>
+        ))}
+      </ol>
     )
   }
 
+  const tabs = [
+    { id: 'overview', label: t('sec.overview'), panel: <div data-testid="registry-section-overview"><Fields fields={fields} /></div> },
+    ...(codesAvailable
+      ? [{
+          id: 'codes',
+          label: t('sec.codes'),
+          count: codes.data?.rows.length,
+          panel: <RecordCodes targetType="catalog_item" targetId={item.id} targetActive={item.active} data={codes} initialDialog={props.initialCodesDialog} onDialogChange={props.onCodesDialogChange} />,
+        }]
+      : []),
+    { id: 'related', label: t('sec.related'), count: canStock && balances.data ? balRows.length : undefined, panel: related() },
+    { id: 'history', label: t('sec.history'), count: canStock && movements.data ? movements.data.rows.length : undefined, panel: history() },
+  ]
+
   return (
-    <>
-      <RegistryHead
-        code={item.code}
-        title={item.name}
+    <div data-testid="item-details">
+      <DetailHeader
+        title={item.code === '' ? item.name : `${item.code} ${item.name}`}
         status={
           <StatusPill tone={item.active ? 'success' : 'neutral'} glyph={item.active ? 'dot' : 'ring'}>
             {t(item.active ? 'status.active' : 'status.retired')}
           </StatusPill>
         }
-        reason={
-          <>
-            {t('viewOnly')}{' '}
-            <Link className="lf-link" to="/admin/import" data-testid="registry-import-link">
-              {t('importLink')}
-            </Link>
-          </>
-        }
       />
-      <RegistrySection pane="overview" id={`${uid}-ov`} title={t('sec.overview')}>
-        <RegistryFields fields={fields} />
-      </RegistrySection>
-      {codesAvailable && <RegistrySection pane="codes" id={`${uid}-codes`} title={t("sec.codes")} count={codes.data?.rows.length}>
-        <RecordCodes targetType="catalog_item" targetId={item.id} targetActive={item.active} data={codes} initialDialog={props.initialCodesDialog} onDialogChange={props.onCodesDialogChange} />
-      </RegistrySection>}
-      <RegistrySection pane="related" id={`${uid}-rel`} title={t('sec.related')} count={canStock && balances.data ? balRows.length : undefined}>
-        {related()}
-      </RegistrySection>
-      <RegistrySection pane="history" id={`${uid}-hist`} title={t('sec.history')} count={canStock && movements.data ? movements.data.rows.length : undefined}>
-        {history()}
-      </RegistrySection>
-    </>
+      <p className="lf-muted" data-testid="registry-reason">
+        {t('viewOnly')}{' '}
+        <Link className="lf-link" to="/admin/import" data-testid="registry-import-link">
+          {t('importLink')}
+        </Link>
+      </p>
+      <DetailTabs tabs={tabs} selected={tab} onChange={setTab} aria-label={t('listTitle')} />
+    </div>
+  )
+}
+
+function Blank(props: { title: string; text: string }) {
+  return <EmptyState icon={<Layers className="lf-icon lf-empty__icon" aria-hidden="true" />} title={props.title} text={props.text} data-testid="registry-blank" />
+}
+
+export function ItemDetailsSkeleton() {
+  return (
+    <div aria-busy="true" data-testid="registry-details-loading">
+      <span className="lf-skel" />
+    </div>
   )
 }
 
 export function ItemNotFound() {
   const intl = useIntl()
   return (
-    <RegistryBlank
+    <Blank
       title={intl.formatMessage({ id: 'catalog_items.items.notFound.title' })}
       text={intl.formatMessage({ id: 'catalog_items.items.notFound.text' })}
     />
@@ -183,7 +213,7 @@ export function ItemNotFound() {
 export function ItemBlank() {
   const intl = useIntl()
   return (
-    <RegistryBlank
+    <Blank
       title={intl.formatMessage({ id: 'catalog_items.items.blank.title' })}
       text={intl.formatMessage({ id: 'catalog_items.items.blank.text' })}
     />
