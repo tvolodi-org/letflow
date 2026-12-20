@@ -4,7 +4,8 @@
  *  routes of slice H3 (build row B8; design `docs/bp/hr/h3-hiring.md` 7; BP-HR-31) and of the contract, the
  *  ticks and the probation of the hiring (build row B9; BP-HR-32, BP-HR-33). The Chief HR Officer list has no
  *  call any more (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of people).
- *  The orders: the register (a read with filters), one order, the draft writes (create, edit, delete), the
+ *  The orders: the register (a read with filters), one order, the history of one order (the facts of its
+ *  life), the draft writes (create, edit, delete), the
  *  approval and the cancelling draft, and the print of an order (filled, or the empty form of a kind). The
  *  hirings: the list, one hiring, the start of a hiring, the completion of a step and the "not needed" of a
  *  step with its reason. The contract of a hiring (the body is the contract), the tax-deduction ticks of a
@@ -81,6 +82,25 @@ export interface HrOrder {
 /** The register of the orders: the newest first, `truncated` when more rows exist than the server read. */
 export interface HrOrderList {
   items: HrOrder[]
+  truncated: boolean
+}
+
+/** One fact of the life of an order (the route `GET /orders/:id/history`, T-4826; the gap analysis P-02):
+ *  what happened -- `created`, `changed`, the state the order reached (`executed`, `approved`,
+ *  `printed`, `closed`, `cancelled`) or `deleted` -- the actor of the fact and the instant of it.
+ *  The name of the actor is nil for a system write and for a user that no longer exists: the screen
+ *  shows the name or nothing, never a raw id. */
+export interface HrOrderHistoryFact {
+  event: string
+  actor_id: string | null
+  actor_display_name: string | null
+  at: string
+}
+
+/** The facts of the life of one order, oldest first; `truncated` says that more exist than the server
+ *  read (the server reads at most 200 of them). */
+export interface HrOrderHistoryPage {
+  items: HrOrderHistoryFact[]
   truncated: boolean
 }
 
@@ -271,6 +291,9 @@ export const hrApi = {
       year: filters.year,
     }),
   order: (id: string) => client.get<HrOrder>(`${BASE}/orders/${id}`),
+  /** The facts of the life of one order (T-4826, the gap analysis P-02): the oldest first, with the
+   *  actor and the instant of every fact. The history of a deleted draft keeps its delete event. */
+  orderHistory: (id: string) => client.get<HrOrderHistoryPage>(`${BASE}/orders/${seg(id)}/history`),
   /** The kinds of the register the caller may create, with the start of each one (T-4750). The
    *  "New order" menu of the register is built from this list. */
   orderKinds: () => client.get<HrOrderKindList>(`${BASE}/order-kinds`),

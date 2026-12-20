@@ -80,6 +80,24 @@ const CLOSED = {
 }
 const ORDERS = [ORDER, DRAFT, LEAVE, CLOSED]
 
+/** The facts of the life of an invented order (T-4829, the gap analysis P-03; the route of the gap
+ *  analysis P-02): the oldest first, with the actor and the instant of every fact. The last fact has
+ *  no actor: a system write shows nothing but the instant. */
+const HISTORY = [
+  { event: 'created', actor_id: 'u-1', actor_display_name: 'Invented Officer', at: '2026-12-01T09:15:00Z' },
+  { event: 'approved', actor_id: 'u-1', actor_display_name: 'Invented Officer', at: '2026-12-01T09:20:00Z' },
+  { event: 'printed', actor_id: null, actor_display_name: null, at: '2026-12-01T10:05:00Z' },
+]
+
+/** The history of the order in a state of its own (T-4829): no fact at all, a history that is cut or a
+ *  history the server refuses. The route stands before the route of the order, which answers the path
+ *  of the history as well. */
+const historyRoute = (body: unknown, status = 200): FixtureRoute => ({
+  match: (path, method) =>
+    path.startsWith('/api/v1/modules/hr/orders/') && path.endsWith('/history') && method === 'GET',
+  reply: () => ({ status, body }),
+})
+
 const AUTH = {
   session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession,
   isAuthenticated: true,
@@ -93,13 +111,18 @@ const listRoute = (items: unknown[], truncated = false): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/modules/hr/orders' && method === 'GET',
   reply: () => ({ status: 200, body: { items, truncated } }),
 })
-/** One order by its id: the screen reads the order of the route it shows. */
+/** One order by its id: the screen reads the order of the route it shows. The route answers the path of
+ *  the history of the order too (the path of the history is under `/orders/`), so every screen of an
+ *  order shows its history; the route of the history in a state of its own stands before it. */
 const orderRoute: FixtureRoute = {
   match: (path, method) => path.startsWith('/api/v1/modules/hr/orders/') && method === 'GET',
-  reply: (_state, path) => ({
-    status: 200,
-    body: [...ORDERS, DRAFT_NO_BASIS, DRAFT_NO_DATES, DRAFT_LONG_OVERTIME].find((o) => path.endsWith(o.record_id)) ?? ORDER,
-  }),
+  reply: (_state, path) =>
+    path.endsWith('/history')
+      ? { status: 200, body: { items: HISTORY, truncated: false } }
+      : {
+          status: 200,
+          body: [...ORDERS, DRAFT_NO_BASIS, DRAFT_NO_DATES, DRAFT_LONG_OVERTIME].find((o) => path.endsWith(o.record_id)) ?? ORDER,
+        },
 }
 /** The list of the register that the server never answers: the screen shows the skeleton of the loading. */
 const pendingListRoute: FixtureRoute = {
@@ -435,6 +458,49 @@ export const hrOrdersScreens: HarnessScreen[] = [
   {
     name: 'hr-order-approved',
     routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    render: () => page(<HrOrdersPage orderId="o-1" />),
+  },
+  {
+    // T-4829 (the gap analysis P-03): the section of the history under the order, with the facts of
+    // the life of the order.
+    name: 'hr-order-history',
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    render: () => page(<HrOrdersPage orderId="o-1" />),
+  },
+  {
+    // T-4829: the order has no fact yet: the empty state of the section.
+    name: 'hr-order-history-empty',
+    routes: [
+      historyRoute({ items: [], truncated: false }),
+      listRoute(ORDERS),
+      orderRoute,
+      kindsRoute,
+      settingsRoute,
+    ],
+    render: () => page(<HrOrdersPage orderId="o-1" />),
+  },
+  {
+    // T-4829: the history holds more facts than the page shows: the notice of the cut.
+    name: 'hr-order-history-truncated',
+    routes: [
+      historyRoute({ items: HISTORY, truncated: true }),
+      listRoute(ORDERS),
+      orderRoute,
+      kindsRoute,
+      settingsRoute,
+    ],
+    render: () => page(<HrOrdersPage orderId="o-1" />),
+  },
+  {
+    // T-4829: the server refuses the history: the banner with the retry.
+    name: 'hr-order-history-error',
+    routes: [
+      historyRoute({ title: 'Fixture refusal', status: 500, detail: 'employees_invalid' }, 500),
+      listRoute(ORDERS),
+      orderRoute,
+      kindsRoute,
+      settingsRoute,
+    ],
     render: () => page(<HrOrdersPage orderId="o-1" />),
   },
   {

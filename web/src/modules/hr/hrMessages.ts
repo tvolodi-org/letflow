@@ -4,6 +4,7 @@
  *  the screen itself (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of people). */
 import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
 import { hrCalendarMessages } from './hrCalendarMessages'
+import { hrOrderHistoryMessages } from './hrOrderHistoryMessages'
 
 /** The three languages of the screens of the module (the catalogue, the tables of labels). */
 type Lang = 'en' | 'ru' | 'kk'
@@ -2374,8 +2375,10 @@ export const TIME_KIND_LABELS: Record<string, { en: string; ru: string; kk: stri
 }
 
 export const hrMessages = {
-  en: { ...en, ...hrCalendarMessages.en },
-  ru: { ...ru, ...hrCalendarMessages.ru },
-  kk: { ...kk, ...hrCalendarMessages.kk },
+  // The words of the history section of the order screen (the gap analysis P-03, BP-HR-23) live in
+  // their own file, so a task of the module that adds its own words does not write into these lines.
+  en: { ...en, ...hrCalendarMessages.en, ...hrOrderHistoryMessages.en },
+  ru: { ...ru, ...hrCalendarMessages.ru, ...hrOrderHistoryMessages.ru },
+  kk: { ...kk, ...hrCalendarMessages.kk, ...hrOrderHistoryMessages.kk },
 }
 export const HrIntlProvider = createModuleIntlProvider(hrMessages)

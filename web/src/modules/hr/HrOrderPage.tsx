@@ -11,20 +11,27 @@
  *
  *  "Print" (format and language) gives the filled form of an approved or printed order; the server moves
  *  the order to `printed`. When the order cannot be printed the button is disabled and says why.
+ *
+ *  The section "History" under the order shows the facts of its life (T-4829, the gap analysis P-03,
+ *  BP-HR-23): what happened, who did it and when, oldest first. The route is the one of the gap
+ *  analysis P-02 (`GET /orders/:id/history`).
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate } from 'react-router-dom'
 import { useHrQueryKeys } from './hrQueryKeys'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { DataTable } from '@/components/ui/DataTable'
 import { DateField } from '@/components/ui/DateField'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { StatusPill, type StatusTone } from '@/components/ui/StatusPill'
+import { formatDateTime } from '@/i18n/format'
+import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useToast } from '@/hooks/useToast'
@@ -106,10 +113,21 @@ export default function HrOrderPage({
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const toast = useToast()
+  const locale = useUiLocale()
 
   const order = useQuery({
     queryKey: keys.order(orderId ?? 'new'),
     queryFn: () => hrApi.order(orderId as string),
+    enabled: Boolean(orderId),
+    retry: false,
+  })
+
+  // The history of the order (T-4826, the gap analysis P-02; the web half, the gap analysis P-03):
+  // the facts of the life of the order, oldest first. A draft that is not saved yet has no history:
+  // the route reads the history of a saved order.
+  const history = useQuery({
+    queryKey: keys.orderHistory(orderId ?? 'new'),
+    queryFn: () => hrApi.orderHistory(orderId as string),
     enabled: Boolean(orderId),
     retry: false,
   })
@@ -323,6 +341,22 @@ export default function HrOrderPage({
     : forbidden
       ? 'permission-denied'
       : 'success'
+
+  /** The word of one fact of the history: the state the order reached, or the name of the fact
+   *  (created, changed, deleted). A fact the screen does not know keeps its key in the mono style,
+   *  never a missing message. */
+  const historyFact = (event: string): ReactNode => {
+    if (event in TONES) return t(`hr.orders.state.${event}`)
+    const id = `hr.orderHistory.event.${event}`
+    return id in intl.messages ? t(id) : <span className="mono">{event}</span>
+  }
+
+  // The facts of the life of the order. The answer of the server is a list of facts; an answer that
+  // carries no list is a broken answer and the section says it could not be loaded (the body of the
+  // order reads its lines the same way, `loadedLines` above).
+  const facts = Array.isArray(history.data?.items) ? history.data.items : null
+  /** The section failed: the server refused the history, or it answered something else. */
+  const historyFailed = !history.isLoading && facts === null
 
   return (
     <>
@@ -640,6 +674,69 @@ export default function HrOrderPage({
             )}
           </div>
         </section>
+
+        {loaded && (
+          <section className="lf-card" aria-labelledby="hr-order-history-title">
+            <div className="lf-card__head">
+              <h3 className="lf-card__title" id="hr-order-history-title">
+                {t('hr.orderHistory.title')}
+              </h3>
+            </div>
+            <div className="lf-card__body">
+              <QueryStateBoundary
+                state={history.isLoading ? 'loading' : 'success'}
+                onRetry={() => void history.refetch()}
+              >
+                {historyFailed && (
+                  <Banner
+                    tone="danger"
+                    action={
+                      <Button variant="secondary" size="sm" onClick={() => void history.refetch()}>
+                        {t('hr.orderHistory.retry')}
+                      </Button>
+                    }
+                  >
+                    {t('hr.orderHistory.loadError')}
+                  </Banner>
+                )}
+                {facts && (
+                  <>
+                    <DataTable
+                      data={facts.map((row, index) => ({ ...row, key: `${index}` }))}
+                      getRowId={row => row.key}
+                      emptyMessage={t('hr.orderHistory.empty')}
+                      columns={[
+                        {
+                          key: 'event',
+                          label: t('hr.orderHistory.column.event'),
+                          render: row => historyFact(row.event),
+                        },
+                        {
+                          key: 'actor_display_name',
+                          label: t('hr.orderHistory.column.actor'),
+                          // a system write and a user that is gone have no name: the screen shows
+                          // nothing, never a raw id
+                          render: row => row.actor_display_name ?? '—',
+                        },
+                        {
+                          key: 'at',
+                          label: t('hr.orderHistory.column.at'),
+                          mono: true,
+                          // the minute, not the second (the way the three languages of the catalogue
+                          // read it): the cell of a phone is narrow and its value never wraps
+                          render: row => formatDateTime(row.at, { second: undefined }, locale),
+                        },
+                      ]}
+                    />
+                    {history.data?.truncated && (
+                      <p className="lf-hint">{t('hr.orderHistory.truncated')}</p>
+                    )}
+                  </>
+                )}
+              </QueryStateBoundary>
+            </div>
+          </section>
+        )}
       </QueryStateBoundary>
     </>
   )
