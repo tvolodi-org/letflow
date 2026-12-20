@@ -17,23 +17,27 @@
     {
       "actor": "Chief HR Officer",
       "forms": [
-        "the print buttons of the calendar list (planned)"
+        "the print buttons of the calendar list (P-08, the web task of the calendar screens; the print itself is built, T-4832)"
       ],
       "functions": [
-        "the prefilled print of the layout hr_working_calendar (planned)",
-        "the tenant's active copy of the template (Letflow.Documents.OfficialFormTemplates.active_for_print/3)"
+        "the prefilled print of the layout hr_working_calendar (built, T-4832: the filled sheet and the empty one)",
+        "the tenant's active copy of the template (Letflow.Documents.OfficialFormTemplates.active_for_print/3) (built, T-4832: the print reads the tenant's own copy when it has one)"
       ],
       "route": [
         "GET /api/v1/modules/hr/working-calendar/print",
         "GET /api/v1/modules/hr/working-calendar/print-empty"
       ],
       "code_refs": [
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/working-calendar/print",
+        "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/working-calendar/print-empty",
+        "lib/letflow/modules/hr/calendar_print.ex",
         "lib/letflow/documents/form_print.ex",
         "lib/letflow/documents/official_form_templates.ex",
+        "priv/print_forms/hr_working_calendar.json",
         "priv/country_pack/KZ/pack.json",
         "priv/modules/hr/access.json"
       ],
-      "result": "the printed calendar of the year, filled or empty"
+      "result": "built (T-4832): the printed calendar of the year, filled or empty -- the months table (the 31 rows of a day and the 12 columns of the months; the cell carries the letter of the kind of that day) and the register of the days (the date, the kind and the name); the empty sheet carries the day numbers and no letter and no register; the filled print of a year with no days is refused (calendar_year_empty) and the empty print is not. Not in this slice: the print log line (the read-only prints of the module write none; a log line per print is a platform mechanism) and the print buttons of the web (P-08)."
     }
   ],
   "inputs": [
@@ -52,5 +56,5 @@
   "scenario": null,
   "uat": "browser outline: test/uat/browser/BP-HR-95-calendar-print-ui.json (written by task H9-5). Not walked until built.",
   "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
-  "status": "planned"
+  "status": "partial"
 }
