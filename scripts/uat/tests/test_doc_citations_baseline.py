@@ -9,9 +9,9 @@ The burn-down of the list (T-4759, batch 1 of 8) rewrote it: it held 976 entries
 which 908 already held on the tree (the trunk fixed those pages without regenerating the file), so
 the list was stale in bulk and did not say what it claimed to say. After the rewrite the list is
 the exact set of the claims that do not hold. The batches since (T-4799, batch 2 of 8; T-4813,
-batch 6 of 8) fix the claims of their batch on their pages and remove them from the list. Batch 6
-pins its own claims below; the batches 3 to 5 fixed theirs without adding a constant here, so the
-constants below are not continuous.
+batch 6 of 8; T-4848, batch 8 of 8) fix the claims of their batch on their pages and remove them
+from the list. Batch 6 and batch 8 pin their own claims below; the batches 3 to 5 and 7 fixed theirs
+without adding a constant here, so the constants below are not continuous.
 
 This test reads the REAL tree (the checkout the suite runs in), so the list cannot rot again:
 
@@ -97,6 +97,29 @@ BATCH_6 = {
     "docs/bp/assets.ru-review.m4.md": ["value:priv/print_forms/messages.json:106"],
 }
 
+# T-4848, batch 8 of 8: the claims of the batch, as the baseline wrote them. Every one of them was
+# the checker's line-scoped VALUE rule again: the line named ONE artifact file in a code span and
+# quoted a number of three digits or more that belongs to something else (the year the calendar
+# seed stops at, the planned size of a build task, an HTTP status, a decision id, the number of
+# places of the Qoimeks rehearsal data, the seconds a chain took), so the line asserted that the
+# artifact holds that number. The pages were fixed in prose: the artifact is named in words instead
+# of in a code span, so the line is no longer read as a value claim, and no artifact was changed to
+# fit a page.
+BATCH_8 = {
+    "docs/bp/hr/hr-audit-2026-12.md": ["value:working_calendar_2026.json:2027"],
+    "docs/bp/hr/codes-table.md": ["value:priv/country_pack/KZ/time_codes.json:400"],
+    "docs/frontend/frontend-requirements.md": [
+        "value:priv/keycloak/realms/bpm-default.json:0035"
+    ],
+    "docs/bp/backlog-sharpened-master.review.md": ["value:master07_code_tags.csv:134"],
+    "docs/bp/backlog-sharpened-mes.md": [
+        "value:priv/modules/catalog_items/entity_definitions/catalog_lot.json:403",
+        "value:priv/modules/mes_core/pack.json:0087",
+        "value:priv/modules/mes_core/pack.json:403",
+    ],
+    "docs/bp/test-audit-uat.md": ["value:BP-01-receive-goods.json:130"],
+}
+
 
 class DocCitationsBaselineTest(unittest.TestCase):
     """The baseline of the checked-out tree, read the way the script reads it."""
@@ -166,6 +189,12 @@ class DocCitationsBaselineTest(unittest.TestCase):
 
     def test_the_claims_of_batch_6_are_not_in_the_baseline(self):
         self.assert_batch_is_not_in_the_baseline(BATCH_6)
+
+    def test_the_claims_of_batch_8_hold_on_their_pages(self):
+        self.assert_batch_holds_on_its_pages(BATCH_8)
+
+    def test_the_claims_of_batch_8_are_not_in_the_baseline(self):
+        self.assert_batch_is_not_in_the_baseline(BATCH_8)
 
 
 if __name__ == "__main__":
