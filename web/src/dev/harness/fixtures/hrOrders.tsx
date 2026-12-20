@@ -408,7 +408,9 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-orders-new-menu',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    // The panel of the selected order reads the card of its employee, so the fixture answers that
+    // read: the screen then shows the employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-orders-new']}>
@@ -652,7 +654,9 @@ export const hrOrdersScreens: HarnessScreen[] = [
   },
   {
     name: 'hr-orders-print-empty',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute],
+    // The panel of the selected order reads the card of its employee, so the fixture answers that
+    // read: the screen then shows the employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
     render: () =>
       page(
         <ClickTestIds ids={['hr-orders-print-empty']}>
