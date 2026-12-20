@@ -24,6 +24,14 @@ the scheme as pure functions plus a small CLI the workflow calls, so each rule h
                   of the SAME sha is a flake: exit 0 and print the `flake:` line, so the marker sets no
                   tag. Anything else (no green run, other sha, bounded push, unreadable answer) exits 1:
                   fail closed, the tag is set as before.
+  twin-check      T-4818: a red dispatched/extended run sets no tag when EVERY failed job of it has a job of
+                  the SAME NAME that passed in a PUSH run of the same sha (the twin). A failed job with no
+                  green twin (it exists only in the extended run, or its push twin is red or missing)
+                  still sets the tag; an empty failed list is not proof; a red PUSH run never reaches this
+                  check (the marker always sets the tag). With --clear the same decision, run when a green
+                  push twin appears AFTER the tag was set, prints the `cleared:` line naming BOTH run ids.
+                  F2 of T-4739 stays true: a push run is bounded and proves nothing for the jobs it does
+                  not run, so only a same-named job that really ran green counts.
   proof-line      the `Extended proof: run <id> <conclusion>` line for the PR body, from the status.
 
 The status `extended-proof` is written only by the workflow with its own GITHUB_TOKEN.
@@ -120,6 +128,31 @@ def flake_decision(sha, this_run_id, runs_json):
     return "red", ""
 
 
+def twin_decision(failed_names, twin_jobs):
+    """T-4818: ('twin', {job name: push run id}) when every failed job has a green PUSH twin.
+
+    `twin_jobs` is a list of {"run_id", "event", "name", "conclusion"}; only event == push and
+    conclusion == success count. Empty or unreadable input is NOT a twin: fail closed.
+    """
+    names = [n for n in (failed_names or []) if n]
+    if not names or not isinstance(twin_jobs, list):
+        return "red", {}
+    green = {}
+    for j in twin_jobs:
+        if (isinstance(j, dict) and j.get("event") == "push"
+                and j.get("conclusion") == "success" and j.get("name")):
+            green.setdefault(j["name"], str(j.get("run_id")))
+    if all(n in green for n in names):
+        return "twin", {n: green[n] for n in names}
+    return "red", {}
+
+
+def twin_line(sha, red_id, twins, clear=False):
+    green_ids = sorted(set(twins.values()))
+    return "%s: sha %s red in run %s, every failed job (%s) green in push run %s" % (
+        "cleared" if clear else "twin", sha, red_id, ", ".join(sorted(twins)), ", ".join(green_ids))
+
+
 def flake_line(sha, red_id, green_id, partitions):
     return "flake: sha %s red in run %s, green in run %s (failed: %s)" % (
         sha, red_id, green_id, ", ".join(partitions) or "unknown")
@@ -158,7 +191,27 @@ def main(argv):
     f.add_argument("--run-id", required=True)
     f.add_argument("--runs-file", default="")
     f.add_argument("--partitions-file", default="")
+    t = sub.add_parser("twin-check")
+    t.add_argument("--sha", required=True)
+    t.add_argument("--run-id", required=True)
+    t.add_argument("--failed-file", default="")
+    t.add_argument("--twins-file", default="")
+    t.add_argument("--clear", action="store_true")
     a = p.parse_args(argv)
+
+    if a.cmd == "twin-check":
+        import json
+        try:
+            failed = [x.strip() for x in open(a.failed_file).read().splitlines() if x.strip()]
+            jobs = json.loads(open(a.twins_file).read())
+        except (OSError, ValueError):
+            failed, jobs = [], None
+        kind, twins = twin_decision(failed, jobs)
+        if kind == "twin":
+            print(twin_line(a.sha, a.run_id, twins, a.clear))
+            return 0
+        print("red")
+        return 1
 
     if a.cmd == "flake-check":
         try:
