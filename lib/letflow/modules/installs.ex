@@ -281,21 +281,8 @@ defmodule Letflow.Modules.Installs do
 
   defp maybe_unbind_step(multi, _module_id, _prefix, _to), do: multi
 
-  defp unbind_module_keys(repo, module_id, prefix) do
-    keys = module_process_keys(module_id)
-
-    if keys == [] do
-      0
-    else
-      {count, _} =
-        repo.delete_all(
-          from(b in Letflow.Definitions.ProcessDefinitionBinding, where: b.standard_key in ^keys),
-          prefix: prefix
-        )
-
-      count
-    end
-  end
+  defp unbind_module_keys(repo, module_id, prefix),
+    do: Letflow.Definitions.Bindings.remove_keys(repo, prefix, module_process_keys(module_id))
 
   defp module_process_keys(module_id) do
     with {:ok, entry_module} <- Catalog.fetch(module_id),

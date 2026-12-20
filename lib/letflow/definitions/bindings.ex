@@ -29,6 +29,21 @@ defmodule Letflow.Definitions.Bindings do
   alias Letflow.Definitions.{ProcessDefinition, ProcessDefinitionBinding}
   alias Letflow.Repo
 
+  @doc """
+  Removes the bindings of the given standard keys (module uninstall, T-4877). Only rows whose
+  `standard_key` is in `keys` go; copies and other keys stay. Returns the number removed.
+  """
+  def remove_keys(_repo, _prefix, []), do: 0
+
+  def remove_keys(repo, prefix, keys) when is_list(keys) and is_binary(prefix) do
+    {count, _} =
+      repo.delete_all(from(b in ProcessDefinitionBinding, where: b.standard_key in ^keys),
+        prefix: prefix
+      )
+
+    count
+  end
+
   @doc "The binding rows of the tenant, ordered by key."
   @spec list(prefix :: String.t()) :: [ProcessDefinitionBinding.t()]
   def list(prefix) when is_binary(prefix) do
