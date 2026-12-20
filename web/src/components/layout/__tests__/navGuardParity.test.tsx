@@ -19,13 +19,19 @@ import { definitionsMessages } from '@/pages/definitions/definitionsMessages'
 
 interface Guard {
   permission: string
+  /** The second permission the guard accepts (T-4699: the HR order register also opens for the director's read). */
+  orPermission?: string
   platformOnly: boolean
 }
 
 function findGuard(node: ReactNode): Guard | null {
   if (!isValidElement(node)) return null
-  const el = node as ReactElement<{ permission?: string; platformOnly?: boolean; children?: ReactNode }>
-  if (el.type === RequirePermission) return { permission: String(el.props.permission), platformOnly: !!el.props.platformOnly }
+  const el = node as ReactElement<{ permission?: string; orPermission?: string; platformOnly?: boolean; children?: ReactNode }>
+  if (el.type === RequirePermission) return {
+      permission: String(el.props.permission),
+      orPermission: el.props.orPermission == null ? undefined : String(el.props.orPermission),
+      platformOnly: !!el.props.platformOnly,
+    }
   return findGuard(el.props.children)
 }
 
@@ -60,14 +66,16 @@ const entries = [
 
 describe('N10 nav entry permission equals its route guard', () => {
   it.each(entries.map((e) => [e.to, e] as const))('%s', (to, e) => {
-    const guard = guards.get(to)
+    // a nav entry may carry a query (T-4699): the route is the path before it
+    const path = to.split('?')[0]
+    const guard = guards.get(path)
     if (guard === undefined) throw new Error(`no route object found for nav entry ${to}`)
     if (guard === null) {
-      expect(NO_GUARD.has(to), `${to} has no RequirePermission and is not listed in NO_GUARD`).toBe(true)
+      expect(NO_GUARD.has(path), `${to} has no RequirePermission and is not listed in NO_GUARD`).toBe(true)
       return
     }
-    expect(NO_GUARD.has(to), `${to} has a guard now: remove it from NO_GUARD`).toBe(false)
-    expect(guard.permission).toBe(e.permission)
+    expect(NO_GUARD.has(path), `${to} has a guard now: remove it from NO_GUARD`).toBe(false)
+    expect([guard.permission, guard.orPermission]).toContain(e.permission)
     expect(guard.platformOnly).toBe(e.platformOnly)
   })
 })
@@ -84,7 +92,7 @@ it('T-3298 a startable process entry (built from the server list) carries the pe
 it('T2012 every page is in the menu or has a documented exception', () => {
   const doc = readFileSync(resolve(__dirname, '../../../../../docs/design-system/navigation-exceptions.md'), 'utf8')
   const exceptions = new Set([...doc.matchAll(/^\| `([^`]+)` \| .+ \|$/gm)].map(m => m[1]))
-  const menu = new Set(entries.map(e => e.to))
+  const menu = new Set(entries.map(e => e.to.split('?')[0]))
   const pages = [...guards.keys()].filter(p => !menu.has(p)).sort()
   expect(pages.filter(p => !exceptions.has(p)), 'Pages missing a menu entry or documented exception').toEqual([])
   expect([...exceptions].filter(p => !guards.has(p)), 'Remove stale exceptions').toEqual([])

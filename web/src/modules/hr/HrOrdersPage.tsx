@@ -18,7 +18,10 @@ import { useEffect, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useAccess } from '@/auth/access'
 import { useHrQueryKeys } from './hrQueryKeys'
+import { HrSignOrdersInner } from './HrSignOrders'
+import { HR_ACCESS, HR_ORDERS_SIGN_READ } from './hrPermissions'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable } from '@/components/ui/DataTable'
@@ -54,6 +57,9 @@ const TONES: Record<string, StatusTone> = {
 
 /** The cap of the server's list; the notice says it when more rows exist. */
 const LIST_CAP = 500
+
+/** The value of the ready filter "Waiting for signature" of the state select. */
+const WAITING = 'waiting'
 
 function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boolean }) {
   const intl = useIntl()
@@ -91,8 +97,8 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
   }, [newOrder])
 
   const list = useQuery({
-    queryKey: keys.orders({ series, state, year }),
-    queryFn: () => hrApi.orders({ series, state: state || undefined, year: year || undefined }),
+    queryKey: keys.orders({ series, state: state === WAITING ? '' : state, year }),
+    queryFn: () => hrApi.orders({ series, state: state === WAITING ? undefined : state || undefined, year: year || undefined }),
     // The rows of the last series stay on the screen while the next one is read: the filters of the
     // register do not disappear under the reader when the tab changes.
     placeholderData: keepPreviousData,
@@ -101,7 +107,13 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
 
   const pdf = usePdfDownload(parseFilename)
 
-  const orders: HrOrder[] = list.data?.items ?? []
+  /** The ready filter "Waiting for signature" (T-4699): the approved and printed orders, oldest first. */
+  const orders: HrOrder[] =
+    state === WAITING
+      ? (list.data?.items ?? [])
+          .filter((o) => o.state === 'approved' || o.state === 'printed')
+          .sort((a, b) => a.order_date.localeCompare(b.order_date))
+      : (list.data?.items ?? [])
   const status = (list.error as { status?: number } | null | undefined)?.status
   const forbidden = list.isError && (status === 401 || status === 403)
 
@@ -137,7 +149,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
       () =>
         hrApi.printRegister({
           series,
-          state: state || undefined,
+          state: state === WAITING ? undefined : state || undefined,
           year: year || undefined,
           lang: getUiLocale() === 'kk' ? 'kk' : 'ru',
         }),
@@ -231,6 +243,7 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
                   width="s"
                   options={[
                     { value: '', label: t('hr.orders.all') },
+                    { value: WAITING, label: t('hr.sign.filter.waiting') },
                     ...['draft', 'executed', 'approved', 'printed', 'closed', 'cancelled'].map((s) => ({
                       value: s,
                       label: t(`hr.orders.state.${s}`),
@@ -326,9 +339,12 @@ function HrOrdersInner({ orderId, newOrder }: { orderId?: string; newOrder?: boo
 }
 
 export default function HrOrdersPage(props: { orderId?: string; newOrder?: boolean }) {
+  const access = useAccess()
+  // T-4699: a holder of the director's read WITHOUT the HR access opens the same register read-only.
+  const director = access.can(HR_ORDERS_SIGN_READ) && !access.can(HR_ACCESS)
   return (
     <HrIntlProvider>
-      <HrOrdersInner {...props} />
+      {director ? <HrSignOrdersInner orderId={props.orderId} /> : <HrOrdersInner {...props} />}
     </HrIntlProvider>
   )
 }
