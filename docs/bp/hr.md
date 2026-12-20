@@ -235,7 +235,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 ## BP-HR-23 -- Read the order register
 
-The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list, the read of one order and its history are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). PLANNED: the history of one order (not built) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, "Printed registers"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.
+The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list and the read of one order are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). The history of one order is built too (T-4826, the gap analysis P-02): GET /api/v1/modules/hr/orders/:id/history answers the facts of the order's life (created, changed, executed, approved, printed, closed, cancelled, deleted) with the actor and the instant, and the history of a deleted draft keeps its delete event. PLANNED: the section of the history on the order screen (the web half, P-03) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, "Printed registers"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.
 
 **Actors and their permissions.**
 
@@ -243,12 +243,12 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 
 **Steps.**
 
-1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /orders/:id/history (planned)`, `GET /api/v1/modules/hr/orders/print-register`, function `register list`, `history read`, `the printed register of the series (T-4592, built: the KZ default template, one line per order -- the number, the date, the kind, the employees and the state; no IIN, no document number)`
-   Result: built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number)
+1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /api/v1/modules/hr/orders/:id/history`, `GET /api/v1/modules/hr/orders/print-register`, function `register list`, `history read`, `the printed register of the series (T-4592, built: the KZ default template, one line per order -- the number, the date, the kind, the employees and the state; no IIN, no document number)`
+   Result: built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number); the history of one order (T-4826: the facts of the order's life, the actor and the instant; the delete event of a deleted draft)
 
 **Refusals.**
 
-- a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- a caller without HrAccess is refused at the request edge (403, the same answer for every id, so an id is no oracle); an id that is not an order of this tenant (unknown, another tenant) gets the plain 404; nothing changes
 
 **Runner scenario.**
 

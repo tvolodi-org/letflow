@@ -4807,11 +4807,11 @@
     "id": "BP-PLATFORM-54",
     "area": "platform",
     "title": "A tenant binds its own copy of a module process, so the module starts the copy instead of the standard (design, D-221 Q1 option 1)",
-    "description": "OWNER: tenants need their own business logic for the same step. PM decision 10 Dec 2026 (T-4391): option 1 of T-3386, a per-tenant binding standard key -> the tenant's chosen definition. PARTLY BUILT (T-4690, B1/B3/B4/B7-report): the binding row, the Bindings context, the name lookup at start in the stock posting, the run-time and activation treatment of a bound copy's locked nodes and the bound_copies list of the upgrade report exist; the route, the permission ProcessBindingsManage, the web screen, the assets and maintenance start and the uninstall deletion are NOT built (B2, B5, B6, B8, B9 of the design). The tenant administrator copies a module's standard process as a draft, edits only the unlocked nodes, binds the copy to the module's key with a reason and activates it; the module's start code reads the binding first and starts the copy by id, else the module's own stamped row; running cases keep their snapshot; the module's upgrade report lists the bound copies and flags a stale one. The design page names the table, the permission, the lookup places, what ensure_locked accepts and the exact function list: docs/bp/tenant-process-binding.md. Practice: registry/override per tenant; ISO 9001:2015 7.5.3 (a controlled copy names its source version); both UNVERIFIED. Today (READ): the three modules start a fixed name and refuse a foreign row.",
+    "description": "OWNER: tenants need their own business logic for the same step. PM decision 10 Dec 2026 (T-4391): option 1 of T-3386, a per-tenant binding standard key -> the tenant's chosen definition. PARTLY BUILT (T-4690, B1/B3/B4/B7-report; T-4861, B2): the binding row, the Bindings context, the name lookup at start in the stock posting, the run-time and activation treatment of a bound copy's locked nodes and the bound_copies list of the upgrade report exist, and so do the permission ProcessBindingsManage and the routes GET /process-bindings, PUT and DELETE /process-bindings/:standard_key (Letflow.Routers.ProcessBindings, B2); the web screen, the assets and maintenance start and the uninstall deletion are NOT built (B2, B5, B6, B8, B9 of the design). The tenant administrator copies a module's standard process as a draft, edits only the unlocked nodes, binds the copy to the module's key with a reason and activates it; the module's start code reads the binding first and starts the copy by id, else the module's own stamped row; running cases keep their snapshot; the module's upgrade report lists the bound copies and flags a stale one. The design page names the table, the permission, the lookup places, what ensure_locked accepts and the exact function list: docs/bp/tenant-process-binding.md. Practice: registry/override per tenant; ISO 9001:2015 7.5.3 (a controlled copy names its source version); both UNVERIFIED. Today (READ): the three modules start a fixed name and refuse a foreign row.",
     "actors": [
       {
         "role": "tenant administrator (binds, unbinds, reads the upgrade report)",
-        "permission": "ProcessBindingsManage (planned, TENANT_ADMIN only, shape of ApprovalRoutesManage); DefinitionsWrite and DefinitionsActivate for the copy itself"
+        "permission": "ProcessBindingsManage (TENANT_ADMIN only, shape of ApprovalRoutesManage); DefinitionsWrite and DefinitionsActivate for the copy itself"
       },
       {
         "role": "storekeeper (posts documents; the posting starts the bound copy)",
@@ -4852,13 +4852,15 @@
           "Letflow.Definitions.Bindings.run_stamp/2"
         ],
         "route": [
-          "PUT /process-bindings/:standard_key (planned)"
+          "GET /api/v1/process-bindings",
+          "PUT /api/v1/process-bindings/:standard_key"
         ],
         "code_refs": [
+          "lib/letflow/routers/process_bindings.ex",
           "lib/letflow/definitions/bindings.ex",
           "lib/letflow/modules/stock/documents/posting.ex"
         ],
-        "result": "one binding row per key plus an audit entry (context built; the route PUT /process-bindings/:standard_key and the screen are planned, B2/B8); refused locked_node_changed when a locked node differs, is added or is dropped"
+        "result": "one binding row per key plus an audit entry (context built; the route PUT /process-bindings/:standard_key is built (B2), the screen is planned, B8); refused locked_node_changed when a locked node differs, is added or is dropped"
       },
       {
         "actor": "storekeeper",
@@ -4892,9 +4894,10 @@
           "Letflow.Definitions.Bindings.unbind/3"
         ],
         "route": [
-          "DELETE /process-bindings/:standard_key (planned)"
+          "DELETE /api/v1/process-bindings/:standard_key"
         ],
         "code_refs": [
+          "lib/letflow/routers/process_bindings.ex",
           "lib/letflow/modules/upgrade_plan.ex"
         ],
         "result": "the report shows the copy and whether it is stale; unbind returns to the standard, the copy stays in the list"

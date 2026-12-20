@@ -92,7 +92,14 @@ defmodule Letflow.Routers.TenantSettings do
           # company set none, so the card, the "ending" pill and the mail agree.
           "stock.conclusion_warning_days" => TenantSettings.conclusion_warning_days(settings),
           "stock.conclusion_warning_user_ids" =>
-            TenantSettings.conclusion_warning_user_ids(settings)
+            TenantSettings.conclusion_warning_user_ids(settings),
+          # T-4820: the module settings that moved here. Absent keys read as nil (the module
+          # reader then falls back to the legacy module-row value and the default).
+          "assets.count_signer_role" => TenantSettings.assets_count_signer_role(settings),
+          "assets.count_freeze_limit_minutes" =>
+            TenantSettings.assets_count_freeze_limit_minutes(settings),
+          "assets.expiry_lead_days" => TenantSettings.assets_expiry_lead_days(settings),
+          "hr.unlinked_kinds" => TenantSettings.hr_unlinked_kinds(settings)
         })
 
       {:error, :not_found} ->

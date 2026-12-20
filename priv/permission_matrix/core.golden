@@ -3,8 +3,8 @@
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
 # modules: -
 # roles: 9
-# permissions: 73
-# rows: 657
+# permissions: 74
+# rows: 666
 # columns: role permission allowed owner via
 AGENT_RUNNER ApprovalRoutesManage false core -
 AGENT_RUNNER ApprovalRulesManage false core -
@@ -58,6 +58,7 @@ AGENT_RUNNER PhotosAdd false core -
 AGENT_RUNNER PhotosDelete false core -
 AGENT_RUNNER PlatformServicesManage false core -
 AGENT_RUNNER ProblemReportsManage false core -
+AGENT_RUNNER ProcessBindingsManage false core -
 AGENT_RUNNER PromotionsManage false core -
 AGENT_RUNNER PromotionsRead false core -
 AGENT_RUNNER PublicReadHandlesIssue false core -
@@ -131,6 +132,7 @@ CANDIDATE PhotosAdd false core -
 CANDIDATE PhotosDelete false core -
 CANDIDATE PlatformServicesManage false core -
 CANDIDATE ProblemReportsManage false core -
+CANDIDATE ProcessBindingsManage false core -
 CANDIDATE PromotionsManage false core -
 CANDIDATE PromotionsRead false core -
 CANDIDATE PublicReadHandlesIssue false core -
@@ -204,6 +206,7 @@ PLATFORM_ADMIN PhotosAdd true core core
 PLATFORM_ADMIN PhotosDelete true core core
 PLATFORM_ADMIN PlatformServicesManage true core core
 PLATFORM_ADMIN ProblemReportsManage true core core
+PLATFORM_ADMIN ProcessBindingsManage false core -
 PLATFORM_ADMIN PromotionsManage true core core
 PLATFORM_ADMIN PromotionsRead true core core
 PLATFORM_ADMIN PublicReadHandlesIssue true core core
@@ -277,6 +280,7 @@ PROCESS_DESIGNER PhotosAdd false core -
 PROCESS_DESIGNER PhotosDelete false core -
 PROCESS_DESIGNER PlatformServicesManage false core -
 PROCESS_DESIGNER ProblemReportsManage false core -
+PROCESS_DESIGNER ProcessBindingsManage false core -
 PROCESS_DESIGNER PromotionsManage false core -
 PROCESS_DESIGNER PromotionsRead false core -
 PROCESS_DESIGNER PublicReadHandlesIssue false core -
@@ -350,6 +354,7 @@ PROCESS_OPERATOR PhotosAdd false core -
 PROCESS_OPERATOR PhotosDelete false core -
 PROCESS_OPERATOR PlatformServicesManage false core -
 PROCESS_OPERATOR ProblemReportsManage false core -
+PROCESS_OPERATOR ProcessBindingsManage false core -
 PROCESS_OPERATOR PromotionsManage false core -
 PROCESS_OPERATOR PromotionsRead false core -
 PROCESS_OPERATOR PublicReadHandlesIssue false core -
@@ -423,6 +428,7 @@ STOREKEEPER PhotosAdd false core -
 STOREKEEPER PhotosDelete false core -
 STOREKEEPER PlatformServicesManage false core -
 STOREKEEPER ProblemReportsManage false core -
+STOREKEEPER ProcessBindingsManage false core -
 STOREKEEPER PromotionsManage false core -
 STOREKEEPER PromotionsRead false core -
 STOREKEEPER PublicReadHandlesIssue false core -
@@ -496,6 +502,7 @@ TASK_WORKER PhotosAdd false core -
 TASK_WORKER PhotosDelete false core -
 TASK_WORKER PlatformServicesManage false core -
 TASK_WORKER ProblemReportsManage false core -
+TASK_WORKER ProcessBindingsManage false core -
 TASK_WORKER PromotionsManage false core -
 TASK_WORKER PromotionsRead false core -
 TASK_WORKER PublicReadHandlesIssue false core -
@@ -569,6 +576,7 @@ TENANT_ADMIN PhotosAdd true core core
 TENANT_ADMIN PhotosDelete true core core
 TENANT_ADMIN PlatformServicesManage false core -
 TENANT_ADMIN ProblemReportsManage false core -
+TENANT_ADMIN ProcessBindingsManage true core core
 TENANT_ADMIN PromotionsManage true core core
 TENANT_ADMIN PromotionsRead true core core
 TENANT_ADMIN PublicReadHandlesIssue true core core
@@ -642,6 +650,7 @@ TENANT_AUDITOR PhotosAdd false core -
 TENANT_AUDITOR PhotosDelete false core -
 TENANT_AUDITOR PlatformServicesManage false core -
 TENANT_AUDITOR ProblemReportsManage false core -
+TENANT_AUDITOR ProcessBindingsManage false core -
 TENANT_AUDITOR PromotionsManage false core -
 TENANT_AUDITOR PromotionsRead true core core
 TENANT_AUDITOR PublicReadHandlesIssue false core -

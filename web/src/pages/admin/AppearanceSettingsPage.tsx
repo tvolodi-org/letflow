@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/Button'
 import { TenantLayoutDefault } from './TenantLayoutDefault'
 import { CompanyNameTimezone } from './CompanyNameTimezone'
 import { ConclusionWarnings } from './ConclusionWarnings'
+import { ModuleSettings } from './ModuleSettings'
 import { CompanyLogo } from './CompanyLogo'
 import { CompanyConfigBundle } from './CompanyConfigBundle'
 import { useToast } from '@/hooks/useToast'
@@ -188,6 +189,7 @@ export default function AppearanceSettingsPage() {
       <CompanyNameTimezone />
       <TenantLayoutDefault />
       <ConclusionWarnings />
+      <ModuleSettings />
       <CompanyLogo />
       <CompanyConfigBundle />
     </div>
