@@ -164,6 +164,44 @@ defmodule Letflow.Routers.TenantModulesUpgradePlanTest do
       refute report["up_to_date"]
     end
 
+    test "P4b T-4877 the report lists the tenant's bound copies of this module's keys", ctx do
+      age!(ctx.schema, "0.9.0", @old_hash)
+      assert plan!(ctx.tok_a)["bound_copies"] == []
+
+      copy =
+        %ProcessDefinition{}
+        |> Ecto.Changeset.change(%{
+          name: "my-receipt",
+          version: "1",
+          status: :active,
+          graph: %{"nodes" => [], "edges" => []},
+          created_by: Ecto.UUID.generate()
+        })
+        |> Repo.insert!(prefix: ctx.schema)
+
+      for key <- ["stock_receipt", "not_a_stock_key"] do
+        Repo.insert!(
+          %Letflow.Definitions.ProcessDefinitionBinding{
+            standard_key: key,
+            definition_id: copy.id,
+            based_on_key: key,
+            based_on_version: 1,
+            changed_by: Ecto.UUID.generate(),
+            changed_at: DateTime.utc_now(),
+            reason: "test"
+          },
+          prefix: ctx.schema
+        )
+      end
+
+      assert [row] = plan!(ctx.tok_a)["bound_copies"]
+      assert row["standard_key"] == "stock_receipt"
+      assert row["definition_id"] == copy.id
+      assert row["based_on_version"] == 1
+      assert Map.has_key?(row, "standard_version_in_this_upgrade")
+      assert is_boolean(row["stale"])
+    end
+
     test "P4c the marker follows the path and moves the hash; neither case is a 409", ctx do
       age!(ctx.schema, "0.9.0", @old_hash)
       without = plan(ctx.tok_a) |> P.status!(200)

@@ -226,6 +226,7 @@ defmodule Letflow.Modules.Installs do
         prefix: prefix
       )
       |> maybe_ledger_storage_step(module_id, prefix, to)
+      |> maybe_unbind_step(module_id, prefix, to)
       |> Multi.run(:audit, fn repo, %{row: row} ->
         Audit.insert_entry(
           repo,
@@ -267,6 +268,44 @@ defmodule Letflow.Modules.Installs do
   end
 
   defp maybe_ledger_storage_step(multi, _module_id, _prefix, _to), do: multi
+
+  # T-4877 (process binding B7, design `docs/bp/tenant-process-binding.md` section 5, function 12):
+  # uninstalling a module deletes the bindings of ITS process keys (the pack's `definitions`), and
+  # nothing else: the copies stay ordinary definitions, other modules' bindings stay. Reactivation
+  # does not restore them.
+  defp maybe_unbind_step(multi, module_id, prefix, :uninstalled) do
+    Multi.run(multi, :unbind, fn repo, _changes ->
+      {:ok, unbind_module_keys(repo, module_id, prefix)}
+    end)
+  end
+
+  defp maybe_unbind_step(multi, _module_id, _prefix, _to), do: multi
+
+  defp unbind_module_keys(repo, module_id, prefix) do
+    keys = module_process_keys(module_id)
+
+    if keys == [] do
+      0
+    else
+      {count, _} =
+        repo.delete_all(
+          from(b in Letflow.Definitions.ProcessDefinitionBinding, where: b.standard_key in ^keys),
+          prefix: prefix
+        )
+
+      count
+    end
+  end
+
+  defp module_process_keys(module_id) do
+    with {:ok, entry_module} <- Catalog.fetch(module_id),
+         pack_path when is_binary(pack_path) <- Map.get(entry_module.manifest(), :pack),
+         {:ok, %{} = document} <- read_pack_document(pack_path) do
+      for %{"process_key" => key} <- List.wrap(document["definitions"]), is_binary(key), do: key
+    else
+      _no_pack -> []
+    end
+  end
 
   # The ledger ids come only from the compiled manifest (Catalog rule 18 validated them), the prefix
   # only from `opts[:prefix]`. A manifest without the `:ledger` key runs no statement. Ids are unique
