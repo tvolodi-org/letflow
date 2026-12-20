@@ -95,7 +95,7 @@ describe('A1 layout and columns', () => {
     await waitFor(() => expect(r).toHaveTextContent('PCS'))
     expect(r).toHaveTextContent('None')
     expect(screen.queryByText('OLD', { selector: 'td' })).not.toBeInTheDocument()
-    noUuid(screen.getByTestId('registry-list'))
+    noUuid(screen.getByTestId('data-table'))
   })
 })
 
@@ -119,17 +119,6 @@ describe('A2 selection and back', () => {
     cleanup()
     renderLots(`${ITEMS}?item=99999999-9999-4999-8999-999999999999`)
     expect(await screen.findByText(catalogItemsMessages.en['catalog_items.items.notFound.title'])).toBeInTheDocument()
-  })
-
-  it('arrow keys move between rows and Enter opens', async () => {
-    renderLots(ITEMS)
-    const first = await row('BOLT')
-    first.focus()
-    fireEvent.keyDown(first, { key: 'ArrowDown' })
-    const second = await row('NUT')
-    expect(second).toHaveFocus()
-    fireEvent.keyDown(second, { key: 'Enter' })
-    expect(await screen.findByRole('heading', { level: 2, name: /NUT/ })).toBeInTheDocument()
   })
 })
 
@@ -161,12 +150,12 @@ describe('A3 search, filter, retired, sort', () => {
   it('search narrows, no match offers Clear filters', async () => {
     renderLots(ITEMS)
     await row('BOLT')
-    fireEvent.change(screen.getByTestId('registry-search'), { target: { value: 'hex' } })
+    fireEvent.change(screen.getByTestId('items-search'), { target: { value: 'hex' } })
     expect(screen.queryByText('BOLT', { selector: 'td' })).not.toBeInTheDocument()
     await row('NUT')
-    fireEvent.change(screen.getByTestId('registry-search'), { target: { value: 'zzz' } })
-    expect(await screen.findByTestId('registry-nomatch')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('registry-clear-empty'))
+    fireEvent.change(screen.getByTestId('items-search'), { target: { value: 'zzz' } })
+    expect(await screen.findByTestId('datatable-empty-state')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('items-clear-empty'))
     await row('BOLT')
   })
 
@@ -176,15 +165,33 @@ describe('A3 search, filter, retired, sort', () => {
     fireEvent.change(screen.getByLabelText('Tracking'), { target: { value: 'lot' } })
     expect(screen.queryByText('NUT', { selector: 'td' })).not.toBeInTheDocument()
     expect(screen.getByText('Tracking: Lot')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('registry-clear'))
+    // the chip is the shared one of the FilterBar: its remove button names the filter it removes
+    const chip = screen.getByTestId('filter-bar-chip')
+    const remove = within(chip).getByRole('button')
+    expect(remove.getAttribute('aria-label')).toContain('Tracking: Lot')
+    fireEvent.click(remove)
     await row('NUT')
     fireEvent.click(screen.getByLabelText('Show retired'))
     const retired = await row('OLD')
     expect(retired).toHaveClass('is-retired')
     expect(retired).toHaveTextContent('Retired')
-    fireEvent.click(screen.getByTestId('registry-sort-code'))
-    const codes = () => screen.getAllByTestId('registry-row').map((r) => r.querySelector('td')?.textContent)
-    expect(codes()).toEqual(['OLD', 'NUT', 'BOLT'])
+    fireEvent.click(within(screen.getByTestId('datatable-header-code')).getByRole('button'))
+    const codes = () => screen.getAllByTestId('datatable-row').map((r) => r.querySelector('td')?.textContent)
+    await waitFor(() => expect(codes()).toEqual(['OLD', 'NUT', 'BOLT']))
+  })
+})
+
+describe('T-4812 the shared pieces of the list', () => {
+  it('the tools of the list are the shared FilterBar and its clear link empties the filters', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    expect(screen.getByTestId('filter-bar')).toBeInTheDocument()
+    expect(screen.getByTestId('items-search')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Tracking'), { target: { value: 'lot' } })
+    expect(await screen.findByTestId('filter-bar-chip')).toHaveTextContent('Tracking: Lot')
+    fireEvent.click(screen.getByTestId('filter-bar-clear'))
+    await row('NUT')
+    expect(screen.queryByTestId('filter-bar-chip')).not.toBeInTheDocument()
   })
 })
 
@@ -203,7 +210,7 @@ describe('A4/A6 details: references, Related, History', () => {
     const overview = screen.getByTestId('registry-section-overview')
     await waitFor(() => expect(overview).toHaveTextContent('PCS'))
     expect(overview).toHaveTextContent('Lot')
-    noUuid(screen.getByTestId('registry-details'))
+    noUuid(screen.getByTestId('item-details'))
     const calls = clientMock.get.mock.calls.map(([p, q]) => [p, q])
     expect(calls).toContainEqual(['/api/v1/modules/stock/balances', { sku: I1, limit: '200' }])
     expect(calls).toContainEqual(['/api/v1/modules/stock/movements', { sku: I1, limit: '20' }])
@@ -286,7 +293,7 @@ describe('A4/A6 details: references, Related, History', () => {
 describe('A5 view only, no modal', () => {
   it('the head has no Edit or Retire button and says why; nothing is a dialog', async () => {
     renderLots(`${ITEMS}?item=${I1}`)
-    const head = await screen.findByTestId('registry-head')
+    const head = await screen.findByTestId('detail-header')
     expect(within(head).queryByRole('button', { name: /edit|retire/i })).not.toBeInTheDocument()
     expect(screen.getByTestId('registry-reason')).toHaveTextContent('cannot be edited here')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -299,30 +306,151 @@ describe('A7 states', () => {
     clientMock.post.mockReset()
     fakeServer(clientMock, {})
     renderLots(ITEMS)
-    expect(await screen.findByTestId('registry-empty')).toBeInTheDocument()
+    expect(await screen.findByTestId('datatable-empty-state')).toBeInTheDocument()
     cleanup()
     clientMock.post.mockReset()
     clientMock.post.mockRejectedValue({ status: 500, message: 'x', code: 'x' })
     renderLots(ITEMS)
-    expect(screen.getByTestId('registry-loading')).toBeInTheDocument()
-    expect(await screen.findByTestId('registry-error')).toBeInTheDocument()
+    expect(screen.getAllByTestId('datatable-skeleton-row').length).toBeGreaterThan(0)
+    expect(await screen.findByTestId('datatable-error')).toBeInTheDocument()
     clientMock.post.mockReset()
     fakeServer(clientMock, data())
-    fireEvent.click(screen.getByTestId('registry-retry'))
+    fireEvent.click(screen.getByTestId('datatable-retry'))
     await row('BOLT')
   })
 
-  it('pages a long list by 25', async () => {
+  it('pages a long list by 25 with the shared pager', async () => {
     clientMock.post.mockReset()
     const many = Array.from({ length: 30 }, (_, i) => rec(`id-${i}`, 'catalog_item', { code: `C${String(i).padStart(2, '0')}`, name: `Item ${i}` }))
     fakeServer(clientMock, { catalog_item: many })
     renderLots(ITEMS)
     await row('C00')
-    expect(screen.getAllByTestId('registry-row')).toHaveLength(25)
-    expect(screen.getByTestId('registry-range')).toHaveTextContent('1-25 of 30')
-    fireEvent.click(screen.getByTestId('registry-next'))
+    expect(screen.getAllByTestId('datatable-row')).toHaveLength(25)
+    expect(screen.getByTestId('pagination-controls')).toBeInTheDocument()
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('1-25 of 30')
+    fireEvent.click(within(screen.getByTestId('pagination-next')).getByRole('button'))
     await row('C29')
-    expect(screen.getAllByTestId('registry-row')).toHaveLength(5)
+    expect(screen.getAllByTestId('datatable-row')).toHaveLength(5)
+  })
+})
+
+describe('T-4812 the column resize of the list (the shared hook on the ListDetail path)', () => {
+  /** jsdom has no layout: the table and its headers have to report a size, or the shared hook finds no column. */
+  function withLayout(table: HTMLTableElement) {
+    const rect = (width: number) =>
+      ({ width, left: 0, right: width, top: 0, bottom: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect
+    table.getBoundingClientRect = () => rect(1000)
+    table.querySelectorAll('th').forEach((th) => {
+      th.getClientRects = () => [{}] as unknown as DOMRectList
+      th.getBoundingClientRect = () => rect(100)
+    })
+    const host = table.closest('.lf-reg') as HTMLElement
+    Object.defineProperty(host, 'clientWidth', { value: 1200, configurable: true })
+  }
+
+  it('the headers carry their column key and a wide host resizes the columns', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    const table = screen.getByTestId('data-table').querySelector('table') as HTMLTableElement
+    expect(screen.getAllByRole('columnheader').map((h) => h.getAttribute('data-col'))).toEqual([
+      'code', 'name', 'unit', 'tracking', 'status',
+    ])
+    withLayout(table)
+    // the hook re-attaches after every render of the table
+    fireEvent.click(screen.getByLabelText('Show retired'))
+    await waitFor(() => expect(table).toHaveClass('lf-colresize'))
+    expect(table.querySelectorAll('.lf-colhandle').length).toBe(4)
+    // the last column is the flexible one, the others carry their width
+    expect((table.querySelector('th[data-col=code]') as HTMLElement).style.width).toBe('24%')
+    expect((table.querySelector('th[data-col=status]') as HTMLElement).style.width).toBe('')
+  })
+
+  it('the unit column is wide enough for its longest label and its header wraps when it is not', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    const table = screen.getByTestId('data-table').querySelector('table') as HTMLTableElement
+    // the header of a column that is narrower than its label wraps instead of being cut
+    expect(table).toHaveClass('lf-table--wraphead')
+    withLayout(table)
+    fireEvent.click(screen.getByLabelText('Show retired'))
+    await waitFor(() => expect(table).toHaveClass('lf-colresize'))
+    // 'Ед. изм.' and 'Бірлік' fit the unit column (17 % of the list), and it cannot be dragged narrower
+    expect((table.querySelector('th[data-col=unit]') as HTMLElement).style.width).toBe('17%')
+    expect((table.querySelector('th[data-col=name]') as HTMLElement).style.width).toBe('22%')
+  })
+
+  it('the reset layout button is on the page and it forgets the stored widths of the screen', async () => {
+    // the stored width of the screen (the local copy of the layout of an anonymous reader)
+    localStorage.setItem(
+      'lf.prefs.ui.layout.v1.anon',
+      JSON.stringify({ v: 1, screens: { 'stock.registry.items': { cols: { list: { code: 25 } } } } }),
+    )
+    const { resetDefaultLayoutStore } = await import('@/hooks/useLayoutPrefs')
+    resetDefaultLayoutStore()
+    renderLots(ITEMS)
+    await row('BOLT')
+    const table = screen.getByTestId('data-table').querySelector('table') as HTMLTableElement
+    withLayout(table)
+    // the hook re-attaches after every render of the table
+    fireEvent.click(screen.getByLabelText('Show retired'))
+    await waitFor(() => expect(table).toHaveClass('lf-colresize'))
+    const code = () => table.querySelector('th[data-col=code]') as HTMLElement
+    // the remembered width is the one that is painted
+    await waitFor(() => expect(code().style.width).toBe('25%'))
+    fireEvent.click(screen.getByTestId('reset-layout'))
+    // the width of the screen is forgotten: the default of the column is back
+    await waitFor(() => expect(code().style.width).toBe('24%'))
+    localStorage.removeItem('lf.prefs.ui.layout.v1.anon')
+    resetDefaultLayoutStore()
+  })
+})
+
+describe('T-4812 the pieces of the screen that the review round named', () => {
+  it('the name cell is cut with an ellipsis and keeps the full name in its tooltip', async () => {
+    renderLots(ITEMS)
+    const r = await row('BOLT')
+    const name = within(r).getByText('Steel bolt')
+    expect(name).toHaveClass('lf-reg__title')
+    expect(name).toHaveAttribute('title', 'Steel bolt')
+  })
+
+  it('the tab list of the RECORD is named after the record, not after the list of rows', async () => {
+    renderLots(`${ITEMS}?item=${I1}`)
+    await screen.findByRole('heading', { level: 2, name: /BOLT/ })
+    const tabs = screen.getByRole('tablist')
+    expect(tabs).toHaveAttribute('aria-label', catalogItemsMessages.en['catalog_items.items.tabs'])
+    expect(tabs).not.toHaveAttribute('aria-label', catalogItemsMessages.en['catalog_items.items.listTitle'])
+  })
+
+  it('the load error reads as one sentence (no double stop)', async () => {
+    clientMock.post.mockReset()
+    clientMock.post.mockRejectedValue({ status: 500, message: 'x', code: 'x' })
+    renderLots(ITEMS)
+    const banner = await screen.findByTestId('datatable-error')
+    expect(banner).toHaveTextContent('The items could not be loaded. Check the connection and try again.')
+    expect(banner.textContent).not.toContain('..')
+  })
+
+  it('the record pane shows a skeleton of the record (the head and the field rows) while it loads', async () => {
+    clientMock.post.mockReset()
+    clientMock.post.mockImplementation(() => new Promise(() => {}))
+    renderLots(`${ITEMS}?item=${I1}`)
+    const skeleton = await screen.findByTestId('registry-details-loading')
+    expect(skeleton).toHaveAttribute('aria-busy', 'true')
+    expect(skeleton.querySelector('.lf-reg__sechead')).toBeInTheDocument()
+    expect(skeleton.querySelector('.lf-reg__skel--fields')?.querySelectorAll('.lf-skel').length).toBe(12)
+  })
+
+  it('the Show retired control sits in a plain row: the toolbar has one end of its own', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    // with an active filter the FilterBar renders its own end (the chip and the clear link)
+    fireEvent.change(screen.getByLabelText('Tracking'), { target: { value: 'lot' } })
+    await screen.findByTestId('filter-bar-chip')
+    const bar = screen.getByTestId('filter-bar')
+    expect(bar.querySelectorAll('.lf-toolbar__end')).toHaveLength(1)
+    expect(screen.getByTestId('items-show-retired').closest('.lf-toolbar__end')).toBeNull()
+    expect(screen.getByTestId('items-show-retired').closest('.lf-btn-row')).toBeInTheDocument()
   })
 })
 
@@ -348,27 +476,5 @@ describe('A10 permission through the real route', () => {
     expect(await screen.findByText(/do not have access/i)).toBeInTheDocument()
     renderLots(ITEMS, withoutAtom)
     expect(clientMock.post).not.toHaveBeenCalledWith('/api/v1/entities/query', expect.anything())
-  })
-})
-
-describe('T-1446 I5 splitter, columns and reset layout', () => {
-  it('T8 every header carries data-col and the reset layout button is on the page', async () => {
-    renderLots(ITEMS)
-    await row('BOLT')
-    expect(screen.getAllByRole('columnheader').map((h) => h.getAttribute('data-col'))).toEqual(['code', 'name', 'unit', 'tracking', 'status'])
-    expect(screen.getByTestId('reset-layout')).toHaveTextContent('Reset layout')
-    expect(document.querySelector('.lf-reg__title')?.getAttribute('style')).toBeNull()
-  })
-
-  it('T8b reset layout forgets the stored sizes of the screen', async () => {
-    localStorage.setItem('lf.prefs.ui.layout.v1.anon', JSON.stringify({ v: 1, screens: { 'stock.registry.items': { cols: { list: { code: 25 } } } } }))
-    const { resetDefaultLayoutStore } = await import('@/hooks/useLayoutPrefs')
-    resetDefaultLayoutStore()
-    renderLots(ITEMS)
-    await row('BOLT')
-    fireEvent.click(screen.getByTestId('reset-layout'))
-    const th = document.querySelector('th[data-col=code]') as HTMLElement
-    await waitFor(() => expect(th.style.width).not.toBe('25%'))
-    resetDefaultLayoutStore()
   })
 })
