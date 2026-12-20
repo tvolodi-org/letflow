@@ -3,6 +3,11 @@
  *  Related, History). Under 900 px the selected record replaces the list (ListDetail back button; Escape closes the record unless the codes dialog is open). The selected item lives in
  *  the URL (`?item=<record id>`), so Back and a reload keep it.
  *
+ *  The pieces are the shared ones of the design system: the FilterBar (search, tracking filter, Show retired, the
+ *  removable chip of the active filter), the DataTable (the rows, the sort, the loading / empty / error states) and
+ *  the PaginationControls (the pager of the list). The class `lf-table--wraphead` lets a header that is longer than
+ *  its column wrap instead of being cut.
+ *
  *  Read only: no write route exists for catalog_item (the generic entity routes answer 403 entity_type_managed and
  *  a new route needs a module manifest change), so the details head shows a view-only line and no Edit / Retire
  *  button. Wiring an edit form waits for the backend routes. */
@@ -15,11 +20,12 @@ import { Select } from '@/components/ui/Select'
 import { ResetLayoutButton } from '@/components/ui/layout/ResetLayoutButton'
 import { useColResize } from '@/components/ui/layout/ColumnResize'
 import { ListDetail } from '@/components/ui/listDetail'
-import { X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { Field } from '@/components/ui/Field'
+import { FilterBar } from '@/components/ui/FilterBar'
+import { PaginationControls } from '@/components/ui/PaginationControls'
 import { useReferenceLabels } from '@/lib/references'
 import { DELETED_FALSE } from '../catalogItems.api'
 import { CatalogItemsIntlProvider } from '../CatalogItemsIntlProvider'
@@ -27,7 +33,7 @@ import { CatalogItemsBoundary, useLotRows } from '../CatalogItemsShell'
 import { CATALOG_ITEM } from '../catalogItemsModel'
 import { ItemBlank, ItemDetails, ItemDetailsSkeleton, ItemNotFound } from './ItemDetails'
 import {
-  TRACKING_POLICIES, filterItems, pageCountOf, pageOf, sortItems, toItemRow,
+  ITEMS_PAGE_SIZE, TRACKING_POLICIES, filterItems, pageOf, sortItems, toItemRow,
   type ItemRow, type ItemSortKey, type SortDir, type TrackingPolicy,
 } from './itemsModel'
 
@@ -36,18 +42,26 @@ const FILTERS = [DELETED_FALSE]
 /** Layout screen id: splitter and column widths are remembered under it (ui.layout). */
 const ITEMS_SCREEN = 'stock.registry.items'
 /** The widths of the columns of the list (percent, and the smallest width in px). The last column is the
- *  flexible one: it takes what is left. The list is resizable by drag and remembers the widths per screen. */
+ *  flexible one: it takes what is left. The list is resizable by drag and remembers the widths per screen.
+ *  The unit column is wide enough for its longest label ('Ед. изм.', 'Бірлік'); the header of a column that is
+ *  narrower still wraps instead of being cut (the class `lf-table--wraphead` of the table below). */
 const COLUMN_WIDTHS = [
-  { id: 'code', w: 25, min: 80 },
-  { id: 'name', w: 28, min: 100 },
-  { id: 'unit', w: 10, min: 50 },
+  { id: 'code', w: 24, min: 80 },
+  { id: 'name', w: 22, min: 100 },
+  { id: 'unit', w: 17, min: 80 },
   { id: 'tracking', w: 14, min: 70 },
   { id: 'status', w: 0, min: 90 },
 ]
 
-interface ItemsProps { initialItemId?: string; initialCodesDialog?: "new" | "pick" }
+interface ItemsProps {
+  initialItemId?: string
+  initialCodesDialog?: "new" | "pick"
+  /** The filters the screen opens with (the screen harness shows the chip and the no-match state). */
+  initialSearch?: string
+  initialTracking?: TrackingPolicy
+}
 
-function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
+function ItemsInner({ initialItemId, initialCodesDialog, initialSearch, initialTracking }: ItemsProps) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id: `catalog_items.items.${id}` }, values)
   const [params, setParams] = useSearchParams()
@@ -55,8 +69,8 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
   const [initial, setInitial] = useState(initialItemId ?? null)
   const selectedId = params.get(ITEM_PARAM) ?? initial
 
-  const [q, setQ] = useState('')
-  const [tracking, setTracking] = useState<TrackingPolicy | ''>('')
+  const [q, setQ] = useState(initialSearch ?? '')
+  const [tracking, setTracking] = useState<TrackingPolicy | ''>(initialTracking ?? '')
   const [showRetired, setShowRetired] = useState(false)
   const [sortKey, setSortKey] = useState<ItemSortKey>('code')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
@@ -129,10 +143,18 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
   const hasFilter = q.trim() !== '' || tracking !== ''
   const selected = selectedId ? all.find((r) => r.id === selectedId) : undefined
   const detailOpen = selectedId !== null
-  const pageCount = pageCountOf(sorted.length)
+
+  const chips = tracking
+    ? [{ id: 'tracking', label: `${t('filterTracking')}: ${t(`tracking.${tracking}`)}` }]
+    : []
 
   const toolbar = (
-    <div className="lf-toolbar">
+    <FilterBar
+      activeChips={chips}
+      onRemoveChip={(id) => { if (id === 'tracking') reset(setTracking)('') }}
+      onClear={clearFilters}
+      labels={{ clear: t('clear'), remove: t('removeFilter') }}
+    >
       <Field label={t('search')} hideLabel width="m">
         <input autoComplete="off" placeholder={t('search')} value={q} onChange={(e) => reset(setQ)(e.target.value)} data-testid="items-search" />
       </Field>
@@ -148,14 +170,7 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
       <div className="lf-toolbar__end">
         <Checkbox label={t('showRetired')} checked={showRetired} onChange={reset(setShowRetired)} data-testid="items-show-retired" />
       </div>
-      {tracking && (
-        <div className="lf-chips">
-          <button type="button" className="lf-chip" aria-label={`${t('removeFilter')}: ${t('filterTracking')}`} onClick={() => reset(setTracking)('')} data-testid="items-chip-tracking">
-            {t('filterTracking')}: {t(`tracking.${tracking}`)} <X className="lf-icon" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-    </div>
+    </FilterBar>
   )
 
   const emptyAction = hasFilter ? (
@@ -183,19 +198,26 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
       labels={{ loading: t('loading'), retry: t('retry') }}
       sort={{ columnId: sortKey, direction: sortDir }}
       onSortChange={(id) => sortBy(id)}
+      tableProps={{ className: 'lf-table--wraphead' }}
     />
   )
 
   const footer = sorted.length > 0 ? (
-    <div className="lf-pager" data-testid="items-pager">
-      <span className="lf-muted" data-testid="items-range">{t('range', { from: shown.from, to: shown.to, total: sorted.length })}</span>
-      <Button variant="secondary" size="sm" disabled={shown.page <= 1} onClick={() => setPage(shown.page - 1)} data-testid="items-prev">
-        {t('prev')}
-      </Button>
-      <Button variant="secondary" size="sm" disabled={shown.page >= pageCount} onClick={() => setPage(shown.page + 1)} data-testid="items-next">
-        {t('next')}
-      </Button>
-    </div>
+    <PaginationControls
+      page={shown.page}
+      pageSize={ITEMS_PAGE_SIZE}
+      totalItems={sorted.length}
+      onPageChange={(p) => setPage(p)}
+      labels={{
+        showing: t('showing'),
+        of: t('of'),
+        previous: t('prev'),
+        next: t('next'),
+        page: t('page'),
+        itemsPerPage: t('itemsPerPage'),
+        pages: t('pages'),
+      }}
+    />
   ) : undefined
 
   let details
@@ -221,13 +243,18 @@ function ItemsInner({ initialItemId, initialCodesDialog }: ItemsProps) {
   )
 }
 
-export default function ItemsPage({ initialItemId, initialCodesDialog }: ItemsProps = {}) {
+export default function ItemsPage({ initialItemId, initialCodesDialog, initialSearch, initialTracking }: ItemsProps = {}) {
   const query = useLotRows(CATALOG_ITEM, 'items', FILTERS, { sortField: 'code' })
   return (
     <CatalogItemsIntlProvider>
       <ItemsHeader />
       <CatalogItemsBoundary queries={[query]}>
-        <ItemsInner initialItemId={initialItemId} initialCodesDialog={initialCodesDialog} />
+        <ItemsInner
+          initialItemId={initialItemId}
+          initialCodesDialog={initialCodesDialog}
+          initialSearch={initialSearch}
+          initialTracking={initialTracking}
+        />
       </CatalogItemsBoundary>
     </CatalogItemsIntlProvider>
   )

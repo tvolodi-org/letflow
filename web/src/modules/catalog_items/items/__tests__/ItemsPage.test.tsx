@@ -165,7 +165,11 @@ describe('A3 search, filter, retired, sort', () => {
     fireEvent.change(screen.getByLabelText('Tracking'), { target: { value: 'lot' } })
     expect(screen.queryByText('NUT', { selector: 'td' })).not.toBeInTheDocument()
     expect(screen.getByText('Tracking: Lot')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('items-chip-tracking'))
+    // the chip is the shared one of the FilterBar: its remove button names the filter it removes
+    const chip = screen.getByTestId('filter-bar-chip')
+    const remove = within(chip).getByRole('button')
+    expect(remove.getAttribute('aria-label')).toContain('Tracking: Lot')
+    fireEvent.click(remove)
     await row('NUT')
     fireEvent.click(screen.getByLabelText('Show retired'))
     const retired = await row('OLD')
@@ -174,6 +178,20 @@ describe('A3 search, filter, retired, sort', () => {
     fireEvent.click(within(screen.getByTestId('datatable-header-code')).getByRole('button'))
     const codes = () => screen.getAllByTestId('datatable-row').map((r) => r.querySelector('td')?.textContent)
     await waitFor(() => expect(codes()).toEqual(['OLD', 'NUT', 'BOLT']))
+  })
+})
+
+describe('T-4812 the shared pieces of the list', () => {
+  it('the tools of the list are the shared FilterBar and its clear link empties the filters', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    expect(screen.getByTestId('filter-bar')).toBeInTheDocument()
+    expect(screen.getByTestId('items-search')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Tracking'), { target: { value: 'lot' } })
+    expect(await screen.findByTestId('filter-bar-chip')).toHaveTextContent('Tracking: Lot')
+    fireEvent.click(screen.getByTestId('filter-bar-clear'))
+    await row('NUT')
+    expect(screen.queryByTestId('filter-bar-chip')).not.toBeInTheDocument()
   })
 })
 
@@ -301,15 +319,16 @@ describe('A7 states', () => {
     await row('BOLT')
   })
 
-  it('pages a long list by 25', async () => {
+  it('pages a long list by 25 with the shared pager', async () => {
     clientMock.post.mockReset()
     const many = Array.from({ length: 30 }, (_, i) => rec(`id-${i}`, 'catalog_item', { code: `C${String(i).padStart(2, '0')}`, name: `Item ${i}` }))
     fakeServer(clientMock, { catalog_item: many })
     renderLots(ITEMS)
     await row('C00')
     expect(screen.getAllByTestId('datatable-row')).toHaveLength(25)
-    expect(screen.getByTestId('items-range')).toHaveTextContent('1-25 of 30')
-    fireEvent.click(screen.getByTestId('items-next'))
+    expect(screen.getByTestId('pagination-controls')).toBeInTheDocument()
+    expect(screen.getByTestId('pagination-summary')).toHaveTextContent('1-25 of 30')
+    fireEvent.click(within(screen.getByTestId('pagination-next')).getByRole('button'))
     await row('C29')
     expect(screen.getAllByTestId('datatable-row')).toHaveLength(5)
   })
@@ -342,8 +361,22 @@ describe('T-4812 the column resize of the list (the shared hook on the ListDetai
     await waitFor(() => expect(table).toHaveClass('lf-colresize'))
     expect(table.querySelectorAll('.lf-colhandle').length).toBe(4)
     // the last column is the flexible one, the others carry their width
-    expect((table.querySelector('th[data-col=code]') as HTMLElement).style.width).toBe('25%')
+    expect((table.querySelector('th[data-col=code]') as HTMLElement).style.width).toBe('24%')
     expect((table.querySelector('th[data-col=status]') as HTMLElement).style.width).toBe('')
+  })
+
+  it('the unit column is wide enough for its longest label and its header wraps when it is not', async () => {
+    renderLots(ITEMS)
+    await row('BOLT')
+    const table = screen.getByTestId('data-table').querySelector('table') as HTMLTableElement
+    // the header of a column that is narrower than its label wraps instead of being cut
+    expect(table).toHaveClass('lf-table--wraphead')
+    withLayout(table)
+    fireEvent.click(screen.getByLabelText('Show retired'))
+    await waitFor(() => expect(table).toHaveClass('lf-colresize'))
+    // 'Ед. изм.' and 'Бірлік' fit the unit column (17 % of the list), and it cannot be dragged narrower
+    expect((table.querySelector('th[data-col=unit]') as HTMLElement).style.width).toBe('17%')
+    expect((table.querySelector('th[data-col=name]') as HTMLElement).style.width).toBe('22%')
   })
 
   it('the reset layout button is on the page: the stored widths can be forgotten', async () => {
