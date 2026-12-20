@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 59 process(es): 54 implemented, 2 partial, 3 planned. Executed by: 59 direct, 0 definition.
+The area `stock` has 60 process(es): 54 implemented, 3 partial, 3 planned. Executed by: 60 direct, 0 definition.
 
 ## The processes of the area
 
@@ -70,6 +70,7 @@ The area `stock` has 59 process(es): 54 implemented, 2 partial, 3 planned. Execu
 | BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-58 | Warn before an import or export conclusion ends | A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-59 | Keep the scan of the conclusion with the record | NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-STOCK-60 | A tenant copy of the receipt process replaces the module's process for that tenant (binding) | PARTLY built (20 Dec 2026). The tenant administrator copies stock_receipt, changes the copy, binds it to the standard name and the module... | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
 
@@ -2136,6 +2137,35 @@ NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record,
 - UAT: planned -- no runner scenario yet.
 - security: no
 
+## BP-STOCK-60 -- A tenant copy of the receipt process replaces the module's process for that tenant (binding)
+
+PARTLY built (20 Dec 2026). The tenant administrator copies stock_receipt, changes the copy, binds it to the standard name and the module's issue route runs the copy for that tenant only; unbinding restores the standard. Built: the binding row, the lookup at start, ensure_locked for a bound copy (T-4690). NOT built: the binding routes and permission (B2), the activation of a copy with module_writes (B3), the four-eyes switch (P4), the web screen (B8). The runner scenario plays the baseline now and carries blocked_by on every step that needs an unbuilt piece. Design: docs/bp/tenant-process-binding.md; docs/design/module-process-conversion.md section 5.
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- ProcessBindingsManage (not built)
+- `STOREKEEPER` -- StockPost
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/stock/documents`, function `stock_receipt/post`
+   Result: baseline read runs; binding steps blocked until B2, B3, P4 are built
+
+**Refusals.**
+
+- 422 locked_node_changed for a copy whose locked node was edited (not built)
+
+**Runner scenario.**
+
+- `test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json` (runner id `BP-STOCK-60`)
+
+**Status.**
+
+- implementation: `partial`
+- UAT: scripted -- the runner scenario above runs this process.
+- security: no
+- automation: scripted
+
 ## Orphans (docs/bp/orphans-stock.md)
 
 This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
@@ -2143,4 +2173,4 @@ This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 ## Gaps of the area
 
 - 12 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54, BP-STOCK-59
-- 5 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-59
+- 6 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-59, BP-STOCK-60
