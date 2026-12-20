@@ -183,9 +183,10 @@ flaky-under-load candidate, not a rebalance effect.
 ## Remainder of GH #2380 after T-0411
 
 Criterion (c) stays open: 4 of 5 consecutive runs are within 10 %, one run is +49.1 %. A further
-rebalance of `test/shard_manifest.txt` using the shard logs of run 40115295981 (shard 3/4 `--slowest`
-block against the other three), or a repeat of the five-run measurement once enough new runs exist,
-is the next step. The `test/scripts/test_parallel_shard_test.exs` timeout is a separate CI-health item.
+rebalance using the shard logs of run 40115295981 (shard 3/4 `--slowest` block against the other
+three) of `test/shard_manifest.txt`, or a repeat of the five-run measurement once enough new runs
+exist, is the next step. The `test/scripts/test_parallel_shard_test.exs` timeout is a separate
+CI-health item.
 
 ## Measurement after #3135 (shard-3 test load fix), T-0431
 
@@ -284,9 +285,10 @@ are within 10 % (40132243112, 40134414792, 40136715557, 40137958545), 3 are not 
   5.1, 5.1 and 3.6 s). The light shards were s1 (581 s) and s4 (645 s; phase 573 s, job 121001024566, whose
   slowest tests are 6.3 s `test/letflow/sandbox_pool_test.exs` and 5.2 s `test/mix/tasks/letflow.lint_handoffs_test.exs`, so no
   single heavy file).
-- The logs of 40137149046 also list "unlisted file" lines (test files absent from `test/shard_manifest.txt`,
-  for example `engine/reactivation_*_test.exs`, `routers/entities_size_cap_test.exs` in shard 2/4, and
-  `documents/*`, `engine/service_task_stuck_sweep_test.exs` in shard 4/4); the runner places those by a
+- The logs of 40137149046 also list "unlisted file" lines (test files absent from
+  `test/shard_manifest.txt`, for example `engine/reactivation_*_test.exs`,
+  `routers/entities_size_cap_test.exs` in shard 2/4, and `documents/*`,
+  `engine/service_task_stuck_sweep_test.exs` in shard 4/4); the runner places those by a
   default rule, so new files drift the balance until the manifest is rebuilt.
 - 40136715557 (light shard s2, 623 s) and 40137958545 (light shard s3, 705 s) are within 10 % because the
   other three shards are close together.

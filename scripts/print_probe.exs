@@ -16,7 +16,14 @@ issued = %{
 }
 
 for lang <- [:ru, :kk, :en] do
-  {:ok, pdf} = Letflow.Modules.Stock.DocumentPrint.build(issued, names, lang)
+  {:ok, pdf} =
+    Letflow.Documents.FormPrint.build(
+      Letflow.Modules.Stock.FormAct.form("transfer"),
+      Letflow.Modules.Stock.FormAct.data(issued, names, "transfer", lang),
+      Atom.to_string(lang),
+      :pdf
+    )
+
   File.write!("#{out}/doc-#{lang}.pdf", pdf)
 end
 

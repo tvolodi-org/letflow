@@ -94,12 +94,21 @@ defmodule Letflow.NotificationSteps.DispatcherTest do
       declaration,
       variables,
       prefix: fx.schema_name,
-      trigger_ref: Ecto.UUID.generate(),
+      trigger_ref: Keyword.get(opts, :trigger_ref, Ecto.UUID.generate()),
       labels: Keyword.get(opts, :labels, %{})
     )
   end
 
+  # The rows of the delivery log. The read carries no ORDER BY: the log holds
+  # one row per send attempt, and a row is matched by its OWN trigger
+  # reference (every send carries a fresh one), never by its position in the
+  # list. N20b is the test that pins why the position may not be assumed.
   defp rows(fx), do: Repo.all(Delivery, prefix: fx.schema_name)
+
+  # The row of ONE send, found by its own trigger reference.
+  defp row(fx, trigger_ref) do
+    Enum.find(rows(fx), &(&1.trigger_ref == trigger_ref))
+  end
 
   defp set_settings!(fx, settings) do
     {:ok, _} =
@@ -146,17 +155,23 @@ defmodule Letflow.NotificationSteps.DispatcherTest do
       :ok = set_settings!(fx, %{"notifications.outbound_cap_per_hour" => 1})
 
       # The first send goes out.
-      assert {:ok, "sent", nil} = run(fx, declaration(), variables())
+      sent_ref = Ecto.UUID.generate()
+      skipped_ref = Ecto.UUID.generate()
+
+      assert {:ok, "sent", nil} = run(fx, declaration(), variables(), trigger_ref: sent_ref)
       assert_receive {:deliver_message, _message}, 2000
 
       # The second one is over the cap: the row says so and NOTHING is sent.
-      assert {:ok, "skipped", "rate_limited"} = run(fx, declaration(), variables())
+      assert {:ok, "skipped", "rate_limited"} =
+               run(fx, declaration(), variables(), trigger_ref: skipped_ref)
+
       refute_receive {:deliver_message, _message}, 200
 
-      assert [
-               %{status: "sent", reason: nil},
-               %{status: "skipped", reason: "rate_limited"}
-             ] = rows(fx)
+      # Every row is matched by its OWN trigger reference: the order of the rows
+      # of the log is never assumed (N20b is the test that pins why).
+      assert 2 = length(rows(fx))
+      assert %{status: "sent", reason: nil} = row(fx, sent_ref)
+      assert %{status: "skipped", reason: "rate_limited"} = row(fx, skipped_ref)
     end
 
     test "N2b the cap is counted per tenant: another tenant's rows do not count", %{fx: fx} do
@@ -444,17 +459,21 @@ defmodule Letflow.NotificationSteps.DispatcherTest do
     test "N19 a cap that cannot be read is a failed row, not a rate limit", %{fx: fx} do
       Repo.query!("DROP TABLE \"#{fx.schema_name}\".notification_outbound_counters")
 
+      trigger_ref = Ecto.UUID.generate()
+
       assert {"failed", "adapter_error"} =
                Notifications.deliver_to_address(
                  "tenant_registered",
                  "admin@example.com",
-                 Ecto.UUID.generate(),
+                 trigger_ref,
                  %{"tenant_name" => "Acme", "tenant_slug" => "acme", "registered_by" => "V"},
                  fx.schema_name
                )
 
       refute_receive {:deliver_message, _message}, 200
-      assert [%{status: "failed", reason: "adapter_error"}] = rows(fx)
+
+      assert [%{status: "failed", reason: "adapter_error", trigger_ref: ^trigger_ref}] =
+               rows(fx)
     end
 
     test "N20 over the cap inside a caller's transaction: row written, transaction usable",
@@ -465,22 +484,79 @@ defmodule Letflow.NotificationSteps.DispatcherTest do
       :ok = set_settings!(fx, %{"notifications.outbound_cap_per_hour" => 1})
       values = %{"tenant_name" => "Acme", "tenant_slug" => "acme", "registered_by" => "V"}
 
-      send = fn ->
+      sent_ref = Ecto.UUID.generate()
+      skipped_ref = Ecto.UUID.generate()
+
+      send = fn trigger_ref ->
         Notifications.deliver_to_address(
           "tenant_registered",
           "admin@example.com",
-          Ecto.UUID.generate(),
+          trigger_ref,
           values,
           fx.schema_name
         )
       end
 
-      assert {"sent", nil} = send.()
+      assert {"sent", nil} = send.(sent_ref)
 
-      assert {:ok, {"skipped", "rate_limited"}} = Repo.transaction(send)
+      assert {:ok, {"skipped", "rate_limited"}} = Repo.transaction(fn -> send.(skipped_ref) end)
 
-      assert [{"sent", nil}, {"skipped", "rate_limited"}] =
-               rows(fx) |> Enum.sort_by(& &1.inserted_at) |> Enum.map(&{&1.status, &1.reason})
+      # Every row is matched by its OWN trigger reference: the order of the rows
+      # of the log is never assumed (N20b is the test that pins why).
+      assert 2 = length(rows(fx))
+      assert %{status: "sent", reason: nil} = row(fx, sent_ref)
+      assert %{status: "skipped", reason: "rate_limited"} = row(fx, skipped_ref)
+    end
+
+    test "N20b the log is read as a set: two rows that straddle a second are matched by their trigger reference",
+         %{fx: fx} do
+      # THE CI FAILURE THIS FILE PINS (run 50570315566, attempt 1 of "Backend
+      # shard 8/8", job 156040577927, 20 Dec 2026): N20 compared the two rows
+      # of the log as a SEQUENCE ordered by `inserted_at`, and
+      # `Enum.sort_by/2` does NOT order two `DateTime`s chronologically. The
+      # term comparison of the structs reads their fields in key order
+      # (calendar, day, hour, microsecond, minute, month, second), so
+      # `microsecond` is compared BEFORE `second`: two rows written a few
+      # milliseconds apart that straddle a second boundary come back in the
+      # REVERSE order, and the assertion failed with 'match (=) failed'
+      # (right: [{"skipped", "rate_limited"}, {"sent", nil}]).
+      #
+      # The rows of the log are therefore matched by their OWN trigger
+      # reference. This test writes the two rows of that failure -- the
+      # timestamps that straddle the second boundary -- and reads them back.
+      sent_ref = Ecto.UUID.generate()
+      skipped_ref = Ecto.UUID.generate()
+
+      Repo.insert_all(
+        Delivery,
+        [
+          %{
+            id: Ecto.UUID.generate(),
+            tenant_id: fx.tenant_id,
+            template_key: "tenant_registered",
+            locale: "en",
+            status: "sent",
+            reason: nil,
+            trigger_ref: sent_ref,
+            inserted_at: ~U[2026-12-20 12:00:00.999999Z]
+          },
+          %{
+            id: Ecto.UUID.generate(),
+            tenant_id: fx.tenant_id,
+            template_key: "tenant_registered",
+            locale: "en",
+            status: "skipped",
+            reason: "rate_limited",
+            trigger_ref: skipped_ref,
+            inserted_at: ~U[2026-12-20 12:00:01.000000Z]
+          }
+        ],
+        prefix: fx.schema_name
+      )
+
+      assert 2 = length(rows(fx))
+      assert %{status: "sent", reason: nil} = row(fx, sent_ref)
+      assert %{status: "skipped", reason: "rate_limited"} = row(fx, skipped_ref)
     end
   end
 end
