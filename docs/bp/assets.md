@@ -22,7 +22,7 @@ The area `assets` has 20 process(es): 20 implemented. Executed by: 20 direct, 0 
 | BP-ASSETS-09 | Reverse an asset document | A posted asset document is reversed by the tenant administrator (AssetsReverse is never grantable); the ledger negates the entry; a hand... | TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-10 | Find, correct and discard a draft asset document | Before issue the draft can be listed, read, replaced as a whole or discarded; an issued document prints as an act. | STOREKEEPER, TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-ASSETS-11 | Asset count: order, sheet, scan, close | With the tenant's count_enabled setting on, the administrator creates and issues a count order of fixed assets, a commission member opens... | TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-ASSETS-12 | Asset count: result decisions and signing | The person holding the tenant's signer role reads the count result, records a decision per line and signs; signing saves DRAFT asset docu... | tenant signer role (count_signer_role, default accountant) | implemented | direct | yes | no | see report |
+| BP-ASSETS-12 | Asset count: result decisions and signing | The signer (the first stage of the platform approval route of assets; the count_signer_role setting only when the tenant has no route) re... | signer of the assets approval route (no route: count_signer_role, default accountant) | implemented | direct | yes | no | see report |
 | BP-ASSETS-13 | Asset register reports: balances, movements, reconcile | Readers see where each asset is (balances) and its movement history; the administrator reconciles the asset ledger. | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-ASSETS-14 | Cross-tenant read and write refused (security) | A token of tenant A against tenant B's asset document, card, photo or count id is answered with the uniform 404; no list of A holds B's r... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-ASSETS-15 | Permission matrix per role of the assets area (security) | Each asset route per role: the administrator all; the storekeeper only AssetsRead and AssetsPost and only when the tenant grant is on; As... | TENANT_ADMIN, STOREKEEPER, TENANT_AUDITOR | implemented | direct | yes | yes | see report |
@@ -445,11 +445,11 @@ With the tenant's count_enabled setting on, the administrator creates and issues
 
 ## BP-ASSETS-12 -- Asset count: result decisions and signing
 
-The person holding the tenant's signer role reads the count result, records a decision per line and signs; signing saves DRAFT asset documents and issues the result document; it never posts.
+The signer (the first stage of the platform approval route of assets; the count_signer_role setting only when the tenant has no route) reads the count result, records a decision per line and signs; signing saves DRAFT asset documents and issues the result document; it never posts.
 
 **Actors and their permissions.**
 
-- `tenant signer role (count_signer_role, default accountant)` -- AssetsRead + the signer role check in the handler
+- `signer of the assets approval route (no route: count_signer_role, default accountant)` -- AssetsRead + the signer role check in the handler
 
 **Steps.**
 
