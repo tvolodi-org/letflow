@@ -541,7 +541,7 @@
     "id": "BP-MAINTENANCE-09",
     "area": "maintenance",
     "title": "Web screens for work requests",
-    "description": "Report a problem from the new-request form, the request list and the request page (REQ-898, GH 4802). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the three screens (web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance, guards MaintenanceRead and MaintenanceRequestCreate); up to five photos on the form (web/src/modules/maintenance/MaintenanceRequestFormPage.tsx, MAX_PHOTOS imported at :27) and photo thumbnails on the request page (MaintenancePhotoImage.tsx, web/src/modules/maintenance/MaintenanceRequestDetail.tsx); the Reject action with a reason (web/src/modules/maintenance/MaintenanceRequestsPage.tsx, web/src/modules/maintenance/MaintenanceRequestDetail.tsx); the asset-card entry 'Report a problem' (web/src/modules/assets/maintenanceCardAction.ts). Web tests: web/src/modules/maintenance/__tests__/maintenanceRequests.test.tsx, maintenanceRequestForm.test.tsx, maintenanceGuard.test.tsx. The API half is BP-MAINTENANCE-01..03 (photo routes: lib/letflow/modules/maintenance/router.ex, test/letflow/modules/maintenance/request_photos_router_test.exs). READY: code and component tests. The older note that photos, the card entry and Reject were not mapped is obsolete.",
+    "description": "Report a problem from the new-request form, the request list and the request page (REQ-898, GH 4802). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the three screens (web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance, guards MaintenanceRead and MaintenanceRequestCreate); up to five photos on the form (web/src/modules/maintenance/MaintenanceRequestFormPage.tsx, MAX_PHOTOS imported from ./maintenanceModel) and photo thumbnails on the request page (MaintenancePhotoImage.tsx, web/src/modules/maintenance/MaintenanceRequestDetail.tsx); the Reject action with a reason (web/src/modules/maintenance/MaintenanceRequestsPage.tsx, web/src/modules/maintenance/MaintenanceRequestDetail.tsx); the asset-card entry 'Report a problem' (web/src/modules/assets/maintenanceCardAction.ts). Web tests: web/src/modules/maintenance/__tests__/maintenanceRequests.test.tsx, maintenanceRequestForm.test.tsx, maintenanceGuard.test.tsx. The API half is BP-MAINTENANCE-01..03 (photo routes: lib/letflow/modules/maintenance/router.ex, test/letflow/modules/maintenance/request_photos_router_test.exs). READY: code and component tests. The older note that photos, the card entry and Reject were not mapped is obsolete. The form of a new one is the pane of the list now (the rule 2a of the design system: a record is written in the pane of the list, never on a page of its own): the address requests/new opens it there and the list stays mounted (T-4846, 2026-12-20).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -561,9 +561,11 @@
         "route": "web: admin/maintenance/requests/new",
         "code_refs": [
           "web/src/modules/maintenance/maintenanceRoutes.tsx",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::admin/maintenance",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestsPage",
+          "web/src/modules/maintenance/MaintenanceRequestFormPage.tsx"
         ],
-        "result": "the new-request screen opens for a holder of MaintenanceRequestCreate (RequirePermission); a tenant without the module gets the not-found page"
+        "result": "the form of a new request opens for a holder of MaintenanceRequestCreate (RequirePermission) in the pane of the request list; the list stays on the screen while it is open; a tenant without the module gets the not-found page"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -607,7 +609,7 @@
     "id": "BP-MAINTENANCE-10",
     "area": "maintenance",
     "title": "Web screens for work orders and My work orders",
-    "description": "The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person, built on the task inbox (REQ-899, GH 4801). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screens exist in web/src/modules/maintenance/maintenanceRoutes.tsx::requests/:id -> MaintenanceRequestsPage (orders, orders/new, orders/:id) and :31 (maintenance/my-orders, guard TasksRead); the order form takes asset_card_id (web/src/modules/maintenance/MaintenanceOrderFormPage.tsx); the list filters by status and asset card (web/src/modules/maintenance/MaintenanceOrdersPage.tsx); web tests: __tests__/maintenanceOrders.test.tsx, myMaintenanceOrders.test.tsx. The register entry REQ-899 still carries status: pending (docs/requirements.yaml); its status is flipped by another process, not by this map. The API half is BP-MAINTENANCE-04..08. The phone screens are BP-MAINTENANCE-11.",
+    "description": "The order list and the order page with Assign, the new-order form (from a request or direct), and My work orders for the assigned person, built on the task inbox (REQ-899, GH 4801). DELIVERED on main (re-checked 2026-12-02 on origin/main 1d45fc4f2): the screens exist in web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage (orders, orders/new, orders/:id) and web/src/modules/maintenance/maintenanceRoutes.tsx::maintenance/my-orders -> MyMaintenanceOrdersPage (guard TasksRead); the order form takes asset_card_id (web/src/modules/maintenance/MaintenanceOrderFormPage.tsx); the list filters by status and asset card (web/src/modules/maintenance/MaintenanceOrdersPage.tsx); web tests: __tests__/maintenanceOrders.test.tsx, myMaintenanceOrders.test.tsx. The register entry REQ-899 still carries status: pending (docs/requirements.yaml); its status is flipped by another process, not by this map. The API half is BP-MAINTENANCE-04..08. The phone screens are BP-MAINTENANCE-11. The form of a new one is the pane of the list now (the rule 2a of the design system: a record is written in the pane of the list, never on a page of its own): the address orders/new opens it there and the list stays mounted (T-4846, 2026-12-20).",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -632,27 +634,24 @@
         ],
         "route": "web: admin/maintenance/orders",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/:id -> MaintenanceRequestsPage"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage"
         ],
         "result": "the order list opens for a holder of MaintenanceRead, filtered by status and asset card; a tenant without the module gets the not-found page"
       },
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "orders/new -> MaintenanceOrderFormPage"
+          "orders/new -> MaintenanceOrdersPage (the form of a new work order is the pane of the list)"
         ],
         "functions": [
           "MaintenanceOrderFormPage"
         ],
         "route": "web: admin/maintenance/orders/new",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/:id -> MaintenanceRequestsPage"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders/new -> MaintenanceOrdersPage",
+          "web/src/modules/maintenance/MaintenanceOrderFormPage.tsx"
         ],
-        "result": "the new-order form opens for a holder of MaintenanceOrderManage; one save creates the order, an optional assignee is sent with it"
+        "result": "the form of a new work order opens for a holder of MaintenanceOrderManage in the pane of the order list (the list stays on the screen while it is open); one save creates the order, an optional assignee is sent with it"
       },
       {
         "actor": "TENANT_ADMIN",
@@ -664,9 +663,7 @@
         ],
         "route": "web: admin/maintenance/orders/:id",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders/:id -> MaintenanceOrdersPage"
         ],
         "result": "the same page opens with one order selected in the detail pane; Assign opens the user picker (MaintenanceOrderManage)"
       },
@@ -680,10 +677,7 @@
         ],
         "route": "web: maintenance/my-orders",
         "code_refs": [
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::calendar -> MaintenanceCalendarPage"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::maintenance/my-orders -> MyMaintenanceOrdersPage"
         ],
         "result": "the signed-in user sees the orders addressed to them from the task inbox; needs TasksRead only, no maintenance permission"
       }
@@ -1978,7 +1972,7 @@
           "lib/letflow/modules/maintenance/orders.ex",
           "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/cards/:card_id/plan/move",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestsPage",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::plan/:cardId -> MaintenancePlanPage"
         ],
@@ -2052,7 +2046,7 @@
           "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/plans/due",
           "lib/letflow/modules/maintenance/plans.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::requests -> MaintenanceRequestsPage",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestFormPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::requests/new -> MaintenanceRequestsPage",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::orders -> MaintenanceOrdersPage",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::calendar -> MaintenanceCalendarPage",
           "web/src/components/ui/DateField.tsx",
