@@ -11,7 +11,7 @@ The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed
 
 | id | name | in one line | actors | status | executed by | scenario | security | machine-proven |
 |---|---|---|---|---|---|---|---|---|
-| BP-HR-01 | Install the HR module in a company | The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). | TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-HR-01 | Install the HR module in a company | The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-HR-02 | Give a role the HR permission of the company | The tenant administrator gives the HR permission to a ROLE, and every user who holds that role gets the HR menu, the HR processes and the... | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-HR-03 | Keep the HR card of an employee and read its change history | The Chief HR Officer creates an employee (the org employee record plus its HR card in one write), lists employees (search by personnel nu... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-04 | Keep the company signer with a date range | The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PR... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
@@ -62,12 +62,12 @@ The tenant administrator installs the common HR module (id hr, needs the org mod
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-HR-01.json` (runner id `BP-HR-01`)
 
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser scenario: none of its own (the install screen exists); the install is the API setup step of the HR browser files of BP-HR-02 to 25. The install is not walked on its own: no test/uat/processes/BP-HR-01.json exists yet (planned, not yet on main); no test is named for 'nobody holds the HR permission after install'.
+- UAT: process scenario test/uat/processes/BP-HR-01.json (T-4840: written from the code, three steps, dry_run blocked_by until a QA smoke verdict exists; not walked). Not scripted: the generic read of an HR type by the administrator answers as for an unknown type, and the module list names hr. No test is named for 'nobody holds the HR permission after install' beyond install_test.exs I-1/I-3.
 - security: no
 
 ## BP-HR-02 -- Give a role the HR permission of the company
@@ -908,5 +908,5 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 
 ## Gaps of the area
 
-- 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 27 process(es) have no runner scenario: BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
 - 25 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95

@@ -51,8 +51,8 @@
     "install without the org module is refused (depends_on)",
     "after install a tenant administrator's generic query or history call on an HR type gets the same answer as for an unknown type (B1 test)"
   ],
-  "scenario": null,
-  "uat": "browser scenario: none of its own (the install screen exists); the install is the API setup step of the HR browser files of BP-HR-02 to 25. The install is not walked on its own: no test/uat/processes/BP-HR-01.json exists yet (planned, not yet on main); no test is named for 'nobody holds the HR permission after install'.",
+  "scenario": "test/uat/processes/BP-HR-01.json",
+  "uat": "process scenario test/uat/processes/BP-HR-01.json (T-4840: written from the code, three steps, dry_run blocked_by until a QA smoke verdict exists; not walked). Not scripted: the generic read of an HR type by the administrator answers as for an unknown type, and the module list names hr. No test is named for 'nobody holds the HR permission after install' beyond install_test.exs I-1/I-3.",
   "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
   "status": "partial"
 }
