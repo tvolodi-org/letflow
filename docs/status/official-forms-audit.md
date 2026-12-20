@@ -11,6 +11,12 @@ screen changed. The decision note for this task is `docs/uat/ba-decisions/T-1906
 > write-off (rows below that mention it) is gone as well: those three kinds answer 422 `print_not_available` and keep
 > only their official forms (З-1, З-2, З-6). The three acts keep their three languages (ru, kk, en), as this audit
 > records.
+>
+> **Update (T-4857, 2026-12-20).** The plain act of the receipt, the issue and the write-off is BACK:
+> the code-built layout of this audit (`lib/letflow/modules/stock/document_print.ex`) is restored for
+> those three one-sided kinds, so the route without a `form=` answers their plain act again (the
+> three kinds keep their official forms З-1, З-2, З-6 as well). The two-sided acts (a transfer, a
+> hand over, a return) still print through the platform print engine of T-4733.
 
 ## Summary in plain English
 
@@ -90,7 +96,7 @@ table means verified in the code and file named in section 2; "G" means a propos
 |---|---|
 | Print routes of the stock module: `GET /documents/:id/print` (plain act; with `form=z2` or `form=z5` the official form), `GET /stock-card/print` (З-3), `GET /counts/:id/print/:kind` (plain; with `form=inv10` / `form=inv18` the official form), `GET /counts/:id/paperwork/:kind` (xlsx) | `lib/letflow/modules/stock/router.ex` (route table in the moduledoc; `authz_get` lines) |
 | Official forms served: `"z2" => {["issue"], ...}`, `"z5" => {["transfer"], ...}`; another kind is 422 `print_not_available` | `lib/letflow/modules/stock/router.ex`, `@document_forms` |
-| Plain act only for `transfer`, `hand_over`, `return`; titles "Акт перемещения", "Акт передачи", "Акт возврата"; "Not an official form ... machine draft" | `lib/letflow/modules/stock/form_act.ex` (`kinds/0`) with `priv/print_forms/stock_act_*.json` and `priv/print_forms/messages.json` |
+| Plain act only for `transfer`, `hand_over`, `return`; titles "Акт перемещения", "Акт передачи", "Акт возврата"; "Not an official form ... machine draft" | `lib/letflow/modules/stock/form_act.ex` (`kinds/0`) with `priv/print_forms/stock_act_*.json` and `priv/print_forms/messages.json`; the plain act of `receipt`, `issue`, `write_off` is `lib/letflow/modules/stock/document_print.ex` (T-4857) |
 | Count plain prints are a machine draft | `lib/letflow/modules/stock/count_print.ex` moduledoc |
 | Layouts of the five official forms | `priv/print_forms/z2.json`, `z3.json`, `z5.json`, `inv10.json`, `inv18.json`, `messages.json` |
 | English refused by the official forms (`invalid_lang`) | `docs/assets/kz-forms-mapping.md` 6.1; web `officialFormLang/1` sends kk for a Kazakh UI and ru otherwise (`web/src/modules/stock/forms/officialForms.ts`) |
@@ -131,7 +137,7 @@ section 2 default).
 | Order | Slice | Backend | Web | Test | Waits on |
 |---|---|---|---|---|---|
 | 1 | **З-1 / Қ-1 receipt order** (annex 25) for an issued or posted receipt; ru from the owner's draft forms (`docs/assets/kz-forms-mapping.md` section 0), kk from the Adilet text | `form=z1` on `GET /documents/:id/print`, layout `priv/print_forms/z1.json` (planned, not yet on main); filled: organisation and BIN, number, date (`event_time`, `received_on`), warehouse (`location_id`), supplier (`counterparty_id` name, `tax_id`), accompanying document (`supplier_document_ref`), lines (item, code, unit, quantity, `unit_price`, `line_value`), "Принял" = `responsible_id`; blank: account, payment document, quantity by document, mass, passport, card entry, "Сдал" | "Официальная форма" → "Форма З-1" / "Қ-1 нысаны" / "Z-1 form" on the receipt screen | router test ru/kk pdf/docx; e2e click | none |
-| 2 | **Print button on every stock document screen** | the plain act of a receipt, issue and write-off is gone (T-4733: the route answers 422 `print_not_available`); their official forms З-1, З-2, З-6 remain; the act of transfer, hand over and return is `form_act.ex` (ru/kk/en), same issued-version rule | "Печать (PDF)" shown for every stock kind once issued; fix D6 (same states for all menus); fix D2 (Қ-2) | model unit test of the kind/state table; e2e on receipt and write-off | none |
+| 2 | **Print button on every stock document screen** | plain act for receipt, issue and write-off in `document_print.ex` (ru/kk/en), same issued-version rule (T-4857 restored it; T-4733 had removed it); their official forms З-1, З-2, З-6 remain; the act of transfer, hand over and return is `form_act.ex` (ru/kk/en), same issued-version rule | "Печать (PDF)" shown for every stock kind once issued; fix D6 (same states for all menus); fix D2 (Қ-2) | model unit test of the kind/state table; e2e on receipt and write-off | none |
 | 3 | **З-6 / Қ-6 stock write-off act** (annex 30) | `form=z6`; commission block blank until REQ-776 is built | menu entry on the write-off screen | router test; e2e | none (commission fills in later with REQ-776) |
 | 4 | **Asset document plain act + print button** (commission, change, hand over, write-off) | `GET /documents/:id/print` in the assets router, permission `AssetsRead`, plain act ru/kk/en (T-4734: the four acts are shipped forms of the platform print engine, `priv/print_forms/asset_act_*.json`, filled by `lib/letflow/modules/assets/form_act.ex`) | "Печать (PDF)" on the asset document screen | router test with a real token, incl. a cross-tenant negative test (another tenant's document id answers 404, INV-5); e2e | none; needs a security review (new tenant-data read route) |
 | 5 | **ДА-1 / ҰМА-1** for asset commissioning and hand over (annex 16) | `form=da1` on the slice 4 route | menu entry | router test; e2e | slice 4; Q21 (inter-organisation) stays blank |
