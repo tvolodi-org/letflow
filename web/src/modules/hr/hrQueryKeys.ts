@@ -31,6 +31,9 @@ export const hrQueryKeys = {
   signOrder: (tenantId: string, id: string, lang: string) =>
     [...hrQueryKeys.all(tenantId), 'sign-orders', id, lang] as const,
   order: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'orders', id] as const,
+  /** T-4829 (the gap analysis P-03, BP-HR-23): the history of one order (the facts of its life). */
+  orderHistory: (tenantId: string, id: string) =>
+    [...hrQueryKeys.all(tenantId), 'orders', id, 'history'] as const,
   /** T-4750: the kinds of the register the caller may create, with the start of each one. The
    *  "New order" menu of the register is built from this list (the registry of the server owns it). */
   orderKinds: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'order-kinds'] as const,
@@ -71,6 +74,7 @@ export function useHrQueryKeys() {
     signers: (legalEntityId: string) => hrQueryKeys.signers(tenantId, legalEntityId),
     orders: (filters?: Record<string, string>) => hrQueryKeys.orders(tenantId, filters),
     order: (id: string) => hrQueryKeys.order(tenantId, id),
+    orderHistory: (id: string) => hrQueryKeys.orderHistory(tenantId, id),
     orderKinds: () => hrQueryKeys.orderKinds(tenantId),
     series: () => hrQueryKeys.series(tenantId),
     timesheet: (year: number, month: number) => hrQueryKeys.timesheet(tenantId, year, month),

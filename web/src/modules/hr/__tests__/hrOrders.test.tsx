@@ -115,6 +115,8 @@ function fakeServer(
     if (path === KINDS_PATH) return { items: KINDS }
     if (path === LIST) return { items, truncated: false }
     if (path === `${LIST}/o-1`) return one
+    // the screen of the order reads the history of it as well (T-4829, the gap analysis P-03)
+    if (path === `${LIST}/o-1/history`) return { items: [], truncated: false }
     if (path === EMPLOYEES) return { items: [CARD_C1], next_cursor: null }
     if (path === SETTINGS) return { tenant_id: 'tid-hr', app_name: 'Steppe Supply LLP', timezone }
     return {}
