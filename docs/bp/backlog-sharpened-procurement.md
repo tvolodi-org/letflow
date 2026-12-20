@@ -112,7 +112,7 @@ Facts of the code common to all items (read in `lib/letflow/modules/procurement/
    process without a runner scenario: BP-PROCUREMENT-11 (scenario `None` in procurement.json), and BP-PROCUREMENT-13
    as partial (it has a file). The chain is `test/uat/chains/rc-bp-procurement.json`.
 4. Verdict: NEEDS A CHANGE OF THE ROW. "9 rows without one" is stale: 01..05 are done. What is left is one scenario
-   for BP-11 (token and tenant lookup; to be registered in `rc-sec-procurement.json`), about 120 lines, or close the
+   for BP-11 (token and tenant lookup; to be registered in rc-sec-procurement.json), about 120 lines, or close the
    task as delivered. Check for sibling ids before writing (`git branch -r`, `gh pr list`).
 
 ## NOTE FOR T-3829 — BP-PROCUREMENT-19, expose or remove `update_draft/4`

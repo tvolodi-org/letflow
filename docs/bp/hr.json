@@ -3,7 +3,7 @@
     "id": "BP-HR-01",
     "area": "hr",
     "title": "Install the HR module in a company",
-    "description": "The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the two HR record types (the employee card and the company signer), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex). After install nobody holds the HR permission: no role carries the grant yet (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: no hr module exists (config/config.exs lists the compiled modules; web/src/modules/registry.ts). Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The tenant administrator installs the common HR module (id hr, needs the org module) in any company (D-262, D-276 H1). The install activates the HR record types (the employee card, the company signer, the orders and their registers, the time records, the hiring, contract, assignment, dismissal and leave records), declares them managed (no generic write) and writes one restriction row per type with no user grant, so no generic read route shows them (TypeAccess, lib/letflow/entities/type_access.ex). After install nobody holds the HR permission: no role carries the grant yet (BP-HR-02). The per-module approval route accepts hr as soon as it is installed (lib/letflow/approval/routes.ex); H2 reads it. CORE: a personnel file per employee, least privilege (ISO/IEC 27001:2022 A.5.15, UNVERIFIED; Labour Code of the Republic of Kazakhstan of 23 Nov 2015, UNVERIFIED). TENANT CUSTOMIZATION: whether the module is installed. TODAY: the module exists and installs: Letflow.Modules.Hr.on_install/3 activates the HR record types (the list @types, lib/letflow/modules/hr/hr.ex line 160-181), creates the order series, drops the legacy keys and restricts the types; the permission file is priv/modules/hr/access.json, the pack priv/modules/hr/pack.json, the menu entry web/src/modules/registry.ts. Not walked: no walkthrough script of the install exists yet. Design: docs/bp/hr/h1-module-shell.md sections 3.3, 4.1, 7 (B1). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -12,7 +12,7 @@
     ],
     "preconditions": [
       "the org module is installed in the company",
-      "the HR module is compiled into the build (task B1)"
+      "the HR module is compiled into the build (built: lib/letflow/modules/hr/hr.ex)"
     ],
     "tasks": [
       {
@@ -21,7 +21,7 @@
           "the modules screen of the tenant administrator (existing)"
         ],
         "functions": [
-          "module install (existing); planned: Letflow.Modules.Hr.on_install/3 activates the two types and writes the restriction rows"
+          "module install (existing); Letflow.Modules.Hr.on_install/3 activates the HR types, creates the series and restricts the types (built)"
         ],
         "route": [
           "POST /api/v1/tenant/modules"
@@ -29,9 +29,12 @@
         "code_refs": [
           "lib/letflow/routers/tenant_modules.ex::POST /api/v1/tenant/modules",
           "lib/letflow/plugs/api_pipeline.ex",
-          "lib/letflow/modules/org/org.ex"
+          "lib/letflow/modules/org/org.ex",
+          "lib/letflow/modules/hr/hr.ex",
+          "priv/modules/hr/access.json",
+          "priv/modules/hr/pack.json"
         ],
-        "result": "planned: hr is installed; the two HR types exist, are managed and restricted; no role holds the HR permission yet",
+        "result": "built, not walked: hr is installed; the HR types exist, are managed and restricted; no role holds the HR permission yet",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -50,9 +53,9 @@
       "after install a tenant administrator's generic query or history call on an HR type gets the same answer as for an unknown type (B1 test)"
     ],
     "scenario": null,
-    "uat": "browser scenario: none of its own (the install screen exists); the install is the API setup step of the HR browser files of BP-HR-02 to 25. Not walked until B1 is built; no HR module is installed on any host by the design task.",
+    "uat": "browser scenario: none of its own (the install screen exists); the install is the API setup step of the HR browser files of BP-HR-02 to 25. The install is not walked on its own: no test/uat/processes/BP-HR-01.json exists yet (planned, not yet on main); no test is named for 'nobody holds the HR permission after install'.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-02",
@@ -229,7 +232,7 @@
     "id": "BP-HR-04",
     "area": "hr",
     "title": "Keep the company signer with a date range",
-    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the screen is planned (task W3). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
+    "description": "The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PRINTED signer is the Director from the Company record, the process signer is the executor). Adding a signer from a date closes the open period the day before, in one write; periods of one company never overlap. A function signer_on(prefix, legal_entity_id, date) answers the signer of a date, or none; the order prints of H2 and H3 read it. HR does not read the tenant settings signatory_name and signatory_title (lib/letflow/identity/tenant_settings.ex: one signer with no date, used by the stock and asset forms). CORE: one authorised signatory per period (ISO 9001:2015 clause 7.5.3, UNVERIFIED; Labour Code of the Republic of Kazakhstan on the employer's acts, UNVERIFIED). TENANT CUSTOMIZATION: the title text ('Director' or 'CEO', README). TODAY: the signer periods with a date range are built (task B5, lib/letflow/modules/hr/signers.ex); the panel is built (task W3: HrSignersPanel, web/src/modules/hr/recordPanels.tsx line 10 and 21, test web/src/modules/hr/__tests__/hrSigners.test.tsx). There is no route to correct or close a period: the router has GET and POST /signers only (router.ex line 345-354). Design: docs/bp/hr/h1-module-shell.md section 4.4 (tasks B5, W3). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277, 10 Dec 2026): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -244,8 +247,7 @@
       {
         "actor": "Chief HR Officer",
         "forms": [
-          "Company signer (planned: hr/signers)",
-          "Company signer (the tab Signers of the legal-company record)"
+          "Company signer (the tab Signers of the legal-company record, HrSignersPanel)"
         ],
         "functions": [
           "Letflow.Modules.Hr.Signers create, list and signer_on/3 (task B5, built)",
@@ -258,10 +260,12 @@
         "code_refs": [
           "lib/letflow/identity/tenant_settings.ex",
           "lib/letflow/modules/hr/signers.ex",
-          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/employees/:id/print",
-          "lib/letflow/modules/hr/router.ex::PATCH /api/v1/modules/hr/employees/:id"
+          "lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/signers",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/signers",
+          "web/src/modules/hr/recordPanels.tsx",
+          "web/src/modules/hr/HrSignersPanel.tsx"
         ],
-        "result": "built (B5): the new period is open from its date; the previous one is closed the day before; the screen is planned (task W3)",
+        "result": "built (B5, W3): the new period is open from its date; the previous one is closed the day before; the panel is on the legal-company record; the walk is not recorded",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -282,7 +286,7 @@
       "a valid from before the start of the open period is refused 422"
     ],
     "scenario": null,
-    "uat": "browser outline (written by task W3 as test/uat/browser/BP-HR-04-hr-signer.json, D-275): add a signer from a date, add a second from a later date; the first period ends the day before; an overlapping date shows a readable refusal.",
+    "uat": "browser outline (test/uat/browser/BP-HR-04-hr-signer.json, D-275; not walked yet): add a signer from a date, add a second from a later date; the first period ends the day before; an overlapping date shows a readable refusal.",
     "requirement": "no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277",
     "status": "partial"
   },
@@ -552,7 +556,7 @@
     "id": "BP-HR-25",
     "area": "hr",
     "title": "Issue a bonus order for several employees",
-    "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The employee of a line is chosen with the employee picker (web/src/modules/hr/HrEmployeePicker.tsx): a search by personnel number, surname or IIN through the list of the employee cards, shown as surname name, personnel number, position; the IIN is never shown and the line keeps the card id.",
+    "description": "The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). Numbered in the К register. BUILT: the kind bonus is registered (series K, 1 to 200 employees, print form hr_order_bonus, no posting): lib/letflow/modules/hr/order_kinds.ex line 52, 76 and 248; the draft form opens from the new-order menu (web/src/modules/hr/HrNewOrderMenu.tsx line 10); the layout is priv/print_forms/hr_order_bonus.json and the form is in web/src/modules/hr/hrPrintForms.ts line 36. Not walked. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The employee of a line is chosen with the employee picker (web/src/modules/hr/HrEmployeePicker.tsx): a search by personnel number, surname or IIN through the list of the employee cards, shown as surname name, personnel number, position; the IIN is never shown and the line keeps the card id.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -572,10 +576,15 @@
           "BP-HR-21 with kind bonus"
         ],
         "route": [
-          "as BP-HR-21 (planned)"
+          "as BP-HR-21: POST /api/v1/modules/hr/orders with kind bonus"
         ],
-        "code_refs": [],
-        "result": "planned: bonus order in the К register",
+        "code_refs": [
+          "lib/letflow/modules/hr/order_kinds.ex",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/orders",
+          "web/src/modules/hr/HrNewOrderMenu.tsx",
+          "priv/print_forms/hr_order_bonus.json"
+        ],
+        "result": "built, not walked: bonus order in the K register",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -593,9 +602,9 @@
       "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser outline: the bonus steps of BP-HR-21-orders-ui.json. Not walked until built.",
+    "uat": "browser outline: the bonus steps of BP-HR-21-orders-ui.json. Not walked.",
     "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-    "status": "planned"
+    "status": "partial"
   },
   {
     "id": "BP-HR-26",
@@ -1103,7 +1112,7 @@
     "id": "BP-HR-51",
     "area": "hr",
     "title": "Grant a leave: application and leave order",
-    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). PLANNED: screens (H5-6).",
+    "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). BUILT (H5-6): the leave tab on the employee card (web/src/modules/hr/HrEmployeeCardPage.tsx line 744, HrLeaveTab.tsx, HrLeaveForms.tsx, test web/src/modules/hr/__tests__/hrLeave.test.tsx); the scenario test/uat/browser/BP-HR-52-leave-ui.json exists and is not walked.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1117,8 +1126,7 @@
       {
         "actor": "Chief HR Officer (a user whose role carries the HR permission)",
         "forms": [
-          "leave application form (planned, H5-6)",
-          "leave order form (planned, H5-6)"
+          "the leave tab of the employee card: application form and order form (HrLeaveTab, HrLeaveForms)"
         ],
         "functions": [
           "create, change, approve, delete a draft of, or mark not needed an application (built)",
@@ -1134,9 +1142,11 @@
           "POST /api/v1/modules/hr/orders/:id/approve"
         ],
         "code_refs": [
-          "lib/letflow/modules/hr/leave.ex"
+          "lib/letflow/modules/hr/leave.ex",
+          "web/src/modules/hr/HrLeaveTab.tsx",
+          "web/src/modules/hr/HrEmployeeCardPage.tsx"
         ],
-        "result": "built (API only): a numbered K order that carries its counted days",
+        "result": "built (API and the card tab; not walked): a numbered K order that carries its counted days",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -1159,13 +1169,15 @@
       "a caller without HrAccess is refused; nothing changes"
     ],
     "scenario": null,
-    "uat": "browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).",
+    "uat": "browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7; see also test/uat/browser/BP-HR-52-leave-ui.json). Not walked yet: the first nightly verdict goes to the PM (D-275).",
     "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276",
     "status": "partial",
     "executed_by": "direct",
     "code_refs": [
       "lib/letflow/modules/hr/leave.ex",
-      "lib/letflow/modules/hr/leave_movements.ex"
+      "lib/letflow/modules/hr/leave_movements.ex",
+      "web/src/modules/hr/HrLeaveTab.tsx",
+      "web/src/modules/hr/HrEmployeeCardPage.tsx"
     ]
   },
   {
@@ -1790,7 +1802,7 @@
     "id": "BP-HR-82",
     "area": "hr",
     "title": "Print a transfer order (filled and empty)",
-    "description": "The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. BUILT (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind (the names of the new unit and of the new position, the date of the move), the row of the form in the list of the module (web/src/modules/hr/hrPrintForms.ts). The print routes and the print of the other kinds are built (H2, BP-HR-21). PLANNED (H8-2): the empty form of the kind in the menu of the register and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) and the empty form of the kind (nothing changes). The template is the KZ default `hr_order_transfer`; the tenant copies the default and prints its own copy (entities.md 1.12, D-268). The buttons are built for the other kinds: the filled print on the card of the order and the empty forms on the register (web/src/modules/hr/HrOrderPage.tsx, web/src/modules/hr/HrOrdersPage.tsx); the transfer adds its form to the list of the empty forms and its row (the id, the code and the name in en/ru/kk) to the list of the forms of the module (web/src/modules/hr/hrPrintForms.ts), which is what puts it on the Official forms screen of the tenant administrator. BUILT (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind (the names of the new unit and of the new position, the date of the move), the row of the form in the list of the module (web/src/modules/hr/hrPrintForms.ts). The print routes and the print of the other kinds are built (H2, BP-HR-21). The menu of the register for the empty forms is built (web/src/modules/hr/HrOrdersPage.tsx line 183-194) and reads the list EMPTY_PRINT_FORMS (web/src/modules/hr/hrPrint.ts line 27) made from PRINTABLE_KINDS; transfer is NOT in that list yet, and the web has no order form for the kind (order_kinds.ex line 63-66 marks it not_available_yet). PLANNED (H8-2): transfer in that list, the order form and the walk. Source: the process table of the design page docs/bp/hr/h8-order-transfer.md section 5. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -1823,9 +1835,11 @@
           "lib/letflow/modules/hr/order_print.ex",
           "lib/letflow/documents/official_form_templates.ex",
           "priv/country_pack/KZ/pack.json",
-          "web/src/modules/hr/hrPrintForms.ts"
+          "web/src/modules/hr/hrPrintForms.ts",
+          "web/src/modules/hr/hrPrint.ts",
+          "web/src/modules/hr/HrOrdersPage.tsx"
         ],
-        "result": "built (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind; the printed form in Russian carries the names of the new unit and of the new position and the date of the move, and the state `printed`; the empty form carries no employee data and no number. Planned (H8-2): the empty form in the menu of the register and the walk"
+        "result": "built (H8-1): the KZ default template `hr_order_transfer` and the print data of the kind; the printed form in Russian carries the names of the new unit and of the new position and the date of the move, and the state `printed`; the empty form carries no employee data and no number. Planned (H8-2): transfer in the empty-form list of the menu of the register (hrPrint.ts) and the walk"
       }
     ],
     "inputs": [
