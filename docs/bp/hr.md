@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 5 implemented, 22 partial, 2 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -17,7 +17,7 @@ The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed
 | BP-HR-04 | Keep the company signer with a date range | The Chief HR Officer keeps the printed signer of each company (the Director: name and title, valid from, valid to; A-9, В8, D-267: the PR... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-21 | Make, approve and print a personnel order | The Chief HR Officer makes a personnel order, executes and approves it (the number is allocated at approval), prints it filled and marks... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-22 | Cancel an order by a cancelling order | The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
-| BP-HR-23 | Read the order register | The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-23 | Read the order register | The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-24 | Set the last used number of an HR series | The Chief HR Officer sets the last used number of a series with a reason; the audit line is written and a lower value than an issued numb... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-25 | Issue a bonus order for several employees | The Chief HR Officer issues an order of the kind bonus: lines of employee and amount, no postings; it is BP-HR-21 with that kind (H2). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-26 | Approve an order by process roles | An executor and an approver (HrAccess) approve an order by a stored hr route instead of the one-action approval (H2, build task B7). | executor and approver | implemented | direct | no | no | see report |
@@ -235,7 +235,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 
 ## BP-HR-23 -- Read the order register
 
-The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list and the read of one order are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). The history of one order is built too (T-4826, the gap analysis P-02): GET /api/v1/modules/hr/orders/:id/history answers the facts of the order's life (created, changed, executed, approved, printed, closed, cancelled, deleted) with the actor and the instant, and the history of a deleted draft keeps its delete event. PLANNED: the section of the history on the order screen (the web half, P-03) and the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, "Printed registers"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.
+The Chief HR Officer reads the order register by series, state and year, opens an order and reads its history (H2). The list carries no IIN. BUILT (B2): the list and the read of one order are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the register screen is built (row W1, web/src/modules/hr/HrOrdersPage.tsx). The history of one order is built too (T-4826, the gap analysis P-02): GET /api/v1/modules/hr/orders/:id/history answers the facts of the order's life (created, changed, executed, approved, printed, closed, cancelled, deleted) with the actor and the instant, and the history of a deleted draft keeps its delete event. PLANNED: the walk of the browser scenario. BUILT (the web half, T-4829; the gap analysis P-03): the section of the history under the order shows the facts of its life -- what happened, who did it and when, oldest first (web/src/modules/hr/HrOrderPage.tsx; the words in web/src/modules/hr/hrOrderHistoryMessages.ts). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process. The register of a series is printed as an official form (T-4592): the filtered list of the orders of the series (the tab, the state, the year), one line per order -- the number, the date, the kind, the employees and the state (the columns of the register, entities.md 1.5), never an IIN and never a document number (controls.md section 5, "Printed registers"). The KZ default template is priv/print_forms/hr_order_register.json, the wording is priv/print_forms/messages.json; the print button is on the Orders register (web/src/modules/hr/HrOrdersPage.tsx). No permission change (D-277): the same HrAccess as the list.
 
 **Actors and their permissions.**
 
@@ -244,7 +244,7 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `nav: Orders`, `order screen`, call `GET /api/v1/modules/hr/orders`, `GET /api/v1/modules/hr/orders/:id`, `GET /api/v1/modules/hr/orders/:id/history`, `GET /api/v1/modules/hr/orders/print-register`, function `register list`, `history read`, `the printed register of the series (T-4592, built: the KZ default template, one line per order -- the number, the date, the kind, the employees and the state; no IIN, no document number)`
-   Result: built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number); the history of one order (T-4826: the facts of the order's life, the actor and the instant; the delete event of a deleted draft)
+   Result: built: the list and the printed register of the series (the number, the date, the kind, the employees and the state; no IIN, no document number); the history of one order (T-4826: the facts of the order's life, the actor and the instant; the delete event of a deleted draft); the section of the history on the order screen (T-4829: the facts of the life of the order, the actor and the instant, oldest first; the name of the actor, never a raw id)
 
 **Refusals.**
 
@@ -256,8 +256,8 @@ The Chief HR Officer reads the order register by series, state and year, opens a
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. Not walked until built.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. The section of the history (T-4829) has no step of its own yet: the walk of the scenario is due.
 - security: no
 
 ## BP-HR-24 -- Set the last used number of an HR series
@@ -952,4 +952,4 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 ## Gaps of the area
 
 - 27 process(es) have no runner scenario: BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 25 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 24 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
