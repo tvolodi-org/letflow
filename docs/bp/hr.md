@@ -127,6 +127,10 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 - T-4742 (SR-15, D-283/D-284): there is no delete of a card (owner answer В9, 7 Dec 2026, docs/bp/hr/README.md A-21: no deletion for now); the officer archives a card with a required reason through POST /employees/:id/archive; an archived card is hidden from the list unless "Show archived" is on, is read-only, keeps who/when/why in its change log and is brought back by POST /employees/:id/restore; unknown or foreign id 404, no HrAccess 403; the archive of a DISMISSED card is refused 422 card_read_only (a dismissed card is read-only on every write path, the archive included - the screen does not offer the action on it either)
 - nothing is written on any refusal
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-03-hr-employee-card.json`
+
 **Runner scenario.**
 
 - none yet
@@ -134,7 +138,7 @@ The Chief HR Officer creates an employee (the org employee record plus its HR ca
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H1 design docs/bp/hr/h1-module-shell.md (T-4377), build tasks B1-B5 and W1-W3 of its section 7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value; T-4742: archive the card with a reason, the card leaves the list, the switch 'Показать архивные' brings it back and Restore puts it into the list). Data invented only (no real person, D-261).
+- UAT: browser outlines (written by task W2, D-275): test/uat/browser/BP-HR-03-hr-employee-create.json (New employee with invented data 'Уат Тестов'; the same full name a second time shows the warning; an 11-digit IIN shows a readable refusal under the field) and test/uat/browser/BP-HR-03-hr-employee-card.json (change the residence address; History shows one row with the old and new value; T-4742: archive the card with a reason, the card leaves the list, the switch 'Показать архивные' brings it back and Restore puts it into the list). Data invented only (no real person, D-261). NOT WALKED YET: the row stays 'partial' until the first nightly verdict of the file is green (the operator adds the file to the nightly set, D-275); no status is flipped before that verdict. The desk-walk of task T-4827 (gap analysis P-04) checked the file against the code at origin/main = b9dde1c77: every API path of the run is a route of the product, every Russian text of the run is in the catalogue of the module and every test id of the run is in the screen it addresses (the verifier of the task folder: 74 checks over the three files of the task, 0 failed). WHAT THE FILE CHECKS: the officer creates the employee on the screen of the create form, finds him in the list by his surname, changes his residence address and reads the change log (who, when, the field, the old and the new value), archives the card with a reason and restores it from the list. WHAT IT DOES NOT COVER: the second file of this row (test/uat/browser/BP-HR-03-hr-employee-create.json: the warning of the same full name and the readable refusal of an 11-digit IIN) is not walked either; no step of the run asks for the refusal of a caller without the HR permission (the 403 of the routes); the run acts as the tenant administrator, the role it grants the permission to, so a Chief HR Officer as a role of its own is not walked.
 - security: no
 
 ## BP-HR-04 -- Keep the company signer with a date range
@@ -196,7 +200,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 ## BP-HR-22 -- Cancel an order by a cancelling order
 
-The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). PLANNED: the walk of the browser scenario. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). the browser scenario is written (test/uat/browser/BP-HR-22-cancel-order-ui.json) and is not walked yet; the desk-walk of this round found the fault its first run will meet (the UAT text names it: the run cannot write the two fields of the cancelling section). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -205,11 +209,15 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `order screen: Cancel by order`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
-   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; planned: the walk
+   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; the scenario is written; its first run needs the fix the UAT text names
 
 **Refusals.**
 
 - a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+
+**Tests.**
+
+- `test/uat/browser/BP-HR-22-cancel-order-ui.json`
 
 **Runner scenario.**
 
@@ -218,8 +226,12 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1). Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1): the Chief HR Officer cancels an approved order by another order; the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen and approved there. NOT WALKED YET: the row stays 'partial' until the first nightly verdict of the file is green (the operator adds the file to the nightly set, D-275); no status is flipped before that verdict, and the verdict of this file will be RED at step U4 until the task named below lands. The desk-walk of task T-4827 (gap analysis P-04) checked the file against the code at origin/main = b9dde1c77: every API path of the run is a route of the product, every Russian text of the run is in the catalogue of the module and every test id of the run is in the screen it addresses (the verifier of the task folder: 74 checks over the three files of the task, 0 failed). WHAT THE FILE CHECKS: the Chief HR Officer cancels an approved order by another order: the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen (its reason and its basis) and approved there, and the cancelled order is read back as cancelled. WHAT IT DOES NOT COVER: the print of the cancelling order; the gap log of the series (the cancelled number stays a gap by design, the cleanup only reads the register); the refusal of a caller without HrAccess (no step of the run asks for a 403). THE FAULT THE DESK-WALK FOUND (T-4827, gap analysis P-04): at step U3 the run writes the two fields of the cancelling section, but the order screen carries the label of both TWICE - 'Причина' (hr.order.field.reason: the field of the order's own form, id hr-order-reason, and the field of the cancelling section, id hr-order-cancel-reason) and 'Основание' (hr.order.field.basis: the same two fields, ids hr-order-basis and hr-order-cancel-basis) - and the driver takes the FIRST field of a label (web/tests/e2e/uat-browser/driver.ts, field/1: page.getByLabel(...).first(); the label is matched literally, the driver has no way to name a field by its id). The own fields of the form come first in the page (web/src/modules/hr/HrOrderPage.tsx: the basis and the reason of the order's own form, then the cancelling section below them), so the run writes into the order's own fields, the cancelling order keeps no reason and no basis, and the server refuses the cancellation (lib/letflow/modules/hr/orders.ex, cancel/4: the reason and the basis are required). The fix is a task of its own: the driver needs a way to address a field by its id, the way 'click' already has one (docs/bp/uat-browser-scenario-format.md), or the screen must give the two fields of the cancelling section labels of their own; it is out of the file budget of this task (the proposal P-04: the rows and the scenarios only).
 - security: no
+
+**Gaps.**
+
+- the walk of the browser scenario cannot pass yet: the run cannot write the two fields of the cancelling section (the order screen carries the label of both twice and the driver takes the first) - the driver needs a way to address a field by its test id, a task of its own
 
 ## BP-HR-23 -- Read the order register
 
@@ -266,6 +278,10 @@ The Chief HR Officer sets the last used number of a series with a reason; the au
 - a value lower than an issued number is refused with a readable sentence; nothing changes
 - a caller without HrAccess gets 403 on the list of the series; nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-24-order-numbering-ui.json`
+
 **Runner scenario.**
 
 - none yet
@@ -273,7 +289,7 @@ The Chief HR Officer sets the last used number of a series with a reason; the au
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. Not walked yet.
+- UAT: browser outline: test/uat/browser/BP-HR-24-order-numbering-ui.json (written by task W2); the officer writes the reason and saves the number the field already holds, so the counter does not move; the refusal of a number below an issued one is proved in the K series, where the run issues a number of its own first. NOT WALKED YET: the row stays 'partial' until the first nightly verdict of the file is green (the operator adds the file to the nightly set, D-275); no status is flipped before that verdict. The desk-walk of task T-4827 (gap analysis P-04) checked the file against the code at origin/main = b9dde1c77: every API path of the run is a route of the product, every Russian text of the run is in the catalogue of the module and every test id of the run is in the screen it addresses (the verifier of the task folder: 74 checks over the three files of the task, 0 failed). WHAT THE FILE CHECKS: the officer reads the numbering of the three series with their counters and the gap log, sets the last used number of the Л/С series to the number it already holds (the counter does not move, the audit line is written) and asks for a number below the one the К series has issued (the server refuses it with a readable sentence and nothing changes). WHAT IT DOES NOT COVER: the rows of the gap log (only its heading is checked); the П series (only the Л/С and the К series are set); the refusal of a caller without HrAccess (no step of the run asks for a 403); the print of the order that took the number.
 - security: no
 
 ## BP-HR-25 -- Issue a bonus order for several employees
@@ -461,11 +477,13 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `print buttons of the five forms`, call `GET /api/v1/modules/hr/employees/:id/print`, `GET /api/v1/modules/hr/employees/print-empty`, `POST /api/v1/modules/hr/orders/:id/print`, `GET /api/v1/modules/hr/orders/print-empty`, function `five layouts, KZ default`, `copy_default`, `active_for_print`, `print_docx`, `Russian words function`
-   Result: built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built
+   Result: built (B6, B7, B10): the five forms of the hiring print filled and empty -- the hiring order, the hiring application, the tax-deduction statement, the labour contract and the personal sheet; the print buttons of the screens are built; the scenario that walks the ten prints is on main (test/uat/browser/BP-HR-35-hiring-print-ui.json) and the walk itself is the nightly UAT runner's, so the row stays `partial`
 
 **Refusals.**
 
-- a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes
+- a caller without HrAccess gets 403 on the print routes (the permission is refused before the route reads anything); nothing changes
+- a card id that is not a card of this tenant gets the same 404 as an unknown one (INV-5); nothing changes
+- a form the module does not print is 422 invalid_form; a format or a language the print does not know is 422 invalid_format or invalid_lang; nothing changes
 
 **Runner scenario.**
 
@@ -474,12 +492,12 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H3 design docs/bp/hr/h3-hiring.md section 8 (build tasks B1-B10); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-35-hiring-print-ui.json (written by the web task, D-275); layout in h3-hiring.md section 5. Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-35-hiring-print-ui.json -- the ten prints of the five forms: the hiring application, the labour contract, the tax-deduction statement and the personal sheet empty from the list of the cards and filled from the card of the employee; the hiring order empty from the register of the orders and filled from the card of the order; the filled print of the order is read back in the state `printed` and is shown printed on the card of the order. WHAT THE SCENARIO DOES NOT COVER: the content of the printed file (the runner reads a status, not a PDF), the Kazakh wording and the Word format (the menu offers the four choices, the run takes the PDF in Russian), the tenant's own copy of the template (the tenant administrator edits it, OfficialFormTemplatesManage), the refusals (a caller without HrAccess, an order that is not approved) and the number of the order, which the print fixes. NOT WALKED YET: the scenario is on main; the walk is the nightly UAT runner's, so the row stays `partial` until the operator has a green verdict.
 - security: no
 
 ## BP-HR-41 -- Dismiss an employee: application or notice, then the dismissal order
 
-The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; BUILT (T-4452, H4-2): approving the order closes the assignment on the last working day, sets the card dismissed and read-only and the org employee inactive, and its cancelling order reverses all of it; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. BUILT (H5-5, T-4698): the dismissal order PROPOSES the unused leave days from the balance of the employee card at the order date (the whole days of it; the officer may change the number) and its approval writes the compensation movement of the leave balance; the cancelling order of a dismissal writes the same days back. Design: docs/bp/hr/h4-dismissal.md (decision D1, closed by H5-5). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
+The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; BUILT (T-4452, H4-2): approving the order closes the assignment on the last working day, sets the card dismissed and read-only and the org employee inactive, and its cancelling order reverses all of it; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; the browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json is not played on QA yet, the first nightly verdict goes to the PM (D-275)). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. BUILT (H5-5, T-4698): the dismissal order PROPOSES the unused leave days from the balance of the employee card at the order date (the whole days of it; the officer may change the number) and its approval writes the compensation movement of the leave balance; the cancelling order of a dismissal writes the same days back. Design: docs/bp/hr/h4-dismissal.md (decision D1, closed by H5-5). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
 
 **Actors and their permissions.**
 
@@ -503,6 +521,10 @@ The Chief HR Officer records the basis document of a dismissal (the employee's a
 - deleting a document that is not a draft; cancelling one that is not approved, or while a dismissal order is open
 - a caller without HrAccess is refused; nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-41-dismissal-ui.json (written; not played on QA yet)`
+
 **Runner scenario.**
 
 - none yet
@@ -510,12 +532,16 @@ The Chief HR Officer records the basis document of a dismissal (the employee's a
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H4 design docs/bp/hr/h4-dismissal.md section 5 (H4-1 to H4-5); owner D-276, D-277)
-- UAT: browser outlines: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json and BP-PLATFORM-65-dismissal-probation-ui.json (planned, H4-5); layout in h4-dismissal.md section 4. Not walked until built.
+- UAT: browser scenario: test/uat/browser/BP-HR-41-dismissal-ui.json (the dismissal tab of the card: the type choice, the draft of the application, its deletion and the fields of the order when no application is needed; the run approves nothing and creates no order, so the card stays working); the two full walks to an approved order are test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json and BP-PLATFORM-65-dismissal-probation-ui.json (H4-5, built). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
+
+**Gaps.**
+
+- the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026).
 
 ## BP-HR-51 -- Grant a leave: application and leave order
 
-The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). BUILT (H5-6): the leave tab on the employee card (web/src/modules/hr/HrEmployeeCardPage.tsx line 744, HrLeaveTab.tsx, HrLeaveForms.tsx, test web/src/modules/hr/__tests__/hrLeave.test.tsx); the scenario test/uat/browser/BP-HR-52-leave-ui.json exists and is not walked.
+The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). BUILT (H5-6): the leave tab on the employee card (web/src/modules/hr/HrEmployeeCardPage.tsx line 744, HrLeaveTab.tsx, HrLeaveForms.tsx, test web/src/modules/hr/__tests__/hrLeave.test.tsx); the scenario test/uat/browser/BP-HR-52-leave-ui.json exists and is not played on QA yet: the first nightly verdict goes to the PM (D-275).
 
 **Actors and their permissions.**
 
@@ -524,7 +550,7 @@ The Chief HR Officer records the leave application of a working employee and iss
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the leave tab of the employee card: application form and order form (HrLeaveTab, HrLeaveForms)`, call `POST /api/v1/modules/hr/leave-applications`, `GET /api/v1/modules/hr/leave-applications/:id`, `PATCH /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/leave-applications/:id/approve`, `DELETE /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/orders`, `POST /api/v1/modules/hr/orders/:id/approve`, function `create, change, approve, delete a draft of, or mark not needed an application (built)`, `order kind leave: count stored at approval (built)`
-   Result: built (API and the card tab; not walked): a numbered K order that carries its counted days
+   Result: built (API and the card tab; the walk on QA is pending, D-275): a numbered K order that carries its counted days
 
 **Refusals.**
 
@@ -536,6 +562,10 @@ The Chief HR Officer records the leave application of a working employee and iss
 - R6 order without a done application
 - a caller without HrAccess is refused; nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)`
+
 **Runner scenario.**
 
 - none yet
@@ -543,12 +573,16 @@ The Chief HR Officer records the leave application of a working employee and iss
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276)
-- UAT: browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7; see also test/uat/browser/BP-HR-52-leave-ui.json). Not walked yet: the first nightly verdict goes to the PM (D-275).
+- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts) and test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (the full walk to the approved order, task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
+
+**Gaps.**
+
+- the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026).
 
 ## BP-HR-52 -- Keep the leave balance register and correct it
 
-The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the recalculated balance and of the monthly accrual lines on the card; the tab still shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).
+The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the monthly accrual lines and of the recalculated balance in the register of the card; the tab shows the sum of the recorded movements, and the earned days are added in the balance shown on the application and on the order (the design row BP-PLATFORM-56 says the same). The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).
 
 **Actors and their permissions.**
 
@@ -564,6 +598,10 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 - R7 no reason, zero days, or more than two decimals
 - a caller without HrAccess is refused at the request edge; an id that is not a card of this tenant is the same 404 as an unknown one (INV-5, INV-10); nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-52-leave-ui.json (written; not played on QA yet)`
+
 **Runner scenario.**
 
 - none yet
@@ -571,8 +609,12 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
-- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (written by task H5-6); the full walk is BP-PLATFORM-57 step 4 (task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).
+- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
+
+**Gaps.**
+
+- the walk is pending: the browser scenario is written and checked against the code, but it has not been played on QA yet (the operator adds it to the nightly set and the first nightly verdict goes to the PM, D-275). The row stays partial until that verdict is green (owner D-194/D-208, 20 Dec 2026). And the display of the monthly accrual lines and of the recalculated balance is not built: the register of the card shows the sum of the recorded movements only (the leave tab shows the sum of the recorded movements; the earned days are added in the balance shown on the application and on the order); the design says the card shows the accrual as one line per month on demand (docs/bp/hr/h5-vacation.md section 3).
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card
 
@@ -715,7 +757,7 @@ The Chief HR Officer prints a transfer order: the filled form of the approved or
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: the print steps of test/uat/browser/BP-HR-81-transfer-order-ui.json (written by task H8-2). Not walked until built.
+- UAT: NO SCENARIO YET: the web has no order form for the kind (the kind is marked not_available_yet in lib/letflow/modules/hr/order_kinds.ex), so there is nothing for the robot to walk; the print steps of the transfer come with the form of the kind (the web slice of the gap analysis of the owner, P-10). WHAT THE SERVER DOES TODAY: the kind carries the form `hr_order_transfer` and the two print routes answer it -- `GET /api/v1/modules/hr/orders/print-empty?kind=transfer` gives the empty form and `POST /api/v1/modules/hr/orders/:id/print` prints the filled one and moves the order to `printed` -- so the print of a transfer is possible through the API; the web does not offer it (the transfer is not in PRINTABLE_KINDS, web/src/modules/hr/hrPrint.ts, so neither the filled print of the card of the order nor the empty form of the menu of the register is there). The row stays `partial`: the walk is the nightly UAT runner's, and the operator flips the row only after a green verdict.
 - security: no
 
 ## BP-HR-83 -- Cancel a transfer order by a cancelling order
@@ -903,6 +945,7 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 | POST /api/v1/modules/hr/timesheets/:year/:month/reopen | lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/timesheets/:year/:month/reopen | reopens a closed month of the timesheet | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | a closed month is reopened with a reason; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/print-empty | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/print-empty | prints the empty form of a timesheet (the officer's blank copy) | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the empty print of every HR form; no business-process row of the area names the route yet | give a process |
 | GET /api/v1/modules/hr/timesheets/:year/:month/print | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/print | prints the timesheet of one month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer prints the sheet of the month; no business-process row of the area names the route yet | give a process |
+| GET /api/v1/modules/hr/timesheets/:year/:month/history | lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/timesheets/:year/:month/history | reads the history of the changes of one month of the timesheet | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reads who changed the month and when; no business-process row of the area names the route yet | give a process |
 | hr | web/src/modules/hr/hrRoutes.tsx::hr | the menu entry of the HR module of the web | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reaches the HR screens; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |
 | timesheets -> TimesheetPage | web/src/modules/hr/hrRoutes.tsx::timesheets -> TimesheetPage | the screen of the timesheet month | T-4412 (HR slice H6, `docs/bp/hr/h6-timesheet.md`), the timesheet of the tenant | the officer reads the timesheet of the month; no business-process row of the area names the screen (the all-areas run names it through a row of another area) | give a process |
 
