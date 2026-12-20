@@ -2,11 +2,14 @@ defmodule Letflow.Modules.Assets.Documents.OpeningImport do
   @moduledoc """
   G6 (decision 0083 D7): the import function of `assets_opening_line` (manifest `:import_functions`),
   called by the core through `Letflow.Modules.Catalog.call_import_function/5` as `row(prefix, entry,
-  ctx)` for one row of an xlsx file. It mirrors `Letflow.Modules.Stock.Documents.OpeningImport`
-  (module `assets` cannot call `stock`, so the glue is copied). It writes DRAFT lines only: it never
-  posts and does not run the D4 checks of the opening (duplicate asset, location rules, card linked,
-  card already in the register); the check route (`POST /documents/:id/check`) shows those, so a
-  file can be corrected on the screen. That is deliberate.
+  ctx)` for one row of an xlsx file. The shared part of the import (the header, the reference cells,
+  the draft and org-unit checks and the write) lives in `Letflow.Entities.OpeningLineImport`, which
+  the stock module's opening import uses as well: the two wrote the same import twice (T-4819). This
+  file holds the assets' own parts: the reference cells, the shape of the line and the write. It
+  writes DRAFT lines only: it never posts and does not run the D4 checks of the opening (duplicate
+  asset, location rules, card linked, card already in the register); the check route
+  (`POST /documents/:id/check`) shows those, so a file can be corrected on the screen. That is
+  deliberate.
 
   The file columns are the entity field names (the core reader maps header cells to fields): the
   proposal columns `document` and `asset` of decision 0083 D7 are `header_id` and `asset_id`.
@@ -33,23 +36,22 @@ defmodule Letflow.Modules.Assets.Documents.OpeningImport do
   unused: the core owns the rollback. This file names no `Records` call and holds no Owner.
   """
 
-  import Ecto.Query, only: [from: 2]
-
   alias Letflow.Entities.ExternalRef
-  alias Letflow.Entities.Record.Latest
+  alias Letflow.Entities.OpeningLineImport
   alias Letflow.Modules.Assets.Documents
   alias Letflow.Modules.Assets.Documents.Shape
   alias Letflow.Modules.Locations
   alias Letflow.Modules.Org
   alias Letflow.Modules.ReadApi
-  alias Letflow.Repo
 
-  # {cell, resolver, required}
+  # {cell, resolver, required}. The row's org unit is optional and comes last: the refusals are
+  # named in the order the row is read.
   @refs [
     {"asset_id", :card, true},
     {"location_id", {Locations, "location_node"}, false},
     {"material_responsible_id", {Org, "org_employee"}, true},
-    {"actual_user_id", {Org, "org_employee"}, false}
+    {"actual_user_id", {Org, "org_employee"}, false},
+    {"org_unit_id", {Org, "org_unit"}, false}
   ]
   @line_keys ~w(asset_id location_id material_responsible_id actual_user_id quantity external_ref_system external_ref_id)
 
@@ -58,68 +60,25 @@ defmodule Letflow.Modules.Assets.Documents.OpeningImport do
           | {:error, term()}
   def row(
         prefix,
-        %{entity_type: "assets_opening_line", external_ref: %ExternalRef{} = ref} = entry,
+        %{entity_type: "assets_opening_line", external_ref: %ExternalRef{}} = entry,
         ctx
       )
       when is_binary(prefix) do
-    cells = entry.field_values
-
-    with {:ok, header} <- find_header(prefix, cells, ref.system),
-         {:ok, resolved} <- resolve(prefix, cells, ref.system),
-         {:ok, unit} <- resolve_unit(prefix, cells, ref.system),
-         {:ok, document} <- fetch_document(prefix, header),
-         :ok <- draft(document),
-         :ok <- same_unit(document, unit),
-         {:ok, line} <- line(cells, resolved, document, ref),
-         {:ok, {line_id, outcome}} <-
-           Documents.upsert_opening_line(prefix, header["document_id"], line, ctx.actor_id) do
-      {:ok, %{record_id: line_id, outcome: outcome}}
-    end
+    OpeningLineImport.row(prefix, entry, ctx, spec())
   end
 
-  # -- references ---------------------------------------------------------------------------------
-
-  defp find_header(prefix, cells, system) do
-    case cells["header_id"] do
-      cell when is_binary(cell) ->
-        query =
-          from(r in Latest,
-            where:
-              r.entity_type == "assets_opening" and not r.deleted and
-                fragment("?->>'external_ref_system' = ?", r.field_values, ^system) and
-                fragment("?->>'external_ref_id' = ?", r.field_values, ^cell),
-            order_by: [asc: r.record_id],
-            select: r.field_values,
-            limit: 1
-          )
-
-        case Repo.one(query, prefix: prefix) do
-          %{"document_id" => id} = fv when is_binary(id) -> {:ok, fv}
-          _none -> {:error, {:reference_not_found, "header_id"}}
-        end
-
-      _absent_or_not_text ->
-        {:error, {:reference_not_found, "header_id"}}
-    end
+  defp spec do
+    %{
+      header_entity_type: "assets_opening",
+      refs: Enum.map(@refs, &ref_spec/1),
+      fetch_document: &Documents.fetch/2,
+      upsert_line: &Documents.upsert_opening_line/4,
+      build_line: &build_line/5
+    }
   end
 
-  defp resolve(prefix, cells, system) do
-    Enum.reduce_while(@refs, {:ok, %{}}, fn {field, source, required}, {:ok, acc} ->
-      case {Map.get(cells, field), required} do
-        {nil, false} ->
-          {:cont, {:ok, acc}}
-
-        {cell, _} when is_binary(cell) ->
-          case lookup(source, prefix, system, cell) do
-            {:ok, %{"active" => false}} -> {:halt, {:error, {:reference_inactive, field}}}
-            {:ok, %{"record_id" => id}} -> {:cont, {:ok, Map.put(acc, field, id)}}
-            {:error, :not_found} -> {:halt, {:error, {:reference_not_found, field}}}
-          end
-
-        _absent_or_not_text ->
-          {:halt, {:error, {:reference_not_found, field}}}
-      end
-    end)
+  defp ref_spec({field, source, required}) do
+    {field, fn prefix, system, cell -> lookup(source, prefix, system, cell) end, required}
   end
 
   defp lookup(:card, prefix, system, cell),
@@ -128,45 +87,11 @@ defmodule Letflow.Modules.Assets.Documents.OpeningImport do
   defp lookup({mod, type}, prefix, system, cell),
     do: mod.lookup_by_external_ref(prefix, type, system, cell)
 
-  # The row's org unit is optional; given, it must resolve (and later equal the document's).
-  defp resolve_unit(prefix, cells, system) do
-    case Map.get(cells, "org_unit_id") do
-      nil ->
-        {:ok, nil}
-
-      cell when is_binary(cell) ->
-        case Org.lookup_by_external_ref(prefix, "org_unit", system, cell) do
-          {:ok, %{"active" => false}} -> {:error, {:reference_inactive, "org_unit_id"}}
-          {:ok, %{"record_id" => id}} -> {:ok, id}
-          {:error, :not_found} -> {:error, {:reference_not_found, "org_unit_id"}}
-        end
-
-      _not_text ->
-        {:error, {:reference_not_found, "org_unit_id"}}
-    end
-  end
-
-  # -- document -----------------------------------------------------------------------------------
-
-  defp fetch_document(prefix, header) do
-    case Documents.fetch(prefix, header["document_id"]) do
-      {:ok, %{kind: "opening"} = document} -> {:ok, document}
-      _other -> {:error, {:reference_not_found, "header_id"}}
-    end
-  end
-
-  defp draft(%{state: "draft"}), do: :ok
-  defp draft(_document), do: {:error, :document_not_draft}
-
-  defp same_unit(_document, nil), do: :ok
-  defp same_unit(%{org_unit_id: unit}, unit), do: :ok
-  defp same_unit(_document, _unit), do: {:error, :org_unit_mismatch}
-
   # -- the line -----------------------------------------------------------------------------------
 
   # The cells that reach the shape check: the plain quantity cell, the resolved ids and the row's own
   # ref pair (it wins over any cell). The stored line always gets the document's org unit.
-  defp line(cells, resolved, document, %ExternalRef{system: system, id: id}) do
+  defp build_line(_prefix, cells, resolved, document, %ExternalRef{system: system, id: id}) do
     raw =
       cells
       |> Map.take(["quantity"])
