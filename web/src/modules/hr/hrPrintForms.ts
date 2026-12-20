@@ -103,5 +103,10 @@ export const hrPrintForms: ModulePrintForms = {
       code: { en: 'HR-TIMESHEET', ru: 'HR-TIMESHEET', kk: 'HR-TIMESHEET' },
       name: { en: 'Timesheet of working hours', ru: 'Табель учёта рабочего времени', kk: 'Жұмыс уақытын есепке алу табелі' },
     },
+    {
+      id: 'hr_working_calendar',
+      code: { en: 'HR-CALENDAR', ru: 'HR-CALENDAR', kk: 'HR-CALENDAR' },
+      name: { en: 'Working calendar', ru: 'Производственный календарь', kk: 'Өндірістік күнделік' },
+    },
   ],
 }
