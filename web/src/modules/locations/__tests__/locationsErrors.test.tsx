@@ -43,8 +43,7 @@ async function unlinkWith(err: unknown) {
     throw err
   })
   renderLocations('/admin/locations/links')
-  await screen.findByLabelText('Org unit')
-  fireEvent.change(screen.getByLabelText('Org unit'), { target: { value: 'u-1' } })
+  fireEvent.click(await screen.findByText('Unit one'))
   fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }))
 }
 
