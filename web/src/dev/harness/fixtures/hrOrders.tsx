@@ -644,14 +644,17 @@ export const hrOrdersScreens: HarnessScreen[] = [
     // the pickers of the units and of the positions of the chosen unit.
     name: 'hr-order-transfer',
     initialPath: '/orders/new?kind=transfer',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute],
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
     render: () => page(<HrOrdersPage newOrder />),
   },
   {
     // The gap analysis P-10 (BP-HR-81): the saved draft of a transfer, with the values of its body
     // and its employee.
     name: 'hr-order-transfer-draft',
-    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute],
+    // The card of the employee is read by the panel of the order (the transfer names its employee in
+    // the order itself), so the fixture answers the read of the card: the screen then shows the
+    // employee of the order and not its error state.
+    routes: [listRoute(ORDERS), orderRoute, kindsRoute, settingsRoute, orgRoute, pickerListRoute(PICKER_CARDS), pickerCardRoute],
     render: () => page(<HrOrdersPage orderId="o-8" />),
   },
   {
