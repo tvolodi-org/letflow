@@ -29,6 +29,40 @@ defmodule Letflow.Definitions.Bindings do
   alias Letflow.Definitions.{ProcessDefinition, ProcessDefinitionBinding}
   alias Letflow.Repo
 
+  @doc """
+  Removes the bindings of the given standard keys (module uninstall, T-4877). Only rows whose
+  `standard_key` is in `keys` go; copies and other keys stay. Writes one `process_binding_changed`
+  audit entry per removed binding (reason `uninstall`), in the caller's transaction. A tenant whose
+  binding table does not exist yet (lagging replay) has nothing to remove: returns 0.
+  Returns the number removed.
+  """
+  def remove_keys(_repo, _prefix, [], _actor_id), do: 0
+
+  def remove_keys(repo, prefix, keys, actor_id) when is_list(keys) and is_binary(prefix) do
+    {count, rows} =
+      repo.delete_all(
+        from(b in ProcessDefinitionBinding,
+          where: b.standard_key in ^keys,
+          select: {b.standard_key, b.definition_id}
+        ),
+        prefix: prefix
+      )
+
+    Enum.each(rows, fn {key, definition_id} ->
+      {:ok, _entry} =
+        Audit.insert_entry(
+          repo,
+          audit_attrs(key, definition_id, nil, "uninstall", %{user_id: actor_id}),
+          prefix
+        )
+    end)
+
+    count
+  rescue
+    exception in Postgrex.Error ->
+      if missing_table?(exception), do: 0, else: reraise(exception, __STACKTRACE__)
+  end
+
   @doc "The binding rows of the tenant, ordered by key."
   @spec list(prefix :: String.t()) :: [ProcessDefinitionBinding.t()]
   def list(prefix) when is_binary(prefix) do

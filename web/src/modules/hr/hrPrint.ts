@@ -5,8 +5,9 @@
  *  The server's registry (`lib/letflow/modules/hr/order_kinds.ex`) is the authority: its
  *  `printable_kinds/0` is every kind that names a `form` or the `forms` of its types. `PRINTABLE_KINDS`
  *  mirrors that list — `bonus`, `cancellation`, `dismissal` (one template per type, H4-3), `hiring`,
- *  `leave` (its template is H5-4's) and the three kinds of the working time (`weekend_work`, `overtime`,
- *  `business_trip`, T-4591). A kind that gets a template is added here. */
+ *  `leave` (its template is H5-4's), the three kinds of the working time (`weekend_work`, `overtime`,
+ *  `business_trip`, T-4591) and `transfer` (its template is T-4775's). A kind that gets a template is
+ *  added here. */
 
 import { DISMISSAL_TYPES } from './hrDismissal.api'
 
@@ -20,6 +21,7 @@ export const PRINTABLE_KINDS = [
   'weekend_work',
   'overtime',
   'business_trip',
+  'transfer',
 ] as const
 
 /** The empty forms of the orders, one entry per template: a dismissal order has one template per type,

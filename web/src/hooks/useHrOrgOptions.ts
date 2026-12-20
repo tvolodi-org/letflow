@@ -12,7 +12,10 @@
  *  The read PAGES: one page of 200 rows is not the whole list of a company with more units than that, and a
  *  picker that holds a part of the list is a picker that cannot name the rest (owner checklist 15: a limit
  *  is shown to the user, not hidden). The read stops at `MAX_PAGES` pages; when it stops there and the
- *  server still has a next page, the hook says so and the screen names the limit. */
+ *  server still has a next page, the hook says so and the screen names the limit.
+ *
+ *  The read that FAILED: the screen shows the load error with a retry, so the hook hands the read out
+ *  again (`retryUnits/0`, `retryPositions/0`). */
 import { useQuery } from '@tanstack/react-query'
 import { entitiesApi } from '@/api/entities'
 import type { EntityRecord } from '@/types/api'
@@ -116,5 +119,9 @@ export function useHrOrgOptions(keys: {
     positionsTruncated: positions.data?.truncated ?? false,
     loading: units.isLoading || positions.isLoading,
     error: units.isError || positions.isError,
+    /** The read of the units again: the retry of the load error (the screen offers it). */
+    retryUnits: () => units.refetch(),
+    /** The read of the positions again: the retry of the load error (the screen offers it). */
+    retryPositions: () => positions.refetch(),
   }
 }

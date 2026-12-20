@@ -88,3 +88,60 @@ describe('the harness screens of the orders', () => {
     await waitFor(() => expect(document.querySelector('.lf-error')?.textContent).toBe('Write the basis of the order.'))
   })
 })
+
+/** The states of the transfer order (the gap analysis P-10, BP-HR-81): the screens the shots of the
+ *  state table show. */
+describe('the harness screens of the transfer order', () => {
+  it('registers the screens of the kind', () => {
+    expect(Object.keys(HARNESS_SCREENS)).toEqual(
+      expect.arrayContaining([
+        'hr-order-transfer',
+        'hr-order-transfer-draft',
+        'hr-order-transfer-refusal',
+        'hr-order-transfer-no-date',
+        'hr-order-transfer-print-menu',
+        'hr-order-transfer-units-unavailable',
+      ]),
+    )
+  })
+
+  it('the pickers of the transfer show the load error with its retry when the org structure cannot be read', async () => {
+    renderHarness('hr-order-transfer-units-unavailable')
+    const banner = await screen.findByText('The units of the company could not be read.')
+    expect(banner.closest('[role="alert"]')).toBeTruthy()
+    // the banner of the units and the banner of the positions, each with its own retry
+    expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBe(2)
+  })
+
+  it('the refusal of the server is a banner with the sentence of the check of the placement', async () => {
+    renderHarness('hr-order-transfer-refusal')
+    expect(
+      await screen.findByText(
+        'The transfer changes nothing: the employee is already in that unit and in that position.',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('the empty date the move begins is named under its field', async () => {
+    renderHarness('hr-order-transfer-no-date')
+    await waitFor(() =>
+      expect(document.querySelector('.lf-error')?.textContent).toBe('Write the date the move begins.'),
+    )
+  })
+
+  it('the print menu of the approved transfer opens the choices of the format and the language', async () => {
+    renderHarness('hr-order-transfer-print-menu')
+    expect(await screen.findByTestId('hr-order-print-pdf-ru')).toBeTruthy()
+    expect(screen.getByTestId('hr-order-print-docx-kk')).toBeTruthy()
+  })
+
+  it('the menu of the new orders offers the transfer', async () => {
+    renderHarness('hr-orders-new-menu')
+    expect(await screen.findByText('Transfer')).toBeTruthy()
+  })
+
+  it('the menu of the empty forms offers the form of the transfer', async () => {
+    renderHarness('hr-orders-print-empty')
+    expect(await screen.findByTestId('hr-orders-print-empty-transfer-pdf-ru')).toBeTruthy()
+  })
+})
