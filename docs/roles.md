@@ -179,6 +179,10 @@ named permission bundles (owner decision 15 Dec 2026, standard RBAC; amendment o
   ordinary `POST /roles` and `POST /roles/:id/rebind`, and every member of the group holds the bundle.
   A custom role cannot be deleted while a group is bound, unless the delete asks to unbind (the audit
   line says so).
+- **Where the administrator does it.** On Users and groups: the card "Custom roles" (create with permission
+  checkboxes grouped by module, edit, delete with the unbind choice) and the role picker in the members dialog of a
+  group; the user page lists the custom roles the user holds through groups, read only (T-4821). The HR permissions in
+  a role apply to every member of the groups bound to it.
 - **What it cannot do.** It carries no administrator permission and no platform permission, it
   cannot change a built-in role, its name may not be a built-in role name or a process-routing role
   name, and it is never visible to another tenant. Every write is audited.
