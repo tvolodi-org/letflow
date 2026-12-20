@@ -218,6 +218,51 @@ const timeDraft = (kind: string): HarnessScreen => ({
   render: () => page(<HrOrdersPage newOrder />),
 })
 
+/** The director (HrOrdersSignRead without HrAccess): the same register, read-only (T-4699, BP-HR-72). */
+const SIGN_ROW = {
+  id: 'o-1',
+  kind: 'bonus',
+  number: 'HR-2026-03-К',
+  order_date: '2026-12-01',
+  employee: 'Aidar B. +1',
+  state: 'approved',
+}
+const DIRECTOR_ACCESS = {
+  status: 'ready' as const,
+  info: { roles: [], platform_tenant: false, permissions: ['HrOrdersSignRead'] },
+}
+const signListRoute: FixtureRoute = {
+  match: (path, method) => path === '/api/v1/modules/hr/orders-for-signature' && method === 'GET',
+  reply: () => ({ status: 200, body: { items: [SIGN_ROW], truncated: false } }),
+}
+const signOneRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/hr/orders-for-signature/') && method === 'GET',
+  reply: () => ({
+    status: 200,
+    body: { id: 'o-1', kind: 'bonus', state: 'approved', title: 'Quarterly bonus', number: 'HR-2026-03-К', order_date: '2026-12-01', basis: 'Plan of the quarter' },
+  }),
+}
+const signEmptyRoute: FixtureRoute = {
+  match: signListRoute.match,
+  reply: () => ({ status: 200, body: { items: [], truncated: false } }),
+}
+const signErrorRoute: FixtureRoute = {
+  match: signListRoute.match,
+  reply: () => ({ status: 500, body: { error: 'server_error' } }),
+}
+const signNotFoundRoute: FixtureRoute = {
+  match: signOneRoute.match,
+  reply: () => ({ status: 404, body: { error: 'not_found' } }),
+}
+const directorPage = (children: ReactElement): ReactElement => (
+  <AuthContext.Provider value={AUTH}>
+    <AccessStateProvider state={DIRECTOR_ACCESS}>
+      <div className="lf-main">
+        <main className="lf-content">{children}</main>
+      </div>
+    </AccessStateProvider>
+  </AuthContext.Provider>
+)
 
 /** The cards the picker finds (invented, D-261): the list answers by the filter, a card by its id. */
 const PICKER_CARDS = [
@@ -490,4 +535,29 @@ export const hrOrdersScreens: HarnessScreen[] = [
   timeDraft('weekend_work'),
   timeDraft('overtime'),
   timeDraft('business_trip'),
+  {
+    name: 'hr-orders-director',
+    routes: [signListRoute, signOneRoute, settingsRoute],
+    render: () => directorPage(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-order-director',
+    routes: [signListRoute, signOneRoute, settingsRoute],
+    render: () => directorPage(<HrOrdersPage orderId="o-1" />),
+  },
+  {
+    name: 'hr-orders-director-empty',
+    routes: [signEmptyRoute, signOneRoute, settingsRoute],
+    render: () => directorPage(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-orders-director-error',
+    routes: [signErrorRoute, signOneRoute, settingsRoute],
+    render: () => directorPage(<HrOrdersPage />),
+  },
+  {
+    name: 'hr-order-director-notfound',
+    routes: [signListRoute, signNotFoundRoute, settingsRoute],
+    render: () => directorPage(<HrOrdersPage orderId="o-9" />),
+  },
 ]
