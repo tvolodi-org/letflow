@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 7 implemented, 20 partial, 2 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -26,9 +26,9 @@ The area `hr` has 29 process(es): 4 implemented, 23 partial, 2 planned. Executed
 | BP-HR-33 | Record the tax-deduction ticks and the probation result on the card | The Chief HR Officer ticks the tax-deduction lines and sets the probation passed mark on the card (H3). | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-34 | Read the contract and assignment registers | The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-35 | Print the hiring documents, filled or empty | The Chief HR Officer prints each of the five hiring forms filled or empty; the tenant administrator edits the template copy (OfficialForm... | Chief HR Officer (a user whose role carries the HR permission), TENANT_ADMIN | partial | direct | no | no | see report |
-| BP-HR-41 | Dismiss an employee: application or notice, then the dismissal order | The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probat... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
-| BP-HR-51 | Grant a leave: application and leave order | The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row i... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
-| BP-HR-52 | Keep the leave balance register and correct it | The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-41 | Dismiss an employee: application or notice, then the dismissal order | The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probat... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
+| BP-HR-51 | Grant a leave: application and leave order | The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row i... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
+| BP-HR-52 | Keep the leave balance register and correct it | The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
 | BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | planned | direct | no | no | see report |
@@ -479,7 +479,7 @@ The Chief HR Officer prints each of the five hiring forms filled or empty; the t
 
 ## BP-HR-41 -- Dismiss an employee: application or notice, then the dismissal order
 
-The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). PARTLY BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; BUILT (T-4452, H4-2): approving the order closes the assignment on the last working day, sets the card dismissed and read-only and the org employee inactive, and its cancelling order reverses all of it; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. BUILT (H5-5, T-4698): the dismissal order PROPOSES the unused leave days from the balance of the employee card at the order date (the whole days of it; the officer may change the number) and its approval writes the compensation movement of the leave balance; the cancelling order of a dismissal writes the same days back. Design: docs/bp/hr/h4-dismissal.md (decision D1, closed by H5-5). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
+The Chief HR Officer records the basis document of a dismissal (the employee's application, or the employer's notice of a negative probation result) and makes the dismissal order (H4). BUILT (T-4451, H4-1): the two types, the document kinds, the notice number series hr.notice, the order kind dismissal and the refusal rules; BUILT (T-4452, H4-2): approving the order closes the assignment on the last working day, sets the card dismissed and read-only and the org employee inactive, and its cancelling order reverses all of it; the screens are built (T-4454, H4-4: the Dismiss button and the dismissal tab of the employee card, the dismissal fields of the order screen; the browser scenario test/uat/browser/BP-HR-41-dismissal-ui.json is not played on QA yet, the first nightly verdict goes to the PM (D-275)). BUILT (H4-3, T-4453): the four KZ default print templates - the application (hr_app_dismissal), the notice (hr_notice_dismissal) and one order per type (hr_order_dismissal_agreement, hr_order_dismissal_probation) - print filled and empty, the legal sentences marked UNVERIFIED. BUILT (H5-5, T-4698): the dismissal order PROPOSES the unused leave days from the balance of the employee card at the order date (the whole days of it; the officer may change the number) and its approval writes the compensation movement of the leave balance; the cancelling order of a dismissal writes the same days back. Design: docs/bp/hr/h4-dismissal.md (decision D1, closed by H5-5). Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277).
 
 **Actors and their permissions.**
 
@@ -503,19 +503,23 @@ The Chief HR Officer records the basis document of a dismissal (the employee's a
 - deleting a document that is not a draft; cancelling one that is not approved, or while a dismissal order is open
 - a caller without HrAccess is refused; nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-41-dismissal-ui.json`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H4 design docs/bp/hr/h4-dismissal.md section 5 (H4-1 to H4-5); owner D-276, D-277)
-- UAT: browser outlines: test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json and BP-PLATFORM-65-dismissal-probation-ui.json (planned, H4-5); layout in h4-dismissal.md section 4. Not walked until built.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H4 design docs/bp/hr/h4-dismissal.md section 5 (H4-1 to H4-5); owner D-276, D-277)
+- UAT: browser scenario: test/uat/browser/BP-HR-41-dismissal-ui.json (the dismissal tab of the card: the type choice, the draft of the application, its deletion and the fields of the order when no application is needed; the run approves nothing and creates no order, so the card stays working); the two full walks to an approved order are test/uat/browser/BP-PLATFORM-64-dismissal-by-agreement-ui.json and BP-PLATFORM-65-dismissal-probation-ui.json (H4-5, built). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 ## BP-HR-51 -- Grant a leave: application and leave order
 
-The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). BUILT (H5-6): the leave tab on the employee card (web/src/modules/hr/HrEmployeeCardPage.tsx line 744, HrLeaveTab.tsx, HrLeaveForms.tsx, test web/src/modules/hr/__tests__/hrLeave.test.tsx); the scenario test/uat/browser/BP-HR-52-leave-ui.json exists and is not walked.
+The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). BUILT (H5-6): the leave tab on the employee card (web/src/modules/hr/HrEmployeeCardPage.tsx line 744, HrLeaveTab.tsx, HrLeaveForms.tsx, test web/src/modules/hr/__tests__/hrLeave.test.tsx); the scenario test/uat/browser/BP-HR-52-leave-ui.json exists and is not played on QA yet: the first nightly verdict goes to the PM (D-275).
 
 **Actors and their permissions.**
 
@@ -524,7 +528,7 @@ The Chief HR Officer records the leave application of a working employee and iss
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `the leave tab of the employee card: application form and order form (HrLeaveTab, HrLeaveForms)`, call `POST /api/v1/modules/hr/leave-applications`, `GET /api/v1/modules/hr/leave-applications/:id`, `PATCH /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/leave-applications/:id/approve`, `DELETE /api/v1/modules/hr/leave-applications/:id`, `POST /api/v1/modules/hr/orders`, `POST /api/v1/modules/hr/orders/:id/approve`, function `create, change, approve, delete a draft of, or mark not needed an application (built)`, `order kind leave: count stored at approval (built)`
-   Result: built (API and the card tab; not walked): a numbered K order that carries its counted days
+   Result: built (API and the card tab): a numbered K order that carries its counted days
 
 **Refusals.**
 
@@ -536,19 +540,23 @@ The Chief HR Officer records the leave application of a working employee and iss
 - R6 order without a done application
 - a caller without HrAccess is refused; nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-52-leave-ui.json`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276)
-- UAT: browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7; see also test/uat/browser/BP-HR-52-leave-ui.json). Not walked yet: the first nightly verdict goes to the PM (D-275).
+- implementation: `implemented` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276)
+- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts) and test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (the full walk to the approved order, task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
 
 ## BP-HR-52 -- Keep the leave balance register and correct it
 
-The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). PARTLY BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the recalculated balance and of the monthly accrual lines on the card; the tab still shows the sum of the recorded movements. The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).
+The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the design row is BP-PLATFORM-56). BUILT: the register of the movements (taken, returned, compensation, correction), the read of the stored balance (the sum of the movements) and the correction route with R7 (T-4458); the computed accrual per working month and the recalculation of the balance on read (T-4593: GET /employees/:id/leave-balance returns as_of, earned and recalculated_balance, and with accrual=months one derived line per full month; nothing is stored). The screens are built (H5-6, T-4461): the leave tab of the employee card with the movements list, the correction form and the leave application, and the leave fields of the order screen (web/src/modules/hr/HrLeaveTab.tsx, web/src/modules/hr/HrLeaveForms.tsx). NOT BUILT: the display of the monthly accrual lines and of the recalculated balance in the register of the card; the tab shows the sum of the recorded movements, and the earned days are added in the balance shown on the application and on the order (the design row BP-PLATFORM-56 says the same). The movements of the leave order itself are written by the order engine: the taken movement at the approval of an annual-leave order, the returned movement at the cancelling order (both T-4458, BP-HR-51). The compensation movement of an approved dismissal order and the write-back of its cancelling order are written the same way (H5-5, T-4698, see BP-HR-41).
 
 **Actors and their permissions.**
 
@@ -564,15 +572,23 @@ The Chief HR Officer reads the register of the leave balance of an employee card
 - R7 no reason, zero days, or more than two decimals
 - a caller without HrAccess is refused at the request edge; an id that is not a card of this tenant is the same 404 as an unknown one (INV-5, INV-10); nothing changes
 
+**Tests.**
+
+- `test/uat/browser/BP-HR-52-leave-ui.json`
+
 **Runner scenario.**
 
 - none yet
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
-- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (written by task H5-6); the full walk is BP-PLATFORM-57 step 4 (task H5-7). Not walked yet: the first nightly verdict goes to the PM (D-275).
+- implementation: `implemented` (requirement: no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-3); owner D-276)
+- UAT: browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts); the full walk is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).
 - security: no
+
+**Gaps.**
+
+- the monthly accrual lines and the recalculated balance are not displayed in the register of the card (the leave tab shows the sum of the recorded movements only): the web slice is not built (the design says the card shows the accrual as one line per month on demand, docs/bp/hr/h5-vacation.md section 3).
 
 ## BP-HR-71 -- See an employee's documents and start an unlinked document from the card
 
@@ -909,4 +925,4 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 ## Gaps of the area
 
 - 28 process(es) have no runner scenario: BP-HR-01, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 25 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 22 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95

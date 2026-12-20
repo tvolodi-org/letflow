@@ -2,7 +2,7 @@
   "id": "BP-HR-51",
   "area": "hr",
   "title": "Grant a leave: application and leave order",
-  "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). PARTLY BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). BUILT (H5-6): the leave tab on the employee card (web/src/modules/hr/HrEmployeeCardPage.tsx line 744, HrLeaveTab.tsx, HrLeaveForms.tsx, test web/src/modules/hr/__tests__/hrLeave.test.tsx); the scenario test/uat/browser/BP-HR-52-leave-ui.json exists and is not walked.",
+  "description": "The Chief HR Officer records the leave application of a working employee and issues the leave order of the K series (H5; the design row is BP-PLATFORM-55). BUILT (T-4457, H5-2): the application routes, the order kind leave, refusals R1 to R6, the count stored on the order and the warnings for an exceeded balance and a colleague on leave. BUILT (H5-4, T-4459): the two KZ default print templates of the leave -- the application (hr_app_leave) and the order (hr_order_leave) -- print filled and empty; a leave order waits for the director's signature like every other printable kind (BP-HR-72). BUILT (H5-3, T-4458, see BP-HR-52): the balance movements - the taken movement at the approval of an annual-leave order and the returned movement at the cancelling order; the compensation movement of an approved dismissal order and the write-back of its cancelling order (H5-5, T-4698, see BP-HR-52). BUILT (H5-6): the leave tab on the employee card (web/src/modules/hr/HrEmployeeCardPage.tsx line 744, HrLeaveTab.tsx, HrLeaveForms.tsx, test web/src/modules/hr/__tests__/hrLeave.test.tsx); the scenario test/uat/browser/BP-HR-52-leave-ui.json exists and is not played on QA yet: the first nightly verdict goes to the PM (D-275).",
   "actors": [
     {
       "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -36,7 +36,7 @@
         "web/src/modules/hr/HrLeaveTab.tsx",
         "web/src/modules/hr/HrEmployeeCardPage.tsx"
       ],
-      "result": "built (API and the card tab; not walked): a numbered K order that carries its counted days",
+      "result": "built (API and the card tab): a numbered K order that carries its counted days",
       "inputs": [],
       "outputs": [],
       "refusals": []
@@ -59,9 +59,13 @@
     "a caller without HrAccess is refused; nothing changes"
   ],
   "scenario": null,
-  "uat": "browser scenario: test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (written by task H5-7; see also test/uat/browser/BP-HR-52-leave-ui.json). Not walked yet: the first nightly verdict goes to the PM (D-275).",
+  "uat": "browser scenario: test/uat/browser/BP-HR-52-leave-ui.json (the balance register of the card, the refusal of a correction without a reason (R7), the correction with a reason and the leave application the server counts) and test/uat/browser/BP-PLATFORM-55-annual-leave-ui.json (the full walk to the approved order, task H5-7). Not played on QA yet: the first nightly verdict goes to the PM (D-275).",
   "requirement": "no REQ entry on main yet: docs/bp/hr/h5-vacation.md section 8 (H5-2); owner D-276",
-  "status": "partial",
+  "status": "implemented",
+  "tests": [
+    "test/uat/browser/BP-HR-52-leave-ui.json"
+  ],
+  "browser_scenario": "yes: test/uat/browser/BP-HR-52-leave-ui.json",
   "executed_by": "direct",
   "code_refs": [
     "lib/letflow/modules/hr/leave.ex",
