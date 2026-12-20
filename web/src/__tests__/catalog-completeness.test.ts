@@ -264,6 +264,7 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'hr:hr.timesheet.title': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.timesheet.tab.sheet': 'loanword, same spelling in Kazakh (the timesheet is called табель)',
   'hr:hr.employees.card.tab': 'loanword, same spelling in Kazakh (the HR card is called карточка in Kazakh too)',
+  'hr:hr.sign.field.org_name': 'loanword, same spelling in Kazakh (a company is called компания in Kazakh too)',
   'hr:hr.series.column.letters':
     'loanword, same spelling in Kazakh (a numbering series is called серия in Kazakh too)',
   'hr:hr.series.column.series':

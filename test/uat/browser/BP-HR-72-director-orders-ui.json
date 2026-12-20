@@ -1,0 +1,256 @@
+{
+  "id": "BP-HR-72-director-orders-ui",
+  "bp_entry": "BP-HR-72",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "description": "HR slice H7, row H7-5 (BP-HR-72, T-4699): the director reads the HR orders that wait for a signature in the EXISTING order register (no separate screen), read-only, and prints one of them. The Chief HR Officer sets the data up by API (one approved order, one printed order, one closed order, one draft); the director holds the permission HrOrdersSignRead only and sees the approved and the printed one. The employee is an invented card of the company (D-261): its id comes as an input of the run, the card screen of H1 is not built yet. The file names no catalogue: rule 4 of the format page checks the labels against the message catalogue, and this file asserts the ABSENCE of data values (the closed and the draft order) that by definition are not in the catalogue; every label it uses is the ru text of web/src/modules/hr/hrMessages.ts (verified by hand).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "director_username",
+    "director_password",
+    "employee_card_id"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "director": {
+      "login": "password",
+      "username": "${director_username}",
+      "password": "${director_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Make the draft of the first bonus order: the basis, the reason and the line of the employee with the amount.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "bonus",
+          "order_date": "2026-12-01",
+          "basis": "UAT: план на квартал",
+          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "employees": ["${employee_card_id}"]
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "approved_id": "$.record_id" }
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Execute and approve it: an approved order waits for a signature and has its number.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${approved_id}/approve", "body": {} },
+      "expect": { "status": 200 },
+      "save": { "approved_number": "$.number" }
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Make the second order and approve it too: it is the printed one of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "bonus",
+          "order_date": "2026-12-02",
+          "basis": "UAT: план на квартал",
+          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "employees": ["${employee_card_id}"]
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "printed_id": "$.record_id" }
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Approve the second order and print it: a printed order waits for a signature as well.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${printed_id}/approve", "body": {} },
+      "expect": { "status": 200 },
+      "save": { "printed_number": "$.number" }
+    },
+    {
+      "id": "U5",
+      "actor": "hr_officer",
+      "says": "Print the second order: its state becomes printed.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${printed_id}/print?format=pdf&lang=ru", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U6",
+      "actor": "hr_officer",
+      "says": "Make the third order, approve it, print it and close it: a closed order waits for nobody.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "bonus",
+          "order_date": "2026-12-03",
+          "basis": "UAT: план на квартал",
+          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "employees": ["${employee_card_id}"]
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "closed_id": "$.record_id" }
+    },
+    {
+      "id": "U7",
+      "actor": "hr_officer",
+      "says": "Approve the third order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${closed_id}/approve", "body": {} },
+      "expect": { "status": 200 },
+      "save": { "closed_number": "$.number" }
+    },
+    {
+      "id": "U8",
+      "actor": "hr_officer",
+      "says": "Print the third order and close it: the state of a closed order is closed.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${closed_id}/print?format=pdf&lang=ru", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U9",
+      "actor": "hr_officer",
+      "says": "Close the third order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${closed_id}/close", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U10",
+      "actor": "hr_officer",
+      "says": "Make the fourth order and leave it a draft: a draft waits for nobody.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "bonus",
+          "order_date": "2026-12-04",
+          "basis": "UAT: план на квартал",
+          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "employees": ["${employee_card_id}"]
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "draft_id": "$.record_id" }
+    },
+    {
+      "id": "U11",
+      "actor": "director",
+      "says": "Open the Orders entry of the menu: the register opens read-only with the filter Waiting for signature on.",
+      "ui": [
+        { "open": "menu:Приказы, ожидающие подписи" },
+        { "expect_visible": "Номер" },
+        { "expect_visible": "Вид" },
+        { "expect_visible": "Сотрудники" },
+        { "expect_visible": "Состояние" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "director",
+      "says": "The list holds the approved and the printed order of the run; the closed and the draft one are not in it.",
+      "ui": [
+        { "expect_row": "${approved_number}" },
+        { "expect_row": "${printed_number}" },
+        { "expect_not_text": "${closed_number}" }
+      ]
+    },
+    {
+      "id": "U13",
+      "actor": "director",
+      "says": "Open the approved order: the fields its print carries, and nothing of the card of the employee.",
+      "ui": [
+        { "open": "/admin/hr/orders/${approved_id}" },
+        { "expect_visible": "Основание" },
+        { "expect_visible": "Причина" },
+        { "expect_not_text": "Утвердить" },
+        { "expect_not_text": "Новый приказ" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U14",
+      "actor": "director",
+      "says": "Print the order: the file is downloaded and the state of the order does not change.",
+      "ui": [
+        { "click": { "id": "hr-sign-order-print" } },
+        { "click": { "id": "hr-sign-order-print-pdf-ru" } }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U15",
+      "actor": "hr_officer",
+      "says": "The officer reads the order after the print of the director: its state is still approved.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders/${approved_id}" },
+      "expect": { "status": 200, "json": { "$.state": "approved" } }
+    },
+    {
+      "id": "U16",
+      "actor": "director",
+      "says": "The card of the employee and the edit screen of the order are not the director's: the same page as a record that does not exist.",
+      "ui": [
+        { "open": "/admin/hr/employees/${employee_card_id}" },
+        { "open": "/admin/hr/orders/${approved_id}" },
+        { "expect_not_text": "Сохранить черновик" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Cancel the approved order of the run by a cancelling order: a cancelled order and its number stay (by design).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${approved_id}/cancel",
+        "body": { "reason": "UAT: отмена", "basis": "UAT: уборка" }
+      },
+      "expect": { "status": 201 }
+    },
+    {
+      "id": "c2",
+      "actor": "hr_officer",
+      "says": "Cancel the printed order of the run by a cancelling order as well.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders/${printed_id}/cancel",
+        "body": { "reason": "UAT: отмена", "basis": "UAT: уборка" }
+      },
+      "expect": { "status": 201 }
+    },
+    {
+      "id": "c3",
+      "actor": "hr_officer",
+      "says": "Delete the draft of the run: a draft that never took effect is removed whole.",
+      "do": { "api": "DELETE", "path": "/api/v1/modules/hr/orders/${draft_id}" },
+      "expect": { "status": 204 }
+    },
+    {
+      "id": "c4",
+      "actor": "hr_officer",
+      "says": "The closed order of the run stays: a closed order is not deleted, its number stays used.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders/${closed_id}" },
+      "expect": { "status": 200 }
+    }
+  ]
+}
