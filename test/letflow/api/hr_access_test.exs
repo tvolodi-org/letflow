@@ -82,7 +82,8 @@ defmodule Letflow.Api.HrAccessTest do
                  :ApprovalRulesManage,
                  :ApprovalRoutesManage,
                  :LedgerSettingsManage,
-                 :TimeCodesManage
+                 :TimeCodesManage,
+                 :ProcessBindingsManage
                ],
              inspect(p)
     end

@@ -160,6 +160,10 @@ defmodule Letflow.Api.Authorization do
     `PUT|DELETE /time-codes/:kind`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
     Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
     tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
+  * `:ProcessBindingsManage` (T-4861, process binding B2, D-253) — route-level on `GET /process-bindings` and
+    `PUT|DELETE /process-bindings/:standard_key`, also read in-handler with `Letflow.Api.Scope.require_tenant_wide/2`.
+    Held by TENANT_ADMIN only (derived tenant-scope rule); an explicit `false` clause keeps the platform
+    tenant's PLATFORM_ADMIN out; non-assignable: not in `grantable/0`.
   * `:OfficialFormTemplatesManage` (T-2003, decision 0089 D5) — route-level on the nine routes
     under `/documents/official-form-templates`; TENANT_ADMIN by the derived tenant-scope rule,
     PLATFORM_ADMIN by the catch-all (no false clause, unlike `:ApprovalRulesManage`); not in
@@ -444,6 +448,7 @@ defmodule Letflow.Api.Authorization do
           | :OutboundDestinationsManage
           | :ApprovalRoutesManage
           | :TimeCodesManage
+          | :ProcessBindingsManage
 
   @type access_decision_kind :: :Allow | :Deny403 | :AllowWithRowFilter
 
@@ -668,7 +673,9 @@ defmodule Letflow.Api.Authorization do
     # T-4219 approval route (BP-PLATFORM-39, D-253): set who and how many approve per module. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
     :ApprovalRoutesManage,
     # HR build slice 5 B2 (T-4401, D-276): the tenant's time-code table. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
-    :TimeCodesManage
+    :TimeCodesManage,
+    # T-4861 (process binding B2, D-253): bind a module's standard process key to the tenant's own copy. Tenant scope; TENANT_ADMIN only (explicit false clause for PLATFORM_ADMIN); non-assignable.
+    :ProcessBindingsManage
   ]
 
   # ISS-0993 section 5: every core permission has exactly one scope. A test
@@ -696,7 +703,7 @@ defmodule Letflow.Api.Authorization do
   def roles, do: @roles
 
   @doc """
-  All seventy-three core `Permission` values — R-Co's fourteen, plus REQ-075's
+  All seventy-four core `Permission` values — R-Co's fourteen, plus REQ-075's
   `:TenantsManage`, plus REQ-076's `:RolesManage`, plus REQ-212's
   `:AttachmentsManage`/`:AttachmentsRead`, plus ISS-0389's
   `:InstancesAdvanceTimer`, plus REQ-309's four entity-subsystem permissions
@@ -750,7 +757,8 @@ defmodule Letflow.Api.Authorization do
   T-2597's `:OutboundDestinationsManage` (the per-tenant outbound allow-list under
   `/outbound-destinations`; TENANT_ADMIN and PLATFORM_ADMIN, never a PROCESS_DESIGNER), plus
   T-4401's `:TimeCodesManage` (the tenant's time-code table
-  under `/time-codes`, TENANT_ADMIN only).
+  under `/time-codes`, TENANT_ADMIN only), plus T-4861's `:ProcessBindingsManage` (the tenant's binding of a
+  standard process key to its own copy under `/process-bindings`, TENANT_ADMIN only).
   Each has exactly one scope, see `permission_scope/1`.
 
   The stated core count is asserted against `length(core_permissions())` by
@@ -1589,6 +1597,11 @@ defmodule Letflow.Api.Authorization do
   def endpoint_policy_key("PUT", "/time-codes/:kind"), do: :TimeCodesManage
   def endpoint_policy_key("DELETE", "/time-codes/:kind"), do: :TimeCodesManage
 
+  # T-4861: the tenant's binding of a standard process key to its own copy (process binding B2).
+  def endpoint_policy_key("GET", "/process-bindings"), do: :ProcessBindingsManage
+  def endpoint_policy_key("PUT", "/process-bindings/:standard_key"), do: :ProcessBindingsManage
+  def endpoint_policy_key("DELETE", "/process-bindings/:standard_key"), do: :ProcessBindingsManage
+
   # T-1986: the four-eyes switch (docs/design/four-eyes-switch.md).
   def endpoint_policy_key("GET", "/approval-rules"), do: :ApprovalRulesManage
 
@@ -2007,6 +2020,7 @@ defmodule Letflow.Api.Authorization do
   def required_permission(:ApprovalRulesManage), do: :ApprovalRulesManage
   def required_permission(:ApprovalRoutesManage), do: :ApprovalRoutesManage
   def required_permission(:TimeCodesManage), do: :TimeCodesManage
+  def required_permission(:ProcessBindingsManage), do: :ProcessBindingsManage
   def required_permission(:LedgerSettingsManage), do: :LedgerSettingsManage
   def required_permission(:NotificationTemplatesManage), do: :NotificationTemplatesManage
   def required_permission(:NumberSequencesManage), do: :NumberSequencesManage
@@ -2316,6 +2330,9 @@ defmodule Letflow.Api.Authorization do
 
   # T-4401: the time-code table is a tenant administrator's control, not the platform's.
   defp core_role_allows?(:PLATFORM_ADMIN, :TimeCodesManage), do: false
+
+  # T-4861: binding a standard process to the tenant's copy is a tenant administrator's control, not the platform's.
+  defp core_role_allows?(:PLATFORM_ADMIN, :ProcessBindingsManage), do: false
 
   # REQ-835 (decision 0090 section 5.3): the negative balance switch is a tenant administrator's control.
   defp core_role_allows?(:PLATFORM_ADMIN, :LedgerSettingsManage), do: false

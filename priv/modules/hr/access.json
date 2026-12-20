@@ -33,6 +33,7 @@
     {"method": "GET", "path": "/orders/:id", "permission": "HrAccess"},
     {"method": "PATCH", "path": "/orders/:id", "permission": "HrAccess"},
     {"method": "DELETE", "path": "/orders/:id", "permission": "HrAccess"},
+    {"method": "GET", "path": "/orders/:id/history", "permission": "HrAccess"},
     {"method": "GET", "path": "/employees/:id/documents", "permission": "HrAccess"},
     {"method": "POST", "path": "/orders/:id/approve", "permission": "HrAccess"},
     {"method": "POST", "path": "/orders/:id/cancel", "permission": "HrAccess"},

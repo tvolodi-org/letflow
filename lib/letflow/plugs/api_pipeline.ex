@@ -228,6 +228,7 @@ defmodule Letflow.Plugs.ApiPipeline do
   forward("/approval-rules", to: Letflow.Routers.ApprovalRules)
   forward("/approval-routes", to: Letflow.Routers.ApprovalRoutes)
   forward("/time-codes", to: Letflow.Routers.TimeCodes)
+  forward("/process-bindings", to: Letflow.Routers.ProcessBindings)
   forward("/ledger-settings", to: Letflow.Routers.LedgerSettings)
   forward("/notification-templates", to: Letflow.Routers.NotificationTemplates)
   forward("/notification-deliveries", to: Letflow.Routers.NotificationDeliveries)

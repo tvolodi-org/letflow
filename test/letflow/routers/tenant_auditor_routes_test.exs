@@ -80,6 +80,7 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
      :route},
     {Letflow.Routers.ApprovalRoutes, "/approval-routes", :put, "/:module", :route},
     {Letflow.Routers.TimeCodes, "/time-codes", :put, "/:kind", :route},
+    {Letflow.Routers.ProcessBindings, "/process-bindings", :put, "/:standard_key", :route},
     {Letflow.Routers.LedgerSettings, "/ledger-settings", :put, "/:registration", :route},
     # T-2588 (pilot gap G2): the COMPILED platform function catalogue (platform scope).
     {Letflow.Routers.PlatformFunctions, "/platform-functions", :get, "/", :route},
@@ -778,7 +779,8 @@ defmodule Letflow.Routers.TenantAuditorRoutesTest do
       # T-4219: 54 with Letflow.Routers.ApprovalRoutes.
       # T-4401: 55 with Letflow.Routers.TimeCodes.
       # T-4706: 57 with Letflow.Routers.TenantCustomRoles.
-      assert length(named) == 57
+      # T-4861: 58 with Letflow.Routers.ProcessBindings.
+      assert length(named) == 58
     end
 
     test "every named :route exists in its router and the auditor does NOT hold its permission (a row cannot pass by naming a permitted route)" do

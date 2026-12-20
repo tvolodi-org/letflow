@@ -201,7 +201,8 @@ defmodule Letflow.Routers.MeAccessTest do
                     :ApprovalRoutesManage,
                     :HrAccess,
                     :HrOrdersSignRead,
-                    :TimeCodesManage
+                    :TimeCodesManage,
+                    :ProcessBindingsManage
                   ])
                |> Enum.map(&Atom.to_string/1)
                |> Enum.sort()
