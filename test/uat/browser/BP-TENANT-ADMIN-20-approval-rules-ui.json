@@ -1,0 +1,191 @@
+{
+  "id": "BP-TENANT-ADMIN-20-approval-rules-ui",
+  "bp_entry": "BP-TENANT-ADMIN-20",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-20 (Switch the four-eyes rule per process step) in the browser. The screen is a TENANT administrator's control: the QA administrator (uat-browser-admin) of the platform tenant is refused it by design (lib/letflow/api/authorization.ex, the explicit false clause for :ApprovalRulesManage), so the run makes its own company: the platform administrator registers ONE throw-away TEST-type tenant through the platform's own registration form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), the first administrator signs in on the company's own address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one) and is the TENANT_ADMIN of that company. The run writes ONE definition of its own with two human steps in a row, the second one naming the first in 'distinct_from' (the four-eyes attribute), and activates it. The screen of the approval rules then lists that step and opens its panel (the first row of the list is the one that is open), the administrator switches the rule on with a written reason and the screen says the rule is saved. The company is deactivated and purged at the end: a purge answer other than 200 fails the scenario. NOTHING of a real person is in the run and nothing of it stays. LIMIT (named): the catalogue of the screen is one file (web/src/pages/admin/approval-rules/approvalRulesMessages.ts) but the walk also names the labels of the registration form and of the identity provider, which are of the product's own task screen and of the identity provider, so this file names no catalogue and every label was read against its own file by hand.",
+  "inputs": ["slug", "hostname_suffix", "new_password"],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. Tenant type and Invitation language are plain text boxes today, so they are typed.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT four eyes ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the record of the company carries the realm the process made (its last provisioning step binds it).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/tenants/${slug}"
+      },
+      "expect": { "status": 200 },
+      "save": { "realm": "$.idp_realm_id" },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the first administrator of the new company arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The password never reaches a line, a note or a picture.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": { "first_password": "^Temporary password: (.+)$" }
+      },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text of the run.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits.",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The definition of the run: a start, two human steps one after the other (both open to the TENANT_ADMIN role of the company) and an end. The second step names the first one in 'distinct_from' (the four-eyes attribute of a human step), so the step needs a second person. The name of the definition and the names of the steps are the invented names of this run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions",
+        "body": {
+          "name": "uat-tmp-four-eyes-${run_id}",
+          "version": "a",
+          "description": "UAT ${run_id}: the four-eyes switch of BP-TENANT-ADMIN-20",
+          "graph": {
+            "nodes": [
+              { "id": "start", "node_type": "START" },
+              { "id": "uat-eyes-node-a1", "node_type": "HUMAN_TASK", "attributes": { "role": "TENANT_ADMIN" } },
+              { "id": "uat-eyes-node-a2", "node_type": "HUMAN_TASK", "attributes": { "role": "TENANT_ADMIN", "distinct_from": ["uat-eyes-node-a1"] } },
+              { "id": "end", "node_type": "END" }
+            ],
+            "edges": [
+              { "id": "e1", "source": "start", "target": "uat-eyes-node-a1" },
+              { "id": "e2", "source": "uat-eyes-node-a1", "target": "uat-eyes-node-a2" },
+              { "id": "e3", "source": "uat-eyes-node-a2", "target": "end" }
+            ]
+          }
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "def_four_eyes": "$.id" }
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The definition is activated: only the steps of an active definition are listed by the screen.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/definitions/${def_four_eyes}/activate",
+        "body": {}
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the screen of the approval rules: the list holds the step of the definition of the run, and the panel of that step is open (the first row of the list is the one that opens). The switch of the rule is on the panel.",
+      "ui": [
+        { "open": "/admin/approval-rules" },
+        { "expect_visible": "Approval rules" },
+        { "expect_row": "uat-tmp-four-eyes-${run_id}" },
+        { "expect_visible": "Require a different person to approve" },
+        { "record_text": "the approval rules of the company" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator switches the rule on with a written reason (the reason is kept in the audit log with the name of the administrator) and saves it: the screen says that the rule is saved.",
+      "ui": [
+        { "check": "Require a different person to approve" },
+        { "fill": { "Reason": "UAT ${run_id}: the four-eyes rule of the run" } },
+        { "click": "Save" },
+        { "expect_text": "Approval rule saved" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/deactivate",
+        "body": {}
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: the definition of the run, its rule and the administrator of the run go with it. A TEST-type company must be purgeable; any answer but 200 fails the scenario.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/tenants/${slug}/purge",
+        "body": {}
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}

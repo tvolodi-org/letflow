@@ -1,0 +1,108 @@
+{
+  "id": "BP-STOCK-47-voice-fill-ui",
+  "bp_entry": "BP-STOCK-47",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/stock/voice/voiceStrings.ts",
+  "description": "BP-STOCK-47: the voice fill of a stock document form. The row names the mobile panel (apps/mobile/lib/features/stock/documents/document_form_screen.dart); the mobile tier is not served on QA (the deploy of the product ships the web SPA only), so this file walks the same panel on the web document form, where it is mounted on the trunk (web/src/modules/stock/documents/DocumentForm.tsx mounts it for the kinds receipt, issue and transfer when the caller holds StockPost). The mobile panel applies the server draft after the person presses Apply; the web panel applies it at once, so the file proves the same outcome: the draft of the server fills the kind-specific fields of the open form (the item, the quantity and the place) and every send ends in one visible status line. The microphone path is not walked: the browser robot has no verb that records audio, so the typed path of the same panel (POST /api/v1/modules/stock/voice/draft-text) is the one of this file. The phrase names an item of the tenant's own catalog, so the item is an input of the run (item_name): the nightly run needs UAT_BROWSER_INPUT_ITEM_NAME, the same shape as the item_option input of BP-STOCK-57. The speech and the model providers must be on in QA, otherwise the panel answers the notice llm_off ('Фраза услышана, но не разобрана') instead of the fill.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "storekeeper_username",
+    "storekeeper_password",
+    "item_name",
+    "quantity"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "quantity": "2"
+  },
+  "actors": {
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "storekeeper",
+      "says": "Open the form of a new stock document. The kind of the create route is a receipt and the voice panel of the form opens with it.",
+      "ui": [
+        {
+          "open": "/admin/stock/documents/new"
+        },
+        {
+          "expect_visible": "Или напишите фразу"
+        },
+        {
+          "expect_visible": "Отправить фразу"
+        },
+        {
+          "screenshot": "voice-panel"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "storekeeper",
+      "says": "Type the phrase instead of speaking it: the item of the tenant's own catalog and the quantity. The server draft is applied to the fields of the open form.",
+      "ui": [
+        {
+          "fill": {
+            "Или напишите фразу": "${item_name} ${quantity}"
+          }
+        },
+        {
+          "click": "Отправить фразу"
+        },
+        {
+          "expect_text": "Форма заполнена. Проверьте и сохраните."
+        },
+        {
+          "screenshot": "form-filled"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U3",
+      "actor": "storekeeper",
+      "says": "The send ended in one visible status line, and the run keeps the words of the panel: the transcript the server heard and the status of the send.",
+      "ui": [
+        {
+          "expect_text": "Понято"
+        },
+        {
+          "expect_not_text": "Ничего не понято"
+        },
+        {
+          "record_text": "the panel of the filled form"
+        },
+        {
+          "screenshot": "status-line"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "The fill stored nothing: the person creates the document with the ordinary buttons, so the register of the tenant holds no document of this run and must still answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
