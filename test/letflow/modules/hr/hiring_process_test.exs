@@ -295,6 +295,21 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     assert [%{"id" => ^id}] = ok!(hr_call(a, :get, "/hirings", o), 200)["items"]
   end
 
+  test "mine=true lists only the open hirings the caller started", ctx do
+    %{a: a, o: o, other: other} = ctx
+    holds_role!(other, ["TASK_WORKER"])
+    mine = start!(a, o)
+    theirs = start!(a, other)
+
+    ids = fn conn -> for %{"id" => id} <- ok!(conn, 200)["items"], do: id end
+    assert ids.(hr_call(a, :get, "/hirings?mine=true", o)) == [mine]
+    assert ids.(hr_call(a, :get, "/hirings?mine=true", other)) == [theirs]
+    assert Enum.sort(ids.(hr_call(a, :get, "/hirings", o))) == Enum.sort([mine, theirs])
+
+    ok!(hr_call(a, :post, "/hirings/#{mine}/cancel", o, %{"reason" => "not needed"}), 200)
+    assert ids.(hr_call(a, :get, "/hirings?mine=true", o)) == []
+  end
+
   test "P-2: not needed with a reason; step 3 cannot be; only the current step moves", ctx do
     %{a: a, o: o} = ctx
     cand = candidate!(a)
