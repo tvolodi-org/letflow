@@ -127,6 +127,11 @@ const dayRoute: FixtureRoute = {
   match: (path, method) => path.startsWith(`${BASE}/`) && method === 'GET',
   reply: () => ({ status: 200, body: OWN_YEAR.items[0] }),
 }
+/** One half of a swap (the day off moved), open in the panel: the Kind select is locked and the labels name the pair. */
+const pairedDayRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith(`${BASE}/`) && method === 'GET',
+  reply: () => ({ status: 200, body: OWN_YEAR.items[1] }),
+}
 /** The days the server never answers: the screen shows the skeleton of the loading. */
 const pendingRoute: FixtureRoute = {
   match: (path, method) => path === BASE && method === 'GET',
@@ -339,6 +344,28 @@ export const hrCalendarScreens: HarnessScreen[] = [
     render: () =>
       page(
         <ClickTestIds ids={['hr-calendar-edit', 'hr-calendar-form-save']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-discard-confirm',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-new-swap', 'hr-calendar-swap', 'hr-calendar-form-cancel']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-paired-edit',
+    routes: [yearRoute, pairedDayRoute, takeOverRoute],
+    initialPath: '/day/d-2',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-edit']}>
           <HrCalendarPage />
         </ClickTestIds>,
       ),
