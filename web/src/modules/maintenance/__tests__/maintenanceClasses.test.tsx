@@ -91,6 +91,23 @@ describe('the equipment classes', () => {
     )
   })
 
+  it('Load more reads the next page by the cursor of the server', async () => {
+    client.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
+      if (path === `${API}/classes`) return { rows: CLASSES, next_cursor: 'VAN' }
+      if (path === `${API}/classes?cursor=VAN`) {
+        return { rows: [klass({ id: 'k-9', code: 'PUMP', name: 'Water pumps' })], next_cursor: null }
+      }
+      return { rows: [], next_cursor: null }
+    })
+    renderMaintenance('/admin/maintenance/classes', WITH_ALL)
+    fireEvent.click(await screen.findByTestId('class-load-more'))
+    await waitFor(() =>
+      expect(clientMock.get.mock.calls.some(([p]) => String(p) === `${API}/classes?cursor=VAN`)).toBe(true),
+    )
+    expect(await screen.findByText('Water pumps')).toBeInTheDocument()
+  })
+
   it('a row opens the record with its work types', async () => {
     renderMaintenance('/admin/maintenance/classes', WITH_ALL)
     fireEvent.click(await screen.findByText('Delivery vans'))
@@ -108,6 +125,22 @@ describe('the equipment classes', () => {
     server({ classes: [klass({ work_types: [] })] })
     renderMaintenance('/admin/maintenance/classes/k-1', WITH_ALL)
     expect(await screen.findByText('This class has no work types.')).toBeInTheDocument()
+  })
+
+  it('a failed list shows the error and the retry reads it again', async () => {
+    let calls = 0
+    client.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
+      if (path.startsWith(`${API}/classes`)) {
+        calls += 1
+        throw { status: 500, details: {} }
+      }
+      return { rows: [], next_cursor: null }
+    })
+    renderMaintenance('/admin/maintenance/classes', WITH_ALL)
+    expect(await screen.findByText('Something went wrong loading this content.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(calls).toBeGreaterThan(1))
   })
 
   it('an empty list says so', async () => {
