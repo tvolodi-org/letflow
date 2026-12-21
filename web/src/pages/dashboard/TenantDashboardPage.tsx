@@ -7,6 +7,8 @@ import { definitionsApi } from '@/api/definitions'
 import { instancesApi } from '@/api/instances'
 import { tasksApi } from '@/api/tasks'
 import { useTenantScopedQueryKeys } from '@/api/useTenantScopedQueryKeys'
+import { useInstalledModules } from '@/hooks/useInstalledModules'
+import { getHomePanels } from '@/modules/registry'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
 import { ModulesFirstLoginHint } from './ModulesFirstLoginHint'
 import { dashboardMessages } from './dashboardMessages'
@@ -54,6 +56,9 @@ export default function TenantDashboardPage(): JSX.Element {
     queryFn: () => tasksApi.list({ status: 'PENDING', page_size: 1 }),
   })
 
+  const { data: installedModules } = useInstalledModules()
+  const homePanels = access.isReady ? getHomePanels(installedModules ?? [], (p) => access.can(p)) : []
+
   const rendererState: RendererState = !canReadDefinitions ? 'success' : loadingDefs ? 'loading' : errorDefs ? classifyError(defsError) : 'success'
 
   return (
@@ -89,6 +94,14 @@ export default function TenantDashboardPage(): JSX.Element {
           }}
         >
           {t.tenantUnknown}
+        </div>
+      )}
+
+      {homePanels.length > 0 && (
+        <div data-testid="tenant-dashboard-home-panels" style={{ marginBottom: '1.5rem' }}>
+          {homePanels.map((p) => (
+            <p.panel key={p.moduleId} />
+          ))}
         </div>
       )}
 

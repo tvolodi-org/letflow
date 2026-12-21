@@ -18,10 +18,34 @@ import { maintenanceModuleDefinition } from './maintenance/index'
 import { procurementModuleDefinition } from './procurement/index'
 import { hrModuleDefinition } from './hr/index'
 import { hrRecordPanels } from './hr/recordPanels'
+import HrOpenProcessesPanel from './hr/hrOpenProcessesPanel'
+import { HR_ACCESS } from './hr/hrPermissions'
 import { ModuleGuard } from '@/components/routing/ModuleGuard'
 import { RecordPanelsProvider } from '@/components/routing/RecordPanelsProvider'
 import type { RecordPanelContribution } from './types'
 import type { RouteObject } from 'react-router-dom'
+import type { ComponentType } from 'react'
+
+/** A panel a module puts on the home page of the tenant (BP-HR-73): it shows when the module is installed and
+ *  the caller holds `permission`. The page imports the list through the registry, never the module. */
+export interface HomePanelContribution {
+  moduleId: string
+  permission: string
+  panel: ComponentType
+}
+
+export const HOME_PANELS: HomePanelContribution[] = [
+  { moduleId: 'hr', permission: HR_ACCESS, panel: HrOpenProcessesPanel },
+]
+
+export function getHomePanels(
+  installedModules: InstalledModule[],
+  can: (permission: string) => boolean,
+  panels: HomePanelContribution[] = HOME_PANELS,
+): HomePanelContribution[] {
+  const installedIds = new Set(installedModules.map((module) => module.module_id))
+  return panels.filter((p) => installedIds.has(p.moduleId) && can(p.permission))
+}
 
 export const REGISTERED_MODULES: ModuleDefinition[] = [
   examModuleDefinition,
