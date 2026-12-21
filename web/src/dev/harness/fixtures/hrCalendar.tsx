@@ -1,4 +1,4 @@
-/** Harness fixtures of the working calendar (HR slice H9, build row H9-3; BP-HR-91): the days of a year with
+/** Harness fixtures of the working calendar (HR slice H9, build rows H9-3 and H9-4; BP-HR-91 to -94): the days of a year with
  *  the state of the year, the day that is open in the panel, the take-over of the country default and the
  *  states the officer meets on the way there: the year the country has no default for, the skeleton of the
  *  loading, the banner of the load error with its retry, the missing permission, the module that is not
@@ -127,6 +127,11 @@ const dayRoute: FixtureRoute = {
   match: (path, method) => path.startsWith(`${BASE}/`) && method === 'GET',
   reply: () => ({ status: 200, body: OWN_YEAR.items[0] }),
 }
+/** One half of a swap (the day off moved), open in the panel: the Kind select is locked and the labels name the pair. */
+const pairedDayRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith(`${BASE}/`) && method === 'GET',
+  reply: () => ({ status: 200, body: OWN_YEAR.items[1] }),
+}
 /** The days the server never answers: the screen shows the skeleton of the loading. */
 const pendingRoute: FixtureRoute = {
   match: (path, method) => path === BASE && method === 'GET',
@@ -152,6 +157,20 @@ const refusingTakeOverRoute: FixtureRoute = {
   reply: () => ({
     status: 422,
     body: { type: 'about:blank', title: 'Fixture refusal', status: 422, detail: 'request refused', reason: 'calendar_year_taken' },
+  }),
+}
+
+/** One day that is cancelled: the panel shows the hint and the disabled Correct and Cancel buttons. */
+const cancelledDayRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith(`${BASE}/`) && method === 'GET',
+  reply: () => ({ status: 200, body: { ...OWN_YEAR.items[0], state: 'cancelled' } }),
+}
+/** The save the server refuses: the day of the date exists already (the code is in the extension `reason`). */
+const refusingSaveRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith(`${BASE}/`) && method === 'PATCH',
+  reply: () => ({
+    status: 422,
+    body: { type: 'about:blank', title: 'Fixture refusal', status: 422, detail: 'request refused', reason: 'calendar_day_exists' },
   }),
 }
 
@@ -253,5 +272,102 @@ export const hrCalendarScreens: HarnessScreen[] = [
     name: 'hr-calendar-not-installed',
     routes: [failingRoute(404), dayRoute, takeOverRoute],
     render: () => page(<HrCalendarPage />),
+  },
+  {
+    name: 'hr-calendar-new-form',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-new']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-swap-form',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-new-swap']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-edit-form',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-edit']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-cancel-confirm',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-cancel']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-delete-confirm',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-delete']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-cancelled-day',
+    routes: [yearRoute, cancelledDayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () => page(<HrCalendarPage />),
+  },
+  {
+    name: 'hr-calendar-save-refusal',
+    routes: [yearRoute, dayRoute, refusingSaveRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-edit', 'hr-calendar-form-save']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-discard-confirm',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-new-swap', 'hr-calendar-swap', 'hr-calendar-form-cancel']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-paired-edit',
+    routes: [yearRoute, pairedDayRoute, takeOverRoute],
+    initialPath: '/day/d-2',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-edit']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
   },
 ]

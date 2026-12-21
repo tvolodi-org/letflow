@@ -1,0 +1,139 @@
+{
+  "id": "BP-HR-92-holiday-ui",
+  "bp_entry": "BP-HR-92",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrCalendarMessages.ts",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "holiday_date",
+    "day_off_date",
+    "worked_date",
+    "holiday_name",
+    "holiday_name_corrected",
+    "calendar_year"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "description": "HR slice H9, build row H9-4 (BP-HR-92, BP-HR-94): the Chief HR Officer enters a day of the company's own working calendar in the panel, corrects its name and deletes it after a confirm. The dates are inputs of the run (no literal calendar date); the day is invented (D-261). Written from the screen (T-4833), not walked until the walk task P-09.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Open the working calendar and the form of a new day.",
+      "ui": [
+        {
+          "open": "menu:Рабочий календарь"
+        },
+        {
+          "click": "Ввести день"
+        },
+        {
+          "expect_visible": "Сохранить"
+        },
+        {
+          "screenshot": "calendar-new-day"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Enter the day: the date, the kind (the default holiday) and an invented name.",
+      "ui": [
+        {
+          "fill": {
+            "Дата": "${holiday_date}",
+            "Название": "${holiday_name}"
+          }
+        },
+        {
+          "click": "Сохранить"
+        },
+        {
+          "expect_visible": "${holiday_name}"
+        },
+        {
+          "screenshot": "calendar-day-saved"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Correct the name of the open day.",
+      "ui": [
+        {
+          "click": "Исправить"
+        },
+        {
+          "fill": {
+            "Название": "${holiday_name_corrected}"
+          }
+        },
+        {
+          "click": "Сохранить"
+        },
+        {
+          "expect_visible": "${holiday_name_corrected}"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "hr_officer",
+      "says": "Delete the day after the confirm: the row goes back to the weekday rule.",
+      "ui": [
+        {
+          "click": "Удалить"
+        },
+        {
+          "expect_visible": "Удалить этот день?"
+        },
+        {
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
+        },
+        {
+          "expect_visible": "День удалён."
+        },
+        {
+          "screenshot": "calendar-day-deleted"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Nothing is left behind: the day was deleted in the last step; the list of the year must still answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar?year=${calendar_year}"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
