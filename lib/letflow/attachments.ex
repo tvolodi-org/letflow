@@ -10,6 +10,11 @@ defmodule Letflow.Attachments do
   card gallery through `Letflow.Modules.Assets.CardPhotos`, whose routes are keyed `AssetsRead` and
   whose writes check the core atoms `PhotosAdd` / `PhotosDelete`.
 
+  X4 slice P1 adds a second kind of purpose: a `:document` purpose (owner registry) takes a PDF, decided
+  by its first bytes and capped at 10 MiB (`Letflow.Attachments.Document`), keeps the cleaned name of the
+  upload on the link (`attachment_links.file_name`), has no thumbnail and no pixels. A picture purpose
+  behaves as before.
+
   ## Decisions
 
     * **Bytes are checked and stripped here** (`Letflow.Attachments.Image`): the type is decided by the
@@ -35,7 +40,7 @@ defmodule Letflow.Attachments do
 
   import Ecto.Query
 
-  alias Letflow.Attachments.{Blob, Image, Link, Owners}
+  alias Letflow.Attachments.{Blob, Document, Image, Link, Owners}
   alias Letflow.{Audit, Repo, TenantProvisioning}
   alias Letflow.Repository.Attachments, as: RepoAttachments
 
@@ -68,7 +73,8 @@ defmodule Letflow.Attachments do
   Returns `{:ok, link, :created | :replayed}` or `{:error, reason}`; the reasons are
   `:owner_kind_not_registered`, `:owner_invalid`, `:actor_invalid`, `:purpose_not_allowed`,
   `:caption_invalid`, `:photo_too_large`, `:photo_type_not_allowed`, `:photo_malformed`,
-  `:photo_infected`, `:scan_unavailable`, `:owner_cap_reached`, `:upload_rate_exceeded`,
+  `:document_too_large`, `:document_type_not_allowed`, `:document_malformed`, `:file_name_invalid`,
+  `:thumbnail_not_allowed`, `:photo_infected`, `:scan_unavailable`, `:owner_cap_reached`, `:upload_rate_exceeded`,
   `:storage_quota_exceeded`, `:tenant_not_found`, `:audit_failed`, `:storage_failed`.
   """
   @spec add(String.t(), owner(), map(), ctx()) ::
@@ -90,15 +96,37 @@ defmodule Letflow.Attachments do
          :ok <- check_rate(prefix, actor),
          {:ok, rules} <- purpose_rules(entry, purpose),
          {:ok, caption} <- normalize_caption(attr(attrs, :caption)),
-         {:ok, original} <- Image.check(attr(attrs, :original), :original),
-         {:ok, thumb} <- check_thumbnail(attr(attrs, :thumbnail)),
+         {:ok, file_name} <- name_for(rules, attr(attrs, :file_name)),
+         {:ok, original, thumb} <- check_bytes(rules, attrs),
          :ok <- scan(original),
          :ok <- scan(thumb),
          {:ok, tenant_id} <- tenant_id(prefix) do
       ref = %{prefix: prefix, tenant_id: tenant_id, kind: kind, id: owner_id, purpose: purpose}
-      insert_link(ref, rules, original, thumb, caption, actor, ctx)
+      insert_link(ref, rules, original, thumb, {caption, file_name}, actor, ctx)
     end
   end
+
+  # The kind of the purpose decides the checker (X4 P1): a picture as before, a document by its first
+  # bytes. A document has no thumbnail; a file name is kept for a document only.
+  defp check_bytes(%{kind: :document}, attrs) do
+    with nil <- attr(attrs, :thumbnail),
+         {:ok, doc} <- Document.check(attr(attrs, :original)) do
+      {:ok, doc, nil}
+    else
+      {:error, _} = err -> err
+      _ -> {:error, :thumbnail_not_allowed}
+    end
+  end
+
+  defp check_bytes(_rules, attrs) do
+    with {:ok, original} <- Image.check(attr(attrs, :original), :original),
+         {:ok, thumb} <- check_thumbnail(attr(attrs, :thumbnail)) do
+      {:ok, original, thumb}
+    end
+  end
+
+  defp name_for(%{kind: :document}, name), do: Document.clean_name(name)
+  defp name_for(_rules, _name), do: {:ok, nil}
 
   defp check_thumbnail(nil), do: {:ok, nil}
   defp check_thumbnail(bytes), do: Image.check(bytes, :thumbnail)
@@ -120,7 +148,7 @@ defmodule Letflow.Attachments do
     end
   end
 
-  defp insert_link(ref, rules, original, thumb, caption, actor, ctx) do
+  defp insert_link(ref, rules, original, thumb, {caption, file_name}, actor, ctx) do
     sha = sha256(original.bytes)
 
     result =
@@ -132,7 +160,7 @@ defmodule Letflow.Attachments do
              :ok <- check_quota(ref.prefix, original, thumb) do
           blob_id = put_blob!(ref, original, sha)
           thumb_blob_id = thumb && put_blob!(ref, thumb, sha256(thumb.bytes))
-          link = insert_link!(ref, rules, blob_id, thumb_blob_id, caption, actor)
+          link = insert_link!(ref, rules, blob_id, thumb_blob_id, {caption, file_name}, actor)
           record_upload_event!(ref.prefix, actor)
 
           state =
@@ -236,7 +264,7 @@ defmodule Letflow.Attachments do
     id
   end
 
-  defp insert_link!(ref, rules, blob_id, thumb_blob_id, caption, actor) do
+  defp insert_link!(ref, rules, blob_id, thumb_blob_id, {caption, file_name}, actor) do
     max_position =
       Repo.one(
         from(l in Link,
@@ -261,6 +289,7 @@ defmodule Letflow.Attachments do
         position: max_position + 1,
         is_main: rules.main and not has_main?,
         caption: caption,
+        file_name: file_name,
         blob_id: blob_id,
         thumb_blob_id: thumb_blob_id,
         uploaded_by: actor,
@@ -321,6 +350,7 @@ defmodule Letflow.Attachments do
             byte_size: b.byte_size,
             is_main: l.is_main,
             caption: l.caption,
+            file_name: l.file_name,
             has_thumbnail: not is_nil(l.thumb_blob_id)
           }
         ),
@@ -342,10 +372,19 @@ defmodule Letflow.Attachments do
     end
   end
 
-  @doc "The stored (stripped) bytes of the original or the thumbnail, with the stored content type."
+  @doc """
+  The stored (stripped) bytes of the original or the thumbnail, with the stored content type and the
+  file name of a document (`nil` for a picture).
+  """
   @spec content(String.t(), owner(), term(), :original | :thumbnail) ::
           {:ok,
-           %{content_type: String.t(), bytes: binary(), sha256: String.t(), byte_size: integer()}}
+           %{
+             content_type: String.t(),
+             bytes: binary(),
+             sha256: String.t(),
+             byte_size: integer(),
+             file_name: String.t() | nil
+           }}
           | {:error, :not_found}
   def content(prefix, owner, link_id, which)
       when is_binary(prefix) and which in [:original, :thumbnail] do
@@ -366,7 +405,7 @@ defmodule Letflow.Attachments do
              ),
              prefix: prefix
            ) do
-      {:ok, blob}
+      {:ok, Map.put(blob, :file_name, link.file_name)}
     else
       _ -> {:error, :not_found}
     end

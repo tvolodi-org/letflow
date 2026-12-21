@@ -94,33 +94,33 @@ defmodule Letflow.TenantModuleUpgradesMigrationTest do
     # CreateLedgerPartitionedTables, REQ-711 MoveLedgerFksToPartitions, REQ-626 CreateProcurementAttachments,
     # REQ-577 CreateEntityTypeWriteAccessTables, REQ-635 CreateEntityScopeDeclarations, REQ-623, REQ-624, REQ-603, T-1389, T-2040 attachments, T-2133 upload_events, T-2588 AddActorKindToAuditEntries,
     # T-2589 CreatePlatformStepDispatches, T-2597 CreateOutboundDestinations, T-3580 CreateStockVoicePosting,
-    # T-4745 CreateDictionaryValues, T-4776 CreateHrCalendar, T-4832 WidenOfficialFormTemplateFormIdChk after)
+    # T-4745 CreateDictionaryValues, T-4776 CreateHrCalendar, T-4832 WidenOfficialFormTemplateFormIdChk, T-4907 AttachmentsDocumentKind after)
     manifest = TenantProvisioning.tenant_scoped_migrations()
-    assert {@version, CreateTenantModuleUpgrades} = Enum.at(manifest, -51)
+    assert {@version, CreateTenantModuleUpgrades} = Enum.at(manifest, -52)
 
     assert {20_261_104_100_001, Letflow.Repo.Migrations.CreateLedgerPerLedgerIdKeys} =
-             Enum.at(manifest, -50)
+             Enum.at(manifest, -51)
 
     assert {20_261_104_200_001, Letflow.Repo.Migrations.CreateLedgerPartitionedTables} =
-             Enum.at(manifest, -49)
+             Enum.at(manifest, -50)
 
     assert {20_261_104_300_001, Letflow.Repo.Migrations.MoveLedgerFksToPartitions} =
-             Enum.at(manifest, -48)
+             Enum.at(manifest, -49)
 
     assert {20_261_105_300_001, Letflow.Repo.Migrations.OpenDocumentArtefactHashWriteOnce} =
-             Enum.at(manifest, -44)
+             Enum.at(manifest, -45)
 
     assert {20_261_105_400_001, Letflow.Repo.Migrations.AddPrintOverridePinToDocumentVersions} =
-             Enum.at(manifest, -43)
+             Enum.at(manifest, -44)
 
     assert {20_261_105_500_001, Letflow.Repo.Migrations.CreatePurgeRequestsAndDeleteGuards} =
-             Enum.at(manifest, -42)
+             Enum.at(manifest, -43)
 
     assert {20_261_106_100_001, Letflow.Repo.Migrations.AddAcceptedManifestHashesToTenantModules} =
-             Enum.at(manifest, -40)
+             Enum.at(manifest, -41)
 
     assert {20_261_106_200_001, Letflow.Repo.Migrations.RaisePostingLegCap} =
-             Enum.at(manifest, -39)
+             Enum.at(manifest, -40)
 
     assert column_names(schema) != []
 

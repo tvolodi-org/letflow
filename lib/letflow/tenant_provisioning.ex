@@ -1424,7 +1424,11 @@ defmodule Letflow.TenantProvisioning do
     # template. The CHECK is re-added under the same name with the shape of every shipped form id.
     # No row changes.
     {20_261_221_010_001, Letflow.Repo.Migrations.WidenOfficialFormTemplateFormIdChk,
-     "20261221010001_widen_official_form_template_form_id_chk.exs"}
+     "20261221010001_widen_official_form_template_form_id_chk.exs"},
+    # T-4907 (X4 slice P1, BP-STOCK-59): the attachment service takes a PDF. The content-type and purpose
+    # CHECKs are widened and attachment_links gets the nullable file_name column. No row changes.
+    {20_261_221_120_001, Letflow.Repo.Migrations.AttachmentsDocumentKind,
+     "20261221120001_attachments_document_kind.exs"}
   ]
 
   @doc """
