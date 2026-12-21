@@ -4579,7 +4579,7 @@
     "id": "BP-STOCK-59",
     "area": "stock",
     "title": "Keep the scan of the conclusion with the record",
-    "description": "PARTLY built (21 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. Built: the platform slice P1 of the core attachment service (the document kind: the first bytes %PDF-, the cap of 10 MiB, the file name on the link) and the stock slice X1 (the API: the list, the add, the replace, the delete and the bytes below /conclusions/:id/attachments, the state rules of the conclusion, the audit lines of the service and the files that go with a deleted draft). NOT built: the Documents tab of the panel (slice X2) and the walkthrough with the browser scenario (slice X3). The generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.",
+    "description": "PARTLY built (22 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. Built: the platform slice P1 of the core attachment service (the document kind: the first bytes %PDF-, the cap of 10 MiB, the file name on the link), the stock slice X1 (the API: the list, the add, the replace, the delete and the bytes below /conclusions/:id/attachments, the state rules of the conclusion, the audit lines of the service and the files that go with a deleted draft) and the web slice X2 (the Documents tab of the panel: the list with the name, the kind, the size, the day and the who, the four actions -- add, open, replace, delete -- and the states of loading, empty, error and the two refusals of the upload). NOT built: the walkthrough with the browser scenario (slice X3). The generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -4630,10 +4630,11 @@
         "functions": [],
         "route": [],
         "code_refs": [
-          "web/src/modules/stock/conclusions/ConclusionPanel.tsx",
+          "web/src/modules/stock/conclusions/ConclusionAttachmentsPanel.tsx",
+          "web/src/modules/stock/conclusions/conclusionAttachments.api.ts",
           "web/src/modules/stock/conclusions/ConclusionsPage.tsx"
         ],
-        "result": "NOT built: the tab does not exist; the panel shows the form, the items and the history (slice X2)"
+        "result": "the Documents tab of the panel: the list of the files with the name, the kind, the size, the day and the who; the four actions (add, open in a new tab, replace, delete after a confirmation); the states of loading, empty, error and the two refusals of the upload (too big, wrong kind) at the Add button; a reader without StockPost sees the list and no Add button; a registered conclusion takes a new file but its files are never replaced or deleted, a cancelled one takes no file (slice X2)"
       }
     ],
     "inputs": [
@@ -4655,7 +4656,7 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3); the slices P1 (T-4907) and X1 (T-4908) are built, X2 and X3 are not"
+    "requirement": "no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3); the slices P1 (T-4907), X1 (T-4908) and X2 (T-4909) are built, X3 is not"
   },
   {
     "id": "BP-STOCK-60",
