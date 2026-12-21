@@ -5,7 +5,7 @@
   "language": "en",
   "viewport": "1440x900",
   "catalogue": "web/src/components/processBindings/processBindingsMessages.ts",
-  "description": "Process binding B9 (D-275, design docs/bp/tenant-process-binding.md section 7): the tenant administrator copies the stock receipt process, activates the copy, binds it with a reason, sees 'My copy' in the Definitions list and the strip on the stock documents screen, and goes back to the standard. Labels are those of the shipped screens (processBindingsMessages.ts, definitionsMessages.ts). The receipt posting under the copy is covered by the API scenario BP-STOCK-60 and the backend tests; it is not repeated here. Not run yet: the copy and the binding it leaves are removed by the cleanup.",
+  "description": "Process binding B9 (D-275, design docs/bp/tenant-process-binding.md section 7): the tenant administrator copies the stock receipt process from the Definitions list, sees the binding block on the copy, binds the copy with a reason (by API, see U4), sees 'My copy' in the list and the strip on the stock documents screen, and goes back to the standard. The copy is never activated, so the cleanup deletes it as a draft and the scenario can run again. COVERED ELSEWHERE: the receipt posting under the copy (outline steps 4 and 7) by BP-STOCK-60 (test/uat/processes/BP-STOCK-60-tenant-copy-replaces-process.json) and the backend bound-copy tests; the 422 locked_node_changed refusal and the unlocked-node edit (outline steps 2 and 6b) by test/letflow/definitions/bindings_test.exs. NOT CHECKED: that no binding for stock_receipt exists before the run (the format has no absence check; U5 proves the binding after U4 names this run's copy). Not played against QA yet.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -56,19 +56,7 @@
     {
       "id": "U2",
       "actor": "admin",
-      "says": "No process binding of this tenant names stock_receipt yet.",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/process-bindings"
-      },
-      "expect": {
-        "status": 200
-      }
-    },
-    {
-      "id": "U3",
-      "actor": "admin",
-      "says": "The administrator opens Definitions; the standard row shows that the standard runs, then copies it as a draft (the button is found by its test id, because every row has the same text).",
+      "says": "The administrator opens Definitions; the standard row shows that the standard runs, then copies it as a draft (the button is found by its test id, because every row has the same text). ASSUMPTION: the standard row is on the first page of the list (50 newest rows; the list search has no label the driver can fill); on a tenant with more newer definitions this step is NOT RUN.",
       "ui": [
         {
           "open": "/definitions"
@@ -83,50 +71,68 @@
           "click": {
             "id": "btn-copy-${std_def_id}"
           }
-        }
-      ]
-    },
-    {
-      "id": "U4",
-      "actor": "admin",
-      "says": "The copy is a draft, so the binding block asks to activate it first; the administrator activates it.",
-      "ui": [
+        },
         {
           "expect_visible": "Use this copy for the module process"
         },
         {
           "expect_text": "Activate this copy first: only an active copy can be used."
-        },
-        {
-          "click": "Activate"
-        },
-        {
-          "expect_not_text": "Activate this copy first: only an active copy can be used."
         }
       ]
     },
     {
+      "id": "U3",
+      "actor": "admin",
+      "says": "Read the new draft copy by its name; its id is kept for the binding.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions?name=stock_receipt-copy&status=draft"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?name=stock_receipt-copy].status": "DRAFT"
+        }
+      },
+      "save": {
+        "copy_def_id": "$.items[?name=stock_receipt-copy].id"
+      }
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The screen offers 'This copy' only for an active copy, and the backend refuses to activate an unbound copy, so the binding of the draft copy is made by the API (reason written; the screen half is the product's own order, reported in the findings).",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/process-bindings/stock_receipt",
+        "body": {
+          "definition_id": "${copy_def_id}",
+          "reason": "UAT ${run_id}: tenant copy of the receipt process",
+          "based_on_version": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.standard_key": "stock_receipt",
+          "$.definition_id": "${copy_def_id}"
+        }
+      }
+    },
+    {
       "id": "U5",
       "actor": "admin",
-      "says": "The administrator chooses This copy, writes a reason and saves; the screen says the binding is saved.",
-      "ui": [
-        {
-          "select": {
-            "Use this copy for the module process": "This copy"
-          }
-        },
-        {
-          "fill": {
-            "Reason": "UAT ${run_id}: tenant copy of the receipt process"
-          }
-        },
-        {
-          "click": "Save"
-        },
-        {
-          "expect_text": "The binding is saved"
+      "says": "The binding of the key names the copy (read by key from the list).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/process-bindings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?standard_key=stock_receipt].definition_id": "${copy_def_id}"
         }
-      ]
+      }
     },
     {
       "id": "U6",
@@ -143,23 +149,8 @@
     },
     {
       "id": "U7",
-      "actor": "admin",
-      "says": "The binding exists for the key and names the copy.",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/process-bindings/stock_receipt"
-      },
-      "expect": {
-        "status": 200
-      },
-      "save": {
-        "copy_def_id": "$.definition_id"
-      }
-    },
-    {
-      "id": "U8",
       "actor": "storekeeper",
-      "says": "Refusal: a user without the permission sends the bind request; it is refused and nothing changes.",
+      "says": "Refusal: a user without the permission sends the bind request; it is refused.",
       "do": {
         "api": "PUT",
         "path": "/api/v1/process-bindings/stock_receipt",
@@ -171,6 +162,21 @@
       },
       "expect": {
         "status": 403
+      }
+    },
+    {
+      "id": "U8",
+      "actor": "admin",
+      "says": "Nothing changed after the refusal: the binding still names the copy.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/process-bindings"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.items[?standard_key=stock_receipt].definition_id": "${copy_def_id}"
+        }
       }
     },
     {
@@ -228,7 +234,7 @@
       "requires": [
         "copy_def_id"
       ],
-      "says": "Remove the throwaway copy (the binding was removed in U10).",
+      "says": "Remove the throwaway copy: it is still a DRAFT, so the delete is a hard delete (204) and the name is free for the next run. The binding was removed in U10.",
       "do": {
         "api": "DELETE",
         "path": "/api/v1/definitions/${copy_def_id}"
