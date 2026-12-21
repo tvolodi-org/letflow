@@ -46,6 +46,8 @@ export const hrQueryKeys = {
     [...hrQueryKeys.all(tenantId), 'timesheet', year, month, 'history'] as const,
   /** HR slice H3 (row B8): the hirings list and one hiring with its five steps. */
   hirings: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'hirings'] as const,
+  /** BP-HR-73: the open hirings the caller started (the home page panel). */
+  hiringsMine: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'hirings-mine'] as const,
   hiring: (tenantId: string, id: string) => [...hrQueryKeys.all(tenantId), 'hirings', id] as const,
   /** The org units and positions the application form of the hiring offers (row B8). */
   orgRefs: (tenantId: string) => [...hrQueryKeys.all(tenantId), 'org-refs'] as const,
@@ -80,6 +82,7 @@ export function useHrQueryKeys() {
     timesheet: (year: number, month: number) => hrQueryKeys.timesheet(tenantId, year, month),
     timesheetHistory: (year: number, month: number) => hrQueryKeys.timesheetHistory(tenantId, year, month),
     hirings: () => hrQueryKeys.hirings(tenantId),
+    hiringsMine: () => hrQueryKeys.hiringsMine(tenantId),
     hiring: (id: string) => hrQueryKeys.hiring(tenantId, id),
     orgRefs: () => hrQueryKeys.orgRefs(tenantId),
     registers: (tab: string, from: string, to: string) => hrQueryKeys.registers(tenantId, tab, from, to),

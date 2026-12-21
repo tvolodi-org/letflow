@@ -344,6 +344,8 @@ export const hrApi = {
     client.postFile(`${BASE}/orders-for-signature/${seg(id)}/print?format=${format}&lang=${lang}`, {}),
   /** The hirings of the company, newest first. */
   hirings: () => client.get<HrHiringList>(`${BASE}/hirings`),
+  /** The open hirings the caller started (BP-HR-73, `?mine=true`): the panel of the home page. */
+  myOpenHirings: () => client.get<HrHiringList>(`${BASE}/hirings?mine=true`),
   /** One hiring with its five steps. */
   hiring: (id: string) => client.get<HrHiring>(`${BASE}/hirings/${id}`),
   /** Starts one hiring: the first step is open. The server refuses when the definition is not active. */
