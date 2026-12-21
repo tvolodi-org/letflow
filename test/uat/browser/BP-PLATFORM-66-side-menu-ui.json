@@ -1,0 +1,102 @@
+{
+  "id": "BP-PLATFORM-66-side-menu-ui",
+  "bp_entry": "BP-PLATFORM-66",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "catalogue": "web/src/components/layout/navMessages.ts",
+  "inputs": [],
+  "description": "The side menu as data (BP-PLATFORM-66, the design docs/bp/platform-side-menu.md, the slices 1 to 5 of its section 5 that are on the trunk). The administrator of the platform company (the QA persona uat-browser-admin, the actor 'admin' of the browser leg) opens the shell and reads the side menu: the items of the company come from the server's answer (GET /api/v1/me/menu, the module manifests of the installed modules), the platform's own items are the rest of the tree. The run proves the two behaviours a person sees in the menu itself: the quick search over the menu (requirement R2 - the field in the pinned header of the menu, the matches and their parents stay, a text that matches nothing says so) and the collapse control of the menu (requirement R3 - the control is at the right end of the company-name row of the pinned header, the menu becomes the icon rail, and the rail's search icon opens the menu again). NOT COVERED, on purpose: the refusals of the row (an item whose permission the person does not hold, the items of a module that is not installed or is uninstalled, a request without a sign-in). The persona of this leg is signed in and holds every permission it can see, so the run cannot show those three absences; they are the route's own tests (test/letflow/routers/me_menu_routes_test.exs) and the web test of the filter (web/src/components/layout/__tests__/navVisibility.test.ts). NOT COVERED, on purpose: the hierarchy of the module groups (requirement R1 - stock as Warehouse > Operations, Reports and HR as Hiring, Staff records, Time and payroll). Those groups come from the menu records of the INSTALLED modules, and the platform company of this persona has no business module installed, so there is no group to open; the hierarchy is covered by the web test of the tree (web/src/components/layout/__tests__/NavTree.test.tsx) and by the browser screenshot check of the slice (web/tests/e2e/side-menu-pinned.spec.ts). The collapsed state is remembered per person (the preference ui.layout), so the cleanup of this run deletes that preference again: the menu of the persona is left as the next run of the night finds it (the whole menu expanded). The first nightly verdict of this file goes to the PM.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The administrator opens the shell: the side menu is drawn with its groups and their items.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Dictionaries" },
+        { "expect_visible": "Process metrics" },
+        { "record_text": "the side menu of the shell" },
+        { "screenshot": "side-menu" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator types a word into the search field of the pinned header of the menu: the tree keeps the matching item and the group it sits in, and the other items of the group are gone.",
+      "ui": [
+        { "fill": { "Search the menu": "Dictionaries" } },
+        { "expect_visible": "Dictionaries" },
+        { "expect_not_text": "Process metrics" },
+        { "screenshot": "side-menu-search" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator types a word that no item of the menu carries: the menu says that nothing was found.",
+      "ui": [
+        { "fill": { "Search the menu": "zzz uat no such menu item" } },
+        { "expect_visible": "Nothing found" },
+        { "screenshot": "side-menu-nothing-found" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The administrator empties the field: the whole menu is back.",
+      "ui": [
+        { "fill": { "Search the menu": "" } },
+        { "expect_visible": "Dictionaries" },
+        { "expect_visible": "Process metrics" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The administrator presses the collapse control of the menu. The button carries no text of its own (an icon with an accessible name), so the run clicks it by its test id.",
+      "ui": [
+        { "click": { "id": "sidenav-toggle" } },
+        { "screenshot": "side-menu-collapsed" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "admin",
+      "says": "The icon rail keeps a search icon in the place of the field: the administrator opens the menu with it and the field is back, and the search works again.",
+      "ui": [
+        { "click": { "id": "nav-search-open" } },
+        { "fill": { "Search the menu": "Dictionaries" } },
+        { "expect_visible": "Dictionaries" },
+        { "expect_not_text": "Process metrics" },
+        { "screenshot": "side-menu-expanded-again" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "admin",
+      "says": "The server answers the menu of this person with the records of the modules of the company.",
+      "do": { "api": "GET", "path": "/api/v1/me/menu" },
+      "expect": { "status": 200 }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The walk of this run left the menu of the persona collapsed in its remembered layout (the preference ui.layout). The preference is deleted, so the menu of the persona is the whole menu again for the next run of the night.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/me/preferences",
+        "body": { "preferences": { "ui.layout": null } }
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}
