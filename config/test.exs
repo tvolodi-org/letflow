@@ -454,3 +454,12 @@ config :letflow, :document_renderers_override_enabled, true
 config :letflow, Letflow.Plugs.AuthAttemptLimit,
   failure_capacity: 1_000_000,
   request_capacity: 1_000_000
+
+# X4 slice P1 (T-4907): a test-only owner kind with a document purpose, so the service's document path is
+# tested before the stock slice (X1) registers its own owner line. Empty in every other environment.
+config :letflow,
+  attachment_test_owners: %{
+    "attachments_document_test" => %{
+      purposes: %{"scan" => %{max: 2, main: false, kind: :document}}
+    }
+  }

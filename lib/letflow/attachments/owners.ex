@@ -8,8 +8,14 @@ defmodule Letflow.Attachments.Owners do
   authorization, authenticated routes and gallery UI are delivered in later P4 slices (P4b–P4e).
 
   The registry carries only purposes, the per-owner cap, the main-photo rule and optional retention.
+  A purpose may name its `kind`: `:picture` (the default, decided and stripped by `Letflow.Attachments.Image`)
+  or `:document` (a PDF, `Letflow.Attachments.Document`).
   Who may read or write is the caller's check (the owner's router), not the service's.
   """
+
+  # Test-only extra owner kinds (config/test.exs); empty in every other environment. The owner of a
+  # document purpose (`kind: :document`, X4 slice P1) is added by its own slice (X1).
+  @extra Application.compile_env(:letflow, :attachment_test_owners, %{})
 
   @owners %{
     "assets_card" => %{purposes: %{"photo" => %{max: 10, main: true}}},
@@ -27,6 +33,7 @@ defmodule Letflow.Attachments.Owners do
           purposes: %{
             optional(String.t()) => %{
               optional(:retain_days) => pos_integer(),
+              optional(:kind) => :picture | :document,
               max: pos_integer(),
               main: boolean()
             }
@@ -34,7 +41,7 @@ defmodule Letflow.Attachments.Owners do
         }
 
   @spec fetch(term()) :: {:ok, entry()} | :error
-  def fetch(kind) when is_binary(kind), do: Map.fetch(@owners, kind)
+  def fetch(kind) when is_binary(kind), do: Map.fetch(Map.merge(@extra, @owners), kind)
   def fetch(_), do: :error
 
   @spec kinds() :: [String.t()]
