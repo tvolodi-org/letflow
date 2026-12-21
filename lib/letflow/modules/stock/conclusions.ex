@@ -10,6 +10,10 @@ defmodule Letflow.Modules.Stock.Conclusions do
   transaction under a per-tenant advisory lock, which serialises the number-and-date uniqueness
   check and the state transitions, and writes one audit entry; a refusal writes nothing.
 
+  X4 slice X1 (BP-STOCK-59) adds one thing to the delete: the files kept with the conclusion
+  (`Letflow.Modules.Stock.ConclusionAttachments`) go with it, so a draft that is deleted leaves
+  no file behind.
+
   Refusals: `:not_found` (an unknown conclusion, and an unknown, inactive or other-company item:
   INV-5), `{:conflict, reason}` (state or duplicate) and `{:unprocessable, reason, field}`.
   """
@@ -17,6 +21,7 @@ defmodule Letflow.Modules.Stock.Conclusions do
   import Ecto.Query, only: [from: 2]
 
   alias Letflow.Audit
+  alias Letflow.Attachments
   alias Letflow.Entities.ManagedTypes
   alias Letflow.Entities.Record.Latest
   alias Letflow.Entities.Records
@@ -26,6 +31,10 @@ defmodule Letflow.Modules.Stock.Conclusions do
 
   @type_name "stock_conclusion"
   @item_type "stock_conclusion_item"
+  # X4 slice X1 (BP-STOCK-59): the owner and the purpose of the files kept with a conclusion in
+  # the core attachment service. They are the owner's own line in the registry of the service.
+  @owner_kind "stock_conclusion"
+  @purpose "scan"
   @keys ~w(number conclusion_date kind tnved_code valid_from valid_to issued_by note items)
   @free_keys ~w(issued_by note)
   @text_max %{"issued_by" => 500, "note" => 2000}
@@ -114,16 +123,33 @@ defmodule Letflow.Modules.Stock.Conclusions do
     end)
   end
 
-  @doc "Deletes a draft with its items."
+  @doc "Deletes a draft with its items and the files kept with it."
   @spec delete(String.t(), term(), String.t()) :: result()
   def delete(prefix, id, actor) do
     tx(prefix, fn ->
       with {:ok, id, old, rows} <- fetch(prefix, id),
            :ok <- require_draft(old),
            :ok <- delete_items(prefix, rows, actor),
+           :ok <- delete_attachments(prefix, id, actor),
            {:ok, _} <- write_record(:delete, prefix, @type_name, id, nil, actor),
            :ok <- audit(prefix, actor, "deleted", id, snapshot(old, item_ids(rows)), nil) do
         {:ok, %{}}
+      end
+    end)
+  end
+
+  # X4 slice X1 (BP-STOCK-59): the files kept with a conclusion go with it -- a draft that is
+  # deleted leaves no file behind. The links and the bytes go through the core attachment
+  # service, under the owner of the conclusion, inside the register's own transaction.
+  defp delete_attachments(prefix, id, actor) do
+    owner = %{kind: @owner_kind, id: id}
+    ctx = %{actor_id: actor, trace_id: nil}
+
+    Enum.reduce_while(Attachments.list(prefix, owner, @purpose), :ok, fn link, :ok ->
+      case Attachments.delete(prefix, owner, link.id, ctx, true) do
+        {:ok, _link} -> {:cont, :ok}
+        {:error, :not_found} -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
   end

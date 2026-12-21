@@ -232,9 +232,12 @@ BP-STOCK-59 is set to `implemented` when the code and the test are both there.
 
 ## 6. The process-map rows
 
-`BP-STOCK-59` in `docs/bp/stock.json`: "Keep the scan of the conclusion with the record". Status `planned` — nothing
-of X4 is built. The rows of the register itself (`BP-STOCK-57` and `BP-STOCK-58`) are `implemented`: the slices
-S1 to S5 and S8 to S10 of [conclusions.md](conclusions.md) are on the trunk.
+`BP-STOCK-59` in `docs/bp/stock.json`: "Keep the scan of the conclusion with the record". Status `partial` — the
+slice P1 (the document kind of the core attachment service, T-4907) and the slice X1 (the API of the files of a
+conclusion, T-4908) are built; the slice X2 (the Documents tab of the panel) and the slice X3 (the walkthrough and
+the browser scenario) are not, and X3 sets the row to `implemented`. The rows of the register itself (`BP-STOCK-57`
+and `BP-STOCK-58`) are `implemented`: the slices S1 to S5 and S8 to S10 of [conclusions.md](conclusions.md) are on
+the trunk.
 
 ## 7. Practice followed (two sources) and CORE against TENANT CUSTOMIZATION
 

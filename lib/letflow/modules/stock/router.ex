@@ -117,6 +117,7 @@ defmodule Letflow.Modules.Stock.Router do
   | `GET /conclusions` and `GET /conclusions/:id` (T-4600, BP-STOCK-57; `ConclusionReads`; tenant-wide only; query `kind`, `state` (default hides cancelled, `all` shows them), `validity`, `item`, `search`, `sort`, `dir`, `page`, `limit`; validity is computed on the UTC date, `ending` = the end date within 30 days) | `StockRead` | 200 `rows, total, page, limit` / the conclusion with `validity`, `items`, `history`, `history_truncated`; 404 for a scoped reader, an unknown or other-company id; 422 `invalid_filter` |
   | `POST /conclusions`, `PUT /conclusions/:id`, `POST /conclusions/:id/register`, `DELETE /conclusions/:id` (T-4599, BP-STOCK-57; the import and export conclusion register, `Conclusions`; tenant-wide only; a draft is replaced and deleted, a registered conclusion changes only `issued_by` and `note`) | `StockPost` | 201 on create, 200 the conclusion, 204 on delete; 404 for a scoped caller, an unknown id and an unknown, inactive or other-company item; 409 `conclusion_duplicate`, `conclusion_registered`, `conclusion_cancelled`, `definition_not_active`; 422 `field_invalid`, `field_not_allowed`, `validity_order`, `item_duplicate`, `no_items` (each with `field`) |
   | `POST /conclusions/:id/cancel` (T-4599; body `{reason}`, at most 500 bytes) | `StockReverse` | 200 the conclusion (state `cancelled`); 409 `conclusion_not_registered`, `conclusion_cancelled`; 422 `reason_required`, `reason_too_long` |
+  | `GET /conclusions/:id/attachments`, `POST /conclusions/:id/attachments` (multipart, the part is named `file`), `PUT /conclusions/:id/attachments/:attachment_id`, `DELETE /conclusions/:id/attachments/:attachment_id`, `GET /conclusions/:id/attachments/:attachment_id/content` (T-4908, BP-STOCK-59, X4 slice X1; the files kept with a conclusion -- the scan of the paper the authority gave; `ConclusionAttachments` over the core attachment service; tenant-wide only) | `StockRead` (the list and the bytes), `StockPost` (add, replace, delete) | 200 the list, 201 the file, 200 the file, 204, 200 the bytes; 404 for a scoped caller, an unknown conclusion and a file of another conclusion; 409 `conclusion_registered`, `conclusion_cancelled`, `photo_locked`; 422 `file_required`, `field_not_allowed`, `document_too_large`, `document_type_not_allowed`, `document_malformed`, `file_name_invalid`, `owner_cap_reached`; 429 `upload_rate_exceeded`; 503 `scan_unavailable` |
   | `GET /stock-workbook` (REQ-865; the whole current stock in the Qoimeks import layout, `Letflow.Modules.Stock.StockWorkbook.build/1`; no query key accepted) | `StockRead` | 200 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` `stock-YYYY-MM-DD.xlsx`, 404 when the caller is a scoped reader (a full tenant-wide reader is required; a hidden unit's stock would otherwise appear as zero), 422 `invalid_filter` (any query key), `workbook_too_large` (more than 10 000 data rows) |
   | `GET /counts/:id/print/:kind[?lang=ru\|kk\|en]` (REQ-736; `kind` as above, `lang` default `ru`; with `form=inv18` on `differences` or `form=inv10` on `sheet` and `format=pdf\|docx&lang=ru\|kk` the official form Inv-18 / Tug-18 or Inv-10 / Tug-10, T-1418) | `StockRead` | 200 `application/pdf` (or `.docx`) of the issued document, 422 `invalid_lang`, `invalid_form`, `invalid_format`, `document_not_issued`, `print_too_large`, `print_unsupported_character`, `form_template_outdated` (docx with a company template, 0089 S3; print: `FormPrint.build/5 (tenant:)`); T-1905: `kind` `worksheet` (also on `paperwork/:kind`, xlsx) with `expected=0\|1` prints the count worksheet of an `ordered` or `counting` order, 422 `worksheet_not_available`, `invalid_expected`, `ledger_read_not_allowed`, `ledger_read_failed`, `count_too_large` |
 
@@ -188,6 +189,7 @@ defmodule Letflow.Modules.Stock.Router do
   alias Letflow.Ledger
   alias Letflow.Modules.RouterKit
   alias Letflow.Modules.Stock.Access
+  alias Letflow.Modules.Stock.ConclusionAttachments
   alias Letflow.Modules.Stock.ConclusionReads
   alias Letflow.Modules.Stock.Conclusions
   alias Letflow.Modules.Stock.Counts
@@ -543,6 +545,38 @@ defmodule Letflow.Modules.Stock.Router do
       access.prefix
       |> Conclusions.delete(conn.params["id"], access.actor_id)
       |> conclusion_answer(conn, 204)
+    end)
+  end
+
+  # T-4908 / BP-STOCK-59 (X4 slice X1): the files kept with a conclusion. Tenant-wide holders only,
+  # the same rules as the register itself (design docs/bp/stock/conclusions-x4-attachment.md).
+  authz_get "/conclusions/:id/attachments", :StockRead do
+    with_access(conn, :read, fn conn, access ->
+      ConclusionAttachments.list(conn, access)
+    end)
+  end
+
+  authz_post "/conclusions/:id/attachments", :StockPost do
+    with_access(conn, :post, fn conn, access ->
+      ConclusionAttachments.upload(conn, access)
+    end)
+  end
+
+  authz_put "/conclusions/:id/attachments/:attachment_id", :StockPost do
+    with_access(conn, :post, fn conn, access ->
+      ConclusionAttachments.replace(conn, access, conn.params["attachment_id"])
+    end)
+  end
+
+  authz_delete "/conclusions/:id/attachments/:attachment_id", :StockPost do
+    with_access(conn, :post, fn conn, access ->
+      ConclusionAttachments.delete(conn, access, conn.params["attachment_id"])
+    end)
+  end
+
+  authz_get "/conclusions/:id/attachments/:attachment_id/content", :StockRead do
+    with_access(conn, :read, fn conn, access ->
+      ConclusionAttachments.content(conn, access, conn.params["attachment_id"])
     end)
   end
 

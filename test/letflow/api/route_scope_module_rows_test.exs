@@ -118,7 +118,8 @@ defmodule Letflow.Api.RouteScopeModuleRowsTest do
       assert Enum.sort(declared) == Enum.sort(@stock_rows)
       # T-4685: the file also holds the module's own routes and permissions now; 69 routes, 11
       # permissions (the lists the manifest carried before; see access_files_baseline_test.exs).
-      assert length(access.routes) == 69
+      # T-4908: the five routes of the files of a conclusion make 74.
+      assert length(access.routes) == 74
       assert length(access.permissions) == 11
     end
 

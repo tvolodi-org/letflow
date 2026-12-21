@@ -24,6 +24,10 @@ defmodule Letflow.Attachments.Owners do
     "location_node" => %{purposes: %{"photo" => %{max: 10, main: true}}},
     # REQ-895 (CMMS slice 1 part 3): the photos of a maintenance work request (UAT assumption: 5).
     "maintenance_work_request" => %{purposes: %{"photo" => %{max: 5, main: false}}},
+    # X4 slice X1 (BP-STOCK-59): the files kept with a conclusion -- the scan of the paper the
+    # authority gave. A `:document` purpose: a PDF by its first bytes, no thumbnail, at most ten
+    # MiB (design A-2); five files per conclusion (design A-1, a UAT assumption).
+    "stock_conclusion" => %{purposes: %{"scan" => %{max: 5, main: true, kind: :document}}},
     "problem_report" => %{
       purposes: %{"screenshot" => %{max: 3, main: false, retain_days: 30}}
     }

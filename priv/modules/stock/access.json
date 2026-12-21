@@ -82,6 +82,11 @@
     {"method": "PUT", "path": "/conclusions/:id", "permission": "StockPost"},
     {"method": "POST", "path": "/conclusions/:id/register", "permission": "StockPost"},
     {"method": "POST", "path": "/conclusions/:id/cancel", "permission": "StockReverse"},
-    {"method": "DELETE", "path": "/conclusions/:id", "permission": "StockPost"}
+    {"method": "DELETE", "path": "/conclusions/:id", "permission": "StockPost"},
+    {"method": "GET", "path": "/conclusions/:id/attachments", "permission": "StockRead"},
+    {"method": "POST", "path": "/conclusions/:id/attachments", "permission": "StockPost"},
+    {"method": "PUT", "path": "/conclusions/:id/attachments/:attachment_id", "permission": "StockPost"},
+    {"method": "DELETE", "path": "/conclusions/:id/attachments/:attachment_id", "permission": "StockPost"},
+    {"method": "GET", "path": "/conclusions/:id/attachments/:attachment_id/content", "permission": "StockRead"}
   ]
 }
