@@ -1,3 +1,5 @@
+Code.require_file("../org/org_fixture.exs", __DIR__)
+
 defmodule Letflow.Modules.Hr.CalendarPrintTest do
   @moduledoc """
   T-4832 (HR slice 9, build task H9-2; design `docs/bp/hr/h9-working-calendar.md` section 6): the
@@ -22,6 +24,9 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
   alias Letflow.Identity.User
   alias Letflow.Modules.Hr.CalendarPrint
   alias Letflow.Modules.Hr.Router, as: HrRouter
+  alias Letflow.Modules.Hr.Signers
+  alias Letflow.Modules.Hr.WorkingCalendar
+  alias Letflow.OrgFixture
   alias Letflow.TenantFixture
   alias Letflow.TenantProvisioning.ColumnPromotion
 
@@ -46,6 +51,23 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
     assert install(t.tenant_id, "org").status == 201
     assert install(t.tenant_id, "hr").status == 201
     officer = user!(t.schema_name)
+
+    # The company of the sheet and the head that signs it: the letterhead of the tenant, which
+    # BOTH sheets carry (the rule of the month sheet). The head is the Company signer valid on
+    # the first day of the printed year.
+    company = company!(t.schema_name, "c4832")
+
+    {:ok, _} =
+      Signers.create(
+        t.schema_name,
+        %{
+          "legal_entity_id" => company,
+          "name" => "Invented Head",
+          "title" => "Director",
+          "valid_from" => "2026-01-01"
+        },
+        %{actor_id: officer.id}
+      )
 
     {:ok, _} =
       TenantGrants.put_role(t.schema_name, @officer_role, ["HrAccess"], %{user_id: officer.id})
@@ -163,11 +185,83 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
     assert entry.resource_id == "2026"
     assert entry.after_state == %{"year" => "2026", "format" => "pdf"}
 
-    # the empty print carries no data of the tenant and writes no line
+    # the empty print carries no day of the calendar and writes no line
     before = length(audit_entries(t.schema_name))
     conn = hr_call(t, :get, "/working-calendar/print-empty?year=2026", o)
     assert conn.status == 200
     assert length(audit_entries(t.schema_name)) == before
+  end
+
+  test "C-9: the company, the BIN and the head come from the records, on both sheets", %{t: t} do
+    assert {:ok, @form, data} = CalendarPrint.data(t.schema_name, "2026", "ru")
+
+    assert data["org_name"] == "LE c4832"
+    assert data["org_bin"] == "123456789012"
+    assert data["head"] == "Invented Head"
+    assert data["head_position"] == "Director"
+
+    # The EMPTY sheet is the same sheet with the cells empty: it keeps the letterhead of the
+    # tenant (the company, the BIN, the head) and the year, and carries no day of the calendar
+    # (no date, no letter, no name) and no register.
+    assert {:ok, @form, empty} = CalendarPrint.empty_data(t.schema_name, "2026", "ru")
+    assert empty["org_name"] == "LE c4832"
+    assert empty["org_bin"] == "123456789012"
+    assert empty["head"] == "Invented Head"
+    assert empty["head_position"] == "Director"
+    assert empty["year"] == "2026"
+    assert empty["days"] == []
+    assert length(empty["months"]) == 31
+    assert Enum.all?(empty["months"], &(&1["m1"] == ""))
+  end
+
+  test "C-10: two active legal entities leave the company, the BIN and the head blank", %{t: t} do
+    # no company's name, BIN or head stands over the calendar of another (the rule of the month
+    # sheet)
+    company!(t.schema_name, "c4832b")
+
+    assert {:ok, @form, data} = CalendarPrint.data(t.schema_name, "2026", "ru")
+
+    assert [data["org_name"], data["org_bin"], data["head"], data["head_position"]] == [
+             "",
+             "",
+             "",
+             ""
+           ]
+  end
+
+  test "C-11: the company's own days are the calendar that prints, with the letter of their kind",
+       %{t: t, o: o} do
+    # the company's own year: the country rows become the company's own days
+    assert {:ok, _} = WorkingCalendar.take_over(t.schema_name, "2026", %{actor_id: o})
+
+    # a day the officer writes (a weekend worked instead) stands on the sheet with its own letter
+    assert {:ok, _} =
+             WorkingCalendar.create(
+               t.schema_name,
+               %{"date" => "2026-01-03", "kind" => "worked_instead", "name" => "Worked instead"},
+               %{actor_id: o}
+             )
+
+    assert {:ok, @form, data} = CalendarPrint.data(t.schema_name, "2026", "ru")
+
+    # the cell of the third of January carries the letter of its kind ("Р"), the cell of the first
+    # of January the letter of the holiday of the country's table ("П")
+    assert Enum.at(data["months"], 2)["m1"] == "Р"
+    assert Enum.at(data["months"], 0)["m1"] == "П"
+
+    # and the register holds the day the officer wrote
+    assert Enum.find(data["days"], &(&1["date"] == "03.01.2026")) == %{
+             "date" => "03.01.2026",
+             "kind" => "Рабочий день",
+             "name" => "Worked instead"
+           }
+  end
+
+  # An active legal entity of the tenant: the company of the sheet.
+  defp company!(schema, code) do
+    schema
+    |> OrgFixture.create!("org_legal_entity", OrgFixture.values("org_legal_entity", code, %{}))
+    |> Map.fetch!(:record_id)
   end
 
   defp audit_entries(schema), do: Repo.all(Entry, prefix: schema)

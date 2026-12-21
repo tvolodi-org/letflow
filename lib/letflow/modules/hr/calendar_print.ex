@@ -30,7 +30,10 @@ defmodule Letflow.Modules.Hr.CalendarPrint do
   The FILLED print writes the PRINT LOG LINE (the control of the slice, `docs/bp/hr/controls.md`
   section 5: every print of a prefilled document): who printed the calendar of which year, when
   (the audit entry's own instant). The year and the format only, never the printed text. The EMPTY
-  print carries no data of the tenant and writes no line.
+  print is the same sheet with the cells empty: it carries the year, the company (the name and the
+  BIN) and the head (the Company signer of the first day of the printed year) -- the letterhead
+  of the tenant -- but no day of the calendar (no date, no letter, no name) and an empty register,
+  so it prints no day of the calendar and writes no print log line.
   """
 
   alias Letflow.Audit
@@ -141,8 +144,11 @@ defmodule Letflow.Modules.Hr.CalendarPrint do
     end
   end
 
-  # The letter of every date the calendar holds: the letter of the FIRST kind of that date (a
-  # date can carry two rows: a holiday and a day worked instead).
+  # The letter of every date the calendar holds: the letter of the kind of that date. A date
+  # carries ONE row -- the officer edits the row that is there (D2), the write path refuses a
+  # second row for a date (`calendar_day_exists`) and the database holds one row per date (the
+  # unique index `hr_calendar_days_date_index` of the year and the date) -- so the letter of a
+  # date is the letter of its kind, with no choice to make.
   defp letters(days, lang) do
     Enum.reduce(days, %{}, fn day, acc ->
       letter = PrintValues.word_of("hr_working_calendar.letter." <> day["kind"], lang)

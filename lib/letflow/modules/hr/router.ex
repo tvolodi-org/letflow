@@ -186,7 +186,9 @@ defmodule Letflow.Modules.Hr.Router do
   The print routes of H9-2 (`/working-calendar/print` and `/working-calendar/print-empty`) come
   with the template `hr_working_calendar`; they are declared BEFORE `GET /working-calendar/:id`.
   The FILLED print writes the print log line (the control of the slice, `docs/bp/hr/controls.md`
-  section 5); the EMPTY print carries no data of the tenant and writes none.
+  section 5); the EMPTY print is the same sheet with the cells empty -- it carries the year, the
+  company and the head, but no day of the calendar (no date, no letter, no name) -- and writes no
+  print log line.
   """
 
   use Letflow.Api.AuthorizedRouter
@@ -858,7 +860,8 @@ defmodule Letflow.Modules.Hr.Router do
   # literal path is read as a day id. The FILLED print is refused for a year with no days
   # (`calendar_year_empty`); the EMPTY print is never refused for it. The FILLED print writes the
   # print log line (the control of the slice, `docs/bp/hr/controls.md` section 5); the EMPTY print
-  # carries no data of the tenant and writes none.
+  # carries the year, the company and the head, but no day of the calendar (no date, no letter, no
+  # name), and writes no print log line.
   authz_get "/working-calendar/print", :HrAccess, scope: :tenant_wide do
     query = Plug.Conn.fetch_query_params(conn).query_params
 
