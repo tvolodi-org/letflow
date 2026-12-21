@@ -58,7 +58,6 @@ export const hrCalendarApi = {
   year: (year: number) => client.get<CalendarYear>(BASE, { year: String(year) }),
   /** One day of the calendar of this tenant (404 for an id that is not a day of it, INV-5). */
   day: (id: string) => client.get<CalendarDay>(`${BASE}/${seg(id)}`),
-  /** Takes the country default of the year over: the country's rows become the company's own days. */
   /** Writes a day (one row), or the two linked rows of a swap when the body carries `second_date`. */
   create: (body: CalendarDayBody) => client.post<CalendarDay>(BASE, body),
   /** Corrects a day; `second_date` moves the other half of a swap with it. */
@@ -73,6 +72,7 @@ export const hrCalendarApi = {
   /** The EMPTY print of the year: the layout with no day. */
   printEmpty: (year: number, format: PrintFormat, lang: PrintLang) =>
     client.getBlob(`${BASE}/print-empty`, { year: String(year), format, lang }),
+  /** Takes the country default of the year over: the country's rows become the company's own days. */
   takeOver: (year: number) => client.post<{ id: string; year: number; source: string }>(`${BASE}/${year}/take-over`, {}),
 }
 

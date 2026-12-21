@@ -155,6 +155,20 @@ const refusingTakeOverRoute: FixtureRoute = {
   }),
 }
 
+/** One day that is cancelled: the panel shows the hint and the disabled Correct and Cancel buttons. */
+const cancelledDayRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith(`${BASE}/`) && method === 'GET',
+  reply: () => ({ status: 200, body: { ...OWN_YEAR.items[0], state: 'cancelled' } }),
+}
+/** The save the server refuses: the day of the date exists already (the code is in the extension `reason`). */
+const refusingSaveRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith(`${BASE}/`) && method === 'PATCH',
+  reply: () => ({
+    status: 422,
+    body: { type: 'about:blank', title: 'Fixture refusal', status: 422, detail: 'request refused', reason: 'calendar_day_exists' },
+  }),
+}
+
 const page = (children: ReactElement): ReactElement => (
   <AuthContext.Provider value={AUTH}>
     <AccessStateProvider state={ACCESS}>
@@ -294,6 +308,37 @@ export const hrCalendarScreens: HarnessScreen[] = [
     render: () =>
       page(
         <ClickTestIds ids={['hr-calendar-cancel']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-delete-confirm',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-delete']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-cancelled-day',
+    routes: [yearRoute, cancelledDayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () => page(<HrCalendarPage />),
+  },
+  {
+    name: 'hr-calendar-save-refusal',
+    routes: [yearRoute, dayRoute, refusingSaveRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-edit', 'hr-calendar-form-save']}>
           <HrCalendarPage />
         </ClickTestIds>,
       ),

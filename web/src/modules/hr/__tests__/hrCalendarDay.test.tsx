@@ -158,6 +158,7 @@ describe('H9-4 the writes of the working calendar', () => {
     clientMock.post.mockResolvedValue({ ...DAY2, id: 'd-8' })
     renderPage()
     fireEvent.click(await screen.findByTestId('hr-calendar-new-swap'))
+    expect(await screen.findByTestId('hr-calendar-kind-hint')).toHaveTextContent('In a swap the kind is set by the swap')
     typeDate('hr-calendar-form-date', iso(22))
     typeDate('hr-calendar-form-second-date', iso(27))
     fireEvent.change(screen.getByTestId('hr-calendar-form-name'), { target: { value: 'Invented transfer' } })
@@ -247,14 +248,15 @@ describe('H9-4 the writes of the working calendar', () => {
     expect(screen.getByTestId('hr-calendar-cancelled-hint')).toBeInTheDocument()
   })
 
-  it('offers no write for the rows of the country default and blocks the filled print', async () => {
+  it('offers no write for the rows of the country default and offers only the empty form to print', async () => {
     fakeServer(COUNTRY_YEAR)
     renderPage()
     await screen.findByTestId('hr-calendar-take-over')
     expect(screen.queryByTestId('hr-calendar-new')).toBeNull()
     expect(screen.queryByTestId('hr-calendar-new-swap')).toBeNull()
-    expect(screen.getByTestId('hr-calendar-print')).toBeDisabled()
-    expect(screen.getByTestId('hr-calendar-print-reason')).toHaveTextContent('Take the country default over first')
+    fireEvent.click(screen.getByTestId('hr-calendar-print'))
+    expect(await screen.findByTestId('hr-calendar-print-empty-pdf-ru')).toBeInTheDocument()
+    expect(screen.queryByTestId('hr-calendar-print-filled-pdf-ru')).toBeNull()
   })
 
   it('prints the year: the filled form of an own year and the empty layout', async () => {
@@ -271,11 +273,11 @@ describe('H9-4 the writes of the working calendar', () => {
     const trigger = await screen.findByTestId('hr-calendar-print')
     await waitFor(() => expect(trigger).not.toBeDisabled())
     fireEvent.click(trigger)
-    fireEvent.click(await screen.findByTestId('hr-calendar-print-pdf-ru'))
+    fireEvent.click(await screen.findByTestId('hr-calendar-print-filled-pdf-ru'))
     await waitFor(() =>
       expect(clientMock.getBlob).toHaveBeenCalledWith(`${BASE}/print`, { year: String(YEAR), format: 'pdf', lang: 'ru' }),
     )
-    fireEvent.click(screen.getByTestId('hr-calendar-print-empty'))
+    fireEvent.click(screen.getByTestId('hr-calendar-print'))
     fireEvent.click(await screen.findByTestId('hr-calendar-print-empty-docx-kk'))
     await waitFor(() =>
       expect(clientMock.getBlob).toHaveBeenCalledWith(`${BASE}/print-empty`, { year: String(YEAR), format: 'docx', lang: 'kk' }),

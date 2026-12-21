@@ -213,7 +213,12 @@ function HrCalendarInner() {
       `hr_working_calendar_${year}.${format}`,
       printErrorId,
     )
-  const printGroups = [{ id: 'calendar' }]
+  // One Print menu: the filled calendar needs the company's own year with days; the empty form is always open.
+  const canPrintFilled = ownYear && days.length > 0
+  const printGroups = [
+    ...(canPrintFilled ? [{ id: 'filled', title: t('hr.calendar.print.filled') }] : []),
+    { id: 'empty', title: t('hr.calendar.print.empty') },
+  ]
 
   return (
     <>
@@ -228,16 +233,18 @@ function HrCalendarInner() {
               testId="hr-calendar-print"
               groups={printGroups}
               busy={pdf.busyKey !== null}
-              blockedReasonId={ownYear && days.length > 0 ? null : 'hr.calendar.print.blocked'}
-              onPick={(_group, format, lang) => printYear('filled', format, lang)}
+              onPick={(group, format, lang) => printYear(group === 'empty' ? 'empty' : 'filled', format, lang)}
             />
-            <HrPrintMenu
-              label={t('hr.calendar.printEmpty')}
-              testId="hr-calendar-print-empty"
-              groups={printGroups}
-              busy={pdf.busyKey !== null}
-              onPick={(_group, format, lang) => printYear('empty', format, lang)}
-            />
+            {ownYear && (
+              <Button variant="secondary" onClick={() => setFormMode('swap')} data-testid="hr-calendar-new-swap">
+                {t('hr.calendar.newSwap')}
+              </Button>
+            )}
+            {ownYear && (
+              <Button variant="primary" onClick={() => setFormMode('new')} data-testid="hr-calendar-new">
+                {t('hr.calendar.new')}
+              </Button>
+            )}
           </>
         }
       />
@@ -287,16 +294,6 @@ function HrCalendarInner() {
                     {t('hr.calendar.schedule', { hours: calendar.data?.schedule.hours_per_day ?? 8 })}
                   </p>
                 </div>
-                {ownYear && (
-                  <div className="lf-toolbar">
-                    <Button variant="primary" size="sm" onClick={() => setFormMode('new')} data-testid="hr-calendar-new">
-                      {t('hr.calendar.new')}
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => setFormMode('swap')} data-testid="hr-calendar-new-swap">
-                      {t('hr.calendar.newSwap')}
-                    </Button>
-                  </div>
-                )}
                 {!ownYear && (
                   <Button
                     variant="secondary"

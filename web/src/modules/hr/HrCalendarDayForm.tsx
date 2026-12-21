@@ -14,6 +14,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { DateField } from '@/components/ui/DateField'
 import { Field } from '@/components/ui/Field'
 import { Select } from '@/components/ui/Select'
@@ -88,19 +89,16 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
         </Banner>
       )}
       {!editing && (
-        <label className="lf-check">
-          <input
-            type="checkbox"
-            checked={isSwap}
-            onChange={(event) => {
-              setIsSwap(event.target.checked)
-              setKind(event.target.checked ? 'day_off_moved' : 'public_holiday')
-              touch()
-            }}
-            data-testid="hr-calendar-swap"
-          />
-          <span>{t('hr.calendar.form.swap')}</span>
-        </label>
+        <Checkbox
+          label={t('hr.calendar.form.swap')}
+          checked={isSwap}
+          onChange={(checked) => {
+            setIsSwap(checked)
+            setKind(checked ? 'day_off_moved' : 'public_holiday')
+            touch()
+          }}
+          data-testid="hr-calendar-swap"
+        />
       )}
       <DateField
         label={t(hasSecond ? 'hr.calendar.form.dateOff' : 'hr.calendar.column.date')}
@@ -138,6 +136,11 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
         options={CALENDAR_KINDS.map((k) => ({ value: k, label: t(`hr.calendar.kind.${k}`) }))}
         name="hr-calendar-kind"
       />
+      {!editing && isSwap && (
+        <p className="lf-hint" data-testid="hr-calendar-kind-hint">
+          {t('hr.calendar.form.kindSwapHint')}
+        </p>
+      )}
       <Field
         label={t('hr.calendar.column.name')}
         error={showErrors && nameBlank ? t('hr.calendar.form.required') : undefined}
