@@ -1,0 +1,82 @@
+{
+  "id": "BP-PLATFORM-31-process-metrics-ui",
+  "bp_entry": "BP-PLATFORM-31",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "catalogue": "web/src/pages/admin/ProcessMetricsPage.tsx",
+  "inputs": [],
+  "description": "Cycle time of the company's own processes (BP-PLATFORM-31, D-242): the administrator of the platform company (the QA persona uat-browser-admin, the actor 'admin' of the browser leg) opens the entry 'Process metrics' of the menu and reads the table of the cycle time: for every process and every day or week bucket of the chosen window the number of completed instances, the median and the 90th percentile of the time from start to completion, in seconds. Only completed instances count. The window is the drop-down of the page header (7, 30 or 90 days; the bucket is a day up to 30 days and a week beyond). The route is GET /api/v1/process-metrics/cycle-time and it takes the company from the session, never from the query (INV-1). The refusals of the row (a window out of 1..366, a bucket other than day or week) are not reachable through the screen - the drop-down offers only three windows - so they are read through the route the screen itself calls, with the session of the same person. NOT COVERED, on purpose: the refusal 'a caller without AuditRead: 403'. It needs a second person of a company without the permission (a person of a role of its own); the persona of this leg is the platform administrator, so that branch is left to the route test test/letflow/engine/process_metrics_test.exs and to the web test of the page. The rows of the table are the data of the company (the number of completed instances in the window); the run keeps their words as text (record_text) instead of naming them, because a name of a row cannot be checked against the message catalogue. The first nightly verdict of this file goes to the PM.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The administrator opens the Process metrics entry of the Company administration group: the page of the cycle time opens with its columns.",
+      "ui": [
+        { "open": "menu:Process metrics" },
+        { "expect_visible": "Process metrics" },
+        { "expect_visible": "Process (code)" },
+        { "expect_visible": "Period start" },
+        { "expect_visible": "Completed" },
+        { "expect_visible": "Median" },
+        { "expect_visible": "90th percentile" },
+        { "screenshot": "process-metrics" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator narrows the window to the last 7 days: the drop-down of the page header takes the window, and the table answers it. The rows are the data of the company, so the run keeps their words as text.",
+      "ui": [
+        { "select": { "Period": "Last 7 days" } },
+        { "expect_visible": "Median" },
+        { "record_text": "the table of the cycle time for the last 7 days" },
+        { "screenshot": "process-metrics-7-days" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator widens the window to the last 90 days: beyond 30 days the bucket of the answer is a week.",
+      "ui": [
+        { "select": { "Period": "Last 90 days" } },
+        { "expect_visible": "90th percentile" },
+        { "record_text": "the table of the cycle time for the last 90 days" },
+        { "screenshot": "process-metrics-90-days" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The route refuses a window that is out of range (1 to 366 days). The screen cannot ask for one, so the refusal is read through the route the screen calls.",
+      "do": { "api": "GET", "path": "/api/v1/process-metrics/cycle-time?days=400" },
+      "expect": { "status": 400 }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The route refuses a bucket that is neither a day nor a week.",
+      "do": { "api": "GET", "path": "/api/v1/process-metrics/cycle-time?days=30&bucket=decade" },
+      "expect": { "status": 400 }
+    },
+    {
+      "id": "U6",
+      "actor": "admin",
+      "says": "The route answers the window the screen asked for: the answer holds the window and the bucket it was asked with.",
+      "do": { "api": "GET", "path": "/api/v1/process-metrics/cycle-time?days=7&bucket=day" },
+      "expect": { "status": 200, "json": { "$.days": 7, "$.bucket": "day" } }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The screen is a read: nothing is left behind. The route still answers for the company after the walk.",
+      "do": { "api": "GET", "path": "/api/v1/process-metrics/cycle-time?days=30&bucket=day" },
+      "expect": { "status": 200 }
+    }
+  ]
+}

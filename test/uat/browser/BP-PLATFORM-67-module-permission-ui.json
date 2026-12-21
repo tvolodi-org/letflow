@@ -1,0 +1,207 @@
+{
+  "id": "BP-PLATFORM-67-module-permission-ui",
+  "bp_entry": "BP-PLATFORM-67",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "new_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "new_password": "Uat-${run_id}-Pw1!"
+  },
+  "description": "A module declares its own permissions (BP-PLATFORM-67, the design docs/bp/platform-module-independence.md, the slices of its section 5 that are on the trunk; the rule of the kind `restricted` is T-4645, D-286). The walk is on a throw-away TEST company of the run (registered through the platform's own form; a made-up uat-tmp-<run> address and a made-up administrator address on gmail.com, never a real mailbox), and the company is purged at the end. The administrator of that company installs the HR module, and the module's own data file (priv/modules/hr/access.json) declares its permission. Because that permission is of the kind `restricted`, it is in NO administrator's catch-all: the administrator has no HR access until a role they hold is granted it (the row's own words, before and after the change). The run proves both halves on one screen and one person: BEFORE the grant the HR area answers the ordinary no-access state; AFTER the grant (the card of the roles and permissions on the groups page ticks the module's permission for the role of the administrator and saves) the same area opens with the employees list, and the route answers 200. The permission list of the card comes from the module's own declaration, so a module that is built adds a line to the card without a line to a core file (the point of the row). NOT COVERED, on purpose: the refusal 'a data file that names an unknown kind, a core permission or another module's permission is refused by the catalog' - it is a rule of the catalogue, not of a screen; and the rows of the design that are not built (the platform's own menu items as records, the data file of the procurement module) - they are not on the trunk, so there is nothing to walk. The first nightly verdict of this file goes to the PM.",
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT module permission ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the company record carries the realm the process made. The record is read through the company registry, as the operator's own session sees it.",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" },
+      "expect": { "status": 200 },
+      "save": { "realm": "$.idp_realm_id" },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new company's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": { "first_password": "^Temporary password: (.+)$" }
+      },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator of the new company opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The HR row is there with its Install button (the button is found by its own test id, because every row of the table carries a button named Install).",
+      "ui": [
+        { "open": "menu:Module lifecycle" },
+        { "expect_visible": "Install modules" },
+        { "expect_row": "HR" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the HR module: it needs only the organisation, which every new company carries, so the press succeeds and the screen tells it with the notification that names the module.",
+      "ui": [
+        { "click": { "id": "install-hr" } },
+        { "expect_visible": "Install hr?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module hr is installed." },
+        { "screenshot": "hr-installed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "BEFORE the grant. The administrator opens the employees list of the HR module: the module declares its permission in its own data file, and that permission is of the kind `restricted`, so it is in no administrator's catch-all and the area answers the ordinary no-access state.",
+      "ui": [
+        { "open": "/admin/hr/employees" },
+        { "expect_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "screenshot": "hr-area-before-the-grant" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator opens Users and groups: the card of the roles and permissions is there, and it says in one line what a role may do in this company.",
+      "ui": [
+        { "open": "/admin/groups" },
+        { "expect_visible": "Roles and permissions" },
+        { "expect_visible": "What each role may do in this company. Every user who holds the role gets the permissions ticked here — for the HR access, for the assets access, and for the rest." },
+        { "record_text": "the card of the roles and permissions" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The administrator picks the role of the organisation administrator and finds the HR permission of the module in the list: the permission and its note come from the module's own declaration, not from a core file. The administrator ticks it and saves.",
+      "ui": [
+        { "select": { "Role": "Organisation administrator" } },
+        { "expect_visible": "Work with HR: employee cards, orders and time sheets" },
+        { "expect_visible": "Every user who holds this role gets it — pick a role with few holders." },
+        { "check": "Work with HR: employee cards, orders and time sheets" },
+        { "screenshot": "role-permissions-card" },
+        { "click": { "id": "role-grant-save" } },
+        { "expect_text": "Saved." },
+        { "screenshot": "role-permissions-saved" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "AFTER the grant. The administrator opens the employees list of the HR module again: the page is loaded afresh, so the permissions of the person are read again and the HR entry of the menu is there; the list opens.",
+      "ui": [
+        { "open": "/admin/hr/employees" },
+        { "expect_visible": "Employees (HR)" },
+        { "expect_not_text": "You do not have access to this area. Contact your tenant administrator." },
+        { "record_text": "the employees list of the HR module" },
+        { "screenshot": "hr-area-after-the-grant" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U14",
+      "actor": "tenant_admin",
+      "says": "The route of the module answers the same person with 200 now: the permission of the route comes from the module's own declaration and the grant of the run gave it to the role of this person.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees" },
+      "expect": { "status": 200 }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type company must be purgeable; any answer but 200 fails the scenario.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ]
+}

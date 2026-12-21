@@ -1,0 +1,241 @@
+{
+  "id": "BP-MAINTENANCE-30-due-work-calendar-ui",
+  "bp_entry": "BP-MAINTENANCE-30",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-MAINTENANCE-30 (M-10) in the browser: the read-only calendar of due work. The run happens on a throw-away TEST-type tenant of the run (registered through the platform's own form; a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox); the tenant is purged at the end. The equipment card, its class and the link between them are made through the routes of the modules (there is no screen for a class yet, M-6 part 2), so the run walks the SCREEN of the row: the month grid with the plan's next due dates (computed on the fly, not stored), the empty month, and the due date that opens the plan of its equipment. The grid opens on the month of the clock of the BROWSER while the plan is anchored on the day of the TENANT, so the walk turns the calendar forward TWICE: the next due date of a monthly plan is one or two months ahead of the month that opens, and two turns reach the month that holds it on every day of every month. NOTHING can be written from this screen: the run writes nothing through it. LIMIT (named, not hidden): the calendar shows the work orders by their planned date as well, but the run makes no work order (the order carries the organisational unit of the card, and the unit of a card is set by an assets document, never by a route), so the grid shows the plan's due dates only. The week view and the filters of the row are not built (the row says so), and the run does not walk them.",
+  "inputs": ["slug", "hostname_suffix", "new_password"],
+  "defaults": {"hostname_suffix": "letflow.qa.bizdala.com", "new_password": "Uat-${run_id}-Pw1!"},
+  "actors": {"tenant_admin": {"login": "blank", "base": "https://${slug}.${hostname_suffix}"}},
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT calendar ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" },
+      "expect": { "status": 200 },
+      "save": { "realm": "$.idp_realm_id" },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": { "to": "${slug}@gmail.com", "subject": "Your workspace account", "save": { "first_password": "^Temporary password: (.+)$" } },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${new_password}" } },
+        { "fill": { "Confirm password": "${new_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the module of the equipment (Assets) from the Module lifecycle screen: the dialog asks for the confirmation and the screen tells the result with the notification that names the module. The button of the row is found by its test id, because every row of the table carries a button named Install.",
+      "ui": [
+        { "open": "menu:Module lifecycle" },
+        { "click": { "id": "install-assets" } },
+        { "expect_visible": "Install assets?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module assets is installed." },
+        { "screenshot": "assets-installed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "Now that the module of the equipment is there, the administrator installs the maintenance module in the right order; the press succeeds the same way.",
+      "ui": [
+        { "click": { "id": "install-maintenance" } },
+        { "expect_visible": "Install maintenance?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module maintenance is installed." },
+        { "screenshot": "maintenance-installed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The equipment of the run is made through the route of the assets module: a made-up inventory number and a made-up name, nothing of a real company.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/assets/cards",
+        "body": {
+          "inventory_number": "UAT-CARD-${run_id}",
+          "name": "Уат Тестов",
+          "kind": "low_value",
+          "idempotency_key": "uat-card-${run_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "card_id": "$.record_id" }
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The equipment class is made through the route of the module (there is no screen for a class yet): one work type, a monthly check, with a made-up code and name.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/maintenance/classes",
+        "body": {
+          "code": "UAT-${run_id}",
+          "name": "Уат Тестов",
+          "work_types": [
+            { "key": "check", "name": "Uat monthly check", "period_value": 1, "period_unit": "month" }
+          ],
+          "idempotency_key": "uat-class-${run_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "class_id": "$.id" }
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The equipment is linked to the class: from now on the card has a plan and its next due dates.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/maintenance/cards/${card_id}/class",
+        "body": { "class_id": "${class_id}" }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "The plan of the class is active: a paused or ended plan makes no due dates.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/modules/maintenance/classes/${class_id}/plan",
+        "body": { "status": "active" }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U14",
+      "actor": "tenant_admin",
+      "says": "The plan of the equipment is read through the route of the module: it answers with the next due dates of the card. The first one is saved for the last step of the run.",
+      "do": { "api": "GET", "path": "/api/v1/modules/maintenance/cards/${card_id}/plan" },
+      "expect": { "status": 200 },
+      "save": { "due_date": "$.due[?work_key=check].date" }
+    },
+    {
+      "id": "U15",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the calendar of the due work: the month grid is read only and the month on top is the month of the clock of the browser. The plan of the equipment is anchored on the day of the TENANT, so the month that opens holds nothing yet (the next due date is ahead of it). The head of the grid carries the names of the weekdays and one of them shows that the grid of days is on the screen: the accessible name of the grid is an attribute, not a text the user reads. The words of the screen are kept as text of the run.",
+      "ui": [
+        { "open": "/admin/maintenance/calendar" },
+        { "expect_visible": "Due-work calendar" },
+        { "expect_visible": "Tue" },
+        { "expect_visible": "Nothing is planned in this month." },
+        { "expect_visible": "Orders open the work order; due dates open the plan of the equipment." },
+        { "record_text": "the calendar of the due work" },
+        { "screenshot": "the-calendar-of-the-month-of-the-run" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U16",
+      "actor": "tenant_admin",
+      "says": "The administrator turns the calendar forward until the next due date of the equipment stands in the grid: the grid opens on the month of the clock of the browser and the plan is anchored on the day of the tenant, so the next due date is one or two months ahead of the month that opens, and TWO turns reach the month that holds it on every day of every month. The date itself is not written in the cell (the cell names the work and the equipment), so the work of the run is what the run reads.",
+      "ui": [
+        { "click": "Next month" },
+        { "click": "Next month" },
+        { "expect_visible": "Uat monthly check" },
+        { "expect_not_text": "Nothing is planned in this month." },
+        { "screenshot": "the-calendar-with-the-due-date" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U17",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the due date of the grid: it leads to the plan of the equipment, which holds the due date. The cell of the grid is addressed by its test id, because the grid is a grid and its cell has no text of its own.",
+      "ui": [
+        { "click": { "id": "calendar-due" } },
+        { "expect_visible": "Maintenance plan" },
+        { "expect_visible": "Due date" },
+        { "expect_row": "${due_date}" },
+        { "screenshot": "the-plan-of-the-equipment-from-the-calendar" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away tenant.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ]
+}

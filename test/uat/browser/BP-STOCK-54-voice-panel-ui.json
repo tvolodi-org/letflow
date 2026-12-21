@@ -1,0 +1,98 @@
+{
+  "id": "BP-STOCK-54-voice-panel-ui",
+  "bp_entry": "BP-STOCK-54",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/stock/voice/voiceStrings.ts",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "storekeeper_username",
+    "storekeeper_password"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "description": "BP-STOCK-54: the web document form carries the voice panel (web/src/modules/stock/voice/VoicePanel.tsx, mounted by web/src/modules/stock/documents/DocumentForm.tsx for a receipt, an issue and a transfer). The storekeeper opens the form of a new receipt and finds the panel: its input mode, its typed phrase and the line of what it heard. The file walks the panel of the web form that the row names; the fill by voice itself needs a microphone and the voice service of the company, so the file does not claim it. The row's second half (the voice entry on the home screen) is not built at this revision, so the row must not be flipped on this file alone.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "storekeeper",
+      "says": "Open the form of a new receipt: the voice panel is on the form.",
+      "ui": [
+        {
+          "open": "/admin/stock/documents/new?kind=receipt"
+        },
+        {
+          "expect_visible": "Нажать, нажать"
+        },
+        {
+          "expect_visible": "Или напишите фразу"
+        },
+        {
+          "expect_visible": "Я услышал"
+        },
+        {
+          "screenshot": "voice-panel"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "storekeeper",
+      "says": "Type an invented phrase into the typed field of the panel.",
+      "ui": [
+        {
+          "fill": {
+            "Или напишите фразу": "Уат Тестов"
+          }
+        },
+        {
+          "screenshot": "voice-typed"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "storekeeper",
+      "says": "Send the phrase: the panel keeps the line of what it heard.",
+      "ui": [
+        {
+          "click": "Отправить фразу"
+        },
+        {
+          "expect_visible": "Я услышал"
+        },
+        {
+          "screenshot": "voice-sent"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "Nothing is left behind: the form of the run was not saved, so no document was created.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
