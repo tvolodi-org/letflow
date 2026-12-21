@@ -789,6 +789,8 @@ const en: Record<string, string> = {
   'hr.series.refusal.forbidden': 'You may not change the numbering of this company.',
   'hr.series.refusal.notFound': 'That series is not known in this company.',
   'hr.series.refusal.failed': 'The number could not be saved. Nothing was changed.',
+  'hr.hiring.contractApprove.submit': 'Approve the contract',
+  'hr.hiring.contractApprove.done': 'The contract is approved. Its number is {number}.',
 }
 
 const ru: Record<string, string> = {
@@ -1561,6 +1563,8 @@ const ru: Record<string, string> = {
   'hr.series.refusal.forbidden': 'Вы не можете менять нумерацию этой компании.',
   'hr.series.refusal.notFound': 'Такой серии в этой компании нет.',
   'hr.series.refusal.failed': 'Не удалось сохранить номер. Ничего не изменено.',
+  'hr.hiring.contractApprove.submit': 'Утвердить договор',
+  'hr.hiring.contractApprove.done': 'Договор утверждён. Его номер: {number}.',
 }
 
 const kk: Record<string, string> = {
@@ -2331,6 +2335,8 @@ const kk: Record<string, string> = {
   'hr.series.refusal.forbidden': 'Сіз осы компанияның нөмірлеуін өзгерте алмайсыз.',
   'hr.series.refusal.notFound': 'Мұндай серия бұл компанияда жоқ.',
   'hr.series.refusal.failed': 'Нөмірді сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
+  'hr.hiring.contractApprove.submit': 'Шартты бекіту',
+  'hr.hiring.contractApprove.done': 'Шарт бекітілді. Нөмірі: {number}.',
 }
 
 
