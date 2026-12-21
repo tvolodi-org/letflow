@@ -23,7 +23,7 @@ function PanelInner() {
   const state: RendererState = q.isLoading ? 'loading' : q.isError ? classifyError(q.error) : 'success'
   const items = q.data?.items ?? []
   return (
-    <section className="lf-card" data-testid="hr-open-processes-panel" aria-labelledby="hr-open-processes-title">
+    <section className="lf-card" data-testid="hr-open-processes-panel" aria-labelledby="hr-open-processes-title" style={{ padding: 'var(--space-4)' }}>
       <h2 id="hr-open-processes-title" style={{ fontSize: '.75rem', fontWeight: 600, textTransform: 'uppercase' }}>
         {intl.formatMessage({ id: 'hr.home.open.title' })}
       </h2>
