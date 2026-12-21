@@ -1539,8 +1539,8 @@
       "a day of another tenant is not reachable (INV-1); no route takes a tenant identifier (INV-10)",
       "the take-over is refused the second time for the same year (calendar_year_taken)"
     ],
-    "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the walk of the slice is task P-09); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.",
+    "scenario": "test/uat/processes/BP-HR-91.json",
+    "uat": "browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the API walk is the runner scenario test/uat/processes/BP-HR-91.json, T-4834, not played yet, steps s1, s3, s4, s18; the browser walk is left to the nightly UAT runner); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.",
     "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
     "status": "implemented"
   },
@@ -1596,8 +1596,8 @@
       "a kind outside the four of the platform is refused (calendar_kind_unknown)",
       "a second row for a date that already has one is refused (calendar_day_exists)"
     ],
-    "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk of the browser outline is task P-09.",
+    "scenario": "test/uat/processes/BP-HR-91.json",
+    "uat": "browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s2, s7, s8, s9); the browser walk is left to the nightly UAT runner.",
     "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
     "status": "partial"
   },
@@ -1650,8 +1650,8 @@
       "a swap without the second date is refused (calendar_transfer_dates_required)",
       "two equal dates are refused (calendar_transfer_same_date)"
     ],
-    "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer opens the swap form, writes a swap of two dates, and deletes the open half (both are gone). The screen is built (T-4833); the walk of the browser outline is task P-09.",
+    "scenario": "test/uat/processes/BP-HR-91.json",
+    "uat": "browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer opens the swap form, writes a swap of two dates, and deletes the open half (both are gone). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s10, s11, c1); the browser walk is left to the nightly UAT runner.",
     "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
     "status": "partial"
   },
@@ -1710,8 +1710,8 @@
       "the delete of a row of a year with a closed timesheet month is refused (calendar_day_in_use)",
       "a cancelled row cannot be edited (calendar_day_cancelled)"
     ],
-    "scenario": null,
-    "uat": "browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk is task P-09.",
+    "scenario": "test/uat/processes/BP-HR-91.json",
+    "uat": "browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s12 to s14, c1, c2); the browser walk is left to the nightly UAT runner.",
     "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
     "status": "partial"
   },
@@ -1771,8 +1771,8 @@
       "a caller without HrAccess is refused with 403 on every route (the permission is not concealed)",
       "the filled print of a year with no days is refused (calendar_year_empty); the empty print is never refused for it"
     ],
-    "scenario": null,
-    "uat": "browser outline: test/uat/browser/BP-HR-95-calendar-print-ui.json (written by task H9-5). Not walked until built.",
+    "scenario": "test/uat/processes/BP-HR-91.json",
+    "uat": "The print is built (T-4832 routes, T-4833 print buttons). API walk: the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s5, s6, s15). No browser outline of the print exists in test/uat/browser/; the browser walk is left to the nightly UAT runner. Not walked yet.",
     "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
     "status": "partial"
   },
