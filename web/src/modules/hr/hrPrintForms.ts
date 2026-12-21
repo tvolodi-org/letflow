@@ -106,7 +106,7 @@ export const hrPrintForms: ModulePrintForms = {
     {
       id: 'hr_working_calendar',
       code: { en: 'HR-CALENDAR', ru: 'HR-CALENDAR', kk: 'HR-CALENDAR' },
-      name: { en: 'Working calendar', ru: 'Производственный календарь', kk: 'Өндірістік күнделік' },
+      name: { en: 'Working calendar', ru: 'Производственный календарь', kk: 'Өндірістік календарь' },
     },
   ],
 }
