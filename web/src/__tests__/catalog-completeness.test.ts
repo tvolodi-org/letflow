@@ -151,6 +151,7 @@ import { instanceDetailMessages } from '@/pages/instances/instanceDetailMessages
 import { definitionsMessages } from '@/pages/definitions/definitionsMessages'
 import { REFERENCE_MESSAGES } from '@/lib/references/referenceMessages'
 import { notificationMessages } from '@/components/layout/notificationMessages'
+import { processBindingsMessages } from '@/components/processBindings/processBindingsMessages'
 
 const LOCALES = ['en', 'ru', 'kk'] as const
 type Locale = (typeof LOCALES)[number]
@@ -695,6 +696,10 @@ describe('catalog-completeness — T-1457: every en/ru/kk key present and non-em
   })
 
   // --- REQ-781: lines editor, asset sub-catalogs, and the left-out-file scan ---
+
+  it('processBindingsMessages: all en keys in ru/kk, no empty values', () => {
+    checkFlatCatalog('processBindings', processBindingsMessages as unknown as Record<Locale, Record<string, string>>)
+  })
 
   it('linesMessages: all en keys in ru/kk, no empty values', () => {
     checkFlatCatalog('lines', linesMessages as Record<Locale, Record<string, string>>)
