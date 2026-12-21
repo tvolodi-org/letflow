@@ -31,7 +31,7 @@ import { useHrOrgOptions } from '@/hooks/useHrOrgOptions'
 import { useToast } from '@/hooks/useToast'
 import { fetchAllRecords } from '@/lib/entities/fetchAllRecords'
 import type { EntityQueryFilterClause, EntityRecord } from '@/types/api'
-import { hrApi, type HrHiring, type HrHiringStep } from './hr.api'
+import { hrApi, type HrContractApproved, type HrHiring, type HrHiringStep } from './hr.api'
 import HrDeductionsForm, { useFreshCardRead } from './HrDeductionsForm'
 import { hrEmployeesApi } from './hrEmployees.api'
 
@@ -136,6 +136,87 @@ function textOf(record: EntityRecord, key: string): string {
 }
 
 const ACTIVE: EntityQueryFilterClause = { field: 'active', op: 'eq', value: true }
+
+/** The approval of the labour contract (BP-HR-32, the gap analysis P-13): shown once the contract step is done.
+ *  It reads the contract of the card, and one button approves it; the server gives it its number and posts
+ *  it to the contract register. A second approval is refused by the server with its own word. */
+function ContractApprove({ hiring }: { hiring: HrHiring }) {
+  const intl = useIntl()
+  const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
+  const toast = useToast()
+  const cardId = hiring.employee_id ?? ''
+  const contract = useQuery({
+    queryKey: ['hr-hiring-contract', cardId],
+    queryFn: () =>
+      fetchAllRecords('hr_contract', [{ field: 'employee_id', op: 'eq', value: cardId }], null, 'desc', 1),
+    enabled: cardId !== '',
+    retry: false,
+    structuralSharing: false,
+  })
+  const [approved, setApproved] = useState<HrContractApproved | null>(null)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const contractId = contract.data?.[0]?.record_id ?? null
+
+  const approve = useMutation({
+    mutationFn: () => hrApi.approveContract(contractId as string),
+    onSuccess: (res) => {
+      setApproved(res)
+      setRefusal(null)
+      toast.success(t('hr.hiring.contractApprove.done', { number: res.number ?? '' }))
+    },
+    onError: (err) => {
+      const detail = (err as { details?: { detail?: string } } | null)?.details?.detail
+      setRefusal(
+        detail === 'contract_already_approved'
+          ? 'hr.hiring.contractApprove.refusal.contract_already_approved'
+          : 'hr.hiring.contractApprove.failed',
+      )
+    },
+  })
+
+  return (
+    <FormSection title={t('hr.hiring.contractApprove.title')}>
+      {contract.isError && (
+        <Banner
+          tone="danger"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => void contract.refetch()}>
+              {t('hr.hirings.retry')}
+            </Button>
+          }
+        >
+          {t('hr.hiring.contractApprove.loadError')}
+        </Banner>
+      )}
+      {contract.isSuccess && contractId === null && (
+        <Banner tone="danger">{t('hr.hiring.contractApprove.missing')}</Banner>
+      )}
+      {refusal && <Banner tone="danger">{t(refusal)}</Banner>}
+      {approved ? (
+        <p role="status" data-testid="hr-hiring-contract-approved">
+          {approved.number
+            ? t('hr.hiring.contractApprove.done', { number: approved.number })
+            : t('hr.hiring.contractApprove.approved')}
+        </p>
+      ) : (
+        <>
+          <p className="lf-hint">{t('hr.hiring.contractApprove.hint')}</p>
+          <div className="lf-btn-row">
+            <Button
+              variant="primary"
+              onClick={() => approve.mutate()}
+              loading={approve.isPending}
+              disabled={contractId === null}
+              data-testid="hr-hiring-contract-approve"
+            >
+              {t('hr.hiring.contractApprove.submit')}
+            </Button>
+          </div>
+        </>
+      )}
+    </FormSection>
+  )
+}
 
 /** The application form of step 1: the candidate (the card) and the completion of the step. */
 function ApplicationForm({
@@ -834,6 +915,14 @@ export default function HrHiringPage({
                 </FormSection>
               </div>
             </section>
+
+            {loaded.steps.some(st => st.step === 'contract' && st.state === 'done') && loaded.employee_id && (
+              <section className="lf-card">
+                <div className="lf-card__body lf-form">
+                  <ContractApprove hiring={loaded} />
+                </div>
+              </section>
+            )}
 
             {openStep === 'application' && (
               <section className="lf-card">

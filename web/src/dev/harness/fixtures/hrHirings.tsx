@@ -102,6 +102,12 @@ const ACCESS = {
   info: { roles: [], platform_tenant: false, permissions: ['HrAccess'] },
 }
 
+/** The approval of the contract (P-13): the number the server takes from the series. */
+const approveRoute: FixtureRoute = {
+  match: (path, method) => path.endsWith('/approve') && method === 'POST',
+  reply: () => ({ status: 200, body: { record_id: 'k-1', number: 'TD-0001', state: 'approved' } }),
+}
+
 const listRoute = (items: unknown[], truncated = false): FixtureRoute => ({
   match: (path, method) => path === '/api/v1/modules/hr/hirings' && method === 'GET',
   reply: () => ({ status: 200, body: { items, truncated } }),
@@ -325,6 +331,12 @@ export const hrHiringsScreens: HarnessScreen[] = [
     name: 'hr-hiring-cancelled',
     routes: [listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
     render: () => page(<HrHiringsPage hiringId="h-5" />),
+  },
+  {
+    // The contract step is done: the panel offers the approval of the contract (BP-HR-32, P-13).
+    name: 'hr-hiring-contract-approve',
+    routes: [approveRoute, listRoute(HIRINGS), hiringRoute, entitiesRoute, candidateRoute],
+    render: () => page(<HrHiringsPage hiringId="h-4" />),
   },
   {
     name: 'hr-hirings-loading',

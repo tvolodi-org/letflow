@@ -225,6 +225,15 @@ export interface HrHiringList {
   truncated: boolean
 }
 
+/** The summary of an approved contract: its number and the register row it was posted to. */
+export interface HrContractApproved {
+  record_id: string
+  number: string | null
+  state: string
+  contract_date?: string
+  register_row_id?: string
+}
+
 /** One row of the contract register (BP-HR-34): the number of the contract, the date, the employee,
  *  the kind of the contract, the dates of the work and the state. No IIN and no document number:
  *  the personal data of the card stays on the card. */
@@ -372,6 +381,10 @@ export const hrApi = {
     client.put<HrCard>(`${BASE}/employees/${seg(id)}/deductions`, attrs),
   /** The "probation passed" mark of the card: the date and who (the server writes both). */
   markProbationPassed: (id: string) => client.post<HrCard>(`${BASE}/employees/${seg(id)}/probation-passed`, {}),
+  /** Approves the labour contract (BP-HR-32, T-4836): the server takes its number from the series and
+   *  posts one row to the contract register. A second approval is 422 `contract_already_approved`. */
+  approveContract: (contractId: string) =>
+    client.post<HrContractApproved>(`${BASE}/contracts/${seg(contractId)}/approve`, {}),
   /** The contract register (BP-HR-34): the rows of the tenant, the newest contract first. */
   contractRegister: (filters: HrRegisterFilters) =>
     client.get<HrRegisterList<HrContractRegisterRow>>(`${BASE}/registers/contracts`, {
