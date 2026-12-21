@@ -1,0 +1,94 @@
+{
+  "id": "BP-TENANT-ADMIN-08-groups-and-members-ui", "bp_entry": "BP-TENANT-ADMIN-08", "mode": "browser", "language": "en", "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-08 of the tenant-admin map, in the browser: manage a group and its members. On a throw-away TEST-type tenant of the run (registered through the platform's own form; a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox) the administrator opens the groups screen, opens the members of the group of the run, finds one invented person with the search field of the members dialog, adds that person to the group (the screen says how many were added and how many were refused) and then removes the person again (the list of the members is empty). LIMIT (named, not hidden): the group itself is made through the identity API, because the three fields of the create form of the screen carry their labels as text beside them and not as labels OF the fields, so the browser robot cannot type into them; the members, the search, the add and the remove are driven in the browser. Nothing of a real person is in the run and nothing of it stays: the group, the person and the tenant go with the purge at the end.",
+  "inputs": ["slug", "hostname_suffix", "new_password"], "defaults": {"hostname_suffix": "letflow.qa.bizdala.com", "new_password": "Uat-${run_id}-Pw1!"},
+  "actors": {"tenant_admin": {"login": "blank", "base": "https://${slug}.${hostname_suffix}"}},
+  "steps": [
+    {
+      "id": "U1", "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [{"open": "menu:Register tenant"}, {"expect_visible": "Slug"}, {"expect_visible": "Administrator e-mail"}], "wait_s": 60
+    },
+    {
+      "id": "U2", "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type tenant that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [{"fill": {"Slug": "${slug}"}}, {"fill": {"Name": "UAT groups ${slug}"}}, {"fill": {"Hostname": "${slug}.${hostname_suffix}"}}, {"fill": {"Administrator e-mail": "${slug}@gmail.com"}}, {"fill": {"Tenant type": "test"}}, {"fill": {"Invitation language": "en"}}, {"screenshot": "form-filled"}]
+    },
+    {
+      "id": "U3", "actor": "admin", "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [{"click": "Complete"}, {"expect_text": "Task completed"}, {"expect_not_text": "The action failed"}], "wait_s": 90
+    },
+    {
+      "id": "U4", "actor": "admin",
+      "says": "Provisioning is done: the tenant record carries the realm the process made (its last provisioning step binds it). The record is read through the tenant registry, as the operator's own session sees it.",
+      "do": {"api": "GET", "path": "/api/v1/tenants/${slug}"}, "expect": {"status": 200}, "save": {"realm": "$.idp_realm_id"},
+      "poll": {"every_s": 5, "for_s": 150}
+    },
+    {
+      "id": "U5", "actor": "admin",
+      "says": "The invitation mail of the new tenant's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "mail": {"to": "${slug}@gmail.com", "subject": "Your workspace account", "save": {"first_password": "^Temporary password: (.+)$"}},
+      "poll": {"every_s": 5, "for_s": 150}
+    },
+    {
+      "id": "U6", "actor": "tenant_admin",
+      "says": "The administrator opens the tenant's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "wait_s": 60,
+      "ui": [{"open": "/"}, {"fill": {"Username or email": "${slug}@gmail.com"}}, {"fill": {"Password": "${first_password}"}}, {"record_text": "the sign-in page of the identity provider"}, {"click": "Sign In"}]
+    },
+    {
+      "id": "U7", "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The words of that page are kept as text too (the value of a password field is never part of them).",
+      "wait_s": 60,
+      "ui": [{"expect_visible": "Update password"}, {"fill": {"New Password": "${new_password}"}}, {"fill": {"Confirm password": "${new_password}"}}, {"record_text": "the password-change page of the identity provider"}, {"click": "Submit"}]
+    },
+    {
+      "id": "U8", "actor": "tenant_admin",
+      "says": "The person of the run: an invented account of this tenant, made through the identity API (the members of the group are driven in the browser, not the person).",
+      "expect": {"status": 201}, "save": {"member_id": "$.id"},
+      "do": {
+        "api": "POST", "path": "/api/v1/identity/users",
+        "body": {"username": "uat-member-${run_id}", "display_name": "Уат Тестов ${run_id}", "email": "uat-member-${run_id}@example.test"}
+      }
+    },
+    {
+      "id": "U9", "actor": "tenant_admin",
+      "says": "The group of the run, made through the identity API (the create form of the screen has no labelled fields).",
+      "do": {"api": "POST", "path": "/api/v1/identity/groups", "body": {"name": "uat-group-${run_id}", "display_name": "Уат группа ${run_id}"}},
+      "expect": {"status": 201}, "save": {"group_id": "$.id"}
+    },
+    {
+      "id": "U10", "actor": "tenant_admin",
+      "says": "The administrator opens the groups screen and the members of the group of the run: the list of the members is empty. The button of the group is found by its own test id, because every row of the table carries a button with the same text.",
+      "wait_s": 60,
+      "ui": [{"open": "/admin/groups"}, {"expect_visible": "Groups"}, {"click": {"id": "manage-members-${group_id}"}}, {"expect_visible": "Current members"}, {"expect_visible": "No members in this group."}, {"screenshot": "group-members-empty"}]
+    },
+    {
+      "id": "U11", "actor": "tenant_admin",
+      "says": "The administrator searches the person of the run by the login, ticks that person and adds it to the group: the screen says how many were added and how many were refused.",
+      "wait_s": 60,
+      "ui": [{"fill": {"Find a user by name, login or e-mail": "uat-member-${run_id}"}}, {"check": "Уат Тестов ${run_id} uat-member-${run_id}@example.test"}, {"click": "Add selected (1)"}, {"expect_visible": "Added 1, failed 0."}, {"screenshot": "member-added"}]
+    },
+    {
+      "id": "U12", "actor": "tenant_admin", "says": "The administrator removes the person from the group again: the list of the members is empty once more.",
+      "ui": [{"click": "Remove"}, {"expect_visible": "No members in this group."}, {"screenshot": "member-removed"}], "wait_s": 60
+    },
+    {
+      "id": "U13", "actor": "tenant_admin",
+      "says": "The administrator closes the members dialog and deletes the group of the run (it is empty now): the dialog asks and the group is gone from the list.",
+      "wait_s": 60,
+      "ui": [{"click": "Close"}, {"click": {"id": "delete-group-${group_id}"}}, {"expect_visible": "Delete group?"}, {"click": "Delete group"}, {"expect_not_text": "Уат группа ${run_id}"}, {"screenshot": "group-deleted"}]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1", "actor": "admin", "says": "Deactivate the throw-away tenant.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {}}, "expect": {"status": 200}
+    },
+    {
+      "id": "c2", "actor": "admin",
+      "says": "Purge it: the group, the person and the account go with it. A TEST-type tenant must be purgeable; any answer but 200 fails the scenario.",
+      "do": {"api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {}}, "expect": {"status": 200}
+    }
+  ]
+}
