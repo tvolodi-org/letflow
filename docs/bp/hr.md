@@ -818,7 +818,7 @@ The Chief HR Officer opens the working calendar of a year: the list holds the da
 **Status.**
 
 - implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the walk of the slice is task P-09); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.
+- UAT: browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the API walk is the runner scenario test/uat/processes/BP-HR-91.json, T-4834, not played yet, steps s1, s3, s4, s18; the browser walk is left to the nightly UAT runner); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.
 - security: no
 
 ## BP-HR-92 -- Enter a public holiday or a shortened day of the working calendar
@@ -849,7 +849,7 @@ The Chief HR Officer writes a day of the company's own working calendar in the c
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk of the browser outline is task P-09.
+- UAT: browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s2, s7, s8, s9); the browser walk is left to the nightly UAT runner.
 - security: no
 
 ## BP-HR-93 -- Move a day off to another date (a swap of a working day)
@@ -879,7 +879,7 @@ The Chief HR Officer moves a day off. The four kinds of a day are the platform's
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer opens the swap form, writes a swap of two dates, and deletes the open half (both are gone). The screen is built (T-4833); the walk of the browser outline is task P-09.
+- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer opens the swap form, writes a swap of two dates, and deletes the open half (both are gone). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s10, s11, c1); the browser walk is left to the nightly UAT runner.
 - security: no
 
 ## BP-HR-94 -- Correct, cancel or delete a day of the working calendar
@@ -909,7 +909,7 @@ The Chief HR Officer corrects a day of the company's own calendar in the edit fo
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk is task P-09.
+- UAT: browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s12 to s14, c1, c2); the browser walk is left to the nightly UAT runner.
 - security: no
 
 ## BP-HR-95 -- Print the working calendar of a year
@@ -938,7 +938,7 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-95-calendar-print-ui.json (written by task H9-5). Not walked until built.
+- UAT: The print is built (T-4832 routes, T-4833 print buttons). API walk: the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s5, s6, s15). No browser outline of the print exists in test/uat/browser/; the browser walk is left to the nightly UAT runner. Not walked yet.
 - security: no
 
 ## Orphans (docs/bp/orphans-hr.md)

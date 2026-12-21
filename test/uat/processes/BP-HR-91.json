@@ -30,12 +30,12 @@
     {
       "id": "s2",
       "actor": "admin",
-      "says": "A day typed into a year the company has not opened is refused.",
+      "says": "A day typed into a year the company has not opened is refused (the year 2042 is never opened by this file, so the refusal holds on every run).",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/hr/working-calendar",
         "body": {
-          "date": "2041-05-01",
+          "date": "2042-05-01",
           "kind": "public_holiday",
           "name": "UAT ${run_id} holiday"
         }
@@ -261,30 +261,6 @@
       }
     },
     {
-      "id": "s16",
-      "actor": "admin",
-      "says": "Cleanup: the officer deletes the swap (both halves go).",
-      "do": {
-        "api": "DELETE",
-        "path": "/api/v1/modules/hr/working-calendar/${swap_id}"
-      },
-      "expect": {
-        "status": 204
-      }
-    },
-    {
-      "id": "s17",
-      "actor": "admin",
-      "says": "Cleanup: the officer deletes the cancelled holiday row.",
-      "do": {
-        "api": "DELETE",
-        "path": "/api/v1/modules/hr/working-calendar/${holiday_id}"
-      },
-      "expect": {
-        "status": 204
-      }
-    },
-    {
       "id": "s18",
       "actor": "storekeeper",
       "says": "A storekeeper without HrAccess is refused with 403 on the calendar read.",
@@ -295,6 +271,38 @@
       "expect_refused": {
         "status": 403
       }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "the officer deletes the swap (both halves go).",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/hr/working-calendar/${swap_id}"
+      },
+      "expect": {
+        "status": 204
+      },
+      "requires": [
+        "swap_id"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "the officer deletes the cancelled holiday row.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/hr/working-calendar/${holiday_id}"
+      },
+      "expect": {
+        "status": 204
+      },
+      "requires": [
+        "holiday_id"
+      ]
     }
   ]
 }
