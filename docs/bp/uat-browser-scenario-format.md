@@ -222,8 +222,13 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
 
 ## 6. Files and how the leg gets them
 
-- Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). Name: `<BP-ID>-<name>.json`, one process row
-  per file, the same `bp_entry` rule as the API files.
+- Folder: test/uat/browser/ (new; test/uat/processes/ is untouched). TWO kinds of file live there:
+  - the WALK of a process row: name `<BP-ID>-<name>.json`, one process row per file, the same `bp_entry`
+    rule as the API files;
+  - the SEED of a row (section 9): name `seed-<name>-ui.json`, no `bp_entry` (a seed is a RECIPE, not the
+    walk of a row: the row's own `browser_scenario` must keep naming the walk of THAT row). The guard of
+    the folder (web/tests/unit/uatBrowserFormat.test.ts) knows both names; a file of the second kind obeys
+    every other rule of this page.
 - DONE (T-4279): the leg takes a scenario file or a blank-separated list of them (`UAT_BROWSER_SCENARIO_FILE`,
   uat_browser.sh (the variable in the header) and 202-207 (the code that reads it)), runs the generic driver
   spec on each one (one run per file, its own log directory, its own
@@ -252,3 +257,154 @@ area is `no` BY DEFAULT and is listed by the generator of the list (build task 5
 5. `browser scenario 3: the approval route (BP-PLATFORM-39: start, the approver sees the task, approves)`.
 6. `catalog: the browser_scenario field (check_catalog.py and bp_doc.py learn it; default no; generated list)`.
 7. `form owner: Tenant type and Invitation language as real drop-downs in the generic task form` (finding, section 2).
+
+## 9. The seeds a scenario creates for itself (T-4936)
+
+Owner rule (memory `UAT admin-driven`, 22 Dec 2026): only the OPERATOR credential of the leg is fixed. Every
+other person and every other datum a scenario needs is created through the product's OWN admin flows, in the
+throw-away company the scenario registers itself (the `uat-tmp-<run>` company of section 5), and is gone when
+the company is purged. There is no seeded persona list for the browser leg and no special list of accounts:
+a scenario that needs a second person, a stock item with a balance or a shared access value BUILDS it.
+
+The three blocks below are the reusable recipes. Each one names the route (and the screen that calls it) and
+the label the user sees. Each one has an example file next to it in `test/uat/browser/`:
+
+| seed | recipe | example file |
+|---|---|---|
+| a persona (a user with a role) | 9.1 | `seed-technician-task-worker-ui.json` |
+| a second approver (a person who may decide) | 9.2 | `seed-second-approver-ui.json` |
+| a stock item WITH A BALANCE | 9.3 | `seed-stock-balance-ui.json` |
+| a shared access value (active and revoked) | 9.4 | CANNOT be built today (see the block) |
+
+Read at origin/main `ab73ea4ef` (21 Dec 2026): every route, permission and field below was read in that tree
+(the route tables of `lib/letflow/routers/identity.ex`, `lib/letflow/modules/stock/router.ex`,
+`lib/letflow/modules/org/router.ex`, `lib/letflow/modules/locations/router.ex`,
+`lib/letflow/routers/entities.ex`, the role model of `lib/letflow/identity/role_registry.ex`, the grant list
+of `lib/letflow/api/authorization.ex` and the permission goldens of `priv/permission_matrix/`).
+
+### 9.0 The company and the first administrator (every seed starts here)
+
+1. The platform administrator (`admin`, the saved state of the leg) registers the throw-away company through
+   the platform's own form: menu `Register tenant`, the fields `Slug`, `Name`, `Hostname`,
+   `Administrator e-mail`, `Tenant type` (`test`), `Invitation language` (`en`), the button `Complete`, the
+   text `Task completed` (section 5). The company's own address is `https://${slug}.${hostname_suffix}`.
+2. The company's first administrator: the invitation mail of the QA Mailpit carries the one-time password
+   (a `mail` step, `^Temporary password: (.+)$`); the administrator signs in on the company's own address (the
+   identity provider's `Username or email`, `Password`, `Sign In`) and is made to set a new one
+   (`Update password`, `New Password`, `Confirm password`, `Submit`). The administrator is the actor
+   `tenant_admin` of the recipe files: `{"login": "blank", "base": "https://${slug}.${hostname_suffix}"}`.
+3. Every recipe below runs as that administrator (its API steps use its session). The recipe files end with
+   the purge of the company (section 5): the cleanup ALWAYS runs, so a red run leaves nothing behind either.
+
+### 9.1 A persona: a user that holds a role
+
+The product's own flow for "a person of the company" is the user route of the identity router (the screen
+behind it is `Users` → `+ New User`, the fields `Username`, `Display name`, `Email`). A user holds a role
+through a GROUP the role is bound to, so the flow is four writes and one read:
+
+| # | route | body | answer |
+|---|---|---|---|
+| 1 | `POST /api/v1/identity/users` | `username`, `display_name`, `email` (and `status`) | 201, `id` |
+| 2 | `POST /api/v1/identity/groups` | `name`, `display_name` | 201, `id` |
+| 3 | `POST /api/v1/identity/groups/{group id}/members` | `user_id` | 201 |
+| 4 | `POST /api/v1/identity/roles` | `name` (a built-in role, e.g. `TASK_WORKER`), `kind` (`platform_role`), `group_id` | 200 |
+| 5 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` (the route refuses a body) | 201 `{"user": ..., "temporary_password": ...}` |
+
+- A user holds a role through the members of the group the `:platform_role` row names
+  (`Letflow.Identity.roles_by_user/2`); the role's permissions are the role's own
+  (`Letflow.Api.Authorization.core_role_allows?/2`).
+- A built-in role name needs `UsersGroupsRolesManage`, which the tenant administrator holds
+  (`priv/permission_matrix/core.golden`); the route refuses a name it does not know with 422
+  `invalid_role_name` and a platform role outside the platform company with 422.
+- The create route takes NO password and NO role: `Letflow.Api.Validation.validate/2` keeps only the fields
+  of the schema (`lib/letflow/api/validation.ex::validate/2`), so a `password` or a `role_ids` in the body is dropped
+  (the web form sends both: a finding for the product, not for this page).
+- The login of the persona comes from the sign-in route: the one-time password is returned ONCE, is never
+  stored and never logged (`cache-control: no-store`). The scenario saves it in a variable whose name says
+  password (the run masks it in every line, every note and every picture) and the persona signs in on the
+  company's own address with it; the identity provider then asks for a new password.
+- The proof that the role works is a call the role may make and a user without it may not: a `TASK_WORKER`
+  reads `GET /api/v1/tasks/inbox` (the inbox of the technician, the screen of BP-MAINTENANCE-11).
+
+### 9.2 A second approver: a person who may decide
+
+`ProcurementRequestDecide` (BP-PROCUREMENT-16, -17) and `StockApprove` (BP-TENANT-ADMIN-21) are CORE
+permissions: `priv/permission_matrix/modules/procurement.golden` gives them to `TENANT_ADMIN` and
+`PLATFORM_ADMIN` only, and the tenant's own grant card (`PUT /api/v1/tenant-role-grants`, the card
+`Roles and permissions` of the screen `Users and groups`) CANNOT give them to another role:
+`Letflow.Api.Authorization.grantable/0` closes the list to the `restricted` permissions the installed modules
+declare and to the two asset atoms of `STOREKEEPER`, and a tenant-defined role may carry only that list
+(`grantable_custom/0`). So the second approver of a throw-away company IS a second tenant administrator,
+and the recipe is:
+
+| # | route | body | answer |
+|---|---|---|---|
+| 1 | `POST /api/v1/identity/users` | as 9.1 | 201, `id` |
+| 2 | `GET /api/v1/identity/roles` | -- | 200 `{"items": [{"name": "TENANT_ADMIN", "group_id": ...}]}` |
+| 3 | `POST /api/v1/identity/groups/{the administrator's group id}/members` | `user_id` | 201 |
+| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` | 201, the one-time password |
+
+- A role NAME is bound to ONE group in a company: `POST /roles` answers 409 `role_already_bound` for a
+  second group, so the second administrator JOINS the group the administrator's role already names (the
+  scenario reads that group id in step 2 and saves `$.items[?name=TENANT_ADMIN].group_id`). Moving the
+  binding is `POST /roles/{id}/rebind` and is NOT what a scenario wants.
+- The administrator's group must not be emptied: the product refuses the removal of the last tenant-wide
+  administrator (409 `last_tenant_wide_admin`).
+- The proof that the persona is an administrator: it reads `GET /api/v1/identity/users` (only an
+  administrator may read the list of the users) and `GET /api/v1/me` answers its own `user_id`.
+- LIMIT (named, not hidden): the procurement module must be INSTALLED in the company before its routes
+  answer (the module lifecycle screen, `Install modules`); the company of the recipe installs only the four
+  default modules (org, locations, catalog_items, stock).
+
+### 9.3 A stock item WITH A BALANCE on the from side
+
+BP-ASSETS-07 needs a stock item that has stock at a place. A fresh company has no organisation at all (the
+org module's install activates its types and seeds no company), and the receipt names an org unit, a place, a
+responsible employee and the item, so the recipe builds the chain in the product's own order:
+
+| # | route | body | answer |
+|---|---|---|---|
+| 1 | `GET /api/v1/me` | -- | 200, `user_id` |
+| 2 | `POST /api/v1/modules/org/legal-entities` | `code`, `name`, `bin`, `active` | 201, `record_id` |
+| 3 | `POST /api/v1/modules/org/sites` | `code`, `name`, `legal_entity_id`, `active` | 201, `record_id` |
+| 4 | `POST /api/v1/modules/org/units` | `code`, `name`, `legal_entity_id`, `site_id`, `active` | 201, `record_id` |
+| 5 | `POST /api/v1/modules/locations/nodes` | `code`, `name`, `node_kind`, `active` | 201, `record_id` |
+| 6 | `POST /api/v1/modules/locations/links` | `org_unit_id`, `location_id` | 201 |
+| 7 | `POST /api/v1/modules/org/employees` | `code`, `full_name`, `org_unit_id`, `active` | 201, `record_id` |
+| 8 | `POST /api/v1/entities/records/catalog_uom` | `code`, `name`, `active` | 201, `record_id` |
+| 9 | `POST /api/v1/entities/records/catalog_item` | `code`, `name`, `base_uom_id`, `kind` (`material`), `active` | 201, `record_id` |
+| 10 | `POST /api/v1/modules/stock/documents` | `kind` (`receipt`), `org_unit_id`, `location_id`, `responsible_id`, `event_time`, `lines` (`catalog_item_id`, `catalog_uom_id`, `quantity`) | 201 the draft, `id` |
+| 11 | `POST /api/v1/modules/stock/documents/{id}/issue` | `{}` | 200 |
+| 12 | `POST /api/v1/modules/stock/documents/{id}/post` | `{}` | 200 (the posting instance) |
+| 13 | `GET /api/v1/modules/stock/documents/{id}` | -- | 200, `state` = `posted` (polled) |
+| 14 | `GET /api/v1/modules/stock/balances?sku={item id}&location={location id}` | -- | 200 the balance |
+
+- The org unit, the place, the employee and the item are RECORDS of the tenant: the entity types are written
+  through the records API of the core (`POST /api/v1/entities/records/{entity type}`, the fields of
+  `priv/modules/<module>/entity_definitions/<type>.json`), the organisation and the places through the write
+  routes of their own modules. Their answer is the record map of the write
+  (`Letflow.Routers.Entities.Support.record_map/2`): the id of the record is at `record_id`, its fields at
+  `field_values`. The user route of 9.1 answers the user map instead, and its id is at `id`. The masters check of a receipt (`Letflow.Modules.Stock.Documents.Checks.masters/2`)
+  refuses a place that is not linked to the org unit (`not_linked`) and a responsible that is not an active
+  employee (`employee_not_active`).
+- The unit of measure of the item is a record too (`catalog_uom`), and the item names it in `base_uom_id`.
+- The `event_time` of the header is an ISO 8601 text with an offset. The browser leg has NO clock variable
+  (its built-ins are `run_id`, `previous_month_year` and `previous_month`, section 2), so a scenario builds
+  it from the month before the day of the run: `${previous_month_year}-${previous_month}-15T09:00:00Z`.
+- The posting is a PROCESS: the balance is there a moment after the post, so the read of the document is
+  polled (`every_s` 5, `for_s` 120) until its state is `posted`.
+- A posted receipt is never deleted: it is reversed (`POST /api/v1/modules/stock/documents/{id}/reverse`).
+  The purge of the throw-away company removes it and every other row of the run anyway.
+
+### 9.4 CANNOT: a shared access value (active and revoked)
+
+BP-STOCK-22 and BP-STOCK-24 need an active shared access value and a revoked one. The product HAS the admin
+flow (`POST /api/v1/identity/shared-stock-access` creates or rotates the value and returns it once,
+`DELETE /api/v1/identity/shared-stock-access` revokes it; `lib/letflow/routers/identity.ex::handle_shared_access_put/1` and `lib/letflow/routers/identity.ex::handle_shared_access_revoke/1`),
+but the route is refused for a company that is not listed in the deployment setting
+`LETFLOW_SHARED_STOCK_ACCESS_TENANTS` (`Letflow.SharedStockAccess.enabled?/1` reads
+`config :letflow, :shared_stock_access_tenants`): the answer is 409 `shared_access_not_enabled`. The
+throw-away company of a run is registered BY the run, so it is never in that list, and only the operator can
+put a slug in it. That is a special list, so the seed is NOT built here; a scenario that needs it asks the
+operator for a company of the list (and the value is then a bearer value, not a browser login: the six calls
+of the shared access are `GET /qoimeks/:tenant_slug/...`, outside the SPA).
