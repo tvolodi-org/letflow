@@ -47,7 +47,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       end
     end)
 
-    users =
+    officers =
       for t <- [a, b] do
         {:ok, _} = EventTypes.seed!(t.schema_name)
         assert install(t.tenant_id, "org").status == 201
@@ -57,10 +57,17 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
         {:ok, _} =
           TenantGrants.put_role(t.schema_name, @officer_role, ["HrAccess"], %{user_id: officer.id})
 
-        officer.id
+        {officer.id, officer.display_name}
       end
 
-    [a: a, b: b, o: hd(users), ob: List.last(users), other: user!(a.schema_name).id]
+    [
+      a: a,
+      b: b,
+      o: elem(hd(officers), 0),
+      o_name: elem(hd(officers), 1),
+      ob: elem(List.last(officers), 0),
+      other: user!(a.schema_name).id
+    ]
   end
 
   describe "the effective rows of a year" do
@@ -74,6 +81,13 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
 
       kinds = Enum.map(page["items"], & &1["kind"]) |> Enum.uniq() |> Enum.sort()
       assert kinds == ["day_off_moved", "public_holiday"]
+    end
+
+    test "the page carries the day of the tenant (the server's date in its zone)", %{a: a} do
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+
+      assert {:ok, date} = Date.from_iso8601(page["today"])
+      assert Date.diff(date, Date.utc_today()) in [-1, 0, 1]
     end
 
     test "the company's own rows win over the country rows after the take-over", %{a: a, o: o} do
@@ -264,6 +278,44 @@ defmodule Letflow.Modules.Hr.WorkingCalendarTest do
       swapped = Enum.filter(page["items"], &(&1["name"] == "Swap"))
       assert length(swapped) == 2
       assert Enum.all?(swapped, &(&1["pair_id"] == one["id"] or &1["id"] == one["id"]))
+    end
+  end
+
+  describe "the name of the person who changed a day" do
+    test "the list and the read name the actor of the day", %{a: a, o: o, o_name: o_name} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+      assert {:ok, day} = WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{actor_id: o})
+
+      # the screen names the person and never the raw id
+      assert day["changed_by"] == o
+      assert day["changed_by_name"] == o_name
+
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+      row = Enum.find(page["items"], &(&1["id"] == day["id"]))
+      assert row["changed_by_name"] == o_name
+
+      assert {:ok, one} = WorkingCalendar.read(a.schema_name, day["id"])
+      assert one["changed_by_name"] == o_name
+    end
+
+    test "a day whose actor is unknown carries no name", %{a: a, o: o} do
+      assert {:ok, _} = WorkingCalendar.take_over(a.schema_name, "2026", %{actor_id: o})
+
+      # an actor that is no user of this tenant (a deleted person, a platform sentinel): the
+      # reader finds no label and the day carries none
+      assert {:ok, day} =
+               WorkingCalendar.create(a.schema_name, day("2026-12-01"), %{
+                 actor_id: Ecto.UUID.generate()
+               })
+
+      refute Map.has_key?(day, "changed_by_name")
+
+      assert {:ok, page} = WorkingCalendar.list(a.schema_name, %{"year" => "2026"})
+      row = Enum.find(page["items"], &(&1["id"] == day["id"]))
+      refute Map.has_key?(row, "changed_by_name")
+
+      assert {:ok, one} = WorkingCalendar.read(a.schema_name, day["id"])
+      refute Map.has_key?(one, "changed_by_name")
     end
   end
 

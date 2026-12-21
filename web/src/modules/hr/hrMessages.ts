@@ -3,6 +3,7 @@
  *  browser scenario checks its labels against this catalogue. The Chief HR Officer screen's texts are gone with
  *  the screen itself (T-4555, owner D-276 point 1: the HR access is a role permission now, not a list of people). */
 import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
+import { hrCalendarMessages } from './hrCalendarMessages'
 import { hrOrderHistoryMessages } from './hrOrderHistoryMessages'
 import { hrTransferMessages } from './hrTransferMessages'
 
@@ -2378,8 +2379,8 @@ export const hrMessages = {
   // The words of the history section of the order screen (the gap analysis P-03, BP-HR-23) live in
   // their own file, so a task of the module that adds its own words does not write into these lines.
   // The words of the transfer order (the gap analysis P-10, BP-HR-81) live in theirs, for the same reason.
-  en: { ...en, ...hrOrderHistoryMessages.en, ...hrTransferMessages.en },
-  ru: { ...ru, ...hrOrderHistoryMessages.ru, ...hrTransferMessages.ru },
-  kk: { ...kk, ...hrOrderHistoryMessages.kk, ...hrTransferMessages.kk },
+  en: { ...en, ...hrCalendarMessages.en, ...hrOrderHistoryMessages.en, ...hrTransferMessages.en },
+  ru: { ...ru, ...hrCalendarMessages.ru, ...hrOrderHistoryMessages.ru, ...hrTransferMessages.ru },
+  kk: { ...kk, ...hrCalendarMessages.kk, ...hrOrderHistoryMessages.kk, ...hrTransferMessages.kk },
 }
 export const HrIntlProvider = createModuleIntlProvider(hrMessages)

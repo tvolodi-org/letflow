@@ -20,6 +20,11 @@
  *  build row B10 render the same screen with another tab: a register is a TABLE of rows (it is not a record
  *  that is written), so it opens no pane of its own -- the address says which register is open.
  *
+ *  The two working-calendar routes (HR slice H9, build row H9-3, BP-HR-91) render ONE element
+ *  (`HrCalendarPage`): the list of the days of one year and the day that is open are the two panes of one
+ *  screen (the rule 2a of the design system), and the address names the day that is open
+ *  (`admin/hr/calendar` and `admin/hr/calendar/day/:id`).
+ *
  *  The employee routes, the hiring routes and the timesheet route carry `RequirePermission` like the order routes (T-4555, owner D-276 point 1). Under the
  *  rule of this change the HR access is a ROLE grant, and the access list of the SPA (`GET /me/access`) DOES
  *  carry it: the request edge loads the tenant's grant overlay (`Letflow.Api.TenantGrants.load_for/2`) and
@@ -35,6 +40,7 @@ import { RequirePermission } from '@/auth/access'
 import HrEmployeesPage from './HrEmployeesPage'
 import HrHiringsPage from './HrHiringsPage'
 import HrOrdersPage from './HrOrdersPage'
+import HrCalendarPage from './HrCalendarPage'
 import HrSeriesPage from './HrSeriesPage'
 import TimesheetPage from './TimesheetPage'
 import HrRegistersPage from './HrRegistersPage'
@@ -138,6 +144,25 @@ export const hrRouteObjects: RouteObject[] = [
         element: (
           <RequirePermission permission={HR_ACCESS}>
             <HrSeriesPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        // The working calendar of a year (HR slice H9, build row H9-3, BP-HR-91): the list of the days of the
+        // year and the day that is open are ONE screen (the rule 2a of the design system), and the page reads
+        // the day that is open from the address itself.
+        path: 'calendar',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrCalendarPage />
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'calendar/day/:id',
+        element: (
+          <RequirePermission permission={HR_ACCESS}>
+            <HrCalendarPage />
           </RequirePermission>
         ),
       },
