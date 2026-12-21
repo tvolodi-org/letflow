@@ -548,6 +548,22 @@ accounting — REQ-169 §5.5's "exact-value assertion is acceptable" reasoning d
 transfer here; assert the inequality and a loose tolerance window, not exact
 millisecond values).
 
+**Amendment, 2026-12-21 (T-4897).** The wall-clock inequality above is now the SECONDARY
+bound, not the proof. The proof is the value the wasmex call was GIVEN, read back out of
+the caller's own recorded reason — `{:timeout, {GenServer, :call, [pid, {:call_function,
+name, params, timeout}, timeout]}}` — a recorded value, not an elapsed time, so it does not
+move with the load of the machine. The 300ms/7,000ms pair is unchanged, and the wall-clock
+inequality remains as a generous bound (the shorter dispatch ends in less than half of the
+longer one's elapsed time, a margin of ~11x over the shorter dispatch's own nominal
+duration). The amendment was forced by four CI failures of the AC4 test (T-4680, T-4430,
+T-4431, T-4832) whose cause was NOT this section's timing claim but the test's own
+admission wiring: it held two `InvocationLease` leases at once, while the global cap is
+`div(System.schedulers_online(), 2)` = 1 in a `mix test` run (the machine starts a test
+BEAM at `+S 2:2`), so the second `try_acquire/0` answered `{:error, :capacity}`. The test
+now releases each dispatch's lease as soon as that dispatch returns — ISS-0418 §6.2/§6.3's
+own "at most one lease at a time" rule, which the test had been stating in its comment
+without implementing.
+
 ### 5.6 AC5 (requirements.yaml) / handoff AC5 — the timeout error is distinguishable by pattern match from REQ-169's fuel-exhaustion and memory-cap errors
 
 A single test asserting side by side, per §4.4's stated layering: (a)

@@ -534,9 +534,10 @@ defmodule Letflow.Engine.Wasm.PluginHandlerTest do
     # the shorter value binds sooner than the longer one (the original
     # ordering claim) AND (b) `timeout_ms` is threaded through to
     # `Wasmex.call_function/4` rather than silently dropped -- if it were
-    # dropped, BOTH calls would collapse to wasmex's ~5_000ms default,
-    # making short_elapsed_ms >= long-side-relevant and the >6_000ms bound
-    # below fail. This keeps the exact mutation-strengthening guarantee the
+    # dropped, BOTH calls would collapse to wasmex's ~5_000ms default, and the
+    # RECORDED timeout value the test reads out of the caller's own reason
+    # would read 5_000 instead of the configured one (and the >6_000ms bound
+    # below would fail). This keeps the exact mutation-strengthening guarantee the
     # original two tests established (see prior git history for the
     # separately-confirmed-locally mutation finding this consolidation
     # preserves) while cutting the live-hang footprint from 3 calls to 2.
@@ -564,6 +565,32 @@ defmodule Letflow.Engine.Wasm.PluginHandlerTest do
     # in one already-isolated subprocess. See also the prior design doc
     # (iss0418-wasm-concurrency-cap.md §6.3.1 item 1/3) for why the ordering
     # assertion below needs both results in scope together.
+    # The timeout value the wasmex guest call was actually GIVEN, read out of
+    # the caller's OWN recorded reason -- never out of an elapsed wall time.
+    #
+    # `Wasmex.call_function/4` passes the timeout TWICE: as the request payload
+    # (`{:call_function, name, params, timeout}`) and as `GenServer.call/3`'s own
+    # client-side bound. When that bound fires the caller receives the ordinary
+    # `{:timeout, {GenServer, :call, [pid, request, timeout]}}` exit, and
+    # `Letflow.Engine.PluginInterface.handle_yield_result/4` renders that exit
+    # with `inspect/1` -- so the reason string NAMES the value the call was
+    # given (`Letflow.Engine.Wasm.CallTimeout`'s own moduledoc quotes this exact
+    # text). A RECORDED value, therefore: it does not move when the machine is
+    # loaded, the way an elapsed-time measurement does.
+    defp recorded_wasmex_timeout_ms(reason) when is_binary(reason) do
+      case Regex.run(~r/\{:call_function, "[^"]*", \[[^\]]*\], (\d+)\}/, reason) do
+        [_, timeout_ms] -> String.to_integer(timeout_ms)
+        nil -> nil
+      end
+    end
+
+    # The elapsed wall time since a `System.monotonic_time/0` reading, in
+    # milliseconds. Monotonic, so a clock adjustment of the host cannot make the
+    # measurement run backwards.
+    defp elapsed_ms_since(started_at) do
+      System.convert_time_unit(System.monotonic_time() - started_at, :native, :millisecond)
+    end
+
     @tag :wasm_hang
     @tag timeout: 180_000
     test "a 300ms timeout_ms binds sooner than a 7_000ms timeout_ms, and 7_000ms is not silently dropped to wasmex's hardcoded 5_000ms default" do
@@ -582,25 +609,44 @@ defmodule Letflow.Engine.Wasm.PluginHandlerTest do
       # doc §0/§7). Acquired and released ONCE per dispatch (not once around
       # both) -- each call is an independent admission event, and the second call
       # must not be admitted until the first's lease (and, more importantly, the
-      # first's own outer bound) has actually returned. Released via on_exit/1
-      # (guaranteed even if a later assertion raises).
+      # first's own outer bound) has actually returned.
+      #
+      # "Released once per dispatch" is now LITERAL: the first dispatch's lease is
+      # released as soon as THAT dispatch has returned, BEFORE the second
+      # dispatch is admitted, so at most ONE lease is held at a time -- exactly
+      # what the design's own §6.2/§6.3 state ("which holds at most one lease
+      # at a time, regardless of the configured `cap` value"). The previous
+      # wiring registered BOTH releases through on_exit/1, so both leases were
+      # held from the first dispatch until the end of the test body; with the
+      # global cap at `div(System.schedulers_online(), 2)` and a test run's BEAM
+      # started at `+S 2:2` (the machine's own per-slot scheduler rule), that
+      # cap is 1 in a `mix test` run, and the second `try_acquire/0` answers
+      # `{:error, :capacity}`. That -- NOT a timing race -- is what all four
+      # recorded CI failures of this test were (T-4680, T-4430, T-4431, T-4832:
+      # `** (MatchError) no match of right hand side value: {:error, :capacity}`
+      # at the second `try_acquire/0`).
+      #
+      # on_exit/1 stays registered for both leases as the guaranteed-cleanup net
+      # for the case where a later assertion raises; `release/1` is idempotent
+      # (an already-released lease is a documented no-op), so the second,
+      # later release of the same lease changes nothing.
       {:ok, lease_short} = InvocationLease.try_acquire()
       on_exit(fn -> InvocationLease.release(lease_short) end)
 
-      {short_elapsed_us, short_result} =
-        :timer.tc(fn -> PluginInterface.invoke(PluginHandler, build_context.(300)) end)
+      short_started_at = System.monotonic_time()
+      short_result = PluginInterface.invoke(PluginHandler, build_context.(300))
+      short_elapsed_ms = elapsed_ms_since(short_started_at)
+
+      :ok = InvocationLease.release(lease_short)
 
       {:ok, lease_long} = InvocationLease.try_acquire()
       on_exit(fn -> InvocationLease.release(lease_long) end)
 
-      {long_elapsed_us, long_result} =
-        :timer.tc(fn -> PluginInterface.invoke(PluginHandler, build_context.(7_000)) end)
+      long_started_at = System.monotonic_time()
+      long_result = PluginInterface.invoke(PluginHandler, build_context.(7_000))
+      long_elapsed_ms = elapsed_ms_since(long_started_at)
 
-      assert {:error, _} = short_result
-      assert {:error, _} = long_result
-
-      short_elapsed_ms = System.convert_time_unit(short_elapsed_us, :microsecond, :millisecond)
-      long_elapsed_ms = System.convert_time_unit(long_elapsed_us, :microsecond, :millisecond)
+      :ok = InvocationLease.release(lease_long)
 
       # REQ-170 AC1 (deleted, ISS-0418 design doc §6.3.1 item 1): these three
       # assertions did NOT previously exist on this dispatch -- they are ADDED
@@ -612,18 +658,52 @@ defmodule Letflow.Engine.Wasm.PluginHandlerTest do
       assert {:error, short_reason} = short_result
       assert is_binary(short_reason)
 
-      assert short_elapsed_ms < 10_000,
-             "expected the call to be bounded by the configured 300ms timeout_ms, " <>
-               "not the outer 30_000ms default; took #{short_elapsed_ms}ms"
+      assert {:error, long_reason} = long_result
+      assert is_binary(long_reason)
+
+      # THE PROOF, and it is load-independent: the timeout the wasmex call was
+      # GIVEN, read out of the caller's own recorded reason. If
+      # `PluginHandler.call_export/3` dropped the configured value and let
+      # wasmex's own hardcoded 5_000ms default apply instead, the recorded value
+      # would be 5_000 and this assertion would fail -- the mutation this test
+      # exists for, now caught by a RECORDED value instead of by an elapsed
+      # time (the elapsed-time form of the same claim was a wall-clock
+      # measurement, and therefore a function of how loaded the machine was).
+      assert recorded_wasmex_timeout_ms(short_reason) == 300,
+             "expected the wasmex call to be GIVEN the configured 300ms timeout; " <>
+               "recorded in: #{inspect(short_reason)}"
+
+      assert recorded_wasmex_timeout_ms(long_reason) == 7_000,
+             "expected the wasmex call to be GIVEN the configured 7_000ms timeout -- not " <>
+               "wasmex's own hardcoded 5_000ms default; recorded in: #{inspect(long_reason)}"
+
+      # The INNER (wasmex-level) bound fired -- not `PluginInterface`'s outer
+      # 30_000ms task bound, whose own reason text is a different shape ("did not
+      # respond within 30000ms"). This is the load-independent replacement for
+      # the old `short_elapsed_ms < 10_000` assertion, which turned red
+      # whenever a loaded machine delayed the timer that fires it.
+      assert short_reason =~ "{:timeout, {GenServer, :call,"
+      assert long_reason =~ "{:timeout, {GenServer, :call,"
 
       assert CallTimeout.classify(short_result) == :wall_clock_timeout
 
-      assert short_elapsed_ms < long_elapsed_ms,
-             "expected the 300ms-configured call (#{short_elapsed_ms}ms) to bind sooner than " <>
-               "the 7_000ms-configured call (#{long_elapsed_ms}ms)"
+      # The WALL-TIME check is a generous BOUND, not the proof (the proof is
+      # the recorded value above): the 300ms-configured dispatch must end in
+      # less than HALF of the 7_000ms-configured dispatch's own elapsed time.
+      # Unloaded that is 300ms against 7_000ms, so the bound sits at ~3_500ms --
+      # a margin of ~11.7x over the short dispatch's own nominal 300ms, i.e. the
+      # 10x the task asks for. NO retry: a single scheduling stall would have
+      # to delay the short dispatch by more than 3.2s to flip this.
+      assert short_elapsed_ms < div(long_elapsed_ms, 2),
+             "expected the 300ms-configured dispatch (#{short_elapsed_ms}ms) to end in less " <>
+               "than half of the 7_000ms-configured dispatch (#{long_elapsed_ms}ms)"
 
+      # The long dispatch really waited its OWN configured bound: a value near
+      # 5_000ms would mean the configured timeout was dropped for wasmex's own
+      # default. Load only makes this dispatch LONGER, so this bound is not a
+      # flake risk.
       assert long_elapsed_ms > 6_000,
-             "expected the 7_000ms-configured call to be bounded by its own configured " <>
+             "expected the 7_000ms-configured dispatch to be bounded by its own configured " <>
                "timeout_ms, not wasmex's own hardcoded 5_000ms default; took " <>
                "#{long_elapsed_ms}ms -- a value near 5_000ms means timeout_ms is being " <>
                "silently dropped before reaching Wasmex.call_function/4"
