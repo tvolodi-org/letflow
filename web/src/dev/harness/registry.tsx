@@ -171,6 +171,7 @@ import { hrCardDocumentScreens } from './fixtures/hrCardDocuments'
 import { hrOrdersScreens } from './fixtures/hrOrders'
 import { hrRegistersScreens } from './fixtures/hrRegisters'
 import { hrHiringsScreens } from './fixtures/hrHirings'
+import { hrOpenProcessesScreens } from './fixtures/hrOpenProcesses'
 import { hrSeriesScreens } from './fixtures/hrSeries'
 import { timeCodesScreens } from './fixtures/timeCodes'
 import { dictionariesScreens } from './fixtures/dictionaries'
@@ -561,5 +562,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...customRoleScreens,
     ...processBindingScreens,
     ...hrCalendarScreens,
+    ...hrOpenProcessesScreens,
   ].map(s => [s.name, s]),
 )

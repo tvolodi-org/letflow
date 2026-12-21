@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 7 implemented, 22 partial. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 8 implemented, 21 partial. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -31,7 +31,7 @@ The area `hr` has 29 process(es): 7 implemented, 22 partial. Executed by: 28 dir
 | BP-HR-52 | Keep the leave balance register and correct it | The Chief HR Officer reads the register of the leave balance of an employee card and records a manual correction of it (H5-3, T-4458; the... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-71 | See an employee's documents and start an unlinked document from the card | On the employee card tab Documents the Chief HR Officer sees the orders that name the employee and starts a new unlinked document, which... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-72 | The director reads and prints the HR orders waiting for signature | The director reads the orders in states approved and printed, one order with the printed fields only, and prints it with the tenant's act... | Director | partial | direct | no | no | see report |
-| BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
+| BP-HR-73 | The Chief HR Officer sees and continues own open HR processes from the home page | The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Cont... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
@@ -674,7 +674,7 @@ The director reads the orders in states approved and printed, one order with the
 
 ## BP-HR-73 -- The Chief HR Officer sees and continues own open HR processes from the home page
 
-The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Continue opens the next step's form (H7). Backend half BUILT (T-4838): `GET /hirings?mine=true` lists the open hirings the caller started ("own" = started by the caller, to be confirmed by the process owner). The home page panel (web) is NOT BUILT. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Continue opens the next step's form (H7). Backend half BUILT (T-4838): `GET /hirings?mine=true` lists the open hirings the caller started ("own" = started by the caller, to be confirmed by the process owner). The home page panel BUILT (T-4839, P-15): `web/src/modules/hr/hrOpenProcessesPanel.tsx` lists them with the open step and Continue (opens the hiring); the registry hands it to the home page for an installed hr module and a holder of the HR access. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -683,7 +683,7 @@ The home page of the tenant shows the panel My open processes with the caller's 
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `home page (tenant dashboard), panel My open processes`, `H3 screens`, call `GET /api/v1/modules/hr/hirings?mine=true`, function `the caller's unfinished processes`
-   Result: backend built: the list holds only the open hirings the caller started; the panel and Continue are planned (web)
+   Result: the list holds only the open hirings the caller started; the home page panel shows them with the open step and Continue opens the hiring
 
 **Refusals.**
 
@@ -695,8 +695,8 @@ The home page of the tenant shows the panel My open processes with the caller's 
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-73-my-open-processes-ui.json (written by task H7-4); two officers to show mine only. Not walked until built.
+- implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277)
+- UAT: browser outline: test/uat/browser/BP-HR-73-my-open-processes-ui.json (written by task H7-4); two officers to show mine only. Panel built; not walked in a browser yet.
 - security: no
 
 ## BP-HR-81 -- Make a transfer order (an employee to another unit or position)
@@ -953,4 +953,4 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 ## Gaps of the area
 
 - 27 process(es) have no runner scenario: BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
-- 22 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-82, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 21 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-82, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
