@@ -397,7 +397,7 @@ defmodule Letflow.Modules.Hr.CardPrint do
   end
 
   # The number of the contract: the number of its register row. The number is allocated at the
-  # approval of the contract (a later build task), so a contract without an approved register
+  # approval of the contract (`Hiring.approve_contract/3`), so a contract without an approved register
   # row prints no number: nothing is invented.
   defp contract_number(prefix, contract) do
     with {:ok, definition} <- NumberSequences.fetch_binding(@contract_register, prefix),

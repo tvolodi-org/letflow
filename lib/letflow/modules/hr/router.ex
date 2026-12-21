@@ -145,6 +145,12 @@ defmodule Letflow.Modules.Hr.Router do
   | `POST /leave-applications/:id/approve` | 200 the approved application with its count |
   | `DELETE /leave-applications/:id` | 204 the draft is deleted; 422 `application_not_draft` |
 
+  T-4836 (the gap analysis P-12) adds the approval of a contract, `:HrAccess`:
+
+  | Route | Ok |
+  |---|---|
+  | `POST /contracts/:id/approve` | 200 a summary of the contract with its `number`, one row posted to the contract register; 404 for any id that is not a contract of this tenant; 422 `contract_already_approved` |
+
   T-4441 (H3 B10) adds the two registers of the hiring, all `:HrAccess`; they are read-only
   reports (the rows are written by the approve event of their document, never by hand):
 
@@ -201,6 +207,7 @@ defmodule Letflow.Modules.Hr.Router do
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.CardPrint
   alias Letflow.Modules.Hr.DismissalDocuments
+  alias Letflow.Modules.Hr.Hiring
   alias Letflow.Modules.Hr.HiringProcess
   alias Letflow.Modules.Hr.Leave
   alias Letflow.Modules.Hr.LeaveMovements
@@ -770,6 +777,13 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  authz_post "/contracts/:id/approve", :HrAccess, scope: :tenant_wide do
+    case Hiring.approve_contract(prefix(conn), id, conn.assigns.auth_context.user_id) do
+      {:ok, contract} -> Response.ok(conn, contract)
+      {:error, reason} -> order_error(conn, reason)
+    end
+  end
+
   authz_post "/dismissal-documents/:id/approve", :HrAccess, scope: :tenant_wide do
     case DismissalDocuments.approve(prefix(conn), id, conn.assigns.auth_context.user_id) do
       {:ok, document} -> Response.ok(conn, document)
@@ -1072,6 +1086,9 @@ defmodule Letflow.Modules.Hr.Router do
 
   defp order_error(conn, :contract_not_approved),
     do: Response.unprocessable(conn, "contract_not_approved")
+
+  defp order_error(conn, :contract_already_approved),
+    do: Response.unprocessable(conn, "contract_already_approved")
 
   defp order_error(conn, :already_working),
     do: Response.unprocessable(conn, "already_working")

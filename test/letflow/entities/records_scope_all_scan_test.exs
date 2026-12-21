@@ -89,8 +89,9 @@ defmodule Letflow.Entities.RecordsScopeAllScanTest do
     # T-4434: the tax-deduction ticks of the card (update)
     "lib/letflow/modules/hr/cards.ex" => 3,
     # T-4435 (H3 B2): the assignment register writers of hiring (create, delete) and the card status (update);
-    # T-4440 (H3 B9): the labour contract writers (create, update)
-    "lib/letflow/modules/hr/hiring.ex" => 5,
+    # T-4440 (H3 B9): the labour contract writers (create, update);
+    # T-4836 (P-12): the approval of a contract (register row create, contract update)
+    "lib/letflow/modules/hr/hiring.ex" => 7,
     # T-4587: the cancel of a hiring deletes its draft application, contract and order
     "lib/letflow/modules/hr/hiring_process.ex" => 1,
     # T-4451 (H4-1): the dismissal documents and the notice register row (create, update, delete).

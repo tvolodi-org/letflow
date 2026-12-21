@@ -7,8 +7,8 @@ defmodule Letflow.Modules.Hr.Registers do
   Both are plain tables of the HR module, not ledgers (D-225), read by the report screens. This
   module only READS them; it never writes a row. By the design a row is written by the approve event
   of its document. Today only the assignment register has a writer (the approval of a hiring order,
-  `Letflow.Modules.Hr.Hiring`); the posting of an approved contract into the contract register is
-  not built yet, so that register answers no row of the product's own flows.
+  `Letflow.Modules.Hr.Hiring`); the contract register is written by the approval of a contract
+  (`Letflow.Modules.Hr.Hiring.approve_contract/3`, T-4836).
 
   A row of the contract register carries the number of the contract (the number of its register row,
   allocated at the approval, padded the way the series pads), the date of the contract, the employee,
@@ -116,7 +116,7 @@ defmodule Letflow.Modules.Hr.Registers do
 
     %{
       "record_id" => row.record_id,
-      "number" => number(prefix, row.record_id),
+      "number" => contract_number(prefix, row.record_id),
       "contract_date" => values["contract_date"],
       "employee_id" => values["employee_id"],
       "employee" => person(prefix, values["employee_id"]),
@@ -148,7 +148,9 @@ defmodule Letflow.Modules.Hr.Registers do
   # The number of a contract: the number of its register row, padded the way the series pads it (the
   # same number the printed contract carries). A row without a number shows an empty cell: nothing is
   # invented.
-  defp number(prefix, row_id) do
+  @doc "The padded number of the contract register row `row_id`, or an empty string."
+  @spec contract_number(String.t(), String.t()) :: String.t()
+  def contract_number(prefix, row_id) do
     with {:ok, definition} <- NumberSequences.fetch_binding(@contract_register, prefix),
          n when is_integer(n) <- NumberSequences.number_value(@contract_register, row_id, prefix) do
       String.pad_leading(Integer.to_string(n), definition.padding || 0, "0")
