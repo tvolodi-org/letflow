@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 60 process(es): 54 implemented, 3 partial, 3 planned. Executed by: 60 direct, 0 definition.
+The area `stock` has 60 process(es): 54 implemented, 4 partial, 2 planned. Executed by: 60 direct, 0 definition.
 
 ## The processes of the area
 
@@ -69,7 +69,7 @@ The area `stock` has 60 process(es): 54 implemented, 3 partial, 3 planned. Execu
 | BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-58 | Warn before an import or export conclusion ends | A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-59 | Keep the scan of the conclusion with the record | NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). | STOREKEEPER, TENANT_ADMIN | planned | direct | no | no | see report |
+| BP-STOCK-59 | Keep the scan of the conclusion with the record | PARTLY built (21 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). | STOREKEEPER, TENANT_ADMIN | partial | direct | no | no | see report |
 | BP-STOCK-60 | A tenant copy of the receipt process replaces the module's process for that tenant (binding) | PARTLY built (20 Dec 2026). The tenant administrator copies stock_receipt, changes the copy, binds it to the standard name and the module... | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
@@ -2103,7 +2103,7 @@ A scheduled job sends one e-mail per recipient for every registered conclusion w
 
 ## BP-STOCK-59 -- Keep the scan of the conclusion with the record
 
-NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF or a picture) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. The platform gap: the core attachment service takes pictures only (Letflow.Attachments.Image.check/2 accepts JPEG, PNG and WebP and refuses everything else), so slice P1 gives it a document kind (the first bytes %PDF-, its own size cap, the same scan, the same audit lines); the generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.
+PARTLY built (21 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. Built: the platform slice P1 of the core attachment service (the document kind: the first bytes %PDF-, the cap of 10 MiB, the file name on the link) and the stock slice X1 (the API: the list, the add, the replace, the delete and the bytes below /conclusions/:id/attachments, the state rules of the conclusion, the audit lines of the service and the files that go with a deleted draft). NOT built: the Documents tab of the panel (slice X2) and the walkthrough with the browser scenario (slice X3). The generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.
 
 **Actors and their permissions.**
 
@@ -2112,14 +2112,14 @@ NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record,
 
 **Steps.**
 
-1. **STOREKEEPER**: screen `admin/stock/conclusions (the Documents tab of the conclusion panel)`, function `Letflow.Attachments.add`, `Letflow.Attachments.list_summaries`, `Letflow.Attachments.content`, `Letflow.Attachments.delete`
-   Result: NOT built: the files of a conclusion are added, listed, opened, replaced and deleted through the core attachment service; today that service refuses a PDF (photo_type_not_allowed)
+1. **STOREKEEPER**: call `GET /api/v1/modules/stock/conclusions/:id/attachments`, `POST /api/v1/modules/stock/conclusions/:id/attachments`, `PUT /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id`, `DELETE /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id`, `GET /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id/content`, function `Letflow.Modules.Stock.ConclusionAttachments.list`, `Letflow.Modules.Stock.ConclusionAttachments.upload`, `Letflow.Modules.Stock.ConclusionAttachments.replace`, `Letflow.Modules.Stock.ConclusionAttachments.delete`, `Letflow.Modules.Stock.ConclusionAttachments.content`, `Letflow.Attachments.add`, `Letflow.Attachments.list_summaries`, `Letflow.Attachments.content`, `Letflow.Attachments.delete`
+   Result: the API of the files of a conclusion: the list with the name, the kind, the size, the day and the who; a file of a draft is added, opened, replaced and deleted; a registered conclusion takes a new file only; a cancelled one takes nothing; the bytes are served with the type of the file, nosniff, inline and a private cache; a deleted draft leaves no file behind
 2. **STOREKEEPER**: screen `admin/stock/conclusions (the Documents tab of the conclusion panel)`
-   Result: NOT built: the tab does not exist; the panel shows the form, the items and the history
+   Result: NOT built: the tab does not exist; the panel shows the form, the items and the history (slice X2)
 
 **Refusals.**
 
-- a file that is not a PDF and not a picture: refused, the type is decided by the bytes
+- a file that is not a PDF: refused, the type is decided by the bytes
 - a file over the size limit: refused
 - a file with the virus signature: refused, nothing is written
 - replace or delete of a file of a registered conclusion: refused (409 conclusion_registered)
@@ -2133,7 +2133,7 @@ NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record,
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3))
+- implementation: `partial` (requirement: no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3); the slices P1 (T-4907) and X1 (T-4908) are built, X2 and X3 are not)
 - UAT: planned -- no runner scenario yet.
 - security: no
 

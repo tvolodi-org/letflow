@@ -126,7 +126,14 @@ defmodule Letflow.Modules.AssetStockIsolationTest do
     {:conclusion, "PUT", "/conclusions/:id", nil, :none},
     {:conclusion, "POST", "/conclusions/:id/register", nil, :none},
     {:conclusion, "POST", "/conclusions/:id/cancel", nil, :none},
-    {:conclusion, "DELETE", "/conclusions/:id", nil, :none}
+    {:conclusion, "DELETE", "/conclusions/:id", nil, :none},
+    # T-4908 (BP-STOCK-59): the files of a conclusion; inventory only here, the cross-tenant cases are in
+    # stock/conclusion_attachments_test.exs.
+    {:conclusion, "GET", "/conclusions/:id/attachments", nil, :none},
+    {:conclusion, "POST", "/conclusions/:id/attachments", :empty, :none},
+    {:conclusion, "PUT", "/conclusions/:id/attachments/:attachment_id", :empty, :none},
+    {:conclusion, "DELETE", "/conclusions/:id/attachments/:attachment_id", nil, :none},
+    {:conclusion, "GET", "/conclusions/:id/attachments/:attachment_id/content", nil, :none}
   ]
 
   setup do

@@ -161,7 +161,12 @@ defmodule Letflow.Modules.AccessFilesBaselineTest do
     {"PUT", "/conclusions/:id", :StockPost},
     {"POST", "/conclusions/:id/register", :StockPost},
     {"POST", "/conclusions/:id/cancel", :StockReverse},
-    {"DELETE", "/conclusions/:id", :StockPost}
+    {"DELETE", "/conclusions/:id", :StockPost},
+    {"GET", "/conclusions/:id/attachments", :StockRead},
+    {"POST", "/conclusions/:id/attachments", :StockPost},
+    {"PUT", "/conclusions/:id/attachments/:attachment_id", :StockPost},
+    {"DELETE", "/conclusions/:id/attachments/:attachment_id", :StockPost},
+    {"GET", "/conclusions/:id/attachments/:attachment_id/content", :StockRead}
   ]
 
   @codes_permissions ~w(CodesWrite CodesRead)a

@@ -1,9 +1,12 @@
 DELETE /modules/stock/conclusions/:id StockPost
+DELETE /modules/stock/conclusions/:id/attachments/:attachment_id StockPost
 DELETE /modules/stock/minimums/:id StockPost
 GET /modules/stock/approval-access StockApprove
 GET /modules/stock/balances StockRead
 GET /modules/stock/conclusions StockRead
 GET /modules/stock/conclusions/:id StockRead
+GET /modules/stock/conclusions/:id/attachments StockRead
+GET /modules/stock/conclusions/:id/attachments/:attachment_id/content StockRead
 GET /modules/stock/counts StockRead
 GET /modules/stock/counts/:id StockRead
 GET /modules/stock/counts/:id/differences StockRead
@@ -28,6 +31,7 @@ GET /modules/stock/stock-sheet/print StockRead
 GET /modules/stock/stock-workbook StockRead
 GET /modules/stock/stock-workbook/imports StockRead
 POST /modules/stock/conclusions StockPost
+POST /modules/stock/conclusions/:id/attachments StockPost
 POST /modules/stock/conclusions/:id/cancel StockReverse
 POST /modules/stock/conclusions/:id/register StockPost
 POST /modules/stock/counts StockCountOrder
@@ -52,6 +56,7 @@ POST /modules/stock/voice/draft StockPost
 POST /modules/stock/voice/draft-text StockPost
 POST /modules/stock/voice/transcribe StockPost
 PUT /modules/stock/conclusions/:id StockPost
+PUT /modules/stock/conclusions/:id/attachments/:attachment_id StockPost
 PUT /modules/stock/counts/:id StockCountOrder
 PUT /modules/stock/counts/:id/lines/:line_no/count StockCountRecord
 PUT /modules/stock/minimums StockPost
