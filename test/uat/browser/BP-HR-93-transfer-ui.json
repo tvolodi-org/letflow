@@ -1,0 +1,114 @@
+{
+  "id": "BP-HR-93-transfer-ui",
+  "bp_entry": "BP-HR-93",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrCalendarMessages.ts",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "hr_officer_username",
+    "hr_officer_password",
+    "holiday_date",
+    "day_off_date",
+    "worked_date",
+    "swap_name",
+    "calendar_year"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "hr_officer": {
+      "login": "password",
+      "username": "${hr_officer_username}",
+      "password": "${hr_officer_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "description": "HR slice H9, build row H9-4 (BP-HR-93): the Chief HR Officer writes a swap of two dates (the weekday that becomes a day off and the weekend day worked instead), opens one half and deletes it: both halves are gone. The dates are inputs of the run; the names are invented (D-261). Written from the screen (T-4833), not walked until the walk task P-09.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "hr_officer",
+      "says": "Open the form of a swap.",
+      "ui": [
+        {
+          "open": "menu:Рабочий календарь"
+        },
+        {
+          "click": "Перенести выходной (обмен)"
+        },
+        {
+          "expect_visible": "Будний день, который становится выходным"
+        },
+        {
+          "screenshot": "calendar-swap-form"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "hr_officer",
+      "says": "Write the swap: two dates and an invented name; the two rows are linked.",
+      "ui": [
+        {
+          "fill": {
+            "Будний день, который становится выходным": "${day_off_date}",
+            "Выходной день, который отрабатывается": "${worked_date}",
+            "Название": "${swap_name}"
+          }
+        },
+        {
+          "click": "Сохранить"
+        },
+        {
+          "expect_visible": "${swap_name}"
+        },
+        {
+          "screenshot": "calendar-swap-saved"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "hr_officer",
+      "says": "Delete the open half: the confirm says both days go.",
+      "ui": [
+        {
+          "click": "Удалить"
+        },
+        {
+          "expect_visible": "Оба дня обмена удаляются вместе."
+        },
+        {
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
+        },
+        {
+          "expect_visible": "День удалён."
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Nothing is left behind: the day was deleted in the last step; the list of the year must still answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar?year=${calendar_year}"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

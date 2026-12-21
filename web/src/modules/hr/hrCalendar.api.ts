@@ -9,6 +9,7 @@
  *  No call sends a tenant identifier (INV-10): the tenant comes from the token. The calendar holds no
  *  personal data (D-277): the rows are dates, kinds and names. */
 import { client } from '@/api/client'
+import type { PrintFormat, PrintLang } from './hrPrint'
 
 const BASE = '/api/v1/modules/hr/working-calendar'
 const seg = (id: string) => encodeURIComponent(id)
@@ -42,11 +43,35 @@ export interface CalendarYear {
   today: string
 }
 
+/** The body of a write of a day. `second_date` (with `second_kind`) makes the create a swap: the day that
+ *  becomes a day off and the weekend day that is worked instead are written as two linked rows. */
+export interface CalendarDayBody {
+  date?: string
+  kind?: CalendarKind
+  name?: string
+  second_date?: string
+  second_kind?: CalendarKind
+}
+
 export const hrCalendarApi = {
   /** The effective days of the year: the company's own rows after the take-over, the country rows before it. */
   year: (year: number) => client.get<CalendarYear>(BASE, { year: String(year) }),
   /** One day of the calendar of this tenant (404 for an id that is not a day of it, INV-5). */
   day: (id: string) => client.get<CalendarDay>(`${BASE}/${seg(id)}`),
+  /** Writes a day (one row), or the two linked rows of a swap when the body carries `second_date`. */
+  create: (body: CalendarDayBody) => client.post<CalendarDay>(BASE, body),
+  /** Corrects a day; `second_date` moves the other half of a swap with it. */
+  update: (id: string, body: CalendarDayBody) => client.patch<CalendarDay>(`${BASE}/${seg(id)}`, body),
+  /** Cancels a day: the row stays, its state becomes cancelled. */
+  cancel: (id: string) => client.post<CalendarDay>(`${BASE}/${seg(id)}/cancel`, {}),
+  /** Deletes a row of the company's own calendar (both rows of a swap). */
+  remove: (id: string) => client.delete<void>(`${BASE}/${seg(id)}`),
+  /** The FILLED print of the year (the template hr_working_calendar). */
+  print: (year: number, format: PrintFormat, lang: PrintLang) =>
+    client.getBlob(`${BASE}/print`, { year: String(year), format, lang }),
+  /** The EMPTY print of the year: the layout with no day. */
+  printEmpty: (year: number, format: PrintFormat, lang: PrintLang) =>
+    client.getBlob(`${BASE}/print-empty`, { year: String(year), format, lang }),
   /** Takes the country default of the year over: the country's rows become the company's own days. */
   takeOver: (year: number) => client.post<{ id: string; year: number; source: string }>(`${BASE}/${year}/take-over`, {}),
 }
@@ -54,11 +79,25 @@ export const hrCalendarApi = {
 /** The query keys of the calendar, bound to the tenant like every other tenant-scoped key. */
 export const hrCalendarQueryKeys = {
   year: (tenantId: string, year: number) => ['tenant', tenantId, 'hr', 'calendar', year] as const,
+  days: (tenantId: string) => ['tenant', tenantId, 'hr', 'calendar-day'] as const,
   day: (tenantId: string, id: string) => ['tenant', tenantId, 'hr', 'calendar-day', id] as const,
 }
 
 /** The refusals of the calendar routes the server names in the problem detail. */
-const REFUSALS = ['calendar_year_taken', 'calendar_year_not_taken', 'calendar_day_cancelled', 'calendar_day_exists']
+const REFUSALS = [
+  'calendar_year_taken',
+  'calendar_year_not_taken',
+  'calendar_day_cancelled',
+  'calendar_day_exists',
+  'calendar_day_in_use',
+  'calendar_year_empty',
+  'calendar_kind_unknown',
+  'calendar_name_required',
+  'calendar_name_too_long',
+  'calendar_transfer_dates_required',
+  'calendar_transfer_same_date',
+  'field_invalid',
+]
 
 /** The message id of a refusal of a calendar route; the code is the problem detail of the server.
  *
