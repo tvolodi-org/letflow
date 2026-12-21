@@ -4,44 +4,133 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W2 (BP-HR-03): the card of an employee and its change log. The run gives the role Tenant administrator the HR permission first (nobody holds it after the install, D-265): the HR access follows the role (T-4555, D-276), and the cleanup gives the role back the permissions it had. The employee of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the create form, the card with the tabs 'Карточка' and 'История', the change of the card and the change log with who, when, the field, the old and the new value. The employee is created through the screen (the design planned an API step, but the unit of the company is named by its id there and the run knows it by its name only), and the card of the new employee opens from the list. The employee stays in the company afterwards: the platform has no route that erases an employee card (В9: no erase function, the data stays). The inputs org_unit_name and position_name carry the label of the option as the control shows it (\"Name (CODE)\"), not the bare name: the picker of the unit and the picker of the position name their options with the code of the company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page. The last two steps archive the card of the employee with a reason and restore it (T-4742, SR-15): a card is never deleted, it is archived with its history and it comes back (В9).",
-  "inputs": [
-    "tenant_slug",
-    "hostname_suffix",
-    "tenant_admin_username",
-    "tenant_admin_password",
-    "org_unit_name",
-    "position_name"
-  ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
-  "actors": {
-    "tenant_admin": {
-      "login": "password",
-      "username": "${tenant_admin_username}",
-      "password": "${tenant_admin_password}",
-      "base": "https://${tenant_slug}.${hostname_suffix}"
-    }
-  },
+  "description": "HR slice H1, row W2 (BP-HR-03): the card of an employee and its change log. The file follows the rule of the owner (memory 'UAT admin-driven', 22 Dec 2026): it registers its OWN throw-away company through the platform's own form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), the first administrator signs in on the company's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one), installs the HR module through the module lifecycle screen and gives the role Tenant administrator the HR permission first (nobody holds it after the install, D-265): the HR access follows the role (T-4555, D-276), and the cleanup of the company takes the permission with it. The organisation of the run is built through the product's own write routes (the legal company, the site, the unit and the position), because a fresh company has no organisation at all and the create form names the unit and the position of the employee (the picker shows them as 'Name (CODE)'). The employee of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the create form, the card with the tabs 'Карточка' and 'История', the change of the card and the change log with who, when, the field, the old and the new value. The employee is created through the screen, and the card of the new employee opens from the list. The employee goes with the company: the platform has no route that erases an employee card (В9: no erase function, the data stays), and the run purges the whole throw-away company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page. The last two steps archive the card of the employee with a reason and restore it (T-4742, SR-15): a card is never deleted, it is archived with its history and it comes back (В9).",
+  "inputs": [ "slug", "hostname_suffix", "admin_password" ],
+  "defaults": { "hostname_suffix": "letflow.qa.bizdala.com", "admin_password": "Uat-${run_id}-Admin1!" },
+  "actors": { "tenant_admin": { "login": "blank", "base": "https://${slug}.${hostname_suffix}" } },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [ { "open": "menu:Register tenant" }, { "expect_visible": "Slug" }, { "expect_visible": "Administrator e-mail" } ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT hr employee card ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "S3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [ { "click": "Complete" }, { "expect_text": "Task completed" }, { "expect_not_text": "The action failed" } ],
+      "wait_s": 90
+    },
+    { "id": "S4", "actor": "admin", "says": "Provisioning is done: the company record carries the realm the process made.", "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" }, "expect": { "status": 200 }, "save": { "realm": "$.idp_realm_id" }, "poll": { "every_s": 5, "for_s": 150 } },
+    {
+      "id": "S5",
+      "actor": "admin",
+      "says": "The invitation mail of the new company's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The password is masked out of the words of the mail.",
+      "mail": { "to": "${slug}@gmail.com", "subject": "Your workspace account", "save": { "first_password": "^Temporary password: (.+)$" } },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "S6",
+      "actor": "tenant_admin",
+      "says": "The administrator of the new company opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice.",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${admin_password}" } },
+        { "fill": { "Confirm password": "${admin_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S8",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The HR row is there with its Install button (the button is found by its own test id, because every row of the table carries a button named Install).",
+      "ui": [ { "open": "menu:Module lifecycle" }, { "expect_visible": "Install modules" }, { "expect_row": "HR" } ],
+      "wait_s": 60
+    },
+    {
+      "id": "S9",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the HR module: it needs only the organisation, which every new company carries, so the press succeeds and the screen tells it with the notification that names the module.",
+      "ui": [
+        { "click": { "id": "install-hr" } },
+        { "expect_visible": "Install hr?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module hr is installed." },
+        { "screenshot": "hr-installed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-LE-${run_id}", "name": "UAT Legal ${run_id}", "bin": "990000000001", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employee belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-SITE-${run_id}", "name": "UAT Site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employee: the card names the unit, and the picker of the create form names it with its code.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-UNIT-${run_id}", "name": "UAT unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-POS-${run_id}", "name": "UAT position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
     {
       "id": "U1",
       "actor": "tenant_admin",
       "says": "Read the permissions the roles of the company carry: the run gives the list of the tenant administrator role back in its cleanup.",
-      "do": {
-        "api": "GET",
-        "path": "/api/v1/tenant/role-grants"
-      },
-      "expect": {
-        "status": 200
-      },
+      "do": { "api": "GET", "path": "/api/v1/tenant/role-grants" },
+      "expect": { "status": 200 },
       "save": {
-        "admin_grants_before": {
-          "pick": "$.roles.TENANT_ADMIN",
-          "default": []
-        }
+        "admin_grants_before": { "pick": "$.roles.TENANT_ADMIN", "default": [] }
       }
     },
     {
@@ -51,66 +140,25 @@
       "do": {
         "api": "PUT",
         "path": "/api/v1/tenant/role-grants",
-        "body": {
-          "role": "TENANT_ADMIN",
-          "permissions": [
-            "HrAccess"
-          ]
-        }
+        "body": { "role": "TENANT_ADMIN", "permissions": [ "HrAccess" ] }
       },
-      "expect": {
-        "status": 200
-      }
+      "expect": { "status": 200 }
     },
     {
       "id": "U3",
       "actor": "tenant_admin",
       "says": "Create the invented employee of the run through the screen of the create form.",
       "ui": [
-        {
-          "open": "/admin/hr/employees/new"
-        },
-        {
-          "expect_visible": "Фамилия"
-        },
-        {
-          "select": {
-            "Подразделение": "${org_unit_name}"
-          }
-        },
-        {
-          "select": {
-            "Должность": "${position_name}"
-          }
-        },
-        {
-          "fill": {
-            "Фамилия": "Уат-${run_id}",
-            "Имя": "Тестов",
-            "Табельный номер": "T-${run_id}"
-          }
-        },
-        {
-          "select": {
-            "Пол": "Мужчина"
-          }
-        },
-        {
-          "select": {
-            "Статус": "Кандидат"
-          }
-        },
-        {
-          "fill": {
-            "ИИН": "123456789012"
-          }
-        },
-        {
-          "click": "Создать сотрудника"
-        },
-        {
-          "expect_visible": "Карточка сотрудника"
-        }
+        { "open": "/admin/hr/employees/new" },
+        { "expect_visible": "Фамилия" },
+        { "select": { "Подразделение": "UAT unit ${run_id} (UAT-UNIT-${run_id})" } },
+        { "select": { "Должность": "UAT position ${run_id} (UAT-POS-${run_id})" } },
+        { "fill": { "Фамилия": "Уат-${run_id}", "Имя": "Тестов", "Табельный номер": "T-${run_id}" } },
+        { "select": { "Пол": "Мужчина" } },
+        { "select": { "Статус": "Кандидат" } },
+        { "fill": { "ИИН": "123456789012" } },
+        { "click": "Создать сотрудника" },
+        { "expect_visible": "Карточка сотрудника" }
       ],
       "wait_s": 60
     },
@@ -119,39 +167,15 @@
       "actor": "tenant_admin",
       "says": "Find the new employee in the list of the cards by his surname (the list is one page of the company, ordered by the id of the record, so the new employee is not on the first page of a company that has many employees) and open his card.",
       "ui": [
-        {
-          "open": "/admin/hr/employees"
-        },
-        {
-          "select": {
-            "Искать по": "Фамилии"
-          }
-        },
-        {
-          "fill": {
-            "Значение": "Уат-${run_id}"
-          }
-        },
-        {
-          "click": "Найти"
-        },
-        {
-          "expect_row": "Уат-${run_id}"
-        },
-        {
-          "click": {
-            "id": "hr-employee-row-T-${run_id}"
-          }
-        },
-        {
-          "expect_visible": "Карточка сотрудника"
-        },
-        {
-          "expect_visible": "Фактическое место жительства"
-        },
-        {
-          "record_text": "the card of the employee"
-        }
+        { "open": "/admin/hr/employees" },
+        { "select": { "Искать по": "Фамилии" } },
+        { "fill": { "Значение": "Уат-${run_id}" } },
+        { "click": "Найти" },
+        { "expect_row": "Уат-${run_id}" },
+        { "click": { "id": "hr-employee-row-T-${run_id}" } },
+        { "expect_visible": "Карточка сотрудника" },
+        { "expect_visible": "Фактическое место жительства" },
+        { "record_text": "the card of the employee" }
       ],
       "wait_s": 60
     },
@@ -160,20 +184,10 @@
       "actor": "tenant_admin",
       "says": "Change the residence address of the card and save it.",
       "ui": [
-        {
-          "click": "Изменить карточку"
-        },
-        {
-          "fill": {
-            "Фактическое место жительства": "Invented Street 2"
-          }
-        },
-        {
-          "click": "Сохранить карточку"
-        },
-        {
-          "expect_visible": "Карточка сохранена."
-        }
+        { "click": "Изменить карточку" },
+        { "fill": { "Фактическое место жительства": "Invented Street 2" } },
+        { "click": "Сохранить карточку" },
+        { "expect_visible": "Карточка сохранена." }
       ],
       "wait_s": 60
     },
@@ -181,20 +195,7 @@
       "id": "U6",
       "actor": "tenant_admin",
       "says": "Open the history of the card: the change shows who, when, the field, the old and the new value.",
-      "ui": [
-        {
-          "click": "История"
-        },
-        {
-          "expect_visible": "Фактическое место жительства"
-        },
-        {
-          "expect_row": "Invented Street 2"
-        },
-        {
-          "screenshot": "the change log of the card"
-        }
-      ],
+      "ui": [ { "click": "История" }, { "expect_visible": "Фактическое место жительства" }, { "expect_row": "Invented Street 2" }, { "screenshot": "the change log of the card" } ],
       "wait_s": 60
     },
     {
@@ -202,30 +203,12 @@
       "actor": "tenant_admin",
       "says": "Archive the card of the employee with a reason (T-4742, SR-15): the card is kept with its history and is read-only, it is never deleted (owner answer В9, 7 Dec 2026).",
       "ui": [
-        {
-          "click": {
-            "id": "hr-employee-card-archive"
-          }
-        },
-        {
-          "expect_visible": "Причина (обязательно)"
-        },
-        {
-          "fill": {
-            "Причина (обязательно)": "Ошибка при создании (вымышленная)"
-          }
-        },
-        {
-          "click": {
-            "id": "hr-employee-archive-dialog-confirm"
-          }
-        },
-        {
-          "expect_visible": "Карточка отправлена в архив."
-        },
-        {
-          "screenshot": "the archived card with its banner"
-        }
+        { "click": { "id": "hr-employee-card-archive" } },
+        { "expect_visible": "Причина (обязательно)" },
+        { "fill": { "Причина (обязательно)": "Ошибка при создании (вымышленная)" } },
+        { "click": { "id": "hr-employee-archive-dialog-confirm" } },
+        { "expect_visible": "Карточка отправлена в архив." },
+        { "screenshot": "the archived card with its banner" }
       ],
       "wait_s": 60
     },
@@ -234,69 +217,35 @@
       "actor": "tenant_admin",
       "says": "The archived card is hidden from the list of the company; the switch 'Показать архивные' shows it again, and Restore brings the card back into the list.",
       "ui": [
-        {
-          "open": "/admin/hr/employees"
-        },
-        {
-          "select": {
-            "Искать по": "Фамилии"
-          }
-        },
-        {
-          "fill": {
-            "Значение": "Уат-${run_id}"
-          }
-        },
-        {
-          "click": "Найти"
-        },
-        {
-          "expect_not_text": "T-${run_id}"
-        },
-        {
-          "click": {
-            "id": "hr-employees-show-archived"
-          }
-        },
-        {
-          "expect_row": "Уат-${run_id}"
-        },
-        {
-          "click": {
-            "id": "hr-employee-row-T-${run_id}"
-          }
-        },
-        {
-          "expect_visible": "Восстановить"
-        },
-        {
-          "click": {
-            "id": "hr-employee-card-restore"
-          }
-        },
-        {
-          "expect_visible": "Карточка восстановлена."
-        }
+        { "open": "/admin/hr/employees" },
+        { "select": { "Искать по": "Фамилии" } },
+        { "fill": { "Значение": "Уат-${run_id}" } },
+        { "click": "Найти" },
+        { "expect_not_text": "T-${run_id}" },
+        { "click": { "id": "hr-employees-show-archived" } },
+        { "expect_row": "Уат-${run_id}" },
+        { "click": { "id": "hr-employee-row-T-${run_id}" } },
+        { "expect_visible": "Восстановить" },
+        { "click": { "id": "hr-employee-card-restore" } },
+        { "expect_visible": "Карточка восстановлена." }
       ],
       "wait_s": 60
     }
   ],
   "cleanup": [
     {
-      "id": "c1",
-      "actor": "tenant_admin",
-      "says": "The permissions of the Tenant administrator role are back to what the run read, so nobody keeps a right the run gave.",
-      "do": {
-        "api": "PUT",
-        "path": "/api/v1/tenant/role-grants",
-        "body": {
-          "role": "TENANT_ADMIN",
-          "permissions": "${admin_grants_before}"
-        }
-      },
-      "expect": {
-        "status": 200
-      }
+      "id": "c9",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company: everything the run made goes with it.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c10",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type company must be purgeable; any answer but 200 fails the scenario. The cleanup always runs, so a red run leaves nothing behind either.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} },
+      "expect": { "status": 200 }
     }
   ]
 }
