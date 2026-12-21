@@ -1,8 +1,9 @@
 /** CountPostingPanel — GH 3763 / REQ-718. From status signed on: post the signed differences sheet to the stock
  *  ledger (the Post button only starts the human post task, which is completed in the task inbox), issue the
  *  posting record once posted, and reverse the whole count. Buttons follow the order's posting state and the user's
- *  atoms; the server stays the authority (a refusal is shown as its own message). Assumption, owner may change at
- *  GATE B (D-086): there is no count freeze, so a difference is posted as a delta. */
+ *  atoms; the server stays the authority (a refusal is shown as its own message). The freeze of REQ-765 (D-094) is
+ *  in force while the count runs: stock documents into the counted locations are refused until the posting, a cancel
+ *  or the time limit, and the count's own posting is the only exemption, so a difference is posted as a delta. */
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Link } from 'react-router-dom'
