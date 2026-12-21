@@ -1,0 +1,120 @@
+{
+  "id": "BP-ASSETS-10-asset-document-draft-ui",
+  "bp_entry": "BP-ASSETS-10",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-ASSETS-10 of the assets map (Find, correct and discard a draft asset document), in the browser: the administrator of the QA company opens the list of asset documents, creates a DRAFT commission through the New menu of the screen, READS the draft in the panel beside the list, CORRECTS it (the Edit action opens the draft form in the panel, and the save replaces the whole document: PUT /api/v1/modules/assets/documents/:id) and finally DISCARDS it (the Delete action: DELETE /api/v1/modules/assets/documents/:id, after the dialog that says what the press does). The draft is never issued, so nothing is posted and no posting task is created. The records the run needs (the org unit, the employee who is the material responsible, the asset card of the line) are the seed of the QA company: the text the pickers show and the code of the card come in as inputs of the run. Every text the run types is made up (a note that carries the id of the run). The persona is the administrator of the QA company: its credentials are inputs of the run, never in this file. The draft of the run is discarded by the run itself, so the cleanup only reads the register.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "org_unit_option",
+    "employee_option",
+    "card_code"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Asset documents entry of the menu: the register of the asset documents and the New menu of the screen are there.",
+      "ui": [
+        { "open": "menu:Asset documents" },
+        { "expect_visible": "Asset documents" },
+        { "expect_visible": "New document" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "The administrator presses New document and takes Commission out of the menu: the draft form opens with its fields.",
+      "ui": [
+        { "click": "New document" },
+        { "click": "Commission" },
+        { "expect_visible": "Kind" },
+        { "expect_visible": "Save" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "The administrator fills the draft: the org unit and the material responsible of the company, one asset card with its quantity, and a note that carries the id of the run.",
+      "ui": [
+        { "select": { "Org unit": "${org_unit_option}" } },
+        { "select": { "Material responsible": "${employee_option}" } },
+        { "fill": { "Asset": "${card_code}" } },
+        { "fill": { "Quantity": "1" } },
+        { "fill": { "Note": "UAT draft ${run_id}" } },
+        { "screenshot": "the-draft-form-filled" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "tenant_admin",
+      "says": "The administrator saves the draft: the screen opens the saved document in the panel beside the list, it is a draft of the kind Commission, and the note of the run is on it.",
+      "ui": [
+        { "click": "Save" },
+        { "expect_visible": "Draft" },
+        { "expect_visible": "Commission" },
+        { "expect_visible": "UAT draft ${run_id}" },
+        { "screenshot": "the-draft-created" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "tenant_admin",
+      "says": "The administrator presses Edit: the form of the draft opens in the panel, and the note is corrected. The save of the form replaces the whole document.",
+      "ui": [
+        { "click": "Edit" },
+        { "expect_visible": "Note" },
+        { "fill": { "Note": "UAT corrected ${run_id}" } },
+        { "click": "Save" },
+        { "expect_visible": "UAT corrected ${run_id}" },
+        { "screenshot": "the-draft-corrected" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator discards the draft: the dialog says what the press does, the press deletes the draft, and the register of the documents comes back. The draft of the run is never issued, so nothing was posted.",
+      "ui": [
+        { "click": "Discard" },
+        { "expect_visible": "Discard this draft?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_visible": "New document" },
+        { "screenshot": "the-draft-discarded" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "The draft of the run is discarded by the run itself (U6), so this step only reads the register of the documents.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/assets/documents?state=draft"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
