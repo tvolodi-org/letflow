@@ -315,6 +315,22 @@ defmodule Letflow.Modules.Hr do
         label: %{"en" => "Timesheet", "ru" => "Табель", "kk" => "Табель"}
       },
       %{
+        # T-4830 (HR slice H9, build row H9-3): the working calendar of a year is a page of the
+        # module, so it is an entry of the side menu (the owner checklist 6 and 22: a page is
+        # reached from the menu, never by typing its address). It sits with the timesheet, which
+        # is worked from it: the group is the time of the company.
+        key: "hr.calendar",
+        parent: "hr.time_and_payroll",
+        order: 15,
+        route: "/admin/hr/calendar",
+        permission: :HrAccess,
+        label: %{
+          "en" => "Working calendar",
+          "ru" => "Рабочий календарь",
+          "kk" => "Жұмыс күнделі"
+        }
+      },
+      %{
         key: "hr.hirings",
         parent: "hr.hiring",
         order: 40,

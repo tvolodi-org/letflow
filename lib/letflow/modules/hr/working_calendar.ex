@@ -95,6 +95,8 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   alias Letflow.CountryPack.WorkingCalendar, as: Country
   alias Letflow.Entities.Record.Latest
   alias Letflow.Identity
+  alias Letflow.Identity.TenantTimezone
+  alias Letflow.Instances
   alias Letflow.Modules.Hr.Settings
   alias Letflow.Modules.Hr.WorkingCalendar.Day
   alias Letflow.Modules.Hr.WorkingCalendar.Year
@@ -132,19 +134,50 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
   The days of a year with the state of that year.
 
   `{:ok, %{"items" => [day, ...], "year" => year, "source" => "company" | "country",
-  "schedule" => %{"hours_per_day" => hours}}}`: the `source` says whether the days are the
-  company's own rows or the rows of the country pack (the default to take over).
+  "schedule" => %{"hours_per_day" => hours}, "today" => "YYYY-MM-DD"}}`: the `source` says
+  whether the days are the company's own rows or the rows of the country pack (the default to
+  take over). `today` is the day of the tenant (the server's date in the tenant's own zone), the
+  day the screen marks as "today" (the pattern of the maintenance calendar,
+  `Letflow.Modules.Maintenance.Classes`).
   """
   @spec list(String.t(), map()) :: {:ok, map()} | {:error, term()}
   def list(prefix, params) when is_binary(prefix) and is_map(params) do
     with {:ok, year} <- check_year(Map.get(params, "year")) do
+      rows = Enum.map(effective_rows(prefix, year), &view/1)
+
       {:ok,
        %{
-         "items" => Enum.map(effective_rows(prefix, year), &view/1),
+         "items" => name_actors(prefix, rows),
          "year" => year,
          "source" => if(year_row(prefix, year), do: "company", else: "country"),
-         "schedule" => %{"hours_per_day" => Settings.hours_per_day(prefix)}
+         "schedule" => %{"hours_per_day" => Settings.hours_per_day(prefix)},
+         "today" => today(prefix)
        }}
+    end
+  end
+
+  # The readable label of the actor of each day: the screen names the person and never the raw id
+  # (the pattern of the history, `Letflow.Instances.actor_labels_by_id/2`; one query for all the days).
+  defp name_actors(prefix, rows) do
+    labels = Instances.actor_labels_by_id(Enum.map(rows, & &1["changed_by"]), prefix: prefix)
+
+    Enum.map(rows, fn row ->
+      case Map.get(labels, row["changed_by"]) do
+        nil -> row
+        label -> Map.put(row, "changed_by_name", label)
+      end
+    end)
+  end
+
+  # The day of the tenant: the server's date in the tenant's own zone. A tenant whose zone is not
+  # known reads the UTC day (the day of the server).
+  defp today(prefix) do
+    with {:ok, tenant_id} <- TenantProvisioning.tenant_id_for_schema_name(prefix),
+         {:ok, tenant} <- Identity.get_tenant(tenant_id),
+         {:ok, date} <- TenantTimezone.today(TenantTimezone.of(tenant)) do
+      Date.to_iso8601(date)
+    else
+      _ -> Date.to_iso8601(Date.utc_today())
     end
   end
 
@@ -155,7 +188,7 @@ defmodule Letflow.Modules.Hr.WorkingCalendar do
       {:ok, id} ->
         case Repo.get(Day, id, prefix: prefix) do
           nil -> {:error, :not_found}
-          day -> {:ok, view(day_row(day))}
+          day -> {:ok, name_actors(prefix, [view(day_row(day))]) |> hd()}
         end
 
       :error ->
