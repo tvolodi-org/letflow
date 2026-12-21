@@ -87,7 +87,7 @@ export function ConclusionAttachmentsPanel({ conclusionId }: { conclusionId: str
   const input = useRef<HTMLInputElement | null>(null)
 
   // the size limit of a file, in MB, as the server states it (the design takes 10 MiB, assumption A-2)
-  const maxMb = data ? Math.round(data.limits.max_bytes / (1024 * 1024)) : 10
+  const maxMb = data?.limits ? Math.round(data.limits.max_bytes / (1024 * 1024)) : 10
   const refusalText = (reason: string | null) =>
     reason === null
       ? null
