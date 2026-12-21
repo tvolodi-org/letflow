@@ -12,7 +12,10 @@
     "hr_officer_password",
     "holiday_date",
     "day_off_date",
-    "worked_date"
+    "worked_date",
+    "holiday_name",
+    "holiday_name_corrected",
+    "calendar_year"
   ],
   "defaults": {
     "tenant_slug": "sss-co",
@@ -56,14 +59,14 @@
         {
           "fill": {
             "Дата": "${holiday_date}",
-            "Название": "Invented holiday T-4833"
+            "Название": "${holiday_name}"
           }
         },
         {
           "click": "Сохранить"
         },
         {
-          "expect_visible": "Invented holiday T-4833"
+          "expect_visible": "${holiday_name}"
         },
         {
           "screenshot": "calendar-day-saved"
@@ -81,14 +84,14 @@
         },
         {
           "fill": {
-            "Название": "Invented holiday corrected"
+            "Название": "${holiday_name_corrected}"
           }
         },
         {
           "click": "Сохранить"
         },
         {
-          "expect_visible": "Invented holiday corrected"
+          "expect_visible": "${holiday_name_corrected}"
         }
       ],
       "wait_s": 60
@@ -115,6 +118,20 @@
         }
       ],
       "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Nothing is left behind: the day was deleted in the last step; the list of the year must still answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar?year=${calendar_year}"
+      },
+      "expect": {
+        "status": 200
+      }
     }
   ]
 }

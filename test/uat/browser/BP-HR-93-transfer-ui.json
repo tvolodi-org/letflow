@@ -12,7 +12,9 @@
     "hr_officer_password",
     "holiday_date",
     "day_off_date",
-    "worked_date"
+    "worked_date",
+    "swap_name",
+    "calendar_year"
   ],
   "defaults": {
     "tenant_slug": "sss-co",
@@ -57,14 +59,14 @@
           "fill": {
             "Будний день, который становится выходным": "${day_off_date}",
             "Выходной день, который отрабатывается": "${worked_date}",
-            "Название": "Invented swap T-4833"
+            "Название": "${swap_name}"
           }
         },
         {
           "click": "Сохранить"
         },
         {
-          "expect_visible": "Invented swap T-4833"
+          "expect_visible": "${swap_name}"
         },
         {
           "screenshot": "calendar-swap-saved"
@@ -91,6 +93,20 @@
         }
       ],
       "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "hr_officer",
+      "says": "Nothing is left behind: the day was deleted in the last step; the list of the year must still answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar?year=${calendar_year}"
+      },
+      "expect": {
+        "status": 200
+      }
     }
   ]
 }
