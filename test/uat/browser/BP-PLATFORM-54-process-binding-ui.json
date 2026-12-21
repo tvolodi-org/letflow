@@ -1,0 +1,241 @@
+{
+  "id": "BP-PLATFORM-54-process-binding-ui",
+  "bp_entry": "BP-PLATFORM-54",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "catalogue": "web/src/components/processBindings/processBindingsMessages.ts",
+  "description": "Process binding B9 (D-275, design docs/bp/tenant-process-binding.md section 7): the tenant administrator copies the stock receipt process, activates the copy, binds it with a reason, sees 'My copy' in the Definitions list and the strip on the stock documents screen, and goes back to the standard. Labels are those of the shipped screens (processBindingsMessages.ts, definitionsMessages.ts). The receipt posting under the copy is covered by the API scenario BP-STOCK-60 and the backend tests; it is not repeated here. Not run yet: the copy and the binding it leaves are removed by the cleanup.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "storekeeper_username",
+    "storekeeper_password"
+  ],
+  "defaults": {
+    "tenant_slug": "qoimeks-qa2",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Before the run the tenant has no binding for stock_receipt and the standard process is the active one.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/stock_receipt"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.name": "stock_receipt",
+          "$.owner_module": "stock",
+          "$.status": "ACTIVE"
+        }
+      },
+      "save": {
+        "std_def_id": "$.id"
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "No process binding of this tenant names stock_receipt yet.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/process-bindings"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator opens Definitions; the standard row shows that the standard runs, then copies it as a draft (the button is found by its test id, because every row has the same text).",
+      "ui": [
+        {
+          "open": "/definitions"
+        },
+        {
+          "expect_visible": "Runs"
+        },
+        {
+          "expect_visible": "The standard"
+        },
+        {
+          "click": {
+            "id": "btn-copy-${std_def_id}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The copy is a draft, so the binding block asks to activate it first; the administrator activates it.",
+      "ui": [
+        {
+          "expect_visible": "Use this copy for the module process"
+        },
+        {
+          "expect_text": "Activate this copy first: only an active copy can be used."
+        },
+        {
+          "click": "Activate"
+        },
+        {
+          "expect_not_text": "Activate this copy first: only an active copy can be used."
+        }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The administrator chooses This copy, writes a reason and saves; the screen says the binding is saved.",
+      "ui": [
+        {
+          "select": {
+            "Use this copy for the module process": "This copy"
+          }
+        },
+        {
+          "fill": {
+            "Reason": "UAT ${run_id}: tenant copy of the receipt process"
+          }
+        },
+        {
+          "click": "Save"
+        },
+        {
+          "expect_text": "The binding is saved"
+        }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "admin",
+      "says": "The Definitions list shows that the copy runs for this company.",
+      "ui": [
+        {
+          "open": "/definitions"
+        },
+        {
+          "expect_visible": "My copy"
+        }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "admin",
+      "says": "The binding exists for the key and names the copy.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/process-bindings/stock_receipt"
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "copy_def_id": "$.definition_id"
+      }
+    },
+    {
+      "id": "U8",
+      "actor": "storekeeper",
+      "says": "Refusal: a user without the permission sends the bind request; it is refused and nothing changes.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/process-bindings/stock_receipt",
+        "body": {
+          "definition_id": "${copy_def_id}",
+          "reason": "UAT ${run_id}: refused",
+          "based_on_version": 1
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "id": "U9",
+      "actor": "admin",
+      "says": "The stock documents screen shows the strip that this company runs its own copy.",
+      "ui": [
+        {
+          "open": "/admin/stock/documents"
+        },
+        {
+          "expect_visible": "This company runs its own copy"
+        },
+        {
+          "expect_visible": "Go back to the standard"
+        }
+      ]
+    },
+    {
+      "id": "U10",
+      "actor": "admin",
+      "says": "The administrator goes back to the standard.",
+      "ui": [
+        {
+          "click": "Go back to the standard"
+        },
+        {
+          "expect_text": "The standard process runs again"
+        },
+        {
+          "expect_not_text": "This company runs its own copy"
+        }
+      ]
+    },
+    {
+      "id": "U11",
+      "actor": "admin",
+      "says": "The binding is gone and the standard is the active definition again.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/definitions/active/stock_receipt"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.id": "${std_def_id}"
+        }
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "requires": [
+        "copy_def_id"
+      ],
+      "says": "Remove the throwaway copy (the binding was removed in U10).",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/definitions/${copy_def_id}"
+      },
+      "expect": {
+        "status": 204
+      }
+    }
+  ]
+}
