@@ -321,6 +321,30 @@ describe('W1 the order screen', () => {
     )
   })
 
+  it('gives the two fields of the cancelling section labels of their own', async () => {
+    // T-4913: the browser run looks a field up by its VISIBLE label and takes the first match
+    // (web/tests/e2e/uat-browser/driver.ts, field/1). The label of the order's own form ("Reason",
+    // "Basis") stood TWICE on the screen -- once in the form and once in the cancelling section --
+    // so the run of BP-HR-22 wrote into the order's own fields and the cancelling order kept no
+    // reason and no basis (the desk-walk of T-4827, gap analysis P-04).
+    fakeServer()
+    renderPage('/admin/hr/orders/o-1')
+    await screen.findByTestId('hr-order-number')
+    fireEvent.click(screen.getByTestId('hr-order-cancel'))
+    await screen.findByTestId('hr-order-cancel-save')
+
+    const labelOf = (id: string): string =>
+      document.querySelector(`label[for="${id}"]`)?.textContent?.trim() ?? ''
+    const ids = ['hr-order-basis', 'hr-order-reason', 'hr-order-cancel-basis', 'hr-order-cancel-reason']
+    const labels = ids.map(labelOf)
+    // every one of the four fields is named by a label of its own
+    expect(labels.every(l => l !== '')).toBe(true)
+    expect(new Set(labels).size).toBe(labels.length)
+    // and by an id of its own
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const id of ids) expect(document.querySelectorAll(`[id="${id}"]`).length).toBe(1)
+  })
+
   it('tells the control that opens the cancelling section from the one that executes it', async () => {
     fakeServer()
     renderPage('/admin/hr/orders/o-1')
