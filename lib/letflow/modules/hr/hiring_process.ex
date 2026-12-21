@@ -84,10 +84,24 @@ defmodule Letflow.Modules.Hr.HiringProcess do
     end
   end
 
-  @doc "The hirings, newest first, at most #{@list_cap} (`truncated` says when more exist)."
-  @spec list(String.t()) :: {:ok, %{items: [map()], truncated: boolean()}}
-  def list(prefix) when is_binary(prefix) do
-    rows = Repo.all(from(p in hirings(prefix), limit: ^(@list_cap + 1)), prefix: prefix)
+  @doc """
+  The hirings, newest first, at most #{@list_cap} (`truncated` says when more exist).
+
+  `mine: user_id` (T-4838, BP-HR-73) keeps only the OPEN hirings that user started; "own" is
+  "started by the caller" (the owner's open question in `docs/bp/hr-gap-analysis.md`).
+  """
+  @spec list(String.t(), keyword()) :: {:ok, %{items: [map()], truncated: boolean()}}
+  def list(prefix, opts \\ []) when is_binary(prefix) do
+    query =
+      case Keyword.get(opts, :mine) do
+        user_id when is_binary(user_id) ->
+          from(p in hirings(prefix), where: p.started_by == ^user_id and p.status == :active)
+
+        _ ->
+          hirings(prefix)
+      end
+
+    rows = Repo.all(from(p in query, limit: ^(@list_cap + 1)), prefix: prefix)
 
     {:ok,
      %{

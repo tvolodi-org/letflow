@@ -2,7 +2,7 @@
   "id": "BP-HR-73",
   "area": "hr",
   "title": "The Chief HR Officer sees and continues own open HR processes from the home page",
-  "description": "The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Continue opens the next step's form (H7). PLANNED: no code exists on main; every route and function is a design name, no file:line yet. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "description": "The home page of the tenant shows the panel My open processes with the caller's unfinished HR processes (over H3's process records); Continue opens the next step's form (H7). Backend half BUILT (T-4838): `GET /hirings?mine=true` lists the open hirings the caller started (\"own\" = started by the caller, to be confirmed by the process owner). The home page panel (web) is NOT BUILT. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
   "actors": [
     {
       "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -24,10 +24,12 @@
         "the caller's unfinished processes"
       ],
       "route": [
-        "GET /api/v1/modules/hr/processes/mine (planned)"
+        "GET /api/v1/modules/hr/hirings?mine=true"
       ],
-      "code_refs": [],
-      "result": "planned: the officer is on the next step of the chosen process",
+      "code_refs": [
+        "lib/letflow/modules/hr/hiring_process.ex"
+      ],
+      "result": "backend built: the list holds only the open hirings the caller started; the panel and Continue are planned (web)",
       "inputs": [],
       "outputs": [],
       "refusals": []
@@ -45,5 +47,5 @@
   "scenario": null,
   "uat": "browser outline: test/uat/browser/BP-HR-73-my-open-processes-ui.json (written by task H7-4); two officers to show mine only. Not walked until built.",
   "requirement": "no REQ entry on main yet: HR slice H7 design docs/bp/hr/h7-bonus-director-open-processes.md section 7 (build tasks H7-1 to H7-5); owner D-276 (10 Dec 2026), D-277",
-  "status": "planned"
+  "status": "partial"
 }

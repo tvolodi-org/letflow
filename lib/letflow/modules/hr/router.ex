@@ -114,7 +114,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Ok |
   |---|---|
-  | `GET /hirings` | 200 `{"items": [...], "truncated": bool}` |
+  | `GET /hirings` (`?mine=true`: only the open hirings the caller started) | 200 `{"items": [...], "truncated": bool}` |
   | `POST /hirings` | 201 a new hiring, step 1 open; 409 `definition_not_active` |
   | `GET /hirings/:id` | 200 the hiring; 404 for any id that is not a hiring of this tenant |
   | `POST /hirings/:id/steps/:step/complete` | 200 the hiring; 422 `step_not_current`, `step_evidence_missing`, `already_hiring` |
@@ -679,7 +679,12 @@ defmodule Letflow.Modules.Hr.Router do
 
   # T-4436 (H3 B3): the hiring process and the probation mark.
   authz_get "/hirings", :HrAccess, scope: :tenant_wide do
-    {:ok, %{items: items, truncated: truncated}} = HiringProcess.list(prefix(conn))
+    opts =
+      if Plug.Conn.fetch_query_params(conn).query_params["mine"] == "true",
+        do: [mine: conn.assigns.auth_context.user_id],
+        else: []
+
+    {:ok, %{items: items, truncated: truncated}} = HiringProcess.list(prefix(conn), opts)
     Response.ok(conn, %{"items" => items, "truncated" => truncated})
   end
 
