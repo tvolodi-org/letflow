@@ -137,7 +137,7 @@ function HrCalendarInner() {
 
   const refreshCalendar = () => {
     void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.year(tenantId, year) })
-    void queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'hr', 'calendar-day'] })
+    void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.days(tenantId) })
   }
   const closeForm = () => {
     setFormMode(null)

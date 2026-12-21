@@ -79,6 +79,7 @@ export const hrCalendarApi = {
 /** The query keys of the calendar, bound to the tenant like every other tenant-scoped key. */
 export const hrCalendarQueryKeys = {
   year: (tenantId: string, year: number) => ['tenant', tenantId, 'hr', 'calendar', year] as const,
+  days: (tenantId: string) => ['tenant', tenantId, 'hr', 'calendar-day'] as const,
   day: (tenantId: string, id: string) => ['tenant', tenantId, 'hr', 'calendar-day', id] as const,
 }
 
