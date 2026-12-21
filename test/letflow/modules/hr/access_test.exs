@@ -66,6 +66,7 @@ defmodule Letflow.Modules.Hr.AccessTest do
     {"POST", "/hirings/:id/steps/:step/complete", :HrAccess},
     {"POST", "/hirings/:id/steps/:step/not-needed", :HrAccess},
     {"POST", "/hirings/:id/cancel", :HrAccess},
+    {"POST", "/contracts/:id/approve", :HrAccess},
     {"POST", "/employees/:id/probation-passed", :HrAccess},
     {"POST", "/employees/:id/archive", :HrAccess},
     {"POST", "/employees/:id/restore", :HrAccess},

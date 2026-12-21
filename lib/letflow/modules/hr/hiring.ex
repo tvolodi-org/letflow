@@ -26,12 +26,14 @@ defmodule Letflow.Modules.Hr.Hiring do
   alias Letflow.Entities.Records
   alias Letflow.Modules.Hr
   alias Letflow.Modules.Hr.ContractRules
+  alias Letflow.Modules.Hr.Registers
   alias Letflow.Modules.ReadApi
   alias Letflow.Repo
 
   @card "hr_employee_card"
   @contract "hr_contract"
   @assignment "hr_assignment"
+  @contract_register "hr_contract_register"
   @copied ~w(position_id unit_id start_date salary probation_from probation_to)
   @contract_fields ~w(kind contract_date start_date end_date position_id unit_id work_place salary
                      probation_months probation_from probation_to probation_reason)
@@ -215,6 +217,103 @@ defmodule Letflow.Modules.Hr.Hiring do
         with {:ok, %{record: record}} <- Records.update_record(attrs, prefix, owner()),
              do: {:ok, record.record_id}
     end
+  end
+
+  @doc """
+  Approves the labour contract `id` and posts it to the contract register (T-4836, the gap analysis
+  P-12, BP-HR-32 and BP-HR-34; design `docs/bp/hr/h3-hiring.md` sections 4 and 7).
+
+  In one transaction, under a row lock of the contract: one row of `hr_contract_register` is written
+  (the contract, its date, the employee, the kind, the dates of the work, the state `valid`); the
+  insert of that row allocates the number of the contract (series `hr.contract`, period none, bound
+  at install); the contract is set to `approved`. This also covers a contract that the form stored
+  as `approved` before the posting existed (it has no register row yet). Returns a summary of the contract with
+  its `number` (a summary: the identity, dates, state and register row, not every field).
+
+  Refusals write nothing: `:not_found` (an id that is not a contract of this tenant, INV-5),
+  `:contract_already_approved` (a register row exists: a second approve never takes a second number).
+  """
+  @spec approve_contract(String.t(), term(), Ecto.UUID.t()) :: {:ok, map()} | {:error, term()}
+  def approve_contract(prefix, id, actor) when is_binary(prefix) and is_binary(actor) do
+    Repo.transaction(fn ->
+      with {:ok, %{"record_id" => cid}} <- ReadApi.lookup(prefix, id, [@contract]),
+           :ok <- lock_contract(prefix, cid),
+           {:ok, contract} <- ReadApi.lookup(prefix, cid, [@contract]),
+           nil <- register_row(prefix, cid),
+           {:ok, row_id} <- post_contract(prefix, contract, actor),
+           {:ok, _} <- set_contract_state(prefix, contract, "approved", actor) do
+        contract
+        |> Map.take([
+          "record_id",
+          "employee_id",
+          "contract_date",
+          "kind",
+          "start_date",
+          "end_date"
+        ])
+        |> Map.merge(%{"state" => "approved", "register_row_id" => row_id})
+        |> Map.put("number", Registers.contract_number(prefix, row_id))
+      else
+        %{} -> Repo.rollback(:contract_already_approved)
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  def approve_contract(_prefix, _id, _actor), do: {:error, :not_found}
+
+  defp lock_contract(prefix, record_id) do
+    q =
+      from(r in Latest, where: r.record_id == ^record_id, lock: "FOR UPDATE", select: r.record_id)
+
+    if Repo.one(q, prefix: prefix), do: :ok, else: {:error, :not_found}
+  end
+
+  defp register_row(prefix, contract_id) do
+    q =
+      from(r in Latest,
+        where:
+          r.entity_type == @contract_register and not r.deleted and
+            fragment("?->>'contract_id' = ?", r.field_values, ^contract_id),
+        limit: 1
+      )
+
+    Repo.one(q, prefix: prefix)
+  end
+
+  # The creation of the row allocates the number (the type is bound to the series at install).
+  defp post_contract(prefix, contract, actor) do
+    values =
+      contract
+      |> Map.take(["employee_id", "contract_date", "kind", "start_date", "end_date"])
+      |> Map.put("contract_id", contract["record_id"])
+      |> Map.put("state", "valid")
+
+    entry = %{
+      entity_type: @contract_register,
+      field_values: values,
+      actor_id: actor,
+      idempotency_key: "hr-contract-register:" <> Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    with {:ok, %{record: record}} <- Records.create_record(entry, prefix, owner()),
+         do: {:ok, record.record_id}
+  end
+
+  defp set_contract_state(prefix, contract, state, actor) do
+    values = contract |> Map.drop(["record_id", "entity_type"]) |> Map.put("state", state)
+
+    attrs = %{
+      entity_type: @contract,
+      record_id: contract["record_id"],
+      field_values: values,
+      actor_id: actor,
+      idempotency_key: "hr-contract:" <> Ecto.UUID.generate()
+    }
+
+    # scope-all: SEC-518-R1 (hr module, tenant-wide type; own-record system path)
+    Records.update_record(attrs, prefix, owner())
   end
 
   @doc "The posting at approval: opens the assignment row and sets the card `working`."

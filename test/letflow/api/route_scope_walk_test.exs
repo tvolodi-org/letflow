@@ -462,6 +462,8 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"POST", "/hirings/:id/steps/:step/complete", :tenant_wide},
                  {"POST", "/hirings/:id/steps/:step/not-needed", :tenant_wide},
                  {"POST", "/hirings/:id/cancel", :tenant_wide},
+                 # T-4836: the approval of a contract (P-12), declared tenant-wide
+                 {"POST", "/contracts/:id/approve", :tenant_wide},
                  {"POST", "/employees/:id/probation-passed", :tenant_wide},
                  # T-4742: archive and restore of a card (no delete)
                  {"POST", "/employees/:id/archive", :tenant_wide},
