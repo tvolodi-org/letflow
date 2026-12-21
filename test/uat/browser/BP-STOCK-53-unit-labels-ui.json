@@ -1,0 +1,83 @@
+{
+  "id": "BP-STOCK-53-unit-labels-ui",
+  "bp_entry": "BP-STOCK-53",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/stock/documents/documentsMessages.ts",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "storekeeper_username",
+    "storekeeper_password",
+    "document_id",
+    "unit_label"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "description": "BP-STOCK-53: the unit of a line is shown by its code and its name, never by its id. The storekeeper opens the register of the documents, opens the document of the run and reads the unit of its line: the screen shows the shared reference label of the product ('code - title', web/src/lib/references/referenceLabel.ts), and the raw id of the document is nowhere on the screen. The document and the label of its unit are inputs of the run: the server answers the uom of a line by its id only (GET /documents/:id carries catalog_uom_id), so the operator reads the label on the screen of the seeded document once. Nothing is created, nothing is changed.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "storekeeper",
+      "says": "The document of the run is read through the API first: it must exist and the storekeeper must be allowed to read it.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${document_id}"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "U2",
+      "actor": "storekeeper",
+      "says": "Open the register of the documents and open the document of the run.",
+      "ui": [
+        {
+          "open": "menu:Складские документы"
+        },
+        {
+          "expect_visible": "Складские документы"
+        },
+        {
+          "open": "/admin/stock/documents/${document_id}"
+        },
+        {
+          "expect_visible": "${unit_label}"
+        },
+        {
+          "expect_not_text": "${document_id}"
+        },
+        {
+          "screenshot": "document-unit-label"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "Nothing is left behind: the run only read the document of the run.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents/${document_id}"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
