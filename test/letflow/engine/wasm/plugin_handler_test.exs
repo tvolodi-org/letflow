@@ -534,9 +534,10 @@ defmodule Letflow.Engine.Wasm.PluginHandlerTest do
     # the shorter value binds sooner than the longer one (the original
     # ordering claim) AND (b) `timeout_ms` is threaded through to
     # `Wasmex.call_function/4` rather than silently dropped -- if it were
-    # dropped, BOTH calls would collapse to wasmex's ~5_000ms default,
-    # making short_elapsed_ms >= long-side-relevant and the >6_000ms bound
-    # below fail. This keeps the exact mutation-strengthening guarantee the
+    # dropped, BOTH calls would collapse to wasmex's ~5_000ms default, and the
+    # RECORDED timeout value the test reads out of the caller's own reason
+    # would read 5_000 instead of the configured one (and the >6_000ms bound
+    # below would fail). This keeps the exact mutation-strengthening guarantee the
     # original two tests established (see prior git history for the
     # separately-confirmed-locally mutation finding this consolidation
     # preserves) while cutting the live-hang footprint from 3 calls to 2.

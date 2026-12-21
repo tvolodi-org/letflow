@@ -81,3 +81,11 @@ passing again; status as that note records it. A second occurrence is filed with
   reference (every send carries a fresh one) instead of by position, and the read carries no
   ORDER BY. N20b of the file is the regression test (the two rows that straddle a second boundary).
   A second occurrence is filed with a citation of this entry.
+
+### Letflow.Engine.Wasm.PluginHandlerTest: "REQ-170 AC4: the shorter configured timeout_ms binds sooner ..." (T-4897, 2026-12-21)
+
+- File: test/letflow/engine/wasm/plugin_handler_test.exs
+- Failure: `** (MatchError) no match of right hand side value: {:error, :capacity}` at the test's second `InvocationLease.try_acquire/0` -- NOT a timing race, although the task that took it first read it as one.
+- Cause: the test held two admission leases at once (both released only by `on_exit/1` at the end of the test body) while the global cap is `div(System.schedulers_online(), 2)` = 1 in a `mix test` run (the machine starts a test BEAM at `+S 2:2`).
+- Seen in: four `full_check` runs of three unrelated tasks -- T-4680 (17 Dec 2026 21:03 UTC), T-4430 (18 Dec 08:58), T-4431 (20 Dec 00:40), T-4832 (21 Dec 09:32); the evidence is each task's own chunk log under `state/tasks/<task>/runs/full_check-*.chunks/unit tier*.log`.
+- Status: cause found and fixed in T-4897: the lease of each dispatch is released as soon as that dispatch returns (one lease at a time, per ISS-0418 §6.2/§6.3), and the "the configured timeout was applied" proof is now the RECORDED value -- the timeout the wasmex call was given, read out of the caller's own reason string -- instead of an elapsed wall time. A second occurrence of this class is filed with a citation of this entry.
