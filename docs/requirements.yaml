@@ -38426,8 +38426,8 @@ requirements:
   - id: REQ-539
     title: "Decision record for Record E (decision 0053 hook 2): record pre-write script hook and derived fields, with the atomicity rule for finding F13 (slice 0, decision only)"
     owner: CODE-DESIGNER
-    status: done
-    # synced 2026-12-22: 96479d99f
+    status: in_progress
+    # synced 2026-12-22: 96479d99f; the record is merged, but AC9's SECURITY-REVIEWER and REVIEWER verdicts are still "pending" in the record's Sign-off section (docs/migration/decisions/0065-entity-pre-write-script-hook.md), which still reads PROPOSED
     stage: S7
     gh: 3155
     # Source: docs/migration/decisions/0053-tenant-scripted-rules.md (scope list "Record E", follow-up note F13, D5 "reserved for Records E/F", D7 last paragraph, deviation 8, row-lock answer); docs/migration/core-roadmap-20261014.md Wave 2 row "Entity pre-write validation and derived-field scripts (second invocation point)"; REQ-499 (GH #2587, done) and decision 0054, which replace the "needs REQ-484" prerequisite named in 0053. Written by the business analyst (T-0442) 2026-10-25. Not yet validated.
@@ -38996,8 +38996,8 @@ requirements:
   - id: REQ-560
     title: "Decision record for Record T (decision 0053 hook 4): after-commit record-event script triggers and the outbox that delivers them, with the atomicity rule (slice 0, decision only)"
     owner: CODE-DESIGNER
-    status: done
-    # synced 2026-12-22: 5ac67bc29
+    status: in_progress
+    # synced 2026-12-22: 5ac67bc29; the record is merged, but AC10's SECURITY-REVIEWER and REVIEWER verdicts are still "pending" in the record's Sign-off section (docs/migration/decisions/0067-after-commit-trigger-outbox.md), which still reads PROPOSED
     stage: S7
     gh: 3183
     # Source: docs/migration/decisions/0053-tenant-scripted-rules.md (scope list "Record T, after-commit entity-event triggers and the outbox", deviation 11 "no outbox exists; direction only", D7 failure codes and "Only script_busy is retriable", D5 "Determinism" and "Retry of a non-idempotent hook is forbidden", D8, D9); docs/migration/core-roadmap-20261014.md Wave 3 row "Form-hook scripts ... and after-commit entity-event triggers via outbox"; lib/letflow/plugs/api_pipeline.ex (the only mention of an outbox in lib/ outside lib/letflow/design/: a provenance-table row for the deferred R-Co plug OutboxCap, never built), and the existing committed-row-plus-poller code lib/letflow/engine/script_task_dispatcher.ex with script_task_dispatcher/poller.ex, lib/letflow/engine/service_task_dispatcher.ex with service_task_dispatcher/poller.ex, and the dead-letter code lib/letflow/dlq.ex (to be read before the record rules on reuse); lib/letflow/webhooks/delivery.ex is only an example of an append-only attempt log, not a queue; lib/letflow/entities/records.ex (Records.command_multi/3, the write transaction); REQ-539 (Record E, GH #3155). Written by the business analyst (T-0461) 2026-10-25. Not yet validated.
@@ -39133,8 +39133,8 @@ requirements:
   - id: REQ-550
     title: "Tenant extension layer over module-owned data types (core roadmap, Customization beyond scripts), slice 0: decision record for the field- and validation-level x_ layer that module upgrades never overwrite"
     owner: CODE-DESIGNER
-    status: done
-    # synced 2026-12-22: cc1630ece
+    status: in_progress
+    # synced 2026-12-22: cc1630ece; the record is merged, but AC10's REVIEWER and SECURITY-REVIEWER verdicts are still "pending" in the record's Sign-off section (docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md), which still reads PROPOSED
     stage: S7
     gh: 3174
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant extensions to module entities": an x_ tenant layer that module upgrades never overwrite; "its own follow-up record (0055 D4 keeps only the constraints an upgrade imposes)"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D4 (DIRECTION only) and open point 9; docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates", candidate (b). Written by the business analyst (T-0464) 2026-10-25. Not yet validated.
