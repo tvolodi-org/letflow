@@ -773,7 +773,21 @@ python3 -B -m unittest -v scripts/uat/tests/test_browser_step.py     # the brows
 python3 -B -m unittest -v scripts/uat/tests/test_wait_mail.py       # the wait_mail step: the trap by recipient and subject, the body and the address stay out of the log
 python3 -B -m unittest -v scripts/uat/tests/test_wait_task_reader.py # the wait_task step: the reader of the instance read (read_instance_as), the inbox, the claim and the complete stay with the actor
 python3 -B -m unittest -v scripts/uat/tests/test_platform_residue.py # the residue of a platform run: the definition, the instances, the tenant
+python3 -B -m unittest -v scripts/uat/tests/test_clock.py            # the clock of the tests: one instant for the test and the tooling (T-4889)
 ```
+
+`tests/clock.py` is the shared clock of the tests (T-4889): the rolling nightly run crosses 00:00 UTC every night, so
+a test that reads the wall clock at import and a tool that reads it again at the point of use can disagree about the
+day (the seed of `uat-tmp-20261220-6` and the prefix the runner derived, `uat-tmp-20261221`). The helper freezes the
+clock the tooling reads, so the test and the code under test see the same moment:
+
+```
+with frozen_clock("2026-12-20T23:59:59Z") as clock:
+    slug = f"uat-tmp-{clock.today()}-6"     # the test and the runner read the same day
+```
+
+The whole suite can be frozen with one variable, which is how it is run at both clock settings:
+`LETFLOW_UAT_TEST_CLOCK=2026-12-20T23:59:59Z python3 -I -B -m unittest discover -s scripts/uat/tests`.
 
 `tests/fakes.py` is the shared fake: an HTTP server (a thread) with the stock routes BP-01 needs, the shared access
 routes and the old address, a fake token command, a fake `gh` and a fake `qa_stable.sh` written by the tests: no

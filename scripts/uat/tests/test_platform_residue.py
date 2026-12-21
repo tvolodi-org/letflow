@@ -9,7 +9,6 @@ import json
 import sys
 import threading
 import unittest
-from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -17,11 +16,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import runner  # noqa: E402
+from clock import freeze_for_case, run_instant  # noqa: E402
 from fakes import FakeServerCase, FakeStock, make_handler  # noqa: E402
 
 PLATFORM_TENANT = "bpm-default"  # the platform tenant of QA (the realm of admin-user)
 PLATFORM_USER = "admin-user"  # the platform administrator of the .env.uat group UAT_QA_ACTOR_ADMIN_USER_*
-TODAY = datetime.now(timezone.utc).strftime("%Y%m%d")
 DEFINITION = "platform.register_tenant"
 DEFINITION_ID = "d1"
 
@@ -65,6 +64,9 @@ class PlatformRun(FakeServerCase):
 
     def setUp(self):
         super().setUp()
+        # the test and the runner read the same instant (T-4889): the seed of a name and the prefix the
+        # runner derives cannot fall on two different days when the run crosses midnight
+        self.clock = freeze_for_case(self, run_instant())
         self.platform_state = FakeStock()
         self.platform_state.users = {"platform-admin": PLATFORM_USER}
         self.platform_state.platform_roles = {"platform-admin"}
@@ -208,7 +210,7 @@ class TheThrowawayTenant(PlatformRun):
     """The tenant rule of the platform residue check stays: no active throwaway tenant is left."""
 
     def test_an_active_throwaway_tenant_is_residue(self):
-        slug = f"uat-tmp-{TODAY}-g18"
+        slug = f"uat-tmp-{self.clock.today()}-g18"
         doc = proc([call("s1", "POST", "/api/v1/tenants", {"slug": slug}, {"status": 201})],
                    {"definitions": [DEFINITION]})
         code, _ = self.run_it(doc)
@@ -218,7 +220,7 @@ class TheThrowawayTenant(PlatformRun):
         self.assertIn(f"leftover platform tenant {slug}", row["error"])
 
     def test_a_deactivated_throwaway_tenant_is_final(self):
-        slug = f"uat-tmp-{TODAY}-g18b"
+        slug = f"uat-tmp-{self.clock.today()}-g18b"
         doc = proc([call("s1", "POST", "/api/v1/tenants", {"slug": slug}, {"status": 201}),
                     call("s2", "POST", f"/api/v1/tenants/{slug}/deactivate", {}, {"status": 200})],
                    {"definitions": [DEFINITION]})
