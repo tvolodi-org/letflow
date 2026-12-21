@@ -5,6 +5,7 @@
 import { createModuleIntlProvider } from '@/i18n/createModuleIntlProvider'
 import { hrCalendarMessages } from './hrCalendarMessages'
 import { hrOrderHistoryMessages } from './hrOrderHistoryMessages'
+import { hrContractApproveMessages } from './hrContractApproveMessages'
 import { hrTransferMessages } from './hrTransferMessages'
 
 /** The three languages of the screens of the module (the catalogue, the tables of labels). */
@@ -788,6 +789,8 @@ const en: Record<string, string> = {
   'hr.series.refusal.forbidden': 'You may not change the numbering of this company.',
   'hr.series.refusal.notFound': 'That series is not known in this company.',
   'hr.series.refusal.failed': 'The number could not be saved. Nothing was changed.',
+  'hr.hiring.contractApprove.submit': 'Approve the contract',
+  'hr.hiring.contractApprove.done': 'The contract is approved. Its number is {number}.',
 }
 
 const ru: Record<string, string> = {
@@ -1560,6 +1563,8 @@ const ru: Record<string, string> = {
   'hr.series.refusal.forbidden': 'Вы не можете менять нумерацию этой компании.',
   'hr.series.refusal.notFound': 'Такой серии в этой компании нет.',
   'hr.series.refusal.failed': 'Не удалось сохранить номер. Ничего не изменено.',
+  'hr.hiring.contractApprove.submit': 'Утвердить договор',
+  'hr.hiring.contractApprove.done': 'Договор утверждён. Его номер: {number}.',
 }
 
 const kk: Record<string, string> = {
@@ -2330,6 +2335,8 @@ const kk: Record<string, string> = {
   'hr.series.refusal.forbidden': 'Сіз осы компанияның нөмірлеуін өзгерте алмайсыз.',
   'hr.series.refusal.notFound': 'Мұндай серия бұл компанияда жоқ.',
   'hr.series.refusal.failed': 'Нөмірді сақтау мүмкін болмады. Ештеңе өзгерген жоқ.',
+  'hr.hiring.contractApprove.submit': 'Шартты бекіту',
+  'hr.hiring.contractApprove.done': 'Шарт бекітілді. Нөмірі: {number}.',
 }
 
 
@@ -2379,8 +2386,8 @@ export const hrMessages = {
   // The words of the history section of the order screen (the gap analysis P-03, BP-HR-23) live in
   // their own file, so a task of the module that adds its own words does not write into these lines.
   // The words of the transfer order (the gap analysis P-10, BP-HR-81) live in theirs, for the same reason.
-  en: { ...en, ...hrCalendarMessages.en, ...hrOrderHistoryMessages.en, ...hrTransferMessages.en },
-  ru: { ...ru, ...hrCalendarMessages.ru, ...hrOrderHistoryMessages.ru, ...hrTransferMessages.ru },
-  kk: { ...kk, ...hrCalendarMessages.kk, ...hrOrderHistoryMessages.kk, ...hrTransferMessages.kk },
+  en: { ...en, ...hrCalendarMessages.en, ...hrOrderHistoryMessages.en, ...hrTransferMessages.en, ...hrContractApproveMessages.en },
+  ru: { ...ru, ...hrCalendarMessages.ru, ...hrOrderHistoryMessages.ru, ...hrTransferMessages.ru, ...hrContractApproveMessages.ru },
+  kk: { ...kk, ...hrCalendarMessages.kk, ...hrOrderHistoryMessages.kk, ...hrTransferMessages.kk, ...hrContractApproveMessages.kk },
 }
 export const HrIntlProvider = createModuleIntlProvider(hrMessages)

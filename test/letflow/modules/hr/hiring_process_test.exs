@@ -233,6 +233,14 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     |> Enum.map(& &1.field_values)
   end
 
+  defp contract_ids(t) do
+    from(r in Letflow.Entities.Record.Latest,
+      where: r.entity_type == "hr_contract" and not r.deleted,
+      select: r.record_id
+    )
+    |> Repo.all(prefix: t.schema_name)
+  end
+
   # The attributes of a contract, as the form of the panel sends them (T-4440, build row B9).
   defp contract_attrs(over \\ %{}) do
     Map.merge(
@@ -744,13 +752,19 @@ defmodule Letflow.Modules.Hr.HiringProcessTest do
     )
 
     assert contracts(a) == []
-    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["next_step"] == "contract"
+    before = ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)
+    assert before["next_step"] == "contract"
+    assert before["contract_id"] == nil
 
     # The body of the completion is the contract: it is written and the step moves on.
     view = ok!(step(a, o, id, "contract", contract_attrs()), 200)
     assert view["next_step"] == "hiring_order"
 
     assert [row] = contracts(a)
+    # The hiring names the contract of its card, so the panel can approve it (T-4837).
+    [contract_id] = contract_ids(a)
+    assert view["contract_id"] == contract_id
+    assert ok!(hr_call(a, :get, "/hirings/#{id}", o), 200)["contract_id"] == contract_id
     assert row["employee_id"] == cand
     assert row["state"] == "approved"
     assert row["salary"] == 250_000
