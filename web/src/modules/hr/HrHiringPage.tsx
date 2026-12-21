@@ -138,28 +138,18 @@ function textOf(record: EntityRecord, key: string): string {
 const ACTIVE: EntityQueryFilterClause = { field: 'active', op: 'eq', value: true }
 
 /** The approval of the labour contract (BP-HR-32, the gap analysis P-13): shown once the contract step is done.
- *  It reads the contract of the card, and one button approves it; the server gives it its number and posts
- *  it to the contract register. A second approval is refused by the server with its own word. */
+ *  The hiring names the contract of its card (`contract_id`: the generic entity query hides every HR type, so
+ *  the hiring is the only place the screen learns it), and one button approves it; the server gives it its
+ *  number and posts it to the contract register. A second approval is refused by the server with its own word. */
 function ContractApprove({ hiring }: { hiring: HrHiring }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
-  const keys = useHrQueryKeys()
-  const cardId = hiring.employee_id ?? ''
-  const contract = useQuery({
-    queryKey: keys.contract(cardId),
-    queryFn: () =>
-      fetchAllRecords('hr_contract', [{ field: 'employee_id', op: 'eq', value: cardId }], null, 'desc', 1),
-    enabled: cardId !== '',
-    retry: false,
-    structuralSharing: false,
-  })
+  const contractId = hiring.contract_id ?? null
   const [approved, setApproved] = useState<HrContractApproved | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const contractId = contract.data?.[0]?.record_id ?? null
-
   const approve = useMutation({
-    mutationFn: () => hrApi.approveContract(contractId as string),
+    mutationFn: (id: string) => hrApi.approveContract(id),
     onSuccess: (res) => {
       setApproved(res)
       setRefusal(null)
@@ -177,21 +167,7 @@ function ContractApprove({ hiring }: { hiring: HrHiring }) {
 
   return (
     <FormSection title={t('hr.hiring.contractApprove.title')}>
-      {contract.isError && (
-        <Banner
-          tone="danger"
-          action={
-            <Button variant="secondary" size="sm" onClick={() => void contract.refetch()}>
-              {t('hr.hirings.retry')}
-            </Button>
-          }
-        >
-          {t('hr.hiring.contractApprove.loadError')}
-        </Banner>
-      )}
-      {contract.isSuccess && contractId === null && (
-        <Banner tone="danger">{t('hr.hiring.contractApprove.missing')}</Banner>
-      )}
+      {contractId === null && <Banner tone="danger">{t('hr.hiring.contractApprove.missing')}</Banner>}
       {refusal && <Banner tone="danger">{t(refusal)}</Banner>}
       {approved ? (
         <p role="status" data-testid="hr-hiring-contract-approved">
@@ -205,7 +181,7 @@ function ContractApprove({ hiring }: { hiring: HrHiring }) {
           <div className="lf-btn-row">
             <Button
               variant="primary"
-              onClick={() => approve.mutate()}
+              onClick={() => contractId !== null && approve.mutate(contractId)}
               loading={approve.isPending}
               disabled={contractId === null}
               data-testid="hr-hiring-contract-approve"

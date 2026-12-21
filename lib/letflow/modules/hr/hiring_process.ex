@@ -534,9 +534,35 @@ defmodule Letflow.Modules.Hr.HiringProcess do
     labels =
       Instances.actor_labels_by_id(Enum.map(Map.values(entries), &elem(&1, 0)), prefix: prefix)
 
+    contracts = contract_ids(prefix, projections)
+
     Enum.map(projections, fn p ->
-      Map.put(view(p), "cancellation", cancellation(p, Map.get(entries, p.instance_id), labels))
+      view(p)
+      |> Map.put("cancellation", cancellation(p, Map.get(entries, p.instance_id), labels))
+      |> Map.put("contract_id", Map.get(contracts, Map.get(p.variables, "employee_id")))
     end)
+  end
+
+  # The record id of the labour contract of each card the hirings name (the newest one written), read
+  # in ONE query: the panel approves the contract by this id, and the generic entity query hides every
+  # HR type from the caller (T-4837), so the hiring is the only place the web can learn it.
+  defp contract_ids(prefix, projections) do
+    cards =
+      for %{variables: %{"employee_id" => id}} <- projections, is_binary(id), uniq: true, do: id
+
+    if cards == [] do
+      %{}
+    else
+      from(r in Latest,
+        where:
+          r.entity_type == "hr_contract" and not r.deleted and
+            fragment("?->>'employee_id' = ANY(?)", r.field_values, ^cards),
+        order_by: [asc: r.inserted_at, asc: r.record_id],
+        select: {fragment("?->>'employee_id'", r.field_values), r.record_id}
+      )
+      |> Repo.all(prefix: prefix)
+      |> Map.new()
+    end
   end
 
   defp cancellation(%{status: :cancelled, cancelled_at: at}, entry, labels) do

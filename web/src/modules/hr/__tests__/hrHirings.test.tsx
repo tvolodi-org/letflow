@@ -906,18 +906,13 @@ describe('B9 the tax-deduction ticks of the hiring (step 4)', () => {
 })
 
 describe('P-13 the approval of the contract on the hiring panel', () => {
-  const DONE_CONTRACT = { ...CONTRACT_HIRING, id: 'h-6', next_step: 'hiring_order',
+  const DONE_CONTRACT = { ...CONTRACT_HIRING, id: 'h-6', next_step: 'hiring_order', contract_id: 'k-1',
     steps: CONTRACT_HIRING.steps.map(st => (st.step === 'contract' ? { ...st, state: 'done' } : st)) }
-  const CONTRACT = { record_id: 'k-1', field_values: { employee_id: 'c-1', state: 'approved' } }
   const APPROVE = '/api/v1/modules/hr/contracts/k-1/approve'
 
   function server(approve: () => unknown) {
     fakeServer([DONE_CONTRACT], DONE_CONTRACT)
     clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
-      if (path === ENTITIES) {
-        const type = (body as { entity_type?: string } | undefined)?.entity_type
-        return { items: type === 'hr_contract' ? [CONTRACT] : [], next_cursor: null }
-      }
       if (path === APPROVE) return approve()
       return DONE_CONTRACT
     })
@@ -949,5 +944,23 @@ describe('P-13 the approval of the contract on the hiring panel', () => {
     renderPage('/admin/hr/hirings/h-2')
     expect(await screen.findByTestId('hr-hiring-contract-submit')).toBeInTheDocument()
     expect(screen.queryByTestId('hr-hiring-contract-approve')).toBeNull()
+  })
+
+  it('never reads the contract through the generic entity query (the server hides HR types)', async () => {
+    server(() => ({ record_id: 'k-1', number: 'TD-0001', state: 'approved' }))
+    renderPage('/admin/hr/hirings/h-6')
+    await screen.findByTestId('hr-hiring-contract-approve')
+    const asked = clientMock.post.mock.calls
+      .filter(([path]) => path === ENTITIES)
+      .map(([, body]) => (body as { entity_type?: string }).entity_type)
+    expect(asked).not.toContain('hr_contract')
+  })
+
+  it('disables the button and says why when the hiring names no contract', async () => {
+    const NONE = { ...DONE_CONTRACT, contract_id: null }
+    fakeServer([NONE], NONE)
+    renderPage('/admin/hr/hirings/h-6')
+    expect(await screen.findByText('The contract of this hiring was not found.')).toBeInTheDocument()
+    expect(await screen.findByTestId('hr-hiring-contract-approve')).toBeDisabled()
   })
 })

@@ -214,6 +214,8 @@ export interface HrHiring {
   steps: HrHiringStep[]
   next_step?: string | null
   employee_id?: string | null
+  /** The record id of the labour contract of the card, when one is written (the approval reads it here). */
+  contract_id?: string | null
   started_by?: string | null
   started_at: string
   cancellation?: HrHiringCancellation | null

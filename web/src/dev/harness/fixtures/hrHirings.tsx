@@ -86,6 +86,7 @@ const DEDUCTIONS_HIRING = {
   ],
   next_step: 'deductions',
   employee_id: 'c-1',
+  contract_id: 'k-1',
 }
 const HIRINGS = [OPEN_HIRING, CLOSED_HIRING, CANCELLED_HIRING]
 
