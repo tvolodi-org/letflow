@@ -31,9 +31,10 @@ export function DeactivateUserDialog({ open, displayName, isSubmitting, onCancel
         </label>
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onCancel}>Cancel</button>
+          <button type="button" data-testid="deactivate-user-dialog-cancel" onClick={onCancel}>Cancel</button>
           <button
             type="button"
+            data-testid="deactivate-user-dialog-confirm"
             onClick={() => onConfirm(reason.trim() || undefined)}
             disabled={isSubmitting}
           >

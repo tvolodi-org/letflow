@@ -133,13 +133,17 @@ export default function UserDetailPage() {
               <span style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.username}</span>
               <input value={userQuery.data.username ?? ''} disabled readOnly data-testid="admin-user-username" />
             </label>
-            <label>
-              <span style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.status}</span>
-              <select value={status} onChange={(event) => setStatus(event.target.value as 'ACTIVE' | 'INACTIVE')} data-testid="admin-user-status">
+            {/* The label names the control (htmlFor/id) and does not wrap it: a browser robot
+                looks a field up by the text of its label, and a label that wraps the select
+                reads the option texts with it ("StatusACTIVEINACTIVE"), so the lookup by the
+                label never resolved (BP-TENANT-ADMIN-06, T-4935). */}
+            <div>
+              <label htmlFor="admin-user-status" style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.status}</label>
+              <select id="admin-user-status" value={status} onChange={(event) => setStatus(event.target.value as 'ACTIVE' | 'INACTIVE')} data-testid="admin-user-status">
                 <option value="ACTIVE">{um.active}</option>
                 <option value="INACTIVE">{um.inactive}</option>
               </select>
-            </label>
+            </div>
             <label>
               <span style={{ display: 'block', fontWeight: 600, marginBottom: 4 }}>{um.displayName}</span>
               <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} data-testid="admin-user-display-name" />
