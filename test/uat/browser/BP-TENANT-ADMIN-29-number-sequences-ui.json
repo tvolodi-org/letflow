@@ -1,0 +1,69 @@
+{
+  "id": "BP-TENANT-ADMIN-29-number-sequences-ui",
+  "bp_entry": "BP-TENANT-ADMIN-29",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "catalogue": "web/src/pages/admin/number-sequences/numberSequencesMessages.ts",
+  "description": "Row BP-TENANT-ADMIN-29 (Define number sequences for documents) in the browser, for the QA administrator (uat-browser-admin) of the platform tenant: the administrator opens the list of the numberings, opens the dialog of a new numbering, meets the refusal of the screen when a field is empty and the refusal of the server when the document type is not a document type of the company. LIMIT (named, not hidden): a numbering binds to a document type that is an ACTIVE entity definition of the company, and the platform tenant owns none (every type of it belongs to a module, and a managed type is refused), so the browser walk of this row proves the two refusals and not a written numbering; the write of a numbering is covered by the API scenario of the row. The key, the document type and the prefix of the run are invented ('uat-num-<run id>').",
+  "inputs": ["run_id"],
+  "defaults": {},
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The administrator opens the screen of the numberings: the title of the screen and the action that creates one are on it.",
+      "ui": [
+        { "open": "/admin/number-sequences" },
+        { "expect_visible": "Number sequences" },
+        { "expect_visible": "New sequence" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator opens the dialog of a new numbering and presses Create with the empty form: the screen refuses under the field of the key, in plain words.",
+      "ui": [
+        { "click": "New sequence" },
+        { "expect_visible": "New number sequence" },
+        { "click": "Create" },
+        { "expect_readable_refusal": "Key" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator fills the form of the run (the key, the document type, the prefix and the number of digits) and presses Create again: the server refuses the document type that is not a document type of the company, so the dialog stays open.",
+      "ui": [
+        { "fill": { "Key": "uat-num-${run_id}" } },
+        { "fill": { "Document type": "uat-num-type-${run_id}" } },
+        { "fill": { "Prefix": "UAT" } },
+        { "fill": { "Digits": "4" } },
+        { "click": "Create" },
+        { "expect_visible": "New number sequence" }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The administrator closes the dialog: the list holds no numbering of the run, because the refusal wrote nothing.",
+      "ui": [
+        { "click": "Cancel" },
+        { "expect_not_text": "uat-num-${run_id}" }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The list of the numberings is read: the definitions of the company are listed, ordered by the key, each with its last used number of the period.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/number-sequences"
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}

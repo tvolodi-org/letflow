@@ -47,8 +47,13 @@ Rules to remember:
 
 ## 2. Main is red
 
-A failing backend run on `main` (push, nightly, dispatch) makes job `full_run_marker` write the
-tag **`ci-main-red`** on that commit. Exception (T-4739, flake): when a red FULL run (schedule or
+A failing job of a run on `main` (push, nightly, dispatch) writes the tag **`ci-main-red`** on that
+commit as soon as it ends (T-4917): the jobs `backend`, `frontend` and `mobile` end with a step
+`if: failure()` that calls `scripts/ci_mark_main_red.sh`, so the tag is there within 1-2 minutes of
+the first red job and the merge queue fails fast from then on, not when the last job of the run ends.
+The script is idempotent and never moves the tag back to an older sha; job `full_run_marker` calls
+the same script at the end of the run and remains the only place that CLEARS the tag (rule 4
+below). Pull-request and merge-group runs never write it. Exception (T-4739, flake): when a red FULL run (schedule or
 workflow_dispatch) has a GREEN schedule/workflow_dispatch run of the SAME sha, the marker sets no tag, writes
 `flake: sha <sha> red in run <id>, green in run <id> (failed: <jobs>)` to the step summary and to the
 `full-run-flake-log` artifact. A bounded push never counts as that green run, and a failed lookup keeps

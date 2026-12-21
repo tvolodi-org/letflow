@@ -507,7 +507,7 @@ defmodule Letflow.CiFixProofTest do
       ci = File.read!(@ci_yml)
       assert ci =~ "ci_fix_proof.py flake-check"
       {a, _} = :binary.match(ci, "flake-check")
-      {b, _} = :binary.match(ci, ~s(if newer ci-main-red; then\n                git tag -f))
+      {b, _} = :binary.match(ci, ~s(bash scripts/ci_mark_main_red.sh "$sha"))
       assert a < b
       # the lookup needs the actions scope and no ambient RUNNER_TEMP under `set -u`
       assert ci =~ ~S|tmp="${RUNNER_TEMP:-$(mktemp -d)}"|
@@ -568,7 +568,7 @@ defmodule Letflow.CiFixProofTest do
 
       # the twin check sits only in the schedule|workflow_dispatch failure branch, after the lookup
       {a, _} = :binary.match(ci, "ci_fix_proof.py twin-check --sha")
-      {b, _} = :binary.match(ci, ~s(if newer ci-main-red; then\n                git tag -f))
+      {b, _} = :binary.match(ci, ~s(bash scripts/ci_mark_main_red.sh "$sha"))
       assert a < b
     end
 
