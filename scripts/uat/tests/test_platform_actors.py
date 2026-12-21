@@ -11,7 +11,6 @@ import json
 import sys
 import threading
 import unittest
-from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -19,11 +18,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import runner  # noqa: E402
+from clock import freeze_for_case, frozen_clock, run_instant  # noqa: E402
 from fakes import SECRET, FakeServerCase, FakeStock, make_handler  # noqa: E402
 
 PLATFORM_TENANT = "bpm-default"  # the platform tenant of QA (the realm of admin-user)
 PLATFORM_USER = "admin-user"  # the platform administrator of the .env.uat group UAT_QA_ACTOR_ADMIN_USER_*
-TODAY = datetime.now(timezone.utc).strftime("%Y%m%d")
 
 
 def call(sid, method, path, body=None, expect=None, actor="admin", **extra):
@@ -48,6 +47,9 @@ class TwoServers(FakeServerCase):
 
     def setUp(self):
         super().setUp()
+        # the test and the runner read the same instant (T-4889): the seed of a name and the prefix the
+        # runner derives cannot fall on two different days when the run crosses midnight
+        self.clock = freeze_for_case(self, run_instant())
         self.platform_state = FakeStock()
         self.platform_state.users = {"platform-admin": PLATFORM_USER}
         self.platform_state.platform_roles = {"platform-admin"}
@@ -193,7 +195,7 @@ class PlatformResidue(TwoServers):
         return call("s1", "POST", "/api/v1/tenants", {"slug": slug}, {"status": 201}, actor=actor)
 
     def test_an_active_throwaway_tenant_is_residue(self):
-        slug = f"uat-tmp-{TODAY}-1"
+        slug = f"uat-tmp-{self.clock.today()}-1"
         process = proc("PLAT", [self.create(slug)])
         code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base), allow_create=True)
         self.assertEqual(code, 1)
@@ -209,7 +211,7 @@ class PlatformResidue(TwoServers):
         self.assertEqual(self.residue_row()["verdict"], "pass")
 
     def test_a_deactivated_throwaway_tenant_is_final(self):
-        slug = f"uat-tmp-{TODAY}-2"
+        slug = f"uat-tmp-{self.clock.today()}-2"
         process = proc("PLAT", [self.create(slug),
                                 call("s2", "POST", f"/api/v1/tenants/{slug}/deactivate", {}, {"status": 200},
                                      actor="platform-admin")])
@@ -218,7 +220,7 @@ class PlatformResidue(TwoServers):
         self.assertEqual(self.residue_row()["verdict"], "pass")
 
     def test_a_throwaway_tenant_that_existed_before_the_run_is_not_residue(self):
-        self.platform_state.tenants.append({"slug": f"uat-tmp-{TODAY}-3", "status": "active"})
+        self.platform_state.tenants.append({"slug": f"uat-tmp-{self.clock.today()}-3", "status": "active"})
         process = proc("PLAT", [call("s1", "GET", "/api/v1/tenants", actor="platform-admin")])
         code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base))
         self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
@@ -241,7 +243,7 @@ class AllowCreate(TwoServers):
         return call("s1", "POST", "/api/v1/tenants", {"slug": slug}, {"status": 201}, actor="platform-admin")
 
     def test_a_tenant_is_not_created_without_the_flag(self):
-        process = proc("PLAT", [self.create(f"uat-tmp-{TODAY}-4")])
+        process = proc("PLAT", [self.create(f"uat-tmp-{self.clock.today()}-4")])
         code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base))
         self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
         row = next(x for x in self.lines() if x["step"] == "s1")
@@ -250,23 +252,68 @@ class AllowCreate(TwoServers):
         self.assertEqual(self.platform_state.calls("POST", "/tenants"), [])
 
     def test_a_tenant_is_created_with_the_flag(self):
-        slug = f"uat-tmp-{TODAY}-5"
+        slug = f"uat-tmp-{self.clock.today()}-5"
         process = proc("PLAT", [self.create(slug)])
-        code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base), allow_create=True)
+        code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base),
+                                  allow_create=True)
         self.assertEqual(code, 1)  # the tenant it left behind is residue
         self.assertEqual(len(self.platform_state.calls("POST", "/tenants")), 1)
         row = next(x for x in self.lines() if x["step"] == "s1")
         self.assertEqual(row["verdict"], "pass")
 
     def test_the_second_create_of_the_day_is_skipped(self):
-        self.platform_state.tenants.append({"slug": f"uat-tmp-{TODAY}", "status": "active"})
-        process = proc("PLAT", [self.create(f"uat-tmp-{TODAY}-6")])
-        code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base), allow_create=True)
+        self.platform_state.tenants.append({"slug": f"uat-tmp-{self.clock.today()}", "status": "active"})
+        process = proc("PLAT", [self.create(f"uat-tmp-{self.clock.today()}-6")])
+        code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base),
+                                  allow_create=True)
         self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
         row = next(x for x in self.lines() if x["step"] == "s1")
         self.assertEqual(row["verdict"], "skipped")
         self.assertIn("already created today", row["error"])
         self.assertEqual(self.platform_state.calls("POST", "/tenants"), [])
+
+    def test_the_second_create_of_the_day_is_skipped_at_the_last_minute_of_the_day(self):
+        """The rolling nightly run crosses 00:00 UTC: the seed and the call must read the same day."""
+        with frozen_clock("2026-12-20T23:59:59Z") as clock:
+            self.platform_state.tenants.append({"slug": f"uat-tmp-{clock.today()}", "status": "active"})
+            process = proc("PLAT", [self.create(f"uat-tmp-{clock.today()}-6")])
+            code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base),
+                                      allow_create=True)
+        self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
+        row = next(x for x in self.lines() if x["step"] == "s1")
+        self.assertEqual(row["verdict"], "skipped")
+        self.assertIn("already created today", row["error"])
+        self.assertEqual(self.platform_state.calls("POST", "/tenants"), [])
+
+    def test_the_second_create_of_the_day_is_skipped_at_the_first_minute_of_the_day(self):
+        """The same test, one minute later: the day of the call is the day of the seed."""
+        with frozen_clock("2026-12-21T00:00:01Z") as clock:
+            self.platform_state.tenants.append({"slug": f"uat-tmp-{clock.today()}", "status": "active"})
+            process = proc("PLAT", [self.create(f"uat-tmp-{clock.today()}-6")])
+            code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base),
+                                      allow_create=True)
+        self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
+        row = next(x for x in self.lines() if x["step"] == "s1")
+        self.assertEqual(row["verdict"], "skipped")
+        self.assertIn("already created today", row["error"])
+        self.assertEqual(self.platform_state.calls("POST", "/tenants"), [])
+
+    def test_the_run_survives_a_midnight_crossing_between_the_seed_and_the_call(self):
+        """The clock moves between the seed and the call: the run must not fail.
+
+        The tenant of the day that ended does not block the create of the day that starts, and the tenant
+        the run creates is retired by the run itself: there is no residue and no failure."""
+        with frozen_clock("2026-12-20T23:59:59Z") as clock:
+            self.platform_state.tenants.append({"slug": f"uat-tmp-{clock.today()}", "status": "active"})
+        with frozen_clock("2026-12-21T00:00:01Z") as clock:
+            slug = f"uat-tmp-{clock.today()}-6"
+            process = proc("PLAT", [self.create(slug),
+                                    call("s2", "POST", f"/api/v1/tenants/{slug}/deactivate", {}, {"status": 200},
+                                         actor="platform-admin")])
+            code, _ = self.run_process(process, inputs={}, actors=self.actors(base_url=self.platform_base),
+                                      allow_create=True)
+        self.assertEqual(code, 0, (self.run_dir / "summary.md").read_text())
+        self.assertEqual(self.residue_row()["verdict"], "pass")
 
     def test_a_refusal_step_runs_without_the_flag(self):
         process = proc("PLAT", [call("s1", "POST", "/api/v1/tenants", {}, {"status": 403}, actor="platform-admin")])
@@ -277,7 +324,7 @@ class AllowCreate(TwoServers):
         self.assertEqual(len(self.platform_state.calls("POST", "/tenants")), 1)
 
     def test_a_refusal_step_that_creates_fails_and_the_tenant_is_retired(self):
-        slug = f"uat-tmp-{TODAY}-7"
+        slug = f"uat-tmp-{self.clock.today()}-7"
         process = proc("PLAT", [call("s1", "POST", "/api/v1/tenants", {}, {"status": 403}, actor="platform-admin")])
         # a fake that wrongly ACCEPTS the POST: the answer names the slug, the request body did not
         process["steps"][0]["do"]["body"] = {"slug": slug}

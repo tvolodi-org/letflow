@@ -4,7 +4,6 @@ age_at_least and unique_ids asserts on the collected set.
 Run: python3 -B -m unittest -v scripts/uat/tests/test_page_through.py   (from the repository root)
 """
 
-import datetime
 import io
 import json
 import sys
@@ -18,17 +17,16 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import runner  # noqa: E402
+from clock import freeze_for_case, run_instant  # noqa: E402
 from fakes import FakeServerCase  # noqa: E402
 
-NOW = datetime.datetime.now(datetime.timezone.utc)
 
+def pages_of(ids, ages, clock):
+    """The pages of the fake list: every row is `ages` days older than the instant of the clock.
 
-def stamp(days):
-    return (NOW - datetime.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def pages_of(ids, ages):
-    rows = [{"id": i, "created_at": stamp(a)} for i, a in zip(ids, ages)]
+    The clock is the one the runner reads (T-4889): the age of a row and the age the runner computes are
+    the same, whatever the wall clock does when the run crosses midnight."""
+    rows = [{"id": i, "created_at": clock.stamp(a)} for i, a in zip(ids, ages)]
     return [rows[0:2], rows[2:4], rows[4:5]]
 
 
@@ -69,7 +67,10 @@ def step(expect=None, **spec):
 class PageThrough(FakeServerCase):
     def setUp(self):
         super().setUp()
-        self.handler = type("H", (Lister,), {"pages": pages_of("abcde", [0, 1, 2, 3, 4]), "status": {},
+        # the test and the runner read the same instant (T-4889): the age of a row and the age the runner
+        # computes are the same, whatever the wall clock does when the run crosses midnight
+        self.clock = freeze_for_case(self, run_instant())
+        self.handler = type("H", (Lister,), {"pages": pages_of("abcde", [0, 1, 2, 3, 4], self.clock), "status": {},
                                              "count_off": False})
         srv = ThreadingHTTPServer(("127.0.0.1", 0), self.handler)
         threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
@@ -91,19 +92,19 @@ class PageThrough(FakeServerCase):
         self.assertEqual(row["verdict"], "pass", row)
 
     def test_no_old_rows_is_inconclusive_not_a_pass(self):
-        self.handler.pages = pages_of("abcde", [0, 0, 0, 0, 0])
+        self.handler.pages = pages_of("abcde", [0, 0, 0, 0, 0], self.clock)
         row = self.run_it(step({"age_at_least": {"seconds": 86400}}))
         self.assertEqual(row["verdict"], "blocked")
         self.assertIn("inconclusive: no old rows", row["error"])
 
     def test_a_duplicated_id_fails(self):
-        self.handler.pages = pages_of("abcad", [3, 3, 3, 3, 3])
+        self.handler.pages = pages_of("abcad", [3, 3, 3, 3, 3], self.clock)
         row = self.run_it(step({"unique_ids": True}))
         self.assertEqual(row["verdict"], "fail")
         self.assertIn("unique", row["error"])
 
     def test_a_duplicate_beats_inconclusive(self):
-        self.handler.pages = pages_of("abcad", [0, 0, 0, 0, 0])
+        self.handler.pages = pages_of("abcad", [0, 0, 0, 0, 0], self.clock)
         row = self.run_it(step({"age_at_least": 86400, "unique_ids": True}))
         self.assertEqual(row["verdict"], "fail")
 
