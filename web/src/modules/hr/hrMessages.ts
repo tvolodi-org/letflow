@@ -409,6 +409,10 @@ const en: Record<string, string> = {
   'hr.order.field.legalBasis': 'Legal basis',
   'hr.order.field.basis': 'Basis',
   'hr.order.field.reason': 'Reason',
+  // T-4913: the two fields of the cancelling section carry a label of their own, so that a label
+  // names ONE field of the order screen (the browser run looks a field up by its visible label).
+  'hr.order.field.cancelReason': 'Reason of the cancellation',
+  'hr.order.field.cancelBasis': 'Basis of the cancellation',
   'hr.order.field.card': 'Employee',
   'hr.order.field.amount': 'Amount, tenge',
   'hr.order.addLine': 'Add an employee',
@@ -1190,6 +1194,8 @@ const ru: Record<string, string> = {
   'hr.order.field.legalBasis': 'Правовое основание',
   'hr.order.field.basis': 'Основание',
   'hr.order.field.reason': 'Причина',
+  'hr.order.field.cancelReason': 'Причина отмены',
+  'hr.order.field.cancelBasis': 'Основание отмены',
   'hr.order.field.card': 'Сотрудник',
   'hr.order.field.amount': 'Сумма, тенге',
   'hr.order.addLine': 'Добавить сотрудника',
@@ -1966,6 +1972,8 @@ const kk: Record<string, string> = {
   'hr.order.field.legalBasis': 'Құқықтық негіз',
   'hr.order.field.basis': 'Негіз',
   'hr.order.field.reason': 'Себеп',
+  'hr.order.field.cancelReason': 'Жоюдың себебі',
+  'hr.order.field.cancelBasis': 'Жоюдың негізі',
   'hr.order.field.card': 'Қызметкер',
   'hr.order.field.amount': 'Сома, теңге',
   'hr.order.addLine': 'Қызметкер қосу',
