@@ -21,6 +21,8 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { definitionLabel } from '@/pages/dashboard/definitionLabels'
 import { useUiLocale } from '@/i18n/uiLocaleStore'
+import { useProcessBindingsList } from '@/hooks/useProcessBindings'
+import { processBindingsMessages } from '@/components/processBindings/processBindingsMessages'
 import { fillFeedback, useFeedbackMessages } from '@/components/ui/feedbackMessages'
 import { saveErrorText } from '@/utils/saveError'
 import { definitionsMessages } from './definitionsMessages'
@@ -65,6 +67,10 @@ export default function DefinitionListPage() {
   // REQ-371 §6: rollback has its own permission (DefinitionsRollback), narrower than
   // DefinitionsWrite. See lib/letflow/design/req371-rollback-withdrawal-screen.md §6.
   const canRollback = access.can(P.DefinitionsRollback)
+  // Process binding B8 (T-4881): which process runs, the standard or the tenant's copy (administrators only).
+  const canBind = access.can(P.ProcessBindingsManage)
+  const bindings = useProcessBindingsList(canBind)
+  const pbm = processBindingsMessages[uiLocale]
 
   // Debounce search query (300ms)
   const debouncedSearch = useDebounce(search, 300)
@@ -310,6 +316,18 @@ export default function DefinitionListPage() {
       ),
     },
   ]
+  if (canBind) {
+    columns.splice(3, 0, {
+      id: 'runs',
+      header: pbm.colRuns,
+      accessor: (def) => {
+        if ((bindings.data?.items ?? []).some((b) => b.definition_id === def.id)) {
+          return <span data-testid={`def-runs-${def.id}`}>{pbm.runsCopy}</span>
+        }
+        return def.owner_module ? <span data-testid={`def-runs-${def.id}`}>{pbm.runsStandard}</span> : null
+      },
+    })
+  }
 
   return (
     <PageLayout

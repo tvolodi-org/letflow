@@ -618,3 +618,7 @@ samp {
    ('Ед. изм.', 'Бірлік' of the Items list). The design-system rule 4 asks for no fixed width on a label,
    so a table opts in with the class `lf-table--wraphead`; a sortable header keeps its own button. */
 .lf-table--wraphead th:not(:has(button)) { white-space: normal; overflow-wrap: break-word; }
+
+/* Process binding B8 (T-4881): the stacked body of the bind block. */
+.lf-pbind { display: grid; gap: var(--space-3); }
+.lf-pbind > h3, .lf-pbind > p { margin: 0; }

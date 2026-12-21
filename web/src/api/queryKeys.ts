@@ -361,6 +361,13 @@ export const queryKeys = {
     user: (tenantId: string, id: string) => [...queryKeys.approvalRoutes.all(tenantId), 'user', id] as const,
   },
 
+  /** Process binding B8 (T-4881) — the tenant's bound copies. */
+  processBindings: {
+    all: (tenantId: string) => ['tenant', tenantId, 'process-bindings'] as const,
+    list: (tenantId: string) => [...queryKeys.processBindings.all(tenantId), 'list'] as const,
+    standard: (tenantId: string, key: string) => [...queryKeys.processBindings.all(tenantId), 'standard', key] as const,
+  },
+
   /** BP-DESIGNER-20 — scheduled jobs admin screen. */
   scheduledJobs: {
     all: (tenantId: string) => ['tenant', tenantId, 'scheduled-jobs'] as const,

@@ -43,6 +43,8 @@ export const P = {
   IntegrationMappingsManage: 'IntegrationMappingsManage',
   ApprovalRulesManage: 'ApprovalRulesManage',
   ApprovalRoutesManage: 'ApprovalRoutesManage',
+  /** Process binding B8 (T-4881): bind a tenant copy to a module's standard process. */
+  ProcessBindingsManage: 'ProcessBindingsManage',
   ScheduledJobsManage: 'ScheduledJobsManage',
   LedgerSettingsManage: 'LedgerSettingsManage',
   NumberSequencesManage: 'NumberSequencesManage',

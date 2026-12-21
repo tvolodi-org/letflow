@@ -48,6 +48,11 @@ vi.mock('@/hooks/useDefinitions', () => ({
   definitionKeys: { all: ['definitions'], list: () => ['definitions', 'list'] },
 }))
 
+// Process binding B8 (T-4881): the list reads the bound copies (the page has no query client in this suite).
+vi.mock('@/hooks/useProcessBindings', () => ({
+  useProcessBindingsList: vi.fn(() => ({ data: undefined, isError: false })),
+}))
+
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: vi.fn(),
 }))
