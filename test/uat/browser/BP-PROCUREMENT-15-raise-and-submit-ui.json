@@ -1,0 +1,101 @@
+{
+  "id": "BP-PROCUREMENT-15-raise-and-submit-ui",
+  "bp_entry": "BP-PROCUREMENT-15",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/procurement/procurementMessages.ts",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "department_option",
+    "unit_option"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "description": "BP-PROCUREMENT-15 (the map row of docs/bp/procurement.json), the walk of the form a requester raises a purchase request with: the administrator of the QA company opens the purchase requests from the menu, starts a new request in the pane of the list (the rule 2a of the design system: a record is written in the pane of the list, never on a page of its own), enters the header and one line, saves the draft and reads the totals the server calculated, and sends the draft for approval; the screen then names the number and the version of the issued request and says why the submit cannot be repeated. The credentials of the person come from the acceptance credential source of QA, never from this file: the runner reads them from UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME and UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD (the account of the tenant sss-co, a TENANT_ADMIN). The two reference values of the run are inputs too, because they are the tenant's own reference data: UAT_BROWSER_INPUT_DEPARTMENT_OPTION and UAT_BROWSER_INPUT_UNIT_OPTION carry the TEXT the pickers of the screen show for an active department (an org unit) and an active unit of measure (a catalogue unit), and the run types nothing of its own there. ENVIRONMENT (named, not hidden): the procurement module must be installed on the QA tenant (the module lifecycle screen of the tenant installs it once; the run does not install it, because the install route answers 409 'module already installed' when the module is there and the uninstall route is off on QA, the flag :modules_uninstall_enabled being false by default, so a run that installed it would make every run after it red). Nothing real is in the run: the texts of the request are the invented ones of the run, and the request of the run stays on the tenant (no route deletes a purchase request), recognisable by the run id in its justification. The first nightly verdict of this file settles it.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the purchase requests from the menu and starts a new request: the form opens in the pane of the list, and the list stays on the screen (its column of the numbers of the requests is still there).",
+      "ui": [
+        { "open": "menu:Заявки на закупку" },
+        { "click": "Новая заявка на закупку" },
+        { "expect_visible": "Создайте черновик с позициями и отправьте его на согласование." },
+        { "expect_visible": "Подразделение" },
+        { "expect_visible": "Строки" },
+        { "expect_visible": "Номер" },
+        { "screenshot": "the-new-request-form" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "The administrator enters the request: the department and the priority from the pickers of the screen, the justification and the date of the header, and one line with its kind, its description, its quantity, its unit and its estimated unit cost.",
+      "ui": [
+        { "select": { "Подразделение": "${department_option}" } },
+        { "select": { "Приоритет": "Обычный" } },
+        { "fill": { "Обоснование": "UAT ${run_id}: заявка на закупку" } },
+        { "fill": { "Нужна к дате": "31-12-${previous_month_year}" } },
+        { "select": { "Вид": "Материал" } },
+        { "fill": { "Описание": "UAT ${run_id}: тестовая позиция" } },
+        { "fill": { "Количество": "2" } },
+        { "select": { "Единица": "${unit_option}" } },
+        { "fill": { "Оценка за единицу": "10" } },
+        { "screenshot": "the-request-entered" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "The administrator saves the draft: the screen names the version of the saved draft and shows the totals the server calculated (two units at ten), never a total the browser made up.",
+      "ui": [
+        { "click": "Сохранить черновик" },
+        { "expect_text": "Черновик сохранён" },
+        { "expect_visible": "Итого:" },
+        { "screenshot": "the-draft-saved" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "tenant_admin",
+      "says": "The administrator sends the draft for approval: the screen names the number and the version of the issued request, and it says in words why the request cannot be sent again.",
+      "ui": [
+        { "click": "Отправить на согласование" },
+        { "expect_text": "Отправлено на согласование" },
+        { "expect_visible": "Заявка выпущена, и отправить её ещё раз нельзя." },
+        { "screenshot": "the-request-issued" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "A purchase request cannot be deleted by any route: the request of the run stays on the tenant, recognisable by the run id in its justification. This step only reads the list of the requests of the company, on the address of the company, so the request does not land on the platform host.",
+      "do": {
+        "api": "GET",
+        "path": "//${tenant_slug}.${hostname_suffix}/api/v1/modules/procurement/purchase-requests"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
