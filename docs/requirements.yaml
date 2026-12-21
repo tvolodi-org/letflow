@@ -58018,7 +58018,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-896 -- the order fields extend the work order of REQ-896; PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4226 carries no GitHub issue
+    gh: 5921
     # Source: task T-4226 design (state/tasks/T-4226/design.md), read on origin/main 305828443. The web half (classes screen, card section, order columns, combine-mode choice) is part 2 and is queued as its own task.
     description: >
       Why. Client 1 has about 1000 items; preventive work is planned once per equipment CLASS with a per-card
@@ -58046,7 +58046,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- the engine reads the classes, links, combine mode and order fields of REQ-914; PM order 7 Dec 2026 (D-269, D-244, D-243), task T-4227 carries no GitHub issue
+    gh: 5920
     # Source: task T-4227 design (state/tasks/T-4227/design.md), read on origin/main a30d35b6f. The daily sweep is M-7 C (BP-MAINTENANCE-27); the screens are part 2.
     description: >
       Why. The due dates of a class plan were only derived on read (REQ-914); nothing turned them into work.
@@ -58077,7 +58077,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-916 -- the sweep calls Plans.run/2 of REQ-916; PM order 7 Dec 2026 (D-269), task T-4228 carries no GitHub issue
+    gh: 5919
     # Source: task T-4228 design (state/tasks/T-4228/design.md), read on origin/main bb53001c4.
     description: >
       Why. Plans.run/2 (REQ-916) makes the orders only when a planner presses a button; nothing made them by
@@ -58101,7 +58101,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-922 -- M-8 follows the M-7 chain; PM order 7 Dec 2026 (D-269), task T-4229 carries no GitHub issue
+    gh: 5918
     # Source: task T-4229 design (state/tasks/T-4229/design.md), read on origin/main 82e24305b. Part 1 of 3: the phone sheet (part 2), the web/PWA tab (part 3) and the grant of the atom to a non-admin technician (decision D) are not in this entry.
     description: >
       Why. A technician must record the value of a meter (hours, km, cycles) of an item from the phone, so that
@@ -58128,7 +58128,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-923 -- M-9 follows the M-8 chain; PM order 7 Dec 2026 (D-269), task T-4230 carries no GitHub issue
+    gh: 5917
     # Source: task T-4230 design (state/tasks/T-4230/design.md), read on origin/main 16e3c8d30. Part 1: the screen (date picker on the order page and the card plan section) is part 2 and is not in this entry.
     description: >
       Why. A planner must move one due date (a holiday, a shutdown) without moving the whole series, and every
@@ -58152,7 +58152,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-924 -- M-10 follows the M-9 chain; PM order 7 Dec 2026 (D-269), task T-4231 carries no GitHub issue
+    gh: 5915
     # Source: task T-4231 design (state/tasks/T-4231/design.md), read on origin/main 6de37d4c1. Part 1 is the backend; the shared calendar component and the page (design section 5) are part 2 and are not in this entry.
     description: >
       Why. A planner must see the preventive work of the coming weeks: orders by planned date and the plan dates that
@@ -59051,7 +59051,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch); BP-PLATFORM-35..38, owner OK PM 7 Dec 2026 (D-253), task T-4218 carries no GitHub issue
+    gh: 5914
     # Source: task T-4218 design (state/tasks/T-4218/design.md). Core change (D-253).
     description: >
       Why. Letflow is hard-wired to Kazakhstan; the owner approved a country per company and a country data pack
@@ -59077,7 +59077,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it; owner D-268 point 5, task T-4258 carries no GitHub issue
+    gh: 5913
     # Source: task T-4258 design (state/tasks/T-4258/design.md). Core-adjacent change (D-253).
     description: >
       Why. A company edits its own copy of a print form and prints as it wishes (owner D-268 point 5); the editor
@@ -59100,7 +59100,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch)
+    gh: 5912
     # Source: task T-4219 design (state/tasks/T-4219/design.md). Core change (D-253). Delivered in three parts A, B, C; part A is T-4219.
     description: >
       Why. About 90 percent of document processes need approval by one, two or N people (owner D-265). The platform has
@@ -59126,7 +59126,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-917 -- no GitHub issue exists yet, the engine registers it
+    gh: 5911
     # Source: task T-4220 design (state/tasks/T-4220/design.md). Core change (D-253). Delivered in parts 2A..2E; part 2A is T-4220.
     description: >
       Why. A real approval is often several people in a fixed order (operator, specialist, boss), each stage with its own who
@@ -59151,7 +59151,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-914 -- no GitHub issue exists yet, the engine registers it (the lint needs a live open entry of the same unregistered batch); BP-MES-10, D-269, task T-4250 carries no GitHub issue
+    gh: 5910
     # Source: task T-4250 design (state/tasks/T-4250/design.md), D-269, BP-MES-10, docs/design/mes/13-phase1-plan.md section S2, decision 0087.
     description: >
       Why. Quality can set a lot to quarantine or rejected (MES-L1), but nothing stops a held lot from leaving stock.
@@ -59176,7 +59176,7 @@ requirements:
     owner: FRONTEND-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-915 -- no code dependency; the marker only needs a live pending anchor because the task has no GitHub issue; PM order 8 Dec 2026 (D-269, backlog A9), task T-4249 carries no GitHub issue
+    gh: 5909
     description: >
       Why. Today the six settings of the assets module can only be changed by a raw PUT. Who benefits: the
       company administrator (whoever holds ModulesManage, D-269). What. A page under web/src/modules/assets/settings
@@ -59197,7 +59197,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- no pending dependency (the writers it exposes are on main, mes_core 0.2.0); M1 has no REQ (delivered by T-1841 without an entry); check_deferral_staleness S1 may flag it
+    gh: 5908
     # Source: task T-4939 (PM 22 Dec 2026, owner GO for MES phase 1); docs/design/mes/13-phase1-plan.md sections 3 (row M2), 4.2, 9, 12 and 13 item 1, read on origin/main; docs/design/mes/10-batch-slice-P2.md section 7; decision docs/migration/decisions/0087-mes-posting-without-third-copy.md D7; code read on origin/main: lib/letflow/modules/mes_core/recipes.ex, lib/letflow/modules/mes_core/mes_core.ex (version 0.5.0, permissions: [], route_policies: []), test/letflow/modules/mes_core/recipes_test.exs R-01..R-10.
     description: >
       Why. The recipe writers of plan task M2 (Letflow.Modules.MesCore.Recipes: create_recipe/3, create_version/3,
@@ -59230,7 +59230,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-926 -- the work-order routes reuse the permission pair and the route file of M2; two tasks that add a permission must not run in the same round (plan section 11)
+    gh: 5907
     # Source: task T-4939; docs/design/mes/13-phase1-plan.md sections 3 (row M3) and 11; lib/letflow/modules/mes_core/work_orders.ex (create_work_order/3, transition/4, record_batch/4, @flow), test/letflow/modules/mes_core/work_orders_test.exs W-01..W-08, read on origin/main.
     description: >
       Why. The work order and batch record writers (commit 86a46570c) have no route. What. Routes under
@@ -59256,7 +59256,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-927 -- the batch event register refers to the work order and batch record of M3
+    gh: 5906
     # Source: task T-4939; docs/migration/decisions/0087-mes-posting-without-third-copy.md D1, D1a, D4, D7; plan section 3 row M4, sections 6 and 12; stock already carries the handlers post_batch_consume and post_batch_produce and the causes batch_consume and batch_produce (lib/letflow/modules/stock/stock.ex, lib/letflow/modules/stock/handlers.ex; BP-MES-06, stock 0.30.0); lib/letflow/modules/write_handler_spec.ex (posts_ledger names a registration of the SAME manifest), read on origin/main.
     description: >
       Why. Decision 0082 allows a mes_core definition to call a stock handler only when the same node also carries
@@ -59285,7 +59285,7 @@ requirements:
     owner: ELIXIR-DEV
     status: pending
     stage: S7
-    # impl_order: UNREGISTERED -- blocked-by: REQ-928 -- needs the mes_core ledger registration and the MesBatchPost permission
+    gh: 5905
     # Source: task T-4939; plan sections 3 (row M4), 5 (S1), 6; docs/design/mes/10-batch-slice-P2.md; lib/letflow/modules/catalog_items/lots.ex (create_lot/3: only quarantine or absent quality_status at birth, MES-L1); REQ-920 (composed posting guard, held lots cannot be consumed once lot_hold_enabled is on); decision 0082 and 0087, read on origin/main.
     description: >
       Why. Without these routes a batch cannot take ingredients out of stock or put product in, the core of the MES
