@@ -1,0 +1,101 @@
+{
+  "id": "BP-TENANT-ADMIN-25-my-settings-and-reports-ui",
+  "bp_entry": "BP-TENANT-ADMIN-25",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-25 (My settings and problem reports) in the browser, for the QA administrator (uat-browser-admin) of the platform tenant: the person sets their OWN document-layout preference on the screen 'My settings' and saves it, then reports a problem from the top bar and finds their own report in 'My reports'. The persona is the QA administrator the existing scenarios use; the two screens are open to EVERY signed-in user (the route wrappers hold no permission), so no role or seed of its own is needed and nothing of the run is left behind: the report of the run is the administrator's own row and the preference is put back to the tenant default in the cleanup. The catalogue of the screens is split over three files (web/src/pages/me/mySettingsMessages.ts, web/src/pages/me/myProblemReportsMessages.ts, web/src/components/layout/reportProblemMessages.ts), so this file names none and every label was read against those three files by hand. The text of the report is invented ('UAT <run id>: ...'), never a real problem.",
+  "inputs": ["run_id"],
+  "defaults": {},
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Setup: the administrator's OWN layout preference is set to Tabs through the route, so the switch of the screen is a real change whatever the tenant default is. The body is the product's own shape (the preferences map under 'preferences').",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/me/preferences",
+        "body": { "preferences": { "ui.document_layout": "tabs" } }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator opens their own settings from the top bar of the screen and the section of the document layout is on it.",
+      "ui": [
+        { "click": "My settings" },
+        { "expect_visible": "My settings" },
+        { "expect_visible": "Document layout" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator picks the other arrangement (the radio of the picker is addressed by its own test id, because the label of the option carries the hint of the option too) and saves it: the person sees the success text of the screen.",
+      "ui": [
+        { "click": { "id": "layout-option-row" } },
+        { "click": "Save" },
+        { "expect_text": "Settings saved." }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The administrator opens their own reports: the screen of the reports of the person.",
+      "ui": [
+        { "open": "/me/problem-reports" },
+        { "expect_visible": "My reports" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The administrator reports a problem from the top bar, writes what happened, agrees to send it and sends it: the person sees the receipt with the number of the report.",
+      "ui": [
+        { "click": "Report a problem" },
+        { "expect_visible": "What happened?" },
+        { "fill": { "What happened?": "UAT ${run_id}: the report of the run" } },
+        { "click": { "id": "report-consent" } },
+        { "click": "Send" },
+        { "expect_text": "Received. Your number is" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U6",
+      "actor": "admin",
+      "says": "The receipt leads to the reports of the person, and the report of the run is in the list with its own text.",
+      "ui": [
+        { "click": "See my reports" },
+        { "expect_row": "UAT ${run_id}: the report of the run" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The preference of the administrator is put back to the tenant default (a null value resets the key), so the next run starts from the same state.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/me/preferences",
+        "body": { "preferences": { "ui.document_layout": null } }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "The reports of the administrator are read: the report of the run is listed (the server answers only the rows of the person).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/problem-reports"
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "id": "BP-TENANT-ADMIN-31-help-and-templates-ui",
+  "bp_entry": "BP-TENANT-ADMIN-31",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "Row BP-TENANT-ADMIN-31 (Read help topics, prints, official forms and master-data import screens) in the browser, for the QA administrator (uat-browser-admin) of the platform tenant: the administrator opens the three screens of the administration menu that this row names and reads their titles. The screens are behind their own permission (RequirePermission in web/src/router.tsx), and the persona of the run holds every one of them on the platform tenant. LIMIT (named, not hidden): the HELP TOPIC is not walked here, because the row itself says that GET /api/v1/help/resolved answers 404 by design when no help text is written for a screen, so a fresh tenant has no stable expected answer for it (the gap of the row, refreshed on 2 Dec 2026); and the DATA of the three screens belongs to the documents and entities areas, so this walk reads the screens, not the documents behind them. The catalogues of the three screens are three files (web/src/pages/admin/printTemplatesMessages.ts, web/src/pages/admin/official-forms/officialFormsMessages.ts, web/src/i18n/importMessages.ts), so this file names none and every label was read against those three files by hand.",
+  "inputs": ["run_id"],
+  "defaults": {},
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The administrator opens the screen of the print templates: the title of the screen is on it.",
+      "ui": [
+        { "open": "/admin/print-templates" },
+        { "expect_visible": "Print templates" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator opens the screen of the official forms: the title of the screen is on it.",
+      "ui": [
+        { "open": "/admin/official-forms" },
+        { "expect_visible": "Official forms" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator opens the screen of the import of the master data: the title of the screen is on it.",
+      "ui": [
+        { "open": "/admin/import" },
+        { "expect_visible": "Import master data" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The access of the administrator is read: the screens of this row are behind the permissions of the menu, and the person holds them.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/me/access"
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}

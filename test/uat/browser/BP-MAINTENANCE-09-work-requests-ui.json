@@ -1,0 +1,104 @@
+{
+  "id": "BP-MAINTENANCE-09-work-requests-ui",
+  "bp_entry": "BP-MAINTENANCE-09",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/maintenance/maintenanceMessages.ts",
+  "description": "The screens of the work requests (BP-MAINTENANCE-09, REQ-898): the list of the requests, the form of a new request in the pane of the list (the rule 2a) and the refusal the screen shows in words. The persona is the QA administrator uat-browser-admin the leg logs in (the 'admin' actor of the format page). The equipment is NOT chosen: the picker holds the ACTIVE asset cards of the tenant and their texts are data (the run does not know them and does not invent them), so the walk saves without the equipment and proves the refusal of the screen. The walk of the record page (a request opened from the list) needs an equipment card, a seed this leg cannot create: the cards live in the assets module, whose screens carry another catalogue. The release flag :maintenance_enabled is false in config/config.exs, so the module answers 404 on QA until the owner turns it on (M-3): the verdict of this file comes after that decision.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Open the list of the work requests.",
+      "ui": [
+        {
+          "open": "/admin/maintenance/requests"
+        },
+        {
+          "expect_visible": "Заявки на обслуживание"
+        },
+        {
+          "expect_visible": "Статус"
+        },
+        {
+          "screenshot": "requests-list"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "Open the form of a new request: it opens in the pane of the list, and the list stays on the screen.",
+      "ui": [
+        {
+          "click": "Сообщить о проблеме"
+        },
+        {
+          "expect_visible": "Что случилось?"
+        },
+        {
+          "expect_visible": "Оборудование"
+        },
+        {
+          "screenshot": "request-form"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "Write the fault (an invented one) and save without the equipment: the screen refuses in words, under the field.",
+      "ui": [
+        {
+          "fill": {
+            "Что случилось?": "Уат Тестов: оборудование не запускается"
+          }
+        },
+        {
+          "click": "Сохранить"
+        },
+        {
+          "expect_visible": "Такое оборудование не найдено."
+        },
+        {
+          "screenshot": "request-refused"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Close the form with Cancel: the pane of the form closes and the list is back.",
+      "ui": [
+        {
+          "click": "Отмена"
+        },
+        {
+          "expect_not_text": "Что случилось?"
+        },
+        {
+          "expect_visible": "Заявки на обслуживание"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Nothing was written: the screen refused the form before it was sent. The list of the requests must answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/requests"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

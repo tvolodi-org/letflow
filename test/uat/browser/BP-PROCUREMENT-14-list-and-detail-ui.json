@@ -1,0 +1,134 @@
+{
+  "id": "BP-PROCUREMENT-14-list-and-detail-ui",
+  "bp_entry": "BP-PROCUREMENT-14",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/procurement/procurementMessages.ts",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "department_id",
+    "unit_id"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "password",
+      "username": "${tenant_admin_username}",
+      "password": "${tenant_admin_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "description": "BP-PROCUREMENT-14 (the map row of docs/bp/procurement.json), the walk of the screen a person reads the purchase requests on: the list (the columns of the screen, the status filter) and the record in the pane of the list (its state, its version, its fulfilment and its decisions). The request of the run is made through the API of the company (the API prepares the data, the screen is what the run reads), because the row is about READING the screen and not about raising a request: the API step sends the create and the submit of the request and keeps its number; the browser steps then open the list, find that row, open it and read what the pane of the record says. The credentials of the person come from the acceptance credential source of QA, never from this file: the runner reads them from UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME and UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD (the account of the tenant sss-co, a TENANT_ADMIN; the module declares no role grants of its own, so the tenant administrator holds the read, decide and line permissions today and sees the whole queue of the approver). The two reference values of the run are inputs too, because they are the tenant's own reference data: UAT_BROWSER_INPUT_DEPARTMENT_ID and UAT_BROWSER_INPUT_UNIT_ID carry the id of an active department (an org unit) and of an active unit of measure (a catalogue unit). ENVIRONMENT (named, not hidden): the procurement module must be installed on the QA tenant (the module lifecycle screen of the tenant installs it once; the run does not install it, because the install route answers 409 'module already installed' when the module is there and the uninstall route is off on QA, the flag :modules_uninstall_enabled being false by default). Nothing real is in the run: the texts of the request are the invented ones of the run, and the request of the run stays on the tenant (no route deletes a purchase request), recognisable by the run id in its justification. The first nightly verdict of this file settles it.",
+  "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The request of the run is made through the API of the company: one draft with one line of the run. The API prepares the data, the screen is what the run reads.",
+      "do": {
+        "api": "POST",
+        "path": "//${tenant_slug}.${hostname_suffix}/api/v1/modules/procurement/purchase-requests",
+        "body": {
+          "department_id": "${department_id}",
+          "justification": "UAT ${run_id}: заявка на закупку",
+          "required_date": "2099-12-31",
+          "priority": "normal",
+          "lines": [
+            {
+              "kind": "material",
+              "description": "UAT ${run_id}: тестовая позиция",
+              "quantity": "2",
+              "unit_id": "${unit_id}",
+              "estimated_unit_cost": "10"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201
+      },
+      "save": {
+        "document_id": "$.document_id"
+      }
+    },
+    {
+      "id": "S2",
+      "actor": "tenant_admin",
+      "says": "The draft is sent for approval, so the request of the run is an issued version with a number of its own. The number is read here and never written in the file.",
+      "do": {
+        "api": "POST",
+        "path": "//${tenant_slug}.${hostname_suffix}/api/v1/modules/procurement/purchase-requests/${document_id}/submit",
+        "body": {
+          "version_no": 1,
+          "content_hash": null,
+          "idempotency_key": "uat-${run_id}-submit"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "number": "$.number"
+      }
+    },
+    {
+      "id": "U1",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the purchase requests from the menu: the list of the screen holds the columns of the requests, and the request of the run is one of its rows, with its number.",
+      "ui": [
+        { "open": "menu:Заявки на закупку" },
+        { "expect_visible": "Номер" },
+        { "expect_visible": "Заявитель" },
+        { "expect_visible": "Статус" },
+        { "expect_row": "${number}" },
+        { "record_text": "the list of the purchase requests" },
+        { "screenshot": "the-list-of-the-requests" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "tenant_admin",
+      "says": "The administrator filters the list by its state: the request of the run is an issued one, so it stays in the list of the submitted requests.",
+      "ui": [
+        { "select": { "Статус": "Отправлена" } },
+        { "expect_row": "${number}" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the row of the request: the record is in the pane of the list. The row is addressed by the test id of its state, because every row of the list carries a state pill and the text of a row is not a name of its own. The pane shows the version of the request, its fulfilment and its decisions (none yet).",
+      "ui": [
+        { "click": { "id": "pr-row-status-${document_id}" } },
+        { "expect_visible": "Версия" },
+        { "expect_visible": "Исполнение" },
+        { "expect_visible": "Решения" },
+        { "expect_text": "Решений пока нет." },
+        { "screenshot": "the-record-of-the-request" }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "tenant_admin",
+      "says": "A purchase request cannot be deleted by any route: the request of the run stays on the tenant, recognisable by the run id in its justification. This step only reads the list of the requests of the company, on the address of the company, so the request does not land on the platform host.",
+      "do": {
+        "api": "GET",
+        "path": "//${tenant_slug}.${hostname_suffix}/api/v1/modules/procurement/purchase-requests"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

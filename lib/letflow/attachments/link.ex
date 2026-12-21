@@ -1,6 +1,7 @@
 defmodule Letflow.Attachments.Link do
   @moduledoc """
-  One attachment of an owner (T-2040): owner kind + id, purpose, position, main flag, caption and the
+  One attachment of an owner (T-2040): owner kind + id, purpose, position, main flag, caption, the file name
+  of a document and the
   blob (and optional thumbnail blob) it points at. No bytes here.
   """
   use Ecto.Schema
@@ -14,6 +15,7 @@ defmodule Letflow.Attachments.Link do
     field(:position, :integer)
     field(:is_main, :boolean, default: false)
     field(:caption, :string)
+    field(:file_name, :string)
     field(:blob_id, :binary_id)
     field(:thumb_blob_id, :binary_id)
     field(:uploaded_by, :binary_id)
