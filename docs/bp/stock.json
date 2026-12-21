@@ -4603,11 +4603,7 @@
           "Letflow.Modules.Stock.ConclusionAttachments.upload",
           "Letflow.Modules.Stock.ConclusionAttachments.replace",
           "Letflow.Modules.Stock.ConclusionAttachments.delete",
-          "Letflow.Modules.Stock.ConclusionAttachments.content",
-          "Letflow.Attachments.add",
-          "Letflow.Attachments.list_summaries",
-          "Letflow.Attachments.content",
-          "Letflow.Attachments.delete"
+          "Letflow.Modules.Stock.ConclusionAttachments.content"
         ],
         "route": [
           "GET /api/v1/modules/stock/conclusions/:id/attachments",
