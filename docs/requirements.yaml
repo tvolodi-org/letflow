@@ -59192,3 +59192,124 @@ requirements:
       - "3. Expiry reminders: an absent key shows off and sends no number; turning on leaves the days empty and required; turning off removes the key (W4, W4b); nothing edited sends no PUT (W5)."
       - "4. Errors show next to the field and the not-installed and load-error states exist (W8, W9); the strings exist in en, ru and kk (assetsSettingsModel.test.ts, W6)."
       - "5. The nav item shows only with ModulesManage and the route is refused without it (assetsModule.nav.test.tsx, navVisibility.test.ts, navRoleWalk.test.tsx)."
+  - id: REQ-926
+    title: "MES M2: routes and the permission for recipes, recipe versions and ingredient lines, and the approval freeze, on top of the recipe writers already on main (mes_core 0.2.0; BP-MES-11, extends BP-MES-04)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- no pending dependency (the writers it exposes are on main, mes_core 0.2.0); M1 has no REQ (delivered by T-1841 without an entry); check_deferral_staleness S1 may flag it
+    # Source: task T-4939 (PM 22 Dec 2026, owner GO for MES phase 1); docs/design/mes/13-phase1-plan.md sections 3 (row M2), 4.2, 9, 12 and 13 item 1, read on origin/main; docs/design/mes/10-batch-slice-P2.md section 7; decision docs/migration/decisions/0087-mes-posting-without-third-copy.md D7; code read on origin/main: lib/letflow/modules/mes_core/recipes.ex, lib/letflow/modules/mes_core/mes_core.ex (version 0.5.0, permissions: [], route_policies: []), test/letflow/modules/mes_core/recipes_test.exs R-01..R-10.
+    description: >
+      Why. The recipe writers of plan task M2 (Letflow.Modules.MesCore.Recipes: create_recipe/3, create_version/3,
+      add_line/3, approve_version/3, ISA-95 master recipe with versions, ISO 9001 controlled records) are merged
+      (commit 0061ec1a2) but have no route and no permission, so nobody can use them. What. mes_core gains one
+      read permission and one write permission and the routes below under /api/v1/modules/mes_core, every route
+      calling the existing writer unchanged. Both permissions have no role_grants: only the TENANT_ADMIN and
+      PLATFORM_ADMIN catch-alls hold them (docs/roles.md, the mes_core paragraph; the operator, shift lead,
+      QC analyst and QA releaser roles are plan task M10, not here). Not: no screen; no tolerance enforcement
+      (a tolerance is stored only, as the writer does today; whether a batch outside it is blocked or warned
+      is plan section 13 item 1, an owner decision, see the summary); no change to the writers or to the
+      stored entity types; no conversion of units. Extends BP-MES-04 (the planned negative-process row) with the recipe
+      part; the build slice writes BP-MES-11 (recipe: create, version, line, approve, freeze) and sets the BP-MES-04
+      description for the recipe routes. Practice: ISA-95 / IEC 62264 master recipe and ISO 9001 clause 7.5.3 controlled
+      records (already named in recipes.ex).
+    depends_on: []
+    acceptance_criteria:
+      - "1. Permissions: mes_core declares MesRecipeRead and MesRecipeManage (tenant scope, no role_grants), each named in route_policies of its routes; priv/permission_matrix/modules/mes_core.golden and docs/roles.md (mes_core paragraph) are regenerated and updated, the version moves above 0.5.0 (the next free one at implement time), and test/letflow/module_upgrade/previous_pack_test.exs G1 pin is moved."
+      - "2. POST /api/v1/modules/mes_core/recipes (MesRecipeManage) body product_item_id, code, name creates a recipe: 201 with the recipe; a second recipe for the same product or the same code answers 409 (R-02 shape); an inactive or unknown product answers 422 naming the field."
+      - "3. POST /recipes/:id/versions makes the next draft version (numbers start at 1): 201. POST /recipes/:id/versions/:version_id/lines (item_id, uom_id, quantity, tolerance_pct) adds a line to a DRAFT version: 201; the unit must be the item's base unit (422 uom_invalid), quantity a decimal text above 0 and tolerance_pct a decimal text 0..100 (422 naming the field; R-04 shape)."
+      - "4. POST /recipes/:id/versions/:version_id/approve: 200 for a draft version with at least one line (status approved, approver and time stored, the earlier approved version of the recipe becomes superseded in the same transaction); a version with no line answers 409 no_lines and stays draft (R-05); a refused supersede rolls both versions back (R-10)."
+      - "5. Approval freeze, as a table: on a version with status approved or superseded, POST .../lines answers 409 version_frozen and nothing is written; a second approve of an approved version answers 409; POST /recipes/:id/versions on a recipe is still allowed (a change is a new version). Each refusal row has a router test (recipes_routes_test.exs, new)."
+      - "6. Reads: GET /recipes, GET /recipes/:id, GET /recipes/:id/versions/:version_id (with its lines) answer 200 for MesRecipeRead; an id of another type or of another company answers the same 404 body as an unknown id (R-07, R-09, INV-5); the tenant comes from the token only, no tenant identifier in a path or body (INV-1, INV-10)."
+      - "7. Every write route requires an Idempotency-Key header (the writer raises without one, R-08): missing key answers 400 and writes nothing; a replayed key answers the stored result and writes no second row; every write writes one audit entry in the same transaction as the record (Recipes moduledoc)."
+      - "8. D-170 negatives, each a test of the router: (a) crafted completion: a body that sets status approved, approved_by or approved_at on create or add-line is refused 422 or ignored with nothing stored, the status changes only through the approve route; (b) cross-company: a TENANT_ADMIN of company B asking company A's recipe, version or line id gets the uniform 404 and a company-A id in a write body is refused with the same 404; (c) permission matrix per route: STOREKEEPER, TENANT_AUDITOR and an API token without the permission are refused 403 on every write route and TENANT_AUDITOR on every route, TENANT_ADMIN holds both; (d) no credential and an unknown host answer the platform's standard 401 and 404."
+      - "9. The generic entity routes still answer 403 for the three recipe types (managed types, unchanged)."
+      - "10. Tests that do not run under lf.sh test by mapping are named and run: test/letflow/api/authorization_enforcement_test.exs, route_scope_self_service_test.exs, route_scope_resolver_test.exs, tenant_admin_routes_test.exs, permission_matrix_test.exs, and the route-count pins (grep length(snapshot) == across test/)."
+  - id: REQ-927
+    title: "MES M3: routes and the permission for the work order (number WO-year-sequence, status flow draft, released, in_progress, completed, cancelled) and the batch record, on top of the writers already on main (mes_core 0.3.0; BP-MES-12, extends BP-MES-04)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-926 -- the work-order routes reuse the permission pair and the route file of M2; two tasks that add a permission must not run in the same round (plan section 11)
+    # Source: task T-4939; docs/design/mes/13-phase1-plan.md sections 3 (row M3) and 11; lib/letflow/modules/mes_core/work_orders.ex (create_work_order/3, transition/4, record_batch/4, @flow), test/letflow/modules/mes_core/work_orders_test.exs W-01..W-08, read on origin/main.
+    description: >
+      Why. The work order and batch record writers (commit 86a46570c) have no route. What. Routes under
+      /api/v1/modules/mes_core calling Letflow.Modules.MesCore.WorkOrders unchanged, guarded by two new atoms
+      MesWorkOrderRead and MesWorkOrderManage (no role_grants; TENANT_ADMIN and PLATFORM_ADMIN catch-alls only,
+      roles are plan task M10). Practice: ISA-95 / IEC 62264 production order and ISA-88 batch record, ISO 9001
+      clause 7.5.3 controlled records. Not: no posting to stock (that is M4a and M4b), no screen, no QC and no
+      deviation routes (M6, M9 are separate). Extends BP-MES-04 (work-order negatives); the build slice writes
+      BP-MES-12 (work order from an approved recipe version to completed).
+    depends_on: [REQ-926]
+    acceptance_criteria:
+      - "1. The two atoms are declared with route_policies, the golden, docs/roles.md and the previous_pack G1 pin move, as REQ-926 criterion 1."
+      - "2. POST /api/v1/modules/mes_core/work-orders (MesWorkOrderManage; recipe_version_id, quantity, uom_id) answers 201 with number WO-<year>-<6 digits>, status draft; the sequence restarts every calendar year (UTC) and two orders never share a number (W-01, W-02); a version that is not approved answers 409 version_not_approved; a unit other than the product's base unit answers 422 uom_invalid; a quantity not above 0 answers 422 naming the field (W-03)."
+      - "3. Status flow as a table, POST /work-orders/:id/transition with to: draft -> released, cancelled; released -> in_progress, cancelled; in_progress -> completed, cancelled; completed and cancelled -> nothing. Every other step answers 409 transition_refused, an unknown target 422 status_invalid, nothing written (W-04, W-05)."
+      - "4. completed needs at least one batch record: otherwise 409 no_batches and the order stays in_progress."
+      - "5. POST /work-orders/:id/batches (lot_code, quantity) answers 201 with batch_no counting from 1, only on an in_progress order (else 409 order_not_in_progress); the recorder and time are stored; there is no route that updates or deletes a batch record (W-06, W-07)."
+      - "6. Reads: GET /work-orders, GET /work-orders/:id (with its batch records) for MesWorkOrderRead; another company's id or an unknown id answer one uniform 404 (INV-5)."
+      - "7. Every write route needs an Idempotency-Key header (400 when missing, replay writes nothing twice) and writes one audit entry in the same transaction (W-08)."
+      - "8. D-170 negatives, each a router test: (a) crafted completion: a create body or a batch body carrying status, number, batch_no, recorded_by or recorded_at never sets them (refused or ignored), and a completed order cannot be re-opened by any body; (b) cross-company: company B's TENANT_ADMIN gets the uniform 404 for company A's order id on every route, and a recipe_version_id of company A in company B's create body answers the same 404; (c) permission matrix per route as REQ-926 criterion 8c; (d) no credential and an unknown host as REQ-926 criterion 8d."
+      - "9. The route-count and registration pins named in REQ-926 criterion 10 are re-derived after the merge of REQ-926."
+  - id: REQ-928
+    title: "MES M4a: the small mes_core batch ledger registration, its posting handler and the post permission, so that a mes_core process definition may call the stock batch handlers (decision 0087 D1a, decision 0082); no route yet (BP-MES-13)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-927 -- the batch event register refers to the work order and batch record of M3
+    # Source: task T-4939; docs/migration/decisions/0087-mes-posting-without-third-copy.md D1, D1a, D4, D7; plan section 3 row M4, sections 6 and 12; stock already carries the handlers post_batch_consume and post_batch_produce and the causes batch_consume and batch_produce (lib/letflow/modules/stock/stock.ex, lib/letflow/modules/stock/handlers.ex; BP-MES-06, stock 0.30.0); lib/letflow/modules/write_handler_spec.ex (posts_ledger names a registration of the SAME manifest), read on origin/main.
+    description: >
+      Why. Decision 0082 allows a mes_core definition to call a stock handler only when the same node also carries
+      a posting line of mes_core itself, and mes_core has no ledger today (permissions: [], no handlers). Decision
+      0087 D1a chose option (i): a small ledger registration of mes_core. What. mes_core gains (1) a ledger
+      registration for a batch event register that holds NO stock quantity (it is not a stock ledger and not a third
+      copy of the posting code, 0087 D2); (2) one posting handler of mes_core that writes one batch-event leg per
+      consume or produce event, built from the core Letflow.Ledger.HandlerPost; (3) the permission MesBatchPost,
+      which the completing principal needs together with the stock post permission of its registration (0082
+      "Choice"); no role_grants (TENANT_ADMIN and PLATFORM_ADMIN catch-alls only; M5 and M10 grant the roles);
+      (4) mes_core stays listing stock in depends_on (it does already) and the version moves. Not: no route and
+      no process definition (M4b), no change to the stock module (the stock lane belongs to S1 and S2), no screen.
+      The BP row BP-MES-13 (batch event register and the cross-module posting line) is written by this slice and
+      extends BP-MES-06, which says the per-cause cross-tenant test of 0087 D7 is due in M4.
+    depends_on: [REQ-927]
+    acceptance_criteria:
+      - "1. The manifest of mes_core declares a ledger registration with a name distinct from stock, a policy that accepts only the batch-event causes, and one handler with posts_ledger naming that registration; Letflow.Modules.Catalog.validate/1 accepts it (Catalog rule 10) and the manifest hash golden moves on purpose; registration_test.exs and install_test.exs are updated."
+      - "2. A definition node that carries the mes_core posting line and a stock.post_batch_consume line is accepted by Letflow.Definitions.ModuleWrites; each of the four refusals of 0087 D1a answers its code: no own line module_write_stamp_mismatch, stock not in depends_on module_write_stamp_mismatch, stock not installed module_write_module_not_installed, stock at another hash module_write_hash_mismatch (module_writes_cross_module_test.exs shape)."
+      - "3. The permission MesBatchPost is declared with route_policies naming it, has no role_grants, is in the regenerated permission matrix golden and docs/roles.md; a completing principal who holds the mes_core post permission but not the stock post permission (or the reverse) is refused 403 and nothing is written to either ledger."
+      - "4. The batch event register holds no stock quantity: a test sums its legs and asserts the stock balances are unchanged by a mes_core-only posting, and a source scan proves no copy of Letflow.Modules.Stock.Documents code is in lib/letflow/modules/mes_core/ (0087 D2)."
+      - "5. Cross-tenant negative test (0087 D7): a batch event of company A is never visible in or affected by a posting of company B; the tenant comes from the token, no tenant identifier in the handler arguments (INV-1, INV-10)."
+      - "6. The mes_core version moves, min_upgradable_from stays, the previous_pack G1 pin and a previous-pack upgrade test (plan section 12 caveat C4) are added; the plan and apply of the upgrade is step-less or its steps are listed; the rollback works."
+      - "7. A tenant that does not install mes_core is unchanged: no setting, no environment variable is added."
+  - id: REQ-929
+    title: "MES M4b: batch consume and produce routes for a work order in progress, calling the stock handlers batch_consume and batch_produce; the produced lot is born in quarantine (BP-MES-14, extends BP-MES-04 and BP-MES-06)"
+    owner: ELIXIR-DEV
+    status: pending
+    stage: S7
+    # impl_order: UNREGISTERED -- blocked-by: REQ-928 -- needs the mes_core ledger registration and the MesBatchPost permission
+    # Source: task T-4939; plan sections 3 (row M4), 5 (S1), 6; docs/design/mes/10-batch-slice-P2.md; lib/letflow/modules/catalog_items/lots.ex (create_lot/3: only quarantine or absent quality_status at birth, MES-L1); REQ-920 (composed posting guard, held lots cannot be consumed once lot_hold_enabled is on); decision 0082 and 0087, read on origin/main.
+    description: >
+      Why. Without these routes a batch cannot take ingredients out of stock or put product in, the core of the MES
+      trace question (raw lot to finished lot). What. Two write routes and one read route under
+      /api/v1/modules/mes_core on an in_progress work order (REQ-927): consume posts the recipe ingredients as stock
+      cause batch_consume, produce creates the output lot with quality_status quarantine through the catalog_items
+      lot writer and posts it as stock cause batch_produce, both with the batch record id as related_document_id,
+      both through one process definition of mes_core whose node carries the mes_core posting line and the stock
+      handler line (0082). The completing principal needs MesBatchPost and the stock post permission. Not: no
+      conversion of units (the line carries the item's base unit; conversion is on request only, plan section 4.2),
+      no tolerance block (plan section 13 item 1, an owner decision), no reversal of a batch posting (the stock handler
+      refuses it), no release of the output lot (M6 uses the lot quality writer), no screen, no trace routes (M7).
+      Extends BP-MES-06 (the causes row, whose handlers are first called here) and BP-MES-04 (negatives); the build
+      slice writes BP-MES-14 (consume and produce of a batch). Practice: ISA-95 material consumed and produced,
+      ISO 9001 clause 8.5.2 traceability.
+    depends_on: [REQ-928, REQ-920]
+    acceptance_criteria:
+      - "1. POST /api/v1/modules/mes_core/work-orders/:id/consume (MesBatchPost; lines of lot_id, location_id, quantity) answers 200 and posts one negative leg per line with cause batch_consume, related_document_id = the batch record id; a line over the balance answers 409 insufficient_balance and writes nothing (all lines or none); a unit other than the lot's item base unit answers 422 (unit_mismatch rule of the ledger)."
+      - "2. POST /work-orders/:id/produce (lot_code, location_id, quantity) creates the output lot with quality_status quarantine and posts one positive leg with cause batch_produce; the lot reads back as quarantine and, with lot_hold_enabled on (REQ-920), cannot be issued until quality releases it; a client body that names quality_status released is refused 422 and no lot is created."
+      - "3. Both routes need the work order in status in_progress (else 409 order_not_in_progress) and an approved recipe version; consume for an item that is not a line of the recipe version answers 422 item_not_in_recipe."
+      - "4. Status flow of effects, as a table: consume allowed in in_progress only; produce allowed in in_progress only; completed, cancelled, draft, released answer 409 and write nothing; completing an order is REQ-927's route and is unchanged."
+      - "5. My Tasks and approval: the posting runs as the module definition's task completed by a principal holding MesBatchPost and the stock post permission; the test names the TENANT_ADMIN who completes it and shows STOREKEEPER (holding the stock post only) is refused 403, nothing written."
+      - "6. Idempotency-Key is required on both routes (400 when missing); a replayed key posts nothing twice; each posting writes the platform's ledger audit entry and one mes_core audit entry."
+      - "7. GET /work-orders/:id/batch-movements (MesRecipeRead or MesWorkOrderRead) lists the consume and produce legs of the order with lot and quantity; another company's order id answers the uniform 404."
+      - "8. D-170 negatives, each a router test: (a) crafted completion: a body that sets cause, sign, related_document_id, org_unit or mark is ignored or refused 422, the server fixes them; a body that names a posting cause of another kind (issue, receipt) is refused; (b) cross-company: company B's TENANT_ADMIN naming company A's work order, lot or location id gets the uniform 404 and no ledger row is written in either company; (c) permission matrix per route: STOREKEEPER, TENANT_AUDITOR, API token without the permission refused 403 on both write routes, TENANT_ADMIN allowed; (d) no credential and unknown host as REQ-926 criterion 8d."
+      - "9. A consume of a lot held by the count freeze answers the freeze refusal (409 posting_held) and one of a quarantined lot answers 409 posting_held lot-quarantine when lot_hold_enabled is on (REQ-920 criteria 3 and 5), nothing written."
+      - "10. Stock is untouched: git diff of the change shows no file under lib/letflow/modules/stock/ or priv/modules/stock/ (plan section 5 one-task-at-a-time rule); the permission matrix golden, docs/roles.md and the route-count pins are re-derived after the last merge."
