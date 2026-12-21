@@ -20,8 +20,10 @@
  *
  *  The permission is the existing `HrAccess`; the server refuses a caller without it (403) and answers 404
  *  for a day that is not a day of this tenant (INV-5). The calendar holds no personal data (D-277).
- *  The writes of a day (enter, swap, correct, cancel, delete) come with the next slice of the design
- *  (build row H9-4); this screen reads the calendar and takes the country default over. */
+ *  The writes of a day (build row H9-4, BP-HR-92/93/94): a new day and a swap are written in the panel
+ *  (`HrCalendarDayForm`), a day that is open is corrected there, cancelled (the row stays) or deleted (a
+ *  confirm first); the country's rows have no id, so none of these is offered for them. The print of the year
+ *  (BP-HR-95) sits in the header: the filled form of an own year and the empty layout. */
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -37,11 +39,16 @@ import { DetailHeader } from '@/components/ui/DetailHeader'
 import { Field } from '@/components/ui/Field'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { HrPrintMenu } from './HrPrintMenu'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { parseFilename } from '@/lib/parseFilename'
 import { useToast } from '@/hooks/useToast'
 import { useUiMessages } from '@/components/ui/uiMessages'
 import type { RendererState } from '@/utils/classifyError'
 import { calendarRefusalId, hrCalendarApi, hrCalendarQueryKeys, type CalendarDay } from './hrCalendar.api'
+import { HrCalendarDayForm } from './HrCalendarDayForm'
+import { printErrorId } from './hrPrint'
 import { HrIntlProvider, MONTH_NAMES, WEEKDAY_LETTERS } from './hrMessages'
 
 /** The address of the screen: the list of the days, and the day that is open in the panel. */
@@ -80,6 +87,11 @@ function HrCalendarInner() {
   const [yearInput, setYearInput] = useState(String(today.getUTCFullYear()))
   const [month, setMonth] = useState(today.getUTCMonth() + 1)
   const [confirming, setConfirming] = useState(false)
+  /** The form of the panel: a new day, a swap, the correction of the open day, or none. */
+  const [formMode, setFormMode] = useState<'new' | 'swap' | 'edit' | null>(null)
+  /** The confirm of a cancel or a delete of the open day. */
+  const [confirmDay, setConfirmDay] = useState<'cancel' | 'delete' | null>(null)
+  const pdf = usePdfDownload(parseFilename)
 
   const calendar = useQuery({
     queryKey: hrCalendarQueryKeys.year(tenantId, year),
@@ -120,6 +132,30 @@ function HrCalendarInner() {
       setConfirming(false)
       toast.success(t('hr.calendar.takenOver'))
       void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.year(tenantId, year) })
+    },
+  })
+
+  const refreshCalendar = () => {
+    void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.year(tenantId, year) })
+    void queryClient.invalidateQueries({ queryKey: ['tenant', tenantId, 'hr', 'calendar-day'] })
+  }
+  const closeForm = () => {
+    setFormMode(null)
+  }
+  const changeDay = useMutation({
+    mutationFn: async (action: 'cancel' | 'delete'): Promise<void> => {
+      const id = openDayId as string
+      if (action === 'cancel') await hrCalendarApi.cancel(id)
+      else await hrCalendarApi.remove(id)
+    },
+    onSuccess: (_data, action) => {
+      setConfirmDay(null)
+      toast.success(t(action === 'cancel' ? 'hr.calendar.cancelled' : 'hr.calendar.deleted'))
+      if (action === 'delete') {
+        setPickedDayId(null)
+        navigate(CALENDAR_PATH)
+      }
+      refreshCalendar()
     },
   })
 
@@ -170,9 +206,42 @@ function HrCalendarInner() {
    *  4). The rows of the country default carry no id, so there is no day of them to open. */
   const firstDayId = ownYear ? (days.find((row) => row.id)?.id ?? null) : null
 
+  const printYear = (kind: 'filled' | 'empty', format: 'pdf' | 'docx', lang: 'ru' | 'kk') =>
+    void pdf.run(
+      `${kind}-${format}-${lang}`,
+      () => (kind === 'filled' ? hrCalendarApi.print(year, format, lang) : hrCalendarApi.printEmpty(year, format, lang)),
+      `hr_working_calendar_${year}.${format}`,
+      printErrorId,
+    )
+  const printGroups = [{ id: 'calendar' }]
+
   return (
     <>
-      <PageHeader eyebrow={t('hr.eyebrow')} title={t('hr.calendar.title')} lede={t('hr.calendar.lede')} />
+      <PageHeader
+        eyebrow={t('hr.eyebrow')}
+        title={t('hr.calendar.title')}
+        lede={t('hr.calendar.lede')}
+        actions={
+          <>
+            <HrPrintMenu
+              label={t('hr.calendar.print')}
+              testId="hr-calendar-print"
+              groups={printGroups}
+              busy={pdf.busyKey !== null}
+              blockedReasonId={ownYear && days.length > 0 ? null : 'hr.calendar.print.blocked'}
+              onPick={(_group, format, lang) => printYear('filled', format, lang)}
+            />
+            <HrPrintMenu
+              label={t('hr.calendar.printEmpty')}
+              testId="hr-calendar-print-empty"
+              groups={printGroups}
+              busy={pdf.busyKey !== null}
+              onPick={(_group, format, lang) => printYear('empty', format, lang)}
+            />
+          </>
+        }
+      />
+      {pdf.error !== null && <Banner tone="danger">{t(pdf.error)}</Banner>}
       <QueryStateBoundary state={state} onRetry={() => void calendar.refetch()}>
         {notInstalled && <Banner tone="info">{t('hr.calendar.notInstalled')}</Banner>}
         {calendar.isError && !notInstalled && (
@@ -194,7 +263,7 @@ function HrCalendarInner() {
             listLabel={t('hr.calendar.listPane')}
             listDefault={55}
             listMin={360}
-            detailOpen={!!openDayId}
+            detailOpen={!!openDayId || formMode === 'new' || formMode === 'swap'}
             defaultSelectId={firstDayId}
             // The first day of the year opens in the pane without changing the address (the employee screen
             // does the same): the address names the day the reader opened.
@@ -218,6 +287,16 @@ function HrCalendarInner() {
                     {t('hr.calendar.schedule', { hours: calendar.data?.schedule.hours_per_day ?? 8 })}
                   </p>
                 </div>
+                {ownYear && (
+                  <div className="lf-toolbar">
+                    <Button variant="primary" size="sm" onClick={() => setFormMode('new')} data-testid="hr-calendar-new">
+                      {t('hr.calendar.new')}
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setFormMode('swap')} data-testid="hr-calendar-new-swap">
+                      {t('hr.calendar.newSwap')}
+                    </Button>
+                  </div>
+                )}
                 {!ownYear && (
                   <Button
                     variant="secondary"
@@ -350,13 +429,70 @@ function HrCalendarInner() {
               </>
             }
             detail={
-              openDay.isLoading ? (
+              formMode ? (
+                <>
+                  <DetailHeader
+                    title={t(formMode === 'edit' ? 'hr.calendar.form.editTitle' : formMode === 'swap' ? 'hr.calendar.newSwap' : 'hr.calendar.new')}
+                  />
+                  <HrCalendarDayForm
+                    key={`${formMode}-${day?.id ?? ''}`}
+                    day={formMode === 'edit' ? (day ?? null) : null}
+                    pairDate={formMode === 'edit' ? (pair?.date ?? null) : null}
+                    swap={formMode === 'swap'}
+                    onCancel={closeForm}
+                    onSaved={(saved) => {
+                      closeForm()
+                      toast.success(t('hr.calendar.saved'))
+                      refreshCalendar()
+                      if (saved.id) {
+                        setPickedDayId(null)
+                        navigate(`${CALENDAR_PATH}/day/${encodeURIComponent(saved.id)}`)
+                      }
+                    }}
+                  />
+                </>
+              ) : openDay.isLoading ? (
                 <p className="lf-hint">{ui.loadingContent}</p>
               ) : openDay.isError ? (
                 <Banner tone="danger">{ui.loadError}</Banner>
               ) : day ? (
                 <>
-                  <DetailHeader title={day.name} path={day.date} />
+                  <DetailHeader
+                    title={day.name}
+                    path={day.date}
+                    actions={
+                      day.source === 'company' ? (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={day.state === 'cancelled'}
+                            onClick={() => setFormMode('edit')}
+                            data-testid="hr-calendar-edit"
+                          >
+                            {t('hr.calendar.edit')}
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={day.state === 'cancelled'}
+                            onClick={() => setConfirmDay('cancel')}
+                            data-testid="hr-calendar-cancel"
+                          >
+                            {t('hr.calendar.cancel')}
+                          </Button>
+                          <Button variant="danger" size="sm" onClick={() => setConfirmDay('delete')} data-testid="hr-calendar-delete">
+                            {t('hr.calendar.delete')}
+                          </Button>
+                        </>
+                      ) : undefined
+                    }
+                  />
+                  {day.state === 'cancelled' && (
+                    <p className="lf-hint" data-testid="hr-calendar-cancelled-hint">
+                      {t('hr.calendar.cancelledHint')}
+                    </p>
+                  )}
                   <dl className="lf-dl" data-testid="hr-calendar-day-facts">
                     <dt>{t('hr.calendar.column.date')}</dt>
                     <dd className="mono">{day.date}</dd>
@@ -401,6 +537,20 @@ function HrCalendarInner() {
         onCancel={() => setConfirming(false)}
         isLoading={takeOver.isPending}
         error={takeOver.isError ? t(calendarRefusalId(takeOver.error)) : null}
+      />
+      <ConfirmDialog
+        open={confirmDay !== null}
+        title={t(confirmDay === 'delete' ? 'hr.calendar.delete.title' : 'hr.calendar.cancel.title')}
+        body={t(confirmDay === 'delete' ? 'hr.calendar.delete.body' : 'hr.calendar.cancel.body')}
+        confirmText={t(confirmDay === 'delete' ? 'hr.calendar.delete' : 'hr.calendar.cancel')}
+        confirmVariant={confirmDay === 'delete' ? 'danger' : 'primary'}
+        onConfirm={() => confirmDay && changeDay.mutate(confirmDay)}
+        onCancel={() => {
+          setConfirmDay(null)
+          changeDay.reset()
+        }}
+        isLoading={changeDay.isPending}
+        error={changeDay.isError ? t(calendarRefusalId(changeDay.error)) : null}
       />
     </>
   )

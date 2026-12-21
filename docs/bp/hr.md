@@ -822,7 +822,7 @@ The Chief HR Officer opens the working calendar of a year: the list holds the da
 
 ## BP-HR-92 -- Enter a public holiday or a shortened day of the working calendar
 
-The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the four kinds of the platform), the name of the day. The year of the day must be a year the company has opened: a day typed into a year that is not the company's own is refused (calendar_year_not_taken), because one typed day would otherwise make itself the whole calendar of that year and the country's other holidays of it would silently stop applying. The write is one row of the tenant's own table; the change log of the day keeps who wrote it and when (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.) CORE: the days of the company's own calendar, entered once a year by one role. TENANT CUSTOMIZATION: the dates, the kinds and the names of the days. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D2, D4) and 5.
+The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the four kinds of the platform), the name of the day. The year of the day must be a year the company has opened: a day typed into a year that is not the company's own is refused (calendar_year_not_taken), because one typed day would otherwise make itself the whole calendar of that year and the country's other holidays of it would silently stop applying. The write is one row of the tenant's own table; the change log of the day keeps who wrote it and when (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2; the form of the write is built, T-4833 H9-4.) CORE: the days of the company's own calendar, entered once a year by one role. TENANT CUSTOMIZATION: the dates, the kinds and the names of the days. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D2, D4) and 5.
 
 **Actors and their permissions.**
 
@@ -830,7 +830,7 @@ The Chief HR Officer writes a day of the company's own working calendar in the c
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `admin/hr/calendar/new (planned), the create form in the panel`, call `POST /api/v1/modules/hr/working-calendar`, function `the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar`, `the change log of the day`
+1. **Chief HR Officer**: screen `admin/hr/calendar (built, T-4833 H9-4): the "Enter a day" form in the panel (web/src/modules/hr/HrCalendarDayForm.tsx)`, call `POST /api/v1/modules/hr/working-calendar`, function `the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar`, `the change log of the day`
    Result: the company's own row of that day
 
 **Refusals.**
@@ -847,12 +847,12 @@ The Chief HR Officer writes a day of the company's own working calendar in the c
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4). Not walked until built.
+- UAT: browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4). The screen is built (T-4833); the walk of the browser outline is task P-09.
 - security: no
 
 ## BP-HR-93 -- Move a day off to another date (a swap of a working day)
 
-The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH of them may stand alone: a substitute day off (the kind day_off_moved, a weekday that is a day off because a holiday was transferred to it) is one row, and the day it comes from is in the NAME of the day -- the KZ default of 2026 records four such rows (2026-03-09, 2026-05-11, 2026-08-31, 2026-10-26) and no worked_instead row at all (priv/country_pack/KZ/working_calendar_2026.json). A SWAP, the decree that also makes the weekend day a working day, is ONE act with TWO dates: the officer types the weekday that becomes a day off (day_off_moved) and the weekend day that is worked instead (worked_instead), and the system writes the two rows and links them, so the card of one half names the other. Editing a swap moves both dates together; deleting or cancelling one half does both (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.) CORE: a moved day off is one decision; when it has two halves, they move together. TENANT CUSTOMIZATION: the dates and the name of the transfer. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D3) and 5.
+The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH of them may stand alone: a substitute day off (the kind day_off_moved, a weekday that is a day off because a holiday was transferred to it) is one row, and the day it comes from is in the NAME of the day -- the KZ default of 2026 records four such rows (2026-03-09, 2026-05-11, 2026-08-31, 2026-10-26) and no worked_instead row at all (priv/country_pack/KZ/working_calendar_2026.json). A SWAP, the decree that also makes the weekend day a working day, is ONE act with TWO dates: the officer types the weekday that becomes a day off (day_off_moved) and the weekend day that is worked instead (worked_instead), and the system writes the two rows and links them, so the card of one half names the other. Editing a swap moves both dates together; deleting or cancelling one half does both (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2; the form of the write is built, T-4833 H9-4.) CORE: a moved day off is one decision; when it has two halves, they move together. TENANT CUSTOMIZATION: the dates and the name of the transfer. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D3) and 5.
 
 **Actors and their permissions.**
 
@@ -860,7 +860,7 @@ The Chief HR Officer moves a day off. The four kinds of a day are the platform's
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `admin/hr/calendar/new (planned), the swap form in the panel and the substitute-day-off form next to it`, call `POST /api/v1/modules/hr/working-calendar`, function `the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar`
+1. **Chief HR Officer**: screen `admin/hr/calendar (built, T-4833 H9-4): the "Move a day off (swap)" form in the panel; a substitute day off alone is the plain form with the kind day_off_moved`, call `POST /api/v1/modules/hr/working-calendar`, function `the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar`
    Result: the two linked rows of the swap, or the one row of a substitute day off
 
 **Refusals.**
@@ -876,7 +876,7 @@ The Chief HR Officer moves a day off. The four kinds of a day are the platform's
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4): the officer writes a swap of two dates, reads the card of one half, deletes one half (both are gone), and writes a substitute day off alone. Not walked until built.
+- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4): the officer writes a swap of two dates, reads the card of one half, deletes one half (both are gone), and writes a substitute day off alone. The screen is built (T-4833); the walk of the browser outline is task P-09.
 - security: no
 
 ## BP-HR-94 -- Correct, cancel or delete a day of the working calendar

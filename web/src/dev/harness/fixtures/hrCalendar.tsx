@@ -1,4 +1,4 @@
-/** Harness fixtures of the working calendar (HR slice H9, build row H9-3; BP-HR-91): the days of a year with
+/** Harness fixtures of the working calendar (HR slice H9, build rows H9-3 and H9-4; BP-HR-91 to -94): the days of a year with
  *  the state of the year, the day that is open in the panel, the take-over of the country default and the
  *  states the officer meets on the way there: the year the country has no default for, the skeleton of the
  *  loading, the banner of the load error with its retry, the missing permission, the module that is not
@@ -253,5 +253,49 @@ export const hrCalendarScreens: HarnessScreen[] = [
     name: 'hr-calendar-not-installed',
     routes: [failingRoute(404), dayRoute, takeOverRoute],
     render: () => page(<HrCalendarPage />),
+  },
+  {
+    name: 'hr-calendar-new-form',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-new']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-swap-form',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-new-swap']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-edit-form',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-edit']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
+  },
+  {
+    name: 'hr-calendar-cancel-confirm',
+    routes: [yearRoute, dayRoute, takeOverRoute],
+    initialPath: '/day/d-1',
+    routePattern: '/day/:id',
+    render: () =>
+      page(
+        <ClickTestIds ids={['hr-calendar-cancel']}>
+          <HrCalendarPage />
+        </ClickTestIds>,
+      ),
   },
 ]

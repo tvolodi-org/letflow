@@ -2,7 +2,7 @@
   "id": "BP-HR-92",
   "area": "hr",
   "title": "Enter a public holiday or a shortened day of the working calendar",
-  "description": "The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the four kinds of the platform), the name of the day. The year of the day must be a year the company has opened: a day typed into a year that is not the company's own is refused (calendar_year_not_taken), because one typed day would otherwise make itself the whole calendar of that year and the country's other holidays of it would silently stop applying. The write is one row of the tenant's own table; the change log of the day keeps who wrote it and when (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2.) CORE: the days of the company's own calendar, entered once a year by one role. TENANT CUSTOMIZATION: the dates, the kinds and the names of the days. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D2, D4) and 5.",
+  "description": "The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the four kinds of the platform), the name of the day. The year of the day must be a year the company has opened: a day typed into a year that is not the company's own is refused (calendar_year_not_taken), because one typed day would otherwise make itself the whole calendar of that year and the country's other holidays of it would silently stop applying. The write is one row of the tenant's own table; the change log of the day keeps who wrote it and when (HR slice H9; The backend of the slice is built (T-4776, H9-1): the company's own rows over the country default, the take-over and the writes of a day; the screen is H9-3 and the print is H9-2; the form of the write is built, T-4833 H9-4.) CORE: the days of the company's own calendar, entered once a year by one role. TENANT CUSTOMIZATION: the dates, the kinds and the names of the days. Design: docs/bp/hr/h9-working-calendar.md sections 4 (D2, D4) and 5.",
   "actors": [
     {
       "role": "Chief HR Officer",
@@ -18,7 +18,7 @@
     {
       "actor": "Chief HR Officer",
       "forms": [
-        "admin/hr/calendar/new (planned), the create form in the panel"
+        "admin/hr/calendar (built, T-4833 H9-4): the \"Enter a day\" form in the panel (web/src/modules/hr/HrCalendarDayForm.tsx)"
       ],
       "functions": [
         "the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar",
@@ -51,7 +51,7 @@
     "a second row for a date that already has one is refused (calendar_day_exists)"
   ],
   "scenario": null,
-  "uat": "browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4). Not walked until built.",
+  "uat": "browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4). The screen is built (T-4833); the walk of the browser outline is task P-09.",
   "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
   "status": "partial"
 }
