@@ -17,6 +17,8 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
   # Files that kept a private request builder (other shapes or arities than `ModuleConnCase.call/6`).
   # maintenance/request_photos_router_test.exs (T-2400): multipart uploads, bodiless GETs and a bare
   # OIDC bearer token without a slug header, none of which `ModuleConnCase.call/6` can send.
+  # modules/stock/conclusion_attachments_test.exs (T-4908): the same shape -- the files of a
+  # conclusion are sent as multipart uploads (the part is a %Plug.Upload{}).
   @call_exceptions ~w(
     modules/asset_stock_isolation_test.exs
     modules/assets/card_import_test.exs
@@ -33,6 +35,7 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
     modules/procurement/line_routes_test.exs
     modules/procurement/router_test.exs
     modules/runtime_demo/router_test.exs
+    modules/stock/conclusion_attachments_test.exs
     modules/stock/count_differences_router_test.exs
     modules/stock/count_paperwork_router_test.exs
     modules/stock/count_posting_test.exs
