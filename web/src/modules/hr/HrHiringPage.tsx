@@ -144,9 +144,10 @@ function ContractApprove({ hiring }: { hiring: HrHiring }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const toast = useToast()
+  const keys = useHrQueryKeys()
   const cardId = hiring.employee_id ?? ''
   const contract = useQuery({
-    queryKey: ['hr-hiring-contract', cardId],
+    queryKey: keys.contract(cardId),
     queryFn: () =>
       fetchAllRecords('hr_contract', [{ field: 'employee_id', op: 'eq', value: cardId }], null, 'desc', 1),
     enabled: cardId !== '',
