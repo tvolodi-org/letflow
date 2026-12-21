@@ -185,6 +185,8 @@ defmodule Letflow.Modules.Hr.Router do
 
   The print routes of H9-2 (`/working-calendar/print` and `/working-calendar/print-empty`) come
   with the template `hr_working_calendar`; they are declared BEFORE `GET /working-calendar/:id`.
+  The FILLED print writes the print log line (the control of the slice, `docs/bp/hr/controls.md`
+  section 5); the EMPTY print carries no data of the tenant and writes none.
   """
 
   use Letflow.Api.AuthorizedRouter
@@ -854,14 +856,24 @@ defmodule Letflow.Modules.Hr.Router do
   # EMPTY form (A-4). `year` names the year, `format` is `pdf` (the default) or `docx`, `lang` is
   # `ru` (the default) or `kk`. The routes are declared BEFORE `GET /working-calendar/:id`, or the
   # literal path is read as a day id. The FILLED print is refused for a year with no days
-  # (`calendar_year_empty`); the EMPTY print is never refused for it.
+  # (`calendar_year_empty`); the EMPTY print is never refused for it. The FILLED print writes the
+  # print log line (the control of the slice, `docs/bp/hr/controls.md` section 5); the EMPTY print
+  # carries no data of the tenant and writes none.
   authz_get "/working-calendar/print", :HrAccess, scope: :tenant_wide do
     query = Plug.Conn.fetch_query_params(conn).query_params
 
     with {:ok, format} <- print_format(query["format"]),
          {:ok, lang} <- print_lang(query["lang"]),
          {:ok, form, data} <- CalendarPrint.data(prefix(conn), query["year"], lang),
-         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         :ok <-
+           CalendarPrint.log_print(
+             prefix(conn),
+             data["year"],
+             Atom.to_string(format),
+             conn.assigns.auth_context.user_id,
+             conn.assigns[:trace_id]
+           ) do
       send_form(conn, bin, format, "hr_working_calendar")
     else
       {:error, reason} -> calendar_print_error(conn, reason)

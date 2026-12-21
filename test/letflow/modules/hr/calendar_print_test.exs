@@ -14,6 +14,8 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
   import Plug.Test
 
   alias Letflow.Api.TenantGrants
+  alias Letflow.Audit.Entry
+  alias Letflow.CompanyTemplateFixture, as: C
   alias Letflow.Definitions.SolutionPackArtefactBase
   alias Letflow.Definitions.SolutionPackInstall
   alias Letflow.Entities.EventTypes
@@ -124,6 +126,57 @@ defmodule Letflow.Modules.Hr.CalendarPrintTest do
       # the tenant administrator holds no HrAccess (D9): the grant is the per-role overlay
       assert hr_call_as(t, :get, path, other.id, :TENANT_ADMIN).status == 403
     end
+  end
+
+  test "C-7: the docx prints the tenant's own copy of the template, the pdf the platform layout",
+       %{t: t, o: o} do
+    # the platform pdf of the year, before the tenant has a copy of the template
+    platform = hr_call(t, :get, "/working-calendar/print?year=2026", o)
+    assert platform.status == 200
+
+    C.active!(t.schema_name, @form, "ru")
+
+    # the docx of a tenant with an own active copy is filled from that copy (0089 S3)
+    conn = hr_call(t, :get, "/working-calendar/print?year=2026&format=docx", o)
+    assert conn.status == 200, conn.resp_body
+    assert docx_text(conn.resp_body) =~ C.marker()
+
+    # the pdf is always the platform layout: the copy of the tenant changes nothing there
+    with_copy = hr_call(t, :get, "/working-calendar/print?year=2026", o)
+    assert with_copy.status == 200
+    assert with_copy.resp_body == platform.resp_body
+  end
+
+  test "C-8: the filled print writes the print log line, the empty print writes none",
+       %{t: t, o: o} do
+    conn = hr_call(t, :get, "/working-calendar/print?year=2026", o)
+    assert conn.status == 200
+
+    printed =
+      Enum.filter(audit_entries(t.schema_name), &(&1.action == "hr.working_calendar_printed"))
+
+    assert length(printed) == 1
+
+    entry = hd(printed)
+    assert entry.actor_id == o
+    assert entry.resource_type == "hr_working_calendar"
+    assert entry.resource_id == "2026"
+    assert entry.after_state == %{"year" => "2026", "format" => "pdf"}
+
+    # the empty print carries no data of the tenant and writes no line
+    before = length(audit_entries(t.schema_name))
+    conn = hr_call(t, :get, "/working-calendar/print-empty?year=2026", o)
+    assert conn.status == 200
+    assert length(audit_entries(t.schema_name)) == before
+  end
+
+  defp audit_entries(schema), do: Repo.all(Entry, prefix: schema)
+
+  # The text of a printed docx: the marker of the tenant's own copy is only in the text.
+  defp docx_text(bin) do
+    {:ok, files} = :zip.unzip(bin, [:memory])
+    {_, xml} = Enum.find(files, fn {n, _} -> n == ~c"word/document.xml" end)
+    xml |> String.replace("</w:p>", "\n") |> String.replace(~r/<[^>]+>/, "")
   end
 
   defp install(tenant_id, module_id) do

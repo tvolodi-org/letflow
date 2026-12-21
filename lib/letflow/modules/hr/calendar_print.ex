@@ -5,12 +5,16 @@ defmodule Letflow.Modules.Hr.CalendarPrint do
 
   A form is DATA: `priv/print_forms/hr_working_calendar.json` is the KZ default layout of the
   sheet (the months table and the register of the days) and the wording is
-  `priv/print_forms/messages.json`. The platform renders it (`Letflow.Documents.FormPrint.build/5`).
+  `priv/print_forms/messages.json`. The platform renders it (`Letflow.Documents.FormPrint.build/5`);
+  the `.docx` of a tenant that has an own active copy of the template is filled from that copy
+  (0089 S3, `Letflow.Documents.OfficialFormTemplates.print_docx/5`), while the PDF is always the
+  platform layout.
 
   The sheet of a year carries two tables. The MONTHS table has the 31 rows of a day of a month and
   the 12 columns of the months; the cell carries the LETTER of the kind of that day (the weekdays
   carry no letter). The REGISTER of the days has one row per day: the date, the kind and the name.
-  The letter and the name of a kind are the wording of the template, so the tenant's copy carries them.
+  The letter and the name of a kind are the wording of the template, so the tenant's copy of the
+  `.docx` carries them.
 
   The EMPTY print (A-4) is the same sheet with the cells empty: the rows of the months table
   without a letter and no register (the officer's copy for the year). It is never refused for an
@@ -22,12 +26,19 @@ defmodule Letflow.Modules.Hr.CalendarPrint do
   sheet). The head is the Company signer valid on the first day of the printed year (the date of
   the document -- the rule of the order print); the line of the person who prepared the sheet stays
   blank (the paper signature). No masking, encryption, reveal action or read log (D-277).
+
+  The FILLED print writes the PRINT LOG LINE (the control of the slice, `docs/bp/hr/controls.md`
+  section 5: every print of a prefilled document): who printed the calendar of which year, when
+  (the audit entry's own instant). The year and the format only, never the printed text. The EMPTY
+  print carries no data of the tenant and writes no line.
   """
 
+  alias Letflow.Audit
   alias Letflow.Modules.Hr.PrintValues
   alias Letflow.Modules.Hr.Signers
   alias Letflow.Modules.Hr.WorkingCalendar
   alias Letflow.Modules.ReadApi
+  alias Letflow.Repo
 
   @form "hr_working_calendar"
   @company "org_legal_entity"
@@ -61,6 +72,32 @@ defmodule Letflow.Modules.Hr.CalendarPrint do
   def empty_data(prefix, year, lang) when is_binary(prefix) and is_binary(lang) do
     with {:ok, page} <- WorkingCalendar.list(prefix, %{"year" => year}) do
       {:ok, @form, build(prefix, page, [], lang)}
+    end
+  end
+
+  @doc """
+  Writes the print log line of the FILLED print: who printed the calendar of which year, when (the
+  audit entry's own instant). The year and the format only, never the printed text. The pattern is
+  the one of the director's print (`Letflow.Modules.Hr.SignatureOrders.log_print/4`): ids and
+  numbers, no state of a record is written (the print changes nothing).
+  """
+  @spec log_print(String.t(), String.t(), String.t(), term(), String.t() | nil) ::
+          :ok | {:error, term()}
+  def log_print(prefix, year, format, actor_id, trace_id)
+      when is_binary(prefix) and is_binary(year) and is_binary(format) do
+    attrs = %{
+      actor_id: actor_id,
+      action: "hr.working_calendar_printed",
+      resource_type: "hr_working_calendar",
+      resource_id: year,
+      before_state: %{"year" => year},
+      after_state: %{"year" => year, "format" => format},
+      trace_id: trace_id
+    }
+
+    case Audit.insert_entry(Repo, attrs, prefix) do
+      {:ok, _entry} -> :ok
+      {:error, reason} -> {:error, {:audit_failed, reason}}
     end
   end
 
