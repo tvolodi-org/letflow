@@ -1,0 +1,127 @@
+{
+  "id": "BP-MAINTENANCE-10-work-orders-ui",
+  "bp_entry": "BP-MAINTENANCE-10",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/maintenance/maintenanceMessages.ts",
+  "description": "The screens of the work orders (BP-MAINTENANCE-10, REQ-899): the list of the orders, the form of a new order in the pane of the list (the rule 2a) with its refusal in words, and My maintenance orders (the task inbox of the signed-in user). The persona is the QA administrator uat-browser-admin the leg logs in (the 'admin' actor of the format page). The equipment is NOT chosen: the picker holds the ACTIVE asset cards of the tenant and their texts are data (the run does not know them and does not invent them), so the walk saves without the equipment and proves the refusal of the screen. The walk of the record page and of the Assign action needs a created order, and that needs an equipment card, a seed this leg cannot create: the cards live in the assets module, whose screens carry another catalogue. The list of My maintenance orders is empty for this persona (the technician's list is BP-MAINTENANCE-11). The release flag :maintenance_enabled is false in config/config.exs, so the module answers 404 on QA until the owner turns it on (M-3): the verdict of this file comes after that decision.",
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "Open the list of the work orders.",
+      "ui": [
+        {
+          "open": "/admin/maintenance/orders"
+        },
+        {
+          "expect_visible": "Наряды на обслуживание"
+        },
+        {
+          "expect_visible": "Новый наряд"
+        },
+        {
+          "screenshot": "orders-list"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "Open the form of a new work order: it opens in the pane of the list, and the list stays on the screen.",
+      "ui": [
+        {
+          "click": "Новый наряд"
+        },
+        {
+          "expect_visible": "Наряд без заявки"
+        },
+        {
+          "expect_visible": "Что случилось?"
+        },
+        {
+          "expect_visible": "Оборудование"
+        },
+        {
+          "screenshot": "order-form"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "Write the fault (an invented one) and save without the equipment: the screen refuses in words, under the field.",
+      "ui": [
+        {
+          "fill": {
+            "Что случилось?": "Уат Тестов: наряд без оборудования"
+          }
+        },
+        {
+          "click": "Сохранить"
+        },
+        {
+          "expect_visible": "Такое оборудование не найдено."
+        },
+        {
+          "screenshot": "order-refused"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Close the form with Cancel: the pane of the form closes and the list is back.",
+      "ui": [
+        {
+          "click": "Отмена"
+        },
+        {
+          "expect_not_text": "Что случилось?"
+        },
+        {
+          "expect_visible": "Наряды на обслуживание"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "Open My maintenance orders: the orders given to the signed-in user are read from the task inbox.",
+      "ui": [
+        {
+          "open": "/maintenance/my-orders"
+        },
+        {
+          "expect_visible": "Мои наряды на обслуживание"
+        },
+        {
+          "expect_visible": "Нарядов для вас нет"
+        },
+        {
+          "screenshot": "my-orders"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Nothing was written: the screen refused the form before it was sent. The list of the orders must answer.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/maintenance/orders"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
