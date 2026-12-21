@@ -4579,7 +4579,7 @@
     "id": "BP-STOCK-59",
     "area": "stock",
     "title": "Keep the scan of the conclusion with the record",
-    "description": "NOT built: the owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF or a picture) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. The platform gap: the core attachment service takes pictures only (Letflow.Attachments.Image.check/2 accepts JPEG, PNG and WebP and refuses everything else), so slice P1 gives it a document kind (the first bytes %PDF-, its own size cap, the same scan, the same audit lines); the generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.",
+    "description": "PARTLY built (21 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. Built: the platform slice P1 of the core attachment service (the document kind: the first bytes %PDF-, the cap of 10 MiB, the file name on the link) and the stock slice X1 (the API: the list, the add, the replace, the delete and the bytes below /conclusions/:id/attachments, the state rules of the conclusion, the audit lines of the service and the files that go with a deleted draft). NOT built: the Documents tab of the panel (slice X2) and the walkthrough with the browser scenario (slice X3). The generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -4597,23 +4597,30 @@
     "tasks": [
       {
         "actor": "STOREKEEPER",
-        "forms": [
-          "admin/stock/conclusions (the Documents tab of the conclusion panel)"
-        ],
+        "forms": [],
         "functions": [
-          "Letflow.Attachments.add",
-          "Letflow.Attachments.list_summaries",
-          "Letflow.Attachments.content",
-          "Letflow.Attachments.delete"
+          "Letflow.Modules.Stock.ConclusionAttachments.list",
+          "Letflow.Modules.Stock.ConclusionAttachments.upload",
+          "Letflow.Modules.Stock.ConclusionAttachments.replace",
+          "Letflow.Modules.Stock.ConclusionAttachments.delete",
+          "Letflow.Modules.Stock.ConclusionAttachments.content"
         ],
-        "route": [],
+        "route": [
+          "GET /api/v1/modules/stock/conclusions/:id/attachments",
+          "POST /api/v1/modules/stock/conclusions/:id/attachments",
+          "PUT /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id",
+          "DELETE /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id",
+          "GET /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id/content"
+        ],
         "code_refs": [
-          "lib/letflow/attachments.ex",
-          "lib/letflow/attachments/image.ex",
-          "lib/letflow/attachments/owners.ex",
-          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/conclusions"
+          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/conclusions/:id/attachments",
+          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/conclusions/:id/attachments",
+          "lib/letflow/modules/stock/router.ex::PUT /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id",
+          "lib/letflow/modules/stock/router.ex::DELETE /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id",
+          "lib/letflow/modules/stock/router.ex::GET /api/v1/modules/stock/conclusions/:id/attachments/:attachment_id/content",
+          "lib/letflow/modules/stock/conclusion_attachments.ex"
         ],
-        "result": "NOT built: the files of a conclusion are added, listed, opened, replaced and deleted through the core attachment service; today that service refuses a PDF (photo_type_not_allowed)"
+        "result": "the API of the files of a conclusion: the list with the name, the kind, the size, the day and the who; a file of a draft is added, opened, replaced and deleted; a registered conclusion takes a new file only; a cancelled one takes nothing; the bytes are served with the type of the file, nosniff, inline and a private cache; a deleted draft leaves no file behind"
       },
       {
         "actor": "STOREKEEPER",
@@ -4626,11 +4633,11 @@
           "web/src/modules/stock/conclusions/ConclusionPanel.tsx",
           "web/src/modules/stock/conclusions/ConclusionsPage.tsx"
         ],
-        "result": "NOT built: the tab does not exist; the panel shows the form, the items and the history"
+        "result": "NOT built: the tab does not exist; the panel shows the form, the items and the history (slice X2)"
       }
     ],
     "inputs": [
-      "the file (a PDF or a picture)",
+      "the file (a PDF)",
       "the file name"
     ],
     "outputs": [
@@ -4638,7 +4645,7 @@
       "the bytes of one file"
     ],
     "refusals": [
-      "a file that is not a PDF and not a picture: refused, the type is decided by the bytes",
+      "a file that is not a PDF: refused, the type is decided by the bytes",
       "a file over the size limit: refused",
       "a file with the virus signature: refused, nothing is written",
       "replace or delete of a file of a registered conclusion: refused (409 conclusion_registered)",
@@ -4647,8 +4654,8 @@
       "a role without StockRead: 403; a reader scoped to an org unit: not available to you"
     ],
     "scenario": null,
-    "status": "planned",
-    "requirement": "no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3)"
+    "status": "partial",
+    "requirement": "no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3); the slices P1 (T-4907) and X1 (T-4908) are built, X2 and X3 are not"
   },
   {
     "id": "BP-STOCK-60",
