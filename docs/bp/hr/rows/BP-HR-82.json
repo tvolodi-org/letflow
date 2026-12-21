@@ -59,5 +59,6 @@
   "scenario": null,
   "uat": "NO SCENARIO YET: the web has no order form for the kind (the kind is marked not_available_yet in lib/letflow/modules/hr/order_kinds.ex), so there is nothing for the robot to walk; the print steps of the transfer come with the form of the kind (the web slice of the gap analysis of the owner, P-10). WHAT THE SERVER DOES TODAY: the kind carries the form `hr_order_transfer` and the two print routes answer it -- `GET /api/v1/modules/hr/orders/print-empty?kind=transfer` gives the empty form and `POST /api/v1/modules/hr/orders/:id/print` prints the filled one and moves the order to `printed` -- so the print of a transfer is possible through the API; the web does not offer it (the transfer is not in PRINTABLE_KINDS, web/src/modules/hr/hrPrint.ts, so neither the filled print of the card of the order nor the empty form of the menu of the register is there). The row stays `partial`: the walk is the nightly UAT runner's, and the operator flips the row only after a green verdict.",
   "requirement": "no REQ entry on main yet: HR slice H8 design docs/bp/hr/h8-order-transfer.md section 8 (build tasks H8-1 and H8-2); owner D-276 (10 Dec 2026), D-277",
-  "status": "partial"
+  "status": "partial",
+  "browser_scenario": "yes: test/uat/browser/BP-HR-82-transfer-print-ui.json"
 }
