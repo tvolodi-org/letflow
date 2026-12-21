@@ -912,7 +912,7 @@ describe('P-13 the approval of the contract on the hiring panel', () => {
 
   function server(approve: () => unknown) {
     fakeServer([DONE_CONTRACT], DONE_CONTRACT)
-    clientMock.post.mockImplementation(async (path: string, body?: unknown) => {
+    clientMock.post.mockImplementation(async (path: string) => {
       if (path === APPROVE) return approve()
       return DONE_CONTRACT
     })
