@@ -1,8 +1,22 @@
 defmodule Letflow.Modules.Stock.VoiceLines do
   @moduledoc """
   T-3629 (owner trial finding 10): «Добавь позицию <item> <qty> <unit>» appends ONE new document line.
+  T-4946 (BP-STOCK-48): the same phrase in Kazakh and in English, which the help page already promises.
   Pure: no database, no network, no model. The item is found by `VoiceMatch` (the one matcher: code with
   dashes, digits and number words first, then name); the quantity by `VoiceMatch.number/1`.
+
+  The lead-in of the phrase is a CLOSED list, in three languages. Russian is first; the Kazakh phrases
+  are MACHINE DRAFTS (unchecked by a speaker, D-234), like the neighbours of `VoiceCommand`, and the
+  English ones are plain:
+
+  | Meaning | Russian | Kazakh (machine draft) | English |
+  |---|---|---|---|
+  | add a line | добавь(те) / добавить [еще] позицию; еще позицию; следующая позиция | жол қос; жолды қос; тағы бір жол | add line; add a line; add item; next line |
+
+  The unit word may be said in the same language: `дана` (kk) and `piece`, `pieces`, `pcs` (en) mean
+  `шт`; `kilogram`, `kilograms`, `kg` mean `кг`; `liter`, `litre`, `liters` mean `л`; `meter`,
+  `meters` mean `м`. A quantity in a Kazakh or an English phrase is DIGITS only: `VoiceMatch.number/1`
+  reads digits and the Russian number words, and this slice adds no Kazakh or English number word.
 
   `draft/3` answers the shape of the draft route plus `lines_version: 1` and `lines`, a list with ONE entry
   per phrase `%{status, quantity, unit, unit_said, candidates}`. `status`: `ok` (one item found),
@@ -16,9 +30,20 @@ defmodule Letflow.Modules.Stock.VoiceLines do
 
   @max_bytes 1_000
 
-  @intent ~r/\A\s*(?:(?:добавь(?:те)?|добавить)\s+(?:еще\s+)?|еще\s+|следующ(?:ая|ую)\s+)позици(?:ю|я)\s+(.+)\z/su
+  # The lead-in of the phrase, per language (see the moduledoc). The transcript is bounded in bytes
+  # BEFORE this regex runs (SF-01): the guard of `rest/1` is the first thing that happens.
+  @intent ~r/
+    \A\s*
+    (?:
+      (?:(?:добавь(?:те)?|добавить)\s+(?:еще\s+)?|еще\s+|следующ(?:ая|ую)\s+)позици(?:ю|я)
+      |(?:жол(?:ды)?\s+қос|тағы\s+бір\s+жол)
+      |(?:add\s+(?:a\s+)?(?:line|item)|next\s+line)
+    )
+    \s+(.+)\z
+  /sux
 
   @unit_words %{
+    # Russian
     "штук" => "шт",
     "штуки" => "шт",
     "штука" => "шт",
@@ -34,10 +59,27 @@ defmodule Letflow.Modules.Stock.VoiceLines do
     "метр" => "м",
     "метра" => "м",
     "метров" => "м",
-    "м" => "м"
+    "м" => "м",
+    # Kazakh (machine draft)
+    "дана" => "шт",
+    # English
+    "piece" => "шт",
+    "pieces" => "шт",
+    "pcs" => "шт",
+    "kilogram" => "кг",
+    "kilograms" => "кг",
+    "kg" => "кг",
+    "liter" => "л",
+    "litre" => "л",
+    "liters" => "л",
+    "meter" => "м",
+    "meters" => "м"
   }
 
-  @doc "The words after the intent («добавь позицию», «ещё позицию», «следующая позиция»), or nil."
+  @doc """
+  The words after the lead-in of the phrase («добавь позицию», «ещё позицию», «следующая позиция»,
+  «жол қос», «жолды қос», «тағы бір жол», «add line», «add a line», «add item», «next line»), or nil.
+  """
   @spec rest(term()) :: String.t() | nil
   def rest(transcript) when is_binary(transcript) and byte_size(transcript) <= @max_bytes do
     case Regex.run(@intent, normalize(transcript)) do

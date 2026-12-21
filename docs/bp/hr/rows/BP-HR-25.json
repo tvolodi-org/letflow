@@ -50,5 +50,6 @@
   "scenario": null,
   "uat": "browser outline: the bonus steps of BP-HR-21-orders-ui.json. Not walked.",
   "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-  "status": "partial"
+  "status": "partial",
+  "browser_scenario": "yes: test/uat/browser/BP-HR-25-bonus-order-ui.json"
 }

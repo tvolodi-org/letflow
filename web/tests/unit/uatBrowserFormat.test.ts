@@ -47,10 +47,17 @@ describe('guard: the scenario files of test/uat/browser obey the format page', (
     const cat = raw.catalogue ? readFileSync(join(ROOT, raw.catalogue), 'utf8') : undefined
     expect(validateScenario(raw, cat)).toEqual([])
   })
-  it('a file name follows <BP-ID>-<name>.json', () => {
+  it('a file name follows <BP-ID>-<name>.json, or the seed form seed-<name>-ui.json', () => {
     // T-4491: the id of a row may carry more than one word (the tenant-admin area: BP-TENANT-ADMIN-19),
     // so the name of the file may too.
-    for (const f of files) expect(f).toMatch(/^BP-[A-Z]+(-[A-Z]+)*-\d+-.+\.json$/)
+    // T-4936: the folder holds a SECOND kind of file, the seed recipe of section 9 of the format page
+    // (seed-<name>-ui.json): it builds a person or a datum for another scenario, it is not the walk of
+    // a row, so it carries no BP id. Every other rule of the page holds for it.
+    for (const f of files) expect(f).toMatch(/^(BP-[A-Z]+(-[A-Z]+)*-\d+-.+|seed-[a-z0-9]+(-[a-z0-9]+)*-ui)\.json$/)
+  })
+  it('a file name of a seed recipe is accepted', () => {
+    expect('seed-technician-task-worker-ui.json').toMatch(/^(BP-[A-Z]+(-[A-Z]+)*-\d+-.+|seed-[a-z0-9]+(-[a-z0-9]+)*-ui)\.json$/)
+    expect('BP-TENANT-ADMIN-19-first-admin-installs-module.json').toMatch(/^(BP-[A-Z]+(-[A-Z]+)*-\d+-.+|seed-[a-z0-9]+(-[a-z0-9]+)*-ui)\.json$/)
   })
   it('a file name of a row with a two-word id is accepted', () => {
     expect('BP-TENANT-ADMIN-19-first-admin-installs-module.json').toMatch(/^BP-[A-Z]+(-[A-Z]+)*-\d+-.+\.json$/)
