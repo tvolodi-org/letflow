@@ -48,7 +48,6 @@ import { useUiMessages } from '@/components/ui/uiMessages'
 import type { RendererState } from '@/utils/classifyError'
 import { calendarRefusalId, hrCalendarApi, hrCalendarQueryKeys, type CalendarDay } from './hrCalendar.api'
 import { HrCalendarDayForm } from './HrCalendarDayForm'
-import { printErrorId } from './hrPrint'
 import { HrIntlProvider, MONTH_NAMES, WEEKDAY_LETTERS } from './hrMessages'
 
 /** The address of the screen: the list of the days, and the day that is open in the panel. */
@@ -198,6 +197,11 @@ function HrCalendarInner() {
    *  the month (the names are the module's own table, `MONTH_NAMES`, the shape of the timesheet). */
   const monthLabel = `${(MONTH_NAMES[(intl.locale as 'en' | 'ru' | 'kk')] ?? MONTH_NAMES.en)[month - 1]} ${year}`
   const day = openDay.data
+  // The key of a new/swap form does not depend on the open day, so a click on another row keeps what was typed.
+  const formKey = formMode === 'edit' ? `edit-${day?.id ?? ''}` : (formMode ?? '')
+  useEffect(() => {
+    setFormDirty(false)
+  }, [formKey])
   /** The other half of a swap: it is a day of the same year, so the list holds it. */
   const pair = day?.pair_id ? days.find((row) => row.id === day.pair_id) : undefined
   /** The "who changed it and when" of a day: the name of the person and the moment of the change. The
@@ -215,7 +219,7 @@ function HrCalendarInner() {
       `${kind}-${format}-${lang}`,
       () => (kind === 'filled' ? hrCalendarApi.print(year, format, lang) : hrCalendarApi.printEmpty(year, format, lang)),
       `hr_working_calendar_${year}.${format}`,
-      printErrorId,
+      calendarRefusalId,
     )
   // One Print menu: the filled calendar needs the company's own year with days; the empty form is always open.
   const canPrintFilled = ownYear && days.length > 0
@@ -436,7 +440,7 @@ function HrCalendarInner() {
                     title={t(formMode === 'edit' ? 'hr.calendar.form.editTitle' : formMode === 'swap' ? 'hr.calendar.newSwap' : 'hr.calendar.new')}
                   />
                   <HrCalendarDayForm
-                    key={`${formMode}-${day?.id ?? ''}`}
+                    key={formKey}
                     day={formMode === 'edit' ? (day ?? null) : null}
                     pairDate={formMode === 'edit' ? (pair?.date ?? null) : null}
                     swap={formMode === 'swap'}

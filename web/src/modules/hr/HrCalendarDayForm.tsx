@@ -9,7 +9,7 @@
  *
  *  A refusal of the server is shown in the form with the message of its code (`calendarRefusalId`); nothing
  *  is changed on a refusal. The calendar holds no personal data (D-277). */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { Banner } from '@/components/ui/Banner'
@@ -49,6 +49,10 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
   const [name, setName] = useState(day?.name ?? '')
   const [isSwap, setIsSwap] = useState(swap)
   const [secondDate, setSecondDate] = useState(pairDate ?? '')
+  // The partner's row may arrive after the form mounted (a deep link): seed the field when it does.
+  useEffect(() => {
+    if (pairDate) setSecondDate((cur) => (cur === '' ? pairDate : cur))
+  }, [pairDate])
   const [showErrors, setShowErrors] = useState(false)
 
   const hasSecond = editing ? !!pairDate : isSwap
@@ -150,6 +154,7 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
       )}
       <Field
         label={t('hr.calendar.column.name')}
+        width="m"
         error={showErrors && nameBlank ? t('hr.calendar.form.required') : undefined}
       >
         <input

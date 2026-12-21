@@ -108,7 +108,9 @@
           "expect_visible": "Удалить этот день?"
         },
         {
-          "click": "Удалить"
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
         },
         {
           "expect_visible": "День удалён."

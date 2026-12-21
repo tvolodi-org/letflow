@@ -877,7 +877,7 @@ The Chief HR Officer moves a day off. The four kinds of a day are the platform's
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer writes a swap of two dates, reads the card of one half, deletes one half (both are gone), and writes a substitute day off alone. The screen is built (T-4833); the walk of the browser outline is task P-09.
+- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer opens the swap form, writes a swap of two dates, and deletes the open half (both are gone). The screen is built (T-4833); the walk of the browser outline is task P-09.
 - security: no
 
 ## BP-HR-94 -- Correct, cancel or delete a day of the working calendar

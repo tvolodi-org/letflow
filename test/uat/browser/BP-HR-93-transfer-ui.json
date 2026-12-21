@@ -86,7 +86,9 @@
           "expect_visible": "Оба дня обмена удаляются вместе."
         },
         {
-          "click": "Удалить"
+          "click": {
+            "id": "confirm-dialog-confirm"
+          }
         },
         {
           "expect_visible": "День удалён."

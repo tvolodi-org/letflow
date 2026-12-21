@@ -144,6 +144,20 @@ describe('H9-4 the writes of the working calendar', () => {
     expect(await screen.findByText('The day is saved.')).toBeInTheDocument()
   })
 
+  it('writes a substitute day off alone: one row, no second date', async () => {
+    fakeServer()
+    clientMock.post.mockResolvedValue({ ...DAY, id: 'd-7', date: iso(21), kind: 'day_off_moved', name: 'Invented substitute' })
+    renderPage()
+    fireEvent.click(await screen.findByTestId('hr-calendar-new'))
+    fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'day_off_moved' } })
+    typeDate('hr-calendar-form-date', iso(21))
+    fireEvent.change(screen.getByTestId('hr-calendar-form-name'), { target: { value: 'Invented substitute' } })
+    fireEvent.click(screen.getByTestId('hr-calendar-form-save'))
+    await waitFor(() =>
+      expect(clientMock.post).toHaveBeenCalledWith(BASE, { date: iso(21), kind: 'day_off_moved', name: 'Invented substitute' }),
+    )
+  })
+
   it('does not send a form with no date or no name and says which field is empty', async () => {
     fakeServer()
     renderPage()
