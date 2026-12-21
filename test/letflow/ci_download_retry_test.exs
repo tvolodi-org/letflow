@@ -126,6 +126,79 @@ defmodule Letflow.CiDownloadRetryTest do
     assert summary =~ "retry 3/3: 429"
   end
 
+  @zip_log """
+  Install NDK (Side by side) 28.2.13676358 ... failed
+  Caused by: java.util.zip.ZipException: Archive is not a ZIP archive
+  com.android.builder.sdk.InstallFailedException: Failed to install ndk;28.2.13676358
+  """
+
+  @tag :tmp_dir
+  test "a corrupt SDK archive: partial component removed, step re-run once (T-4916)",
+       %{tmp_dir: dir} do
+    sdk = Path.join(dir, "sdk")
+    partial = Path.join(sdk, "ndk/28.2.13676358")
+    File.mkdir_p!(partial)
+    File.write!(Path.join(partial, "source.properties"), "not a zip")
+    File.mkdir_p!(Path.join(sdk, ".temp"))
+    File.write!(Path.join(sdk, ".temp/PackageOperation01.zip"), "not a zip")
+    outside = Path.join(dir, "outside")
+    File.mkdir_p!(outside)
+    File.write!(Path.join(outside, "keep"), "x")
+
+    count = Path.join(dir, "count")
+    gone = Path.join(dir, "gone")
+    script = Path.join(dir, "fake.sh")
+
+    File.write!(script, """
+    echo run >> "#{count}"
+    if [ "$(wc -l < "#{count}")" -lt 2 ]; then
+      cat <<'EOF'
+    #{@zip_log}
+    Failed to install ndk;../../outside
+    EOF
+      exit 3
+    fi
+    [ -e "#{partial}" ] || echo gone > "#{gone}"
+    echo fine
+    """)
+
+    {out, status, _} = run_env(dir, script, [{"ANDROID_SDK_ROOT", sdk}])
+    assert status == 0, out
+    assert runs(count) == 2
+    assert File.exists?(gone)
+    refute File.exists?(Path.join(sdk, ".temp/PackageOperation01.zip"))
+    assert File.exists?(Path.join(outside, "keep"))
+    assert out =~ "download flake: corrupt SDK archive; removed #{partial}"
+    assert out =~ "step re-run once"
+  end
+
+  @tag :tmp_dir
+  test "a corrupt SDK archive that persists is retried once only (T-4916)", %{tmp_dir: dir} do
+    {script, count} = fake(dir, "java.util.zip.ZipException: Archive is not a ZIP archive", true)
+    {_out, status, _} = run(dir, script)
+    assert status == 3
+    assert runs(count) == 2
+  end
+
+  defp run_env(dir, script, extra_env) do
+    {out, status} =
+      System.cmd(
+        "python3",
+        ["-I", "-B", "scripts/ci_job_deadline.py", "--retry-downloads", "--", "bash", script],
+        cd: @root,
+        stderr_to_stdout: true,
+        env:
+          [
+            {"CI_JOB_DEADLINE_S", to_string(System.os_time(:second) + 300)},
+            {"CI_RETRY_PAUSE_S", "0"},
+            {"CI_RETRY_MIN_REMAINING_S", "1"},
+            {"TMPDIR", dir}
+          ] ++ extra_env
+      )
+
+    {out, status, ""}
+  end
+
   test "workflow: the mobile job restores a Gradle cache" do
     jobs = @ci_yml |> YamlElixir.read_from_file!() |> Map.fetch!("jobs")
     step = Enum.find(jobs["mobile"]["steps"], &(&1["name"] == "Cache Gradle dependencies"))
