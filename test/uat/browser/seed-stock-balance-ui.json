@@ -1,0 +1,330 @@
+{
+  "id": "seed-stock-balance-ui",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "admin_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "admin_password": "Uat-${run_id}-Admin1!"
+  },
+  "description": "The SEED of the rows that need a stock item WITH A BALANCE on the from side (BP-ASSETS-07): the item, the place, the organisation and the receipt that puts the stock there, all created through the product's OWN admin flows (the recipe 9.3 of docs/bp/uat-browser-scenario-format.md) in the throw-away company the run registers itself. The company is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. The masters of a receipt are the tenant's own records: a legal company, a site, an org unit, a place LINKED to that unit, an active employee (the responsible of the receipt), a unit of measure and the item itself; the receipt is issued and posted through the stock module's own routes, and the balance of the item at the place is read afterwards. Nothing of the run is invented outside the company: every code carries the run id, so a second run never collides with the first. LIMIT (named): the balance is a PROCESS - the posting is a running instance - so the read of the document is polled until its state is posted; and the item is a stock item of the run, not an asset card, so the kind-change of BP-ASSETS-07 still needs the assets module and its own cards.",
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT stock seed ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the company record carries the realm the process made.",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" },
+      "expect": { "status": 200 },
+      "save": { "realm": "$.idp_realm_id" },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the new company's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The password is masked out of the words of the mail.",
+      "mail": {
+        "to": "${slug}@gmail.com",
+        "subject": "Your workspace account",
+        "save": { "first_password": "^Temporary password: (.+)$" }
+      },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The administrator of the new company opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${slug}@gmail.com" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice.",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${admin_password}" } },
+        { "fill": { "Confirm password": "${admin_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator reads its own access: the answer carries the id of the person of the company.",
+      "do": { "api": "GET", "path": "/api/v1/me" },
+      "expect": { "status": 200 },
+      "save": { "admin_user_id": "$.user_id" }
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the legal company of the run: a fresh company has no organisation at all (the org module's install activates its types and seeds nothing).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "UAT-LE-${run_id}",
+          "name": "UAT legal company ${run_id}",
+          "bin": "UATBIN${run_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the site of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "code": "UAT-SITE-${run_id}",
+          "name": "UAT site ${run_id}",
+          "legal_entity_id": "${legal_entity_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the org unit of the run: the receipt of the run names it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "UAT-UNIT-${run_id}",
+          "name": "UAT unit ${run_id}",
+          "legal_entity_id": "${legal_entity_id}",
+          "site_id": "${site_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the place of the run: the stock of the run is there.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/nodes",
+        "body": {
+          "code": "UAT-LOC-${run_id}",
+          "name": "UAT zone ${run_id}",
+          "node_kind": "zone",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "location_id": "$.record_id" }
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "The administrator links the place to the org unit: the masters check of a receipt refuses a place that is not linked to the unit of the document (not_linked).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links",
+        "body": {
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}"
+        }
+      },
+      "expect": { "status": 201 }
+    },
+    {
+      "id": "U14",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the employee of the run: the receipt names a responsible, and the masters check refuses one that is not an active employee (employee_not_active).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "code": "UAT-EMP-${run_id}",
+          "full_name": "UAT keeper ${run_id}",
+          "org_unit_id": "${org_unit_id}",
+          "user_id": "${admin_user_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_id": "$.record_id" }
+    },
+    {
+      "id": "U15",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the unit of measure of the run: the item names it in base_uom_id.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_uom",
+        "body": {
+          "code": "UAT-UOM-${run_id}",
+          "name": "UAT piece ${run_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "uom_id": "$.record_id" }
+    },
+    {
+      "id": "U16",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the item of the run: a material with the unit of measure of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item",
+        "body": {
+          "code": "UAT-SKU-${run_id}",
+          "name": "UAT item ${run_id}",
+          "base_uom_id": "${uom_id}",
+          "kind": "material",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "item_id": "$.record_id" }
+    },
+    {
+      "id": "U17",
+      "actor": "tenant_admin",
+      "says": "The administrator writes the receipt of the run: the unit, the place, the responsible and the line with the item. The event time is the fifteenth of the month before the day of the run, because the browser leg has no clock variable of its own.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents",
+        "body": {
+          "kind": "receipt",
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}",
+          "responsible_id": "${employee_id}",
+          "event_time": "${previous_month_year}-${previous_month}-15T09:00:00Z",
+          "lines": [
+            {
+              "catalog_item_id": "${item_id}",
+              "catalog_uom_id": "${uom_id}",
+              "quantity": "10"
+            }
+          ]
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "document_id": "$.id" }
+    },
+    {
+      "id": "U18",
+      "actor": "tenant_admin",
+      "says": "The administrator issues the receipt: the stock module's own route.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${document_id}/issue",
+        "body": {}
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U19",
+      "actor": "tenant_admin",
+      "says": "The administrator posts the receipt: the posting is a running instance of the company.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/documents/${document_id}/post",
+        "body": {}
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U20",
+      "actor": "tenant_admin",
+      "says": "The document of the run is polled until it is posted: the balance is there a moment after the post.",
+      "do": { "api": "GET", "path": "/api/v1/modules/stock/documents/${document_id}" },
+      "expect": { "status": 200, "json": { "$.state": "posted" } },
+      "poll": { "every_s": 5, "for_s": 120 }
+    },
+    {
+      "id": "U21",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the balance of the item of the run at the place of the run: this is the seed the rows of the assets module need (a stock item WITH a balance on the from side).",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item_id}&location=${location_id}"
+      },
+      "expect": { "status": 200 }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company: the stock of the run goes with it.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type company must be purgeable; any answer but 200 fails the scenario. The cleanup always runs, so a red run leaves nothing behind either - a posted receipt is never deleted, and the purge removes it with the company.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ]
+}
