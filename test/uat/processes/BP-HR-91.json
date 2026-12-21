@@ -1,0 +1,308 @@
+{
+  "id": "BP-HR-91",
+  "bp_entry": "BP-HR-91",
+  "title": "Walk the working calendar of a year (BP-HR-91 to BP-HR-95)",
+  "description": "Walk of the working calendar (T-4834, P-09 of docs/bp/hr-gap-analysis.md; written from the code of lib/letflow/modules/hr/router.ex and lib/letflow/modules/hr/working_calendar.ex, NOT played on a live stack, so the dry_run is blocked_by and the map rows stay as they are). It uses the year 2041, which the country pack holds no file for, so the take-over opens an empty company calendar. Checks: BP-HR-91 s1, s3, s4, s18 (the list of a year, the take-over and its second refusal calendar_year_taken, the 403 without HrAccess); BP-HR-92 s2, s7, s8, s9 (calendar_year_not_taken, a written day, calendar_day_exists, calendar_kind_unknown); BP-HR-93 s10, s11 (calendar_transfer_same_date, a swap of two dates); BP-HR-94 s12, s13, s14, s16, s17 (correct, cancel, calendar_day_cancelled, delete); BP-HR-95 s5, s6, s15 (the empty print, calendar_year_empty on the filled print of an empty year, the filled print). NOT COVERED: the browser outlines (test/uat/browser/BP-HR-9x-*.json), the month grid and the panel of the screen, the change-log lines, the print log line, the content of the printed file, the tenant's own copy of the template (0089 S3), calendar_day_in_use (needs a closed timesheet month), calendar_transfer_dates_required, the country default of 2026 (take-over copies its rows), a cross-tenant 404 (INV-5). The take-over of 2041 stays on the tenant after the run (no route undoes it); the rows the run writes are deleted at the end.",
+  "tenant": "${tenant}",
+  "inputs": [],
+  "dry_run": {
+    "tenant": "qoimeks-qa2",
+    "actors": {
+      "admin": "qoimeks-qa2-admin",
+      "storekeeper": "qoimeks-qa2-storekeeper"
+    },
+    "inputs": {},
+    "blocked_by": "Written from the code and not yet played on QA (T-4834): the nightly UAT runner plays it; lift this marker only with a green verdict of this file."
+  },
+  "steps": [
+    {
+      "id": "s1",
+      "actor": "admin",
+      "says": "The year 2041 has no country default (the pack holds a file for 2026 only): the list answers the year as the country's, with no row.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar?year=2041"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s2",
+      "actor": "admin",
+      "says": "A day typed into a year the company has not opened is refused (the year 2042 is never opened by this file, so the refusal holds on every run).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar",
+        "body": {
+          "date": "2042-05-01",
+          "kind": "public_holiday",
+          "name": "UAT ${run_id} holiday"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "calendar_year_not_taken"
+      }
+    },
+    {
+      "id": "s3",
+      "actor": "admin",
+      "says": "The officer opens the year 2041 (no default: the company's own calendar, empty). 422 means an earlier run opened it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar/2041/take-over"
+      },
+      "expect": {
+        "status": [
+          200,
+          422
+        ]
+      }
+    },
+    {
+      "id": "s4",
+      "actor": "admin",
+      "says": "The second take-over of the same year is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar/2041/take-over"
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "calendar_year_taken"
+      }
+    },
+    {
+      "id": "s5",
+      "actor": "admin",
+      "says": "The empty print of the year is not refused for an empty year.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar/print-empty?year=2041&format=pdf&lang=ru"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s6",
+      "actor": "admin",
+      "says": "The filled print of a year with no days is refused.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar/print?year=2041&format=pdf&lang=ru"
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "calendar_year_empty"
+      }
+    },
+    {
+      "id": "s7",
+      "actor": "admin",
+      "says": "The officer enters a public holiday of the company's own calendar.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar",
+        "body": {
+          "date": "2041-05-01",
+          "kind": "public_holiday",
+          "name": "UAT ${run_id} holiday"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "kind": "public_holiday"
+        }
+      },
+      "save": {
+        "holiday_id": "$.id"
+      }
+    },
+    {
+      "id": "s8",
+      "actor": "admin",
+      "says": "A second row for the same date is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar",
+        "body": {
+          "date": "2041-05-01",
+          "kind": "short_day",
+          "name": "UAT ${run_id} again"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "calendar_day_exists"
+      }
+    },
+    {
+      "id": "s9",
+      "actor": "admin",
+      "says": "A kind outside the four of the platform is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar",
+        "body": {
+          "date": "2041-05-02",
+          "kind": "bank_holiday",
+          "name": "UAT ${run_id} kind"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "calendar_kind_unknown"
+      }
+    },
+    {
+      "id": "s10",
+      "actor": "admin",
+      "says": "A swap with the second date equal to the first is refused.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar",
+        "body": {
+          "date": "2041-06-05",
+          "kind": "day_off_moved",
+          "name": "UAT ${run_id} swap",
+          "second_date": "2041-06-05",
+          "second_kind": "worked_instead"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "calendar_transfer_same_date"
+      }
+    },
+    {
+      "id": "s11",
+      "actor": "admin",
+      "says": "The officer writes a swap: a weekday that becomes a day off and a weekend day worked instead (two linked rows).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar",
+        "body": {
+          "date": "2041-06-05",
+          "kind": "day_off_moved",
+          "name": "UAT ${run_id} swap",
+          "second_date": "2041-06-08",
+          "second_kind": "worked_instead"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "kind": "day_off_moved"
+        }
+      },
+      "save": {
+        "swap_id": "$.id"
+      }
+    },
+    {
+      "id": "s12",
+      "actor": "admin",
+      "says": "The officer corrects the name of the holiday.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/hr/working-calendar/${holiday_id}",
+        "body": {
+          "name": "UAT ${run_id} holiday corrected"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s13",
+      "actor": "admin",
+      "says": "The officer cancels the holiday: the row stays, its state is cancelled.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/working-calendar/${holiday_id}/cancel"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "cancelled"
+        }
+      }
+    },
+    {
+      "id": "s14",
+      "actor": "admin",
+      "says": "A cancelled row cannot be edited.",
+      "do": {
+        "api": "PATCH",
+        "path": "/api/v1/modules/hr/working-calendar/${holiday_id}",
+        "body": {
+          "name": "UAT ${run_id} late"
+        }
+      },
+      "expect_refused": {
+        "status": 422,
+        "code": "calendar_day_cancelled"
+      }
+    },
+    {
+      "id": "s15",
+      "actor": "admin",
+      "says": "The filled print of the year, which now has days, is built.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar/print?year=2041&format=pdf&lang=ru"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "id": "s18",
+      "actor": "storekeeper",
+      "says": "A storekeeper without HrAccess is refused with 403 on the calendar read.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/hr/working-calendar?year=2041"
+      },
+      "expect_refused": {
+        "status": 403
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "the officer deletes the swap (both halves go).",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/hr/working-calendar/${swap_id}"
+      },
+      "expect": {
+        "status": 204
+      },
+      "requires": [
+        "swap_id"
+      ]
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "the officer deletes the cancelled holiday row.",
+      "do": {
+        "api": "DELETE",
+        "path": "/api/v1/modules/hr/working-calendar/${holiday_id}"
+      },
+      "expect": {
+        "status": 204
+      },
+      "requires": [
+        "holiday_id"
+      ]
+    }
+  ]
+}

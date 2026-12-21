@@ -692,14 +692,19 @@ export default function HrOrderPage({
             {cancelling && (
               <div id="hr-order-cancel-section">
                 <FormSection title={t('hr.order.cancelSection')}>
-                  <Field label={t('hr.order.field.reason')} width="m">
+                  {/* T-4913: the two fields of this section carry a label of their own. The label of
+                   *  the order's own form ("Reason", "Basis") stands twice on the screen otherwise, and
+                   *  the browser run looks a field up by its visible label and takes the FIRST match
+                   *  (web/tests/e2e/uat-browser/driver.ts, field/1): the run wrote into the order's own
+                   *  fields and the cancellation carried no reason and no basis. */}
+                  <Field label={t('hr.order.field.cancelReason')} width="m">
                     <input
                       id="hr-order-cancel-reason"
                       value={cancelReason}
                       onChange={(e) => setCancelReason(e.target.value)}
                     />
                   </Field>
-                  <Field label={t('hr.order.field.basis')} width="m">
+                  <Field label={t('hr.order.field.cancelBasis')} width="m">
                     <input
                       id="hr-order-cancel-basis"
                       value={cancelBasis}

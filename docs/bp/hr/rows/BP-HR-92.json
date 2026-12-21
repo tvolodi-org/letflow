@@ -50,8 +50,8 @@
     "a kind outside the four of the platform is refused (calendar_kind_unknown)",
     "a second row for a date that already has one is refused (calendar_day_exists)"
   ],
-  "scenario": null,
-  "uat": "browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk of the browser outline is task P-09.",
+  "scenario": "test/uat/processes/BP-HR-91.json",
+  "uat": "browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s2, s7, s8, s9); the browser walk is left to the nightly UAT runner.",
   "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
   "status": "partial"
 }

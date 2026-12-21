@@ -1,0 +1,75 @@
+{
+  "id": "BP-TENANT-ADMIN-26-notification-templates-ui",
+  "bp_entry": "BP-TENANT-ADMIN-26",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "catalogue": "web/src/pages/admin/notificationTemplatesMessages.ts",
+  "description": "Row BP-TENANT-ADMIN-26 (Edit notification templates and read the delivery log) in the browser, for the QA administrator (uat-browser-admin) of the platform tenant: the administrator overrides the text of one template of the catalogue, previews it, removes the override again and reads the log of the deliveries. The template key is addressed by its own test id (the key is DATA of the catalogue, not a label of the screen), and the text of the override carries no placeholder, so the preview needs no value of a placeholder. The override of the run is removed in the same step that removes it on the screen, so nothing of the run stays. LIMIT (named): the DELIVERY LOG has no screen of its own (the page says the log is a later part), so it is read through its route in the cleanup; the browser walk of this row covers the templates screen.",
+  "inputs": ["run_id"],
+  "defaults": {},
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The administrator opens the screen of the notification templates: the title of the screen and the editor of the first template of the catalogue are on it.",
+      "ui": [
+        { "open": "/admin/notification-templates" },
+        { "expect_visible": "Notification templates" },
+        { "expect_visible": "Subject" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator picks the template of the task assignment: the screen names the placeholders the template allows.",
+      "ui": [
+        { "click": { "id": "template-key-task_assigned" } },
+        { "expect_visible": "Placeholders" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator writes the own subject and the own text of the company and saves them: the screen shows the note that it saved.",
+      "ui": [
+        { "select": { "Language": "en" } },
+        { "fill": { "Subject": "UAT ${run_id} subject" } },
+        { "fill": { "Text": "UAT ${run_id}: the text of the run" } },
+        { "click": "Save" },
+        { "expect_text": "Saved." }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "The administrator previews the template: the screen shows the subject that will be sent.",
+      "ui": [
+        { "click": "Preview" },
+        { "expect_visible": "UAT ${run_id} subject" }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The administrator removes the own text of the company: the screen says that the text of the platform is used again.",
+      "ui": [
+        { "click": "Remove my text" },
+        { "expect_text": "Removed. The platform default is used again." }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The log of the deliveries is read: the route answers the rows of the company (the newest first, at most a hundred). It carries no address, no subject, no body and no error text of a recipient.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/notification-deliveries"
+      },
+      "expect": { "status": 200 }
+    }
+  ]
+}

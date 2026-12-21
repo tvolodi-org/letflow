@@ -1590,6 +1590,8 @@ jobs:
   backend:
     name: Backend gate (mix letflow.check)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 15) }}
     needs: [changes, backend_static, backend_shard, uat_tooling, product_citations, merge-group-reuse]
     if: ${{ always() }}
@@ -1637,6 +1639,19 @@ jobs:
           # T-4749: a REQUIRED leg that has no path filter must have succeeded on every event.
           require 'product_citations (Doc citations)' "${CITATIONS:-}" success
           exit "$fail"
+
+      - name: Check out repository for the early red marker (T-4917)
+        if: ${{ failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Mark main red early (T-4917)
+        if: ${{ failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          bash scripts/ci_mark_main_red.sh "$GITHUB_SHA" "main CI red (job backend): ci-main-red -> $GITHUB_SHA"
 
   # T-4731: the Extended proof of a fix( PR runs ON THE PR BRANCH while main is red, in parallel
   # with review and the queue, instead of 40 minutes after the merge. Decisions live in
@@ -1741,6 +1756,12 @@ jobs:
   #   ci-main-red    a commit of main whose backend run failed. Merge-group runs fail fast while it
   #                  exists (job `changes`, step "Main red guard"). Only successful extended
   #                  verification of a descendant clears it. Bounded pushes cannot prove recovery.
+  #   T-4917: the tag is SET early too: the jobs backend, frontend and mobile end with a step
+  #                  `if: failure()` on main (not pull_request, not merge_group) that calls
+  #                  scripts/ci_mark_main_red.sh, so a red job tags within a minute or two instead
+  #                  of when the last job ends. Setting is idempotent and never moves the tag back
+  #                  to an older sha. CLEARING stays here only (successful extended verification of a
+  #                  descendant, rule above); a rerun that goes green reaches that clear as before.
   full_run_marker:
     name: Selective CI markers (main)
     runs-on: ubuntu-24.04
@@ -1778,6 +1799,13 @@ jobs:
           sha=$(git rev-parse HEAD)
           newer() { # tag: absent or an ancestor of HEAD
             ! git rev-parse -q --verify "refs/tags/$1" >/dev/null || git merge-base --is-ancestor "refs/tags/$1" HEAD
+          }
+          # T-4917: a failing job may have tagged THIS sha early; a flake verdict (green twin) drops that tag
+          drop_early_tag() {
+            if git fetch -q origin "+refs/tags/ci-main-red:refs/tags/ci-main-red" 2>/dev/null \
+                && [ "$(git rev-parse -q --verify refs/tags/ci-main-red)" = "$sha" ]; then
+              git push origin :refs/tags/ci-main-red && echo "flake: early ci-main-red on $sha dropped" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            fi
           }
           # T-4818: flat JSON of the jobs of every PUSH run of $1 (run_id, event, name, conclusion)
           twin_jobs() {
@@ -1852,6 +1880,7 @@ jobs:
                     if line=$(python3 scripts/ci_fix_proof.py flake-check --sha "$sha" --run-id "${GITHUB_RUN_ID:-}" \
                         --runs-file "$runs_file" --partitions-file "$parts_file"); then
                       echo "$line" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" "$tmp/flake-log.txt"
+                      drop_early_tag
                       exit 0
                     fi
                     # T-4818: no green full run, but every failed job has a same-named job that passed
@@ -1860,6 +1889,7 @@ jobs:
                         && line=$(python3 scripts/ci_fix_proof.py twin-check --sha "$sha" --run-id "${GITHUB_RUN_ID:-}" \
                           --failed-file "$parts_file" --twins-file "$tmp/twins.json"); then
                       echo "$line" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" "$tmp/flake-log.txt"
+                      drop_early_tag
                       exit 0
                     fi
                   else
@@ -1867,10 +1897,7 @@ jobs:
                   fi
                   ;;
               esac
-              if newer ci-main-red; then
-                git tag -f ci-main-red "$sha" && git push -f origin refs/tags/ci-main-red \
-                  && echo "main full CI red: ci-main-red -> $sha" | tee -a "$GITHUB_STEP_SUMMARY"
-              fi
+              bash scripts/ci_mark_main_red.sh "$sha" "main full CI red: ci-main-red -> $sha"
               ;;
             *) echo "backend result '$RESULT': markers unchanged" ;;
           esac
@@ -1912,6 +1939,8 @@ jobs:
     # setup is needed here.
     name: Frontend gate (npm run check)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 30) }}
     needs: [changes, merge-group-reuse]
     # NOT `always()` (unlike the aggregator `backend`, which needs it; see its note).
@@ -1954,6 +1983,13 @@ jobs:
         if: needs.changes.outputs.frontend != 'false'
         run: python3 -I -B "$GITHUB_WORKSPACE/scripts/ci_job_deadline.py" -- npm run check
 
+      - name: Mark main red early (T-4917)
+        if: ${{ failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          bash scripts/ci_mark_main_red.sh "$GITHUB_SHA" "main CI red (job frontend): ci-main-red -> $GITHUB_SHA"
+
   # REQ-420: Mobile gate job, appended alongside `backend`/`frontend` as a sibling under
   # the same `on:` triggers, touching none of their keys. Structurally parallel to
   # `frontend` (needs: changes; `if: ${{ !cancelled() && ... != 'false' }}` at job level,
@@ -1978,6 +2014,8 @@ jobs:
   mobile:
     name: Mobile gate (flutter analyze + test + build)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || (vars.CI_TIMEOUT_MINUTES == '10' && 10 || 45) }}
     needs: [changes, merge-group-reuse]
     # NOT `always()` -- same reasoning as `frontend` (see this design's §3 and
@@ -2051,3 +2089,10 @@ jobs:
       - name: Build web (PWA)
         if: needs.changes.outputs.mobile != 'false'
         run: python3 -I -B "$GITHUB_WORKSPACE/scripts/ci_job_deadline.py" --retry-downloads -- flutter build web --release
+
+      - name: Mark main red early (T-4917)
+        if: ${{ failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          bash scripts/ci_mark_main_red.sh "$GITHUB_SHA" "main CI red (job mobile): ci-main-red -> $GITHUB_SHA"

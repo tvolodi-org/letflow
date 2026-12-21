@@ -35,11 +35,11 @@ The area `hr` has 29 process(es): 8 implemented, 21 partial. Executed by: 28 dir
 | BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
-| BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | implemented | direct | no | no | see report |
-| BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | partial | direct | no | no | see report |
-| BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH... | Chief HR Officer | partial | direct | no | no | see report |
-| BP-HR-94 | Correct, cancel or delete a day of the working calendar | The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the ro... | Chief HR Officer | partial | direct | no | no | see report |
-| BP-HR-95 | Print the working calendar of a year | The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter... | Chief HR Officer | partial | direct | no | no | see report |
+| BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | implemented | direct | yes | no | see report |
+| BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | partial | direct | yes | no | see report |
+| BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH... | Chief HR Officer | partial | direct | yes | no | see report |
+| BP-HR-94 | Correct, cancel or delete a day of the working calendar | The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the ro... | Chief HR Officer | partial | direct | yes | no | see report |
+| BP-HR-95 | Print the working calendar of a year | The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter... | Chief HR Officer | partial | direct | yes | no | see report |
 
 ## BP-HR-01 -- Install the HR module in a company
 
@@ -200,7 +200,7 @@ The Chief HR Officer makes a personnel order, executes and approves it (the numb
 
 ## BP-HR-22 -- Cancel an order by a cancelling order
 
-The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). the browser scenario is written (test/uat/browser/BP-HR-22-cancel-order-ui.json) and is not walked yet; the desk-walk of this round found the fault its first run will meet (the UAT text names it: the run cannot write the two fields of the cancelling section). Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
+The Chief HR Officer cancels an approved order by a cancelling order; the old number stays as a logged gap (H2). BUILT (B4): the cancelling draft, its approval, the reversal of the cancelled kind and the gap log are the code of the hr module (lib/letflow/modules/hr/orders.ex, lib/letflow/modules/hr/router.ex). the screen of the order with its cancelling section is built (row W1, web/src/modules/hr/HrOrderPage.tsx). the browser scenario is written (test/uat/browser/BP-HR-22-cancel-order-ui.json) and is not walked yet; the desk-walk of this round found the fault its first run would meet (the UAT text names it: the run could not write the two fields of the cancelling section); the fault is fixed (T-4913: the two fields of the cancelling section carry labels of their own) and the first nightly verdict is awaited. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.
 
 **Actors and their permissions.**
 
@@ -209,7 +209,7 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Steps.**
 
 1. **Chief HR Officer (a user whose role carries the HR permission)**: screen `order screen: Cancel by order`, call `POST /api/v1/modules/hr/orders/:id/cancel`, `POST /api/v1/modules/hr/orders/:id/approve`, function `kind reverse/3`, `NumberSequences.cancel_number/4`
-   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; the scenario is written; its first run needs the fix the UAT text names
+   Result: built (B4): old order cancelled, number stays as a logged gap; cancelling order numbered; the scenario is written; the fault of the desk-walk is fixed and the first nightly verdict is awaited
 
 **Refusals.**
 
@@ -226,12 +226,12 @@ The Chief HR Officer cancels an approved order by a cancelling order; the old nu
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277)
-- UAT: browser scenario: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1): the Chief HR Officer cancels an approved order by another order; the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen and approved there. NOT WALKED YET: the row stays 'partial' until the first nightly verdict of the file is green (the operator adds the file to the nightly set, D-275); no status is flipped before that verdict, and the verdict of this file will be RED at step U4 until the task named below lands. The desk-walk of task T-4827 (gap analysis P-04) checked the file against the code at origin/main = b9dde1c77: every API path of the run is a route of the product, every Russian text of the run is in the catalogue of the module and every test id of the run is in the screen it addresses (the verifier of the task folder: 74 checks over the three files of the task, 0 failed). WHAT THE FILE CHECKS: the Chief HR Officer cancels an approved order by another order: the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen (its reason and its basis) and approved there, and the cancelled order is read back as cancelled. WHAT IT DOES NOT COVER: the print of the cancelling order; the gap log of the series (the cancelled number stays a gap by design, the cleanup only reads the register); the refusal of a caller without HrAccess (no step of the run asks for a 403). THE FAULT THE DESK-WALK FOUND (T-4827, gap analysis P-04): at step U3 the run writes the two fields of the cancelling section, but the order screen carries the label of both TWICE - 'Причина' (hr.order.field.reason: the field of the order's own form, id hr-order-reason, and the field of the cancelling section, id hr-order-cancel-reason) and 'Основание' (hr.order.field.basis: the same two fields, ids hr-order-basis and hr-order-cancel-basis) - and the driver takes the FIRST field of a label (web/tests/e2e/uat-browser/driver.ts, field/1: page.getByLabel(...).first(); the label is matched literally, the driver has no way to name a field by its id). The own fields of the form come first in the page (web/src/modules/hr/HrOrderPage.tsx: the basis and the reason of the order's own form, then the cancelling section below them), so the run writes into the order's own fields, the cancelling order keeps no reason and no basis, and the server refuses the cancellation (lib/letflow/modules/hr/orders.ex, cancel/4: the reason and the basis are required). The fix is a task of its own: the driver needs a way to address a field by its id, the way 'click' already has one (docs/bp/uat-browser-scenario-format.md), or the screen must give the two fields of the cancelling section labels of their own; it is out of the file budget of this task (the proposal P-04: the rows and the scenarios only).
+- UAT: browser scenario: test/uat/browser/BP-HR-22-cancel-order-ui.json (written by task W1): the Chief HR Officer cancels an approved order by another order; the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen and approved there. NOT WALKED YET: the row stays 'partial' until the first nightly verdict of the file is green (the operator adds the file to the nightly set, D-275); no status is flipped before that verdict, and the first nightly verdict of this file is awaited (the fault the desk-walk found is fixed, T-4913). The desk-walk of task T-4827 (gap analysis P-04) checked the file against the code at origin/main = b9dde1c77: every API path of the run is a route of the product, every Russian text of the run is in the catalogue of the module and every test id of the run is in the screen it addresses (the verifier of the task folder: 74 checks over the three files of the task, 0 failed). WHAT THE FILE CHECKS: the Chief HR Officer cancels an approved order by another order: the order that is cancelled is made and approved by the API steps of the run, the cancelling order is made on the screen (its reason and its basis) and approved there, and the cancelled order is read back as cancelled. WHAT IT DOES NOT COVER: the print of the cancelling order; the gap log of the series (the cancelled number stays a gap by design, the cleanup only reads the register); the refusal of a caller without HrAccess (no step of the run asks for a 403). THE FAULT THE DESK-WALK FOUND (T-4827, gap analysis P-04): at step U3 the run writes the two fields of the cancelling section, but the order screen carries the label of both TWICE - 'Причина' (hr.order.field.reason: the field of the order's own form, id hr-order-reason, and the field of the cancelling section, id hr-order-cancel-reason) and 'Основание' (hr.order.field.basis: the same two fields, ids hr-order-basis and hr-order-cancel-basis) - and the driver takes the FIRST field of a label (web/tests/e2e/uat-browser/driver.ts, field/1: page.getByLabel(...).first(); the label is matched literally, the driver has no way to name a field by its id). The own fields of the form come first in the page (web/src/modules/hr/HrOrderPage.tsx: the basis and the reason of the order's own form, then the cancelling section below them), so the run writes into the order's own fields, the cancelling order keeps no reason and no basis, and the server refuses the cancellation (lib/letflow/modules/hr/orders.ex, cancel/4: the reason and the basis are required). The fix (T-4913) took the smaller of the two ways the row named: the screen gives the two fields of the cancelling section labels of their own in the three languages ('Reason of the cancellation' and 'Basis of the cancellation', 'Причина отмены' and 'Основание отмены', 'Жоюдың себебі' and 'Жоюдың негізі'; web/src/modules/hr/hrMessages.ts), so a label of the order screen names ONE field and the run writes into the fields of the cancelling section. The scenario names the two new labels (test/uat/browser/BP-HR-22-cancel-order-ui.json, step U3) and the unit test of the screen proves that the four fields of the order screen carry four labels of their own (web/src/modules/hr/__tests__/hrOrders.test.tsx). The fault is fixed; the first nightly verdict of the file is awaited.
 - security: no
 
 **Gaps.**
 
-- the walk of the browser scenario cannot pass yet: the run cannot write the two fields of the cancelling section (the order screen carries the label of both twice and the driver takes the first) - the driver needs a way to address a field by its test id, a task of its own
+- the walk of the browser scenario is not green yet: the fault of the desk-walk is fixed (the two fields of the cancelling section carry labels of their own, T-4913), but the file has no nightly verdict yet - the first verdict of the nightly is awaited
 
 ## BP-HR-23 -- Read the order register
 
@@ -813,12 +813,12 @@ The Chief HR Officer opens the working calendar of a year: the list holds the da
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-HR-91.json` (runner id `BP-HR-91`)
 
 **Status.**
 
 - implementation: `implemented` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the walk of the slice is task P-09); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.
+- UAT: browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the API walk is the runner scenario test/uat/processes/BP-HR-91.json, T-4834, not played yet, steps s1, s3, s4, s18; the browser walk is left to the nightly UAT runner); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.
 - security: no
 
 ## BP-HR-92 -- Enter a public holiday or a shortened day of the working calendar
@@ -844,11 +844,12 @@ The Chief HR Officer writes a day of the company's own working calendar in the c
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk of the browser outline is task P-09.
+- UAT: browser outline: test/uat/browser/BP-HR-92-holiday-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s2, s7, s8, s9); the browser walk is left to the nightly UAT runner.
 - security: no
 
 ## BP-HR-93 -- Move a day off to another date (a swap of a working day)
@@ -873,11 +874,12 @@ The Chief HR Officer moves a day off. The four kinds of a day are the platform's
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer opens the swap form, writes a swap of two dates, and deletes the open half (both are gone). The screen is built (T-4833); the walk of the browser outline is task P-09.
+- UAT: browser outline: test/uat/browser/BP-HR-93-transfer-ui.json (written by task H9-4, T-4833): the officer opens the swap form, writes a swap of two dates, and deletes the open half (both are gone). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s10, s11, c1); the browser walk is left to the nightly UAT runner.
 - security: no
 
 ## BP-HR-94 -- Correct, cancel or delete a day of the working calendar
@@ -902,11 +904,12 @@ The Chief HR Officer corrects a day of the company's own calendar in the edit fo
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk is task P-09.
+- UAT: browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the API walk is the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s12 to s14, c1, c2); the browser walk is left to the nightly UAT runner.
 - security: no
 
 ## BP-HR-95 -- Print the working calendar of a year
@@ -930,11 +933,12 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
 - implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
-- UAT: browser outline: test/uat/browser/BP-HR-95-calendar-print-ui.json (written by task H9-5). Not walked until built.
+- UAT: The print is built (T-4832 routes, T-4833 print buttons). API walk: the runner scenario test/uat/processes/BP-HR-91.json (T-4834, not played yet, steps s5, s6, s15). No browser outline of the print exists in test/uat/browser/; the browser walk is left to the nightly UAT runner. Not walked yet.
 - security: no
 
 ## Orphans (docs/bp/orphans-hr.md)
@@ -952,5 +956,5 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 
 ## Gaps of the area
 
-- 27 process(es) have no runner scenario: BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 22 process(es) have no runner scenario: BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83
 - 21 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-82, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
