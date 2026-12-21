@@ -139,6 +139,15 @@
       ]
     },
     {
+      "id": "U9a",
+      "actor": "hr_officer",
+      "says": "Approve the contract on the hiring panel: the contract gets its number and is posted to the contract register.",
+      "ui": [
+        { "click": "Утвердить договор" },
+        { "expect_text": "Договор утверждён. Его номер:" }
+      ]
+    },
+    {
       "id": "U10",
       "actor": "hr_officer",
       "says": "Read the hiring of the run: the contract step is done and the next step (the hiring order) is open.",
