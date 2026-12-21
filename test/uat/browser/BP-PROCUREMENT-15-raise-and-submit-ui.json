@@ -30,13 +30,14 @@
     {
       "id": "U1",
       "actor": "tenant_admin",
-      "says": "The administrator opens the purchase requests from the menu and starts a new request: the form opens in the pane of the list and the list stays on the screen.",
+      "says": "The administrator opens the purchase requests from the menu and starts a new request: the form opens in the pane of the list, and the list stays on the screen (its column of the numbers of the requests is still there).",
       "ui": [
         { "open": "menu:Заявки на закупку" },
         { "click": "Новая заявка на закупку" },
         { "expect_visible": "Создайте черновик с позициями и отправьте его на согласование." },
         { "expect_visible": "Подразделение" },
         { "expect_visible": "Строки" },
+        { "expect_visible": "Номер" },
         { "screenshot": "the-new-request-form" }
       ],
       "wait_s": 60
