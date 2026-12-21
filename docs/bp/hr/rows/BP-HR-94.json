@@ -53,7 +53,7 @@
     "the delete of a row of a year with a closed timesheet month is refused (calendar_day_in_use)",
     "a cancelled row cannot be edited (calendar_day_cancelled)"
   ],
-  "scenario": null,
+  "scenario": "test/uat/processes/BP-HR-91.json",
   "uat": "browser outline: the edit, the cancel and the delete steps are in test/uat/browser/BP-HR-92-holiday-ui.json and BP-HR-93-transfer-ui.json (written by task H9-4, T-4833). The screen is built (T-4833); the walk is task P-09.",
   "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
   "status": "partial"

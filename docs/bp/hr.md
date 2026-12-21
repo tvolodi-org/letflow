@@ -35,11 +35,11 @@ The area `hr` has 29 process(es): 7 implemented, 22 partial. Executed by: 28 dir
 | BP-HR-81 | Make a transfer order (an employee to another unit or position) | The Chief HR Officer writes a transfer order for one employee of the company: the new unit, the new position (may be empty) and the date... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
 | BP-HR-82 | Print a transfer order (filled and empty) | The Chief HR Officer prints a transfer order: the filled form of the approved order (the state becomes `printed`, the number is fixed) an... | Chief HR Officer (a user whose role carries the HR permission) | partial | direct | no | no | see report |
 | BP-HR-83 | Cancel a transfer order by a cancelling order | The Chief HR Officer cancels an approved (or printed) transfer order by a cancelling order: the cancelling draft is numbered in the same... | Chief HR Officer (a user whose role carries the HR permission) | implemented | direct | no | no | see report |
-| BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | implemented | direct | no | no | see report |
-| BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | partial | direct | no | no | see report |
-| BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH... | Chief HR Officer | partial | direct | no | no | see report |
-| BP-HR-94 | Correct, cancel or delete a day of the working calendar | The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the ro... | Chief HR Officer | partial | direct | no | no | see report |
-| BP-HR-95 | Print the working calendar of a year | The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter... | Chief HR Officer | partial | direct | no | no | see report |
+| BP-HR-91 | See the working calendar of a year and the day in it | The Chief HR Officer opens the working calendar of a year: the list holds the days of the year (a public holiday, a day off moved, a week... | Chief HR Officer | implemented | direct | yes | no | see report |
+| BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | partial | direct | yes | no | see report |
+| BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH... | Chief HR Officer | partial | direct | yes | no | see report |
+| BP-HR-94 | Correct, cancel or delete a day of the working calendar | The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the ro... | Chief HR Officer | partial | direct | yes | no | see report |
+| BP-HR-95 | Print the working calendar of a year | The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter... | Chief HR Officer | partial | direct | yes | no | see report |
 
 ## BP-HR-01 -- Install the HR module in a company
 
@@ -813,7 +813,7 @@ The Chief HR Officer opens the working calendar of a year: the list holds the da
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-HR-91.json` (runner id `BP-HR-91`)
 
 **Status.**
 
@@ -844,6 +844,7 @@ The Chief HR Officer writes a day of the company's own working calendar in the c
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
@@ -873,6 +874,7 @@ The Chief HR Officer moves a day off. The four kinds of a day are the platform's
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
@@ -902,6 +904,7 @@ The Chief HR Officer corrects a day of the company's own calendar in the edit fo
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
@@ -930,6 +933,7 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 **Runner scenario.**
 
 - none yet
+- the map names `test/uat/processes/BP-HR-91.json`
 
 **Status.**
 
@@ -952,5 +956,5 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 
 ## Gaps of the area
 
-- 27 process(es) have no runner scenario: BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83, BP-HR-91, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95
+- 22 process(es) have no runner scenario: BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-23, BP-HR-24, BP-HR-25, BP-HR-26, BP-HR-31, BP-HR-32, BP-HR-33, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-73, BP-HR-81, BP-HR-82, BP-HR-83
 - 22 process(es) are not implemented: BP-HR-01, BP-HR-02, BP-HR-03, BP-HR-04, BP-HR-21, BP-HR-22, BP-HR-24, BP-HR-25, BP-HR-31, BP-HR-32, BP-HR-34, BP-HR-35, BP-HR-41, BP-HR-51, BP-HR-52, BP-HR-72, BP-HR-73, BP-HR-82, BP-HR-92, BP-HR-93, BP-HR-94, BP-HR-95

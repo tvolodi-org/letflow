@@ -80,7 +80,7 @@
     "a day of another tenant is not reachable (INV-1); no route takes a tenant identifier (INV-10)",
     "the take-over is refused the second time for the same year (calendar_year_taken)"
   ],
-  "scenario": null,
+  "scenario": "test/uat/processes/BP-HR-91.json",
   "uat": "browser outline: test/uat/browser/BP-HR-91-calendar-ui.json (not written yet: the plan of the outline is in the design page docs/bp/hr/h9-working-calendar.md; the walk of the slice is task P-09); the Chief HR Officer reads the list, takes the country default over and opens a day in the panel. Not walked yet.",
   "requirement": "no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277",
   "status": "implemented"
