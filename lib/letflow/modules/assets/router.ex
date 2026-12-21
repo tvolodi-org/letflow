@@ -67,15 +67,15 @@ defmodule Letflow.Modules.Assets.Router do
   | `GET /counts/:id/print/sheet[?lang=ru\|kk\|en]` (REQ-821, K6; with `form=inv8&format=pdf\|docx&lang=ru\|kk` the official form Inv-8 / Түг-8) | `AssetsRead` | `CountPrintSource.read/3`, `CountSheetPrint.build/3`; `FormCountInv8.data/2`, `FormPrint.build/5 (`tenant:`)` | 200 `application/pdf` (or `.docx` for the form) of the issued sheet; 404 as `GET /counts/:id`; 422 `invalid_lang`, `invalid_form`, `invalid_format`, `document_not_issued`, `print_too_large`, `print_unsupported_character`, `form_template_outdated` (docx, 0089 S3) |
 
   REQ-819 (K4) count result routes, a thin layer over `Letflow.Modules.Assets.CountResult` (also need a
-  tenant-wide ledger read, else 404; the decision and the signature need the configured signer role,
+  tenant-wide ledger read, else 404; the decision and the signature need the signer (the first stage of the `assets` approval route, else the `count_signer_role` setting),
   else 403 `signer_role_not_held` or 422 `signer_role_not_configured`; a refused draft is 422 with
   `reason` and `line_no`):
 
   | Route | Permission | Call | Success |
   |---|---|---|---|
   | `GET /counts/:id/result` | `AssetsRead` | `CountResult.result/3` | 200 result view |
-  | `PUT /counts/:id/result/lines/:line_no` | `AssetsRead` + signer role | `decide/5` | 200 result line view |
-  | `POST /counts/:id/result/sign` (empty body) | `AssetsRead` + signer role | `sign/3` | 200 result view |
+  | `PUT /counts/:id/result/lines/:line_no` | `AssetsRead` + route signer | `decide/5` | 200 result line view |
+  | `POST /counts/:id/result/sign` (empty body) | `AssetsRead` + route signer | `sign/3` | 200 result view |
 
   Refusals: not found (malformed, unknown, discarded and other-tenant ids, one body) 404; 409
   `document_not_draft`, `document_not_posted`, `document_reversed`, `reversal_pending`,
@@ -598,8 +598,8 @@ defmodule Letflow.Modules.Assets.Router do
     count_print(conn)
   end
 
-  # REQ-819 (asset count K4): the result of a count. The decision and the signature need the configured
-  # signer role (`CountSigner`), checked inside the call; the permission is `AssetsRead`.
+  # REQ-819 (asset count K4): the result of a count. The decision and the signature need the signer of the
+  # `assets` approval route, else the setting (`CountSigner`), checked inside the call; the permission is `AssetsRead`.
   authz_get "/counts/:id/result", :AssetsRead do
     count_call(conn, :read, 200, fn prefix, opts ->
       count_result(conn, opts, &CountResult.result(prefix, conn.params["id"], &1))
