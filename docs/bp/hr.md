@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `hr` has 29 process(es): 7 implemented, 20 partial, 2 planned. Executed by: 28 direct, 1 definition.
+The area `hr` has 29 process(es): 7 implemented, 21 partial, 1 planned. Executed by: 28 direct, 1 definition.
 
 ## The processes of the area
 
@@ -39,7 +39,7 @@ The area `hr` has 29 process(es): 7 implemented, 20 partial, 2 planned. Executed
 | BP-HR-92 | Enter a public holiday or a shortened day of the working calendar | The Chief HR Officer writes a day of the company's own working calendar in the create form of the panel: the date, the kind (one of the f... | Chief HR Officer | partial | direct | no | no | see report |
 | BP-HR-93 | Move a day off to another date (a swap of a working day) | The Chief HR Officer moves a day off. The four kinds of a day are the platform's (lib/letflow/country_pack/working_calendar.ex) and EACH... | Chief HR Officer | partial | direct | no | no | see report |
 | BP-HR-94 | Correct, cancel or delete a day of the working calendar | The Chief HR Officer corrects a day of the company's own calendar in the edit form of the panel, cancels a day that was in effect (the ro... | Chief HR Officer | partial | direct | no | no | see report |
-| BP-HR-95 | Print the working calendar of a year | The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter... | Chief HR Officer | planned | direct | no | no | see report |
+| BP-HR-95 | Print the working calendar of a year | The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter... | Chief HR Officer | partial | direct | no | no | see report |
 
 ## BP-HR-01 -- Install the HR module in a company
 
@@ -910,7 +910,7 @@ The Chief HR Officer corrects a day of the company's own calendar in the edit fo
 
 ## BP-HR-95 -- Print the working calendar of a year
 
-The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter of the kind of every day) and the register of the days. The print is filled or empty, and the empty print has its own route (the pattern of the module: GET /orders/print-empty, lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty). The empty print is never refused for an empty year -- an empty calendar is what the officer asks for; the refusal calendar_year_empty belongs to the FILLED print of a year with no days. The template is a KZ default of the pack (priv/country_pack/KZ/pack.json) written in the closed layout language (lib/letflow/documents/form_print.ex), and a tenant prints from its own copy when it has one (lib/letflow/documents/official_form_templates.ex). CORE: the calendar of a year is printed as one sheet. TENANT CUSTOMIZATION: the tenant's own copy of the template. Design: docs/bp/hr/h9-working-calendar.md section 6.
+The Chief HR Officer prints the working calendar of a year with the KZ default template hr_working_calendar: the months table (the letter of the kind of every day) and the register of the days. The print is filled or empty, and the empty print has its own route (the pattern of the module: GET /orders/print-empty, lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty). The empty print is never refused for an empty year -- an empty calendar is what the officer asks for; the refusal calendar_year_empty belongs to the FILLED print of a year with no days. The template is a KZ default of the pack (priv/country_pack/KZ/pack.json) written in the closed layout language (lib/letflow/documents/form_print.ex), and the .docx of a tenant that has an own active copy of the template is printed from that copy (0089 S3, lib/letflow/documents/official_form_templates.ex); the PDF is always the platform layout. The filled print writes the print log line (the control of the slice, docs/bp/hr/controls.md section 5). CORE: the calendar of a year is printed as one sheet. TENANT CUSTOMIZATION: the tenant's own copy of the template. Design: docs/bp/hr/h9-working-calendar.md section 6.
 
 **Actors and their permissions.**
 
@@ -918,8 +918,8 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `the print buttons of the calendar list (planned)`, call `GET /api/v1/modules/hr/working-calendar/print`, `GET /api/v1/modules/hr/working-calendar/print-empty`, function `the prefilled print of the layout hr_working_calendar (planned)`, `the tenant's active copy of the template (Letflow.Documents.OfficialFormTemplates.active_for_print/3)`
-   Result: the printed calendar of the year, filled or empty
+1. **Chief HR Officer**: screen `the print buttons of the calendar list (P-08, the web task of the calendar screens; the print itself is built, T-4832)`, call `GET /api/v1/modules/hr/working-calendar/print`, `GET /api/v1/modules/hr/working-calendar/print-empty`, function `the prefilled print of the layout hr_working_calendar (built, T-4832: the filled sheet and the empty one)`, `the tenant's active copy of the template (Letflow.Documents.OfficialFormTemplates.active_for_print/3) (built, T-4832: the .docx print reads the tenant's own copy when it has one; the PDF is always the platform layout; the CHECK of the form id of the table of the copies was widened by priv/repo/migrations/20261221010001_widen_official_form_template_form_id_chk.exs, so a tenant can store a copy of this template at all)`, `the print log line of the filled print (Letflow.Modules.Hr.CalendarPrint.log_print/5) (built, T-4832: who printed the calendar of which year, when; the empty print is the same sheet with the cells empty: it carries the year, the company and the head, but no day of the calendar (no date, no letter, no name), and writes no print log line)`
+   Result: built (T-4832): the printed calendar of the year, filled or empty -- the months table (the 31 rows of a day and the 12 columns of the months; the cell carries the letter of the kind of that day) and the register of the days (the date, the kind and the name); the empty sheet carries the day numbers and no letter and no register; the filled print of a year with no days is refused (calendar_year_empty) and the empty print is not; the .docx of a tenant with an own active copy of the template is printed from that copy (0089 S3) and the PDF is always the platform layout; the filled print writes the print log line (the control of the slice, docs/bp/hr/controls.md section 5). Not in this slice: the print buttons of the web (P-08).
 
 **Refusals.**
 
@@ -932,7 +932,7 @@ The Chief HR Officer prints the working calendar of a year with the KZ default t
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
+- implementation: `partial` (requirement: no REQ entry on main yet: HR slice H9 design docs/bp/hr/h9-working-calendar.md section 11 (build tasks H9-1 to H9-6); owner D-276 (10 Dec 2026), D-277)
 - UAT: browser outline: test/uat/browser/BP-HR-95-calendar-print-ui.json (written by task H9-5). Not walked until built.
 - security: no
 

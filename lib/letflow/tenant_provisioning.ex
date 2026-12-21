@@ -1418,7 +1418,13 @@ defmodule Letflow.TenantProvisioning do
     # T-4690 (per-tenant process binding, B1): process_definition_bindings, created empty; no row = the
     # module's own stamped definition runs.
     {20_261_220_000_001, Letflow.Repo.Migrations.CreateProcessDefinitionBindings,
-     "20261220000001_create_process_definition_bindings.exs"}
+     "20261220000001_create_process_definition_bindings.exs"},
+    # T-4832 (HR slice 9, H9-2; 0089 D5/S4a): the CHECK of official_form_templates.form_id allowed
+    # only the short ids of that day, so a tenant could not store a copy of an HR or an assets
+    # template. The CHECK is re-added under the same name with the shape of every shipped form id.
+    # No row changes.
+    {20_261_221_010_001, Letflow.Repo.Migrations.WidenOfficialFormTemplateFormIdChk,
+     "20261221010001_widen_official_form_template_form_id_chk.exs"}
   ]
 
   @doc """

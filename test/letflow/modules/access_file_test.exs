@@ -66,7 +66,8 @@ defmodule Letflow.Modules.AccessFileTest do
       # T-4750 + T-4776: the merged register of the routes of the hr module holds the 64 routes of
       # the trunk and the route of the kinds of the register (T-4750) on top of them.
       # T-4826 adds the route of the history of one order (P-02) on top of them.
-      assert length(parsed.routes) == 66
+      # T-4832 adds the two print routes of the working calendar (P-06) on top of them.
+      assert length(parsed.routes) == 68
 
       assert Map.delete(parsed, :routes) == %{
                grants_key: "role_grants",

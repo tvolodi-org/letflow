@@ -185,6 +185,10 @@ defmodule Letflow.Modules.Hr.Router do
 
   The print routes of H9-2 (`/working-calendar/print` and `/working-calendar/print-empty`) come
   with the template `hr_working_calendar`; they are declared BEFORE `GET /working-calendar/:id`.
+  The FILLED print writes the print log line (the control of the slice, `docs/bp/hr/controls.md`
+  section 5); the EMPTY print is the same sheet with the cells empty -- it carries the year, the
+  company and the head, but no day of the calendar (no date, no letter, no name) -- and writes no
+  print log line.
   """
 
   use Letflow.Api.AuthorizedRouter
@@ -193,6 +197,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   alias Letflow.Api.Response
   alias Letflow.Documents.FormPrint
+  alias Letflow.Modules.Hr.CalendarPrint
   alias Letflow.Modules.Hr.Cards
   alias Letflow.Modules.Hr.CardPrint
   alias Letflow.Modules.Hr.DismissalDocuments
@@ -849,6 +854,48 @@ defmodule Letflow.Modules.Hr.Router do
     end
   end
 
+  # T-4832 (HR slice 9, build task H9-2): the print of the working calendar of a year and its
+  # EMPTY form (A-4). `year` names the year, `format` is `pdf` (the default) or `docx`, `lang` is
+  # `ru` (the default) or `kk`. The routes are declared BEFORE `GET /working-calendar/:id`, or the
+  # literal path is read as a day id. The FILLED print is refused for a year with no days
+  # (`calendar_year_empty`); the EMPTY print is never refused for it. The FILLED print writes the
+  # print log line (the control of the slice, `docs/bp/hr/controls.md` section 5); the EMPTY print
+  # carries the year, the company and the head, but no day of the calendar (no date, no letter, no
+  # name), and writes no print log line.
+  authz_get "/working-calendar/print", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CalendarPrint.data(prefix(conn), query["year"], lang),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)),
+         :ok <-
+           CalendarPrint.log_print(
+             prefix(conn),
+             data["year"],
+             Atom.to_string(format),
+             conn.assigns.auth_context.user_id,
+             conn.assigns[:trace_id]
+           ) do
+      send_form(conn, bin, format, "hr_working_calendar")
+    else
+      {:error, reason} -> calendar_print_error(conn, reason)
+    end
+  end
+
+  authz_get "/working-calendar/print-empty", :HrAccess, scope: :tenant_wide do
+    query = Plug.Conn.fetch_query_params(conn).query_params
+
+    with {:ok, format} <- print_format(query["format"]),
+         {:ok, lang} <- print_lang(query["lang"]),
+         {:ok, form, data} <- CalendarPrint.empty_data(prefix(conn), query["year"], lang),
+         {:ok, bin} <- FormPrint.build(form, data, lang, format, tenant: prefix(conn)) do
+      send_form(conn, bin, format, "hr_working_calendar_empty")
+    else
+      {:error, reason} -> calendar_print_error(conn, reason)
+    end
+  end
+
   authz_get "/working-calendar/:id", :HrAccess, scope: :tenant_wide do
     case WorkingCalendar.read(prefix(conn), conn.params["id"]) do
       {:ok, day} -> Response.ok(conn, day)
@@ -1226,6 +1273,21 @@ defmodule Letflow.Modules.Hr.Router do
   end
 
   defp timesheet_print_error(conn, reason), do: print_error(conn, reason)
+
+  # The refusals of the print of the working calendar (T-4832): the year with no days (the
+  # FILLED print only), the format, the language and the year itself. The shape is the shape of
+  # the calendar's own refusals (`RouterKit.unprocessable/3`): the code is the `reason` of the
+  # body, so the reader of the calendar reads one refusal shape.
+  defp calendar_print_error(conn, :calendar_year_empty),
+    do: RouterKit.unprocessable(conn, "calendar_year_empty", %{})
+
+  defp calendar_print_error(conn, {:invalid, reason}),
+    do: RouterKit.unprocessable(conn, reason, %{})
+
+  defp calendar_print_error(conn, {:field_invalid, key}),
+    do: RouterKit.unprocessable(conn, "field_invalid", %{"field" => key})
+
+  defp calendar_print_error(conn, reason), do: print_error(conn, reason)
 
   defp prefix(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
 end

@@ -497,6 +497,9 @@ defmodule Letflow.Api.RouteScopeWalkTest do
                  {"PATCH", "/working-calendar/:id", :tenant_wide},
                  {"POST", "/working-calendar/:id/cancel", :tenant_wide},
                  {"DELETE", "/working-calendar/:id", :tenant_wide},
+                 # T-4832 (HR slice 9, H9-2): the print of the working calendar and its empty form
+                 {"GET", "/working-calendar/print", :tenant_wide},
+                 {"GET", "/working-calendar/print-empty", :tenant_wide},
                  # REQ-835: the LedgerSettings router (negative balance switch): list and switch, both declared tenant-wide
                  {"GET", "/", :tenant_wide},
                  {"PUT", "/:registration", :tenant_wide},

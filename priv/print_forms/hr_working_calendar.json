@@ -1,0 +1,37 @@
+{
+  "form_layout_version": 1,
+  "form": "hr_working_calendar",
+  "page": {"orientation": "landscape", "margins_mm": [15, 10, 15, 10], "font_pt": 11, "table_font_pt": 7},
+  "blocks": [
+    {"type": "boxed_pairs", "cells": [
+      {"key": "org_name", "label": "hr_working_calendar.org_name"},
+      {"key": "org_bin", "label": "hr_working_calendar.org_bin"},
+      {"key": "year", "label": "hr_working_calendar.year"}
+    ]},
+    {"type": "title", "label": "hr_working_calendar.title"},
+    {"type": "table", "rows": "months",
+     "columns": [
+       {"key": "day", "label": "hr_working_calendar.c_day", "width": 6},
+       {"key": "m1", "label": "hr_working_calendar.month.1", "width": 6},
+       {"key": "m2", "label": "hr_working_calendar.month.2", "width": 6},
+       {"key": "m3", "label": "hr_working_calendar.month.3", "width": 6},
+       {"key": "m4", "label": "hr_working_calendar.month.4", "width": 6},
+       {"key": "m5", "label": "hr_working_calendar.month.5", "width": 6},
+       {"key": "m6", "label": "hr_working_calendar.month.6", "width": 6},
+       {"key": "m7", "label": "hr_working_calendar.month.7", "width": 6},
+       {"key": "m8", "label": "hr_working_calendar.month.8", "width": 6},
+       {"key": "m9", "label": "hr_working_calendar.month.9", "width": 6},
+       {"key": "m10", "label": "hr_working_calendar.month.10", "width": 6},
+       {"key": "m11", "label": "hr_working_calendar.month.11", "width": 6},
+       {"key": "m12", "label": "hr_working_calendar.month.12", "width": 6}
+     ]},
+    {"type": "table", "rows": "days",
+     "columns": [
+       {"key": "date", "label": "hr_working_calendar.c_date", "width": 18},
+       {"key": "kind", "label": "hr_working_calendar.c_kind", "width": 30},
+       {"key": "name", "label": "hr_working_calendar.c_name", "width": 60}
+     ]},
+    {"type": "signature_table", "key": "prepared_by", "label": "hr_working_calendar.prepared_by", "parts": ["name", "position"]},
+    {"type": "signature_table", "key": "head", "label": "hr_working_calendar.approved_by", "parts": ["name", "position"]}
+  ]
+}

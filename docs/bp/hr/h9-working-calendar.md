@@ -154,8 +154,8 @@ tenant could write any row of any calendar — H9-1 builds that: the take-over a
 | `PATCH /api/v1/modules/hr/working-calendar/:id` | `:HrAccess` | 200 the day; 422 `calendar_day_cancelled` |
 | `DELETE /api/v1/modules/hr/working-calendar/:id` | `:HrAccess` | 204 (the row, or both rows of a swap); 422 `calendar_day_in_use` |
 | `POST /api/v1/modules/hr/working-calendar/:id/cancel` | `:HrAccess` | 200 the day, state `cancelled`; 422 `calendar_day_cancelled` |
-| `GET /api/v1/modules/hr/working-calendar/print?year=&format=&lang=` | `:HrAccess` | 200 the printed calendar (`application/pdf` or `.docx`); 422 `invalid_format`, `invalid_lang`, `calendar_year_empty` |
-| `GET /api/v1/modules/hr/working-calendar/print-empty?year=&format=&lang=` | `:HrAccess` | 200 the EMPTY calendar of that year (the officer's blank copy); 422 `invalid_format`, `invalid_lang` |
+| `GET /api/v1/modules/hr/working-calendar/print?year=&format=&lang=` | `:HrAccess` | 200 the printed calendar (`application/pdf` or `.docx`); 422 `invalid_format`, `invalid_lang`, `field_invalid` (a year the platform does not know), `calendar_year_empty` |
+| `GET /api/v1/modules/hr/working-calendar/print-empty?year=&format=&lang=` | `:HrAccess` | 200 the EMPTY calendar of that year (the officer's blank copy); 422 `invalid_format`, `invalid_lang`, `field_invalid` (a year the platform does not know) |
 
 The permission is the existing `:HrAccess` of the Chief HR Officer (`priv/modules/hr/access.json`); **no new permission atom, no
 flag** (D-277). The module's router is mounted at `/api/v1/modules/hr` (`lib/letflow/modules/hr/router.ex`), and the nine routes
@@ -347,20 +347,30 @@ The sheet (one year):
 - `title`: the title of the calendar of that year;
 - `table`: the **months table** — the rows are the 31 days of a month, the columns are the 12 months, and the cell carries the
   letter of the kind of that day (П = a public holiday, В = a day off, Р = a weekend worked instead, С = a shortened day), the
-  weekdays carry no letter. The layout language has no calendar block, and the `table` block expresses a year of days exactly
+  weekdays carry no letter. A date carries ONE row (5.3 — the officer edits the row that is there, the write path refuses a second
+  row for a date and the database holds a unique index on the year and the date), so the letter of a date is the letter of its kind,
+  with no choice to make. The layout language has no calendar block, and the `table` block expresses a year of days exactly
   (`table` with `rows` and `columns`, `lib/letflow/documents/form_print.ex`), so **no core change is needed for the grid of the print**;
 - `table`: the **register of the days** — the rows are the days of the year, the columns are the date, the kind and the name;
 - `signature_table`: "prepared by" and "approved by" (the signer of the process is the executor, the printed signer is the Director
-  of the Company record — В8, `README.md`).
+  of the Company record — В8, `README.md`). The printed signer is the Company signer valid on the **first day of the printed
+  year** — the date of the document, the rule of the order print (`lib/letflow/modules/hr/calendar_print.ex`). The month sheet
+  takes the signer of the last day of its month; the calendar is printed for a whole year, so the sheet names the signer of the
+  year it opens. A signer who changed in the middle of the printed year is worth the owner's eye before the sheet ships.
 
 Two prints, as every HR form has (A-4): the **filled** calendar of a year and the **empty** one (the empty one carries no date and
-no name: the officer's copy for the year). They are two routes (section 3.5), as the module already does it
+no name: the officer's copy for the year). The empty sheet is the SAME sheet with the cells empty: it keeps the letterhead of the
+tenant (the company — the name and the BIN — and the head, the Company signer of the first day of the printed year) and the year,
+and carries no day of the calendar (no date, no letter, no name) and an empty register. They are two routes (section 3.5), as the module already does it
 (`GET /orders/print-empty`, `lib/letflow/modules/hr/router.ex::GET /api/v1/modules/hr/orders/print-empty`). **The empty print is never refused for an empty year** — an
 empty calendar is exactly what the officer asks for; the refusal `calendar_year_empty` belongs to the FILLED print of a year with no
-days, where there is nothing to print. A tenant that edits its copy of the template prints from its copy
-(`lib/letflow/documents/official_form_templates.ex`); the default is never changed by the tenant (D-268).
+days, where there is nothing to print. A tenant that edits its copy of the template prints the `.docx` from its copy
+(`lib/letflow/documents/official_form_templates.ex`; the PDF is always the platform layout, 0089 S3); the default is never changed by the tenant (D-268).
 
-The print writes the print log line, as every prefilled print does (`controls.md` section 5).
+The FILLED print writes the print log line, as every prefilled print does (`controls.md` section 5): who printed the calendar of
+which year, when — the year and the format only, never the printed text. The EMPTY print is the same sheet with the cells empty:
+it carries the year, the company and the head, but no day of the calendar, so it prints no day of the calendar and writes no
+print log line (the pattern of the module: the month sheet's empty print writes none either).
 
 ## 7. How the timesheet and the leave day count read it (the contract; the switch is p3)
 
@@ -509,7 +519,7 @@ pins (`length(snapshot) ==`). Every web task carries its browser scenario file a
 | # | Task (title proposal) | Files (planned) | Needs | Acceptance (checkable) |
 |---|---|---|---|---|
 | H9-1 | `feat(hr): the working calendar of a year (the company's own rows over the country default)` | the two tenant tables and their migrations (registered in the manifest of `Letflow.TenantProvisioning`), the module `Letflow.Modules.Hr.WorkingCalendar` (the effective rows, the rows-aware readers of the reader section, the take-over, the create, the edit, the cancel, the delete), the routes and their rows in the module's access file `priv/modules/hr/access.json`, the change-log line, the tests (the refusals of the fields-of-the-day section, a cross-tenant negative test, a no-permission test); about five hundred lines, eleven files | H1 merged (the module and the `:HrAccess`) | the list answers the effective days of the year and the state of the year; a company's rows win over the country rows; the take-over writes the country rows as the company's rows and is refused the second time; a day cannot be typed into a year that is not the company's own; the four kinds are refused outside the list; the delete is refused for a year with a closed month; the rows-aware readers answer as the reader section says; the refusals of the two tests are the platform's own: a caller without `:HrAccess` is refused and an id of another tenant is a plain not-found (the codes are in D8) |
-| H9-2 | `feat(hr): the print of the working calendar (the KZ default template `hr_working_calendar`, filled and empty)` | the layout file `priv/print_forms/hr_working_calendar.json`, the labels in `priv/print_forms/messages.json`, the entry in the print forms of the KZ pack, the mapper and the two print routes, the print log line, the registry of the web and its messages, the tests; about three hundred and fifty lines, eight files | H9-1 | the filled sheet carries the months table and the register of the days; the empty sheet carries no date and no name and is never refused for an empty year; a tenant's own copy of the template is used when it has one |
+| H9-2 | `feat(hr): the print of the working calendar (the KZ default template `hr_working_calendar`, filled and empty)` | the layout file `priv/print_forms/hr_working_calendar.json`, the labels in `priv/print_forms/messages.json`, the entry in the print forms of the KZ pack, the mapper and the two print routes, the print log line, the widening of the CHECK of `official_form_templates.form_id` (a tenant could not store a copy of a form whose id is longer than eight characters, so the copy of the calendar could not exist), the registry of the web and its messages, the tests; about eight hundred and twenty lines, thirty-six files | H9-1 | the filled sheet carries the months table and the register of the days; the empty sheet carries no date and no name (it keeps the letterhead of the tenant — the company, the BIN and the head — and the year) and is never refused for an empty year; a tenant's own copy of the template is used when it has one (the `.docx`; the PDF is always the platform layout) |
 | H9-3 | `feat(web): the working calendar screen (the ONE ListDetail: the days of the year, the month grid, the day card and the forms in the panel)` | the screen, the routes of `hrRoutes.tsx`, the messages (ru/en/kk), the unit tests, the harness fixture, the shots, the browser file `BP-HR-91-calendar-ui.json`; about four hundred and fifty lines, ten files | H9-1 | the list shows the days of the year with the source; the panel holds the card and the forms; the grid opens the day; the browser file passes the format guard; the shots matrix is complete |
 | H9-4 | `feat(web): the create, the edit, the cancel and the delete of a day, and the swap form` | the forms of the panel (holiday, shortened day, swap, substitute day off), the refusal messages, the unit tests, the browser files `BP-HR-92`, `BP-HR-93`; about four hundred lines, nine files | H9-3 | the refusals of the fields-of-the-day section are shown on the form; the two halves of a swap move together; a substitute day off stands alone; the delete of a row of a year with a closed month is refused |
 | H9-5 | `feat(web): the print buttons of the working calendar (the filled and the empty print)` | the buttons, the download of the printed file, the unit tests, the browser file `BP-HR-95-calendar-print-ui.json`; about two hundred and fifty lines, six files | H9-2, H9-3 | the print of the year downloads; the empty print carries no date; the template is in the list of the official forms of the administrator |
@@ -518,6 +528,12 @@ pins (`length(snapshot) ==`). Every web task carries its browser scenario file a
 Order: H9-1, then H9-2 and H9-3 (they touch the module router and the screen separately), then H9-4 and H9-5, then H9-6. **The
 WORKFLOW slice (p3) waits for H9-1** (it is the slice that switches the timesheet and the leave count to the tenant's calendar, at
 the nine call sites of section 7.2).
+
+**The sizes of the rows of the table.** The sizes were measured with `git diff --numstat origin/main` on the
+branch of T-4832 of 21 Dec 2026: the row H9-2 is thirty-six files, of which the print itself is seventeen files,
+and the other nineteen are the tenant migration that widens the CHECK of the form id, its entry in the manifest of
+`Letflow.TenantProvisioning` and the seventeen test files whose one-line manifest position pin the migration moves by
+exactly one index.
 
 ## 12. Open points (none blocks the build; the PM is told)
 
