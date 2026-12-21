@@ -17,7 +17,7 @@
     {
       "actor": "Chief HR Officer",
       "forms": [
-        "admin/hr/calendar/day/:id (planned), the edit form in the panel"
+        "admin/hr/calendar (built, T-4833 H9-4): the edit form, the cancel and the delete confirmations in the panel"
       ],
       "functions": [
         "the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar",

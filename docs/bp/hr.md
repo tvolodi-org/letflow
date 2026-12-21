@@ -889,7 +889,7 @@ The Chief HR Officer corrects a day of the company's own calendar in the edit fo
 
 **Steps.**
 
-1. **Chief HR Officer**: screen `admin/hr/calendar/day/:id (planned), the edit form in the panel`, call `PATCH /api/v1/modules/hr/working-calendar/:id`, `POST /api/v1/modules/hr/working-calendar/:id/cancel`, `DELETE /api/v1/modules/hr/working-calendar/:id`, function `the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar`, `the change-log line of the day`
+1. **Chief HR Officer**: screen `admin/hr/calendar (built, T-4833 H9-4): the edit form, the cancel and the delete confirmations in the panel`, call `PATCH /api/v1/modules/hr/working-calendar/:id`, `POST /api/v1/modules/hr/working-calendar/:id/cancel`, `DELETE /api/v1/modules/hr/working-calendar/:id`, function `the tenant's calendar rows Letflow.Modules.Hr.WorkingCalendar`, `the change-log line of the day`
    Result: the day is corrected, kept as cancelled, or removed
 
 **Refusals.**
