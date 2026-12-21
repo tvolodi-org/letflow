@@ -16,6 +16,7 @@ import glob
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -23,7 +24,10 @@ import threading
 import time
 
 # (label, regex) pairs; the label is what the log shows.
+CORRUPT_SDK = "corrupt SDK archive"
 DOWNLOAD_FLAKE_PATTERNS = [
+    # T-4916: a truncated Android SDK download (e.g. ndk;28.2.13676358) fails with a ZipException.
+    (CORRUPT_SDK, r"ZipException|not a ZIP archive|Failed to install the following SDK components"),
     # 429 first: a Maven 429 line also says "Could not GET".
     ("429", r"(?i)(status code |HTTP(/\d(\.\d)?)? |response code: |error: )429\b|Too Many Requests"),
     ("Could not resolve", r"Could not resolve"),
@@ -48,6 +52,41 @@ def match_download_flake(text):
         if re.search(rx, text):
             return label
     return None
+
+
+SDK_COMPONENT_RX = re.compile(r"\b((?:ndk|platforms|build-tools|cmake|platform-tools|sources|cmdline-tools);[A-Za-z0-9._-]+)")
+
+
+def remove_corrupt_sdk_components(text):
+    """T-4916: remove the half-downloaded SDK components the log names; return removed paths.
+
+    Only paths that resolve to a strict descendant of $ANDROID_SDK_ROOT / $ANDROID_HOME are touched.
+    """
+    roots = []
+    for var in ("ANDROID_SDK_ROOT", "ANDROID_HOME"):
+        value = os.environ.get(var)
+        if value and Path(value).is_dir() and Path(value).resolve() not in roots:
+            roots.append(Path(value).resolve())
+    removed = []
+    for root in roots:
+        for comp in dict.fromkeys(SDK_COMPONENT_RX.findall(text)):
+            target = (root / comp.replace(";", "/")).resolve()
+            if target == root or root not in target.parents:
+                continue
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target, ignore_errors=True)
+                removed.append(str(target))
+            version = comp.split(";", 1)[1]
+            temp = root / ".temp"
+            if temp.is_dir() and not temp.is_symlink():
+                for entry in temp.iterdir():
+                    if version in entry.name or entry.name.endswith(".zip"):
+                        if entry.is_dir() and not entry.is_symlink():
+                            shutil.rmtree(entry, ignore_errors=True)
+                        else:
+                            entry.unlink(missing_ok=True)
+                        removed.append(str(entry))
+    return removed
 
 
 def latest_tmp_dir():
@@ -204,6 +243,10 @@ def main():
             pause = float(os.environ.get("CI_RETRY_PAUSE_S", RETRY_PAUSE_S))
         if label is None or float(deadline) - time.time() - pause < min_remaining:
             return code
+        if label == CORRUPT_SDK:
+            gone = remove_corrupt_sdk_components(tail)
+            print(f"download flake: corrupt SDK archive; removed {', '.join(gone) or 'nothing'}; "
+                  "step re-run once", flush=True)
         note_retry(label, n, total)
         time.sleep(pause)
         code, tail, timed_out = run_once(command, float(deadline) - time.time(), True)
