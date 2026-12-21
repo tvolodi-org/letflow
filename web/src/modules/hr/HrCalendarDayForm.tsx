@@ -55,13 +55,20 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
   const nameBlank = name.trim() === ''
   const invalid = date === '' || nameBlank || (hasSecond && secondDate === '')
 
+  // The labels follow the half that is open: the worked-instead half carries the weekend day first.
+  const ownIsWorked = editing && kind === 'worked_instead'
+  const firstLabel = hasSecond ? (ownIsWorked ? 'hr.calendar.form.dateWorked' : 'hr.calendar.form.dateOff') : 'hr.calendar.column.date'
+  const secondLabel = ownIsWorked ? 'hr.calendar.form.dateOff' : 'hr.calendar.form.dateWorked'
+
   const touch = () => onDirtyChange?.(true)
 
   const save = useMutation({
     mutationFn: () => {
       const body: CalendarDayBody = { date, kind, name: name.trim() }
       if (hasSecond) {
-        body.second_date = secondDate
+        // A correction names the partner's date only when the officer moved it: the server refuses a
+        // second date equal to either half's own date, and an absent key leaves the partner where it is.
+        if (!editing || secondDate !== pairDate) body.second_date = secondDate
         if (!editing) body.second_kind = 'worked_instead'
       }
       return editing ? hrCalendarApi.update(day.id as string, body) : hrCalendarApi.create(body)
@@ -101,7 +108,7 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
         />
       )}
       <DateField
-        label={t(hasSecond ? 'hr.calendar.form.dateOff' : 'hr.calendar.column.date')}
+        label={t(firstLabel)}
         value={date}
         onChange={(v) => {
           setDate(v)
@@ -113,7 +120,7 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
       />
       {hasSecond && (
         <DateField
-          label={t('hr.calendar.form.dateWorked')}
+          label={t(secondLabel)}
           value={secondDate}
           onChange={(v) => {
             setSecondDate(v)
@@ -132,7 +139,7 @@ export function HrCalendarDayForm({ day, pairDate, swap = false, onSaved, onCanc
           setKind(v as CalendarKind)
           touch()
         }}
-        disabled={!editing && isSwap}
+        disabled={editing ? hasSecond : isSwap}
         options={CALENDAR_KINDS.map((k) => ({ value: k, label: t(`hr.calendar.kind.${k}`) }))}
         name="hr-calendar-kind"
       />

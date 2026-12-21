@@ -209,6 +209,30 @@ describe('H9-4 the writes of the working calendar', () => {
     )
   })
 
+  it('renames a swap half without moving its partner: the PATCH carries no second_date and the kind is locked', async () => {
+    fakeServer()
+    clientMock.get.mockImplementation(async (path: string) => (path === BASE ? OWN_YEAR : DAY3))
+    clientMock.patch.mockResolvedValue({ ...DAY3, name: 'Invented again' })
+    renderPage(`/admin/hr/calendar/day/${DAY3.id}`)
+    fireEvent.click(await screen.findByTestId('hr-calendar-edit'))
+    expect(screen.getByRole('combobox', { name: /kind/i })).toBeDisabled()
+    expect(screen.getByText('The weekend day that is worked instead')).toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('hr-calendar-form-name'), { target: { value: 'Invented again' } })
+    fireEvent.click(screen.getByTestId('hr-calendar-form-save'))
+    await waitFor(() => expect(clientMock.patch).toHaveBeenCalled())
+    expect(clientMock.patch.mock.calls[0][1]).toEqual({ date: DAY3.date, kind: 'worked_instead', name: 'Invented again' })
+  })
+
+  it('asks before it drops a day that was typed', async () => {
+    fakeServer()
+    renderPage()
+    fireEvent.click(await screen.findByTestId('hr-calendar-new'))
+    fireEvent.change(screen.getByTestId('hr-calendar-form-name'), { target: { value: 'Typed' } })
+    fireEvent.click(screen.getByTestId('hr-calendar-form-cancel'))
+    expect(await screen.findByText('Discard the day?')).toBeInTheDocument()
+    expect(screen.getByTestId('hr-calendar-day-form')).toBeInTheDocument()
+  })
+
   it('cancels the open day after a confirm', async () => {
     fakeServer()
     clientMock.post.mockResolvedValue({ ...DAY, state: 'cancelled' })

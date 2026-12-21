@@ -139,8 +139,12 @@ function HrCalendarInner() {
     void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.year(tenantId, year) })
     void queryClient.invalidateQueries({ queryKey: hrCalendarQueryKeys.days(tenantId) })
   }
+  const [formDirty, setFormDirty] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
   const closeForm = () => {
     setFormMode(null)
+    setFormDirty(false)
+    setDiscarding(false)
   }
   const changeDay = useMutation({
     mutationFn: async (action: 'cancel' | 'delete'): Promise<void> => {
@@ -436,7 +440,8 @@ function HrCalendarInner() {
                     day={formMode === 'edit' ? (day ?? null) : null}
                     pairDate={formMode === 'edit' ? (pair?.date ?? null) : null}
                     swap={formMode === 'swap'}
-                    onCancel={closeForm}
+                    onCancel={() => (formDirty ? setDiscarding(true) : closeForm())}
+                    onDirtyChange={setFormDirty}
                     onSaved={(saved) => {
                       closeForm()
                       toast.success(t('hr.calendar.saved'))
@@ -534,6 +539,14 @@ function HrCalendarInner() {
         onCancel={() => setConfirming(false)}
         isLoading={takeOver.isPending}
         error={takeOver.isError ? t(calendarRefusalId(takeOver.error)) : null}
+      />
+      <ConfirmDialog
+        open={discarding}
+        title={t('hr.calendar.discard.title')}
+        body={t('hr.calendar.discard.body')}
+        confirmText={t('hr.calendar.discard.confirm')}
+        onConfirm={closeForm}
+        onCancel={() => setDiscarding(false)}
       />
       <ConfirmDialog
         open={confirmDay !== null}

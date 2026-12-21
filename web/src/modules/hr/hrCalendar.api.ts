@@ -90,6 +90,7 @@ const REFUSALS = [
   'calendar_day_cancelled',
   'calendar_day_exists',
   'calendar_day_in_use',
+  'calendar_year_empty',
   'calendar_kind_unknown',
   'calendar_name_required',
   'calendar_name_too_long',
