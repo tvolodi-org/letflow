@@ -200,6 +200,11 @@ export function useTenantScopedQueryKeys() {
       userSearch: (search: string) => queryKeys.approvalRoutes.userSearch(tenantId, search),
       user: (id: string) => queryKeys.approvalRoutes.user(tenantId, id),
     },
+    processBindings: {
+      all: () => queryKeys.processBindings.all(tenantId),
+      list: () => queryKeys.processBindings.list(tenantId),
+      standard: (key: string) => queryKeys.processBindings.standard(tenantId, key),
+    },
     scheduledJobs: {
       all: () => queryKeys.scheduledJobs.all(tenantId),
       list: () => queryKeys.scheduledJobs.list(tenantId),

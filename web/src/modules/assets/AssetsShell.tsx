@@ -8,6 +8,7 @@ import { useAccess } from '@/auth/access/useAccess'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { ProcessBindingStrip } from '@/components/processBindings/ProcessBindingStrip'
 import { TruncatedNotice } from '@/components/ui/TruncatedNotice'
 import { MAX_ROWS, anyTruncated } from '@/lib/entities/fetchAllRecords'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
@@ -133,6 +134,7 @@ export function AssetsShell(props: {
   return (
     <>
       <PageHeader title={props.title} eyebrow={props.eyebrow} lede={props.lede} actions={props.actions} />
+      <ProcessBindingStrip keyPrefix="assets_" />
       {state === 'fetch-failure' ? (
         <Banner
           tone="danger"
