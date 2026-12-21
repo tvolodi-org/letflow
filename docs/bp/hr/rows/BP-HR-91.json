@@ -18,7 +18,7 @@
     {
       "actor": "Chief HR Officer",
       "forms": [
-        "Working calendar of a year (admin/hr/calendar)",
+        "Working calendar of a year (admin/hr/calendar), where the officer can enter a day (built, T-4833 H9-4, the HrCalendarDayForm panel)",
         "The day of the year that is open in the panel (admin/hr/calendar/day/:id)",
         "the entry of the side menu (Working calendar, the group Time and payroll)"
       ],
