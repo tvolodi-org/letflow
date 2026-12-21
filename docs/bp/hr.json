@@ -777,7 +777,7 @@
     "id": "BP-HR-32",
     "area": "hr",
     "title": "Conclude a labour contract with probation",
-    "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; BUILT (T-4440, row B9): the contract form in the panel of the hiring (web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-32-contract-ui.json; the server writes the contract with the rules of B1 (lib/letflow/modules/hr/hiring.ex save_contract/4) through the completion route of the step, and the step is done with it. The approval with the number and the register posting are later build tasks (B2 onward) and stay design names. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer fills the contract form, approves it and prints it (H3). PARTLY BUILT (T-4433, H3 B1): the document kinds hr_hiring_application and hr_contract, the register hr_contract_register, the contract number series hr.contract (period none, bound at install) and the step-2 save rules exist; BUILT (T-4440, row B9): the contract form in the panel of the hiring (web/src/modules/hr/HrHiringPage.tsx) with the browser scenario test/uat/browser/BP-HR-32-contract-ui.json; the server writes the contract with the rules of B1 (lib/letflow/modules/hr/hiring.ex save_contract/4) through the completion route of the step, and the step is done with it. BUILT (T-4836, the gap analysis P-12): POST /api/v1/modules/hr/contracts/:id/approve approves the contract, allocates its number (series hr.contract) and posts one row to the contract register in one transaction (lib/letflow/modules/hr/hiring.ex); a contract stored as approved before the posting is posted by it; a second approval is 422 contract_already_approved. PLANNED: the approve button on the hiring panel (the web half, P-13) and the print of the contract with the number. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -800,16 +800,19 @@
           "print hr_contract"
         ],
         "route": [
-          "POST /api/v1/modules/hr/hirings/:id/steps/contract/complete"
+          "POST /api/v1/modules/hr/hirings/:id/steps/contract/complete",
+          "POST /api/v1/modules/hr/contracts/:id/approve"
         ],
         "code_refs": [
           "lib/letflow/modules/hr/contract_rules.ex::Letflow.Modules.Hr.ContractRules.check",
           "web/src/modules/hr/HrHiringPage.tsx",
           "lib/letflow/modules/hr/hr.ex",
           "priv/modules/hr/entity_definitions/hr_contract.json",
-          "priv/modules/hr/entity_definitions/hr_contract_register.json"
+          "priv/modules/hr/entity_definitions/hr_contract_register.json",
+          "lib/letflow/modules/hr/hiring.ex",
+          "lib/letflow/modules/hr/router.ex::POST /api/v1/modules/hr/contracts/:id/approve"
         ],
-        "result": "built (B9): the contract of the card is written and the step of the hiring is done with it; planned: the contract number and the register row (the approval of the contract is a later build task)",
+        "result": "built (B9): the contract of the card is written and the step of the hiring is done with it; built (T-4836): the approval gives the contract number and posts the register row; planned: the approve button on the screen (P-13)",
         "inputs": [],
         "outputs": [],
         "refusals": []
@@ -826,7 +829,8 @@
     "refusals": [
       "fixed-term without an end date is refused",
       "probation dates reversed are refused",
-      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes"
+      "a caller without HrAccess gets the not-found answer, as for an unknown id; nothing changes",
+      "a second approval of a contract is 422 contract_already_approved and takes no second number; an id that is not a contract of this tenant is 404"
     ],
     "scenario": null,
     "uat": "browser scenario: test/uat/browser/BP-HR-32-contract-ui.json (written by the web task T-4440, D-275); layout in h3-hiring.md section 7. Not walked until the tenant sss-co exists.",
@@ -902,7 +906,7 @@
     "id": "BP-HR-34",
     "area": "hr",
     "title": "Read the contract and assignment registers",
-    "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The posting of an approved contract into the contract register is not built yet, so the contract register stays empty until that posting is built. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+    "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The contract register is written by the approval of a contract (T-4836, POST /api/v1/modules/hr/contracts/:id/approve, lib/letflow/modules/hr/hiring.ex), so it is no longer empty once a contract is approved. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
     "actors": [
       {
         "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -935,7 +939,8 @@
           "web/src/modules/hr/HrRegistersPage.tsx",
           "web/src/modules/hr/hr.api.ts",
           "web/src/modules/hr/hrRoutes.tsx::registers/contracts -> HrRegistersPage",
-          "web/src/modules/hr/hrRoutes.tsx::registers/assignments -> HrRegistersPage"
+          "web/src/modules/hr/hrRoutes.tsx::registers/assignments -> HrRegistersPage",
+          "lib/letflow/modules/hr/hiring.ex"
         ],
         "result": "built: the rows of the register of the company, narrowed by a period; no IIN and no document number",
         "inputs": [],

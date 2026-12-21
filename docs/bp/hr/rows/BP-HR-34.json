@@ -2,7 +2,7 @@
   "id": "BP-HR-34",
   "area": "hr",
   "title": "Read the contract and assignment registers",
-  "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The posting of an approved contract into the contract register is not built yet, so the contract register stays empty until that posting is built. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
+  "description": "The Chief HR Officer reads the contract and assignment registers filtered by a period; the director read-only view comes with H7 (H3). BUILT (B10): the two reads of the registers are the code of the hr module (lib/letflow/modules/hr/registers.ex, lib/letflow/modules/hr/router.ex) and the register screen is built (web/src/modules/hr/HrRegistersPage.tsx). The rows are never written by hand: an assignment row is written by the approval of the hiring order. The contract register is written by the approval of a contract (T-4836, POST /api/v1/modules/hr/contracts/:id/approve, lib/letflow/modules/hr/hiring.ex), so it is no longer empty once a contract is approved. Source: the process table of the design page. Masking, encryption at rest, a reveal action and a read log are POSTPONED by the owner (D-277): not part of this process.",
   "actors": [
     {
       "role": "Chief HR Officer (a user whose role carries the HR permission)",
@@ -35,7 +35,8 @@
         "web/src/modules/hr/HrRegistersPage.tsx",
         "web/src/modules/hr/hr.api.ts",
         "web/src/modules/hr/hrRoutes.tsx::registers/contracts -> HrRegistersPage",
-        "web/src/modules/hr/hrRoutes.tsx::registers/assignments -> HrRegistersPage"
+        "web/src/modules/hr/hrRoutes.tsx::registers/assignments -> HrRegistersPage",
+        "lib/letflow/modules/hr/hiring.ex"
       ],
       "result": "built: the rows of the register of the company, narrowed by a period; no IIN and no document number",
       "inputs": [],
