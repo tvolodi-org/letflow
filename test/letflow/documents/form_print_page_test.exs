@@ -30,10 +30,12 @@ defmodule Letflow.Documents.FormPrintPageTest do
   # The paper of a form comes from its own layout (T-4415). The Ministry forms are A4 portrait;
   # the month sheet of the HR module is A4 LANDSCAPE: its grid holds 34 to 40 columns (the day
   # columns of a month and one column per kind counted in the totals), and a day column of
-  # portrait A4 is 3.5 mm wide - the cell padding alone is 1.9 mm a side. The platform prints a
-  # landscape form in both formats (`FormPrint.Pdf` maps the orientation to the "A4-landscape"
-  # paper; P2 below proves that a landscape page reaches the docx and the pdf).
-  @landscape_forms ~w(hr_timesheet)
+  # portrait A4 is 3.5 mm wide - the cell padding alone is 1.9 mm a side. The sheet of the working
+  # calendar (T-4832) is A4 LANDSCAPE for the same reason: its months table holds the twelve
+  # months side by side. The platform prints a landscape form in both formats (`FormPrint.Pdf` maps
+  # the orientation to the "A4-landscape" paper; P2 below proves that a landscape page reaches the
+  # docx and the pdf).
+  @landscape_forms ~w(hr_timesheet hr_working_calendar)
 
   test "P1 every shipped layout declares its page; docx page size and margins equal it" do
     for form <- FormPrint.forms(), lang <- ["ru", "kk"] do

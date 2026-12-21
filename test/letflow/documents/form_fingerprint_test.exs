@@ -35,6 +35,13 @@ defmodule Letflow.Documents.FormFingerprintTest do
   # (docs/status/official-forms-vs-templates.md); DA-1, DA-3 and DA-4 already match.
   @known_deviations ~w(da2 inv8 inv10 inv18 z1 z2 z3 z5 z6 z7)
 
+  # The shipped forms that have no fingerprint yet: a fingerprint is produced from the reference
+  # template of the form's annex (the moduledoc above), and no template file of this form is in
+  # the repository, so there is nothing to compare the print against. T-4832 adds
+  # `hr_working_calendar`, the sheet of the working calendar of the HR module. Every other
+  # shipped form must have one, so a form that arrives without a fingerprint fails here.
+  @without_fingerprint ~w(hr_working_calendar)
+
   defp fingerprint_of(bytes) do
     path = Path.join(System.tmp_dir!(), "t1979_#{System.unique_integer([:positive])}.docx")
     File.write!(path, bytes)
@@ -113,7 +120,7 @@ defmodule Letflow.Documents.FormFingerprintTest do
 
   test "F1 every shipped form has a fingerprint and no fingerprint is orphaned" do
     files = @dir |> File.ls!() |> Enum.map(&Path.basename(&1, ".json")) |> Enum.sort()
-    assert files == FormPrint.forms() -- ["messages"]
+    assert files == FormPrint.forms() -- ["messages" | @without_fingerprint]
 
     for f <- files do
       fp = stored(f)
