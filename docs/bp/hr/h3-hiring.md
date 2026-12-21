@@ -195,7 +195,7 @@ for an actor that does not exist.
 |---|---|---|---|
 | Hirings (ListDetail) `/admin/hr/hirings` | ONE screen: the list of the open and closed hiring processes on the left (button "New hiring"), the hiring that is open in the pane on the right — its 5 steps with their state, the "next step" button, "not needed" with reason and "Cancel the hiring" with its reason; the address names the open hiring (`/admin/hr/hirings/:id`) | `BP-HR-31-hiring-ui.json` | open the list; start a new hiring; record the count of open hirings at the start and compare after; walk steps 1 to 5 with one button each; mark step 4 "not needed" with a reason in a second run; try to mark step 3 not needed: readable refusal; cancel the hiring with a reason and read its state |
 | Application form (step 1) | candidate name fields, gender, position, unit, wished start — INSIDE the pane of the hiring, not a page of its own | `BP-HR-31-hiring-ui.json` | fill every required field; same-name warning appears for a second candidate with the same names |
-| Contract form (step 2) | section 4 fields, probation — INSIDE the pane of the hiring, not a page of its own (B9, T-4440) | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; the contract is saved and the step is done; the contract number and the register row come with the approval task (a later row) |
+| Contract form (step 2) | section 4 fields, probation — INSIDE the pane of the hiring, not a page of its own (B9, T-4440) | `BP-HR-32-contract-ui.json` | fill; fixed-term without end date: readable refusal; probation dates reversed: readable refusal; the contract is saved and the step is done; the contract number and the register row come with the approval of the contract (`POST /contracts/:id/approve`, T-4836, built; the approve button on this panel is P-13) |
 | Hiring order (step 3, H2's order form) | copied fields read-only, Л/С number at approval | `BP-HR-31-hiring-ui.json` | "Execute and approve"; the Л/С number is the next after the one read from the order register at the start; the employee shows "working" |
 | Tax-deduction ticks (step 4) | nine ticks, date — the form is on the CARD (the data lives there) and in the pane of the hiring (B9, T-4440) | `BP-HR-33-card-hiring-ui.json` | tick two lines; the statement is written on the card; the change log shows the two ticks |
 | Card: probation block and "probation passed" | probation end, mark — in the pane of the employee card (B9, T-4440) | `BP-HR-33-card-hiring-ui.json` | the mark is offered only to a working employee with a probation; set the mark; the mark button disappears; the change log has it |
@@ -204,9 +204,11 @@ for an actor that does not exist.
 | Print (every form, filled and empty) | the docx: the FILLED form of the four documents of the card hangs on the card, the EMPTY form of the four hangs on the list of the cards; the hiring order prints from its card and its empty form from the register of the orders | `BP-HR-35-hiring-print-ui.json` | print each of the five forms filled and empty; the empty one carries no employee data and no number |
 
 **Known limits of the contract form as built (B9, T-4440).**
-1. The form stores the contract with the state `approved` and there is **no approval event** behind it: no contract number is
-   allocated and no row of `hr_contract_register` is written. The task for the approval of a contract is **not queued**; when it
-   is, it must also cover the contracts already stored as `approved` without a number.
+1. The form stores the contract with the state `approved`; the number and the register row come from the approval event, built
+   in T-4836 (21 Dec 2026): `POST /api/v1/modules/hr/contracts/:id/approve` (`HrAccess`) allocates the number of the series
+   `hr.contract` and posts one row of `hr_contract_register` in one transaction under a row lock. A contract the form already
+   stored as `approved` without a number is posted too; a second approval is 422 `contract_already_approved` and takes no new
+   number. The approve BUTTON on the hiring panel is not built yet (P-13).
 2. A contract is linked to the card (`employee_id`), not to a hiring. `contract_of/2` of `lib/letflow/modules/hr/hiring.ex` picks
    the newest contract of the card and a save rewrites it in place, so a second hiring of the same card (after a cancelled order)
    rewrites the contract the cancelled order cites by `contract_id`. Scoping it needs a hiring link on the contract; not built here.

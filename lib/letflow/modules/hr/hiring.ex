@@ -227,8 +227,8 @@ defmodule Letflow.Modules.Hr.Hiring do
   (the contract, its date, the employee, the kind, the dates of the work, the state `valid`); the
   insert of that row allocates the number of the contract (series `hr.contract`, period none, bound
   at install); the contract is set to `approved`. This also covers a contract that the form stored
-  as `approved` before the posting existed (it has no register row yet). Returns the contract with
-  its `number`.
+  as `approved` before the posting existed (it has no register row yet). Returns a summary of the contract with
+  its `number` (a summary: the identity, dates, state and register row, not every field).
 
   Refusals write nothing: `:not_found` (an id that is not a contract of this tenant, INV-5),
   `:contract_already_approved` (a register row exists: a second approve never takes a second number).

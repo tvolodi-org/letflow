@@ -149,7 +149,7 @@ defmodule Letflow.Modules.Hr.Router do
 
   | Route | Ok |
   |---|---|
-  | `POST /contracts/:id/approve` | 200 the contract with its `number`, one row posted to the contract register; 404 for any id that is not a contract of this tenant; 422 `contract_already_approved` |
+  | `POST /contracts/:id/approve` | 200 a summary of the contract with its `number`, one row posted to the contract register; 404 for any id that is not a contract of this tenant; 422 `contract_already_approved` |
 
   T-4441 (H3 B10) adds the two registers of the hiring, all `:HrAccess`; they are read-only
   reports (the rows are written by the approve event of their document, never by hand):
