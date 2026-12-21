@@ -67,5 +67,6 @@
   "scenario": null,
   "uat": "browser outline: covered by the steps of BP-HR-21-orders-ui.json; no file of its own. The section of the history (T-4829) has no step of its own yet: the walk of the scenario is due.",
   "requirement": "no REQ entry on main yet: HR slice H2 design docs/bp/hr/h2-order-engine.md section 7 (T-4378), build tasks B1-B5, W1, W2, B7; owner D-276 (10 Dec 2026), D-277",
-  "status": "implemented"
+  "status": "implemented",
+  "browser_scenario": "yes: test/uat/browser/BP-HR-23-order-register-ui.json"
 }
