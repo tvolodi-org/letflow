@@ -160,7 +160,7 @@
       "ui": [
         { "open": "/admin/groups" },
         { "expect_visible": "Roles and permissions" },
-        { "select": { "Role": "Tenant administrator" } },
+        { "select": { "Role": "Organisation administrator" } },
         { "expect_visible": "Work with HR: employee cards, orders and time sheets" },
         { "record_text": "the card of the roles and permissions" }
       ],
