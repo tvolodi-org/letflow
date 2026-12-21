@@ -1,0 +1,108 @@
+{
+  "id": "BP-STOCK-17-voice-draft-ui",
+  "bp_entry": "BP-STOCK-17",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/stock/voice/voiceStrings.ts",
+  "description": "BP-STOCK-17: the typed draft of a stock document on the web form. The storekeeper opens the form of a new document (the kind of the create route is a receipt, the kind the voice panel is mounted for), types one phrase instead of speaking it, and the server draft (the transcript, the kind, the item, the place and the quantity) is applied to the fields of the open form. The draft stores nothing: the document is created by the person with the ordinary buttons, so the register of the tenant holds no document of this run. The phrase names an item of the tenant's own catalog, so the item is an input of the run (item_name): the nightly run needs UAT_BROWSER_INPUT_ITEM_NAME, the same shape as the item_option input of BP-STOCK-57. The speech and the model providers must be on in QA, otherwise the panel answers the notice llm_off ('Фраза услышана, но не разобрана') instead of the proposal. The microphone path is not walked: the browser robot has no verb that records audio, so the typed path of the same panel (POST /api/v1/modules/stock/voice/draft-text) is the one of this file.",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "storekeeper_username",
+    "storekeeper_password",
+    "item_name",
+    "quantity"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "quantity": "2"
+  },
+  "actors": {
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "storekeeper",
+      "says": "Open the form of a new stock document. The kind of the create route is a receipt and the voice panel of the form opens with it.",
+      "ui": [
+        {
+          "open": "/admin/stock/documents/new"
+        },
+        {
+          "expect_visible": "Или напишите фразу"
+        },
+        {
+          "expect_visible": "Отправить фразу"
+        },
+        {
+          "screenshot": "voice-panel"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "storekeeper",
+      "says": "Type the phrase instead of speaking it: the item of the tenant's own catalog and the quantity. The server answers a draft, and the panel says that the form is filled.",
+      "ui": [
+        {
+          "fill": {
+            "Или напишите фразу": "${item_name} ${quantity}"
+          }
+        },
+        {
+          "click": "Отправить фразу"
+        },
+        {
+          "expect_text": "Форма заполнена. Проверьте и сохраните."
+        },
+        {
+          "screenshot": "draft-in-form"
+        }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U3",
+      "actor": "storekeeper",
+      "says": "The run keeps the words of the panel: the transcript the server heard and the status of the send. Nothing was stored: the document is created by the person, not by the draft.",
+      "ui": [
+        {
+          "expect_text": "Я услышал"
+        },
+        {
+          "expect_not_text": "Ничего не понято"
+        },
+        {
+          "record_text": "the panel of the draft"
+        },
+        {
+          "screenshot": "draft-read-only"
+        }
+      ],
+      "wait_s": 60
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "The draft stored nothing: the register of the tenant must still answer, and the run leaves no document of its own behind.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/documents"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
