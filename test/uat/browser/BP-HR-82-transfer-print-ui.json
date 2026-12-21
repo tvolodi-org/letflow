@@ -1,0 +1,22 @@
+{
+  "id": "BP-HR-82-transfer-print-ui",
+  "bp_entry": "BP-HR-82",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/hr/hrMessages.ts",
+  "description": "HR slice H8, row H8-1 (BP-HR-82): the Chief HR Officer prints a transfer order -- the FILLED form of the approved order (the state becomes printed and the number is fixed) and the EMPTY form of the kind (nothing changes). The shape of the walk is the one of BP-HR-35 (the print of the hiring order): the empty form is printed from the menu of the register, the filled form from the card of the order, and the answer of the server for the same form is read through the route of the module (status 200) where the print is a read. The order is the tenant's own (an approved transfer order of the company, the print refuses a draft): its id comes as an input of the run, like the hiring order of BP-HR-35. WHAT THE RUN DOES NOT PROVE: the content of the file (the runner reads a status and a JSON, not a PDF), so that the filled form carries the names of the new unit and of the new position and the empty form carries no employee data and no number is proved by the server tests of the print forms, not by this run; the Kazakh wording and the Word format (the menu offers the four choices, the run takes the PDF in Russian). The print is one way: the number of a printed order is fixed, so the order stays printed and the run only reads it back.",
+  "inputs": ["tenant_slug", "hostname_suffix", "hr_officer_username", "hr_officer_password", "transfer_order_id"],
+  "defaults": {"tenant_slug": "sss-co", "hostname_suffix": "letflow.qa.bizdala.com"},
+  "actors": {"hr_officer": {"login": "password", "username": "${hr_officer_username}", "password": "${hr_officer_password}", "base": "https://${tenant_slug}.${hostname_suffix}"}},
+  "steps": [
+    {"id": "U1", "actor": "hr_officer", "says": "Print the EMPTY form of the transfer from the menu of the register: an empty form needs no order.", "ui": [{"open": "menu:Приказы"}, {"click": {"id": "hr-orders-print-empty"}}, {"expect_visible": "Перевод"}, {"click": {"id": "hr-orders-print-empty-transfer-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "the-empty-transfer-form"}], "wait_s": 60},
+    {"id": "U2", "actor": "hr_officer", "says": "The server answers the empty form of the transfer with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/orders/print-empty?kind=transfer&format=pdf&lang=ru"}, "expect": {"status": 200}},
+    {"id": "U3", "actor": "hr_officer", "says": "Print the FILLED form of the approved transfer order from its card: the file is downloaded and the order becomes printed.", "ui": [{"open": "/admin/hr/orders/${transfer_order_id}"}, {"click": {"id": "hr-order-print"}}, {"click": {"id": "hr-order-print-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "the-filled-transfer-form"}], "wait_s": 60},
+    {"id": "U3b", "actor": "hr_officer", "says": "The card of the order shows the printed state: the print moved the order to `printed`. The pill of the card is read by its test id, because the register of the orders shows the state of every order in words as well.", "ui": [{"expect_value_shape": {"id": "hr-order-state", "pattern": "^Напечатан$"}}], "poll": {"every_s": 2, "for_s": 60}},
+    {"id": "U4", "actor": "hr_officer", "says": "The filled print was made: the server has moved the order to the state printed.", "do": {"api": "GET", "path": "/api/v1/modules/hr/orders/${transfer_order_id}"}, "expect": {"status": 200, "json": {"$.state": "printed"}}}
+  ],
+  "cleanup": [
+    {"id": "c1", "actor": "hr_officer", "says": "The run deletes nothing: a print changes nothing and the printed order stays printed (the number of a printed order is fixed, so the order cannot be taken back). The order is read back.", "do": {"api": "GET", "path": "/api/v1/modules/hr/orders/${transfer_order_id}"}, "expect": {"status": 200}}
+  ]
+}
