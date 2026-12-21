@@ -171,6 +171,7 @@ app_env|:letflow:asset_notifications_enabled|assets|module|runtime|flag|false|no
 app_env|:letflow:assets_documents_clock|assets|module|runtime|plain|none|no|none|Clock the asset documents are stamped with.
 app_env|:letflow:assets_post_start_fail?|assets|module|runtime|plain|none|no|none|Seam that lets a test make the asset document posting fail.
 app_env|:letflow:attachment_scanner|platform|platform|runtime|plain|module|no|none|Scanner that inspects an uploaded attachment for a virus.
+app_env|:letflow:attachment_test_owners|platform|test|compile_time|plain|none|no|none|Extra owner kinds of the attachment registry, set in the test build only so the document path is tested before its own owner exists.
 app_env|:letflow:audit_chain_lock_post_lock_delay_fun|audit|module|runtime|plain|none|no|none|Seam that delays the audit chain lock after it was taken.
 app_env|:letflow:audit_export_cap|audit|module|runtime|plain|module|no|none|Upper bound on the rows one audit export returns.
 app_env|:letflow:authz_deny_log_clock|audit|module|runtime|plain|none|no|none|Clock the authorisation denials are stamped with.
