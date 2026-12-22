@@ -35,6 +35,7 @@ export const REASONS = [
   'exception_invalid',
   'class_not_found',
   'class_inactive',
+  'combine_mode_invalid',
 ] as const
 
 export type Reason = (typeof REASONS)[number]
