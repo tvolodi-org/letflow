@@ -17,6 +17,8 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
   # Files that kept a private request builder (other shapes or arities than `ModuleConnCase.call/6`).
   # maintenance/request_photos_router_test.exs (T-2400): multipart uploads, bodiless GETs and a bare
   # OIDC bearer token without a slug header, none of which `ModuleConnCase.call/6` can send.
+  # modules/mes_core/recipes_routes_test.exs (T-4999): every write sends an Idempotency-Key header,
+  # which `ModuleConnCase.call/6` does not.
   # modules/stock/conclusion_attachments_test.exs (T-4908): the same shape -- the files of a
   # conclusion are sent as multipart uploads (the part is a %Plug.Upload{}).
   @call_exceptions ~w(
@@ -29,6 +31,7 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
     modules/codes/router_test.exs
     modules/locations/router_test.exs
     modules/maintenance/request_photos_router_test.exs
+    modules/mes_core/recipes_routes_test.exs
     modules/org/router_test.exs
     modules/procurement/attachment_routes_test.exs
     modules/procurement/line_cancel_test.exs

@@ -98,6 +98,8 @@ defmodule Letflow.Api.AuthorizationEnforcementTest do
     Letflow.Modules.Assets.Router,
     # REQ-894 -- every Letflow.Modules.Maintenance.Router route declares a policy key (route_policies).
     Letflow.Modules.Maintenance.Router,
+    # REQ-926 (MES M2) -- every Letflow.Modules.MesCore.Router route declares a policy key (route_policies).
+    Letflow.Modules.MesCore.Router,
     # REQ-366 §1 -- Letflow.Routers.Help's single route declares :HelpRead,
     # backed by a real endpoint_policy_key/2 clause, so it resolves through
     # the normal path above and is not (and may not be) added to @allowlist.
@@ -184,6 +186,7 @@ defmodule Letflow.Api.AuthorizationEnforcementTest do
     Letflow.Modules.Stock.Router => "/modules/stock",
     Letflow.Modules.Assets.Router => "/modules/assets",
     Letflow.Modules.Maintenance.Router => "/modules/maintenance",
+    Letflow.Modules.MesCore.Router => "/modules/mes_core",
     Letflow.Routers.Help => "/help",
     Letflow.Routers.Me => "/me",
     Letflow.Routers.Labels => "/labels",

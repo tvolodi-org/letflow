@@ -1,8 +1,28 @@
 # letflow effective permission matrix
 # format: 1
 # regenerate: MIX_ENV=dev mix letflow.permission_matrix --write
-# modules: mes_core@0.5.0
-# roles: 0
-# permissions: 0
-# rows: 0
+# modules: mes_core@0.6.0
+# roles: 9
+# permissions: 2
+# rows: 18
 # columns: role permission allowed owner via
+AGENT_RUNNER MesRecipeManage false module:mes_core -
+AGENT_RUNNER MesRecipeRead false module:mes_core -
+CANDIDATE MesRecipeManage false module:mes_core -
+CANDIDATE MesRecipeRead false module:mes_core -
+PLATFORM_ADMIN MesRecipeManage true module:mes_core core
+PLATFORM_ADMIN MesRecipeRead true module:mes_core core
+PROCESS_DESIGNER MesRecipeManage false module:mes_core -
+PROCESS_DESIGNER MesRecipeRead false module:mes_core -
+PROCESS_OPERATOR MesRecipeManage false module:mes_core -
+PROCESS_OPERATOR MesRecipeRead false module:mes_core -
+STOREKEEPER MesRecipeManage false module:mes_core -
+STOREKEEPER MesRecipeRead false module:mes_core -
+TASK_WORKER MesRecipeManage false module:mes_core -
+TASK_WORKER MesRecipeRead false module:mes_core -
+TENANT_ADMIN MesRecipeManage true module:mes_core core
+TENANT_ADMIN MesRecipeRead true module:mes_core core
+TENANT_AUDITOR MesRecipeManage false module:mes_core -
+TENANT_AUDITOR MesRecipeRead false module:mes_core -
+# kind MesRecipeManage=ordinary
+# kind MesRecipeRead=ordinary
