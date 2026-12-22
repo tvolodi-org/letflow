@@ -1025,7 +1025,7 @@ Once a day per tenant, at a night hour, the system runs the sweep: it reads the 
 
 ## BP-MAINTENANCE-28 -- Meter readings by hand on the phone (technician) - M-8
 
-A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: no meter and no reading exist (docs/cmms-state-and-preventive-schedule.md section 2, re-read: apps/mobile/lib/features/maintenance/ holds work_orders_screen.dart, work_orders_controller.dart, maintenance_routes.dart only). A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, lib/letflow/modules/maintenance/maintenance.ex).
+A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: the backend is built (T-4229, module version 0.9.0) and the phone part is built too (slices g3-1, g3-2, g3-3: the readings data layer, the meters screen of one asset card with the reading entry sheet, the equipment picker); the web/PWA meters tab is not. A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, lib/letflow/modules/maintenance/maintenance.ex).
 
 **Actors and their permissions.**
 
@@ -1034,7 +1034,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Steps.**
 
-1. **technician**: screen `phone / PWA: 'Meter reading' sheet on the item log (NOT built: parts 2 and 3)`, call `POST /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/cards/:card_id/meters`, function `Letflow.Modules.Maintenance.Meters.enter_reading`
+1. **technician**: screen `phone app: the equipment picker of the meters (apps/mobile/lib/features/maintenance/meter_equipment_screen.dart): the technician finds the asset card by its inventory number or its name and opens the card's meters`, `phone app: the meters of one asset card (apps/mobile/lib/features/maintenance/meters_screen.dart): the card's meters with their last reading (value, date, who)`, `phone app: the 'Meter reading' entry sheet of one meter (apps/mobile/lib/features/maintenance/meter_reading_sheet.dart): the value, the time of the reading (now by default), an optional note and the flag that marks the entry as the correction of a wrong reading`, call `POST /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/cards/:card_id/meters`, function `Letflow.Modules.Maintenance.Meters.enter_reading`
    Result: one reading row (value, read_at, read_by); the meter's last value and date move; an audit row
 2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/meters`, function `Letflow.Modules.Maintenance.Meters.create`
    Result: 201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created
@@ -1048,6 +1048,9 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Tests.**
 
+- `apps/mobile/test/features/maintenance/meter_equipment_test.dart (the phone equipment picker - the card search and the row that opens the card's meters)`
+- `apps/mobile/test/features/maintenance/meters_api_test.dart (the phone data layer - the meter routes, the refusal map, the idempotency key of one open entry)`
+- `apps/mobile/test/features/maintenance/meters_screen_test.dart (the phone meters screen of one asset card and the reading entry sheet)`
 - `test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12`
 - `test/letflow/modules/maintenance/registration_test.exs M-10`
 - `test/letflow/modules/maintenance/requests_router_test.exs R-07`
@@ -1058,7 +1061,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). Remainder, to queue: the Flutter meter-reading sheet (part 2), the web/PWA meters tab (part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles))
+- implementation: `partial` (requirement: REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0); the phone part (the readings data layer, the meters screen of one asset card, the reading entry sheet, the equipment picker) is built in slices g3-1, g3-2, g3-3. Remainder, to queue: the web/PWA meters tab (REQ-923 part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
