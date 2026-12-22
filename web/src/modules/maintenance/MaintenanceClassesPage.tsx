@@ -1,15 +1,18 @@
 /** MaintenanceClassesPage — BP-MAINTENANCE-24 (M-6, REQ-914): the equipment classes and the work types of one
- *  class. Read only: the write half (the form of a class, the link of a card) is a later slice.
+ *  class, with the form of a new class and the form of a change of a class.
  *
  *  The list and the record are the panes of ONE screen (the rule 2a of the design system): the address
- *  `admin/maintenance/classes/:id` opens the record in the pane of the list. The server stays the authority. */
+ *  `admin/maintenance/classes/:id` opens the record in the pane of the list, and the address
+ *  `admin/maintenance/classes/new` opens the form of a new class in the same pane. The server stays the
+ *  authority: the form sends what the route accepts and shows a refusal in words. */
 import { Fragment, useEffect, useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { X } from 'lucide-react'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus, X } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
+import { useToast } from '@/hooks/useToast'
 import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
@@ -23,10 +26,11 @@ import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusPill, type StatusGlyph, type StatusTone } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
+import MaintenanceClassForm from './MaintenanceClassForm'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, type MaintenanceClass, type WorkType } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
-import { MAINTENANCE_READ } from './maintenancePermissions'
+import { MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
 
 const LIST_SCREEN = 'maintenance.classes'
 
@@ -64,15 +68,15 @@ function planLook(status: string): { tone: StatusTone; glyph: StatusGlyph } {
   return PLAN_LOOK[status] ?? { tone: 'neutral', glyph: 'ring' }
 }
 
-export default function MaintenanceClassesPage() {
+export default function MaintenanceClassesPage({ newClass = false }: { newClass?: boolean } = {}) {
   return (
     <MaintenanceIntlProvider>
-      <MaintenanceClassesScreen />
+      <MaintenanceClassesScreen newClass={newClass} />
     </MaintenanceIntlProvider>
   )
 }
 
-function MaintenanceClassesScreen() {
+function MaintenanceClassesScreen({ newClass }: { newClass: boolean }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
   const { can } = useAccess()
@@ -81,13 +85,20 @@ function MaintenanceClassesScreen() {
   const navigate = useNavigate()
   const params = useParams<{ id?: string }>()
   const [search, setSearch] = useSearchParams()
+  const queryClient = useQueryClient()
+  const toast = useToast()
   const [picked, setPicked] = useState<string | null>(params.id ?? null)
+  // The form of a new class is the pane of this list (the rule 2a): the address names it, the list stays.
+  const creating = newClass
+  // The change of the record that is open: the pane of the record turns into the form of a change.
+  const [editing, setEditing] = useState(false)
   useEffect(() => {
     if (params.id != null) setPicked(params.id)
   }, [params.id])
   const selectedId = params.id ?? picked
   const active = search.get('active') ?? ''
   const canRead = can(MAINTENANCE_READ)
+  const canManage = can(MAINTENANCE_PLAN_MANAGE)
 
   const list = useInfiniteQuery({
     queryKey: maintenanceQueryKeys.classes(tenantId, active),
@@ -106,23 +117,43 @@ function MaintenanceClassesScreen() {
   const record = useQuery({
     queryKey: maintenanceQueryKeys.class(tenantId, selectedId ?? ''),
     queryFn: () => maintenanceApi.getClass(selectedId as string),
-    enabled: canRead && selectedId != null,
+    enabled: canRead && selectedId != null && !creating,
     retry: false,
   })
 
   const open = (id: string) => {
     setPicked(id)
+    setEditing(false)
     navigate({ pathname: `/admin/maintenance/classes/${id}`, search: search.toString() })
   }
   const close = () => {
     setPicked(null)
+    setEditing(false)
     navigate({ pathname: '/admin/maintenance/classes', search: search.toString() })
+  }
+  /** The form of a new class opens in the pane of this list: the address names it, the list stays. */
+  const startNew = () => {
+    setPicked(null)
+    setEditing(false)
+    navigate({ pathname: '/admin/maintenance/classes/new', search: search.toString() })
   }
   const setFilter = (value: string) => {
     const next = new URLSearchParams(search)
     if (value === '') next.delete('active')
     else next.set('active', value)
     setSearch(next, { replace: true })
+  }
+
+  /** The class is saved: the list and the record are read again and the user is told. */
+  const saved = async (id: string) => {
+    await queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.classes(tenantId, active) })
+    await queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.class(tenantId, id) })
+    toast.success(t('maintenance.classes.form.saved'))
+    setEditing(false)
+    if (creating) {
+      setPicked(id)
+      navigate({ pathname: `/admin/maintenance/classes/${id}`, search: search.toString() })
+    }
   }
 
   const columns: DataTableColumn<MaintenanceClass>[] = [
@@ -163,14 +194,28 @@ function MaintenanceClassesScreen() {
 
   // The pane of the record has three states of its own: the read of the class is in flight (a skeleton), it
   // failed (a banner with a retry), and the empty pane belongs to the screen where no class is selected.
-  const detail =
-    selectedId == null ? null : record.isPending ? (
-      <ClassDetailSkeleton />
-    ) : record.isError ? (
-      <ClassDetailError onRetry={() => void record.refetch()} />
-    ) : record.data ? (
-      <ClassDetail klass={record.data} onClose={close} />
-    ) : null
+  // The form of a new class and the form of a change take the pane over while they are open.
+  const detail = creating ? (
+    <MaintenanceClassForm mode="create" onCancel={close} onSaved={(id) => void saved(id)} />
+  ) : editing && record.data ? (
+    <MaintenanceClassForm
+      mode="edit"
+      klass={record.data}
+      onCancel={() => setEditing(false)}
+      onSaved={(id) => void saved(id)}
+    />
+  ) : selectedId == null ? null : record.isPending ? (
+    <ClassDetailSkeleton />
+  ) : record.isError ? (
+    <ClassDetailError onRetry={() => void record.refetch()} />
+  ) : record.data ? (
+    <ClassDetail
+      klass={record.data}
+      canManage={canManage}
+      onEdit={() => setEditing(true)}
+      onClose={close}
+    />
+  ) : null
 
   return (
     <>
@@ -178,6 +223,19 @@ function MaintenanceClassesScreen() {
         eyebrow={t('maintenance.common.eyebrow')}
         title={t('maintenance.classes.title')}
         lede={t('maintenance.classes.lede')}
+        actions={
+          canManage ? (
+            <Button
+              variant="primary"
+              size="md"
+              icon={<Plus className="lf-icon" aria-hidden="true" />}
+              onClick={startNew}
+              data-testid="class-create"
+            >
+              {t('maintenance.classes.form.new')}
+            </Button>
+          ) : undefined
+        }
       />
       <QueryStateBoundary
         state={list.isError ? classifyError(list.error) : 'success'}
@@ -192,6 +250,8 @@ function MaintenanceClassesScreen() {
           onDefaultSelect={(id) => setPicked(id)}
           detailOpen={detail != null}
           onClose={close}
+          // A form owns the pane: the Escape key must not drop what the user wrote.
+          escapeCloses={!creating && !editing}
           list={
             <DataTable
               columns={columns}
@@ -238,7 +298,18 @@ function MaintenanceClassesScreen() {
 }
 
 /** The record of a class: its fields and the work types it repeats. */
-function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () => void }) {
+function ClassDetail({
+  klass,
+  canManage,
+  onEdit,
+  onClose,
+}: {
+  klass: MaintenanceClass
+  /** The user may plan the maintenance: the pane offers the change of the record. */
+  canManage: boolean
+  onEdit: () => void
+  onClose: () => void
+}) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
 
@@ -257,15 +328,22 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
           </StatusPill>
         }
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            icon={<X className="lf-icon" aria-hidden="true" />}
-            label={t('maintenance.common.close')}
-            onClick={onClose}
-            data-testid="class-close"
-          />
+          <>
+            {canManage && (
+              <Button variant="secondary" size="sm" onClick={onEdit} data-testid="class-edit">
+                {t('maintenance.classes.form.edit')}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              icon={<X className="lf-icon" aria-hidden="true" />}
+              label={t('maintenance.common.close')}
+              onClick={onClose}
+              data-testid="class-close"
+            />
+          </>
         }
       />
       <div className="lf-card__body">
