@@ -10,7 +10,9 @@ were re-pointed again here, after the trunk moved `TaskDetail.tsx`). T-4482 adde
 (section 2 and section 5d); T-4485 added the verb `expect_value_shape` (section 2) and the `data-secret` rule
 of section 3, and re-pointed the pointers of the form, of the texts and of the menu that the moves of the
 trunk had left behind (the trunk re-pointed the same lines in 653aa0340); T-4937 added the verb `upload`
-(section 2 and section 5e):
+(section 2 and section 5e). T-4987 (22 Dec 2026) added section 4c (the harness prefix and the realm line),
+written at origin/main 92ce6e015; the pointers of the older sections were not re-read in that round and stand
+as they were read at 0e2bf7b44:
 - the API scenario format: test/uat/processes/BP-PLATFORM-01-register-tenant.json (fields `id`, `bp_entry`, `title`,
   `description`, `tenant`, `inputs`, `dry_run`, `outputs`, `steps`, `cleanup`, `defaults`, `platform_residue`,
   `residue_check`; a step has `id`, `actor`, `says`, `do`, `expect`, `save`, and optionally `requires`, `skip_if`,
@@ -31,7 +33,10 @@ trunk had left behind (the trunk re-pointed the same lines in 653aa0340); T-4937
 - the menu: web/src/components/layout/AppShell.tsx (`Tenants`), the entry label `Register tenant` of
   definition_v4.ex (`@entry`, en; ru and kk are in the same block);
 - the verbs of this page: web/tests/e2e/uat-browser/format.ts (`VERBS`, the list the guard test reads) and
-  web/tests/e2e/uat-browser/driver.ts (`playVerb/7`, the driver that plays them).
+  web/tests/e2e/uat-browser/driver.ts (`playVerb/7`, the driver that plays them);
+- the harness errors and the realm line of section 4c: web/tests/e2e/uat-browser/format.ts (`HARNESS_PREFIX`,
+  `HarnessError`, `subst`) and web/tests/e2e/uat-browser/driver.ts (`buildVars`, `loadScenario`, `realmNote`,
+  `realmInUrl`), with their offline tests in web/tests/unit/uatBrowserDriverHarness.test.ts.
 
 ## 1. What a browser scenario is
 
@@ -135,6 +140,27 @@ A picture shows a screen; it does not tell the reader WHAT the screen said. The 
 
 So the reader of a run gets the WORDS of the identity provider's pages (the sign-in page, the password-change page) and
 of the invitation mail, and not a picture whose text cannot be read.
+
+## 4c. The harness errors and the realm of the run (T-4987)
+
+Two lines of the output of a run are NOT about the product:
+
+- **THE HARNESS PREFIX.** An error the HARNESS raises -- the scenario file cannot be read, the file breaks
+  the format (an unknown verb, a missing cleanup), the run was not given an input, a variable the file names has
+  no value, the login of the identity provider failed before the first step -- is thrown with the prefix
+  `HARNESS: ` in front of its text. The text itself never changes, so every grep on the old words holds:
+  `HARNESS: input hr_officer_username has no value (UAT_BROWSER_INPUT_HR_OFFICER_USERNAME)`. A failure a STEP
+  raises (a selector not found, an expectation that did not hold, an answer that is not the status the step
+  expects) is NOT prefixed: it is a red of the product and its line is the line of section 4. The reader of a
+  run (the nightly's classifier) tells the two apart and opens no product defect for a harness error.
+- **THE REALM LINE.** Once the run knows the realm of its company, the driver prints ONE line
+  `uat realm: <name>` into the output of the run. The name is the realm of the tenant: `t-` and 20 hex digits
+  for a company the platform provisioned. The driver knows it in two ways: the scenario SAVES it
+  (`save: {"realm": "$.idp_realm_id"}` of the tenant record -- the throw-away company the run registered,
+  section 5), or the login of a FIXED company shows it in the address of the identity provider
+  (`<idp>/realms/<name>/...`). The nightly's "realm recorded" check (project/scripts/nightly_realm_run.sh of
+  the TEAM repository) reads the run's own files and looks for that name; a leg whose files name no realm is
+  UNRECORDED, and nobody learns which realm the run left on QA.
 
 ## 5. The example: register a tenant, in full
 

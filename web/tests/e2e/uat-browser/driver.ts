@@ -4,16 +4,21 @@
  *  red run with ONE line: `step <id> | verb <verb> | expected <what> | saw <text>`. API steps (`do`) use the session of the
  *  actor named; `cleanup` ALWAYS runs, and a purge that does not answer 200 fails the scenario.
  *  QA only: the leg (project/scripts/uat_browser.sh of the team repository) passes the base url and the saved state.
- *  Picture rule: password inputs and [data-secret] are masked in every picture. No NETWORK call here but the app's own. */
+ *  Picture rule: password inputs and [data-secret] are masked in every picture. No NETWORK call here but the app's own.
+ *  T-4987: an error of the HARNESS (the file, the input, the login, the environment) is thrown with the prefix
+ *  `HARNESS: ` in front of its text, and a failure a STEP raises is not; the realm of the run is printed once as
+ *  `uat realm: <name>` (the nightly's "realm recorded" check reads it). */
 import { mkdirSync, readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { ActorRegistry, type ActorSession } from './actors'
 import { extractFirst, findMail, mailpitReachable, type FetchLike } from './mailpit'
 import {
+  bareMessage,
   expectedStatus,
   previousMonthVars,
   failureLine,
+  HarnessError,
   isReadableRefusal,
   isSecretName,
   jsonVerdict,
@@ -72,10 +77,18 @@ export function scenarioFiles(env: string | undefined): string[] {
 
 export function loadScenario(file: string): Scenario {
   const abs = isAbsolute(file) ? file : resolve(repoRoot(), file)
-  const raw: unknown = JSON.parse(readFileSync(abs, 'utf8'))
+  let raw: unknown
+  try {
+    raw = JSON.parse(readFileSync(abs, 'utf8'))
+  } catch (e) {
+    // T-4987: the file of the run cannot be read: a harness error, not a product red.
+    throw new HarnessError(`scenario ${file} cannot be read: ${bareMessage(e)}`)
+  }
   const cat = typeof (raw as { catalogue?: unknown })?.catalogue === 'string' ? (raw as { catalogue: string }).catalogue : undefined
   const problems = validateScenario(raw, cat ? readFileSync(resolve(repoRoot(), cat), 'utf8') : undefined)
-  if (problems.length) throw new Error(`scenario ${file} breaks the format: ${problems.join('; ')}`)
+  // T-4987: a file that breaks the format (an unknown verb, a missing cleanup) is a harness error:
+  // the PRODUCT was never reached.
+  if (problems.length) throw new HarnessError(`scenario ${file} breaks the format: ${problems.join('; ')}`)
   return raw as Scenario
 }
 
@@ -86,9 +99,52 @@ export function buildVars(s: Scenario, env: NodeJS.ProcessEnv): Record<string, s
   for (const name of s.inputs ?? []) {
     const given = env[`UAT_BROWSER_INPUT_${name.toUpperCase()}`] ?? s.defaults?.[name]
     vars[name] = given !== undefined ? subst(given, vars) : name === 'slug' ? `uat-tmp-${run}` : ''
-    if (vars[name] === '' && given === undefined) throw new Error(`input ${name} has no value (UAT_BROWSER_INPUT_${name.toUpperCase()})`)
+    // T-4987: the run was not given the input: a harness error (the environment), not a product red.
+    if (vars[name] === '' && given === undefined) {
+      throw new HarnessError(`input ${name} has no value (UAT_BROWSER_INPUT_${name.toUpperCase()})`)
+    }
   }
   return vars
+}
+
+/**
+ * T-4987: the realm of the run, printed ONCE as `uat realm: <name>`.
+ *
+ * The nightly's "realm recorded" check (project/scripts/nightly_realm_run.sh of the team
+ * repository, the `realms` reader of project/scripts/uat_nightly.py) reads the run's own files and
+ * looks for the name of the realm of a tenant (`t-` + 20 hex digits). A leg whose files name no
+ * realm is UNRECORDED: nobody learns which realm the run left on QA.
+ *
+ * The driver learns the realm in two ways: the scenario saves it (`save: {"realm":
+ * "$.idp_realm_id"}` of the tenant record -- the throw-away company the run registered), or the
+ * login of a fixed company shows it in the address of the identity provider (`<idp>/realms/<name>`).
+ */
+export interface RealmNote {
+  /** Print the realm of the run, if the line was not printed yet. */
+  note(realm: string | undefined | null): void
+  /** Was the line printed? */
+  printed(): boolean
+}
+
+/** The note of the realm of a run: one line, once, in the output of the run. */
+export function realmNote(sink: (line: string) => void = (line) => console.log(line)): RealmNote {
+  let said = false
+  return {
+    note(realm) {
+      if (said) return
+      const name = (realm ?? '').trim()
+      if (!name) return
+      said = true
+      sink(`uat realm: ${name}`)
+    },
+    printed: () => said,
+  }
+}
+
+/** The realm in the address of the identity provider (`<idp>/realms/<name>/...`), or nothing. */
+export function realmInUrl(url: string): string | undefined {
+  const m = /\/realms\/([A-Za-z0-9._-]+)/.exec(url)
+  return m?.[1]
 }
 
 function field(page: Page, label: string): Locator {
@@ -490,8 +546,17 @@ async function apiStep(session: Session | undefined, req: APIRequestContext, ste
   }
 }
 
-/** The real actor opener: `platform` is the leg's logged-in page; `password` logs a fresh context in through the IdP form. */
-export function realOpener(page: Page, browser: Browser, base: string, language: string, viewport: { width: number; height: number }) {
+/** The real actor opener: `platform` is the leg's logged-in page; `password` logs a fresh context in through the IdP form.
+ *  `realm` (T-4987) is the note of the realm of the run: the login of a FIXED company shows the realm
+ *  of that company in the address of the identity provider, and the note prints it once. */
+export function realOpener(
+  page: Page,
+  browser: Browser,
+  base: string,
+  language: string,
+  viewport: { width: number; height: number },
+  realm?: RealmNote,
+) {
   const bearerOf = (p: Page) => {
     let opened = false
     let seen: string | undefined
@@ -533,6 +598,8 @@ export function realOpener(page: Page, browser: Browser, base: string, language:
     const bearer = bearerOf(p)
     await p.goto('/')
     await p.getByLabel(/username|e-?mail|логин|пользоват/i).first().fill(who.username ?? '', { timeout: 60_000 })
+    // T-4987: the form of the identity provider is on the realm of the company, so its address names it.
+    realm?.note(realmInUrl(p.url()))
     await p.getByLabel(/^password|пароль/i).first().fill(who.password ?? '')
     await p.getByRole('button', { name: /sign in|log in|войти|кіру/i }).first().click()
     await p.waitForURL((u) => u.origin === new URL(base).origin, { timeout: 60_000 })
@@ -545,10 +612,12 @@ export async function playScenario(
   s: Scenario,
   actors: ActorRegistry<Session>,
   vars: Record<string, string>,
-  opts: { outDir: string; base: string; request: APIRequestContext; mailFetch?: FetchLike; since?: number; attach?: (name: string, path: string) => Promise<void>; record?: (text: string) => void | Promise<void> },
+  opts: { outDir: string; base: string; request: APIRequestContext; mailFetch?: FetchLike; since?: number; attach?: (name: string, path: string) => Promise<void>; record?: (text: string) => void | Promise<void>; realm?: RealmNote },
 ): Promise<void> {
   mkdirSync(opts.outDir, { recursive: true })
   const since = opts.since ?? Date.now() - 60_000
+  // T-4987: the note of the realm of the run (one line, once).
+  const realm = opts.realm ?? realmNote()
   const secrets = new Set<string>()
   for (const [k, v] of Object.entries(vars)) if (isSecretName(k) && v) secrets.add(v)
   const note = async () => {
@@ -600,12 +669,34 @@ export async function playScenario(
     }
   }
 
+  /**
+   * The one failure line of a step.
+   *
+   * T-4987: a failure a STEP raises (a selector not found, an expectation that did not hold) is a
+   * red of the PRODUCT and its line is the line of the run. Every other error is a HARNESS error
+   * (the file, the input, the login, the environment): its text is kept as it is and the prefix
+   * `HARNESS: ` is put in front of the line, so the reader of the run tells the two apart.
+   */
   const lineOf = (id: string, e: unknown): string => {
-    const f = e instanceof StepFailure ? e : new StepFailure('step', 'the step to run', e instanceof Error ? e.message : String(e))
-    return failureLine({ id, verb: f.verb, expected: f.expected, saw: f.saw }, secrets)
+    if (e instanceof StepFailure) return failureLine({ id, verb: e.verb, expected: e.expected, saw: e.saw }, secrets)
+    return failureLine({ id, verb: 'step', expected: 'the step to run', saw: bareMessage(e) }, secrets)
+  }
+  /** Is this failure a harness error (and not a red of the product)? */
+  const isHarness = (e: unknown): boolean => !(e instanceof StepFailure)
+
+  /** The realm of the run, once it is known (the scenario saved it, or the login showed it). */
+  const noteRealm = (): void => {
+    for (const name of ['realm', 'tenant_realm']) {
+      const value = vars[name]
+      if (typeof value === 'string' && value.trim() !== '') {
+        realm.note(value)
+        return
+      }
+    }
   }
 
   let first: string | undefined
+  let firstHarness = false
   try {
     for (const st of s.steps) {
       try {
@@ -613,7 +704,10 @@ export async function playScenario(
       } catch (e) {
         await note()
         first = lineOf(st.id, e)
+        firstHarness = isHarness(e)
         break
+      } finally {
+        noteRealm()
       }
     }
   } finally {
@@ -623,12 +717,18 @@ export async function playScenario(
         await playStep(st, true)
       } catch (e) {
         await note()
-        first ??= lineOf(st.id, e)
+        if (first === undefined) {
+          first = lineOf(st.id, e)
+          firstHarness = isHarness(e)
+        }
         console.log(`[cleanup red] ${lineOf(st.id, e)}`)
       }
     }
   }
-  if (first) throw new Error(redact(first, secrets))
+  if (first) {
+    const text = redact(first, secrets)
+    throw firstHarness ? new HarnessError(text) : new Error(text)
+  }
 }
 
 /** One case of the driver spec: the title of the test and the scenario file it plays. */
@@ -676,13 +776,21 @@ export function registerDriver(): void {
         const needsMail = s.steps.some((x) => x.mail)
         test.skip(needsMail && !(await mailpitReachable()), 'NOT RUN: the QA Mailpit is not reachable (tunnel qa-mailtrap-tunnel.service on 127.0.0.1:8025)')
         const since = Date.now() - 60_000
-        const actors = new ActorRegistry<Session>(s.actors ?? {}, realOpener(page, browser, base, s.language, { width: w, height: h }), vars)
+        // T-4987: the note of the realm of the run: the login of a fixed company shows the realm,
+        // the scenario saves the realm of the company it registered. One line, once, in the output.
+        const realm = realmNote()
+        const actors = new ActorRegistry<Session>(
+          s.actors ?? {},
+          realOpener(page, browser, base, s.language, { width: w, height: h }, realm),
+          vars,
+        )
         try {
           await playScenario(s, actors, vars, {
             outDir: info.outputPath('steps'),
             base,
             request,
             since,
+            realm,
             attach: async (name, path) => {
               await info.attach(name, { path, contentType: 'image/png' })
             },
