@@ -4,29 +4,177 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B10 (BP-HR-35): the Chief HR Officer of the company prints the five forms of the hiring, each of them empty and filled, ten prints in all. The hiring application, the labour contract, the tax-deduction statement and the personal sheet are printed empty from the list of the cards and filled from the card of the employee; the hiring order is printed empty from the register of the orders and filled from the card of the order. Each print is clicked in the menu; the answer of the server for the same form is read through the API (status 200) where the print is a read, and the filled print of the order is read back in the state printed and is shown printed on the card of the order. WHAT THE RUN DOES NOT PROVE: the content of the files (the runner reads a status and JSON, not a PDF), so that an empty form carries no name and no number is proved by the server tests of the print forms, not by this run; the Kazakh wording and the Word format (the menu offers the four choices, the run takes the PDF in Russian); the tenant's own copy of the template (the tenant administrator edits it, OfficialFormTemplatesManage); the refusals (a caller without HrAccess, an order that is not approved); the number of the order, which the print fixes (only the state is read back). The card is an invented person of the company (D-261) and the order is an approved hiring order of that person: their ids come as inputs of the run.",
+  "description": "HR slice H3, row B10 (BP-HR-35): the Chief HR Officer of the company prints the five forms of the hiring, each of them empty and filled, ten prints in all. The hiring application, the labour contract, the tax-deduction statement and the personal sheet are printed empty from the list of the cards and filled from the card of the employee; the hiring order is printed empty from the register of the orders and filled from the card of the order. Each print is clicked in the menu; the answer of the server for the same form is read through the API (status 200) where the print is a read, and the filled print of the order is read back in the state printed and is shown printed on the card of the order. WHAT THE RUN DOES NOT PROVE: the content of the files (the runner reads a status and JSON, not a PDF), so that an empty form carries no name and no number is proved by the server tests of the print forms, not by this run; the Kazakh wording and the Word format (the menu offers the four choices, the run takes the PDF in Russian); the tenant's own copy of the template (the tenant administrator edits it, OfficialFormTemplatesManage); the refusals (a caller without HrAccess, an order that is not approved); the number of the order, which the print fixes (only the state is read back). The card is an invented person of the company (D-261) and the order is an approved hiring order of that person: the file writes BOTH of them itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card and the hire are written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "employee_card_id",
-    "hiring_order_id"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR35-LE-${run_id}", "name": "UAT HR35 holding ${run_id}", "bin": "990000000035", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the candidate belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR35-SITE-${run_id}", "name": "UAT HR35 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the picker of the application names the unit with its code.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR35-UNIT-${run_id}", "name": "UAT HR35 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the candidate: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR35-POS-${run_id}", "name": "UAT HR35 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the card of the candidate of the run through the product's own route: the card and the org employee are written in one transaction. The card starts as a candidate: the approval of the hiring order of the run sets it working with the end date of the probation, and THAT card is the card the filled forms are printed from. The personnel number (the code of the org employee) and the IIN carry the run id, so the card cannot collide with the card of another file of the block.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR35-${run_id}",
+          "surname": "Уат-HR35-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "candidate",
+          "iin": "900000000035",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id": "$.record_id" }
+    },
+    {
+      "id": "H1",
+      "actor": "hr_officer",
+      "says": "The hiring of the run starts: the product's own route opens the process of the hiring, and the id of the process is kept.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/hirings", "body": {} },
+      "expect": { "status": 201 },
+      "save": { "hiring_id": "$.id" }
+    },
+    {
+      "id": "H2",
+      "actor": "hr_officer",
+      "says": "The application step of the hiring: the card of the candidate is the evidence of the step, so the step is completed with the id of the card.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/application/complete", "body": { "employee_id": "${employee_card_id}" } },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H3",
+      "actor": "hr_officer",
+      "says": "The contract step of the hiring: the body IS the contract. The contract carries a probation of three months, so the approval of the hiring order copies the end date of it to the card. The id of the contract is kept: the hiring is the only place the web can learn it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/contract/complete",
+        "body": {
+          "kind": "open_ended",
+          "contract_date": "${previous_month_year}-01-01",
+          "start_date": "${previous_month_year}-01-01",
+          "position_id": "${position_id}",
+          "unit_id": "${org_unit_id}",
+          "salary": "150000",
+          "work_place": "UAT: офис ${run_id}",
+          "probation_months": 3,
+          "probation_from": "${previous_month_year}-01-01",
+          "probation_to": "${previous_month_year}-04-01"
+        }
+      },
+      "expect": { "status": 200 },
+      "save": { "contract_id": "$.contract_id" }
+    },
+    {
+      "id": "H4",
+      "actor": "hr_officer",
+      "says": "The contract is approved: it gets its number and is posted to the contract register. An approved contract is the evidence of the hiring order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/contracts/${contract_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H5",
+      "actor": "hr_officer",
+      "says": "The hiring order of the run: the body names the contract and nothing else, and the server copies the position, the unit, the start date and the probation from it. The basis carries the run id, so the order of this file is found in the shared register by its own basis.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "hiring",
+          "order_date": "${previous_month_year}-01-01",
+          "basis": "UAT: приказ о приёме ${run_id}",
+          "employees": ["${employee_card_id}"],
+          "body": { "contract_id": "${contract_id}" }
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "hiring_order_id": "$.record_id" }
+    },
+    {
+      "id": "H6",
+      "actor": "hr_officer",
+      "says": "The hiring order is executed and approved: the card of the candidate becomes working and carries the end date of the probation, and the row of the assignment register is written. An approved order is the one the print of the order needs (the print refuses an order that is not approved).",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${hiring_order_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
     {"id": "U1", "actor": "hr_officer", "says": "Print the empty form \"Заявление о приёме\" from the list of the cards: an empty form needs no card.", "ui": [{"open": "menu:Сотрудники (HR)"}, {"click": {"id": "hr-employees-print-empty"}}, {"expect_visible": "Заявление о приёме"}, {"click": {"id": "hr-employees-print-empty-hr_app_hire-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-application"}], "wait_s": 60},
     {"id": "U2", "actor": "hr_officer", "says": "The server answers the empty form \"Заявление о приёме\" with a file.", "do": {"api": "GET", "path": "/api/v1/modules/hr/employees/print-empty?form=hr_app_hire&format=pdf&lang=ru"}, "expect": {"status": 200}},
     {"id": "U3", "actor": "hr_officer", "says": "Print the empty form \"Трудовой договор\" from the list of the cards: an empty form needs no card.", "ui": [{"click": {"id": "hr-employees-print-empty"}}, {"expect_visible": "Трудовой договор"}, {"click": {"id": "hr-employees-print-empty-hr_contract-pdf-ru"}}, {"expect_not_text": "Не удалось подготовить форму."}, {"screenshot": "print-empty-contract"}]},
@@ -53,7 +201,7 @@
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "The run deletes nothing: a card print changes nothing and the printed order stays printed (the number of a printed order is fixed, so the order cannot be taken back). The card is read back.",
+      "says": "The run deletes nothing: a card print changes nothing and the printed order stays printed (the number of a printed order is fixed, so the order cannot be taken back). The card is read back. The company of the block STAYS: the teardown file of the block (BP-HR-99-block-teardown-ui.json) purges it at the end of the night, with the card and the order of this file in it.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/employees/${employee_card_id}" },
       "expect": { "status": 200 }
     }
