@@ -225,7 +225,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert {:error, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
 
     report = upgrade!(ctx, "mes_core")
-    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.5.0"
+    assert report["from_version"] == "0.1.0" and report["to_version"] == "0.6.0"
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_recipe", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_work_order", ctx.schema)
     assert {:ok, _} = Definitions.get_active_definition_by_name("mes_batch_record", ctx.schema)

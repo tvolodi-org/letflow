@@ -13,6 +13,7 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
   import Letflow.CatalogItemsFixture, only: [uom!: 2, item!: 3]
   import Plug.Conn
   import Plug.Test
+  import Letflow.ModuleConnCase, only: [json: 1]
 
   alias Letflow.LocationsFixture, as: Fx
   alias Letflow.ProcurementFixture, as: Users
@@ -70,8 +71,6 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
     do: put_req_header(conn, "idempotency-key", key)
 
   defp idem(conn, _method, _key), do: conn
-
-  defp json(conn), do: Jason.decode!(conn.resp_body)
 
   defp recipe!(c, code \\ "R-1") do
     conn =
