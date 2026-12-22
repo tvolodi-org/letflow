@@ -8,20 +8,26 @@
 /// flagged reading, which needs a note.
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../i18n/i18n.dart';
 import 'meters_controller.dart';
 import 'meters_models.dart';
+import 'meters_refusal.dart';
 
 /// The slack the server allows between the reading time and now
 /// (`Letflow.Modules.Maintenance.Meters`'s `@future_slack 300`): a time
 /// more than five minutes ahead is refused, here as it is there.
 const Duration kMeterReadAtFutureSlack = Duration(seconds: 300);
 
-/// The cap of the note (the server's `@max_note 500`).
-const int kMeterNoteMaxLength = 500;
+/// The cap of the note in bytes (the server's `@max_note 500`): the server
+/// measures the UTF-8 length of the note, so the sheet measures the same
+/// bytes and not the characters — a Cyrillic letter is two bytes, so 300
+/// letters of a Russian note are already over the cap.
+const int kMeterNoteMaxBytes = 500;
 
 /// Picks the date and the time of the reading. Overridable in tests.
 typedef ReadAtPicker =
@@ -57,6 +63,7 @@ class MeterReadingSheet extends StatefulWidget {
     super.key,
     required this.meter,
     required this.controller,
+    required this.formattingLocale,
     this.pickReadAt,
   });
 
@@ -67,6 +74,10 @@ class MeterReadingSheet extends StatefulWidget {
   /// the entry (one key per entry, kept for a retry, renewed after a
   /// success or a changed value).
   final MetersController controller;
+
+  /// The locale the reading time is formatted in: the tenant's default
+  /// locale, resolved by the screen that opens the sheet.
+  final String formattingLocale;
 
   /// How the reading time is picked. The default opens the date and the
   /// time picker; a test overrides it.
@@ -108,8 +119,40 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
   /// A correction needs a note; without one the entry is not sent.
   bool get _correctionNeedsNote => _correction && _noteText == null;
 
+  /// The length of the note as the server measures it: its UTF-8 bytes.
+  int get _noteBytes => utf8.encode(_note.text).length;
+
+  /// A note the server would refuse: longer than [kMeterNoteMaxBytes].
+  bool get _noteTooLong => _noteBytes > kMeterNoteMaxBytes;
+
   bool get _canSave =>
-      _value.text.trim().isNotEmpty && !_correctionNeedsNote && !_saving;
+      _value.text.trim().isNotEmpty &&
+      !_correctionNeedsNote &&
+      !_noteTooLong &&
+      !_saving;
+
+  /// Why the entry cannot be sent yet, in the words of the catalogue: an
+  /// empty value or a note the server would refuse. A correction without a
+  /// note has its own line, under the flag.
+  String? get _blockedReason {
+    if (_saving) return null;
+    if (_value.text.trim().isEmpty) {
+      return tr('maintenance.meters.valueRequired');
+    }
+    if (_noteTooLong) return _noteTooLongText();
+    return null;
+  }
+
+  /// The counter of the note: the bytes it takes of the cap the server
+  /// sets, so the technician sees the measure the server uses.
+  String _noteCounterText() => tr('maintenance.meters.noteCounter')
+      .replaceAll('{used}', '$_noteBytes')
+      .replaceAll('{max}', '$kMeterNoteMaxBytes');
+
+  /// Why the note is refused: it is longer than the server accepts.
+  String _noteTooLongText() => tr(
+    'maintenance.meters.noteTooLong',
+  ).replaceAll('{max}', '$kMeterNoteMaxBytes');
 
   /// The unit and the last value of the meter, as the hint of the field.
   String get _hint {
@@ -136,10 +179,12 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
   Future<void> _save() async {
     final value = normaliseMeterValue(_value.text);
     if (value.isEmpty) return;
-    if (_correctionNeedsNote) {
-      setState(() => _message = tr('maintenance.meters.correctionNeedsNote'));
-      return;
-    }
+    // A correction without a note is not sent: the button is disabled and
+    // the hint under the flag says why (one place, not two).
+    if (_correctionNeedsNote) return;
+    // A note the server would refuse is not sent at all (the button is
+    // disabled while it is over the cap; the reason is on the screen).
+    if (_noteTooLong) return;
     // The server refuses a reading time more than five minutes ahead; the
     // sheet refuses it before the call, with the same rule.
     if (_readAt.toUtc().isAfter(
@@ -178,7 +223,12 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
       case MeterSubmitRefused(:final refusal):
         setState(() {
           _saving = false;
-          _message = tr(refusal.messageKey);
+          // A correction without a note is said once: the hint under the
+          // flag (the server refuses exactly that case).
+          _message =
+              _correctionNeedsNote && refusal == MeterRefusal.noteRequired
+              ? null
+              : tr(refusal.messageKey);
         });
     }
   }
@@ -229,11 +279,22 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
             TextField(
               key: const Key('maintenance-meter-note'),
               controller: _note,
-              maxLength: kMeterNoteMaxLength,
               maxLines: 2,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: tr('maintenance.meters.note'),
+              ),
+            ),
+            // The counter of the note: the bytes it takes of the cap the
+            // server sets (the server counts bytes, not characters).
+            Text(
+              key: const Key('maintenance-meter-note-counter'),
+              _noteCounterText(),
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: _noteTooLong
+                    ? Theme.of(context).colorScheme.error
+                    : null,
               ),
             ),
             CheckboxListTile(
@@ -256,11 +317,33 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
                 _message!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
+            // Why the entry cannot be sent yet: a disabled button says why
+            // (owner checklist) and shows the way forward.
+            if (_blockedReason != null)
+              Text(
+                key: const Key('maintenance-meter-save-reason'),
+                _blockedReason!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             const SizedBox(height: 8),
             FilledButton(
               key: const Key('maintenance-meter-save'),
               onPressed: _canSave ? _save : null,
-              child: Text(tr('maintenance.meters.save')),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_saving) ...[
+                    const SizedBox(
+                      key: Key('maintenance-meter-saving'),
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(tr('maintenance.meters.save')),
+                ],
+              ),
             ),
           ],
         ),
@@ -271,6 +354,6 @@ class _MeterReadingSheetState extends State<MeterReadingSheet> {
   /// The reading time as the technician reads it, in the device's own zone.
   String _readAtText() => localizedDateFormat(
     'yyyy-MM-dd HH:mm',
-    resolveFormattingLocale(),
+    widget.formattingLocale,
   ).format(_readAt);
 }

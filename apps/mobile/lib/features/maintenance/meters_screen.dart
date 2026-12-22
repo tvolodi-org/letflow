@@ -11,6 +11,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../bootstrap/navigation_bootstrap.dart'
+    show formattingLocaleProvider;
 import '../../i18n/i18n.dart';
 import '../../renderers/renderer_state.dart';
 import '../../renderers/renderer_state_view.dart';
@@ -29,13 +31,14 @@ String meterTitle(MeterRow meter) {
   return '${meter.code} · $name';
 }
 
-/// The reading time as the technician reads it, in the device's own zone.
-String meterReadAtText(String readAt) {
+/// The reading time as the technician reads it, in the device's own zone,
+/// in the tenant's formatting locale.
+String meterReadAtText(String readAt, String formattingLocale) {
   final at = DateTime.tryParse(readAt);
   if (at == null) return readAt;
   return localizedDateFormat(
     'yyyy-MM-dd HH:mm',
-    resolveFormattingLocale(),
+    formattingLocale,
   ).format(at.toLocal());
 }
 
@@ -79,12 +82,18 @@ class _MetersScreenState extends ConsumerState<MetersScreen> {
   }
 
   Future<void> _openSheet(MeterRow meter) async {
+    // The formatting locale is read here, not inside the builder of the
+    // sheet: the sheet is built in the overlay of the navigator, where the
+    // screen's own element is already deactivated and a read of a provider
+    // would fail.
+    final locale = ref.read(formattingLocaleProvider);
     final saved = await showBackClosableSheet<bool>(
       context,
       isScrollControlled: true,
       builder: (context) => MeterReadingSheet(
         meter: meter,
         controller: _controller,
+        formattingLocale: locale,
         pickReadAt: widget.pickReadAt,
       ),
     );
@@ -100,6 +109,9 @@ class _MetersScreenState extends ConsumerState<MetersScreen> {
   Widget build(BuildContext context) {
     final state = _controller.state;
     final card = state is RendererContent<CardMeters> ? state.data : null;
+    // The tenant's formatting locale: the reading times are formatted in
+    // it, not in a bare, locale-less one.
+    final locale = ref.watch(formattingLocaleProvider);
     return Scaffold(
       key: const Key('maintenance-meters-screen'),
       appBar: AppBar(
@@ -116,7 +128,7 @@ class _MetersScreenState extends ConsumerState<MetersScreen> {
       body: RendererStateView<CardMeters>(
         state: state,
         onRetryBackpressure: () => _controller.load(widget.cardId),
-        contentBuilder: (context, card) => _body(card),
+        contentBuilder: (context, card) => _body(card, locale),
       ),
     );
   }
@@ -129,16 +141,25 @@ class _MetersScreenState extends ConsumerState<MetersScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(card.cardName, style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          card.cardName,
+          style: Theme.of(context).textTheme.titleMedium,
+          // A long name of an equipment item does not push the toolbar
+          // out of the screen: it is cut with an ellipsis.
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         Text(
           card.inventoryNumber,
           style: Theme.of(context).textTheme.bodySmall,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
   }
 
-  Widget _body(CardMeters card) {
+  Widget _body(CardMeters card, String locale) {
     if (card.meters.isEmpty) {
       return Center(
         key: const Key('maintenance-meters-empty'),
@@ -147,11 +168,11 @@ class _MetersScreenState extends ConsumerState<MetersScreen> {
     }
     return ListView(
       key: const Key('maintenance-meters-list'),
-      children: [for (final meter in card.meters) _tile(meter)],
+      children: [for (final meter in card.meters) _tile(meter, locale)],
     );
   }
 
-  Widget _tile(MeterRow meter) {
+  Widget _tile(MeterRow meter, String locale) {
     final last = meter.last;
     return Card(
       key: Key('maintenance-meter-${meter.id}'),
@@ -159,14 +180,15 @@ class _MetersScreenState extends ConsumerState<MetersScreen> {
         title: Text(meterTitle(meter)),
         isThreeLine: last != null,
         subtitle: last == null
-            ? Text(tr('maintenance.meters.never'))
+            // A meter without a reading still says what it is measured in.
+            ? Text('${tr('maintenance.meters.never')} · ${meter.unit}')
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${last.value} ${meter.unit}'),
                   Text(
                     '${tr('maintenance.meters.last')}: '
-                    '${meterReadAtText(last.readAt)}',
+                    '${meterReadAtText(last.readAt, locale)}',
                   ),
                   Text(
                     '${tr('maintenance.meters.by')}: '

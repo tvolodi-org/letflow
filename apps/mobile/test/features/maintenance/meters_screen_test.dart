@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:letflow/api/api_client.dart';
 import 'package:letflow/api/api_error.dart';
 import 'package:letflow/features/maintenance/maintenance_routes.dart';
 import 'package:letflow/features/maintenance/meter_reading_sheet.dart';
@@ -11,6 +12,7 @@ import 'package:letflow/features/maintenance/meters_screen.dart';
 import 'package:letflow/features/maintenance/work_orders_screen.dart';
 import 'package:letflow/i18n/i18n.dart';
 
+import '../../support/fake_post_capable_http_gateway.dart';
 import '../../support/fake_write_gateway.dart';
 import '../../support/load_test_catalogue.dart';
 
@@ -67,13 +69,23 @@ Map<String, dynamic> _body(RecordedCall call) =>
 String _readAtText(String iso) =>
     DateFormat('yyyy-MM-dd HH:mm').format(DateTime.parse(iso).toLocal());
 
-Future<void> _pump(WidgetTester tester, {ReadAtPicker? pickReadAt}) async {
+/// The counter of the note, in the words of the catalogue: the bytes the
+/// note takes of the cap the server sets.
+String _noteCounter(String used) => tr(
+  'maintenance.meters.noteCounter',
+).replaceAll('{used}', used).replaceAll('{max}', '500');
+
+Future<void> _pump(
+  WidgetTester tester, {
+  ReadAtPicker? pickReadAt,
+  PostCapableHttpGateway? gateway,
+}) async {
   tester.view.physicalSize = const Size(900, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [maintenanceGatewayProvider.overrideWithValue(gw)],
+      overrides: [maintenanceGatewayProvider.overrideWithValue(gateway ?? gw)],
       child: MaterialApp(
         home: MetersScreen(cardId: 'card-1', pickReadAt: pickReadAt),
       ),
@@ -407,4 +419,144 @@ void main() {
     expect(kMaintenanceMetersPath, '/maintenance/cards/:cardId/meters');
     expect(kMaintenanceMeterRoutePrefix, '/maintenance/cards');
   });
+
+  testWidgets('MS14: the note is capped in bytes, the measure of the server', (
+    tester,
+  ) async {
+    gw.on('GET', _cardPath, [
+      {
+        'card': _card(),
+        'meters': [_meter()],
+      },
+    ]);
+
+    await _pump(tester);
+    await _openSheet(tester);
+    await tester.enterText(
+      find.byKey(const Key('maintenance-meter-value')),
+      '120',
+    );
+    // 200 Cyrillic letters are 400 bytes: under the cap of the server.
+    await tester.enterText(
+      find.byKey(const Key('maintenance-meter-note')),
+      List.filled(200, 'я').join(),
+    );
+    await tester.pump();
+
+    expect(find.text(_noteCounter('400')), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('maintenance-meter-save')))
+          .onPressed,
+      isNotNull,
+    );
+
+    // 300 letters are 600 bytes: the server would refuse such a note, so
+    // the sheet refuses it too and says why.
+    await tester.enterText(
+      find.byKey(const Key('maintenance-meter-note')),
+      List.filled(300, 'я').join(),
+    );
+    await tester.pump();
+
+    expect(find.text(_noteCounter('600')), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('maintenance-meter-save')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      find.text(
+        tr('maintenance.meters.noteTooLong').replaceAll('{max}', '500'),
+      ),
+      findsOneWidget,
+    );
+    // Nothing was sent to the server.
+    await tester.tap(find.byKey(const Key('maintenance-meter-save')));
+    await tester.pumpAndSettle();
+    expect(gw.callsTo('POST', _readingsPath), isEmpty);
+  });
+
+  testWidgets('MS15: the entry is on its way: the button is disabled', (
+    tester,
+  ) async {
+    final slow = FakePostCapableHttpGateway()
+      ..getResponses[_cardPath] = ScriptedResponse(
+        data: {
+          'card': _card(),
+          'meters': [_meter()],
+        },
+      )
+      // The answer of the server never comes.
+      ..postResponseQueue.add(ScriptedResponse.hang());
+
+    await _pump(tester, gateway: slow);
+    await _openSheet(tester);
+    await tester.enterText(
+      find.byKey(const Key('maintenance-meter-value')),
+      '120',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('maintenance-meter-save')));
+    await tester.pump();
+
+    // The call is on its way: the button cannot be pressed again and the
+    // sheet shows that the entry is being sent.
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('maintenance-meter-save')))
+          .onPressed,
+      isNull,
+    );
+    expect(find.byKey(const Key('maintenance-meter-saving')), findsOneWidget);
+  });
+
+  testWidgets('MS16: a meter without a reading says what it is measured in', (
+    tester,
+  ) async {
+    gw.on('GET', _cardPath, [
+      {
+        'card': _card(),
+        'meters': [
+          {
+            'id': 'meter-2',
+            'asset_card_id': 'card-1',
+            'code': 'litres',
+            'name': null,
+            'unit': 'l',
+            'active': true,
+            'created_at': '2026-01-01T00:00:00Z',
+            'last': null,
+          },
+        ],
+      },
+    ]);
+
+    await _pump(tester);
+
+    expect(find.text('${tr('maintenance.meters.never')} · l'), findsOneWidget);
+  });
+
+  testWidgets(
+    'MS17: a long name of the equipment does not push the toolbar out',
+    (tester) async {
+      final long = List.filled(
+        4,
+        'Very long name of an equipment item',
+      ).join(' ');
+      gw.on('GET', _cardPath, [
+        {
+          'card': {..._card(), 'name': long},
+          'meters': [_meter()],
+        },
+      ]);
+
+      await _pump(tester);
+
+      final name = tester.widget<Text>(find.text(long));
+      expect(name.maxLines, 1);
+      expect(name.overflow, TextOverflow.ellipsis);
+    },
+  );
 }
