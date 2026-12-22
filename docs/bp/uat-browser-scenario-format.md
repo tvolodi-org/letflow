@@ -519,6 +519,8 @@ nights, the cap of the night is 45). The block therefore has two more files of i
   twice. The sign-in of the administrator (the proof that the run removes the company of the block) is
   SKIPPED when the company is not active any more: a company that is already gone has no realm to sign
   in to, and a skipped step is not a failure (section 2, the note on `skip_if`).
+  The cleanup deactivates and then purges as well (T-5051): the cleanup runs after a red step too, and the
+  purge of a company that is still active is refused, so a sign-in that fails must not leave it behind.
 
 The setup file hands the names and the passwords of the personas over to the files of the block through
 the `outputs` of the run (section 6b). The setup file does NOT purge the company: the teardown file of
