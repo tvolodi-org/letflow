@@ -66,7 +66,8 @@ async function renderShell() {
   )
 }
 
-describe('AppShell skip link (REQ-608)', () => {
+// The first test pays the cold import of the whole AppShell, which passes the 5 s default on a loaded host.
+describe('AppShell skip link (REQ-608)', { timeout: 30_000 }, () => {
   it('main has id main-content and tabindex -1, exactly once', async () => {
     await renderShell()
     const main = screen.getByRole('main')

@@ -366,6 +366,8 @@ const KK_SAME_AS_RU_OK: Record<string, string> = {
   'stock.qc:stock.qc.item': 'item: Казах screens already write позиция in running text',
   'stock.qc:stock.qc.result.lot': 'lot: Kazakh screens already write Партия/Партиялар',
   'stock.qc:stock.qc.result.item': 'item: Kazakh screens already write позиция in running text',
+  'stock:stock.concl.docs.col.name': 'файл: loanword, same spelling in Kazakh',
+  'stock.concl:stock.concl.docs.col.name': 'файл: loanword, same spelling in Kazakh',
   'stock:stock.wb.col.article': 'артикул: loanword, same spelling in Kazakh',
   'stock:stock.wb.col.file': 'файл: loanword, same spelling in Kazakh',
   'stock:stock.wb.loads.col.file': 'файл: loanword, same spelling in Kazakh',

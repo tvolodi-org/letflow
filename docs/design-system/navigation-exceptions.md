@@ -25,6 +25,8 @@ entry; they do not each need their own menu item.
 | `/admin/hr/orders/new` | New order action on the HR order register. |
 | `/admin/hr/orders/:id` | Selected order from the HR order register. |
 | `/admin/hr/registers/assignments` | Assignments tab of the Registers (HR) screen, which opens on the contract register. |
+| `/admin/maintenance/classes` | Equipment classes list; the menu entry lands with the classes screen (MAINTENANCE-24, slice g1-6). |
+| `/admin/maintenance/classes/:id` | Selected class from Equipment classes. |
 | `/admin/maintenance/orders/:id` | Selected work order from Maintenance orders. |
 | `/admin/maintenance/orders/new` | New work order action on Maintenance orders, and Make work order on a request. |
 | `/admin/maintenance/plan/:cardId` | Plan link on a work order: the next due dates of the equipment and the move of a date. |
