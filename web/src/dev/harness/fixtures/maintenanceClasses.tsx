@@ -1,6 +1,6 @@
-/** Harness fixtures of the equipment classes (BP-MAINTENANCE-24, M-6): the list with the record open, the
- *  empty list, the record that is still being read and the record whose read failed. Invented data only.
- *  Own file (one registry line). */
+/** Harness fixtures of the equipment classes (BP-MAINTENANCE-24, M-6): the list with the record open, the list
+ *  with no record open, the empty list, the record that is still being read and the record whose read failed.
+ *  Invented data only. Own file (one registry line). */
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -93,6 +93,9 @@ const page = (): ReactElement => (
 export const maintenanceClassesScreens: HarnessScreen[] = [
   // The list with the record of the first class open in its pane (the rule 2a).
   { name: 'maintenance-classes', initialPath: '/classes/k-1', routePattern: 'classes/:id', routes: routes(CLASSES), render: page },
+  // The list with rows and NO record open: the first view of the screen on a phone (under 900 px the list
+  // comes first and a record replaces it only when one is open).
+  { name: 'maintenance-classes-list', initialPath: '/classes', routePattern: 'classes', routes: routes(CLASSES), render: page },
   { name: 'maintenance-classes-empty', initialPath: '/classes', routePattern: 'classes', routes: emptyRoutes, render: page },
   // The record of the open class is still being read: the pane shows its skeleton.
   { name: 'maintenance-classes-loading', initialPath: '/classes/k-1', routePattern: 'classes/:id', routes: routes(CLASSES, 'pending'), render: page },

@@ -5,6 +5,7 @@
  *  `admin/maintenance/classes/:id` opens the record in the pane of the list. The server stays the authority. */
 import { Fragment, useEffect, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
@@ -20,7 +21,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { StatusPill } from '@/components/ui/StatusPill'
+import { StatusPill, type StatusGlyph, type StatusTone } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, type MaintenanceClass, type WorkType } from './maintenance.api'
@@ -39,10 +40,28 @@ const FILTERS = [
 /** The plan status the server sends; a value the screen does not know is shown as unknown, never as a code. */
 const PLAN_STATUSES = ['active', 'paused', 'ended'] as const
 
+/** The look of a status of this screen: a word and a glyph shape, never colour alone (rule 5). The maps of a
+ *  domain live next to the module that owns the status (NOTES.md section 2). */
+const CLASS_LOOK: Record<'on' | 'off', { tone: StatusTone; glyph: StatusGlyph }> = {
+  on: { tone: 'success', glyph: 'dot' },
+  off: { tone: 'neutral', glyph: 'dash' },
+}
+
+const PLAN_LOOK: Record<string, { tone: StatusTone; glyph: StatusGlyph }> = {
+  active: { tone: 'success', glyph: 'dot' },
+  paused: { tone: 'warning', glyph: 'half' },
+  ended: { tone: 'neutral', glyph: 'dash' },
+}
+
 function planStatusId(status: string): string {
   return (PLAN_STATUSES as readonly string[]).includes(status)
     ? `maintenance.classes.planStatus.${status}`
     : 'maintenance.classes.planStatus.unknown'
+}
+
+/** The look of the plan status; a status the screen does not know is neutral, never a colour of its own. */
+function planLook(status: string): { tone: StatusTone; glyph: StatusGlyph } {
+  return PLAN_LOOK[status] ?? { tone: 'neutral', glyph: 'ring' }
 }
 
 export default function MaintenanceClassesPage() {
@@ -113,7 +132,11 @@ function MaintenanceClassesScreen() {
       key: 'active',
       label: t('maintenance.classes.state'),
       render: (r) => (
-        <StatusPill tone={r.active ? 'success' : 'neutral'} data-testid={`class-row-active-${r.id}`}>
+        <StatusPill
+          tone={r.active ? CLASS_LOOK.on.tone : CLASS_LOOK.off.tone}
+          glyph={r.active ? CLASS_LOOK.on.glyph : CLASS_LOOK.off.glyph}
+          data-testid={`class-row-active-${r.id}`}
+        >
           {t(r.active ? 'maintenance.classes.active' : 'maintenance.classes.inactive')}
         </StatusPill>
       ),
@@ -122,7 +145,13 @@ function MaintenanceClassesScreen() {
       key: 'plan',
       label: t('maintenance.classes.planStatus'),
       render: (r) => (
-        <span data-testid={`class-row-plan-${r.id}`}>{t(planStatusId(r.plan_status))}</span>
+        <StatusPill
+          tone={planLook(r.plan_status).tone}
+          glyph={planLook(r.plan_status).glyph}
+          data-testid={`class-row-plan-${r.id}`}
+        >
+          {t(planStatusId(r.plan_status))}
+        </StatusPill>
       ),
     },
     {
@@ -219,7 +248,11 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
         title={klass.name}
         path={klass.code}
         status={
-          <StatusPill tone={klass.active ? 'success' : 'neutral'} data-testid="class-detail-active">
+          <StatusPill
+            tone={klass.active ? CLASS_LOOK.on.tone : CLASS_LOOK.off.tone}
+            glyph={klass.active ? CLASS_LOOK.on.glyph : CLASS_LOOK.off.glyph}
+            data-testid="class-detail-active"
+          >
             {t(klass.active ? 'maintenance.classes.active' : 'maintenance.classes.inactive')}
           </StatusPill>
         }
@@ -228,6 +261,7 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
             variant="ghost"
             size="sm"
             iconOnly
+            icon={<X className="lf-icon" aria-hidden="true" />}
             label={t('maintenance.common.close')}
             onClick={onClose}
             data-testid="class-close"
@@ -236,7 +270,8 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
       />
       <div className="lf-card__body">
         {/* The facts of the record: the definition list of the system (a label column and the values that
-            line up under it), not the rows of a form — nothing here is written. */}
+            line up under it), not the rows of a form — nothing here is written. The state of the class is
+            the pill of the head above; it is not repeated here. */}
         <dl className="lf-dl" data-testid="class-fields">
           <dt>{t('maintenance.classes.code')}</dt>
           <dd className="mono" data-testid="class-code">
@@ -244,12 +279,16 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
           </dd>
           <dt>{t('maintenance.classes.name')}</dt>
           <dd data-testid="class-name">{klass.name}</dd>
-          <dt>{t('maintenance.classes.state')}</dt>
-          <dd data-testid="class-active">
-            {t(klass.active ? 'maintenance.classes.active' : 'maintenance.classes.inactive')}
-          </dd>
           <dt>{t('maintenance.classes.planStatus')}</dt>
-          <dd data-testid="class-plan-status">{t(planStatusId(klass.plan_status))}</dd>
+          <dd>
+            <StatusPill
+              tone={planLook(klass.plan_status).tone}
+              glyph={planLook(klass.plan_status).glyph}
+              data-testid="class-plan-status"
+            >
+              {t(planStatusId(klass.plan_status))}
+            </StatusPill>
+          </dd>
         </dl>
         <FormSection title={t('maintenance.classes.workTypes')}>
           <DataTable
@@ -267,18 +306,15 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
 }
 
 /** The record pane while its read is in flight: the head and the fields of the record, so the pane keeps the
- *  shape it has when the record is open (rule 3: a loading state is a skeleton, never the empty text). */
+ *  shape it has when the record is open (rule 3: a loading state is a skeleton, never the empty text). The head
+ *  is the shared DetailHeader of the record, with the loading word as its title. */
 function ClassDetailSkeleton() {
   const intl = useIntl()
   const t = (id: string) => intl.formatMessage({ id })
 
   return (
-    <div data-testid="class-detail-loading" aria-busy="true" aria-label={t('maintenance.common.loading')}>
-      <div className="lf-detail-head">
-        <div className="lf-detail-head__title">
-          <Skeleton width="45%" />
-        </div>
-      </div>
+    <div data-testid="class-detail-loading" role="status" aria-busy="true">
+      <DetailHeader title={t('maintenance.common.loading')} />
       <div className="lf-card__body">
         <dl className="lf-dl">
           {[

@@ -82,6 +82,27 @@ describe('the equipment classes', () => {
     expect(screen.getByTestId('class-row-works-k-1')).toHaveTextContent('1')
   })
 
+  it('both statuses of a row are pills with a glyph, never colour alone', async () => {
+    renderMaintenance('/admin/maintenance/classes', WITH_ALL)
+    const active = await screen.findByTestId('class-row-active-k-1')
+    expect(active).toHaveAttribute('data-tone', 'success')
+    expect(active).toHaveAttribute('data-glyph', 'dot')
+    const off = screen.getByTestId('class-row-active-k-2')
+    expect(off).toHaveAttribute('data-tone', 'neutral')
+    expect(off).toHaveAttribute('data-glyph', 'dash')
+    const plan = screen.getByTestId('class-row-plan-k-1')
+    expect(plan).toHaveAttribute('data-tone', 'success')
+    expect(plan).toHaveAttribute('data-glyph', 'dot')
+    expect(screen.getByTestId('class-row-plan-k-2')).toHaveAttribute('data-tone', 'warning')
+  })
+
+  it('the list route shows the list with no record open', async () => {
+    renderMaintenance('/admin/maintenance/classes', WITH_ALL)
+    expect(await screen.findByText('Delivery vans')).toBeInTheDocument()
+    expect(screen.queryByTestId('maintenance-class-detail')).not.toBeInTheDocument()
+    expect(screen.getByTestId('class-pick')).toBeInTheDocument()
+  })
+
   it('the filter asks the server for the active classes', async () => {
     renderMaintenance('/admin/maintenance/classes', WITH_ALL)
     await screen.findByText('Delivery vans')
@@ -114,11 +135,21 @@ describe('the equipment classes', () => {
     const detail = await screen.findByTestId('maintenance-class-detail')
     expect(within(detail).getByTestId('class-code')).toHaveTextContent('VAN')
     expect(within(detail).getByTestId('class-plan-status')).toHaveTextContent('Active')
+    // The state of the class is the pill of the head; it is not repeated in the facts of the record.
+    expect(within(detail).getAllByTestId('class-detail-active')).toHaveLength(1)
     const work = within(detail).getByTestId('class-work-oil')
     expect(work).toHaveTextContent('oil')
     expect(work).toHaveTextContent('Oil and filter change')
     expect(work).toHaveTextContent('Every 30 days')
     expect(work).toHaveTextContent('Drain the oil')
+  })
+
+  it('the record pane closes with a control that shows a glyph', async () => {
+    renderMaintenance('/admin/maintenance/classes/k-1', WITH_ALL)
+    const detail = await screen.findByTestId('maintenance-class-detail')
+    const close = within(detail).getByTestId('class-close')
+    expect(close).toHaveAttribute('aria-label', 'Close')
+    expect(close.querySelector('svg')).not.toBeNull()
   })
 
   it('a class without work types says so', async () => {
@@ -136,7 +167,10 @@ describe('the equipment classes', () => {
       return { rows: [], next_cursor: null }
     })
     renderMaintenance('/admin/maintenance/classes/k-1', WITH_ALL)
-    expect(await screen.findByTestId('class-detail-loading')).toBeInTheDocument()
+    const loading = await screen.findByTestId('class-detail-loading')
+    // The pane announces that it is loading and keeps the head of the record.
+    expect(loading).toHaveAttribute('role', 'status')
+    expect(within(loading).getByTestId('detail-header')).toBeInTheDocument()
     // The empty text of the pane belongs to a screen where no class is selected.
     expect(screen.queryByTestId('class-pick')).not.toBeInTheDocument()
   })
