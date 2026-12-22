@@ -4,29 +4,78 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B8 (BP-HR-31): the Chief HR Officer of the company starts a hiring, fills the application of the candidate and completes the first step of the hiring, sees the readable refusal of a step whose evidence is missing, marks the open step not needed with a typed reason and finally cancels the hiring that will not happen (T-4587: the reason is required, the hiring becomes cancelled and stays in the register). The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit is an input of the run too: the run does not create the org structure, and the card of the candidate belongs to a unit. The form of the contract and the form of the tax-deduction ticks came with row B9 of the hiring screens: they are in the panel of the hiring, and the run marks the contract step not needed to walk on. The form of the hiring order comes with a later row, so the server still refuses the completion of that step, and the run proves that refusal. The hiring of the run stays in the register: a hiring is not deleted, so the cleanup only reads the register.",
+  "description": "HR slice H3, row B8 (BP-HR-31): the Chief HR Officer of the company starts a hiring, fills the application of the candidate and completes the first step of the hiring, sees the readable refusal of a step whose evidence is missing, marks the open step not needed with a typed reason and finally cancels the hiring that will not happen (T-4587: the reason is required, the hiring becomes cancelled and stays in the register). The candidate is an invented person (D-261): its names are written here and carry the run id, so the card of the run cannot collide with the card of another file of the block; its personnel number is the code of the org employee, which is unique in the company, so it carries the run id too. The org unit is written by the file itself: a fresh company has no organisation at all, so the administrator of the company writes the legal company, the site and the unit (the HR officer may not: the write of the organisation is an ordinary permission and a tenant may not grant it). The form of the contract and the form of the tax-deduction ticks came with row B9 of the hiring screens: they are in the panel of the hiring, and the run marks the contract step not needed to walk on. The form of the hiring order comes with a later row, so the server still refuses the completion of that step, and the run proves that refusal. The hiring of the run stays in the register: a hiring is not deleted, so the cleanup only reads the register. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs both of its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "org_unit_name",
-    "personnel_number"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR31-LE-${run_id}", "name": "UAT HR31 holding ${run_id}", "bin": "990000000031", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the candidate belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR31-SITE-${run_id}", "name": "UAT HR31 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the picker of the application names the unit with its code.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR31-UNIT-${run_id}", "name": "UAT HR31 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
     {
       "id": "U1",
       "actor": "hr_officer",
@@ -68,18 +117,18 @@
     {
       "id": "U5",
       "actor": "hr_officer",
-      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done.",
+      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done. The names of the candidate and the personnel number carry the run id, so the card of this run cannot collide with the card of another file of the block.",
       "ui": [
         {
           "fill": {
-            "Фамилия": "Айбын",
+            "Фамилия": "Уат-HR31-${run_id}",
             "Имя": "Алия",
             "Отчество": "Сериковна",
-            "Табельный номер": "${personnel_number}"
+            "Табельный номер": "T-HR31-${run_id}"
           }
         },
         { "select": { "Пол": "Женский" } },
-        { "select": { "Структурное подразделение": "${org_unit_name}" } },
+        { "select": { "Структурное подразделение": "UAT HR31 unit ${run_id} (UAT-HR31-UNIT-${run_id})" } },
         { "screenshot": "application-filled" },
         { "click": "Создать кандидата и выполнить шаг" },
         { "expect_text": "Карточка кандидата создана, шаг заявки выполнен." }
@@ -101,7 +150,7 @@
       "says": "Mark the open step not needed with a typed reason: the hiring moves on to the hiring order.",
       "ui": [
         { "click": "Отметить «не требуется»" },
-        { "fill": { "Причина": "UAT: договор подписан вне компании." } },
+        { "fill": { "Причина": "UAT: договор подписан вне компании ${run_id}." } },
         { "click": "Отметить шаг «не требуется»" },
         { "expect_text": "Шаг отмечен «не требуется»." }
       ]
@@ -112,7 +161,7 @@
       "says": "The hiring order is the legal act of the hiring: it cannot be marked not needed, and the refusal says so.",
       "ui": [
         { "click": "Отметить «не требуется»" },
-        { "fill": { "Причина": "UAT: приказ не нужен." } },
+        { "fill": { "Причина": "UAT: приказ не нужен ${run_id}." } },
         { "click": "Отметить шаг «не требуется»" },
         { "expect_readable_refusal": "Причина" }
       ]
@@ -131,7 +180,7 @@
       "ui": [
         { "click": "Отменить найм" },
         { "expect_visible": "Причина отмены" },
-        { "fill": { "Причина отмены": "UAT: кандидат отказался от работы." } },
+        { "fill": { "Причина отмены": "UAT: кандидат отказался от работы ${run_id}." } },
         { "click": "Да, отменить найм" },
         { "expect_text": "Найм отменён." }
       ]

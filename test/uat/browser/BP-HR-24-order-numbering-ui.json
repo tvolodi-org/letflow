@@ -4,42 +4,119 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H2, row W2 (BP-HR-24): the Chief HR Officer reads the numbering of the HR series and sets the last used number of a series with a reason. The number of a series is never hard-coded and the officer does not type it: the field of the dialog holds the number the company already used, so the officer writes the reason and saves — the counter does not move and the audit line is written. The refusal of the server needs a number that was really issued: the run approves a bonus order of its own first, so the К series has one (the Л/С series takes a number only through the hiring order of the five steps of H3, which this run does not walk) — the К series counts per year, so the date of that order is an input of the run (the default is the first of December of 2026; the operator sets it for the year of the run) — and the officer then asks for a number below the one issued: the server refuses it with a readable sentence and nothing changes. The order of the run stays in the register (an order that took effect is not deleted), like the order of the walk of the register.",
+  "description": "HR slice H2, row W2 (BP-HR-24): the Chief HR Officer reads the numbering of the HR series and sets the last used number of a series with a reason. The number of a series is never hard-coded and the officer does not type it: the field of the dialog holds the number the company already used, so the officer writes the reason and saves -- the counter does not move and the audit line is written. The refusal of the server needs a number that was really issued: the run approves a bonus order of its own first, so the К series has one (the Л/С series takes a number only through the hiring order of the five steps of H3, which this run does not walk) -- the К series counts per year, so the date of that order is the first of January of the year of the run (the year comes from the run itself, so a run in January names the year before; the operator sets the year of the run then) -- and the officer then asks for a number below the one issued: the server refuses it with a readable sentence and nothing changes. The order of the run stays in the register (an order that took effect is not deleted), like the order of the walk of the register. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs both of its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The employee of the run is invented by the file itself: a fresh company has no organisation at all, so the administrator of the company writes the legal company, the site, the unit and the position (the HR officer may not: the write of the organisation is an ordinary permission and a tenant may not grant it), and the HR officer then writes the employee card of the run through the product's own route. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "employee_card_id",
-    "order_date"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com",
-    "order_date": "2026-12-01"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
     {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR24-LE-${run_id}", "name": "UAT HR24 holding ${run_id}", "bin": "990000000024", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employee belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR24-SITE-${run_id}", "name": "UAT HR24 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employee: the card names the unit, and the picker of the order names it with its code.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR24-UNIT-${run_id}", "name": "UAT HR24 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR24-POS-${run_id}", "name": "UAT HR24 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the employee card of the run through the product's own route: the card and the org employee are written in one transaction. The card needs a live unit of the company and a position of that unit (the two steps above), a personnel number (the code of the org employee, unique in the company) and the personal data of an invented person (D-261).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR24-${run_id}",
+          "surname": "Уат-HR24-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000024",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id": "$.record_id" }
+    },
+    {
       "id": "U1",
       "actor": "hr_officer",
-      "says": "Make a bonus order for the invented employee of the run: its approval gives the К series a number of its own, so the refusal of the last step is a real one.",
+      "says": "Make a bonus order for the invented employee of the run: its approval gives the К series a number of its own, so the refusal of the last step is a real one. The basis carries the run id, so the order of this file is found in the shared register by its own basis.",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "${order_date}",
-          "basis": "UAT: план на квартал",
-          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "order_date": "${previous_month_year}-01-01",
+          "basis": "UAT: план на квартал ${run_id}",
+          "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
         }
       },
@@ -83,7 +160,7 @@
       "ui": [
         { "click": "Задать последний номер" },
         { "expect_visible": "Задать последний использованный номер" },
-        { "fill": { "Причина": "UAT: проверка нумерации" } },
+        { "fill": { "Причина": "UAT: проверка нумерации ${run_id}" } },
         { "screenshot": "counter-dialog" },
         { "click": "Сохранить номер" },
         { "expect_text": "Номер сохранён. Изменение записано в журнал аудита." }
@@ -95,7 +172,7 @@
       "says": "Ask for a number below the one the К series has issued: the server refuses it with a readable sentence and nothing changes.",
       "ui": [
         { "click": { "id": "hr-series-set-k" } },
-        { "fill": { "Последний использованный номер": "0", "Причина": "UAT: номер меньше уже выданного" } },
+        { "fill": { "Последний использованный номер": "0", "Причина": "UAT: номер меньше уже выданного ${run_id}" } },
         { "click": "Сохранить номер" },
         { "expect_readable_refusal": "Последний использованный номер" },
         { "expect_not_text": "Номер сохранён. Изменение записано в журнал аудита." }
