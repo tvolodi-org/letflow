@@ -878,7 +878,7 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 
 1. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/classes`, `PUT /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.create`, `Letflow.Modules.Maintenance.Classes.update`
    Result: a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422
-2. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/classes`, `GET /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.list`, `Letflow.Modules.Maintenance.Classes.get`
+2. **TENANT_ADMIN (planner)**: screen `admin/maintenance/classes (the list of the classes and the record of one class in its pane, read only; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx)`, call `GET /api/v1/modules/maintenance/classes`, `GET /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.list`, `Letflow.Modules.Maintenance.Classes.get`
    Result: 200 with the classes sorted by code, or one class with the number of linked cards
 3. **TENANT_ADMIN (planner)**: call `PUT /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.link_card`
    Result: the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks
