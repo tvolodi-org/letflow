@@ -139,6 +139,18 @@ export function orderStatusMessageId(status: string): string {
     : 'maintenance.orders.status.unknown'
 }
 
+/** The message id of the type of an order (M-6); null when the server sent no type the screen knows. */
+export function orderTypeMessageId(type: string | null | undefined): string | null {
+  return type === 'corrective' || type === 'preventive' ? `maintenance.orders.type.${type}` : null
+}
+
+/** The pill of the type of an order: a repair after a fault stands out, a planned repair is quiet. */
+export function orderTypeTone(type: string | null | undefined): StatusTone {
+  if (type === 'corrective') return 'warning'
+  if (type === 'preventive') return 'info'
+  return 'neutral'
+}
+
 /** The node of the process `maintenance_work_order` that the technician completes (REQ-897). */
 export const WORK_NODE_ID = 'maintenance_work'
 /** My work orders reads at most this many inbox pages of this size; beyond that the list is cut (UAT assumption). */
