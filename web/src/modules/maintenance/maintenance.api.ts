@@ -63,6 +63,10 @@ export interface CreateRequestBody {
 export const ORDER_STATUSES = ['open', 'in_work', 'done', 'closed', 'cancelled'] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
+/** The kind of the work of an order (M-6): a repair after a fault, or the planned repair of a plan. */
+export const ORDER_TYPES = ['corrective', 'preventive'] as const
+export type OrderType = (typeof ORDER_TYPES)[number]
+
 /** One work order as the server shows it (`Letflow.Modules.Maintenance.Orders`). `status` may also be `unknown`. */
 export interface MaintenanceOrder {
   id: string
@@ -82,6 +86,8 @@ export interface MaintenanceOrder {
   /** M-6 / M-10: the planned date (ISO) of a planned order, else null. */
   planned_date?: string | null
   type?: string
+  /** M-6: the record id of the equipment class whose plan made this order, else null. */
+  plan_id?: string | null
 }
 
 export interface OrderListPage {
@@ -221,11 +227,12 @@ export const maintenanceApi = {
   create: (body: CreateRequestBody, key: string) =>
     client.post<MaintenanceRequest>(`${BASE}/requests`, { ...body, idempotency_key: key }),
   reject: (id: string, reason: string) => client.post<MaintenanceRequest>(`${BASE}/requests/${seg(id)}/reject`, { reason }),
-  /** REQ-896: the orders newest first; `status` and `asset_card_id` are server-side filters. */
-  listOrders: (filters: { status: string; assetCardId: string }, cursor?: string) => {
+  /** REQ-896: the orders newest first; `status`, `asset_card_id` and `type` are server-side filters. */
+  listOrders: (filters: { status: string; assetCardId: string; type: string }, cursor?: string) => {
     const q = new URLSearchParams()
     if (filters.status !== '') q.set('status', filters.status)
     if (filters.assetCardId !== '') q.set('asset_card_id', filters.assetCardId)
+    if (filters.type !== '') q.set('type', filters.type)
     if (cursor) q.set('cursor', cursor)
     const query = q.toString()
     return client.get<OrderListPage>(`${BASE}/orders${query === '' ? '' : `?${query}`}`)

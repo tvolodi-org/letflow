@@ -48,10 +48,25 @@ const USERS = [
   { id: 'u-3', username: 'cy', display_name: 'Cy Tech', email: 'c@x', status: 'active' },
 ]
 
+const CLASSES = [
+  {
+    id: 'cl-1',
+    code: 'EQ-PUMP',
+    name: 'Press equipment',
+    active: true,
+    plan_status: 'active',
+    plan_resumed_on: null,
+    work_types: [],
+    created_at: '2026-11-01T09:00:00Z',
+  },
+]
+
 interface Options {
   orders?: MaintenanceOrder[]
   createRefusal?: unknown
   usersFail?: boolean
+  /** The equipment classes the server knows (the plan of an order names one of them). */
+  classes?: typeof CLASSES
 }
 
 function server(options: Options = {}) {
@@ -63,6 +78,7 @@ function server(options: Options = {}) {
       void params
       return { items: USERS, next_cursor: null }
     }
+    if (path === `${API}/classes`) return { rows: options.classes ?? CLASSES, next_cursor: null }
     if (path.startsWith(`${API}/orders?`) || path === `${API}/orders`) return { rows: orders, next_cursor: null }
     const one = /\/orders\/([^/?]+)$/.exec(path)
     if (one) return orders.find((o) => o.id === one[1]) ?? { status: 404, details: {} }
@@ -331,5 +347,50 @@ describe('AC2 the list and the page', () => {
     renderMaintenance('/admin/maintenance/requests/r-1', WITH_MANAGE)
     fireEvent.click(await screen.findByTestId('request-make-order'))
     expect(await screen.findByTestId('order-card-readonly')).toBeInTheDocument()
+  })
+})
+
+describe('AC3 the columns of the list of the orders (M-6)', () => {
+  it('the type filter sends type=preventive and the URL keeps it', async () => {
+    renderMaintenance('/admin/maintenance/orders', WITH_ALL)
+    await screen.findByText('WO-2026-000001')
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'preventive' } })
+    await waitFor(() =>
+      expect(clientMock.get.mock.calls.some(([p]) => String(p).includes(`${API}/orders?type=preventive`))).toBe(true),
+    )
+    // the filter stays in the URL: the select still shows it after the list was read again
+    expect((screen.getByLabelText('Type') as HTMLSelectElement).value).toBe('preventive')
+  })
+
+  it('a preventive row shows its planned date and the word Preventive', async () => {
+    server({
+      orders: [order({ id: 'o-9', type: 'preventive', planned_date: '2026-12-05', plan_id: 'cl-1' })],
+    })
+    renderMaintenance('/admin/maintenance/orders', WITH_ALL)
+    expect(await screen.findByTestId('order-row-type-o-9')).toHaveTextContent('Preventive')
+    expect(screen.getByTestId('order-row-planned-o-9')).toHaveTextContent('2026-12-05')
+  })
+
+  it('an order with no planned date shows a dash', async () => {
+    server({ orders: [order({ id: 'o-8', type: 'corrective' })] })
+    renderMaintenance('/admin/maintenance/orders', WITH_ALL)
+    const planned = await screen.findByTestId('order-row-planned-o-8')
+    expect(planned.textContent).toBe('-')
+    expect(screen.getByTestId('order-row-type-o-8')).toHaveTextContent('Corrective')
+  })
+
+  it('the class column names the class whose plan made the order', async () => {
+    server({
+      orders: [order({ id: 'o-9', type: 'preventive', planned_date: '2026-12-05', plan_id: 'cl-1' })],
+    })
+    renderMaintenance('/admin/maintenance/orders', WITH_ALL)
+    expect(await screen.findByTestId('order-row-class-o-9')).toHaveTextContent('EQ-PUMP')
+  })
+
+  it('an order no plan made shows a dash in the class column', async () => {
+    server({ orders: [order({ id: 'o-8', type: 'corrective' })] })
+    renderMaintenance('/admin/maintenance/orders', WITH_ALL)
+    const cell = await screen.findByTestId('order-row-class-o-8')
+    expect(cell.textContent).toBe('-')
   })
 })
