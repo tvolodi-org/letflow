@@ -625,6 +625,44 @@ defmodule Letflow.Modules.Stock.VoiceRouterTest do
 
       assert [%{"status" => "not_found", "candidates" => []}] = body["lines"]
     end
+
+    test "V-LINE-3 «add line <code> 15 pcs» is answered with one line and no model call", ctx do
+      VoiceDoubles.install!()
+      ic = item_code(ctx.ma, ctx.a.schema_name)
+
+      # The `lang` key is the language of the SPEECH (the audio route) and the route refuses a value
+      # outside `ru | kk`; the text path never reads it, so the English phrase is posted without it.
+      body =
+        text(ctx.tok_a, %{"text" => "add line #{ic} 15 pcs", "kind" => "receipt"}) |> status!(200)
+
+      assert body["lines_version"] == 1
+
+      assert [
+               %{
+                 "status" => "ok",
+                 "quantity" => "15",
+                 "unit_said" => "шт",
+                 "candidates" => [%{"id" => id}]
+               }
+             ] = body["lines"]
+
+      assert id == ctx.ma.item
+      assert [%{"id" => ^id}] = body["items"]
+      assert body["quantity"] == "15" and body["kind"] == "receipt"
+      assert calls() == []
+    end
+
+    test "V-LINE-4 tenant B never finds A's item by an English add-line phrase", ctx do
+      VoiceDoubles.install!()
+      ic = item_code(ctx.ma, ctx.a.schema_name)
+
+      body =
+        text(ctx.tok_b, %{"text" => "add line #{ic} 15 pcs", "kind" => "receipt"}) |> status!(200)
+
+      assert body["lines_version"] == 1
+      assert [%{"status" => "not_found", "candidates" => []}] = body["lines"]
+      assert calls() == []
+    end
   end
 end
 

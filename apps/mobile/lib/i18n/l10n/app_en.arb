@@ -326,6 +326,7 @@
   "stock.voice.save.done": "Saved",
   "stock.voice.save.noDocument": "No open document: nothing to save.",
   "stock.voice.help.cmd.save": "Save by voice: “сохрани” (Russian) or “сохрани документ”.",
+  "stock.voice.help.cmd.post": "Post by voice: say «проведи документ» (Russian), then «подтверждаю». Any other word, or «отмена», cancels.",
   "stock.voice.help.cmd.line": "Add a line: “add a line ...”.",
   "stock.voice.help.examples": "Examples",
   "stock.voice.help.openForm": "In an open form the document kind word is not needed.",

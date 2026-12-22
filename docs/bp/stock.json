@@ -3866,7 +3866,7 @@
     "id": "BP-STOCK-48",
     "area": "stock",
     "title": "Add a line by voice ('добавь позицию ...')",
-    "description": "Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). The panel sends the phrase through the same draft route as the fill; no code in the mobile app or in lib/letflow/modules/stock parses the words 'добавь позицию' (grep -i 'добавь|позици' over lib/letflow/modules/stock and apps/mobile/lib dart: only the arb help texts, plus the manual 'Add line' button, apps/mobile/lib/features/stock/documents/document_form_controller.dart). Whether the server draft adds a further line is NOT shown by the code read; no scenario may claim it. A dedicated command (T-3629) is queued, not built.",
+    "description": "Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part); what is missing is a runner scenario, not the code. `Letflow.Modules.Stock.VoiceLines` (lib/letflow/modules/stock/voice_lines.ex) reads the lead-in of the phrase, finds the item by `VoiceMatch` (the code with dashes and digits first, then the name) and the quantity by `VoiceMatch.number/1`; `Letflow.Modules.Stock.VoiceService` (lib/letflow/modules/stock/voice_service.ex) routes the phrase to it BEFORE the model, so the answer costs no model call. The lead-in is a closed list in three languages: Russian (добавь(те) / добавить [еще] позицию; еще позицию; следующая позицию), Kazakh (machine draft, unchecked by a speaker, D-234: жол қос; жолды қос; тағы бір жол) and English (add line; add a line; add item; next line). The unit word may be said in the same language: дана and piece/pieces/pcs mean шт, kilogram/kilograms/kg mean кг, liter/litre/liters mean л, meter/meters mean м; a quantity in a Kazakh or an English phrase is digits only (`VoiceMatch.number/1` reads digits and the Russian number words). The answer carries `lines_version: 1` and ONE `lines` entry (status ok, choose, no_quantity or not_found); the client appends the line (apps/mobile/lib/features/stock/voice/voice_controller.dart, apps/mobile/lib/features/stock/documents/document_form_controller.dart, web/src/modules/stock/voice/applyVoiceDraft.ts; the cap of 10 lines). The registry of implemented commands lists it, so the help sheet names it (apps/mobile/lib/features/stock/voice/voice_commands.dart, apps/mobile/lib/features/stock/voice/voice_help.dart).",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -3877,13 +3877,15 @@
       "as BP-STOCK-47"
     ],
     "inputs": [
-      "spoken phrase 'добавь позицию <item> <quantity>'"
+      "spoken phrase 'добавь позицию <item> <quantity>' (the same in Kazakh, 'жол қос ...', and in English, 'add line ...')"
     ],
     "outputs": [
-      "a further line in the form (only if the draft carries more items)"
+      "a further line in the form (the answer of the route carries lines_version 1 and one lines entry)"
     ],
     "refusals": [
-      "a dedicated add-line command is not built"
+      "an unknown item: no line is added, the answer names the reason (status not_found)",
+      "several items match: the answer lists the candidates and picks none (status choose)",
+      "no quantity said: the item is found, the quantity is not (status no_quantity)"
     ],
     "status": "partial",
     "tasks": [
@@ -3895,12 +3897,16 @@
         "functions": [],
         "route": "POST /api/v1/modules/stock/voice/draft-text",
         "code_refs": [
+          "lib/letflow/modules/stock/voice_lines.ex",
+          "lib/letflow/modules/stock/voice_service.ex",
+          "lib/letflow/modules/stock/router.ex::POST /api/v1/modules/stock/voice/draft-text",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart",
           "apps/mobile/lib/features/stock/voice/voice_commands.dart",
-          "apps/mobile/lib/features/stock/voice/voice_commands.dart",
+          "apps/mobile/lib/features/stock/voice/voice_help.dart",
           "apps/mobile/lib/features/stock/documents/document_form_controller.dart",
-          "apps/mobile/lib/features/stock/documents/document_form_screen.dart"
+          "web/src/modules/stock/voice/applyVoiceDraft.ts"
         ],
-        "result": "a line is added from the draft items; no dedicated add-line command exists in code"
+        "result": "one line is added to the form from the answer of the matcher; no model call"
       }
     ],
     "scenario": null
@@ -3909,7 +3915,7 @@
     "id": "BP-STOCK-49",
     "area": "stock",
     "title": "Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice",
-    "description": "Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (apps/mobile/lib/features/stock/voice/voice_commands.dart; its header says save, post with confirmation and cancel are added there when they exist). Queued: save by voice 'сохрани' (T-3627), post with the spoken confirmation 'Подтверждаю' (T-3580..T-3583), discard 'отмена'. Today the person saves and posts with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).",
+    "description": "Partly built, the rest is queued: the registry of implemented commands holds 'fill', 'line', 'save' and 'post' (apps/mobile/lib/features/stock/voice/voice_commands.dart) and the help sheet lists exactly these (apps/mobile/lib/features/stock/voice/voice_help.dart). What IS built: save by voice 'сохрани' (T-3627: the answer of the route carries command save and the screen's save callback runs, nothing else is applied); post by voice 'проведи документ' (T-3580..T-3583): the closed grammar of `Letflow.Modules.Stock.VoiceCommand` (lib/letflow/modules/stock/voice_command.ex) recognises the phrase before the model, the answer carries command post, the mobile app opens the confirmation (apps/mobile/lib/features/stock/voice/post_voice_controller.dart, apps/mobile/lib/features/stock/voice/post_voice_page.dart) and the web opens its own dialog (web/src/modules/stock/voice/VoicePanel.tsx, web/src/modules/stock/voice/PostVoiceDialog.tsx); the server posts with a one-time token (lib/letflow/modules/stock/voice_post.ex, lib/letflow/modules/stock/voice_post_guard.ex). The confirmation is spoken: 'Подтверждаю' confirms it, any other word (or 'отмена') cancels it and nothing is posted. What is NOT built: a spoken discard of a saved or posted document — 'отмена' cancels only the pending posting of the confirmation, a saved document is discarded with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).",
     "actors": [
       {
         "role": "STOREKEEPER",
@@ -3917,16 +3923,17 @@
       }
     ],
     "preconditions": [
-      "the queued tasks above merged"
+      "save (T-3627) and post with the spoken confirmation (T-3580..T-3583) merged; the spoken discard of a saved or posted document is not built"
     ],
     "inputs": [
-      "spoken command"
+      "spoken command 'сохрани' (save) or 'проведи документ' (post), then the spoken confirmation 'Подтверждаю' (any other word cancels the posting)"
     ],
     "outputs": [
-      "a saved, posted or discarded document"
+      "a saved document or a posted document (the confirmation is spoken); a discarded document is not built by voice"
     ],
     "refusals": [
-      "posting must be confirmed by the spoken word; the posting task of My Tasks stays with the administrator"
+      "posting must be confirmed by the spoken word; the posting task of My Tasks stays with the administrator",
+      "any word other than the confirmation word cancels the posting: the document is not posted (lib/letflow/modules/stock/voice_post.ex: the confirmation word, anything else cancels)"
     ],
     "status": "planned",
     "tasks": [
@@ -3939,13 +3946,22 @@
         "route": [],
         "code_refs": [
           "apps/mobile/lib/features/stock/voice/voice_commands.dart",
-          "apps/mobile/lib/features/stock/voice/voice_commands.dart"
+          "apps/mobile/lib/features/stock/voice/voice_help.dart",
+          "lib/letflow/modules/stock/voice_command.ex",
+          "lib/letflow/modules/stock/voice_post.ex",
+          "lib/letflow/modules/stock/voice_post_guard.ex",
+          "apps/mobile/lib/features/stock/voice/voice_controller.dart",
+          "apps/mobile/lib/features/stock/voice/post_voice_controller.dart",
+          "apps/mobile/lib/features/stock/voice/post_voice_page.dart",
+          "apps/mobile/lib/features/stock/documents/document_form_screen.dart",
+          "web/src/modules/stock/voice/VoicePanel.tsx",
+          "web/src/modules/stock/voice/PostVoiceDialog.tsx"
         ],
-        "result": "nothing by voice today: the commands are not registered"
+        "result": "the registry lists the post command and the help sheet names it: 'проведи документ', the confirmation word 'Подтверждаю' and the cancel word 'отмена'"
       }
     ],
     "scenario": null,
-    "requirement": "no REQ entry on main yet: queued tasks T-3627 (save), T-3580..T-3583 (post with confirmation), cancel; design D-231/D-232/D-234/D-235"
+    "requirement": "no REQ entry on main yet: T-3627 (save) and T-3580..T-3583 (post with the spoken confirmation) are merged; the spoken discard of a saved or posted document is not built; design D-231/D-232/D-234/D-235"
   },
   {
     "id": "BP-STOCK-50",

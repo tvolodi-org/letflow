@@ -58,8 +58,8 @@ The area `stock` has 60 process(es): 54 implemented, 4 partial, 2 planned. Execu
 | BP-STOCK-45 | The generic record routes refuse a stock-owned type (security) | On a company with the stock module installed, a write of a stock-owned record type (stock_receipt, stock_issue) through the generic recor... | TENANT_ADMIN | implemented | direct | yes | yes | see report |
 | BP-STOCK-46 | Inspection document of an issued receipt (the damaged quantity per receipt line) | An inspector records the damaged quantity of one issued receipt, one number per receipt line (0 included). | TENANT_ADMIN | partial | direct | yes | no | see report |
 | BP-STOCK-47 | Voice fill of a stock document form (mobile voice panel) | Built (merged): in the open new-document form of kind receipt, issue or transfer the storekeeper says one phrase; the panel shows 'I hear... | STOREKEEPER | implemented | direct | no | no | see report |
-| BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). | STOREKEEPER | partial | direct | no | no | see report |
-| BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (apps/mobile/lib/features/stock/voice/voice_command... | STOREKEEPER | planned | direct | no | no | see report |
+| BP-STOCK-48 | Add a line by voice ('добавь позицию ...') | Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part); what is missing is a runner scenario, not the code. | STOREKEEPER | partial | direct | no | no | see report |
+| BP-STOCK-49 | Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice | Partly built, the rest is queued: the registry of implemented commands holds 'fill', 'line', 'save' and 'post' (apps/mobile/lib/features/... | STOREKEEPER | planned | direct | no | no | see report |
 | BP-STOCK-50 | Voice help page and training mode | Built (#5333): a help button on the stock home screen opens a sheet with the steps, the registered commands and per-kind example phrases... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-51 | Voice pause setting and input mode | Built (#5316, #5322, #5334): the phrase ends after a pause of 0.5 to 4 s in 0.5 s steps, default 1.5 s, remembered; a value off the grid... | STOREKEEPER | implemented | direct | no | no | see report |
 | BP-STOCK-52 | Microphone permission fix texts per platform | Built (#5335, #5308): when the microphone is blocked the status line shows the fix steps of the platform: desktop Chrome/Edge, iPhone Saf... | STOREKEEPER | implemented | direct | no | no | see report |
@@ -1771,7 +1771,7 @@ Built (merged): in the open new-document form of kind receipt, issue or transfer
 
 ## BP-STOCK-48 -- Add a line by voice ('добавь позицию ...')
 
-Partial: the help page and the examples promise 'добавь позицию гайка м восемь десять штук' (registered command 'line'). The panel sends the phrase through the same draft route as the fill; no code in the mobile app or in lib/letflow/modules/stock parses the words 'добавь позицию' (grep -i 'добавь|позици' over lib/letflow/modules/stock and apps/mobile/lib dart: only the arb help texts, plus the manual 'Add line' button, apps/mobile/lib/features/stock/documents/document_form_controller.dart). Whether the server draft adds a further line is NOT shown by the code read; no scenario may claim it. A dedicated command (T-3629) is queued, not built.
+Partial: the add-line phrase IS built (T-3629 the mobile part, T-3630 the web part); what is missing is a runner scenario, not the code. `Letflow.Modules.Stock.VoiceLines` (lib/letflow/modules/stock/voice_lines.ex) reads the lead-in of the phrase, finds the item by `VoiceMatch` (the code with dashes and digits first, then the name) and the quantity by `VoiceMatch.number/1`; `Letflow.Modules.Stock.VoiceService` (lib/letflow/modules/stock/voice_service.ex) routes the phrase to it BEFORE the model, so the answer costs no model call. The lead-in is a closed list in three languages: Russian (добавь(те) / добавить [еще] позицию; еще позицию; следующая позицию), Kazakh (machine draft, unchecked by a speaker, D-234: жол қос; жолды қос; тағы бір жол) and English (add line; add a line; add item; next line). The unit word may be said in the same language: дана and piece/pieces/pcs mean шт, kilogram/kilograms/kg mean кг, liter/litre/liters mean л, meter/meters mean м; a quantity in a Kazakh or an English phrase is digits only (`VoiceMatch.number/1` reads digits and the Russian number words). The answer carries `lines_version: 1` and ONE `lines` entry (status ok, choose, no_quantity or not_found); the client appends the line (apps/mobile/lib/features/stock/voice/voice_controller.dart, apps/mobile/lib/features/stock/documents/document_form_controller.dart, web/src/modules/stock/voice/applyVoiceDraft.ts; the cap of 10 lines). The registry of implemented commands lists it, so the help sheet names it (apps/mobile/lib/features/stock/voice/voice_commands.dart, apps/mobile/lib/features/stock/voice/voice_help.dart).
 
 **Actors and their permissions.**
 
@@ -1780,11 +1780,13 @@ Partial: the help page and the examples promise 'добавь позицию г�
 **Steps.**
 
 1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`, call `POST /api/v1/modules/stock/voice/draft-text`
-   Result: a line is added from the draft items; no dedicated add-line command exists in code
+   Result: one line is added to the form from the answer of the matcher; no model call
 
 **Refusals.**
 
-- a dedicated add-line command is not built
+- an unknown item: no line is added, the answer names the reason (status not_found)
+- several items match: the answer lists the candidates and picks none (status choose)
+- no quantity said: the item is found, the quantity is not (status no_quantity)
 
 **Runner scenario.**
 
@@ -1798,7 +1800,7 @@ Partial: the help page and the examples promise 'добавь позицию г�
 
 ## BP-STOCK-49 -- Save, post (spoken 'Подтверждаю') and discard ('отмена') a document by voice
 
-Planned, NOT built: the registry of implemented commands holds only 'fill' and 'line' (apps/mobile/lib/features/stock/voice/voice_commands.dart; its header says save, post with confirmation and cancel are added there when they exist). Queued: save by voice 'сохрани' (T-3627), post with the spoken confirmation 'Подтверждаю' (T-3580..T-3583), discard 'отмена'. Today the person saves and posts with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).
+Partly built, the rest is queued: the registry of implemented commands holds 'fill', 'line', 'save' and 'post' (apps/mobile/lib/features/stock/voice/voice_commands.dart) and the help sheet lists exactly these (apps/mobile/lib/features/stock/voice/voice_help.dart). What IS built: save by voice 'сохрани' (T-3627: the answer of the route carries command save and the screen's save callback runs, nothing else is applied); post by voice 'проведи документ' (T-3580..T-3583): the closed grammar of `Letflow.Modules.Stock.VoiceCommand` (lib/letflow/modules/stock/voice_command.ex) recognises the phrase before the model, the answer carries command post, the mobile app opens the confirmation (apps/mobile/lib/features/stock/voice/post_voice_controller.dart, apps/mobile/lib/features/stock/voice/post_voice_page.dart) and the web opens its own dialog (web/src/modules/stock/voice/VoicePanel.tsx, web/src/modules/stock/voice/PostVoiceDialog.tsx); the server posts with a one-time token (lib/letflow/modules/stock/voice_post.ex, lib/letflow/modules/stock/voice_post_guard.ex). The confirmation is spoken: 'Подтверждаю' confirms it, any other word (or 'отмена') cancels it and nothing is posted. What is NOT built: a spoken discard of a saved or posted document — 'отмена' cancels only the pending posting of the confirmation, a saved document is discarded with the normal buttons; posting still starts the My Tasks posting task (see BP-STOCK-01).
 
 **Actors and their permissions.**
 
@@ -1807,11 +1809,12 @@ Planned, NOT built: the registry of implemented commands holds only 'fill' and '
 **Steps.**
 
 1. **STOREKEEPER**: screen `mobile: stock document form -> document_form_screen.dart (VoicePanel)`
-   Result: nothing by voice today: the commands are not registered
+   Result: the registry lists the post command and the help sheet names it: 'проведи документ', the confirmation word 'Подтверждаю' and the cancel word 'отмена'
 
 **Refusals.**
 
 - posting must be confirmed by the spoken word; the posting task of My Tasks stays with the administrator
+- any word other than the confirmation word cancels the posting: the document is not posted (lib/letflow/modules/stock/voice_post.ex: the confirmation word, anything else cancels)
 
 **Runner scenario.**
 
@@ -1819,7 +1822,7 @@ Planned, NOT built: the registry of implemented commands holds only 'fill' and '
 
 **Status.**
 
-- implementation: `planned` (requirement: no REQ entry on main yet: queued tasks T-3627 (save), T-3580..T-3583 (post with confirmation), cancel; design D-231/D-232/D-234/D-235)
+- implementation: `planned` (requirement: no REQ entry on main yet: T-3627 (save) and T-3580..T-3583 (post with the spoken confirmation) are merged; the spoken discard of a saved or posted document is not built; design D-231/D-232/D-234/D-235)
 - UAT: planned -- no runner scenario yet.
 - security: no
 
