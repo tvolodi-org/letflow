@@ -331,6 +331,7 @@
   "stock.voice.save.done": "Сақталды",
   "stock.voice.save.noDocument": "Ашық құжат жоқ: сақтайтын ештеңе жоқ.",
   "stock.voice.help.cmd.save": "Дауыспен сақтау: «сақта» немесе «құжатты сақта».",
+  "stock.voice.help.cmd.post": "Дауыспен өткізу: «құжатты өткіз», содан соң «растаймын» деңіз. Басқа сөз немесе «болдырмау» бас тартады.",
   "stock.voice.help.cmd.line": "Жол қосу: «жол қос ...».",
   "stock.voice.help.examples": "Мысалдар",
   "stock.voice.help.openForm": "Ашық пішінде құжат түрінің сөзі қажет емес.",
