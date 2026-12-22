@@ -67,7 +67,13 @@ and the month of the file itself); it also named the three HR walk files that ar
 the block of the night; read at origin/main (`b6f0270cc`), 22 Dec 2026 (the claims of the paragraph
 -- the error codes of the calendar, the pack of the country, the write of the organisation and the
 list of the night of the TEAM repository -- were re-read at that revision; the branch carries the
-trunk commit `d7f7bb226` on top of it, which touches no file this page cites).
+trunk commit `d7f7bb226` on top of it, which touches no file this page cites). The claims of the
+paragraph and of the table of section 6b were re-read AGAIN at origin/main (`239d3d40a`), 23 Dec
+2026, in the merged tree the branch carries (the trunk moved on: a dependency patch, the MES routes
+and two map rows -- no file this page cites); the two statements that were wrong at the older
+revision were corrected in that tree: the count of the member files that write the organisation
+(sixteen, not five) and the list of the `BP-PLATFORM-` walks that name the fixed company (eight,
+BP-PLATFORM-64 was missing).
 
 ## 1. What a browser scenario is
 
@@ -368,7 +374,7 @@ roles of docs/roles.md they hold:
 
 | persona | role | the grant of the company | the files of the block that name it in their inputs today |
 |---|---|---|---|
-| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | `HrAccess` on the role TENANT_ADMIN (BP-HR-02 grants it through the card of the roles) | seventeen of the nineteen member files: every one except BP-HR-92 and BP-HR-93 (they need the calendar only). Five of them (BP-HR-35, BP-HR-41, BP-HR-52, BP-HR-71 and BP-HR-72) let the administrator write the organisation of the run (the legal company, the site, the unit and the position), because the write of the organisation is an ordinary permission a tenant may not grant (`OrgStructureWrite` and `OrgEmployeesWrite`, which no grant of the block gives to anybody but TENANT_ADMIN) |
+| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | `HrAccess` on the role TENANT_ADMIN (BP-HR-02 grants it through the card of the roles) | seventeen of the nineteen member files: every one except BP-HR-92 and BP-HR-93 (they need the calendar only). Sixteen of the nineteen let the administrator write the organisation of the run (the legal company; the site, the unit and the position as well -- except BP-HR-04, which writes the legal company alone, and BP-HR-31, which writes no position), because the write of the organisation is an ordinary permission a tenant may not grant (`OrgStructureWrite` and `OrgEmployeesWrite`, which no grant of the block gives to anybody but TENANT_ADMIN); the two calendar files write none |
 | `hr_officer` | TASK_WORKER | `HrAccess` on the role TASK_WORKER | the fifteen member files that name him: every one of the nineteen except the four that run as the administrator alone (BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04) |
 | `director` | TENANT_AUDITOR | `HrOrdersSignRead` on the role TENANT_AUDITOR | BP-HR-34, BP-HR-71 and BP-HR-72 (the orders that wait for a signature, and the refusal of a file) |
 
@@ -451,8 +457,9 @@ BP-HR-82-transfer-print-ui. The list of the night is
 `project/scripts/nightly-browser-specs.txt` of the TEAM repository (the block `hr`, nineteen
 member files); the three files above are in no line of it. (Other files of the HR walks carry the
 `BP-PLATFORM-` prefix and name the same fixed company -- BP-PLATFORM-55, BP-PLATFORM-57,
-BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63 and BP-PLATFORM-65; they are walks
-of the platform area, not members of the HR block.)
+BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63, BP-PLATFORM-64 and
+BP-PLATFORM-65; they are walks of the platform area, not members of the HR block, and no line of
+the list of the night names any of them.)
 
 ## 7. The column `browser_scenario`
 
