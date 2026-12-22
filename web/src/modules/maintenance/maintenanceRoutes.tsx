@@ -13,6 +13,7 @@ import MaintenanceCalendarPage from './MaintenanceCalendarPage'
 import MaintenanceClassesPage from './MaintenanceClassesPage'
 import MaintenanceOrdersPage from './MaintenanceOrdersPage'
 import MaintenancePlanPage from './MaintenancePlanPage'
+import MaintenanceSettingsPage from './MaintenanceSettingsPage'
 import MyMaintenanceOrdersPage from './MyMaintenanceOrdersPage'
 import MaintenanceRequestsPage from './MaintenanceRequestsPage'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ, MAINTENANCE_REQUEST_CREATE, TASKS_READ } from './maintenancePermissions'
@@ -41,6 +42,9 @@ export const maintenanceRouteObjects: RouteObject[] = [
       // M-6: the equipment classes. The record is the pane of the list (the rule 2a), like the orders.
       { path: 'classes', element: guard(<MaintenanceClassesPage />, MAINTENANCE_READ) },
       { path: 'classes/:id', element: guard(<MaintenanceClassesPage />, MAINTENANCE_READ) },
+      // M-6: the company setting of the module (the combine mode). Read with MaintenanceRead; the write of the
+      // setting needs MaintenancePlanManage (the page hides the save for a reader).
+      { path: 'settings', element: guard(<MaintenanceSettingsPage />, MAINTENANCE_READ) },
     ],
   },
   // REQ-899: My maintenance orders needs no maintenance permission: it is the task inbox of the signed-in user.
