@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 10 process(es): 5 implemented, 4 partial, 1 planned. Executed by: 10 direct, 0 definition.
+The area `mes` has 11 process(es): 6 implemented, 4 partial, 1 planned. Executed by: 11 direct, 0 definition.
 
 ## The processes of the area
 
@@ -21,6 +21,7 @@ The area `mes` has 10 process(es): 5 implemented, 4 partial, 1 planned. Executed
 | BP-MES-08 | Batch report: one printable record of a batch (work order, recipe version, QC results, deviations with signatures, decisions) (MES-M8) | A QA releaser or an auditor reads the executed batch record as one document: the batch header, the work order, the recipe version it ran... | QA releaser, auditor | partial | direct | no | no | see report |
 | BP-MES-09 | Hold a lot in quarantine until quality releases or rejects it (MES-L1) | A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audi... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-10 | Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2) | A stock posting is checked by ONE guard inside the posting transaction. | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
+| BP-MES-11 | Recipe: create a recipe, make a version, add ingredient lines, approve the version (the approval freezes it), change by a new version (MES M2) | A recipe belongs to one product (an active catalog item). | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -133,7 +134,7 @@ Negative process (D-170). The module-management routes (install, settings, unins
 
 ## BP-MES-04 -- Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet
 
-Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated.
+Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11.
 
 **Actors and their permissions.**
 
@@ -384,11 +385,63 @@ A stock posting is checked by ONE guard inside the posting transaction. The guar
 - UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-10.json on a throwaway tenant after this build reaches QA (its expectations must come from a real run). The web, mobile and old-app clients have no own message for posting_held with a lot-* label and show their generic error (follow-up web + mobile task). Owner to confirm: (D2) a lot with no stored status counts as released, which differs from the plan text "null = held"; (D5) the held list issue, hand_over, kind_change_out, batch_consume and a transfer to a customer place (D-269 starting list). Decided in the build: the freeze keeps the wire code location_frozen (alias kept) and the lot rule answers posting_held through an unaliased guard answer; the guard summary gained in_keys; the quality writer takes the exclusive stock hold.
 - COMMON PRACTICE AND SOURCES: ISO 9001:2015 clause 8.7 (control of nonconforming outputs: identify and segregate so it is not delivered or used unintentionally) and 8.6 (release only after the planned checks); EU GMP Part I chapter 5 (quarantine status, a batch is not used or shipped until released); ISA-95 (material lot with a quality status). Clause wording is UNVERIFIED (quoted from memory, not opened). CORE / TENANT CUSTOMIZATION: CORE = the guard order (freeze first, then the lot rule), the held states (quarantine, rejected), the five movements of the starting list, the 409 refusal, the audit entry. TENANT: the switch lot_hold_enabled (upgrade-safe module setting), who holds CatalogLotQuality, and the customer_location marker of each place. Any other list of held movements is a core change, flagged. WALKTHROUGH SCRIPT: not written. The route, the setting key and the refusal code do not exist on main, so no request body or answer can be confirmed from the code (rule: do not guess); the build task delivers test/uat/processes/BP-MES-10.json (steps: switch the setting off, post a quarantined lot's issue: passes; switch on, post: 409; transfer to marked and to unmarked place; release the lot, post: passes; cleanup: switch the setting off, restore the balance) and the status moves to implemented only then. STOCK LANE: the build edits stock.ex, freeze_guard.ex (or a new posting_guard.ex) and handler_post.ex and moves route-count and golden pins, so it waits for every open stock-lane task that touches stock.ex or the posting path, first of all the low-stock task T-4225 (named by the PM; its state was not read), and runs alone in the lane.
 
+## BP-MES-11 -- Recipe: create a recipe, make a version, add ingredient lines, approve the version (the approval freezes it), change by a new version (MES M2)
+
+A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (no role_grants; only TENANT_ADMIN and PLATFORM_ADMIN).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- MesRecipeManage (write routes); MesRecipeRead (read routes)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/recipes`, function `Letflow.Modules.MesCore.Recipes.create_recipe/3`
+   Result: a recipe is stored (active, one per product, unique code) and one mes_recipe.created audit entry is written
+2. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/recipes/:id/versions`, function `Letflow.Modules.MesCore.Recipes.create_version/3`
+   Result: the next draft version (numbers from 1) is stored with one audit entry
+3. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/recipes/:id/versions/:version_id/lines`, function `Letflow.Modules.MesCore.Recipes.add_line/4`
+   Result: an ingredient line is stored on a draft version with one audit entry; a frozen version answers 409 version_frozen
+4. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/recipes/:id/versions/:version_id/approve`, function `Letflow.Modules.MesCore.Recipes.approve_version/3`
+   Result: the version is approved (approver and time stored) and the earlier approved version is superseded in the same transaction
+5. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/recipes`, function `Letflow.Modules.ReadApi.list_active/2`
+   Result: the active recipes of the company are listed
+6. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/recipes/:id`, function `Letflow.Modules.ReadApi.lookup/3`
+   Result: the recipe with its versions is read; an unknown or foreign id is the uniform 404
+7. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/recipes/:id/versions/:version_id`, function `Letflow.Modules.ReadApi.lookup/3`
+   Result: the version with its lines is read; a version of another recipe is the uniform 404
+
+**Refusals.**
+
+- a body key outside the route's allow-list (status, approved_by, approved_at, version_no) is 422 field_not_allowed
+- a line on an approved or superseded version is 409 version_frozen
+- approve with no line is 409 no_lines and the version stays draft
+- missing Idempotency-Key is 400
+- a role without MesRecipeManage or MesRecipeRead (STOREKEEPER, TENANT_AUDITOR, TASK_WORKER) is 403
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/recipes_routes_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-926)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-11.json after this build reaches QA. No screen yet. Tolerance is stored only; whether a batch outside it is blocked or warned is plan section 13 item 1, an owner decision.
+- COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 master recipe with versions; ISO 9001:2015 clause 7.5.3 controlled records (an approved record is immutable, a change is a new version). CORE / TENANT CUSTOMIZATION: CORE = the freeze, the supersede rule, the unit rule; TENANT = the recipe codes, the products, the tolerance values. The test is test/letflow/modules/mes_core/recipes_routes_test.exs.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 8 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10
+- 9 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11
 - 5 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08

@@ -1,0 +1,206 @@
+defmodule Letflow.Modules.MesCore.Router do
+  @moduledoc """
+  MES M2 (REQ-926, version 0.6.0): the recipe routes of module `mes_core`, mounted by
+  `Letflow.Routers.Modules` at `/api/v1/modules/mes_core`. A thin layer over the writers of
+  `Letflow.Modules.MesCore.Recipes`, which are called unchanged.
+
+  | Route | Permission | Delegate | Ok |
+  |---|---|---|---|
+  | `POST /recipes` (`product_item_id`, `code`, `name`) | `MesRecipeManage` | `create_recipe/3` | 201 |
+  | `POST /recipes/:id/versions` | `MesRecipeManage` | `create_version/3` | 201 |
+  | `POST /recipes/:id/versions/:version_id/lines` (`item_id`, `uom_id`, `quantity`, optional `tolerance_pct`) | `MesRecipeManage` | `add_line/4` | 201 |
+  | `POST /recipes/:id/versions/:version_id/approve` | `MesRecipeManage` | `approve_version/3` | 200 |
+  | `GET /recipes` | `MesRecipeRead` | `ReadApi.list_active/2` | 200 `items` |
+  | `GET /recipes/:id` | `MesRecipeRead` | recipe and its versions | 200 |
+  | `GET /recipes/:id/versions/:version_id` | `MesRecipeRead` | version and its lines | 200 |
+
+  Approval freeze: a version with status approved or superseded refuses `lines` and a second `approve`
+  with 409 `version_frozen`; a new version is always allowed (a change is a new version).
+
+  The tenant is `conn.assigns.scoped_opts` and the actor `conn.assigns.auth_context.user_id` (INV-1,
+  INV-10): no route takes either from the path or the body. Every write needs an `Idempotency-Key`
+  header (400 `idempotency_key_required` when missing or longer than 200 bytes). The writers refuse a
+  replayed key with a plain refusal and write nothing: it answers 409 `idempotency_key_reuse`. A body key
+  outside the route's allow-list (`status`, `approved_by`, `approved_at`, `version_no`, ...) is 422
+  `field_not_allowed`, so a status changes only through the approve route (D-170).
+
+  Refusals: an id of another type, of another company, malformed or unknown, and a version that does not
+  belong to the recipe of the path, are one 404 (INV-5). An unknown or inactive product or item in a body
+  is 422 naming the field (a foreign company's id is indistinguishable from an unknown one). 409:
+  `recipe_exists`, `code_taken`, `no_lines`, `version_frozen`, `idempotency_key_reuse`.
+  """
+
+  use Letflow.Api.AuthorizedRouter
+
+  alias Letflow.Api.Error
+  alias Letflow.Api.Response
+  alias Letflow.Modules.MesCore.Recipes
+  alias Letflow.Modules.ReadApi
+  alias Letflow.Modules.RouterKit
+
+  @recipe "mes_recipe"
+  @version "mes_recipe_version"
+  @line "mes_recipe_line"
+  @max_key 200
+
+  @not_found [:recipe_not_found, :version_not_found, :not_found]
+  @conflict [:recipe_exists, :code_taken, :no_lines, :version_frozen]
+  @fields %{
+    code_invalid: "code",
+    name_invalid: "name",
+    product_not_found: "product_item_id",
+    item_not_found: "item_id",
+    uom_invalid: "uom_id",
+    quantity_invalid: "quantity",
+    tolerance_invalid: "tolerance_pct"
+  }
+
+  authz_post "/recipes", :MesRecipeManage do
+    write(conn, ["product_item_id", "code", "name"], 201, fn prefix, body, opts ->
+      Recipes.create_recipe(prefix, body, opts)
+    end)
+  end
+
+  authz_post "/recipes/:id/versions", :MesRecipeManage do
+    write(conn, [], 201, fn prefix, _body, opts ->
+      Recipes.create_version(prefix, conn.params["id"], opts)
+    end)
+  end
+
+  authz_post "/recipes/:id/versions/:version_id/lines", :MesRecipeManage do
+    write(conn, ["item_id", "uom_id", "quantity", "tolerance_pct"], 201, fn prefix, body, opts ->
+      with {:ok, vid} <- own_version(prefix, conn.params) do
+        Recipes.add_line(prefix, vid, body, opts)
+      end
+    end)
+  end
+
+  authz_post "/recipes/:id/versions/:version_id/approve", :MesRecipeManage do
+    write(conn, [], 200, fn prefix, _body, opts ->
+      with {:ok, vid} <- own_version(prefix, conn.params) do
+        Recipes.approve_version(prefix, vid, opts)
+      end
+    end)
+  end
+
+  authz_get "/recipes", :MesRecipeRead do
+    case ReadApi.list_active(prefix!(conn), @recipe) do
+      {:ok, items} -> Response.ok(conn, %{"items" => items})
+      {:error, _} -> Response.not_found(conn)
+    end
+  end
+
+  authz_get "/recipes/:id", :MesRecipeRead do
+    prefix = prefix!(conn)
+
+    with {:ok, rid} <- Recipes.fetch(prefix, conn.params["id"], @recipe, :recipe_not_found),
+         {:ok, recipe} <- ReadApi.lookup(prefix, rid, [@recipe]) do
+      versions = prefix |> Recipes.rows(@version, "recipe_id", rid) |> as_records("version_no")
+      Response.ok(conn, Map.put(recipe, "versions", versions))
+    else
+      _ -> Response.not_found(conn)
+    end
+  end
+
+  authz_get "/recipes/:id/versions/:version_id", :MesRecipeRead do
+    prefix = prefix!(conn)
+
+    with {:ok, vid} <- own_version(prefix, conn.params),
+         {:ok, version} <- ReadApi.lookup(prefix, vid, [@version]) do
+      lines = prefix |> Recipes.rows(@line, "version_id", vid) |> as_records("line_no")
+      Response.ok(conn, Map.put(version, "lines", lines))
+    else
+      _ -> Response.not_found(conn)
+    end
+  end
+
+  authz_unmatched(:ordinary)
+
+  # -- request plumbing ----------------------------------------------------------------------------
+
+  defp prefix!(conn), do: Keyword.fetch!(conn.assigns.scoped_opts, :prefix)
+
+  defp write(conn, allowed, status, fun) do
+    with {:ok, actor} <- Ecto.UUID.cast(conn.assigns.auth_context.user_id),
+         {:ok, key} <- idempotency_key(conn),
+         :ok <- check_body(conn.body_params, allowed) do
+      opts = %{actor_id: actor, idempotency_key: key}
+      render(conn, fun.(prefix!(conn), conn.body_params, opts), status)
+    else
+      :error -> Response.send_problem(conn, Error.forbidden("not permitted"))
+      {:error, :idempotency_key_required} -> key_required(conn)
+      {:error, _} = refusal -> render(conn, refusal, status)
+    end
+  end
+
+  defp idempotency_key(conn) do
+    case Plug.Conn.get_req_header(conn, "idempotency-key") do
+      [key] when byte_size(key) in 1..@max_key ->
+        if String.valid?(key) and String.trim(key) != "",
+          do: {:ok, key},
+          else: {:error, :idempotency_key_required}
+
+      _ ->
+        {:error, :idempotency_key_required}
+    end
+  end
+
+  # Only the keys of the route, and only text values: a crafted `status` or `approved_by` is refused.
+  defp check_body(%{"_json" => _}, _allowed), do: {:error, {:field_invalid, "body"}}
+
+  defp check_body(body, allowed) when is_map(body) do
+    case Enum.find(Map.keys(body), &(&1 not in allowed)) do
+      nil ->
+        case Enum.find(body, fn {_k, v} -> not is_binary(v) end) do
+          nil -> :ok
+          {key, _} -> {:error, {:field_invalid, key}}
+        end
+
+      extra ->
+        {:error, {:field_not_allowed, extra}}
+    end
+  end
+
+  defp check_body(_other, _allowed), do: {:error, {:field_invalid, "body"}}
+
+  # The version of the path must belong to the recipe of the path (INV-5: otherwise the same 404).
+  defp own_version(prefix, params) do
+    with {:ok, rid} <- Recipes.fetch(prefix, params["id"], @recipe, :recipe_not_found),
+         {:ok, vid} <- Recipes.fetch(prefix, params["version_id"], @version, :version_not_found),
+         {:ok, %{"recipe_id" => ^rid}} <- ReadApi.lookup(prefix, vid, [@version]) do
+      {:ok, vid}
+    else
+      {:ok, _other_recipe} -> {:error, :version_not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp as_records(rows, order_key) do
+    rows
+    |> Enum.map(fn {id, fv} -> Map.put(fv, "record_id", id) end)
+    |> Enum.sort_by(& &1[order_key])
+  end
+
+  # -- answers -------------------------------------------------------------------------------------
+
+  defp render(conn, {:error, reason}, _status) when reason in @not_found,
+    do: Response.not_found(conn)
+
+  defp render(conn, {:error, reason}, _status) when reason in @conflict,
+    do: Response.send_problem(conn, with_reason(Error.conflict("request refused"), reason))
+
+  defp render(conn, {:error, reason}, _status) when is_map_key(@fields, reason),
+    do: RouterKit.unprocessable(conn, Atom.to_string(reason), %{"field" => @fields[reason]})
+
+  defp render(conn, result, status),
+    do: RouterKit.render(conn, result, status, "mes_core", @not_found)
+
+  defp with_reason(problem, reason),
+    do: %{problem | extensions: %{"reason" => Atom.to_string(reason)}}
+
+  defp key_required(conn) do
+    problem = Error.bad_request("Idempotency-Key header is required")
+
+    Response.send_problem(conn, %{problem | extensions: %{"reason" => "idempotency_key_required"}})
+  end
+end
