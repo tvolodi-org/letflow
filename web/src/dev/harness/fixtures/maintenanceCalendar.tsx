@@ -1,5 +1,6 @@
 /** Harness fixtures of the due-work calendar (BP-MAINTENANCE-30, M-10): the month with orders, due dates and an
- *  overdue one, the empty month and the truncated notice. Dates are relative to the current month. Invented data. */
+ *  overdue one, the empty month, the truncated notice and the week view (with items and empty). Dates are relative
+ *  to the current month. Invented data. */
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -11,6 +12,21 @@ const MONTH = new Date().toISOString().slice(0, 7)
 const day = (n: number) => `${MONTH}-${String(n).padStart(2, '0')}`
 const asset = (id: string, inv: string, name: string) => ({ id, inventory_number: inv, name })
 
+const pad = (n: number) => String(n).padStart(2, '0')
+const isoOf = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+/** The Monday of the week that holds the date (the rule of the grid). */
+const mondayOf = (iso: string): string => {
+  const [y, m, d] = iso.split('-').map(Number)
+  const lead = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7
+  return isoOf(new Date(Date.UTC(y, m - 1, d - lead)))
+}
+/** The anchor of the week fixture: a date inside the month of the fixture, so the whole week is inside it. */
+const WEEK_ANCHOR = day(10)
+const wday = (i: number): string => {
+  const [y, m, d] = mondayOf(WEEK_ANCHOR).split('-').map(Number)
+  return isoOf(new Date(Date.UTC(y, m - 1, d + i)))
+}
+
 const ORDERS = [
   { id: 'o-1', number: 'WO-0007', status: 'open', planned_date: day(12), asset: asset('c-1', 'INV-001', 'Delivery van 1') },
   { id: 'o-2', number: 'WO-0008', status: 'open', planned_date: day(12), asset: asset('c-2', 'INV-014', 'Hydraulic press with a long name for the wrapping check') },
@@ -21,6 +37,16 @@ const DUE = [
   { date: day(3), overdue: true, asset: asset('c-1', 'INV-001', 'Delivery van 1'), class: klass, work_key: 'oil', work_name: 'Oil change', includes: [] },
   { date: day(18), overdue: false, asset: asset('c-2', 'INV-014', 'Hydraulic press'), class: klass, work_key: 'inspection', work_name: 'Annual inspection', includes: [] },
   { date: day(27), overdue: false, asset: asset('c-3', 'INV-020', 'Compressor'), class: klass, work_key: 'oil', work_name: 'Oil change', includes: [] },
+]
+
+// The week view: two orders, a due date and an overdue one, all of them inside the same week.
+const WEEK_ORDERS = [
+  { id: 'w-1', number: 'WO-0021', status: 'open', planned_date: wday(1), asset: asset('c-1', 'INV-001', 'Delivery van 1') },
+  { id: 'w-2', number: 'WO-0022', status: 'open', planned_date: wday(3), asset: asset('c-3', 'INV-020', 'Compressor') },
+]
+const WEEK_DUE = [
+  { date: wday(0), overdue: true, asset: asset('c-1', 'INV-001', 'Delivery van 1'), class: klass, work_key: 'oil', work_name: 'Oil change', includes: [] },
+  { date: wday(2), overdue: false, asset: asset('c-2', 'INV-014', 'Hydraulic press'), class: klass, work_key: 'inspection', work_name: 'Annual inspection', includes: [] },
 ]
 
 const routes = (orders: unknown[], due: unknown[], truncated: boolean): FixtureRoute[] => [
@@ -49,9 +75,13 @@ const page = (): ReactElement => (
 )
 
 const base = { initialPath: '/calendar', routePattern: '/calendar', render: page }
+// The week view is opened by its URL: the view and the week it shows.
+const weekBase = { initialPath: `/calendar?view=week&date=${WEEK_ANCHOR}`, routePattern: '/calendar', render: page }
 
 export const maintenanceCalendarScreens: HarnessScreen[] = [
   { name: 'maintenance-calendar', ...base, routes: routes(ORDERS, DUE, false) },
   { name: 'maintenance-calendar-empty', ...base, routes: routes([], [], false) },
   { name: 'maintenance-calendar-truncated', ...base, routes: routes(ORDERS, DUE, true) },
+  { name: 'maintenance-calendar-week', ...weekBase, routes: routes(WEEK_ORDERS, WEEK_DUE, false) },
+  { name: 'maintenance-calendar-week-empty', ...weekBase, routes: routes([], [], false) },
 ]
