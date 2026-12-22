@@ -65,4 +65,17 @@ void main() {
       expect(implementedVoiceCommands.map((e) => e.id), contains('save'));
     },
   );
+
+  test('S5: the registry holds exactly fill, line, save and post', () {
+    expect(implementedVoiceCommands.map((e) => e.id), [
+      'fill',
+      'line',
+      'save',
+      'post',
+    ]);
+    expect(
+      implementedVoiceCommands.map((e) => e.messageKey),
+      contains('stock.voice.help.cmd.post'),
+    );
+  });
 }
