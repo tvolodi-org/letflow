@@ -76,7 +76,7 @@ packed =
 
 document = %{
   "pack_id" => "letflow-mes-core",
-  "version" => "0.6.0",
+  "version" => "0.7.0",
   "bpm_export_schema_version" => Letflow.Definitions.ExportImport.export_schema_version(),
   "exported_at" => "2026-12-03T00:00:00Z",
   "definitions" => [],
