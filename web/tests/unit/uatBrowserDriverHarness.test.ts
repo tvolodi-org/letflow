@@ -9,9 +9,10 @@
  *     check (project/scripts/nightly_realm_run.sh of the team repository) finds it.
  *
  *  No browser and no QA: the driver is played on a fake page and a fake API. */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@playwright/test', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -33,8 +34,15 @@ import {
 } from '../e2e/uat-browser/driver'
 import type { Scenario } from '../e2e/uat-browser/format'
 
-const ROOT = resolve(__dirname, '..', '..', '..')
-const SCRATCH = join(ROOT, 'web', 'test-results', 'uat-browser-harness')
+/**
+ * The scratch directory of this run.
+ *
+ * It is a private directory of the test, NOT `web/test-results`: that is the output directory of
+ * Playwright, and every browser run wipes it -- a file of this test that lives there can vanish
+ * between the moment it is written and the moment it is read.
+ */
+const SCRATCH = mkdtempSync(join(tmpdir(), 'uat-browser-harness-'))
+afterAll(() => rmSync(SCRATCH, { recursive: true, force: true }))
 
 /** A page with nothing on it: every lookup of an element finds nothing. */
 function emptyPage() {
@@ -96,7 +104,6 @@ describe('the harness errors of the driver carry the prefix HARNESS:', () => {
   })
 
   it('a file that breaks the format (an unknown verb)', () => {
-    mkdirSync(SCRATCH, { recursive: true })
     const file = join(SCRATCH, 'bad-verb.json')
     writeFileSync(
       file,
