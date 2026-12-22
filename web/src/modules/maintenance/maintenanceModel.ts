@@ -184,40 +184,61 @@ export function validateClassCode(code: string): string | null {
 /** The message id of the first rule of the name the server would refuse, or null when it is all right. */
 export function validateClassName(name: string): string | null {
   if (name.trim() === '') return 'maintenance.classes.form.errors.nameRequired'
-  if (name.trim().length > MAX_CLASS_NAME) return 'maintenance.classes.form.errors.nameRequired'
+  if (name.trim().length > MAX_CLASS_NAME) return 'maintenance.classes.form.errors.nameTooLong'
+  return null
+}
+
+/** The first rule of the work types the server would refuse: the message id and the row that carries it.
+ *  The row is null when the error belongs to the list itself (no rows, too many rows); otherwise it is the
+ *  row that holds the wrong value, so the message travels to that row and to no other. */
+export interface WorkTypesError {
+  /** The message id of the error. */
+  id: string
+  /** The row that carries the error; null when the error belongs to the list. */
+  row: number | null
+}
+
+/** The first rule of the work types the server would refuse, with the row that carries it. The rules are the
+ *  server's own: the list holds 1..20 rows, every row has a key of its own pattern, a name of at most 200
+ *  characters, a period of 1..3650 days or 1..120 months and a checklist of at most 4000 bytes, and no key
+ *  is used twice. The order is the server's: every row first, the repeated keys after them. */
+export function checkWorkTypes(list: WorkTypeDraft[]): WorkTypesError | null {
+  if (!Array.isArray(list) || list.length === 0) {
+    return { id: 'maintenance.classes.form.errors.workTypesRequired', row: null }
+  }
+  if (list.length > MAX_WORK_TYPES) {
+    return { id: 'maintenance.classes.form.errors.workTypesTooMany', row: null }
+  }
+  for (const [index, wt] of list.entries()) {
+    if (wt.key.trim() === '') return { id: 'maintenance.classes.form.errors.workTypeKeyRequired', row: index }
+    if (!matches(WORK_TYPE_KEY_RE, wt.key)) {
+      return { id: 'maintenance.classes.form.errors.workTypeKeyInvalid', row: index }
+    }
+    if (wt.name.trim() === '') return { id: 'maintenance.classes.form.errors.workTypeNameRequired', row: index }
+    if (wt.name.trim().length > MAX_CLASS_NAME) {
+      return { id: 'maintenance.classes.form.errors.workTypeNameTooLong', row: index }
+    }
+    const max = wt.period_unit === 'month' ? MAX_PERIOD_MONTHS : MAX_PERIOD_DAYS
+    if (!Number.isInteger(wt.period_value) || wt.period_value < 1 || wt.period_value > max) {
+      return { id: 'maintenance.classes.form.errors.workTypePeriodInvalid', row: index }
+    }
+    if (byteLength(wt.checklist) > MAX_CHECKLIST) {
+      return { id: 'maintenance.classes.form.errors.workTypeChecklistTooLong', row: index }
+    }
+  }
+  // The repeated key: the error belongs to the row that repeats a key of an earlier row.
+  const seen = new Set<string>()
+  for (const [index, wt] of list.entries()) {
+    if (seen.has(wt.key)) return { id: 'maintenance.classes.form.errors.workTypeKeyDuplicate', row: index }
+    seen.add(wt.key)
+  }
   return null
 }
 
 /** The message id of the first rule of the work types the server would refuse, or null when they are all
- *  right. The rules are the server's own: the list holds 1..20 rows, every row has a key of its own
- *  pattern, a name, a period of 1..3650 days or 1..120 months and a checklist of at most 4000 bytes,
- *  and no key is used twice. The order is the server's: every row first, the repeated keys after them. */
+ *  right. */
 export function validateWorkTypes(list: WorkTypeDraft[]): string | null {
-  if (!Array.isArray(list) || list.length === 0) {
-    return 'maintenance.classes.form.errors.workTypesRequired'
-  }
-  if (list.length > MAX_WORK_TYPES) {
-    return 'maintenance.classes.form.errors.workTypesTooMany'
-  }
-  for (const wt of list) {
-    if (wt.key.trim() === '') return 'maintenance.classes.form.errors.workTypeKeyRequired'
-    if (!matches(WORK_TYPE_KEY_RE, wt.key)) {
-      return 'maintenance.classes.form.errors.workTypeKeyInvalid'
-    }
-    if (wt.name.trim() === '') return 'maintenance.classes.form.errors.workTypeNameRequired'
-    const max = wt.period_unit === 'month' ? MAX_PERIOD_MONTHS : MAX_PERIOD_DAYS
-    if (!Number.isInteger(wt.period_value) || wt.period_value < 1 || wt.period_value > max) {
-      return 'maintenance.classes.form.errors.workTypePeriodInvalid'
-    }
-    if (byteLength(wt.checklist) > MAX_CHECKLIST) {
-      return 'maintenance.classes.form.errors.workTypeChecklistTooLong'
-    }
-  }
-  const keys = list.map((w) => w.key)
-  if (new Set(keys).size !== keys.length) {
-    return 'maintenance.classes.form.errors.workTypeKeyDuplicate'
-  }
-  return null
+  return checkWorkTypes(list)?.id ?? null
 }
 
 /** The pill of a request status: a word and a glyph, never colour alone. */

@@ -10,7 +10,7 @@ import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { AccessState } from '@/auth/access/types'
 import type { MaintenanceClass } from '../maintenance.api'
-import { validateWorkTypes, type WorkTypeDraft } from '../maintenanceModel'
+import { validateClassName, validateWorkTypes, type WorkTypeDraft } from '../maintenanceModel'
 import { API, bodiesOf, renderMaintenance, type ClientMock } from './maintenanceTestKit'
 
 expect.extend(jestDomMatchers)
@@ -149,13 +149,25 @@ describe('the form of an equipment class', () => {
     expect(putBodies()[0]![1]).not.toHaveProperty('code')
   })
 
-  it('a code that is taken shows the refusal of the server in words', async () => {
+  it('a code that is taken shows the refusal of the server under the code', async () => {
     server({ create: () => ({ status: 409, details: { reason: 'class_code_taken' } }) })
     renderMaintenance('/admin/maintenance/classes/new', PLANNER)
     await fillNewClass()
     fireEvent.click(screen.getByTestId('class-save'))
-    expect(await screen.findByTestId('class-form-error')).toHaveTextContent(
+    // The refusal travels to the field it names (the rule 3 of the design system).
+    expect(await screen.findByTestId('class-code-field')).toHaveTextContent(
       'A class with this code already exists.',
+    )
+    expect(screen.queryByTestId('class-form-error')).not.toBeInTheDocument()
+  })
+
+  it('a refusal that names no field stays above the form', async () => {
+    server({ create: () => ({ status: 422, details: { reason: 'field_not_allowed' } }) })
+    renderMaintenance('/admin/maintenance/classes/new', PLANNER)
+    await fillNewClass()
+    fireEvent.click(screen.getByTestId('class-save'))
+    expect(await screen.findByTestId('class-form-error')).toHaveTextContent(
+      'The form carries a field the server does not accept.',
     )
   })
 
@@ -171,10 +183,35 @@ describe('the form of an equipment class', () => {
     fireEvent.change(screen.getByTestId('class-work-key-1'), { target: { value: 'oil' } })
     fireEvent.change(screen.getByTestId('class-work-name-1'), { target: { value: 'Oil change again' } })
     fireEvent.click(screen.getByTestId('class-save'))
-    expect(await screen.findByTestId('class-work-key-field-0')).toHaveTextContent(
+    // The message belongs to the row that repeats the key, and to no other row.
+    expect(await screen.findByTestId('class-work-key-field-1')).toHaveTextContent(
+      'Two work types share a key.',
+    )
+    expect(screen.getByTestId('class-work-key-field-0')).not.toHaveTextContent(
       'Two work types share a key.',
     )
     expect(bodiesOf(client, `${API}/classes`)).toHaveLength(0)
+  })
+
+  it('the error of the work types is gone once the row is changed', async () => {
+    renderMaintenance('/admin/maintenance/classes/new', PLANNER)
+    await screen.findByTestId('class-code')
+    fireEvent.change(screen.getByTestId('class-code'), { target: { value: 'VAN' } })
+    fireEvent.change(screen.getByTestId('class-name'), { target: { value: 'Delivery vans' } })
+    fireEvent.click(screen.getByTestId('class-work-add'))
+    fireEvent.click(screen.getByTestId('class-work-add'))
+    fireEvent.change(screen.getByTestId('class-work-key-0'), { target: { value: 'oil' } })
+    fireEvent.change(screen.getByTestId('class-work-name-0'), { target: { value: 'Oil change' } })
+    fireEvent.change(screen.getByTestId('class-work-key-1'), { target: { value: 'oil' } })
+    fireEvent.change(screen.getByTestId('class-work-name-1'), { target: { value: 'Oil change again' } })
+    fireEvent.click(screen.getByTestId('class-save'))
+    await screen.findByTestId('class-work-key-field-1')
+    expect(screen.getByTestId('class-work-key-field-1')).toHaveTextContent('Two work types share a key.')
+    // The user fixes the key: the message of the row goes with it.
+    fireEvent.change(screen.getByTestId('class-work-key-1'), { target: { value: 'filter' } })
+    expect(screen.getByTestId('class-work-key-field-1')).not.toHaveTextContent(
+      'Two work types share a key.',
+    )
   })
 
   it('the client check refuses a list of more than twenty work types', () => {
@@ -186,6 +223,37 @@ describe('the form of an equipment class', () => {
       checklist: '',
     }))
     expect(validateWorkTypes(many)).toBe('maintenance.classes.form.errors.workTypesTooMany')
+  })
+
+  it('the client check refuses a list without work types', () => {
+    expect(validateWorkTypes([])).toBe('maintenance.classes.form.errors.workTypesRequired')
+  })
+
+  it('the client check refuses a key with an upper-case letter', () => {
+    const list: WorkTypeDraft[] = [
+      { key: 'Oil', name: 'Oil change', period_value: 30, period_unit: 'day', checklist: '' },
+    ]
+    expect(validateWorkTypes(list)).toBe('maintenance.classes.form.errors.workTypeKeyInvalid')
+  })
+
+  it('the client check refuses a period outside the range of the unit', () => {
+    const days: WorkTypeDraft[] = [
+      { key: 'oil', name: 'Oil change', period_value: 0, period_unit: 'day', checklist: '' },
+    ]
+    expect(validateWorkTypes(days)).toBe('maintenance.classes.form.errors.workTypePeriodInvalid')
+    const months: WorkTypeDraft[] = [
+      { key: 'oil', name: 'Oil change', period_value: 200, period_unit: 'month', checklist: '' },
+    ]
+    expect(validateWorkTypes(months)).toBe('maintenance.classes.form.errors.workTypePeriodInvalid')
+  })
+
+  it('the client check refuses a name that is too long', () => {
+    const long = 'a'.repeat(201)
+    expect(validateClassName(long)).toBe('maintenance.classes.form.errors.nameTooLong')
+    const list: WorkTypeDraft[] = [
+      { key: 'oil', name: long, period_value: 30, period_unit: 'day', checklist: '' },
+    ]
+    expect(validateWorkTypes(list)).toBe('maintenance.classes.form.errors.workTypeNameTooLong')
   })
 
   it('the form stops at twenty work types and says why', async () => {

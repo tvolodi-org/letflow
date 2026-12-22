@@ -19,20 +19,35 @@ import { Select } from '@/components/ui/Select'
 import { maintenanceApi, type MaintenanceClass, type WorkType } from './maintenance.api'
 import {
   MAX_CHECKLIST,
+  MAX_CLASS_NAME,
   MAX_PERIOD_DAYS,
   MAX_PERIOD_MONTHS,
   MAX_WORK_TYPES,
+  checkWorkTypes,
   errorMessageId,
+  reasonOf,
   validateClassCode,
   validateClassName,
-  validateWorkTypes,
   type PeriodUnit,
   type WorkTypeDraft,
+  type WorkTypesError,
 } from './maintenanceModel'
 
 /** The key of the create: one per opened form, so a double click cannot make two classes. */
 function newKey(): string {
   return globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+/** The field a refusal of the server belongs to, when it names one: the message travels to the field it is
+ *  about (the rule 3 of the design system: a write error is shown in the form, next to its field). A refusal
+ *  that names no field (the code of the answer, a 403) stays a paragraph above the form. */
+const SERVER_ERROR_FIELD: Record<string, 'code' | 'name' | 'works' | null> = {
+  class_code_taken: 'code',
+  code_invalid: 'code',
+  name_required: 'name',
+  work_types_invalid: 'works',
+  work_type_invalid: 'works',
+  work_type_key_duplicate: 'works',
 }
 
 /** The field a client error of the work types belongs to: the message travels to the field it is about. */
@@ -43,6 +58,7 @@ const WORK_ERROR_FIELD: Record<string, 'list' | 'key' | 'name' | 'period' | 'che
   'maintenance.classes.form.errors.workTypeKeyInvalid': 'key',
   'maintenance.classes.form.errors.workTypeKeyDuplicate': 'key',
   'maintenance.classes.form.errors.workTypeNameRequired': 'name',
+  'maintenance.classes.form.errors.workTypeNameTooLong': 'name',
   'maintenance.classes.form.errors.workTypePeriodInvalid': 'period',
   'maintenance.classes.form.errors.workTypeChecklistTooLong': 'checklist',
 }
@@ -52,6 +68,7 @@ const WORK_ERROR_MAX: Record<string, number> = {
   'maintenance.classes.form.errors.workTypesTooMany': MAX_WORK_TYPES,
   'maintenance.classes.form.errors.workTypePeriodInvalid': MAX_PERIOD_DAYS,
   'maintenance.classes.form.errors.workTypeChecklistTooLong': MAX_CHECKLIST,
+  'maintenance.classes.form.errors.workTypeNameTooLong': MAX_CLASS_NAME,
 }
 
 /** The work types of a class as the editor holds them: the same keys the server stores. */
@@ -101,8 +118,11 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
   // belongs to.
   const [codeError, setCodeError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
-  const [workError, setWorkError] = useState<string | null>(null)
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [workError, setWorkError] = useState<WorkTypesError | null>(null)
+  // The refusal of the server: the message id and the field it names (null when it names none).
+  const [serverError, setServerError] = useState<{ id: string; field: 'code' | 'name' | 'works' | null } | null>(
+    null,
+  )
   // One key per opened form: the create sends it, the change of a class does not (the route takes no key).
   const [key] = useState(newKey)
 
@@ -118,7 +138,12 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
       return maintenanceApi.createClass({ code, name, work_types: bodyOf(works) }, key)
     },
     onSuccess: (saved) => props.onSaved(saved.id),
-    onError: (err) => setServerError(t(errorMessageId(err))),
+    onError: (err) => {
+      // The refusal travels to the field it names; a refusal that names no field stays above the form.
+      const reason = reasonOf(err).reason
+      const field = reason == null ? null : (SERVER_ERROR_FIELD[reason] ?? null)
+      setServerError({ id: errorMessageId(err), field })
+    },
   })
 
   const submit = () => {
@@ -127,11 +152,11 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
     // save a round trip and show the user what is wrong before the call.
     const codeId = editing ? null : validateClassCode(code)
     const nameId = validateClassName(name)
-    const workId = validateWorkTypes(works)
+    const workFound = checkWorkTypes(works)
     setCodeError(codeId)
     setNameError(nameId)
-    setWorkError(workId)
-    if (codeId != null || nameId != null || workId != null) return
+    setWorkError(workFound)
+    if (codeId != null || nameId != null || workFound != null) return
     save.mutate()
   }
 
@@ -142,16 +167,35 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
   const removeWork = (index: number) => {
     setWorks((all) => all.filter((_, i) => i !== index))
     setWorkError(null)
+    if (serverError?.field === 'works') setServerError(null)
   }
   const changeWork = (index: number, patch: Partial<WorkTypeDraft>) => {
     setWorks((all) => all.map((w, i) => (i === index ? { ...w, ...patch } : w)))
+    // The error of the work types is stale once the user changes a row: the other fields of the form
+    // clear their error on a change, and this one does the same.
+    if (workError != null) setWorkError(null)
+    if (serverError?.field === 'works') setServerError(null)
   }
 
   /** The field the client error of the work types belongs to. */
-  const workErrorField = workError == null ? null : (WORK_ERROR_FIELD[workError] ?? null)
+  const workErrorField = workError == null ? null : (WORK_ERROR_FIELD[workError.id] ?? null)
+  /** The row the client error of the work types belongs to; null when it belongs to the list itself. */
+  const workErrorRow = workError?.row ?? null
   /** The message of the client error of the work types; the cap of the rule it names travels with it. */
   const workErrorText =
-    workError == null ? null : t(workError, { max: WORK_ERROR_MAX[workError] ?? MAX_WORK_TYPES })
+    workError == null ? null : t(workError.id, { max: WORK_ERROR_MAX[workError.id] ?? MAX_WORK_TYPES })
+  /** The message the list of the work types shows above itself: the rule of the list itself, or the refusal
+   *  of the server that names the work types. */
+  const workListText =
+    workErrorField === 'list'
+      ? workErrorText
+      : serverError?.field === 'works'
+        ? t(serverError.id)
+        : null
+  /** The message of the code field: the check of the client, or the refusal of the server that names it. */
+  const codeMessage = codeError ?? (serverError?.field === 'code' ? serverError.id : null)
+  /** The message of the name field: the check of the client, or the refusal of the server that names it. */
+  const nameMessage = nameError ?? (serverError?.field === 'name' ? serverError.id : null)
 
   const dirty = editing
     ? name !== (klass?.name ?? '') ||
@@ -173,16 +217,16 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
           submit()
         }}
       >
-        {serverError != null && (
+        {serverError != null && serverError.field == null && (
           <p className="lf-error" data-testid="class-form-error">
-            {serverError}
+            {t(serverError.id)}
           </p>
         )}
         <FormSection>
           <Field
             label={t('maintenance.classes.form.code')}
             hint={t('maintenance.classes.form.codeHint')}
-            error={codeError == null ? undefined : t(codeError)}
+            error={codeMessage == null ? undefined : t(codeMessage)}
             readOnly={editing}
             data-testid="class-code-field"
           >
@@ -193,13 +237,14 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
               onChange={(e) => {
                 setCode(e.target.value)
                 if (codeError != null) setCodeError(null)
+                if (serverError?.field === 'code') setServerError(null)
               }}
               data-testid="class-code"
             />
           </Field>
           <Field
             label={t('maintenance.classes.form.name')}
-            error={nameError == null ? undefined : t(nameError)}
+            error={nameMessage == null ? undefined : t(nameMessage, { max: MAX_CLASS_NAME })}
             data-testid="class-name-field"
           >
             <input
@@ -208,6 +253,7 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
               onChange={(e) => {
                 setName(e.target.value)
                 if (nameError != null) setNameError(null)
+                if (serverError?.field === 'name') setServerError(null)
               }}
               data-testid="class-name"
             />
@@ -222,9 +268,9 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
           )}
         </FormSection>
         <FormSection title={t('maintenance.classes.form.workTypes')}>
-          {workErrorText != null && workErrorField === 'list' && (
+          {workListText != null && (
             <p className="lf-error" data-testid="class-work-error">
-              {workErrorText}
+              {workListText}
             </p>
           )}
           {works.map((wt, index) => (
@@ -233,6 +279,7 @@ export default function MaintenanceClassForm(props: MaintenanceClassFormProps): 
               index={index}
               work={wt}
               errorField={workErrorField}
+              errorRow={workErrorRow}
               error={workErrorText}
               onChange={(patch) => changeWork(index, patch)}
               onRemove={() => removeWork(index)}
@@ -291,16 +338,19 @@ function WorkTypeRow(props: {
   work: WorkTypeDraft
   /** The field the client error of the list belongs to, if any. */
   errorField: string | null
+  /** The row the client error belongs to; null when it belongs to the list itself. */
+  errorRow: number | null
   error: string | null
   onChange: (patch: Partial<WorkTypeDraft>) => void
   onRemove: () => void
 }) {
   const intl = useIntl()
   const t = (id: string, values?: Record<string, string | number>) => intl.formatMessage({ id }, values)
-  const { work, index, errorField, error } = props
+  const { work, index, errorField, errorRow, error } = props
   const maxPeriod = work.period_unit === 'month' ? MAX_PERIOD_MONTHS : MAX_PERIOD_DAYS
+  // The error belongs to the row that holds the wrong value: the other rows stay clean.
   const errorOf = (field: string): string | undefined =>
-    error != null && errorField === field ? error : undefined
+    error != null && errorField === field && errorRow === index ? error : undefined
 
   return (
     <FormSection title={t('maintenance.classes.form.workType', { n: index + 1 })}>
