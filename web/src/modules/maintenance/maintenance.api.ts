@@ -134,15 +134,33 @@ export interface DueView {
   rows: DueRow[]
 }
 
-/** M-6 (REQ-914): one class of equipment as the server shows it (`GET /classes`). */
-export interface MaintenanceClass {
-  id: string
-  code: string | null
-  name: string | null
-  active?: boolean
+/** One work type of an equipment class (M-6): the work itself and the period it repeats in. */
+export interface WorkType {
+  key: string
+  name: string
+  period_value: number
+  period_unit: 'day' | 'month'
+  checklist: string
 }
 
-export interface ClassListPage {
+/** The state of the plan of a class: it runs, it is paused or it has ended. */
+export type PlanStatus = 'active' | 'paused' | 'ended'
+
+/** One equipment class as the server shows it (`Letflow.Modules.Maintenance.Classes`). */
+export interface MaintenanceClass {
+  id: string
+  code: string
+  name: string
+  active: boolean
+  plan_status: PlanStatus
+  plan_resumed_on: string | null
+  work_types: WorkType[]
+  created_at: string
+  /** The number of the cards of this class; only the read of one class carries it. */
+  card_count?: number
+}
+
+export interface ClassPage {
   rows: MaintenanceClass[]
   next_cursor: string | null
 }
@@ -192,8 +210,6 @@ export const maintenanceApi = {
     if (classId) q.set('class_id', classId)
     return client.get<DueView>(`${BASE}/plans/due?${q.toString()}`)
   },
-  /** M-6: the active classes of the tenant (the pick of the class filter). Read only. */
-  listClasses: () => client.get<ClassListPage>(`${BASE}/classes?active=true&limit=200`),
   cardPlan: (cardId: string) => client.get<CardPlan>(`${BASE}/cards/${seg(cardId)}/plan`),
   /** M-9: moves one next due date; the body carries exactly the keys of the route. */
   moveDue: (cardId: string, body: MoveDueBody) => client.post<MoveDueView>(`${BASE}/cards/${seg(cardId)}/plan/move`, body),
@@ -237,4 +253,14 @@ export const maintenanceApi = {
   },
   photoContent: (id: string, photoId: string, kind: 'original' | 'thumbnail') =>
     client.getBlob(`${BASE}/requests/${seg(id)}/photos/${seg(photoId)}/${kind}`),
+  /** M-6: the classes sorted by code; `active` is the server-side filter, `cursor` the last code. */
+  listClasses: (active?: boolean, cursor?: string) => {
+    const q = new URLSearchParams()
+    if (active !== undefined) q.set('active', active ? 'true' : 'false')
+    if (cursor) q.set('cursor', cursor)
+    const query = q.toString()
+    return client.get<ClassPage>(`${BASE}/classes${query === '' ? '' : `?${query}`}`)
+  },
+  /** M-6: one class with the number of the cards linked to it. */
+  getClass: (id: string) => client.get<MaintenanceClass>(`${BASE}/classes/${seg(id)}`),
 }

@@ -23,7 +23,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
-import { maintenanceApi, type ClassListPage, type DueView, type MaintenanceOrder } from './maintenance.api'
+import { maintenanceApi, type ClassPage, type DueView, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_READ } from './maintenancePermissions'
 
@@ -112,11 +112,11 @@ function MaintenanceCalendarScreen() {
     retry: false,
   })
 
-  // The pick of the class filter: the active classes of the tenant. A list that does not come leaves the calendar
-  // working with no class filter (the screen does not fail on it).
-  const classes = useQuery<ClassListPage>({
-    queryKey: maintenanceQueryKeys.classes(tenantId),
-    queryFn: () => maintenanceApi.listClasses(),
+  // The pick of the class filter: the active classes of the tenant (the list of the module, M-6). A list that does
+  // not come leaves the calendar working with no class filter (the screen does not fail on it).
+  const classes = useQuery<ClassPage>({
+    queryKey: maintenanceQueryKeys.classes(tenantId, 'true'),
+    queryFn: () => maintenanceApi.listClasses(true),
     enabled: can(MAINTENANCE_READ),
     retry: false,
   })

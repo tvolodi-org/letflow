@@ -195,7 +195,7 @@ void main() {
       buildRouteTable(const [
         _maint,
       ]).whereType<GoRoute>().map((r) => r.path).toList(),
-      [kMaintenanceOrdersPath],
+      [kMaintenanceOrdersPath, kMaintenanceMetersPath],
     );
     expect(
       buildRouteTable(const [_stock]).whereType<GoRoute>().map((r) => r.path),

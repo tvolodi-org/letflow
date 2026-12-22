@@ -13,7 +13,8 @@ export const maintenanceQueryKeys = {
    *  the two filters of the screen (`type` and the class). */
   calendar: (tenantId: string, range: string, type: string, classId: string) =>
     ['maintenance', tenantId, 'calendar', range, type, classId] as const,
-  /** The active classes of the tenant (the pick of the class filter). */
-  classes: (tenantId: string) => ['maintenance', tenantId, 'classes'] as const,
   photos: (tenantId: string, id: string) => ['maintenance', tenantId, 'photos', id] as const,
+  /** M-6: the equipment classes; `active` is the filter of the list ('', 'true' or 'false'). */
+  classes: (tenantId: string, active: string) => ['maintenance', tenantId, 'classes', active] as const,
+  class: (tenantId: string, id: string) => ['maintenance', tenantId, 'class', id] as const,
 }
