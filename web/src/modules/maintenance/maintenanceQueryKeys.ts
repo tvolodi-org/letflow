@@ -12,4 +12,7 @@ export const maintenanceQueryKeys = {
   /** The calendar of one range, `from..until` (the month view and the week view differ by the range). */
   calendar: (tenantId: string, range: string) => ['maintenance', tenantId, 'calendar', range] as const,
   photos: (tenantId: string, id: string) => ['maintenance', tenantId, 'photos', id] as const,
+  /** M-6: the equipment classes; `active` is the filter of the list ('', 'true' or 'false'). */
+  classes: (tenantId: string, active: string) => ['maintenance', tenantId, 'classes', active] as const,
+  class: (tenantId: string, id: string) => ['maintenance', tenantId, 'class', id] as const,
 }
