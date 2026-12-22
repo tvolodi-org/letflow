@@ -1578,6 +1578,7 @@
           "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes",
           "lib/letflow/modules/maintenance/classes.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::classes/:id -> MaintenanceClassesPage",
           "web/src/modules/maintenance/MaintenanceClassesPage.tsx"
         ],

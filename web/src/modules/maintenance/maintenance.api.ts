@@ -218,6 +218,21 @@ export interface CardClassLink {
 export const COMBINE_MODES = ['absorb', 'add_up'] as const
 export type CombineMode = (typeof COMBINE_MODES)[number]
 
+/** The body of a new equipment class (M-6): the code, the name and the work types it repeats. */
+export interface CreateClassBody {
+  code: string
+  name: string
+  work_types: WorkType[]
+}
+
+/** The body of a change of a class: the whole document. The code never changes, so it is not among the
+ *  keys — the server refuses every other key. */
+export interface UpdateClassBody {
+  name: string
+  work_types: WorkType[]
+  active: boolean
+}
+
 export const MOVE_SCOPES = ['this_date', 'series'] as const
 export type MoveScope = (typeof MOVE_SCOPES)[number]
 
@@ -234,7 +249,6 @@ export interface MoveDueView {
   order_id: string | null
   changed: boolean
 }
-
 
 export const maintenanceApi = {
   /** M-10: the orders planned in `from..until` (inclusive, at most 62 days). Read only. The filters of the
@@ -311,6 +325,12 @@ export const maintenanceApi = {
   },
   /** M-6: one class with the number of the cards linked to it. */
   getClass: (id: string) => client.get<MaintenanceClass>(`${BASE}/classes/${seg(id)}`),
+  /** M-6: creates a class; the idempotency key travels in the body (the route pops it and replays it). */
+  createClass: (body: CreateClassBody, key: string) =>
+    client.post<MaintenanceClass>(`${BASE}/classes`, { ...body, idempotency_key: key }),
+  /** M-6: changes a class; the body is exactly `name`, `work_types` and `active`. */
+  updateClass: (id: string, body: UpdateClassBody) =>
+    client.put<MaintenanceClass>(`${BASE}/classes/${seg(id)}`, body),
   /** M-7 B (REQ-916): the status of the plan of a class; the body carries exactly the key `status`.
    *  The answer is the class with its new plan status; the server sends no work types and no creation date
    *  here (its class view of a plan), so the answer is typed `PlanClassView` and a caller must not read

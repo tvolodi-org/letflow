@@ -17,7 +17,7 @@ import MaintenancePlansPage from './MaintenancePlansPage'
 import MaintenanceSettingsPage from './MaintenanceSettingsPage'
 import MyMaintenanceOrdersPage from './MyMaintenanceOrdersPage'
 import MaintenanceRequestsPage from './MaintenanceRequestsPage'
-import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ, MAINTENANCE_REQUEST_CREATE, TASKS_READ } from './maintenancePermissions'
+import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ, MAINTENANCE_REQUEST_CREATE, TASKS_READ } from './maintenancePermissions'
 
 function guard(page: ReactNode, permission: string) {
   return <RequirePermission permission={permission}>{page}</RequirePermission>
@@ -44,6 +44,9 @@ export const maintenanceRouteObjects: RouteObject[] = [
       { path: 'orders/:id', element: guard(<MaintenanceOrdersPage />, MAINTENANCE_READ) },
       // M-6: the equipment classes. The record is the pane of the list (the rule 2a), like the orders.
       { path: 'classes', element: guard(<MaintenanceClassesPage />, MAINTENANCE_READ) },
+      // The form of a new class is the pane of the list of the classes (the rule 2a). It stands before
+      // the record route, so the address of the form is not read as an id of a class.
+      { path: 'classes/new', element: guard(<MaintenanceClassesPage newClass />, MAINTENANCE_PLAN_MANAGE) },
       { path: 'classes/:id', element: guard(<MaintenanceClassesPage />, MAINTENANCE_READ) },
       // M-6: the company setting of the module (the combine mode). Read with MaintenanceRead; the write of the
       // setting needs MaintenancePlanManage (the page hides the save for a reader).
