@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `stock` has 60 process(es): 54 implemented, 4 partial, 2 planned. Executed by: 60 direct, 0 definition.
+The area `stock` has 60 process(es): 55 implemented, 3 partial, 2 planned. Executed by: 60 direct, 0 definition.
 
 ## The processes of the area
 
@@ -69,7 +69,7 @@ The area `stock` has 60 process(es): 54 implemented, 4 partial, 2 planned. Execu
 | BP-STOCK-56 | Low-stock list: items below their minimum at a place | A storekeeper or administrator opens a list of what to reorder: every item and place pair whose balance is below the minimum set for that... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-57 | Keep the register of import and export conclusions | A storekeeper or administrator records each conclusion the company has received for import or export from the organization that issued it... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-58 | Warn before an import or export conclusion ends | A scheduled job sends one e-mail per recipient for every registered conclusion whose end date is within N days (company setting, 30 when... | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
-| BP-STOCK-59 | Keep the scan of the conclusion with the record | PARTLY built (22 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). | STOREKEEPER, TENANT_ADMIN | partial | direct | no | no | see report |
+| BP-STOCK-59 | Keep the scan of the conclusion with the record | BUILT (22 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). | STOREKEEPER, TENANT_ADMIN | implemented | direct | yes | no | see report |
 | BP-STOCK-60 | A tenant copy of the receipt process replaces the module's process for that tenant (binding) | PARTLY built (20 Dec 2026). The tenant administrator copies stock_receipt, changes the copy, binds it to the standard name and the module... | TENANT_ADMIN, STOREKEEPER | partial | direct | yes | no | see report |
 
 ## BP-STOCK-01 -- Receive goods
@@ -2106,7 +2106,7 @@ A scheduled job sends one e-mail per recipient for every registered conclusion w
 
 ## BP-STOCK-59 -- Keep the scan of the conclusion with the record
 
-PARTLY built (22 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. Built: the platform slice P1 of the core attachment service (the document kind: the first bytes %PDF-, the cap of 10 MiB, the file name on the link), the stock slice X1 (the API: the list, the add, the replace, the delete and the bytes below /conclusions/:id/attachments, the state rules of the conclusion, the audit lines of the service and the files that go with a deleted draft) and the web slice X2 (the Documents tab of the panel: the list with the name, the kind, the size, the day and the who, the four actions -- add, open, replace, delete -- and the states of loading, empty, error and the two refusals of the upload). NOT built: the walkthrough with the browser scenario (slice X3). The generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.
+BUILT (22 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan with the record, later, slice X4). A storekeeper or administrator adds the scan of the paper the authority gave (a PDF) to the conclusion, lists it, opens it, replaces it and deletes it. The file belongs to the company of the conclusion and is read and written with the permissions of the conclusion itself (StockRead to read, StockPost to write and delete). A registered conclusion takes a new file, but a file of a registered conclusion is never replaced and never deleted (EEC Decision 45 item 3: an issued conclusion is not changed); a cancelled conclusion takes nothing. Built: the platform slice P1 of the core attachment service (the document kind: the first bytes %PDF-, the cap of 10 MiB, the file name on the link), the stock slice X1 (the API: the list, the add, the replace, the delete and the bytes below /conclusions/:id/attachments, the state rules of the conclusion, the audit lines of the service and the files that go with a deleted draft) and the web slice X2 (the Documents tab of the panel: the list with the name, the kind, the size, the day and the who, the four actions -- add, open, replace, delete -- and the states of loading, empty, error and the two refusals of the upload) and the UAT slice X3 (the walkthrough test/uat/processes/BP-STOCK-59-conclusion-scan.json: the file lifecycle on a draft, the refusals of a registered and of a cancelled conclusion, the 404 of a file of another conclusion and the draft that takes its files with it; the browser scenario test/uat/browser/BP-STOCK-59-conclusion-scan-ui.json: the Documents tab, its empty state and its notices -- the browser driver has no upload verb, so the file picker is not walked there). The generic record attachment path already takes a PDF but refuses a module-owned type (403 entity_type_managed) and carries the generic permissions, not the conclusion's. Design: docs/bp/stock/conclusions-x4-attachment.md. Practice: ISO 15489-1:2016 (the evidence stays with the record) and ISO 32000-1:2008 (the PDF file marker), with the rule of an issued conclusion from the EEC Decision 45.
 
 **Actors and their permissions.**
 
@@ -2132,12 +2132,12 @@ PARTLY built (22 Dec 2026). The owner answered O-8 on 19 Dec 2026 (keep the scan
 
 **Runner scenario.**
 
-- none yet
+- `test/uat/processes/BP-STOCK-59-conclusion-scan.json` (runner id `BP-STOCK-59`)
 
 **Status.**
 
-- implementation: `partial` (requirement: no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3); the slices P1 (T-4907), X1 (T-4908) and X2 (T-4909) are built, X3 is not)
-- UAT: planned -- no runner scenario yet.
+- implementation: `implemented` (requirement: no REQ entry on main yet: the X4 design of docs/bp/stock/conclusions-x4-attachment.md (owner answer O-8 of 19 Dec 2026; its slices P1, X1, X2, X3); the slices P1 (T-4907), X1 (T-4908), X2 (T-4909) and X3 (T-4910) are built)
+- UAT: scripted -- the runner scenario above runs this process.
 - security: no
 
 ## BP-STOCK-60 -- A tenant copy of the receipt process replaces the module's process for that tenant (binding)
@@ -2175,5 +2175,5 @@ This area has no orphan file (`docs/bp/orphans-stock.md` does not exist).
 
 ## Gaps of the area
 
-- 12 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54, BP-STOCK-59
-- 6 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-59, BP-STOCK-60
+- 11 process(es) have no runner scenario: BP-STOCK-17, BP-STOCK-22, BP-STOCK-24, BP-STOCK-47, BP-STOCK-48, BP-STOCK-49, BP-STOCK-50, BP-STOCK-51, BP-STOCK-52, BP-STOCK-53, BP-STOCK-54
+- 5 process(es) are not implemented: BP-STOCK-46, BP-STOCK-48, BP-STOCK-49, BP-STOCK-54, BP-STOCK-60

@@ -1,0 +1,201 @@
+{
+  "id": "BP-STOCK-59-conclusion-scan-ui",
+  "bp_entry": "BP-STOCK-59",
+  "mode": "browser",
+  "language": "ru",
+  "viewport": "1440x900",
+  "catalogue": "web/src/modules/stock/conclusions/conclusionMessages.ts",
+  "description": "Conclusions slice X4 (BP-STOCK-59): the Documents tab of the conclusion panel -- the files kept with the conclusion (the scan of the paper the authority gave). The robot walks the tab and the states the server decides: a new draft holds no file (the empty state and the Add button), a registered conclusion is not changed (the notice of the tab, and the Add button is still there: the paper may arrive after the registration), and a cancelled conclusion takes no file (the notice of the tab and no Add button). The file itself is NOT added here: the browser driver has no upload verb (web/tests/e2e/uat-browser/format.ts VERBS), so the file picker cannot be driven and the file lifecycle (add, replace, delete, the bytes) is walked by the API scenario test/uat/processes/BP-STOCK-59-conclusion-scan.json. The number carries the run id and the conclusion is cancelled at the end, so a second run does not collide. The catalog item is an input of the run (the text of its option in the picker); the stock module of the company is at a version that ships the conclusion record types. Nothing is printed (owner D-285).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "storekeeper_username",
+    "storekeeper_password",
+    "item_option"
+  ],
+  "defaults": {
+    "tenant_slug": "sss-co",
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "storekeeper": {
+      "login": "password",
+      "username": "${storekeeper_username}",
+      "password": "${storekeeper_password}",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "storekeeper",
+      "says": "Open the register from the menu and start a new conclusion.",
+      "ui": [
+        {
+          "open": "menu:Заключения"
+        },
+        {
+          "click": "Новое заключение"
+        },
+        {
+          "expect_visible": "Код ТН ВЭД"
+        }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "storekeeper",
+      "says": "Enter the number, the dates, the kind, the customs code and one item.",
+      "ui": [
+        {
+          "fill": {
+            "Номер": "UAT-${run_id}",
+            "Дата заключения": "15-01-${previous_month_year}",
+            "Код ТН ВЭД": "8413709900",
+            "Действует с": "15-01-${previous_month_year}",
+            "Действует по": "31-12-2099"
+          }
+        },
+        {
+          "select": {
+            "Вид заключения": "Вывоз"
+          }
+        },
+        {
+          "select": {
+            "Добавить ТМЦ": "${item_option}"
+          }
+        },
+        {
+          "screenshot": "conclusion-filled"
+        }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "storekeeper",
+      "says": "Save the draft: the panel opens it with the actions of a draft and with the tabs of its sections.",
+      "ui": [
+        {
+          "click": "Сохранить черновик"
+        },
+        {
+          "expect_text": "Сохранено"
+        },
+        {
+          "expect_visible": "Зарегистрировать"
+        }
+      ]
+    },
+    {
+      "id": "U4",
+      "actor": "storekeeper",
+      "says": "Open the Documents tab: a new conclusion holds no file, so the tab says so and offers the Add button.",
+      "ui": [
+        {
+          "click": "Документы"
+        },
+        {
+          "expect_visible": "Файла пока нет"
+        },
+        {
+          "expect_visible": "Добавить файл"
+        },
+        {
+          "screenshot": "conclusion-documents-empty"
+        }
+      ]
+    },
+    {
+      "id": "U5",
+      "actor": "storekeeper",
+      "says": "Register the conclusion: an issued conclusion is not changed afterwards.",
+      "ui": [
+        {
+          "click": "Зарегистрировать"
+        },
+        {
+          "expect_text": "Заключение зарегистрировано"
+        }
+      ]
+    },
+    {
+      "id": "U6",
+      "actor": "storekeeper",
+      "says": "The Documents tab of a registered conclusion: its files stay as they are, and the Add button is still there, because the paper may arrive after the registration.",
+      "ui": [
+        {
+          "click": "Документы"
+        },
+        {
+          "expect_visible": "Зарегистрированное заключение не изменяется: его файлы остаются как есть."
+        },
+        {
+          "expect_visible": "Добавить файл"
+        },
+        {
+          "screenshot": "conclusion-documents-registered"
+        }
+      ]
+    },
+    {
+      "id": "U7",
+      "actor": "storekeeper",
+      "says": "Cancel the conclusion with a reason. The button is addressed by the number of this run, so a panel that holds any other conclusion fails the step.",
+      "ui": [
+        {
+          "click": {
+            "id": "conclusion-cancel-UAT-${run_id}"
+          }
+        },
+        {
+          "fill": {
+            "Причина аннулирования": "UAT: проверка файлов заключения"
+          }
+        },
+        {
+          "click": {
+            "id": "dialog-confirm"
+          }
+        },
+        {
+          "expect_text": "Заключение аннулировано"
+        }
+      ]
+    },
+    {
+      "id": "U8",
+      "actor": "storekeeper",
+      "says": "The Documents tab of a cancelled conclusion: it takes no file, so there is no Add button.",
+      "ui": [
+        {
+          "click": "Документы"
+        },
+        {
+          "expect_visible": "Аннулированное заключение не принимает файлы."
+        },
+        {
+          "expect_not_text": "Добавить файл"
+        },
+        {
+          "screenshot": "conclusion-documents-cancelled"
+        }
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "says": "A cancelled conclusion is never deleted: the run cancelled its own one in U7. This step only reads the register.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/conclusions?state=cancelled"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}
