@@ -389,7 +389,9 @@ defmodule Letflow.Modules.Stock.Documents do
 
   # When the composite does NOT start (a receipt that is already posted, a tenant whose composite
   # is not active): the inspection stays issued, the receipt is not posted. The reason is a
-  # tag only; nothing of the document or of the tenant is written (INV-4).
+  # tag only and no document of the tenant is written (INV-4); the only write this check may
+  # make is the activation of a stock-stamped draft definition, which `ensure_composite_active/2`
+  # does before the receipt is read.
   defp start_composite(prefix, receipt_id, receipt_version_no, inspection_id, actor) do
     result =
       with :ok <- Posting.ensure_composite_active(prefix, nil),
