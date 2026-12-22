@@ -19,11 +19,11 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
   test "R-02: id, version, the four dependencies, and nothing else declared" do
     m = MesCore.manifest()
     assert m.id == "mes_core"
-    assert m.version == "0.5.0"
+    assert m.version == "0.6.0"
     assert Enum.sort(m.depends_on) == @deps
-    assert m.permissions == []
+    assert Enum.sort(m.permissions) == [:MesRecipeManage, :MesRecipeRead]
     assert m.role_grants == %{}
-    assert m.route_policies == []
+    assert length(m.route_policies) == 7
 
     assert m.manages_entity_types ==
              [
@@ -43,7 +43,7 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
     assert Map.get(m, :write_handlers, []) in [[], nil]
     assert function_exported?(MesCore, :on_install, 3)
     refute function_exported?(MesCore, :on_install, 2)
-    refute function_exported?(MesCore, :router, 0)
+    assert function_exported?(MesCore, :router, 0)
   end
 
   test "R-03: entry_modules/0 has MesCore right after Assets; fetch/1 resolves it" do
