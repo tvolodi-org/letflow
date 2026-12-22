@@ -1673,7 +1673,7 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/maintenance/settings (the combine mode of the company, the two modes with their plain explanation and the Save; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.put_combine_mode"
@@ -1690,7 +1690,9 @@
       },
       {
         "actor": "TENANT_ADMIN",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.combine_mode"
         ],
@@ -1698,7 +1700,8 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/settings",
           "lib/letflow/modules/maintenance/settings.ex",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage"
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
+          "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
         ],
         "result": "200 with combine_mode (absorb when unset)"
       }
