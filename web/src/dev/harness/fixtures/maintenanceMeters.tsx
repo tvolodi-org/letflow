@@ -235,6 +235,57 @@ function ShowRefusedReading({ children }: { children: ReactElement }): ReactElem
   return children
 }
 
+/** Harness only: opens the tab with the meters, marks the entry as a correction (the flag of a wrong reading) with
+ *  a note, and holds the ready signal until the flag and the note are on the screen. A correction needs a note,
+ *  so both are written the way a browser writes them (the native setter and an input event). */
+function ShowCorrectionReading({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stop = false
+    let tries = 0
+    let sent = false
+    const step = (): void => {
+      if (stop) return
+      const tabs = document.querySelectorAll<HTMLElement>('[role="tab"]')
+      const last = tabs[tabs.length - 1]
+      if (last) last.click()
+      const flag = document.querySelector<HTMLInputElement>('[data-testid="meters-correction"]')
+      const note = document.querySelector<HTMLInputElement>('[data-testid="meters-note"]')
+      if (!flag || !note) {
+        // The tab or the form is not there yet: look again (the bound is the 10 s of the harness gate).
+        if (tries > 200) {
+          release()
+          return
+        }
+        tries += 1
+        window.setTimeout(step, 50)
+        return
+      }
+      if (!sent) {
+        sent = true
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+        setter?.call(note, 'the meter was read wrong')
+        note.dispatchEvent(new Event('input', { bubbles: true }))
+        flag.click()
+        window.setTimeout(release, 250)
+        return
+      }
+      if (tries > 200) {
+        release()
+        return
+      }
+      tries += 1
+      window.setTimeout(step, 50)
+    }
+    step()
+    return () => {
+      stop = true
+      release()
+    }
+  }, [])
+  return children
+}
+
 /** Harness only: holds the ready signal until the tab `Plan` has drawn (the panel of the tab is there before the
  *  query of the plan has answered, so a shot without the hold catches the loading skeleton). */
 function HoldPlanReady({ children }: { children: ReactElement }): ReactElement {
@@ -277,6 +328,13 @@ export const maintenanceMetersScreens: HarnessScreen[] = [
     routePattern: '/plan/:cardId',
     routes: refusedRoutes,
     render: () => withAuth(<ShowRefusedReading><MaintenancePlanPage /></ShowRefusedReading>),
+  },
+  {
+    name: 'maintenance-meters-correction',
+    initialPath: '/plan/c-1',
+    routePattern: '/plan/:cardId',
+    routes,
+    render: () => withAuth(<ShowCorrectionReading><MaintenancePlanPage /></ShowCorrectionReading>),
   },
   {
     name: 'maintenance-plan-tab',

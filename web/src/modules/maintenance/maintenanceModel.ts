@@ -2,6 +2,7 @@
  *  message id each one gets, the limits the form counts, the status and urgency of a request. The server stays
  *  the authority: a reason the list does not know gets the generic text, never the raw code. */
 import type { StatusTone } from '@/components/ui/StatusPill'
+import { localIsoInZone } from '@/i18n/format'
 import { MAX_PHOTOS, MAX_DESCRIPTION } from './maintenanceLimits'
 
 export { MAX_PHOTOS, MAX_DESCRIPTION }
@@ -128,6 +129,15 @@ export function formatWhen(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** The moment of a record as the screen shows it: the day and the time of the TENANT zone. The server stores an
+ *  instant, so the reader of the screen must see it in the zone of the tenant, not in the zone of the browser
+ *  (the same shape as `formatWhen`, one zone further out). The instant itself when the zone is unknown. */
+export function formatWhenInZone(iso: string, timeZone: string): string {
+  const local = localIsoInZone(iso, timeZone)
+  if (local === '') return formatWhen(iso)
+  return local.replace('T', ' ')
 }
 
 /** The pill of a work order status. A status the screen does not know is shown as unknown, never as a code. */

@@ -1704,28 +1704,6 @@
           "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
         ],
         "result": "200 with combine_mode (absorb when unset)"
-      },
-      {
-        "actor": "TENANT_ADMIN",
-        "forms": [
-          "admin/maintenance/settings (the company setting of the module: the combine mode, absorb or add up; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
-        ],
-        "functions": [
-          "Letflow.Modules.Maintenance.Settings.combine_mode",
-          "Letflow.Modules.Maintenance.Settings.put_combine_mode"
-        ],
-        "route": [
-          "GET /api/v1/modules/maintenance/settings",
-          "PUT /api/v1/modules/maintenance/settings"
-        ],
-        "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/settings",
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
-          "lib/letflow/modules/maintenance/settings.ex",
-          "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
-          "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
-        ],
-        "result": "the stored mode is read into the form and saved by one button; a reader (MaintenanceRead alone) sees the mode and no Save; the save needs MaintenancePlanManage; the server is the authority (it refuses another value with 422 combine_mode_invalid) and the page shows its plain reason"
       }
     ],
     "inputs": [

@@ -74,7 +74,6 @@ import { maintenanceScreens } from './fixtures/maintenance'
 import { maintenanceOrdersScreens } from './fixtures/maintenanceOrders'
 import { maintenancePlanScreens } from './fixtures/maintenancePlan'
 import { maintenanceCalendarScreens } from './fixtures/maintenanceCalendar'
-import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 import { maintenanceClassesScreens } from './fixtures/maintenanceClasses'
 import { maintenanceSettingsScreens } from './fixtures/maintenanceSettings'
 import { procurementScreens } from './fixtures/procurement'
@@ -183,6 +182,7 @@ import { moduleInstallScreens } from './fixtures/moduleInstall'
 import { hrTimesheetScreens } from './fixtures/hrTimesheet'
 import { hrLeaveScreens } from './fixtures/hrLeave'
 import { hrCalendarScreens } from './fixtures/hrCalendar'
+import { maintenanceMetersScreens } from './fixtures/maintenanceMeters'
 
 const verifyCertificate: HarnessScreen = {
   name: 'verify-certificate',
@@ -435,7 +435,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...maintenanceOrdersScreens,
     ...maintenancePlanScreens,
     ...maintenanceCalendarScreens,
-    ...maintenanceMetersScreens,
     ...maintenanceClassesScreens,
     ...responsibleProposalScreens,
     ...assetsKindChangeScreens,
@@ -569,5 +568,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...hrCalendarScreens,
     ...hrOpenProcessesScreens,
     ...maintenanceSettingsScreens,
+    ...maintenanceMetersScreens,
   ].map(s => [s.name, s]),
 )

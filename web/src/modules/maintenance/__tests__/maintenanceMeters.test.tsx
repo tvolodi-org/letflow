@@ -56,18 +56,23 @@ const METERS = {
 
 const PLAN = { card_id: 'c-1', class: null, combine_mode: 'absorb', works: [], due: [] }
 
+/** The zone of the tenant: the wall clock of the date field and the moment of the reading belong to it. A zone
+ *  with a fixed offset (no summer time), so the assertion does not depend on the season. */
+const TENANT_ZONE = 'Asia/Tokyo'
+
 /** The refusal the server answers for a value below the last one (the reason travels in the problem body). */
 const REFUSED_LOWER_VALUE = { status: 422, details: { reason: 'value_below_last' } }
 
 function serve(meters: unknown = METERS, refusal?: unknown) {
   client.get.mockImplementation(async (path: string) => {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
+    if (path === '/api/v1/tenant/settings') return { tenant_id: 'tid-m', app_name: null, timezone: TENANT_ZONE }
     if (path === `${API}/cards/c-1/plan`) return PLAN
     if (path === `${API}/cards/c-1/meters`) return meters
     return { rows: [], next_cursor: null }
   })
   client.post.mockImplementation(async (path: string) => {
-    if (path === `${API}/meters/m-1/readings`) {
+    if (path === `${API}/meters/m-1/readings` || path === `${API}/meters/m-2/readings`) {
       if (refusal !== undefined) throw refusal
       return {
         id: 'rd-1',
@@ -208,5 +213,87 @@ describe('the meters of an equipment card', () => {
     fireEvent.click(screen.getByTestId('meters-submit'))
     expect(await screen.findByText('The value must be a number with at most three decimals.')).toBeInTheDocument()
     expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
+  })
+
+  it('combines the moment of the reading in the zone of the tenant, not in the zone of the browser', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
+    const body = bodiesOf(client, `${API}/meters/m-1/readings`)[0]
+    // the wall clock of the field is the tenant's, so the instant carries the offset of the tenant zone
+    expect(String(body['read_at'])).toMatch(/\+09:00$/)
+  })
+
+  it('shows the moment of the last reading in the zone of the tenant', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    const table = await openMetersTab()
+    const row = table.querySelectorAll('[data-testid="meters-row"]')[0]
+    const cells = row.querySelectorAll('td')
+    // 08:00 UTC is 17:00 in Tokyo: the cell shows the time of the tenant, not of the browser
+    expect(cells[3]).toHaveTextContent('2026-12-20 17:00')
+  })
+
+  it('marks a correction with the flag and a note, and refuses a correction without a note', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '90' } })
+    // a correction without a note is not sent at all (the server refuses exactly that case)
+    fireEvent.click(screen.getByTestId('meters-correction'))
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    expect(await screen.findByText('A correction needs a note: say what it corrects.')).toBeInTheDocument()
+    expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
+
+    // with a note the entry goes with the flag (the server accepts a lower value only as a correction)
+    fireEvent.change(screen.getByTestId('meters-note'), { target: { value: 'the meter was read wrong' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
+    const body = bodiesOf(client, `${API}/meters/m-1/readings`)[0]
+    expect(body['correction']).toBe(true)
+    expect(body['note']).toBe('the meter was read wrong')
+    expect(body['value']).toBe('90')
+  })
+
+  it('counts the note in bytes, the measure the server uses, and refuses a note over the cap', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    // a Cyrillic letter is two bytes: 300 letters are over the cap of 500 bytes
+    fireEvent.change(screen.getByTestId('meters-note'), { target: { value: 'я'.repeat(300) } })
+    expect(await screen.findByTestId('meters-note-counter')).toHaveTextContent('600')
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    expect(await screen.findByText('The note is too long: at most 500 bytes.')).toBeInTheDocument()
+    expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
+  })
+
+  it('gives every meter its own idempotency key and renews it after a success', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
+    // the same body on another meter of the same card: the key of one meter is not the key of another
+    // (the server scopes an idempotency key to the tenant, not to the meter)
+    fireEvent.change(document.querySelector('select[name="meter"]') as HTMLSelectElement, { target: { value: 'm-2' } })
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-2/readings`)).toHaveLength(1))
+    const first = bodiesOf(client, `${API}/meters/m-1/readings`)[0]
+    const second = bodiesOf(client, `${API}/meters/m-2/readings`)[0]
+    expect(first['idempotency_key']).not.toBe(second['idempotency_key'])
+
+    // the entry is done: the next entry of the same meter starts with a new key
+    fireEvent.change(document.querySelector('select[name="meter"]') as HTMLSelectElement, { target: { value: 'm-1' } })
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(2))
+    const again = bodiesOf(client, `${API}/meters/m-1/readings`)[1]
+    expect(again['idempotency_key']).not.toBe(first['idempotency_key'])
   })
 })

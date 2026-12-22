@@ -235,11 +235,13 @@ export interface MeterReadingsPage {
   next_cursor: string | null
 }
 
-/** The body of one reading: the value, the moment of the reading (the server takes now when it is absent) and a note. */
+/** The body of one reading: the value, the moment of the reading (the server takes now when it is absent), a note
+ *  and the flag that marks the entry as the correction of a wrong reading (a correction needs a note). */
 export interface EnterReadingBody {
   value: string
   read_at?: string
   note?: string
+  correction?: boolean
 }
 
 export const maintenanceApi = {
