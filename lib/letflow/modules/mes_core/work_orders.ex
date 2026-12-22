@@ -20,8 +20,8 @@ defmodule Letflow.Modules.MesCore.WorkOrders do
 
   Every call is one transaction under the recipes advisory lock; the writes and the audit entry go through
   `Letflow.Modules.MesCore.Recipes` (same module authority, same `opts`: `:actor_id` uuid and
-  `:idempotency_key` text). `prefix` comes from the authenticated tenant on the server side. No route and
-  no permission yet.
+  `:idempotency_key` text). `prefix` comes from the authenticated tenant on the server side. The routes
+  are `Letflow.Modules.MesCore.Router` (REQ-927).
   """
 
   alias Letflow.Modules.CatalogItems
