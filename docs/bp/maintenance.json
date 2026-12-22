@@ -1544,7 +1544,9 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/classes/new (the form of a new class in the pane of the list; the form of a change opens in the pane of the record; route web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage; form web/src/modules/maintenance/MaintenanceClassForm.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Classes.create",
           "Letflow.Modules.Maintenance.Classes.update"
@@ -1556,14 +1558,16 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/classes",
           "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/classes/:id",
-          "lib/letflow/modules/maintenance/classes.ex"
+          "lib/letflow/modules/maintenance/classes.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage",
+          "web/src/modules/maintenance/MaintenanceClassForm.tsx"
         ],
         "result": "a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422"
       },
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "admin/maintenance/classes (the list of the classes and the record of one class in its pane, read only; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx) and admin/maintenance/classes/new (the form of a new class and the form of the change of a class, in the pane of the list; web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassForm.tsx)"
+          "admin/maintenance/classes (the list of the classes and the record of one class in its pane; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx) and admin/maintenance/classes/new (the form of a new class and the form of the change of a class, in the pane of the list; web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassForm.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Classes.list",
