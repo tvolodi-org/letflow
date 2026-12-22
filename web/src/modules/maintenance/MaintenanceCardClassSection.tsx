@@ -6,7 +6,7 @@
  *  The server keeps the authority: the section hides what the access of the user does not list, and it never
  *  writes a class of its own. The exceptions of a card have no read route: they are derived from the plan
  *  (`maintenanceModel.deriveExceptions/2`), and the note under the section says so. */
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useAccess } from '@/auth/access'
@@ -49,12 +49,15 @@ function toDraft(exceptions: Record<string, ClassException>, workTypes: WorkType
   return out
 }
 
-/** The exceptions the body of the link carries: only the works that differ from the class. */
-function toExceptions(draft: Record<string, WorkDraft>): Record<string, ClassException> {
+/** The exceptions the body of the link carries: only the works of the chosen class that differ from it. The
+ *  keys of another class are never sent: the route refuses an exception of a work the class does not have. */
+function toExceptions(draft: Record<string, WorkDraft>, workTypes: WorkType[]): Record<string, ClassException> {
   const out: Record<string, ClassException> = {}
-  for (const [key, d] of Object.entries(draft)) {
-    if (d.choice === 'excluded') out[key] = { excluded: true }
-    else if (d.choice === 'own') out[key] = { period_value: d.period_value, period_unit: d.period_unit }
+  for (const wt of workTypes) {
+    const d = draft[wt.key]
+    if (d == null) continue
+    if (d.choice === 'excluded') out[wt.key] = { excluded: true }
+    else if (d.choice === 'own') out[wt.key] = { period_value: d.period_value, period_unit: d.period_unit }
   }
   return out
 }
@@ -91,6 +94,18 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
     () => classes.data?.pages.flatMap((p) => p.rows) ?? [],
     [classes.data],
   )
+
+  // The pick list holds every active class: the pages are read until the cursor of the server is gone (one
+  // page holds 50 classes). A cursor that comes back the same ends the reading.
+  const readCursor = useRef<string | null>(null)
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = classes
+  const nextCursor = classes.data?.pages.at(-1)?.next_cursor ?? null
+  useEffect(() => {
+    if (!hasNextPage || isFetchingNextPage) return
+    if (nextCursor != null && nextCursor === readCursor.current) return
+    readCursor.current = nextCursor
+    void fetchNextPage()
+  }, [hasNextPage, isFetchingNextPage, nextCursor, fetchNextPage])
 
   // The class of the card: the plan carries its code and its name, the work types come from the class itself.
   const linked = useQuery({
@@ -162,8 +177,8 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
 
   const choose = (id: string) => {
     setPicked(id)
-    // Another class has no exceptions of this card yet.
-    if (id !== linkedId) setDraft({})
+    // Another class has no exceptions of this card yet; the linked one keeps the ones the plan shows.
+    setDraft(id === linkedId && derived != null ? toDraft(derived, linkedWorks ?? []) : {})
   }
   const setChoice = (wt: WorkType, choice: Choice) =>
     setDraft((d) => ({
@@ -241,7 +256,8 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
               </div>
               <Select
                 name={`card-work-${wt.key}`}
-                label={t('maintenance.plan.classChoice')}
+                label={t('maintenance.plan.classChoice', { work: wt.name })}
+                hideLabel
                 width="m"
                 value={d.choice}
                 options={[
@@ -292,7 +308,12 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
         <div className="lf-form__actions">
           <Button
             variant="primary"
-            onClick={() => save.mutate({ class_id: picked === '' ? null : picked, exceptions: toExceptions(draft) })}
+            onClick={() =>
+              save.mutate({
+                class_id: picked === '' ? null : picked,
+                exceptions: toExceptions(draft, chosen?.work_types ?? []),
+              })
+            }
             disabled={picked === '' || save.isPending}
             aria-describedby={picked === '' ? 'card-class-pick-hint' : undefined}
             data-testid="card-class-save"

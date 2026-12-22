@@ -109,7 +109,7 @@ function MaintenancePlanScreen() {
         ) : (
           <div data-testid="plan-body">
             <MaintenanceCardClassSection cardId={cardId} plan={plan.data} />
-            <div className="lf-table-wrap">
+            <div className="lf-table-wrap lf-plan__due">
             <table className="lf-table" data-testid="plan-table">
               <thead>
                 <tr>

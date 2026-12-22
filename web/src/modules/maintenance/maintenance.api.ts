@@ -113,9 +113,10 @@ export interface PlanDueEntry {
 export interface PlanWork {
   key: string
   name?: string | null
-  /** The period of the work in the plan: the period of the class, or the own period of the card. */
-  period_value?: number
-  period_unit?: 'day' | 'month'
+  /** The period of the work in the plan: the period of the class, or the own period of the card. The server
+   *  always sends both (`Combine.effective_works/2` merges them into the works of the plan). */
+  period_value: number
+  period_unit: 'day' | 'month'
 }
 
 export interface CardPlan {

@@ -9,32 +9,6 @@ import MaintenancePlanPage from '@/modules/maintenance/MaintenancePlanPage'
 import type { UserSession } from '@/types/api'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
-const PLAN = {
-  card_id: 'c-1',
-  class: { id: 'k-1', code: 'VAN', name: 'Delivery vans' },
-  combine_mode: 'absorb',
-  works: [
-    { key: 'oil', name: 'Oil and filter change' },
-    { key: 'inspection', name: 'Annual technical inspection with a long name for the wrapping check' },
-  ],
-  due: [
-    { date: '2026-12-15', work_key: 'oil', includes: [] },
-    { date: '2027-03-15', work_key: 'inspection', includes: ['oil'] },
-    { date: '2027-06-15', work_key: 'oil', includes: [] },
-  ],
-}
-
-const routes: FixtureRoute[] = [
-  {
-    match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
-    reply: (state) => ({ status: 200, body: state === 'empty' ? { ...PLAN, works: [], due: [] } : PLAN }),
-  },
-  {
-    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
-    reply: () => ({ status: 200, body: {} }),
-  },
-]
-
 /** The class of the card (M-6): the code, the name and the work types it repeats. */
 const CLASS_ROW = {
   id: 'k-1',
@@ -56,6 +30,51 @@ const CLASS_ROW = {
   created_at: '2026-11-21T09:00:00Z',
 }
 
+/** The two reads of the class section: the classes to pick and the class of the card. Every screen of the
+ *  plan page answers them: the section reads them in the linked case and in the empty one. */
+const classReads: FixtureRoute[] = [
+  {
+    match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
+    reply: (state) => ({ status: 200, body: { rows: state === 'empty' ? [] : [CLASS_ROW], next_cursor: null } }),
+  },
+  {
+    match: (path, method) => path === '/api/v1/modules/maintenance/classes/k-1' && method === 'GET',
+    reply: () => ({ status: 200, body: CLASS_ROW }),
+  },
+]
+
+const PLAN = {
+  card_id: 'c-1',
+  class: { id: 'k-1', code: 'VAN', name: 'Delivery vans' },
+  combine_mode: 'absorb',
+  works: [
+    { key: 'oil', name: 'Oil and filter change', period_value: 30, period_unit: 'day' },
+    {
+      key: 'inspection',
+      name: 'Annual technical inspection with a long name for the wrapping check',
+      period_value: 12,
+      period_unit: 'month',
+    },
+  ],
+  due: [
+    { date: '2026-12-15', work_key: 'oil', includes: [] },
+    { date: '2027-03-15', work_key: 'inspection', includes: ['oil'] },
+    { date: '2027-06-15', work_key: 'oil', includes: [] },
+  ],
+}
+
+const routes: FixtureRoute[] = [
+  {
+    match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
+    reply: (state) => ({ status: 200, body: state === 'empty' ? { ...PLAN, works: [], due: [] } : PLAN }),
+  },
+  ...classReads,
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
+    reply: () => ({ status: 200, body: {} }),
+  },
+]
+
 /** The plan of a card with exceptions: the oil change is excluded, the inspection has its own period. */
 const PLAN_WITH_EXCEPTIONS = {
   ...PLAN,
@@ -70,24 +89,14 @@ const PLAN_WITH_EXCEPTIONS = {
   due: [{ date: '2027-03-15', work_key: 'inspection', includes: [] }],
 }
 
-/** The routes of the class section: the classes to pick, the class of the card and the link itself. */
-const classRoutes: FixtureRoute[] = [
-  {
-    match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
-    reply: (state) => ({ status: 200, body: { rows: state === 'empty' ? [] : [CLASS_ROW], next_cursor: null } }),
-  },
-  {
-    match: (path, method) => path === '/api/v1/modules/maintenance/classes/k-1' && method === 'GET',
-    reply: () => ({ status: 200, body: CLASS_ROW }),
-  },
-  {
-    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
-    reply: () => ({
-      status: 200,
-      body: { card_id: 'c-1', class_id: 'k-1', exceptions: {}, linked_on: '2026-12-01', work_anchors: {} },
-    }),
-  },
-]
+/** The answer of the link of a card to a class. */
+const linkRoute: FixtureRoute = {
+  match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
+  reply: () => ({
+    status: 200,
+    body: { card_id: 'c-1', class_id: 'k-1', exceptions: {}, linked_on: '2026-12-01', work_anchors: {} },
+  }),
+}
 
 /** The plan of the card without a class: the section offers the classes to pick. */
 const unlinkedPlanRoute: FixtureRoute = {
@@ -135,6 +144,11 @@ const emptyRoutes: FixtureRoute[] = [
     match: (path, method) => /\/plan$/.test(path) && method === 'GET',
     reply: () => ({ status: 200, body: { ...PLAN, class: null, works: [], due: [] } }),
   },
+  ...classReads,
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
+    reply: () => ({ status: 200, body: {} }),
+  },
 ]
 
 const base = { initialPath: '/plan/c-1', routePattern: '/plan/:cardId', routes }
@@ -152,13 +166,13 @@ export const maintenancePlanScreens: HarnessScreen[] = [
   {
     name: 'maintenance-plan-class-link',
     ...base,
-    routes: [unlinkedPlanRoute, ...classRoutes],
+    routes: [unlinkedPlanRoute, ...classReads, linkRoute],
     render: () => withAuth(<MaintenancePlanPage />),
   },
   {
     name: 'maintenance-plan-class-exceptions',
     ...base,
-    routes: [exceptionsPlanRoute, ...classRoutes],
+    routes: [exceptionsPlanRoute, ...classReads, linkRoute],
     render: () => withAuth(<MaintenancePlanPage />),
   },
 ]
