@@ -1,5 +1,6 @@
 /** Harness fixtures of the meters tab (BP-MAINTENANCE-28, M-8, REQ-923 part 3): the meters of an equipment card
- *  with the last reading of each, the form that enters one reading and the empty state. Invented data only.
+ *  with the last reading of each, the form that enters one reading, the empty state and the other tab of the
+ *  same page (the plan of the equipment, the tab the page opened before this task). Invented data only.
  *  Own file (one registry line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -51,8 +52,14 @@ const PLAN = {
   card_id: 'c-1',
   class: { id: 'k-1', code: 'PRESS', name: 'Presses' },
   combine_mode: 'absorb',
-  works: [{ key: 'oil', name: 'Oil change' }],
-  due: [{ date: '2027-01-15', work_key: 'oil', includes: [] }],
+  works: [
+    { key: 'oil', name: 'Oil change' },
+    { key: 'inspection', name: 'Annual technical inspection' },
+  ],
+  due: [
+    { date: '2027-01-15', work_key: 'oil', includes: [] },
+    { date: '2027-03-15', work_key: 'inspection', includes: ['oil'] },
+  ],
 }
 
 const routes: FixtureRoute[] = [
@@ -85,6 +92,17 @@ const routes: FixtureRoute[] = [
 ]
 
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
+/** The routes of the tab `Plan`: the plan of the card, and the empty plan (the equipment has no class yet). */
+const planRoutes: FixtureRoute[] = [
+  {
+    match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
+    reply: (state) => ({ status: 200, body: state === 'empty' ? { ...PLAN, class: null, works: [], due: [] } : PLAN }),
+  },
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
+    reply: () => ({ status: 200, body: {} }),
+  },
+]
 const access = (permissions: string[]) => ({ status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } })
 /** The technician of the row: the narrow atom and the read right, nothing else. */
 const TECHNICIAN = access(['MaintenanceRead', 'MaintenanceMeterReadingEnter'])
@@ -134,8 +152,47 @@ function OpenMetersTab({ children }: { children: ReactElement }): ReactElement {
   return children
 }
 
+/** Harness only: holds the ready signal until the tab `Plan` has drawn (the panel of the tab is there before the
+ *  query of the plan has answered, so a shot without the hold catches the loading skeleton). */
+function HoldPlanReady({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stop = false
+    let tries = 0
+    const step = (): void => {
+      if (stop) return
+      const drawn =
+        document.querySelector('[data-testid="plan-row"]') ?? document.querySelector('[data-testid="plan-empty"]')
+      if (!drawn) {
+        // The panel is not there yet: look again (the bound is the 10 s of the harness gate).
+        if (tries > 200) {
+          release()
+          return
+        }
+        tries += 1
+        window.setTimeout(step, 50)
+        return
+      }
+      window.setTimeout(release, 250)
+    }
+    step()
+    return () => {
+      stop = true
+      release()
+    }
+  }, [])
+  return children
+}
+
 const base = { initialPath: '/plan/c-1', routePattern: '/plan/:cardId', routes }
 
 export const maintenanceMetersScreens: HarnessScreen[] = [
   { name: 'maintenance-meters', ...base, render: () => withAuth(<OpenMetersTab><MaintenancePlanPage /></OpenMetersTab>) },
+  {
+    name: 'maintenance-plan-tab',
+    initialPath: '/plan/c-1',
+    routePattern: '/plan/:cardId',
+    routes: planRoutes,
+    render: () => withAuth(<HoldPlanReady><MaintenancePlanPage /></HoldPlanReady>),
+  },
 ]

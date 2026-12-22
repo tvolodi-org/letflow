@@ -165,7 +165,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                       <td>{meterLabel(m)}</td>
                       <td>{m.unit}</td>
                       <td className="mono">{m.last === null ? t('maintenance.meters.noReading') : m.last.value}</td>
-                      <td>{m.last === null ? t('maintenance.common.dash') : formatWhen(m.last.read_at)}</td>
+                      <td className="mono">{m.last === null ? t('maintenance.common.dash') : formatWhen(m.last.read_at)}</td>
                       <td>{m.last === null || m.last.read_by_name === null ? t('maintenance.common.dash') : m.last.read_by_name}</td>
                     </tr>
                   ))}
