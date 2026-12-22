@@ -185,7 +185,8 @@ export function actionsFor(state: string, can: (atom: string) => boolean, kind: 
   const post = can(STOCK_POST)
   const rev = can(STOCK_REVERSE)
   const editable = (DOC_KINDS as readonly string[]).includes(kind)
-  // T-3454: an inspection posts nothing and starts no process. It is saved and issued in one call, so there is
+  // T-3454: an inspection posts nothing itself (its issue starts the composite `stock_receive_inspect`,
+  // which posts the inspected receipt, T-3096). It is saved and issued in one call, so there is
   // nothing to issue, post or reverse on it (the post route refuses it `document_not_postable`). It can be
   // cancelled (`StockReverse`, the cancel route): the cancellation frees the receipt for a new inspection.
   if (isInspection(kind)) {
