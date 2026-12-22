@@ -1106,7 +1106,7 @@ A planner opens one plan item (or the order of that date) and moves its next due
 
 ## BP-MAINTENANCE-30 -- Calendar of due work (read-only) - M-10
 
-A planner (or anyone with MaintenanceRead) sees the work orders by planned date and the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state. BACKEND (T-4231, REQ-925): the list route GET /orders gains the filters plan_id, planned_from and planned_until (inclusive, at most 62 days), and the new route GET /plans/due (Plans.due_items/3) lists the plan dates of a range that have no order yet, in the company combine mode, with the last past date marked overdue, capped at 300 rows with truncated; it writes nothing. SCREEN (T-4368): the shared month grid web/src/components/ui/CalendarGrid.tsx and the page admin/maintenance/calendar (MaintenanceCalendarPage, nav item Maintenance calendar, MaintenanceRead) show the orders by planned date and the plan's due dates in a MONTH grid, overdue with a word, read only. NOT built: the week view and the filters (type, plan, class), so the row stays partial. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017; clause numbers UNVERIFIED)
+A planner (or anyone with MaintenanceRead) sees the work orders by planned date and the plan's NEXT DUE dates computed on the fly (not stored); overdue shows in its own state. BACKEND (T-4231, REQ-925): the list route GET /orders gains the filters plan_id, planned_from and planned_until (inclusive, at most 62 days), and the new route GET /plans/due (Plans.due_items/3) lists the plan dates of a range that have no order yet, in the company combine mode, with the last past date marked overdue, capped at 300 rows with truncated; it writes nothing. SCREEN (T-4368): the shared month grid web/src/components/ui/CalendarGrid.tsx and the page admin/maintenance/calendar (MaintenanceCalendarPage, nav item Maintenance calendar, MaintenanceRead) show the orders by planned date and the plan's due dates in a MONTH grid, overdue with a word, read only. WEEK VIEW AND FILTERS (T-4963): the same page draws the week (view=week, date=YYYY-MM-DD in the address) and filters the grid by the type of the order (corrective or preventive) and by the class of the plan - one filter, not two: the class of the plan is the plan_id of the orders and the class_id of the due rows; the filters live in the address (type, class_id) and stay there when the view or the week changes; the corrective type asks for no due rows (a due date is always preventive); the pick of the class reads the active classes (GET /classes) and the calendar keeps working when that list does not come. NOT built: no walkthrough file yet and the release flag is off on QA, so the row stays partial. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017; clause numbers UNVERIFIED)
 
 **Actors and their permissions.**
 
@@ -1114,7 +1114,7 @@ A planner (or anyone with MaintenanceRead) sees the work orders by planned date 
 
 **Steps.**
 
-1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/calendar (month grid; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::calendar -> MaintenanceCalendarPage; page web/src/modules/maintenance/MaintenanceCalendarPage.tsx)`, call `GET /api/v1/modules/maintenance/orders (filters plan_id, planned_from, planned_until)`, `GET /api/v1/modules/maintenance/plans/due`, function `Letflow.Modules.Maintenance.Orders.list/2 with the planned-date and plan filters`, `Letflow.Modules.Maintenance.Plans.due_items/3`
+1. **TENANT_ADMIN (planner)**: screen `admin/maintenance/calendar (month grid; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::calendar -> MaintenanceCalendarPage; page web/src/modules/maintenance/MaintenanceCalendarPage.tsx)`, `admin/maintenance/calendar (week grid; the view and the week live in the address: view=week, date=YYYY-MM-DD)`, `admin/maintenance/calendar (the two filters under the header: the type of the order and the class of the plan; they live in the address as type and class_id; page web/src/modules/maintenance/MaintenanceCalendarPage.tsx)`, call `GET /api/v1/modules/maintenance/orders (filters plan_id, planned_from, planned_until)`, `GET /api/v1/modules/maintenance/plans/due`, function `Letflow.Modules.Maintenance.Orders.list/2 with the planned-date and plan filters`, `Letflow.Modules.Maintenance.Plans.due_items/3`
    Result: orders and next due dates in a month or week grid; click opens the order; no write is possible from the view
 
 **Refusals.**
@@ -1125,6 +1125,7 @@ A planner (or anyone with MaintenanceRead) sees the work orders by planned date 
 **Tests.**
 
 - `test/letflow/modules/maintenance/plans_due_test.exs CD-1..4, DU-1..8`
+- `web/src/modules/maintenance/__tests__/maintenanceCalendar.test.tsx (the filters of the screen)`
 
 **Runner scenario.**
 
@@ -1132,7 +1133,7 @@ A planner (or anyone with MaintenanceRead) sees the work orders by planned date 
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-925 (backend part and the month screen; the week view and the filters are not built))
+- implementation: `partial` (requirement: REQ-925 (backend part, the month screen, the week view and the two filters of the calendar are built; no walkthrough file yet))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

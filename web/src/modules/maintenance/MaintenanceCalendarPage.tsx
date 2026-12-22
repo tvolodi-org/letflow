@@ -4,7 +4,11 @@
  *  route is called from this screen. The server's own date is "today"; overdue has a word as well as a colour.
  *  Two views: the month (the default, as before) and the week. The view and the week live in the URL
  *  (`view=week&date=YYYY-MM-DD`), so a week can be shared as a link; the month view keeps the month it has always
- *  kept in the screen's own state. */
+ *  kept in the screen's own state.
+ *  Two filters sit under the header: the type of the order (corrective / preventive) and the class of the plan. They
+ *  live in the URL as well (`type`, `class_id`), so a filtered calendar can be shared as a link; the filters stay in
+ *  the address when the view or the week changes. "Plan" and "class" are ONE filter: the class of the plan that made
+ *  the order (`plan_id`) and the class of the due row (`class_id`) are the same class. */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -13,16 +17,26 @@ import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { CalendarGrid, monthCells, shiftMonth, shiftWeek, weekCells } from '@/components/ui/CalendarGrid'
+import { FilterBar, type FilterChip } from '@/components/ui/FilterBar'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
+import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
-import { maintenanceApi, type DueView, type MaintenanceOrder } from './maintenance.api'
+import { maintenanceApi, type ClassPage, type DueView, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_READ } from './maintenancePermissions'
 
 const WEEKDAY_IDS = [0, 1, 2, 3, 4, 5, 6].map((n) => `maintenance.calendar.wd${n}`)
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+/** The types of an order the server filters by (`GET /orders?type=`). */
+const ORDER_TYPES = ['corrective', 'preventive'] as const
+type OrderType = (typeof ORDER_TYPES)[number]
+/** The label of every type of an order. */
+const ORDER_TYPE_LABELS: Record<OrderType, string> = {
+  corrective: 'maintenance.calendar.typeCorrective',
+  preventive: 'maintenance.calendar.typePreventive',
+}
 
 interface CalendarData {
   orders: MaintenanceOrder[]
@@ -34,6 +48,10 @@ const utcDate = (iso: string): Date => {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d))
 }
+
+/** The readable name of a class: its code and its name, never its id alone. */
+const classLabel = (c: { code: string | null; name: string | null }): string =>
+  [c.code, c.name].filter(Boolean).join(' · ')
 
 export default function MaintenanceCalendarPage() {
   return (
@@ -57,6 +75,12 @@ function MaintenanceCalendarScreen() {
   const dateParam = search.get('date')
   const anchor = weekView && dateParam && ISO_DATE.test(dateParam) ? dateParam : `${month}-01`
 
+  // The URL carries the two filters as well: `type` (the type of the order) and `class_id` (the class of the plan).
+  const rawType = search.get('type') ?? ''
+  const typeFilter: OrderType | '' = ORDER_TYPES.find((type) => type === rawType) ?? ''
+  const classFilter = search.get('class_id') ?? ''
+  const filtered = typeFilter !== '' || classFilter !== ''
+
   const cells = weekView ? weekCells(anchor) : monthCells(month)
   const from = cells.find((c) => c.inMonth)?.iso ?? `${month}-01`
   const until = [...cells].reverse().find((c) => c.inMonth)?.iso ?? from
@@ -69,33 +93,119 @@ function MaintenanceCalendarScreen() {
     : monthLabel
 
   const data = useQuery<CalendarData>({
-    queryKey: maintenanceQueryKeys.calendar(tenantId, `${from}..${until}`),
+    queryKey: maintenanceQueryKeys.calendar(tenantId, `${from}..${until}`, typeFilter, classFilter),
     queryFn: async () => {
-      const [orders, due] = await Promise.all([maintenanceApi.plannedOrders(from, until), maintenanceApi.dueItems(from, until)])
+      const [orders, due] = await Promise.all([
+        maintenanceApi.plannedOrders(from, until, {
+          type: typeFilter === '' ? undefined : typeFilter,
+          planId: classFilter === '' ? undefined : classFilter,
+        }),
+        // A due date is always preventive: with the corrective type there is no due row at all, so the server is
+        // not asked for them.
+        typeFilter === 'corrective'
+          ? Promise.resolve<DueView>({ today: null, truncated: false, rows: [] })
+          : maintenanceApi.dueItems(from, until, classFilter === '' ? undefined : classFilter),
+      ])
       return { orders: orders.rows, due }
     },
     enabled: can(MAINTENANCE_READ),
     retry: false,
   })
 
+  // The pick of the class filter: the active classes of the tenant (the list of the module, M-6). A list that does
+  // not come leaves the calendar working with no class filter (the screen does not fail on it). Its own cache
+  // key: the list of the classes reads the same rows with a paged shape, and one entry holds one shape.
+  const classes = useQuery<ClassPage>({
+    queryKey: maintenanceQueryKeys.calendarClasses(tenantId),
+    queryFn: () => maintenanceApi.listClasses(true),
+    enabled: can(MAINTENANCE_READ),
+    retry: false,
+  })
+  const classRows = classes.data?.rows ?? []
+  // A class of the address that the list does not offer (it has not come yet, it failed, or the class was retired)
+  // gets an option of its own, so the pick always shows the filter that is in force and never an empty control.
+  const classOptions = [
+    { value: '', label: t('maintenance.calendar.classAll') },
+    ...classRows.map((c) => ({ value: c.id, label: classLabel(c) })),
+    ...(classFilter !== '' && !classRows.some((c) => c.id === classFilter)
+      ? [{ value: classFilter, label: t('maintenance.calendar.classUnknown') }]
+      : []),
+  ]
+
   const orders = data.data?.orders ?? []
   const due = data.data?.due.rows ?? []
   const label = (a: { inventory_number: string | null; name: string | null }) => [a.inventory_number, a.name].filter(Boolean).join(' ')
 
+  /** The address of the screen: the filters, the view and the week. A part that is not set is not in the address. */
+  const address = (next: { type?: string; classId?: string; view?: 'week'; date?: string }) => {
+    const params: Record<string, string> = {}
+    if (next.type) params.type = next.type
+    if (next.classId) params.class_id = next.classId
+    if (next.view) params.view = next.view
+    if (next.date) params.date = next.date
+    return params
+  }
+  /** The view and the week of the current address; the month view has neither. */
+  const viewOf = (): { view?: 'week'; date?: string } => (weekView ? { view: 'week', date: anchor } : {})
+
   /** A week moves by seven days, a month by one month; the week keeps its place in the URL. */
   const step = (delta: number) => {
-    if (weekView) setSearch({ view: 'week', date: shiftWeek(anchor, delta) })
+    if (weekView) setSearch(address({ type: typeFilter, classId: classFilter, view: 'week', date: shiftWeek(anchor, delta) }))
     else setMonth(shiftMonth(month, delta))
   }
-  const showWeek = () => setSearch({ view: 'week', date: anchor })
+  const showWeek = () => setSearch(address({ type: typeFilter, classId: classFilter, view: 'week', date: anchor }))
   const showMonth = () => {
     setMonth(anchor.slice(0, 7))
-    setSearch({})
+    setSearch(address({ type: typeFilter, classId: classFilter }))
+  }
+  /** One filter changes; the view and the week stay where they are. */
+  const setType = (value: string) => setSearch(address({ type: value, classId: classFilter, ...viewOf() }))
+  const setClass = (value: string) => setSearch(address({ type: typeFilter, classId: value, ...viewOf() }))
+  const clearFilters = () => setSearch(address(viewOf()))
+
+  const chips: FilterChip[] = []
+  if (typeFilter !== '') {
+    chips.push({
+      id: 'type',
+      label: t(ORDER_TYPE_LABELS[typeFilter]),
+    })
+  }
+  if (classFilter !== '') {
+    const picked = classRows.find((c) => c.id === classFilter)
+    chips.push({ id: 'class', label: picked ? classLabel(picked) : t('maintenance.calendar.classUnknown') })
   }
 
   return (
     <div className="lf-calendar-page">
       <PageHeader eyebrow={t('maintenance.common.eyebrow')} title={t('maintenance.calendar.title')} lede={t('maintenance.calendar.lede')} />
+      <FilterBar
+        onClear={clearFilters}
+        activeChips={chips}
+        onRemoveChip={(id) => (id === 'type' ? setType('') : setClass(''))}
+        labels={{ clear: t('maintenance.calendar.clearFilters'), remove: t('maintenance.calendar.removeFilter') }}
+      >
+        <Select
+          name="type"
+          label={t('maintenance.calendar.filterType')}
+          width="s"
+          data-testid="calendar-filter-type"
+          value={typeFilter}
+          options={[
+            { value: '', label: t('maintenance.calendar.typeAll') },
+            ...ORDER_TYPES.map((type) => ({ value: type, label: t(ORDER_TYPE_LABELS[type]) })),
+          ]}
+          onChange={setType}
+        />
+        <Select
+          name="class"
+          label={t('maintenance.calendar.filterClass')}
+          width="m"
+          data-testid="calendar-filter-class"
+          value={classFilter}
+          options={classOptions}
+          onChange={setClass}
+        />
+      </FilterBar>
       <div className="lf-calendar-bar">
         <Button variant="secondary" size="sm" onClick={() => step(-1)} data-testid="calendar-prev">
           {weekView ? t('maintenance.calendar.prevWeek') : t('maintenance.calendar.prev')}
@@ -120,7 +230,11 @@ function MaintenanceCalendarScreen() {
         onRetry={() => void data.refetch()}
       >
         {data.data?.due.truncated && <p data-testid="calendar-truncated">{t('maintenance.calendar.truncated')}</p>}
-        {orders.length === 0 && due.length === 0 && <p data-testid="calendar-empty">{t('maintenance.calendar.empty')}</p>}
+        {orders.length === 0 && due.length === 0 && (
+          <p data-testid={filtered ? 'calendar-filtered-empty' : 'calendar-empty'}>
+            {filtered ? t('maintenance.calendar.filteredEmpty') : t('maintenance.calendar.empty')}
+          </p>
+        )}
         <div className="lf-calendar-scroll">
           <CalendarGrid
             month={weekView ? anchor.slice(0, 7) : month}
