@@ -164,12 +164,30 @@ describe('F3 the three languages', () => {
 })
 
 describe('F4 the posting panel', () => {
-  it('names the freeze option of the order', async () => {
+  /** What the panel must say: a count ordered with the freeze option refuses stock documents into its locations
+   *  (REQ-766). The sentences are written out here on purpose and not taken from the catalogue - the case must
+   *  turn red when the catalogue falls back to the old wording, which only said that movements "are blocked". */
+  const REFUSES = {
+    en: 'refuses stock documents into its locations and into the locations below them',
+    ru: 'отклоняет документы по движениям товара',
+    kk: 'тауар қозғалыстарының құжаттарын',
+  } as const
+  /** The name of the option, as the screen writes it. */
+  const OPTION = { en: '"freeze locations"', ru: '«заморозить места»', kk: '«орындарды мұздату»' } as const
+
+  it('names the freeze option of the order and what it refuses', async () => {
     fakeCounts(clientMock, {
       orders: [order({ status: 'signed', sheet_document_id: 's1', differences_document_id: 'd2', differences_signed_at: '2026-11-10T10:00:00Z', posting_state: 'none' })],
     })
     renderCounts(`${LIST}/c1`)
-    expect(await screen.findByTestId('posting-panel')).toHaveTextContent(countsEn['counts.posting.noFreeze'])
-    expect(countsEn['counts.posting.noFreeze']).toContain('"freeze locations"')
+    const panel = await screen.findByTestId('posting-panel')
+    expect(panel).toHaveTextContent(OPTION.en)
+    expect(panel).toHaveTextContent(REFUSES.en)
+    for (const l of ['ru', 'kk'] as const) {
+      act(() => useUiLocaleStore.getState().setLocaleTransient(l))
+      const text = screen.getByTestId('posting-panel')
+      expect(text).toHaveTextContent(OPTION[l])
+      expect(text).toHaveTextContent(REFUSES[l])
+    }
   })
 })
