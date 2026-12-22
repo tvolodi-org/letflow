@@ -195,7 +195,11 @@ void main() {
       buildRouteTable(const [
         _maint,
       ]).whereType<GoRoute>().map((r) => r.path).toList(),
-      [kMaintenanceOrdersPath, kMaintenanceMetersPath],
+      [
+        kMaintenanceOrdersPath,
+        kMaintenanceMetersPath,
+        kMaintenanceCardMetersPath,
+      ],
     );
     expect(
       buildRouteTable(const [_stock]).whereType<GoRoute>().map((r) => r.path),
@@ -267,6 +271,7 @@ void main() {
         'maintenance.orders.urgent',
         'maintenance.orders.empty',
         'maintenance.orders.cut',
+        'maintenance.meters.pick.title',
       ]) {
         expect(arb[k], isA<String>(), reason: '$lg $k');
       }
