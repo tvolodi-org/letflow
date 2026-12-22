@@ -7,17 +7,18 @@ the sync: the first 60 entries (in id order) that carry at least one commit on
 `main` naming them.
 
 - Tree read: the trunk of the product, merged into the task branch at
-  `origin/main` = `18750bf66` (2026-12-21 UTC), merged as `8fdc2525f`. Every
+  `origin/main` = `bca64d814` (2026-12-22 UTC), merged as `0755d1dfb`. Every
   path named below was checked in that tree.
-- The trunk moved five times after the first read of the batch (`1c5fffa54`,
-  the MES phase 1 entries; then `dec25171c`, `92ce6e015`, `4e4bcb66a` and
-  `18750bf66`). Only the first of them touches `docs/requirements.yaml`, and it
-  only appends the four new entries REQ-926 to REQ-929; the other four touch
-  no requirement entry at all, and the files they touch besides
-  (`docs/bp/`, `test/uat/browser/`, `web/tests/`, `lib/letflow/modules/stock/`)
-  are outside this change. No entry of this batch was touched by the trunk, so
-  every proof below still holds. The merge of the trunk into this change is
-  clean (`git merge origin/main` reported no conflict, and `git diff --name-only
+- The trunk moved seven times after the first read of the batch (`1c5fffa54`,
+  the MES phase 1 entries; then `dec25171c`, `92ce6e015`, `4e4bcb66a`,
+  `18750bf66`, `79a77dac1` and `bca64d814`). Only the first of them touches
+  `docs/requirements.yaml`, and it only appends the four new entries REQ-926
+  to REQ-929; the other six touch no requirement entry at all, and the files
+  they touch besides (`docs/bp/`, `test/uat/browser/`, `web/tests/`,
+  `apps/mobile/`, `lib/letflow/modules/stock/`) are outside this change. No
+  entry of this batch was touched by the trunk, so every proof below still
+  holds. The merge of the trunk into this change is clean (`git merge
+  origin/main` reported no conflict, and `git diff --name-only
   --diff-filter=U` is empty), and the two requirement lints were run again on
   the merged tree: "854 entries = 854 registered + 0 deferred + 0 neither + 0
   unclassified" and "0 deferred of 854 entries; 0 stale".
@@ -180,7 +181,11 @@ places; the work the entry asked for is merged.
 | REQ-449 | AC3, "the response body has exactly the three keys roles, permissions, platform_tenant" | the body carries a fourth key, `user_id` | `984813ac8` (GH #3955) added it for the SPA |
 | REQ-469 | AC2, the creation path answers 201 with the tenant type, and AC7, "exactly eight keys" in `tenant_map/1` | creation starts the registration process and answers 202, and `tenant_type` in the create body is refused; the map carries nine keys | the register-tenant v2 flow (decision 0072) and the later addition of `idp_realm_id` |
 | REQ-503 | AC1, "each dimension column with type, nullability and index" | the note lists registered opaque slots `k1..k8`, and records the departure itself | the alignment comment of decision 0062; the note's own open question OQ-1 is answered "yes" |
-| REQ-466 | AC3, third clause: "the same user holding role-ceo is refused at escalate-budget-approval-to-ceo after completing capacity-review" | the node is renamed `escalate-budget-approval-to-finance-director` and routed to `role-finance-director`; the old id is gone from the definition (`test/fixtures/qa/vortex_production_order_release_process_definition.json`) and the shipped-definition test refutes it (`test/letflow/definitions/vortex_production_order_release_fixture_test.exs:208`) | `dca82c953` (REQ-471, GH #2479), the v1.8 budget escalation to a finance director. Its AC8 asks for this clause to be marked superseded; that is an edit of an `acceptance_criteria` block, which this batch may not make (see "Not done", REQ-471) |
+| REQ-466 | AC3, third clause: "the same user holding role-ceo is refused at escalate-budget-approval-to-ceo after completing capacity-review" | the node is renamed `escalate-budget-approval-to-finance-director` and routed to `role-finance-director`; no node of the definition carries the old id any more (`test/fixtures/qa/vortex_production_order_release_process_definition.json`) and the shipped-definition test refuses it (`test/letflow/definitions/vortex_production_order_release_fixture_test.exs`) | `dca82c953` (REQ-471, GH #2479), the v1.8 budget escalation to a finance director. Its AC8 asks for this clause to be marked superseded; that is an edit of an `acceptance_criteria` block, which this batch may not make (see "Not done", REQ-471) |
+
+The stale line of REQ-466 is refused by the shipped-definition test at
+`test/letflow/definitions/vortex_production_order_release_fixture_test.exs:208`,
+where the old node id is refused.
 
 ## Not reached
 
@@ -193,8 +198,8 @@ merges.
 ## Checks
 
 All five runs below were made on the merged tree this change ships (the merge
-commit `8fdc2525f`, whose first parent carries the batch and whose second
-parent is `origin/main` = `18750bf66`).
+commit `0755d1dfb`, whose first parent carries the batch and whose second
+parent is `origin/main` = `bca64d814`).
 
 - `mix letflow.check_requirements_registration` — exit 0, "854 entries = 854
   registered + 0 deferred + 0 neither + 0 unclassified".
