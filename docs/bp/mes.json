@@ -148,7 +148,7 @@
     "id": "BP-MES-04",
     "area": "mes",
     "title": "Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet",
-    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated.",
+    "description": "Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11.",
     "actors": [
       {
         "role": "TENANT_ADMIN",
@@ -561,6 +561,142 @@
     "code_refs": [
       "lib/letflow/ledger/handler_post.ex",
       "lib/letflow/modules/stock/stock.ex"
+    ]
+  },
+  {
+    "id": "BP-MES-11",
+    "area": "mes",
+    "title": "Recipe: create a recipe, make a version, add ingredient lines, approve the version (the approval freezes it), change by a new version (MES M2)",
+    "description": "A recipe belongs to one product (an active catalog item). Its versions are numbered from 1 and start as draft. A draft version takes ingredient lines (item, the item's base unit, a quantity above 0, a tolerance 0..100 percent; the tolerance is stored only, not enforced). Approving a draft version with at least one line freezes it: status approved, approver and time stored, and the earlier approved version of the recipe becomes superseded in the same transaction. A version that is approved or superseded refuses any new line and a second approve with 409 version_frozen; a change is a new version. Every write needs an Idempotency-Key header and writes one audit entry. Status: IMPLEMENTED (REQ-926, mes_core 0.6.0): routes in Letflow.Modules.MesCore.Router, permissions MesRecipeRead and MesRecipeManage (no role_grants; only TENANT_ADMIN and PLATFORM_ADMIN).",
+    "actors": [
+      {
+        "role": "TENANT_ADMIN",
+        "permission": "MesRecipeManage (write routes); MesRecipeRead (read routes)"
+      }
+    ],
+    "preconditions": [
+      "the mes_core module (with catalog_items, codes, locations, org and stock) is installed",
+      "an active catalog item for the product and one for each ingredient, with their base unit"
+    ],
+    "tasks": [
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.Recipes.create_recipe/3"
+        ],
+        "route": "POST /api/v1/modules/mes_core/recipes",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::POST /api/v1/modules/mes_core/recipes",
+          "test/letflow/modules/mes_core/recipes_routes_test.exs"
+        ],
+        "result": "a recipe is stored (active, one per product, unique code) and one mes_recipe.created audit entry is written"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.Recipes.create_version/3"
+        ],
+        "route": "POST /api/v1/modules/mes_core/recipes/:id/versions",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::POST /api/v1/modules/mes_core/recipes/:id/versions",
+          "test/letflow/modules/mes_core/recipes_routes_test.exs"
+        ],
+        "result": "the next draft version (numbers from 1) is stored with one audit entry"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.Recipes.add_line/4"
+        ],
+        "route": "POST /api/v1/modules/mes_core/recipes/:id/versions/:version_id/lines",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::POST /api/v1/modules/mes_core/recipes/:id/versions/:version_id/lines",
+          "test/letflow/modules/mes_core/recipes_routes_test.exs"
+        ],
+        "result": "an ingredient line is stored on a draft version with one audit entry; a frozen version answers 409 version_frozen"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.MesCore.Recipes.approve_version/3"
+        ],
+        "route": "POST /api/v1/modules/mes_core/recipes/:id/versions/:version_id/approve",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::POST /api/v1/modules/mes_core/recipes/:id/versions/:version_id/approve",
+          "test/letflow/modules/mes_core/recipes_routes_test.exs"
+        ],
+        "result": "the version is approved (approver and time stored) and the earlier approved version is superseded in the same transaction"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.ReadApi.list_active/2"
+        ],
+        "route": "GET /api/v1/modules/mes_core/recipes",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::GET /api/v1/modules/mes_core/recipes",
+          "test/letflow/modules/mes_core/recipes_routes_test.exs"
+        ],
+        "result": "the active recipes of the company are listed"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.ReadApi.lookup/3"
+        ],
+        "route": "GET /api/v1/modules/mes_core/recipes/:id",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::GET /api/v1/modules/mes_core/recipes/:id",
+          "test/letflow/modules/mes_core/recipes_routes_test.exs"
+        ],
+        "result": "the recipe with its versions is read; an unknown or foreign id is the uniform 404"
+      },
+      {
+        "actor": "TENANT_ADMIN",
+        "forms": [],
+        "functions": [
+          "Letflow.Modules.ReadApi.lookup/3"
+        ],
+        "route": "GET /api/v1/modules/mes_core/recipes/:id/versions/:version_id",
+        "code_refs": [
+          "lib/letflow/modules/mes_core/router.ex::GET /api/v1/modules/mes_core/recipes/:id/versions/:version_id",
+          "test/letflow/modules/mes_core/recipes_routes_test.exs"
+        ],
+        "result": "the version with its lines is read; a version of another recipe is the uniform 404"
+      }
+    ],
+    "inputs": [
+      "product_item_id, code, name",
+      "item_id, uom_id (the item's base unit), quantity, tolerance_pct",
+      "Idempotency-Key header"
+    ],
+    "outputs": [
+      "201 recipe, version or line",
+      "200 approved version",
+      "409 recipe_exists, code_taken, no_lines, version_frozen, idempotency_key_reuse",
+      "uniform 404 for an unknown, foreign or wrong-type id"
+    ],
+    "refusals": [
+      "a body key outside the route's allow-list (status, approved_by, approved_at, version_no) is 422 field_not_allowed",
+      "a line on an approved or superseded version is 409 version_frozen",
+      "approve with no line is 409 no_lines and the version stays draft",
+      "missing Idempotency-Key is 400",
+      "a role without MesRecipeManage or MesRecipeRead (STOREKEEPER, TENANT_AUDITOR, TASK_WORKER) is 403"
+    ],
+    "scenario": null,
+    "status": "implemented",
+    "requirement": "REQ-926",
+    "gap": "UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-11.json after this build reaches QA. No screen yet. Tolerance is stored only; whether a batch outside it is blocked or warned is plan section 13 item 1, an owner decision.",
+    "note": "COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 master recipe with versions; ISO 9001:2015 clause 7.5.3 controlled records (an approved record is immutable, a change is a new version). CORE / TENANT CUSTOMIZATION: CORE = the freeze, the supersede rule, the unit rule; TENANT = the recipe codes, the products, the tolerance values. The test is test/letflow/modules/mes_core/recipes_routes_test.exs.",
+    "code_refs": [
+      "lib/letflow/modules/mes_core/router.ex",
+      "lib/letflow/modules/mes_core/recipes.ex"
     ]
   }
 ]
