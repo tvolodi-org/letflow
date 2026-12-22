@@ -30,6 +30,7 @@ entry; they do not each need their own menu item.
 | `/admin/maintenance/orders/:id` | Selected work order from Maintenance orders. |
 | `/admin/maintenance/orders/new` | New work order action on Maintenance orders, and Make work order on a request. |
 | `/admin/maintenance/plan/:cardId` | Plan link on a work order: the next due dates of the equipment and the move of a date. |
+| `/admin/maintenance/plans` | Plans screen of the maintenance module (the class plans with pause, resume and end). The menu of the module is drawn from the server module manifest (`GET /me/menu`), so its entry belongs to that manifest and not to this web tree; the page is reachable by its URL. |
 | `/admin/maintenance/requests/:id` | Selected request from Maintenance requests. |
 | `/admin/procurement/requests/:id` | Selected request from Purchase requests. |
 | `/admin/procurement/requests/new` | New purchase request action on Purchase requests. |

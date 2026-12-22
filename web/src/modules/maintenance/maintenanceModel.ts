@@ -13,6 +13,8 @@ export const REASONS = [
   'new_date_before_last',
   'new_date_after_next',
   'plan_not_active',
+  'plan_status_invalid',
+  'plan_ended',
   'reason_too_long',
   'asset_card_not_found',
   'asset_card_inactive',
@@ -136,6 +138,20 @@ export function orderStatusMessageId(status: string): string {
   return ['open', 'in_work', 'done', 'closed', 'cancelled'].includes(status)
     ? `maintenance.orders.status.${status}`
     : 'maintenance.orders.status.unknown'
+}
+
+/** The pill of the status of a plan: a word and a glyph, never colour alone. */
+export function planStatusTone(status: string): StatusTone {
+  if (status === 'active') return 'success'
+  if (status === 'paused') return 'warning'
+  return 'neutral'
+}
+
+/** The message id of the status of a plan; an unknown value gets the unknown text. */
+export function planStatusMessageId(status: string): string {
+  return ['active', 'paused', 'ended'].includes(status)
+    ? `maintenance.plans.status.${status}`
+    : 'maintenance.plans.status.unknown'
 }
 
 /** The node of the process `maintenance_work_order` that the technician completes (REQ-897). */

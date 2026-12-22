@@ -182,6 +182,7 @@ export interface MoveDueView {
   changed: boolean
 }
 
+
 export const maintenanceApi = {
   /** M-10: the orders planned in `from..until` (inclusive, at most 62 days). Read only. */
   plannedOrders: (from: string, until: string) =>
@@ -241,4 +242,9 @@ export const maintenanceApi = {
   },
   /** M-6: one class with the number of the cards linked to it. */
   getClass: (id: string) => client.get<MaintenanceClass>(`${BASE}/classes/${seg(id)}`),
+  /** M-7 B (REQ-916): the status of the plan of a class; the body carries exactly the key `status`.
+   *  The answer is the class with its new plan status; the server sends no work types and no creation date
+   *  here (its class view of a plan), so a caller must not read them from the answer. */
+  setPlanStatus: (classId: string, status: PlanStatus) =>
+    client.put<MaintenanceClass>(`${BASE}/classes/${seg(classId)}/plan`, { status }),
 }

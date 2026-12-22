@@ -13,6 +13,7 @@ import MaintenanceCalendarPage from './MaintenanceCalendarPage'
 import MaintenanceClassesPage from './MaintenanceClassesPage'
 import MaintenanceOrdersPage from './MaintenanceOrdersPage'
 import MaintenancePlanPage from './MaintenancePlanPage'
+import MaintenancePlansPage from './MaintenancePlansPage'
 import MyMaintenanceOrdersPage from './MyMaintenanceOrdersPage'
 import MaintenanceRequestsPage from './MaintenanceRequestsPage'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ, MAINTENANCE_REQUEST_CREATE, TASKS_READ } from './maintenancePermissions'
@@ -37,6 +38,8 @@ export const maintenanceRouteObjects: RouteObject[] = [
       { path: 'calendar', element: guard(<MaintenanceCalendarPage />, MAINTENANCE_READ) },
       // M-9: the next due dates of one equipment card and the move of a date.
       { path: 'plan/:cardId', element: guard(<MaintenancePlanPage />, MAINTENANCE_READ) },
+      // M-7 B (REQ-916): the plan of every equipment class and its status actions.
+      { path: 'plans', element: guard(<MaintenancePlansPage />, MAINTENANCE_READ) },
       { path: 'orders/:id', element: guard(<MaintenanceOrdersPage />, MAINTENANCE_READ) },
       // M-6: the equipment classes. The record is the pane of the list (the rule 2a), like the orders.
       { path: 'classes', element: guard(<MaintenanceClassesPage />, MAINTENANCE_READ) },
