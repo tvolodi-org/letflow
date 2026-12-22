@@ -1,0 +1,337 @@
+{
+  "id": "BP-STOCK-59",
+  "bp_entry": "BP-STOCK-59",
+  "title": "Keep the scan of the conclusion with the record",
+  "description": "The scan of the paper the authority gave is kept with the conclusion it belongs to (owner answer O-8 of 19 Dec 2026: keep the scan with the record, slice X4). A storekeeper enters a conclusion, adds the scan (a PDF) to it, reads it, replaces it with another scan and deletes it; the type of the file is decided by its first bytes, not by the type the caller declares. The state of the conclusion decides the write: a draft takes every write, a registered conclusion takes a NEW file (the paper may arrive after the registration) but never a replaced or a deleted one (409 conclusion_registered; EEC Collegium Decision No. 45, item 3: an issued conclusion is not changed), and a cancelled conclusion takes nothing (409 conclusion_cancelled). A draft that is deleted takes its files with it. A file of another conclusion and a conclusion that is not there are the same 404 (INV-5, the cross-tenant negative test of INV-10). Not walked: a role without StockRead (403) and a reader scoped to an org unit (the QA roster has no second stock role of the tenant; both by the server test), the cap of ten MiB and of five files (a fixture above them is not committed), and the virus signature (the server test). The browser scenario of the tab (test/uat/browser/BP-STOCK-59-conclusion-scan-ui.json) walks the screen; it cannot walk the file picker: the browser driver has no upload verb, so the file itself is walked here. The cleanup deletes the draft of the second conclusion of this run and reads the register: a cancelled conclusion stays in it (BP-STOCK-57 leaves the same), and its file stays with it. Nothing is printed (owner D-285).",
+  "tenant": "${tenant}",
+  "inputs": ["item"],
+  "defaults": {"tnved": "8413709900"},
+  "dry_run": {
+    "tenant": "sss-rehearsal2",
+    "actors": {"admin": "sss-rehearsal2-admin", "storekeeper": "sss-rehearsal2-storekeeper"},
+    "inputs": {
+      "item": "208ee14a-b5c7-4ec2-b905-b0391001fd98"
+    }
+  },
+  "steps": [
+    {
+      "id": "w1",
+      "actor": "storekeeper",
+      "says": "Enter the conclusion the scan belongs to: the number of the document, its date, the kind, the customs code, the validity and the item under it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions",
+        "body": {
+          "number": "UAT-${run_id}",
+          "conclusion_date": "${now_utc[0:10]}",
+          "kind": "export",
+          "tnved_code": "${tnved}",
+          "valid_from": "${now_utc[0:10]}",
+          "valid_to": "${now_utc[0:10]}",
+          "issued_by": "Customs of the partner",
+          "items": ["${item}"]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"conclusion_id": "$.id"}
+    },
+    {
+      "id": "w2",
+      "positional_ok": "the list of the files of THIS conclusion is filtered by its own owner, so the first entry is the one of this run",
+      "actor": "storekeeper",
+      "says": "A new conclusion holds no file: the list of the files is `present` (the key is there; the list holds nothing yet) and it is empty.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments"},
+      "expect": {
+        "status": 200,
+        "json": {
+          "state": "draft",
+          "$.attachments": {"present": true},
+          "$.attachments[0]": {"absent": true}
+        }
+      }
+    },
+    {
+      "id": "w3",
+      "actor": "storekeeper",
+      "says": "Add the scan: the PDF of the paper the authority gave. The type of the file is decided by its bytes, not by the type declared here. The uploader is `present` (the key is there; it may be empty).",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments",
+          "field": "file",
+          "file": "conclusion-scan.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "json": {
+          "file_name": {"equals": "conclusion-scan.pdf"},
+          "content_type": {"equals": "application/pdf"},
+          "byte_size": {"exists": true},
+          "is_main": {"equals": true},
+          "uploaded_by": {"present": true}
+        }
+      },
+      "save": {"scan_id": "$.id"}
+    },
+    {
+      "id": "w4",
+      "actor": "storekeeper",
+      "says": "The list of the files holds the scan: the name, the kind and the size are there.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments"},
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.attachments[?id=${scan_id}].file_name": {"equals": "conclusion-scan.pdf"},
+          "$.attachments[?id=${scan_id}].content_type": {"equals": "application/pdf"},
+          "$.attachments[?id=${scan_id}].byte_size": {"exists": true}
+        }
+      }
+    },
+    {
+      "id": "w5",
+      "actor": "storekeeper",
+      "says": "Open the file: the bytes of the scan are served.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${scan_id}/content"},
+      "expect": {"status": 200}
+    },
+    {
+      "id": "w6",
+      "actor": "storekeeper",
+      "says": "The same bytes a second time are not an error: the file that is already there is kept and nothing is written.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments",
+          "field": "file",
+          "file": "conclusion-scan.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {"status": 200, "json": {"id": {"equals": "${scan_id}"}}}
+    },
+    {
+      "id": "w7",
+      "actor": "storekeeper",
+      "says": "Replace the file of the row with another scan: the old file goes and the new one takes its place.",
+      "do": {
+        "upload": {
+          "api": "PUT",
+          "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${scan_id}",
+          "field": "file",
+          "file": "conclusion-scan-annex.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {"status": 200, "json": {"file_name": {"equals": "conclusion-scan-annex.pdf"}}},
+      "save": {"annex_id": "$.id"}
+    },
+    {
+      "id": "w8",
+      "actor": "storekeeper",
+      "says": "The old file is gone and the new one is in the list.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments"},
+      "expect": {
+        "status": 200,
+        "json": {
+          "$.attachments[?id=${scan_id}]": {"absent": true},
+          "$.attachments[?id=${annex_id}].file_name": {"equals": "conclusion-scan-annex.pdf"}
+        }
+      }
+    },
+    {
+      "id": "w9",
+      "actor": "storekeeper",
+      "says": "Delete the file of the draft: the file is removed from the conclusion.",
+      "do": {"api": "DELETE", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${annex_id}"},
+      "expect": {"status": 204}
+    },
+    {
+      "id": "w10",
+      "positional_ok": "the list of the files of THIS conclusion is filtered by its own owner, so the first entry is the one of this run",
+      "actor": "storekeeper",
+      "says": "The list of the files of the draft is empty again.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments"},
+      "expect": {"status": 200, "json": {"$.attachments[0]": {"absent": true}}}
+    },
+    {
+      "id": "w11",
+      "actor": "storekeeper",
+      "says": "Register the conclusion: an issued conclusion is not changed afterwards.",
+      "do": {"api": "POST", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/register"},
+      "expect": {"status": 200, "json": {"state": "registered"}}
+    },
+    {
+      "id": "w12",
+      "actor": "storekeeper",
+      "says": "A file of a registered conclusion is not replaced: the issued document stays as it is.",
+      "do": {
+        "upload": {
+          "api": "PUT",
+          "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${annex_id}",
+          "field": "file",
+          "file": "conclusion-scan.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {"status": 409, "json": {"$.extensions.reason": "conclusion_registered"}}
+    },
+    {
+      "id": "w13",
+      "actor": "storekeeper",
+      "says": "A file of a registered conclusion is not deleted either.",
+      "do": {"api": "DELETE", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${annex_id}"},
+      "expect": {"status": 409, "json": {"$.extensions.reason": "conclusion_registered"}}
+    },
+    {
+      "id": "w14",
+      "actor": "storekeeper",
+      "says": "A registered conclusion takes a NEW file: the paper may arrive after the registration.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments",
+          "field": "file",
+          "file": "conclusion-scan.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {"status": 201, "json": {"file_name": {"equals": "conclusion-scan.pdf"}}},
+      "save": {"late_id": "$.id"}
+    },
+    {
+      "id": "w15",
+      "actor": "storekeeper",
+      "says": "Enter a second conclusion to carry a file of its own.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions",
+        "body": {
+          "number": "UAT-${run_id}-B",
+          "conclusion_date": "${now_utc[0:10]}",
+          "kind": "import",
+          "tnved_code": "${tnved}",
+          "valid_from": "${now_utc[0:10]}",
+          "valid_to": "${now_utc[0:10]}",
+          "items": ["${item}"]
+        }
+      },
+      "expect": {"status": 201, "json": {"state": "draft"}},
+      "save": {"other_id": "$.id"}
+    },
+    {
+      "id": "w16",
+      "actor": "storekeeper",
+      "says": "Add a scan to the second conclusion.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/stock/conclusions/${other_id}/attachments",
+          "field": "file",
+          "file": "conclusion-scan.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {"status": 201},
+      "save": {"other_file_id": "$.id"}
+    },
+    {
+      "id": "w17",
+      "actor": "storekeeper",
+      "says": "A file of another conclusion is not readable: the same 404 as an unknown one (INV-5, the cross-tenant negative of INV-10).",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${other_file_id}/content"},
+      "expect": {"status": 404}
+    },
+    {
+      "id": "w18",
+      "actor": "storekeeper",
+      "says": "Delete the second conclusion: a draft is deleted with the files it keeps.",
+      "do": {"api": "DELETE", "path": "/api/v1/modules/stock/conclusions/${other_id}"},
+      "expect": {"status": 204}
+    },
+    {
+      "id": "w19",
+      "actor": "storekeeper",
+      "says": "No file is left of a conclusion that is not there.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${other_id}/attachments"},
+      "expect": {"status": 404}
+    },
+    {
+      "id": "w20",
+      "actor": "storekeeper",
+      "says": "Cancel the first conclusion with a reason: a cancelled conclusion is read-only.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/cancel",
+        "body": {"reason": "UAT ${run_id} cleanup of BP-STOCK-59"}
+      },
+      "expect": {"status": 200, "json": {"state": "cancelled"}}
+    },
+    {
+      "id": "w21",
+      "actor": "storekeeper",
+      "says": "A cancelled conclusion takes no file.",
+      "do": {
+        "upload": {
+          "api": "POST",
+          "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments",
+          "field": "file",
+          "file": "conclusion-scan-annex.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {"status": 409, "json": {"$.extensions.reason": "conclusion_cancelled"}}
+    },
+    {
+      "id": "w22",
+      "actor": "storekeeper",
+      "says": "A cancelled conclusion replaces no file either.",
+      "do": {
+        "upload": {
+          "api": "PUT",
+          "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${late_id}",
+          "field": "file",
+          "file": "conclusion-scan-annex.pdf",
+          "content_type": "application/pdf"
+        }
+      },
+      "expect": {"status": 409, "json": {"$.extensions.reason": "conclusion_cancelled"}}
+    },
+    {
+      "id": "w23",
+      "actor": "storekeeper",
+      "says": "A cancelled conclusion deletes no file either.",
+      "do": {"api": "DELETE", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments/${late_id}"},
+      "expect": {"status": 409, "json": {"$.extensions.reason": "conclusion_cancelled"}}
+    },
+    {
+      "id": "w24",
+      "actor": "storekeeper",
+      "says": "A conclusion that is not there is the same 404 as one of another company.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${uuid1}/attachments"},
+      "expect": {"status": 404}
+    }
+  ],
+  "outputs": {
+    "conclusion_id": "${conclusion_id}",
+    "scan_id": "${scan_id}"
+  },
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "storekeeper",
+      "requires": ["other_id"],
+      "says": "The draft of the second conclusion is deleted by the walkthrough (w18); if the run stopped before that, this deletes it. A conclusion that is not there answers 404, so both are fine.",
+      "do": {"api": "DELETE", "path": "/api/v1/modules/stock/conclusions/${other_id}"},
+      "expect": {"status": [204, 404]}
+    },
+    {
+      "id": "c2",
+      "actor": "storekeeper",
+      "says": "The first conclusion is cancelled by the walkthrough (w20): a cancelled conclusion stays in the register (BP-STOCK-57 leaves the same) and its file stays with it. This step only reads the register.",
+      "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions?search=UAT-${run_id}"},
+      "expect": {"status": 200}
+    }
+  ]
+}
