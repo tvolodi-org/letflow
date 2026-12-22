@@ -16,7 +16,9 @@ import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field } from '@/components/ui/Field'
 import { FormRow, FormSection } from '@/components/ui/FormSection'
+import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
+import { classifyError, type RendererState } from '@/utils/classifyError'
 import { maintenanceApi, type CardPlan, type ClassException, type MaintenanceClass, type WorkType } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_PLAN_MANAGE } from './maintenancePermissions'
@@ -55,6 +57,13 @@ function toExceptions(draft: Record<string, WorkDraft>): Record<string, ClassExc
     else if (d.choice === 'own') out[key] = { period_value: d.period_value, period_unit: d.period_unit }
   }
   return out
+}
+
+/** The state of the section: the class list and the class of the card. A disabled query is not loading. */
+function sectionState(queries: { isError: boolean; error: unknown; isLoading: boolean }[]): RendererState {
+  const failed = queries.find((q) => q.isError)
+  if (failed != null) return classifyError(failed.error)
+  return queries.some((q) => q.isLoading) ? 'loading' : 'success'
 }
 
 export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: string; plan?: CardPlan }) {
@@ -128,6 +137,13 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
     void queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.all(tenantId) })
   }
 
+  // The section reads two things of its own: the list of the active classes and the class of the card.
+  const state = sectionState(canManage ? [classes, linked] : [linked])
+  const retry = () => {
+    if (canManage) void classes.refetch()
+    if (linkedId != null) void linked.refetch()
+  }
+
   const save = useMutation({
     mutationFn: (body: { class_id: string | null; exceptions: Record<string, ClassException> }) =>
       maintenanceApi.linkCard(cardId, body),
@@ -172,140 +188,144 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
   if (!canManage) {
     return (
       <FormSection title={t('maintenance.plan.classSection')}>
-        <dl className="lf-dl" data-testid="card-class-read">
-          <dt>{t('maintenance.plan.class')}</dt>
-          <dd className="mono" data-testid="card-class-code">
-            {plan?.class == null ? t('maintenance.plan.empty') : `${plan.class.code ?? ''} ${plan.class.name ?? ''}`}
-          </dd>
-          {linkedWorks?.map((wt) => (
-            <Fragment key={wt.key}>
-              <dt>{wt.name}</dt>
-              <dd data-testid={`card-class-work-${wt.key}`}>{readerText(wt)}</dd>
-            </Fragment>
-          ))}
-        </dl>
+        <QueryStateBoundary state={state} onRetry={retry}>
+          <dl className="lf-dl" data-testid="card-class-read">
+            <dt>{t('maintenance.plan.class')}</dt>
+            <dd className="mono" data-testid="card-class-code">
+              {plan?.class == null ? t('maintenance.plan.empty') : `${plan.class.code ?? ''} ${plan.class.name ?? ''}`}
+            </dd>
+            {linkedWorks?.map((wt) => (
+              <Fragment key={wt.key}>
+                <dt>{wt.name}</dt>
+                <dd data-testid={`card-class-work-${wt.key}`}>{readerText(wt)}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </QueryStateBoundary>
       </FormSection>
     )
   }
 
   return (
     <FormSection title={t('maintenance.plan.classSection')}>
-      <FormRow>
-        <Select
-          name="card-class"
-          label={t('maintenance.plan.classSelect')}
-          width="m"
-          value={picked}
-          placeholder={t('maintenance.plan.classSelectNone')}
-          options={classOptions}
-          onChange={choose}
-          data-testid="card-class-select"
-        />
-      </FormRow>
-      {activeClasses.length === 0 && !classes.isPending && (
-        <p className="lf-hint" data-testid="card-class-none">
-          {t('maintenance.plan.classNoClasses')}
-        </p>
-      )}
-      {picked === '' && (
-        <p className="lf-hint" id="card-class-pick-hint" data-testid="card-class-pick">
-          {t('maintenance.plan.classPick')}
-        </p>
-      )}
-      {chosen?.work_types.map((wt) => {
-        const d = draft[wt.key] ?? { choice: 'class' as const, period_value: wt.period_value, period_unit: wt.period_unit }
-        return (
-          <FormRow key={wt.key}>
-            <div>
-              <p className="mono">{wt.key}</p>
-              <p>{wt.name}</p>
-            </div>
-            <Select
-              name={`card-work-${wt.key}`}
-              label={t('maintenance.plan.classChoice')}
-              width="m"
-              value={d.choice}
-              options={[
-                { value: 'class', label: t('maintenance.plan.classAsIs') },
-                { value: 'excluded', label: t('maintenance.plan.classExcluded') },
-                { value: 'own', label: t('maintenance.plan.classOwnPeriod') },
-              ]}
-              onChange={(v) => setChoice(wt, v as Choice)}
-              data-testid={`card-class-work-${wt.key}`}
-            />
-            {d.choice === 'own' && (
-              <>
-                <Field label={t('maintenance.plan.classPeriod')} width="s">
-                  <input
-                    className="lf-control"
-                    type="number"
-                    min={1}
-                    value={d.period_value}
-                    onChange={(e) => setPeriod(wt, Number(e.target.value))}
-                    data-testid={`card-class-value-${wt.key}`}
-                  />
-                </Field>
-                <Select
-                  name={`card-unit-${wt.key}`}
-                  label={t('maintenance.plan.classUnit')}
-                  width="s"
-                  value={d.period_unit}
-                  options={[
-                    { value: 'day', label: t('maintenance.plan.classUnitDay') },
-                    { value: 'month', label: t('maintenance.plan.classUnitMonth') },
-                  ]}
-                  onChange={(v) => setUnit(wt, v as 'day' | 'month')}
-                  data-testid={`card-class-unit-${wt.key}`}
-                />
-              </>
-            )}
-          </FormRow>
-        )
-      })}
-      <p className="lf-hint" data-testid="card-class-note">
-        {t('maintenance.plan.classDerivedNote')}
-      </p>
-      {error != null && (
-        <p className="lf-error" data-testid="card-class-error">
-          {error}
-        </p>
-      )}
-      <div className="lf-form__actions">
-        <Button
-          variant="primary"
-          onClick={() => save.mutate({ class_id: picked === '' ? null : picked, exceptions: toExceptions(draft) })}
-          disabled={picked === '' || save.isPending}
-          aria-describedby={picked === '' ? 'card-class-pick-hint' : undefined}
-          data-testid="card-class-save"
-        >
-          {t('maintenance.plan.classSave')}
-        </Button>
-        {linkedId != null && (
-          <Button
-            variant="secondary"
-            onClick={() => setConfirmUnlink(true)}
-            data-testid="card-class-unlink"
-          >
-            {t('maintenance.plan.classUnlink')}
-          </Button>
+      <QueryStateBoundary state={state} onRetry={retry}>
+        <FormRow>
+          <Select
+            name="card-class"
+            label={t('maintenance.plan.classSelect')}
+            width="m"
+            value={picked}
+            placeholder={t('maintenance.plan.classSelectNone')}
+            options={classOptions}
+            onChange={choose}
+            data-testid="card-class-select"
+          />
+        </FormRow>
+        {activeClasses.length === 0 && !classes.isPending && (
+          <p className="lf-hint" data-testid="card-class-none">
+            {t('maintenance.plan.classNoClasses')}
+          </p>
         )}
-      </div>
-      <Dialog
-        open={confirmUnlink}
-        title={t('maintenance.plan.classUnlinkTitle')}
-        confirmText={t('maintenance.plan.classUnlink')}
-        cancelText={t('maintenance.common.cancel')}
-        isLoading={unlink.isPending}
-        error={unlink.isError ? t(errorMessageId(unlink.error)) : null}
-        onCancel={() => setConfirmUnlink(false)}
-        onConfirm={() => {
-          setConfirmUnlink(false)
-          unlink.mutate()
-        }}
-        testId="card-class-unlink-dialog"
-      >
-        <p>{t('maintenance.plan.classUnlinkBody')}</p>
-      </Dialog>
+        {picked === '' && (
+          <p className="lf-hint" id="card-class-pick-hint" data-testid="card-class-pick">
+            {t('maintenance.plan.classPick')}
+          </p>
+        )}
+        {chosen?.work_types.map((wt) => {
+          const d = draft[wt.key] ?? { choice: 'class' as const, period_value: wt.period_value, period_unit: wt.period_unit }
+          return (
+            <FormRow key={wt.key}>
+              <div>
+                <p className="mono">{wt.key}</p>
+                <p>{wt.name}</p>
+              </div>
+              <Select
+                name={`card-work-${wt.key}`}
+                label={t('maintenance.plan.classChoice')}
+                width="m"
+                value={d.choice}
+                options={[
+                  { value: 'class', label: t('maintenance.plan.classAsIs') },
+                  { value: 'excluded', label: t('maintenance.plan.classExcluded') },
+                  { value: 'own', label: t('maintenance.plan.classOwnPeriod') },
+                ]}
+                onChange={(v) => setChoice(wt, v as Choice)}
+                data-testid={`card-class-work-${wt.key}`}
+              />
+              {d.choice === 'own' && (
+                <>
+                  <Field label={t('maintenance.plan.classPeriod')} width="s">
+                    <input
+                      className="lf-control"
+                      type="number"
+                      min={1}
+                      value={d.period_value}
+                      onChange={(e) => setPeriod(wt, Number(e.target.value))}
+                      data-testid={`card-class-value-${wt.key}`}
+                    />
+                  </Field>
+                  <Select
+                    name={`card-unit-${wt.key}`}
+                    label={t('maintenance.plan.classUnit')}
+                    width="s"
+                    value={d.period_unit}
+                    options={[
+                      { value: 'day', label: t('maintenance.plan.classUnitDay') },
+                      { value: 'month', label: t('maintenance.plan.classUnitMonth') },
+                    ]}
+                    onChange={(v) => setUnit(wt, v as 'day' | 'month')}
+                    data-testid={`card-class-unit-${wt.key}`}
+                  />
+                </>
+              )}
+            </FormRow>
+          )
+        })}
+        <p className="lf-hint" data-testid="card-class-note">
+          {t('maintenance.plan.classDerivedNote')}
+        </p>
+        {error != null && (
+          <p className="lf-error" data-testid="card-class-error">
+            {error}
+          </p>
+        )}
+        <div className="lf-form__actions">
+          <Button
+            variant="primary"
+            onClick={() => save.mutate({ class_id: picked === '' ? null : picked, exceptions: toExceptions(draft) })}
+            disabled={picked === '' || save.isPending}
+            aria-describedby={picked === '' ? 'card-class-pick-hint' : undefined}
+            data-testid="card-class-save"
+          >
+            {t('maintenance.plan.classSave')}
+          </Button>
+          {linkedId != null && (
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmUnlink(true)}
+              data-testid="card-class-unlink"
+            >
+              {t('maintenance.plan.classUnlink')}
+            </Button>
+          )}
+        </div>
+        <Dialog
+          open={confirmUnlink}
+          title={t('maintenance.plan.classUnlinkTitle')}
+          confirmText={t('maintenance.plan.classUnlink')}
+          cancelText={t('maintenance.common.cancel')}
+          isLoading={unlink.isPending}
+          error={unlink.isError ? t(errorMessageId(unlink.error)) : null}
+          onCancel={() => setConfirmUnlink(false)}
+          onConfirm={() => {
+            setConfirmUnlink(false)
+            unlink.mutate()
+          }}
+          testId="card-class-unlink-dialog"
+        >
+          <p>{t('maintenance.plan.classUnlinkBody')}</p>
+        </Dialog>
+      </QueryStateBoundary>
     </FormSection>
   )
 }
