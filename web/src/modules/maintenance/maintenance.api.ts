@@ -165,6 +165,18 @@ export interface ClassPage {
   next_cursor: string | null
 }
 
+/** The answer of the plan write: the class with its new plan status. The server sends these six fields only
+ *  (its class view of a plan), so the type refuses the fields the server does not send — `work_types` and
+ *  `created_at` belong to the read of a class, not to this answer. */
+export interface PlanClassView {
+  id: string
+  code: string
+  name: string
+  active: boolean
+  plan_status: PlanStatus
+  plan_resumed_on: string | null
+}
+
 export const MOVE_SCOPES = ['this_date', 'series'] as const
 export type MoveScope = (typeof MOVE_SCOPES)[number]
 
@@ -244,7 +256,8 @@ export const maintenanceApi = {
   getClass: (id: string) => client.get<MaintenanceClass>(`${BASE}/classes/${seg(id)}`),
   /** M-7 B (REQ-916): the status of the plan of a class; the body carries exactly the key `status`.
    *  The answer is the class with its new plan status; the server sends no work types and no creation date
-   *  here (its class view of a plan), so a caller must not read them from the answer. */
+   *  here (its class view of a plan), so the answer is typed `PlanClassView` and a caller must not read
+   *  them from it. */
   setPlanStatus: (classId: string, status: PlanStatus) =>
-    client.put<MaintenanceClass>(`${BASE}/classes/${seg(classId)}/plan`, { status }),
+    client.put<PlanClassView>(`${BASE}/classes/${seg(classId)}/plan`, { status }),
 }

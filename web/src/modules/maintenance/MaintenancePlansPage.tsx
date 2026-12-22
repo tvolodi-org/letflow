@@ -186,7 +186,7 @@ function MaintenancePlansScreen() {
           isLoading={classes.isPending}
           emptyMessage={t('maintenance.plans.empty')}
           getRowId={(r) => r.id}
-          error={classes.isError ? t('maintenance.common.loadError') : undefined}
+          error={classes.isError ? t('maintenance.plans.loadError') : undefined}
           onRetry={() => void classes.refetch()}
           labels={{ loading: t('maintenance.common.loading'), retry: t('maintenance.common.retry') }}
         />

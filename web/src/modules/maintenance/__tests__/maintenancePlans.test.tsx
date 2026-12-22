@@ -8,11 +8,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import type { AccessState } from '@/auth/access/types'
-import type { MaintenanceClass } from '../maintenance.api'
+import type { MaintenanceClass, PlanStatus } from '../maintenance.api'
+import { maintenanceApi } from '../maintenance.api'
+import { maintenanceMessages } from '../maintenanceMessages'
 import { API, READ_ONLY, renderMaintenance } from './maintenanceTestKit'
 
 expect.extend(jestDomMatchers)
+
+/** The module of the screens; the source pin below reads the page out of it. */
+const DIR = path.resolve(__dirname, '..')
 
 vi.mock('@/auth/AuthContext', () => ({
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-m' }, isAuthenticated: true }),
@@ -59,9 +66,17 @@ function server() {
     if (refusal != null) throw refusal
     const id = /\/classes\/([^/]+)\/plan$/.exec(path)?.[1]
     const found = [...classes, ...nextPage].find((c) => c.id === id)
-    // the server answers the class with the new status of its plan
+    // The server answers with its class view of a plan: these six fields only — no work types and no
+    // creation date (Letflow.Modules.Maintenance.Plans.class_view/1).
     const status = (body as { status?: string }).status
-    return { ...found, plan_status: status ?? found?.plan_status }
+    return {
+      id: found?.id ?? '',
+      code: found?.code ?? '',
+      name: found?.name ?? '',
+      active: found?.active ?? true,
+      plan_status: (status ?? found?.plan_status ?? 'active') as PlanStatus,
+      plan_resumed_on: found?.plan_resumed_on ?? null,
+    }
   })
 }
 
@@ -182,5 +197,60 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
     renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
     expect(await screen.findByTestId('plans-row-status-k-1')).toBeInTheDocument()
     expect(screen.queryByTestId('plans-load-more')).not.toBeInTheDocument()
+  })
+
+  it('shows a load error with a retry when the list cannot be read', async () => {
+    let calls = 0
+    clientMock.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
+      calls += 1
+      throw { status: 500, details: {} }
+    })
+    renderMaintenance('/admin/maintenance/plans', WITH_PLAN_MANAGE)
+    // the load error of the screen is a banner with a retry
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(calls).toBeGreaterThan(1))
+  })
+
+  it('names the plans in the load error of the catalogue, not the requests of the module', () => {
+    // The table of this screen shows the load error of the plans when it cannot read the list (the id the page
+    // reads at the `error` of the table). The id must name the plans, not the requests of the module.
+    expect(maintenanceMessages.en['maintenance.plans.loadError']).toBe('The maintenance plans could not be loaded.')
+    expect(maintenanceMessages.en['maintenance.plans.loadError']).not.toBe(maintenanceMessages.en['maintenance.common.loadError'])
+    // every locale says it in its own words
+    expect(maintenanceMessages.ru['maintenance.plans.loadError']).toBe('Не удалось загрузить планы обслуживания.')
+    expect(maintenanceMessages.kk['maintenance.plans.loadError']).toBe('Қызмет көрсету жоспарларын жүктеу мүмкін болмады.')
+  })
+
+  it('reads the load error of the plans at the table of the screen', () => {
+    // The id of the load error is read inside the QueryStateBoundary, which answers a failed read with the
+    // shared banner of the design system — so the id the page reads cannot be seen on the screen and only a
+    // source pin holds it (the same shape as `maintenance.classes.loadError` on the classes screen).
+    const page = readFileSync(path.join(DIR, 'MaintenancePlansPage.tsx'), 'utf-8')
+    expect(page).toContain("t('maintenance.plans.loadError')")
+    expect(page).not.toContain("t('maintenance.common.loadError')")
+  })
+
+  it('types the answer of the write as the six fields the server sends', () => {
+    // The answer of `PUT /classes/:id/plan` is the class view of a plan: id, code, name, active, plan_status
+    // and plan_resumed_on — no work types and no creation date. The literal below compiles only when the type
+    // asks for exactly these six fields, and the two @ts-expect-error directives fail the type-check when the
+    // type lets a caller read the fields the server does not send.
+    const answer: Awaited<ReturnType<typeof maintenanceApi.setPlanStatus>> = {
+      id: 'k-1',
+      code: 'VAN',
+      name: 'Delivery vans',
+      active: true,
+      plan_status: 'active',
+      plan_resumed_on: null,
+    }
+    // @ts-expect-error the server sends no work types in this answer
+    const workTypes = answer.work_types
+    // @ts-expect-error the server sends no creation date in this answer
+    const createdAt = answer.created_at
+    expect(workTypes).toBeUndefined()
+    expect(createdAt).toBeUndefined()
+    expect(answer.plan_status).toBe('active')
   })
 })
