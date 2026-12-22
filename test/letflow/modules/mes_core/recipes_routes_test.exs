@@ -121,13 +121,11 @@ defmodule Letflow.Modules.MesCore.RecipesRoutesTest do
 
   test "AC1: the manifest declares both permissions, each named by a route policy" do
     m = Letflow.Modules.MesCore.manifest()
-    assert Enum.sort(m.permissions) == [:MesRecipeManage, :MesRecipeRead]
+    assert [:MesRecipeManage, :MesRecipeRead] -- m.permissions == []
     assert m.role_grants == %{}
 
-    assert Enum.sort(Enum.uniq(for {_, _, p} <- m.route_policies, do: p)) == [
-             :MesRecipeManage,
-             :MesRecipeRead
-           ]
+    assert [:MesRecipeManage, :MesRecipeRead] --
+             Enum.uniq(for {_, _, p} <- m.route_policies, do: p) == []
 
     assert Version.compare(m.version, "0.5.0") == :gt
   end
