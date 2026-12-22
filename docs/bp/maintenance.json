@@ -1672,15 +1672,19 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/settings (the combine mode of the company, the two modes with their plain explanation and the Save; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.put_combine_mode"
         ],
         "route": "PUT /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
           "lib/letflow/modules/maintenance/settings.ex",
-          "lib/letflow/modules/maintenance/maintenance.ex"
+          "lib/letflow/modules/maintenance/maintenance.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
+          "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
         ],
         "result": "the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid"
       },
@@ -1692,8 +1696,9 @@
         ],
         "route": "GET /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
-          "lib/letflow/modules/maintenance/settings.ex"
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/settings",
+          "lib/letflow/modules/maintenance/settings.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage"
         ],
         "result": "200 with combine_mode (absorb when unset)"
       }
@@ -1711,13 +1716,13 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the combine-mode screen is built (MAINTENANCE-25 slice: admin/maintenance/settings); the card section and the order columns of REQ-914 part 2 are not built",
     "tests": [
       "test/letflow/modules/maintenance/classes_router_test.exs",
       "test/letflow/modules/maintenance/combine_test.exs"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the combine-mode screen is built too (MAINTENANCE-25 slice: web/src/modules/maintenance/MaintenanceSettingsPage.tsx on the route admin/maintenance/settings); the row stays partial - the card section and the order columns of REQ-914 part 2 are not built. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-26",

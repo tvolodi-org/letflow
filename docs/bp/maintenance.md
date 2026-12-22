@@ -920,7 +920,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Steps.**
 
-1. **TENANT_ADMIN**: call `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.put_combine_mode`
+1. **TENANT_ADMIN**: screen `admin/maintenance/settings (the combine mode of the company, the two modes with their plain explanation and the Save; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.put_combine_mode`
    Result: the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid
 2. **TENANT_ADMIN**: call `GET /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`
    Result: 200 with combine_mode (absorb when unset)
@@ -941,7 +941,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2)
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the combine-mode screen is built (MAINTENANCE-25 slice: admin/maintenance/settings); the card section and the order columns of REQ-914 part 2 are not built)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
