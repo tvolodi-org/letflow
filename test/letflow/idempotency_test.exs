@@ -341,7 +341,10 @@ defmodule Letflow.IdempotencyTest do
     # {file, trimmed line} -- the FieldConstraint name is a schema entry, not a read.
     @allowlist [
       {"lib/letflow/routers/entities/record_writes.ex", "name: \"idempotency_key\","},
-      {"lib/letflow/modules/exam/router.ex", "name: \"idempotency_key\","}
+      {"lib/letflow/modules/exam/router.ex", "name: \"idempotency_key\","},
+      # MES M2 (REQ-926): the router passes the header to the unchanged writers, which own the replay rule.
+      {"lib/letflow/modules/mes_core/router.ex",
+       "case Plug.Conn.get_req_header(conn, \"idempotency-key\") do"}
     ]
 
     test "caller key is read only in Idempotency" do

@@ -47,6 +47,17 @@ writes the hand-over is `web/tests/e2e/uat-browser/driver.ts` (`writeOutputs/3`)
 is `Scenario.outputs` of `web/tests/e2e/uat-browser/format.ts`, and the guard of the folder is
 `web/tests/unit/uatBrowserFormat.test.ts` (with the offline tests of the hand-over in
 `web/tests/unit/uatBrowserOutputs.test.ts`).
+T-4995 (22 Dec 2026) rewrote the table of the personas of section 6b and the paragraph that named
+the files of the block that made their own company, and wrote the rules of a CONVERTED member file
+(no company of its own, the inputs of the setup file, the run id in every name, the sign-in through
+the identity provider and the file that names no catalogue); the change was read in the merged tree
+of origin/main (`8b80fb5c5`), 22 Dec 2026.
+T-4996 (22 Dec 2026) converted the second six files of the block (BP-HR-22, BP-HR-24, BP-HR-31,
+BP-HR-32, BP-HR-33, BP-HR-34) and wrote the three rules they needed: the date of the run (the year
+of a year series and the contract of a hiring), the record a file hires for itself (the hiring order
+writes the assignment row and the end date of the probation) and the refusal of a shared company
+(the user without the HR grant is the director, not the administrator); read at origin/main
+(`32969bd4b`), 22 Dec 2026.
 
 ## 1. What a browser scenario is
 
@@ -347,13 +358,53 @@ roles of docs/roles.md they hold:
 
 | persona | role | the grant of the company | the files of the block that name it in their inputs today |
 |---|---|---|---|
-| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | -- | BP-HR-34, BP-HR-71 |
+| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | `HrAccess` on the role TENANT_ADMIN (BP-HR-02 grants it through the card of the roles) | BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04 (the whole file runs as the administrator), BP-HR-21-orders-ui and BP-HR-21-new-order-menu-ui (the organisation of the run), BP-HR-34, BP-HR-71 |
 | `hr_officer` | TASK_WORKER | `HrAccess` on the role TASK_WORKER | the fifteen files from BP-HR-21 to BP-HR-93 |
 | `director` | TENANT_AUDITOR | `HrOrdersSignRead` on the role TENANT_AUDITOR | BP-HR-72 |
 
-The other four files of the block (BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create and
-BP-HR-04) make their OWN company and their own HR officer today (T-4988); the follow-up tasks convert
-them to the inputs of the block, so the block runs on ONE company.
+T-4995 (part 1 of 3, 22 Dec 2026) converted the first six files of the block to the inputs of the
+setup file: BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04,
+BP-HR-21-orders-ui and BP-HR-21-new-order-menu-ui. A file of the block now (a) registers NO
+company of its own and purges NO company (the teardown file purges the one company of the block),
+(b) names in its `inputs` exactly the outputs of the setup file it uses and carries NO `defaults`
+for them (no fixed company, no password), (c) invents the data it needs itself, with the run id in
+every name, so that the records of two files of the block cannot collide in the shared company,
+and (d) signs its personas in on the company's OWN address with the credentials of the setup file:
+the actor is `login: "blank"` with the company's address as its `base`, and the sign-in steps of
+the identity provider are the steps of the file (the same shape as the setup file). A file that
+signs a persona in names NO `catalogue`: the labels of the identity provider are its own, so the
+labels of such a file come from two catalogues and rule 4 of this page checks one file.
+
+The files of part 2 (BP-HR-22, BP-HR-24, BP-HR-31, BP-HR-32, BP-HR-33 and BP-HR-34) were
+converted by T-4996 (22 Dec 2026) the same way. Three rules came with them:
+
+- THE DATE OF THE RUN. A file no longer takes a date as an input of the operator, so it writes the
+  date of the run itself: the year of the run is `previous_month_year` (the year of the month before
+  the day of the run) and the day and the month of the file are fixed (`01-01`). The month of
+  `previous_month` is NOT a safe part of a date: it is not padded (`2` for February), and
+  `Date.from_iso8601("2026-2-01")` is refused, so a file writes the month itself. The К series counts
+  PER YEAR, so the date of an order of that series has to be in the year of the approval: a run in
+  January names the year before (`previous_month_year` is the year of December then), and the
+  operator sets the year of the run in that month. The Л/С series has no period, so the date of a
+  hiring order is free.
+- THE RECORD A FILE HIRES FOR ITSELF. Two rows of the product are written by the approval of a
+  hiring order and by nothing else: the row of the assignment register and the end date of the
+  probation of the card. A file that needs one of them builds its own hire through the product's own
+  routes: the hiring (`POST /hirings`), its application step (`POST /hirings/{id}/steps/application/
+  complete` with the id of the candidate card), its contract step (`POST /hirings/{id}/steps/contract/
+  complete`, and the body IS the contract), the approval of the contract (`POST /contracts/{id}/
+  approve`) and the hiring order (`POST /orders` with the kind `hiring`, whose body names the
+  contract and nothing else) with its approval (`POST /orders/{id}/approve`). The id of the contract
+  is read from the hiring (`$.contract_id`), because the hiring is the only place the web can learn
+  it.
+- THE REFUSAL OF A SHARED COMPANY. The company of the block is shared, so the grants of the earlier
+  files of the block are still there: BP-HR-02, BP-HR-03 and BP-HR-04 give the HR permission to the
+  role TENANT_ADMIN, so the administrator of the company is NOT the user without the HR grant any
+  more. The user without the HR grant is the DIRECTOR of the block (the role TENANT_AUDITOR, which
+  carries only the permission of the orders that wait for a signature).
+
+The files of part 3 (BP-HR-35 .. BP-HR-93) still name the fixed company `sss-co` and the fixed
+inputs of their own; they are converted by that task.
 
 ## 7. The column `browser_scenario`
 
