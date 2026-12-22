@@ -265,11 +265,6 @@ export interface MeterReading {
   created_at: string
 }
 
-export interface MeterReadingsPage {
-  rows: MeterReading[]
-  next_cursor: string | null
-}
-
 /** The body of one reading: the value, the moment of the reading (the server takes now when it is absent), a note
  *  and the flag that marks the entry as the correction of a wrong reading (a correction needs a note). */
 export interface EnterReadingBody {
@@ -346,12 +341,6 @@ export const maintenanceApi = {
     client.getBlob(`${BASE}/requests/${seg(id)}/photos/${seg(photoId)}/${kind}`),
   /** M-8: the meters of one equipment card with the last reading of each. Read only. */
   cardMeters: (cardId: string) => client.get<CardMeters>(`${BASE}/cards/${seg(cardId)}/meters`),
-  /** M-8: the readings of one meter, newest first. */
-  meterReadings: (meterId: string, cursor?: string) => {
-    const q = new URLSearchParams({ limit: '50' })
-    if (cursor) q.set('cursor', cursor)
-    return client.get<MeterReadingsPage>(`${BASE}/meters/${seg(meterId)}/readings?${q.toString()}`)
-  },
   /** M-8: enters ONE reading; the body carries exactly the keys of the route and the idempotency key. */
   enterReading: (meterId: string, body: EnterReadingBody, key: string) =>
     client.post<MeterReading>(`${BASE}/meters/${seg(meterId)}/readings`, { ...body, idempotency_key: key }),

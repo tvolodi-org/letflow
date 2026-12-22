@@ -97,6 +97,15 @@ export function errorMessageId(err: unknown): string {
   return 'maintenance.error.generic'
 }
 
+/** The message id of a refused meter reading (M-8): the refusals of a reading have their own words (a meter, not
+ *  a request), and the reasons of the module carry their own. */
+export function meterErrorId(err: unknown): string {
+  const info = reasonOf(err)
+  if (info.status === 403) return 'maintenance.meters.error.forbidden'
+  if (info.status === 404) return 'maintenance.meters.error.notFound'
+  return errorMessageId(err)
+}
+
 /** The message id of a refused photo upload. */
 export function photoErrorId(err: unknown): string {
   const info = reasonOf(err)

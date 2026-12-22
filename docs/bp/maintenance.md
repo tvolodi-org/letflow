@@ -1055,7 +1055,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 - `test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12`
 - `test/letflow/modules/maintenance/registration_test.exs M-10`
 - `test/letflow/modules/maintenance/requests_router_test.exs R-07`
-- `web/src/modules/maintenance/__tests__/maintenanceMeters.test.tsx (the web tab`
+- `web/src/modules/maintenance/__tests__/maintenanceMeters.test.tsx (the web tab - the list of the meters, the entry of a reading, the refusal of the server)`
 
 **Runner scenario.**
 

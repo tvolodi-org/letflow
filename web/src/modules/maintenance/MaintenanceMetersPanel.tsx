@@ -5,15 +5,16 @@
  *  refused with its own reason and the screen shows it in words (the module's own catalogue, never a raw code).
  *  A wrong reading is never edited here — it is corrected by a NEW reading, which the form marks as a correction
  *  (the flag needs a note, and the server accepts a lower value only as a correction).
- *  The moment of the reading belongs to the tenant: the wall clock of the date field is combined with the zone of
- *  the tenant, and the stored instant is shown in that zone.
+ *  The moment of the reading belongs to the tenant: the field is left empty (the server then stamps the moment of
+ *  the entry), and a moment the technician sets is the wall clock of the TENANT zone, turned into an instant; the
+ *  stored instant is shown in that zone.
  *
  *  The panel shows to a holder of `MaintenanceMeterReadingEnter` only (the tab that carries it is hidden from the
  *  others), so a reader without the atom never sees a form the server would refuse.
  *
  *  States: loading, load error with a retry, the empty state (the equipment has no meter yet), the meters with
  *  their last reading, the form, the refusal of the entry and the entry itself. */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useAuth } from '@/auth/AuthContext'
@@ -28,11 +29,11 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { useTenantSettings } from '@/hooks/useTenantSettings'
 import { useToast } from '@/hooks/useToast'
-import { localIsoInZone, localToIsoInZone } from '@/i18n/format'
+import { localToIsoInZone } from '@/i18n/format'
 import { classifyError } from '@/utils/classifyError'
 import { maintenanceApi, type MeterRow } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
-import { errorMessageId, formatWhenInZone } from './maintenanceModel'
+import { formatWhenInZone, meterErrorId } from './maintenanceModel'
 
 /** The value text the server accepts: an integer or a decimal with at most three decimals (a JSON float is refused
  *  there, so the value travels as a string). The same rule as the phone sheet of the meter reading. */
@@ -44,7 +45,8 @@ const VALUE_PATTERN = /^\d{1,12}(\.\d{1,3})?$/
 const MAX_NOTE = 500
 
 /** The zone of the tenant while its settings have not answered: the zone the date field names in every language
- *  (Asia/Almaty). The instant the server reads is the tenant's, never the browser's. */
+ *  (Asia/Almaty). It shows the last reading until the settings arrive; the ENTRY never falls back to it (a moment
+ *  the technician set is read in the zone of the tenant, and an unset field is stamped by the server). */
 const FALLBACK_TIME_ZONE = 'Asia/Almaty'
 
 /** The length of the note as the server measures it: its UTF-8 bytes. */
@@ -56,11 +58,10 @@ function newKey(): string {
   return globalThis.crypto?.randomUUID?.() ?? `k-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-/** The moment of the reading as the server reads it: the wall clock of the field in the TENANT zone, as an
- *  instant. An empty field means "now" (the server takes the moment itself when the key is absent). */
-function readAtOf(value: string, timeZone: string): string | undefined {
-  if (value === '') return undefined
-  return localToIsoInZone(value, timeZone) ?? undefined
+/** The value as the server reads it: a keypad in ru and kk writes a decimal COMMA and the route takes a point.
+ *  The same normalisation as the phone sheet of the meter reading. */
+function normaliseValue(text: string): string {
+  return text.trim().replaceAll(',', '.')
 }
 
 /** The name of a meter as it follows the code: the name of the counter, or nothing. */
@@ -88,8 +89,12 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
 
   const [meterId, setMeterId] = useState('')
   const [value, setValue] = useState('')
-  // The moment of the reading: null until the zone of the tenant is known (the default is the tenant's now).
-  const [readAt, setReadAt] = useState<string | null>(null)
+  // The moment of the reading: '' until the technician sets one. An empty field means "the moment of the entry"
+  // (the server stamps it), so the screen never sends a moment nobody chose.
+  const [readAt, setReadAt] = useState('')
+  // The problem of the field of the moment (a date that does not exist, a half-filled pair): while it is there,
+  // the entry is not sent and the field says why.
+  const [readAtProblem, setReadAtProblem] = useState<string | null>(null)
   const [note, setNote] = useState('')
   // The flag that marks the entry as the correction of a wrong reading (the server accepts a lower value only
   // as a correction, and a correction needs a note).
@@ -101,15 +106,10 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
   // gets a new key (the server refuses the same key with another body).
   const entryKey = useRef<{ body: string; key: string } | null>(null)
 
-  // The zone of the tenant: the wall clock of the date field and the moment of the reading belong to it.
+  // The zone of the tenant: the wall clock of the moment the technician sets belongs to it, and the stored
+  // instant is shown in it. It is null while the settings have not answered (or could not be read).
   const { data: tenantSettings } = useTenantSettings()
-  const timeZone = tenantSettings?.timezone ?? FALLBACK_TIME_ZONE
-
-  // The default of the field: the now of the tenant (the field says so in every language). The user can clear
-  // the field (then the server takes the moment itself).
-  useEffect(() => {
-    if (readAt === null) setReadAt(localIsoInZone(new Date(), timeZone))
-  }, [readAt, timeZone])
+  const timeZone = tenantSettings?.timezone ?? null
 
   const meters = useQuery({
     queryKey: maintenanceQueryKeys.meters(tenantId, cardId),
@@ -144,7 +144,8 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
       setValue('')
       setNote('')
       setCorrection(false)
-      setReadAt(localIsoInZone(new Date(), timeZone))
+      // The next entry is stamped by the server: the field starts empty again.
+      setReadAt('')
       setFormError(null)
       setNoteError(null)
       // The entry is done: the next one starts with a new key.
@@ -158,7 +159,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
       setFormError(t('maintenance.meters.meterRequired'))
       return
     }
-    const text = value.trim()
+    const text = normaliseValue(value)
     if (text === '') {
       setValueError(t('maintenance.meters.valueRequired'))
       return
@@ -177,13 +178,26 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
       setNoteError(t('maintenance.error.note_required'))
       return
     }
+    // The field of the moment holds no moment (a date that does not exist, a half-filled pair): the entry is not
+    // sent, so a reading is never stamped with "now" behind the technician's back. The field says why.
+    if (readAtProblem !== null) return
+    // A moment the technician set is a wall clock of the TENANT zone: the zone must be known before it becomes
+    // an instant, and an unknown zone is not a guess.
+    let readAtIso: string | undefined
+    if (readAt !== '') {
+      readAtIso = timeZone === null ? undefined : (localToIsoInZone(readAt, timeZone) ?? undefined)
+      if (readAtIso === undefined) {
+        setFormError(t('maintenance.meters.zoneUnknown'))
+        return
+      }
+    }
     setValueError(null)
     setNoteError(null)
     setFormError(null)
     enter.mutate({
       meterId: chosen,
       value: text,
-      readAt: readAtOf(readAt ?? '', timeZone),
+      readAt: readAtIso,
       note: note.trim() === '' ? undefined : note.trim(),
       correction,
     })
@@ -227,7 +241,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                         {m.last === null ? t('maintenance.meters.noReading') : m.last.value}
                       </td>
                       <td className={m.last === null ? undefined : 'mono'}>
-                        {m.last === null ? t('maintenance.common.dash') : formatWhenInZone(m.last.read_at, timeZone)}
+                        {m.last === null ? t('maintenance.common.dash') : formatWhenInZone(m.last.read_at, timeZone ?? FALLBACK_TIME_ZONE)}
                       </td>
                       <td>{m.last === null || m.last.read_by_name === null ? t('maintenance.common.dash') : m.last.read_by_name}</td>
                     </tr>
@@ -240,7 +254,9 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
               {formError !== null && <Banner tone="danger">{formError}</Banner>}
               {enter.isError && (
                 <div data-testid="meters-error">
-                  <Banner tone="danger">{t(errorMessageId(enter.error))}</Banner>
+                  {/* The refusal of the server in the words of the catalogue (the reason never reaches the screen);
+                      the note cap needs its number, so the values go with the id. */}
+                  <Banner tone="danger">{t(meterErrorId(enter.error), { max: MAX_NOTE })}</Banner>
                 </div>
               )}
               <FormRow>
@@ -250,7 +266,12 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                   width="m"
                   value={chosen}
                   options={options}
-                  onChange={setMeterId}
+                  onChange={(next) => {
+                    setMeterId(next)
+                    // The refusal of the last entry is about the meter and the value that were sent: it does not
+                    // belong to the next one.
+                    enter.reset()
+                  }}
                 />
                 <Field label={t('maintenance.meters.valueInput')} width="m" mono error={valueError ?? undefined}>
                   <input
@@ -260,6 +281,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                     onChange={(e) => {
                       setValue(e.target.value)
                       setValueError(null)
+                      enter.reset()
                     }}
                     data-testid="meters-value"
                   />
@@ -268,12 +290,18 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
               <FormRow>
                 <DateTimeField
                   label={t('maintenance.meters.readAt')}
-                  value={readAt ?? ''}
+                  value={readAt}
                   onChange={setReadAt}
+                  onProblem={setReadAtProblem}
                   optional
                   data-testid="meters-read-at"
                 />
               </FormRow>
+              {/* The empty field means the moment of the entry (the server stamps it); a moment the technician
+                  sets is the wall clock of the zone of the tenant. */}
+              <p className="lf-hint" data-testid="meters-read-at-hint">
+                {t('maintenance.meters.readAtHint')}
+              </p>
               <FormRow>
                 <Field label={t('maintenance.meters.note')} width="l" optional={!correction} error={noteError ?? undefined}>
                   <input
@@ -282,6 +310,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                     onChange={(e) => {
                       setNote(e.target.value)
                       setNoteError(null)
+                      enter.reset()
                     }}
                     data-testid="meters-note"
                   />
@@ -296,7 +325,10 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                 <Checkbox
                   label={t('maintenance.meters.correction')}
                   checked={correction}
-                  onChange={setCorrection}
+                  onChange={(next) => {
+                    setCorrection(next)
+                    enter.reset()
+                  }}
                   data-testid="meters-correction"
                 />
               </FormRow>

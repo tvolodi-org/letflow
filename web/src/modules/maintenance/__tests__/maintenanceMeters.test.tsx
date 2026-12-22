@@ -63,10 +63,14 @@ const TENANT_ZONE = 'Asia/Tokyo'
 /** The refusal the server answers for a value below the last one (the reason travels in the problem body). */
 const REFUSED_LOWER_VALUE = { status: 422, details: { reason: 'value_below_last' } }
 
-function serve(meters: unknown = METERS, refusal?: unknown) {
+function serve(meters: unknown = METERS, refusal?: unknown, zonePending = false) {
   client.get.mockImplementation(async (path: string) => {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
-    if (path === '/api/v1/tenant/settings') return { tenant_id: 'tid-m', app_name: null, timezone: TENANT_ZONE }
+    if (path === '/api/v1/tenant/settings') {
+      // The settings of the tenant never answer: the zone of the tenant stays unknown.
+      if (zonePending) return new Promise<never>(() => {})
+      return { tenant_id: 'tid-m', app_name: null, timezone: TENANT_ZONE }
+    }
     if (path === `${API}/cards/c-1/plan`) return PLAN
     if (path === `${API}/cards/c-1/meters`) return meters
     return { rows: [], next_cursor: null }
@@ -95,6 +99,12 @@ function serve(meters: unknown = METERS, refusal?: unknown) {
 async function openMetersTab() {
   fireEvent.click(await screen.findByRole('tab', { name: 'Meters' }))
   return screen.findByTestId('meters-table')
+}
+
+/** Types a moment into the field of the reading: the date and the time, in the format of the UI language. */
+function typeReadAt(date: string, time: string) {
+  fireEvent.change(screen.getByLabelText('Read at, date'), { target: { value: date } })
+  fireEvent.change(screen.getByLabelText('Read at, time'), { target: { value: time } })
 }
 
 describe('the meters of an equipment card', () => {
@@ -187,10 +197,23 @@ describe('the meters of an equipment card', () => {
     fireEvent.click(screen.getByTestId('meters-submit'))
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
     const body = bodiesOf(client, `${API}/meters/m-1/readings`)[0]
-    expect(Object.keys(body).sort()).toEqual(['idempotency_key', 'read_at', 'value'])
+    expect(Object.keys(body).sort()).toEqual(['idempotency_key', 'value'])
     expect(body['value']).toBe('130')
-    expect(String(body['read_at'])).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     expect(String(body['idempotency_key'])).not.toBe('')
+  })
+
+  it('stamps the reading with the moment of the entry when the field of the moment is left empty', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
+    const body = bodiesOf(client, `${API}/meters/m-1/readings`)[0]
+    // No moment is sent: the server takes the moment of the entry. The screen never freezes a "now" of its own
+    // (a page left open an hour would stamp the reading an hour early, in the wrong zone besides).
+    expect(body['read_at']).toBeUndefined()
+    expect(Object.keys(body).sort()).toEqual(['idempotency_key', 'value'])
   })
 
   it('refuses a lower value with the plain message of the server', async () => {
@@ -215,16 +238,76 @@ describe('the meters of an equipment card', () => {
     expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
   })
 
-  it('combines the moment of the reading in the zone of the tenant, not in the zone of the browser', async () => {
+  it('takes a comma as the decimal separator, the way the keypad of ru and kk writes it', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130,5' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
+    const body = bodiesOf(client, `${API}/meters/m-1/readings`)[0]
+    // the comma of the keypad becomes the point of the route (the phone sheet does the same)
+    expect(body['value']).toBe('130.5')
+  })
+
+  it('sends the moment the technician set, read in the zone of the tenant and not in the zone of the browser', async () => {
     serve()
     renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
     await openMetersTab()
     fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    typeReadAt('2026-12-20', '18:30')
     fireEvent.click(screen.getByTestId('meters-submit'))
     await waitFor(() => expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(1))
     const body = bodiesOf(client, `${API}/meters/m-1/readings`)[0]
-    // the wall clock of the field is the tenant's, so the instant carries the offset of the tenant zone
-    expect(String(body['read_at'])).toMatch(/\+09:00$/)
+    // the wall clock of the field is the tenant's: 18:30 in Tokyo is 09:30 UTC
+    expect(body['read_at']).toBe('2026-12-20T18:30:00+09:00')
+  })
+
+  it('refuses a date that does not exist instead of stamping the reading with now', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.change(screen.getByLabelText('Read at, date'), { target: { value: '2026-11-31' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    // the field says why, and nothing is sent: a reading is never stamped with now behind the technician's back
+    expect(await screen.findByText(/the date does not exist/)).toBeInTheDocument()
+    expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
+  })
+
+  it('refuses a half-filled date and time instead of stamping the reading with now', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.change(screen.getByLabelText('Read at, date'), { target: { value: '2026-12-20' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    expect(await screen.findByText(/the date and the time are both needed/)).toBeInTheDocument()
+    expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
+  })
+
+  it('refuses the entry while the time zone of the tenant is not known', async () => {
+    serve(METERS, undefined, true)
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    typeReadAt('2026-12-20', '18:30')
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    // the zone of the tenant is not a guess: without it the wall clock of the field cannot become an instant
+    expect(await screen.findByText(/time zone of the tenant is not known/)).toBeInTheDocument()
+    expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
+  })
+
+  it('drops the refusal of the server when the value of the entry changes', async () => {
+    serve(METERS, REFUSED_LOWER_VALUE)
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '90' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    expect(await screen.findByTestId('meters-error')).toBeInTheDocument()
+    // the value changes: the refusal of the last entry does not belong to the next one
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '95' } })
+    await waitFor(() => expect(screen.queryByTestId('meters-error')).toBeNull())
   })
 
   it('shows the moment of the last reading in the zone of the tenant', async () => {

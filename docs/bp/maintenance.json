@@ -1960,7 +1960,7 @@
       "apps/mobile/test/features/maintenance/meters_api_test.dart (the phone data layer - the meter routes, the refusal map, the idempotency key of one open entry)",
       "apps/mobile/test/features/maintenance/meters_screen_test.dart (the phone meters screen of one asset card and the reading entry sheet)",
       "apps/mobile/test/features/maintenance/meter_equipment_test.dart (the phone equipment picker - the card search and the row that opens the card's meters)",
-      "web/src/modules/maintenance/__tests__/maintenanceMeters.test.tsx (the web tab: the list of the meters, the entry of a reading, the refusal of the server)"
+      "web/src/modules/maintenance/__tests__/maintenanceMeters.test.tsx (the web tab - the list of the meters, the entry of a reading, the refusal of the server)"
     ],
     "automation": "scenario_blocked",
     "automation_note": "Backend built in T-4229 (REQ-923); the phone part is built too (slices g3-1, g3-2, g3-3: the readings data layer, the meters screen of one asset card with the reading entry sheet, the equipment picker with the entry from My maintenance orders); the web/PWA meters tab is built (T-4998: the tab 'Meters' of the equipment page). NOT built: the technician grant (owner decision D: signed grants widening, per-tenant overlay, or tenant-defined roles). The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
