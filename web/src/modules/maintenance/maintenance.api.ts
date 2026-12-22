@@ -134,6 +134,26 @@ export interface DueView {
   rows: DueRow[]
 }
 
+/** M-6 (REQ-914): one class of equipment as the server shows it (`GET /classes`). */
+export interface MaintenanceClass {
+  id: string
+  code: string | null
+  name: string | null
+  active?: boolean
+}
+
+export interface ClassListPage {
+  rows: MaintenanceClass[]
+  next_cursor: string | null
+}
+
+/** The filters of the due-work calendar (BP-MAINTENANCE-30). `type` is the server's own filter
+ *  (`corrective` / `preventive`); `planId` is the id of the class the plan of the order came from. */
+export interface CalendarFilter {
+  type?: string
+  planId?: string
+}
+
 export const MOVE_SCOPES = ['this_date', 'series'] as const
 export type MoveScope = (typeof MOVE_SCOPES)[number]
 
@@ -152,11 +172,28 @@ export interface MoveDueView {
 }
 
 export const maintenanceApi = {
-  /** M-10: the orders planned in `from..until` (inclusive, at most 62 days). Read only. */
-  plannedOrders: (from: string, until: string) =>
-    client.get<OrderListPage>(`${BASE}/orders?planned_from=${seg(from)}&planned_until=${seg(until)}&limit=200`),
-  /** M-10: the plan dates in `from..until` that have no order yet. Read only. */
-  dueItems: (from: string, until: string) => client.get<DueView>(`${BASE}/plans/due?from=${seg(from)}&until=${seg(until)}`),
+  /** M-10: the orders planned in `from..until` (inclusive, at most 62 days). Read only. The filters of the
+   *  calendar are the server's own: `type` and `plan_id` (the class the plan of the order came from). */
+  plannedOrders: (from: string, until: string, filter?: CalendarFilter) => {
+    const q = new URLSearchParams()
+    q.set('planned_from', from)
+    q.set('planned_until', until)
+    q.set('limit', '200')
+    if (filter?.type) q.set('type', filter.type)
+    if (filter?.planId) q.set('plan_id', filter.planId)
+    return client.get<OrderListPage>(`${BASE}/orders?${q.toString()}`)
+  },
+  /** M-10: the plan dates in `from..until` that have no order yet. Read only. `classId` narrows the rows to
+   *  the classes of one plan (the server refuses a malformed id with `invalid_range`). */
+  dueItems: (from: string, until: string, classId?: string) => {
+    const q = new URLSearchParams()
+    q.set('from', from)
+    q.set('until', until)
+    if (classId) q.set('class_id', classId)
+    return client.get<DueView>(`${BASE}/plans/due?${q.toString()}`)
+  },
+  /** M-6: the active classes of the tenant (the pick of the class filter). Read only. */
+  listClasses: () => client.get<ClassListPage>(`${BASE}/classes?active=true&limit=200`),
   cardPlan: (cardId: string) => client.get<CardPlan>(`${BASE}/cards/${seg(cardId)}/plan`),
   /** M-9: moves one next due date; the body carries exactly the keys of the route. */
   moveDue: (cardId: string, body: MoveDueBody) => client.post<MoveDueView>(`${BASE}/cards/${seg(cardId)}/plan/move`, body),

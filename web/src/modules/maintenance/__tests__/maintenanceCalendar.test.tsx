@@ -22,12 +22,22 @@ const client = clientMock as unknown as ClientMock
 const MONTH = new Date().toISOString().slice(0, 7)
 const day = (n: number) => `${MONTH}-${String(n).padStart(2, '0')}`
 const asset = { id: 'c-1', inventory_number: 'INV-1', name: 'Van' }
+/** The active classes of the tenant (the pick of the class filter). */
+const CLASS_ROWS = [
+  { id: 'k-1', code: 'VAN', name: 'Delivery vans', active: true },
+  { id: 'k-2', code: 'PRS', name: 'Presses', active: true },
+]
 
-function serve(due: unknown[] = [], orders: unknown[] = [], truncated = false) {
+/** The fake server of the calendar. `classes` is the answer of GET /classes; the string 'fail' is a broken list. */
+function serve(due: unknown[] = [], orders: unknown[] = [], truncated = false, classes: unknown[] | 'fail' = CLASS_ROWS) {
   client.get.mockImplementation(async (path: string) => {
     if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
     if (path.startsWith(`${API}/plans/due`)) return { today: day(10), truncated, rows: due }
     if (path.startsWith(`${API}/orders`)) return { rows: orders, next_cursor: null }
+    if (path.startsWith(`${API}/classes`)) {
+      if (classes === 'fail') throw { status: 500, details: { reason: 'unknown' } }
+      return { rows: classes, next_cursor: null }
+    }
     return { rows: [], next_cursor: null }
   })
 }
@@ -211,5 +221,80 @@ describe('maintenance calendar week view', () => {
     fireEvent.click(screen.getByTestId('calendar-view-month'))
     await waitFor(() => expect(screen.getByTestId('probe-url').textContent).not.toContain('view=week'))
     expect(document.querySelectorAll('[data-testid="calendar-day"]').length).toBeGreaterThan(7)
+  })
+})
+
+describe('maintenance calendar filters', () => {
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => cleanup())
+
+  it('sends the type and the class to the server in the exact query strings', async () => {
+    serve()
+    renderCalendarWithAddress('/admin/maintenance/calendar?type=preventive&class_id=k-1')
+    expect(await screen.findByTestId('calendar-filtered-empty')).toBeInTheDocument()
+    const orders = paths().find((p) => p.startsWith(`${API}/orders?`))
+    expect(orders).toContain('type=preventive')
+    expect(orders).toContain('plan_id=k-1')
+    const due = paths().find((p) => p.startsWith(`${API}/plans/due?`))
+    expect(due).toContain('class_id=k-1')
+    // The list of the classes is read once for the pick.
+    expect(paths().filter((p) => p.startsWith(`${API}/classes`))).toHaveLength(1)
+  })
+
+  it('asks for no due rows when the type is corrective: a due date is always preventive', async () => {
+    serve()
+    renderCalendarWithAddress('/admin/maintenance/calendar?type=corrective')
+    expect(await screen.findByTestId('calendar-filtered-empty')).toBeInTheDocument()
+    expect(paths().some((p) => p.startsWith(`${API}/plans/due`))).toBe(false)
+    expect(paths().some((p) => p.includes('type=corrective'))).toBe(true)
+  })
+
+  it('puts the class of the pick into the address and into the request', async () => {
+    serve()
+    renderCalendarWithAddress('/admin/maintenance/calendar')
+    expect(await screen.findByTestId('calendar-empty')).toBeInTheDocument()
+    const pick = document.querySelector('select[name="class"]') as HTMLSelectElement
+    expect(pick.options).toHaveLength(3)
+    fireEvent.change(pick, { target: { value: 'k-2' } })
+    await waitFor(() => expect(screen.getByTestId('probe-url').textContent).toContain('class_id=k-2'))
+    await waitFor(() => expect(paths().some((p) => p.includes('plan_id=k-2'))).toBe(true))
+  })
+
+  it('keeps the filters in the address when the view changes', async () => {
+    serve()
+    renderCalendarWithAddress('/admin/maintenance/calendar?type=preventive&class_id=k-1')
+    expect(await screen.findByTestId('calendar-filtered-empty')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('calendar-view-week'))
+    await waitFor(() => expect(screen.getByTestId('probe-url').textContent).toContain('view=week'))
+    expect(screen.getByTestId('probe-url').textContent).toContain('type=preventive')
+    expect(screen.getByTestId('probe-url').textContent).toContain('class_id=k-1')
+    // The week asks for the same filtered rows.
+    await waitFor(() => expect(paths().some((p) => p.includes('type=preventive') && p.includes('plan_id=k-1'))).toBe(true))
+  })
+
+  it('clears the filters and asks the server without them', async () => {
+    serve()
+    renderCalendarWithAddress('/admin/maintenance/calendar?type=preventive&class_id=k-1')
+    expect(await screen.findByTestId('calendar-filtered-empty')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('filter-bar-clear'))
+    await waitFor(() => expect(screen.getByTestId('probe-url').textContent).not.toContain('type='))
+    expect(screen.getByTestId('probe-url').textContent).not.toContain('class_id=')
+    await waitFor(() => expect(paths().some((p) => !p.includes('type=') && !p.includes('plan_id='))).toBe(true))
+    expect(await screen.findByTestId('calendar-empty')).toBeInTheDocument()
+  })
+
+  it('keeps the calendar working when the list of the classes does not come', async () => {
+    serve(
+      [{ date: day(3), overdue: true, asset, class: { id: 'k', code: 'V', name: 'Vans' }, work_key: 'oil', work_name: 'Oil change', includes: [] }],
+      [{ id: 'o-1', number: 'WO-1', status: 'open', planned_date: day(12), asset }],
+      false,
+      'fail',
+    )
+    renderCalendarWithAddress('/admin/maintenance/calendar')
+    expect(await screen.findByTestId('calendar-order')).toHaveTextContent('WO-1')
+    // The pick of the class has no class to offer, and the calendar still works.
+    const pick = document.querySelector('select[name="class"]') as HTMLSelectElement
+    expect(pick.options).toHaveLength(1)
+    expect(screen.getByTestId('calendar-due-overdue')).toBeInTheDocument()
   })
 })
