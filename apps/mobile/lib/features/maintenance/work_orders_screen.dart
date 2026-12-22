@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../api/api_client.dart' show HttpGateway;
+import '../../api/api_client.dart' show PostCapableHttpGateway;
 import '../../bootstrap/navigation_bootstrap.dart' show apiClientProvider;
 import '../../i18n/i18n.dart';
 import '../../renderers/renderer_state_view.dart';
 import '../../renderers/task/task.dart' show TaskDetailScreen;
 import 'work_orders_controller.dart';
 
-/// The gateway the screen reads through: the app's one [ApiClient]. Tests
-/// override it with a fake gateway.
-final Provider<HttpGateway> maintenanceGatewayProvider = Provider<HttpGateway>(
-  (ref) => ref.watch(apiClientProvider),
-);
+/// The gateway the module reads and writes through: the app's one
+/// [ApiClient]. It is post-capable because the meter sheet of the module
+/// enters a reading (REQ-923 part 2). Tests override it with a fake
+/// gateway.
+final Provider<PostCapableHttpGateway> maintenanceGatewayProvider =
+    Provider<PostCapableHttpGateway>((ref) => ref.watch(apiClientProvider));
 
 /// Opens the generic task screen for a task id. Overridable in tests.
 typedef TaskScreenBuilder = Widget Function(String taskId);
