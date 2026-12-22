@@ -3,20 +3,23 @@
  *
  *  The list and the record are the panes of ONE screen (the rule 2a of the design system): the address
  *  `admin/maintenance/classes/:id` opens the record in the pane of the list. The server stays the authority. */
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAccess } from '@/auth/access'
 import { useAuth } from '@/auth/AuthContext'
+import { Banner } from '@/components/ui/Banner'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable'
 import { DetailHeader } from '@/components/ui/DetailHeader'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { FormSection } from '@/components/ui/FormSection'
 import { ListDetail } from '@/components/ui/listDetail'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
@@ -129,9 +132,16 @@ function MaintenanceClassesScreen() {
     },
   ]
 
-  const detail = record.data ? (
-    <ClassDetail klass={record.data} onClose={close} />
-  ) : null
+  // The pane of the record has three states of its own: the read of the class is in flight (a skeleton), it
+  // failed (a banner with a retry), and the empty pane belongs to the screen where no class is selected.
+  const detail =
+    selectedId == null ? null : record.isPending ? (
+      <ClassDetailSkeleton />
+    ) : record.isError ? (
+      <ClassDetailError onRetry={() => void record.refetch()} />
+    ) : record.data ? (
+      <ClassDetail klass={record.data} onClose={close} />
+    ) : null
 
   return (
     <>
@@ -225,30 +235,23 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
         }
       />
       <div className="lf-card__body">
-        <dl className="lf-form" data-testid="class-fields">
-          <div className="lf-form__row">
-            <dt className="lf-label">{t('maintenance.classes.code')}</dt>
-            <dd className="lf-control--mono" data-testid="class-code">
-              {klass.code}
-            </dd>
-          </div>
-          <div className="lf-form__row">
-            <dt className="lf-label">{t('maintenance.classes.name')}</dt>
-            <dd data-testid="class-name">{klass.name}</dd>
-          </div>
-          <div className="lf-form__row">
-            <dt className="lf-label">{t('maintenance.classes.state')}</dt>
-            <dd data-testid="class-active">
-              {t(klass.active ? 'maintenance.classes.active' : 'maintenance.classes.inactive')}
-            </dd>
-          </div>
-          <div className="lf-form__row">
-            <dt className="lf-label">{t('maintenance.classes.planStatus')}</dt>
-            <dd data-testid="class-plan-status">{t(planStatusId(klass.plan_status))}</dd>
-          </div>
+        {/* The facts of the record: the definition list of the system (a label column and the values that
+            line up under it), not the rows of a form — nothing here is written. */}
+        <dl className="lf-dl" data-testid="class-fields">
+          <dt>{t('maintenance.classes.code')}</dt>
+          <dd className="mono" data-testid="class-code">
+            {klass.code}
+          </dd>
+          <dt>{t('maintenance.classes.name')}</dt>
+          <dd data-testid="class-name">{klass.name}</dd>
+          <dt>{t('maintenance.classes.state')}</dt>
+          <dd data-testid="class-active">
+            {t(klass.active ? 'maintenance.classes.active' : 'maintenance.classes.inactive')}
+          </dd>
+          <dt>{t('maintenance.classes.planStatus')}</dt>
+          <dd data-testid="class-plan-status">{t(planStatusId(klass.plan_status))}</dd>
         </dl>
-        <section className="lf-form__section">
-          <h3 className="lf-form__title">{t('maintenance.classes.workTypes')}</h3>
+        <FormSection title={t('maintenance.classes.workTypes')}>
           <DataTable
             columns={workTypeColumns(t)}
             data={klass.work_types}
@@ -257,8 +260,66 @@ function ClassDetail({ klass, onClose }: { klass: MaintenanceClass; onClose: () 
             emptyMessage={t('maintenance.classes.noWorkTypes')}
             labels={{ loading: t('maintenance.common.loading'), retry: t('maintenance.common.retry') }}
           />
-        </section>
+        </FormSection>
       </div>
+    </div>
+  )
+}
+
+/** The record pane while its read is in flight: the head and the fields of the record, so the pane keeps the
+ *  shape it has when the record is open (rule 3: a loading state is a skeleton, never the empty text). */
+function ClassDetailSkeleton() {
+  const intl = useIntl()
+  const t = (id: string) => intl.formatMessage({ id })
+
+  return (
+    <div data-testid="class-detail-loading" aria-busy="true" aria-label={t('maintenance.common.loading')}>
+      <div className="lf-detail-head">
+        <div className="lf-detail-head__title">
+          <Skeleton width="45%" />
+        </div>
+      </div>
+      <div className="lf-card__body">
+        <dl className="lf-dl">
+          {[
+            { label: 30, value: 55 },
+            { label: 25, value: 75 },
+            { label: 20, value: 45 },
+            { label: 30, value: 60 },
+          ].map((row, i) => (
+            <Fragment key={i}>
+              <dt>
+                <Skeleton width={`${row.label}%`} />
+              </dt>
+              <dd>
+                <Skeleton width={`${row.value}%`} />
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      </div>
+    </div>
+  )
+}
+
+/** The record pane when its read failed: a banner that says so and a retry (rule 3: a load error is a banner
+ *  and a retry, never a silent empty pane). */
+function ClassDetailError({ onRetry }: { onRetry: () => void }) {
+  const intl = useIntl()
+  const t = (id: string) => intl.formatMessage({ id })
+
+  return (
+    <div className="lf-card__body" data-testid="class-detail-error">
+      <Banner
+        tone="danger"
+        action={
+          <Button variant="secondary" size="sm" onClick={onRetry} data-testid="class-record-retry">
+            {t('maintenance.common.retry')}
+          </Button>
+        }
+      >
+        {t('maintenance.classes.recordError')}
+      </Banner>
     </div>
   )
 }

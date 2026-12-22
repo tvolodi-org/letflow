@@ -1,5 +1,6 @@
-/** Harness fixtures of the equipment classes (BP-MAINTENANCE-24, M-6): the list with the record open and the
- *  empty list. Invented data only. Own file (one registry line). */
+/** Harness fixtures of the equipment classes (BP-MAINTENANCE-24, M-6): the list with the record open, the
+ *  empty list, the record that is still being read and the record whose read failed. Invented data only.
+ *  Own file (one registry line). */
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -45,28 +46,35 @@ const CLASSES = [
   },
 ]
 
-const routes = (rows: unknown[]): FixtureRoute[] => [
-  {
-    match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
-    reply: (state) => ({ status: 200, body: { rows: state === 'empty' ? [] : rows, next_cursor: null } }),
+/** What the read of one class answers: the class, nothing yet, or a failure. */
+type RecordMode = 'ok' | 'pending' | 'error'
+
+const listRoute = (rows: unknown[]): FixtureRoute => ({
+  match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
+  reply: (state) => ({ status: 200, body: { rows: state === 'empty' ? [] : rows, next_cursor: null } }),
+})
+
+const recordRoute = (mode: RecordMode): FixtureRoute => ({
+  match: (path, method) => /\/modules\/maintenance\/classes\/[^/]+$/.test(path) && method === 'GET',
+  // The read of the record never answers: the pane keeps its loading skeleton.
+  pending: mode === 'pending',
+  reply: (_s, path) => {
+    if (mode === 'error') {
+      return { status: 500, body: { type: 'about:blank', title: 'Fixture error', status: 500 } }
+    }
+    const id = decodeURIComponent(path.split('/').slice(-1)[0] ?? '')
+    const found = CLASSES.find((c) => c.id === id) ?? CLASSES[0]
+    return { status: 200, body: { ...found, card_count: 12 } }
   },
-  {
-    match: (path, method) => /\/modules\/maintenance\/classes\/[^/]+$/.test(path) && method === 'GET',
-    reply: (_s, path) => {
-      const id = decodeURIComponent(path.split('/').slice(-1)[0] ?? '')
-      const found = CLASSES.find((c) => c.id === id) ?? CLASSES[0]
-      return { status: 200, body: { ...found, card_count: 12 } }
-    },
-  },
+})
+
+const routes = (rows: unknown[], mode: RecordMode = 'ok'): FixtureRoute[] => [
+  listRoute(rows),
+  recordRoute(mode),
 ]
 
 /** The empty list: the server answers no class at all. */
-const emptyRoutes: FixtureRoute[] = [
-  {
-    match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
-    reply: () => ({ status: 200, body: { rows: [], next_cursor: null } }),
-  },
-]
+const emptyRoutes: FixtureRoute[] = [listRoute([])]
 
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
 const READER = { status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions: ['MaintenanceRead'] } }
@@ -86,4 +94,8 @@ export const maintenanceClassesScreens: HarnessScreen[] = [
   // The list with the record of the first class open in its pane (the rule 2a).
   { name: 'maintenance-classes', initialPath: '/classes/k-1', routePattern: 'classes/:id', routes: routes(CLASSES), render: page },
   { name: 'maintenance-classes-empty', initialPath: '/classes', routePattern: 'classes', routes: emptyRoutes, render: page },
+  // The record of the open class is still being read: the pane shows its skeleton.
+  { name: 'maintenance-classes-loading', initialPath: '/classes/k-1', routePattern: 'classes/:id', routes: routes(CLASSES, 'pending'), render: page },
+  // The read of the open class failed: the pane shows the banner and the retry.
+  { name: 'maintenance-classes-error', initialPath: '/classes/k-1', routePattern: 'classes/:id', routes: routes(CLASSES, 'error'), render: page },
 ]

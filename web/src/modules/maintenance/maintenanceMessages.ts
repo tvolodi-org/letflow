@@ -258,6 +258,7 @@ const en: Record<string, string> = {
   'maintenance.classes.empty': 'No equipment classes',
   'maintenance.classes.pick': 'Choose a class in the list to read it.',
   'maintenance.classes.loadError': 'The equipment classes could not be loaded.',
+  'maintenance.classes.recordError': 'The equipment class could not be loaded.',
   'maintenance.classes.noWorkTypes': 'This class has no work types.',
 }
 
@@ -510,6 +511,7 @@ const ru: Record<string, string> = {
   'maintenance.classes.empty': 'Классов оборудования нет',
   'maintenance.classes.pick': 'Выберите класс в списке, чтобы прочитать его.',
   'maintenance.classes.loadError': 'Не удалось загрузить классы оборудования.',
+  'maintenance.classes.recordError': 'Не удалось загрузить класс оборудования.',
   'maintenance.classes.noWorkTypes': 'В этом классе нет видов работ.',
 }
 
@@ -762,6 +764,7 @@ const kk: Record<string, string> = {
   'maintenance.classes.empty': 'Жабдық сыныптары жоқ',
   'maintenance.classes.pick': 'Оқу үшін тізімнен сыныпты таңдаңыз.',
   'maintenance.classes.loadError': 'Жабдық сыныптарын жүктеу мүмкін болмады.',
+  'maintenance.classes.recordError': 'Жабдық сыныбын жүктеу мүмкін болмады.',
   'maintenance.classes.noWorkTypes': 'Бұл сыныпта жұмыс түрлері жоқ.',
 }
 

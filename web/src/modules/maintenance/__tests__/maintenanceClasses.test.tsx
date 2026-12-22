@@ -127,6 +127,38 @@ describe('the equipment classes', () => {
     expect(await screen.findByText('This class has no work types.')).toBeInTheDocument()
   })
 
+  it('the record pane shows a skeleton while the class is read', async () => {
+    client.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
+      if (path === `${API}/classes`) return { rows: CLASSES, next_cursor: null }
+      // The read of the record never answers.
+      if (/\/classes\/[^/?]+$/.test(path)) return new Promise(() => {})
+      return { rows: [], next_cursor: null }
+    })
+    renderMaintenance('/admin/maintenance/classes/k-1', WITH_ALL)
+    expect(await screen.findByTestId('class-detail-loading')).toBeInTheDocument()
+    // The empty text of the pane belongs to a screen where no class is selected.
+    expect(screen.queryByTestId('class-pick')).not.toBeInTheDocument()
+  })
+
+  it('a failed record shows the banner and the retry reads it again', async () => {
+    let calls = 0
+    client.get.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/me/modules') return { installed_modules: [{ module_id: 'maintenance', version: '1.0.0' }] }
+      if (path === `${API}/classes`) return { rows: CLASSES, next_cursor: null }
+      if (/\/classes\/[^/?]+$/.test(path)) {
+        calls += 1
+        throw { status: 500, details: {} }
+      }
+      return { rows: [], next_cursor: null }
+    })
+    renderMaintenance('/admin/maintenance/classes/k-1', WITH_ALL)
+    expect(await screen.findByTestId('class-detail-error')).toBeInTheDocument()
+    expect(screen.getByText('The equipment class could not be loaded.')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('class-record-retry'))
+    await waitFor(() => expect(calls).toBeGreaterThan(1))
+  })
+
   it('a failed list shows the error and the retry reads it again', async () => {
     let calls = 0
     client.get.mockImplementation(async (path: string) => {
