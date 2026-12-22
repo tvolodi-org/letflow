@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../api/api_client.dart' show PostCapableHttpGateway;
 import '../../bootstrap/navigation_bootstrap.dart' show apiClientProvider;
 import '../../i18n/i18n.dart';
 import '../../renderers/renderer_state_view.dart';
 import '../../renderers/task/task.dart' show TaskDetailScreen;
+import 'maintenance_routes.dart';
 import 'work_orders_controller.dart';
 
 /// The gateway the module reads and writes through: the app's one
@@ -70,6 +72,14 @@ class _WorkOrdersScreenState extends ConsumerState<WorkOrdersScreen> {
       appBar: AppBar(
         title: Text(tr('maintenance.orders.title')),
         actions: [
+          // The equipment picker: the technician opens the meters of the
+          // item the search finds (slice g3-3).
+          IconButton(
+            key: const Key('maintenance-meters-entry'),
+            tooltip: tr('maintenance.meters.pick.title'),
+            icon: const Icon(Icons.speed),
+            onPressed: () => context.go(kMaintenanceMetersPath),
+          ),
           IconButton(
             key: const Key('maintenance-orders-refresh'),
             tooltip: tr('maintenance.orders.refresh'),
