@@ -54,8 +54,8 @@ const PLAN = {
   class: { id: 'k-1', code: 'PRESS', name: 'Presses' },
   combine_mode: 'absorb',
   works: [
-    { key: 'oil', name: 'Oil change' },
-    { key: 'inspection', name: 'Annual technical inspection' },
+    { key: 'oil', name: 'Oil change', period_value: 30, period_unit: 'day' },
+    { key: 'inspection', name: 'Annual technical inspection', period_value: 12, period_unit: 'month' },
   ],
   due: [
     { date: '2027-01-15', work_key: 'oil', includes: [] },
@@ -63,7 +63,37 @@ const PLAN = {
   ],
 }
 
+/** The class of the card (M-6): the class section of the tab Plan reads it (the code, the name and the work
+ *  types it repeats). The section is part of the tab Plan since the trunk of M-6 (BP-MAINTENANCE-24), so every
+ *  screen of this fixture answers the read of the class of the card. */
+const CLASS_ROW = {
+  id: 'k-1',
+  code: 'PRESS',
+  name: 'Presses',
+  active: true,
+  plan_status: 'active',
+  plan_resumed_on: null,
+  work_types: [
+    { key: 'oil', name: 'Oil change', period_value: 30, period_unit: 'day', checklist: '' },
+    { key: 'inspection', name: 'Annual technical inspection', period_value: 12, period_unit: 'month', checklist: '' },
+  ],
+  created_at: '2026-12-01T09:00:00Z',
+}
+
+/** The reads of the class section: the classes to pick and the class of the card. */
+const classReads: FixtureRoute[] = [
+  {
+    match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
+    reply: () => ({ status: 200, body: { rows: [CLASS_ROW], next_cursor: null } }),
+  },
+  {
+    match: (path, method) => path === '/api/v1/modules/maintenance/classes/k-1' && method === 'GET',
+    reply: () => ({ status: 200, body: CLASS_ROW }),
+  },
+]
+
 const routes: FixtureRoute[] = [
+  ...classReads,
   {
     match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/meters$/.test(path) && method === 'GET',
     reply: (state) => ({ status: 200, body: state === 'empty' ? { card: CARD, meters: [] } : METERS }),
@@ -104,6 +134,7 @@ const REFUSED_LOWER_VALUE = {
 /** The routes of the screen `maintenance-meters-refused`: the meters of the card, the plan of the card and the
  *  refusal of the reading (the value below the last one). */
 const refusedRoutes: FixtureRoute[] = [
+  ...classReads,
   {
     match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/meters$/.test(path) && method === 'GET',
     reply: () => ({ status: 200, body: METERS }),
@@ -119,6 +150,7 @@ const refusedRoutes: FixtureRoute[] = [
 ]
 /** The routes of the tab `Plan`: the plan of the card, and the empty plan (the equipment has no class yet). */
 const planRoutes: FixtureRoute[] = [
+  ...classReads,
   {
     match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
     reply: (state) => ({ status: 200, body: state === 'empty' ? { ...PLAN, class: null, works: [], due: [] } : PLAN }),
