@@ -81,7 +81,10 @@ class MetersController extends ChangeNotifier {
     if (!isValidMeterValue(value)) {
       return const MeterSubmitRefused(MeterRefusal.valueInvalid);
     }
-    final body = '$value|${note ?? ''}|$correction|${readAt ?? ''}';
+    // The meter is part of the entry: the server scopes an idempotency key
+    // to the tenant, not to the meter, so a key another meter would carry
+    // is refused with `idempotency_key_reuse`.
+    final body = '${meter.id}|$value|${note ?? ''}|$correction|${readAt ?? ''}';
     if (_entryKey == null || _entryBody != body) {
       _entryKey = newClientKey();
       _entryBody = body;
