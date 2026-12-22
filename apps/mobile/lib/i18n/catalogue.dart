@@ -8,9 +8,11 @@
 /// `pubspec.yaml`'s `flutter: assets:` list.
 library;
 
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 import 'ui_locale.dart';
@@ -97,9 +99,36 @@ String tr(String id, {String? uiLocale}) =>
 // `formatting_locale.dart`) explicitly, never relying on `intl`'s ambient
 // default locale (design §4.4's call-site discipline).
 
+/// Whether `intl`'s date symbols are installed (see [ensureDateFormatting]).
+bool _dateSymbolsReady = false;
+
+/// Installs `intl`'s date symbols and patterns, once.
+///
+/// `intl`'s own registry holds the `en_US` fallback only: a `DateFormat`
+/// for any other locale throws `LocaleDataException` until
+/// `initializeDateFormatting` has run. The app formats dates in the
+/// tenant's formatting locale, which is `en` (not `en_US`) for a tenant
+/// whose `default_locale` is `en` and for every device whose tag is not
+/// one of the supported ones (`formatting_locale.dart` falls back to `en`),
+/// so the symbols have to be loaded before the first format — whatever the
+/// locale is.
+///
+/// `intl` installs the data synchronously (the returned future only wraps
+/// the call), so the guard is safe to run from a synchronous formatter. It
+/// is called by [localizedDateFormat] itself, so no call site can forget
+/// it; `main()` calls it once at startup, so the cost is not paid during
+/// the first frame.
+void ensureDateFormatting() {
+  if (_dateSymbolsReady) return;
+  _dateSymbolsReady = true;
+  unawaited(initializeDateFormatting());
+}
+
 /// == `intl.DateFormat(pattern, formattingLocale)`.
-DateFormat localizedDateFormat(String pattern, String formattingLocale) =>
-    DateFormat(pattern, formattingLocale);
+DateFormat localizedDateFormat(String pattern, String formattingLocale) {
+  ensureDateFormatting();
+  return DateFormat(pattern, formattingLocale);
+}
 
 /// == `intl.NumberFormat.decimalPattern(formattingLocale)`.
 NumberFormat localizedDecimalFormat(String formattingLocale) =>

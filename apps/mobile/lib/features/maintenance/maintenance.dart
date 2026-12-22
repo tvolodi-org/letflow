@@ -2,4 +2,9 @@
 /// `lib/bootstrap/navigation_bootstrap.dart`.
 library;
 
-export 'maintenance_routes.dart' show maintenanceRoutes, kMaintenanceOrdersPath;
+export 'maintenance_routes.dart'
+    show
+        maintenanceRoutes,
+        kMaintenanceOrdersPath,
+        kMaintenanceMeterRoutePrefix,
+        kMaintenanceMetersPath;
