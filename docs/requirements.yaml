@@ -39309,8 +39309,8 @@ requirements:
   - id: REQ-551
     title: "Tenant label overrides, backend: tenant-scoped storage, :LabelsManage and a merged-catalog read with platform-default fallback"
     owner: ELIXIR-DEV
-    status: done
-    # synced 2026-12-22: 35568c499
+    status: in_progress
+    # synced 2026-12-22: 35568c499; not built: AC12 - the pull-request body does not list tenant notification templates, scheduled jobs and integration mappings as later requirement candidates
     stage: S7
     gh: 3180
     # Source: docs/migration/core-roadmap-20261014.md, "Customization beyond scripts" ("label overrides", line 106); docs/migration/decisions/0020-frontend-architecture.md, section "i18n is now on the critical path"; web/src/i18n/entitiesMessages.ts, loginMessages.ts, sessionLocale.ts; lib/letflow/identity/tenant.ex (settings keys locales and default_locale, @locale_regex). Written by the business analyst (T-0469) 2026-10-25, reworked after the gate: split into this backend requirement and REQ-553 (SPA merge). The REQ ids are chosen above the ids that open team branches already carry (REQ-546 to REQ-552). Not yet validated.
@@ -39428,8 +39428,8 @@ requirements:
   - id: REQ-546
     title: "GET /definitions/:id and GET /definitions/active/:name become :self_service reads (IMPL-525-B of REQ-525; SEC-525-R02 and SEC-525-R03)"
     owner: ELIXIR-DEV
-    status: done
-    # synced 2026-12-22: 7ee14a1a4, 6c643dd1c
+    status: in_progress
+    # synced 2026-12-22: 7ee14a1a4, 6c643dd1c; not built: AC13 - the SECURITY-REVIEWER code verdict and the REVIEWER verdict recorded and cited in the pull-request body (Refs #2535, not Closes): the bodies of #3193 and #3211 carry no verdict
     stage: S7
     gh: 3169
     # Source: GH #2535; lib/letflow/design/req525-definitions-services-self-service.md section 6 row IMPL-525-B, section 4 rulings SEC-525-R02 and SEC-525-R03 (RECORDED by SECURITY-REVIEWER, T-0427), section 5 acceptance criteria 1 to 8, section 7 documentation table row IMPL-525-B; code read: lib/letflow/routers/definitions.ex (authz_get "/active/:name" and authz_get "/:id") and test/fixtures/route_scope/tenant_wide_default_routes.txt (the lines "GET /definitions/:id DefinitionsRead" and "GET /definitions/active/:name DefinitionsRead"). Written by the business analyst (T-0439) 2026-10-25. Not yet validated.
