@@ -1,6 +1,7 @@
 # X4: the scan of a conclusion kept with its record
 
-**Design only. Nothing of slice X4 is built.** The owner answered O-8 on 19 Dec 2026: *"Keep the scan of the
+**The design of slice X4; all four slices (P1, X1, X2, X3) are built (22 Dec 2026).** The owner answered O-8 on
+19 Dec 2026: *"Keep the scan of the
 conclusion with the record? Yes, later (slice X4)."* Owner decision D-285 stays: the application registers and
 tracks the conclusions issued by others; it does not print or issue them.
 
@@ -232,10 +233,10 @@ BP-STOCK-59 is set to `implemented` when the code and the test are both there.
 
 ## 6. The process-map rows
 
-`BP-STOCK-59` in `docs/bp/stock.json`: "Keep the scan of the conclusion with the record". Status `partial` — the
-slice P1 (the document kind of the core attachment service, T-4907) and the slice X1 (the API of the files of a
-conclusion, T-4908) are built; the slice X2 (the Documents tab of the panel) and the slice X3 (the walkthrough and
-the browser scenario) are not, and X3 sets the row to `implemented`. The rows of the register itself (`BP-STOCK-57`
+`BP-STOCK-59` in `docs/bp/stock.json`: "Keep the scan of the conclusion with the record". Status `implemented` — the
+slices P1 (the document kind of the core attachment service, T-4907), X1 (the API of the files of a conclusion,
+T-4908), X2 (the Documents tab of the panel, T-4909) and X3 (the walkthrough and the browser scenario, T-4910) are
+built; the row is `implemented`. The rows of the register itself (`BP-STOCK-57`
 and `BP-STOCK-58`) are `implemented`: the slices S1 to S5 and S8 to S10 of [conclusions.md](conclusions.md) are on
 the trunk.
 
