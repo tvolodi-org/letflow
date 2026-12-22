@@ -126,6 +126,18 @@ describe('the meters of an equipment card', () => {
     expect(rows[1]).not.toHaveTextContent('u-')
   })
 
+  it('shows the date of the reading in the mono style of a table (never wrapped)', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    const table = await openMetersTab()
+    const row = table.querySelectorAll('[data-testid="meters-row"]')[0]
+    const dateCell = Array.from(row.querySelectorAll('td')).find((cell) =>
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(cell.textContent ?? ''),
+    )
+    expect(dateCell).toBeDefined()
+    expect(dateCell).toHaveClass('mono')
+  })
+
   it('shows the empty state when the equipment has no meter yet', async () => {
     serve({ card: CARD, meters: [] })
     renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
