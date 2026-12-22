@@ -1672,7 +1672,9 @@
     "tasks": [
       {
         "actor": "TENANT_ADMIN",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.put_combine_mode"
         ],
@@ -1680,20 +1682,26 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
           "lib/letflow/modules/maintenance/settings.ex",
-          "lib/letflow/modules/maintenance/maintenance.ex"
+          "lib/letflow/modules/maintenance/maintenance.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
+          "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
         ],
         "result": "the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid"
       },
       {
         "actor": "TENANT_ADMIN",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.combine_mode"
         ],
         "route": "GET /api/v1/modules/maintenance/settings",
         "code_refs": [
           "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/settings",
-          "lib/letflow/modules/maintenance/settings.ex"
+          "lib/letflow/modules/maintenance/settings.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
+          "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
         ],
         "result": "200 with combine_mode (absorb when unset)"
       },

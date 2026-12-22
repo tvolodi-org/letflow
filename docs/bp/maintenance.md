@@ -920,9 +920,9 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Steps.**
 
-1. **TENANT_ADMIN**: call `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.put_combine_mode`
+1. **TENANT_ADMIN**: screen `admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.put_combine_mode`
    Result: the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid
-2. **TENANT_ADMIN**: call `GET /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`
+2. **TENANT_ADMIN**: screen `admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `GET /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`
    Result: 200 with combine_mode (absorb when unset)
 3. **TENANT_ADMIN**: screen `admin/maintenance/settings (the company setting of the module: the combine mode, absorb or add up; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `GET /api/v1/modules/maintenance/settings`, `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`, `Letflow.Modules.Maintenance.Settings.put_combine_mode`
    Result: the stored mode is read into the form and saved by one button; a reader (MaintenanceRead alone) sees the mode and no Save; the save needs MaintenancePlanManage; the server is the authority (it refuses another value with 422 combine_mode_invalid) and the page shows its plain reason
