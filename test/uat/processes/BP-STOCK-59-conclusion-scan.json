@@ -39,7 +39,7 @@
       "id": "w2",
       "positional_ok": "the list of the files of THIS conclusion is filtered by its own owner, so the first entry is the one of this run",
       "actor": "storekeeper",
-      "says": "A new conclusion holds no file: the list is there and it is empty.",
+      "says": "A new conclusion holds no file: the list of the files is `present` (the key is there; the list holds nothing yet) and it is empty.",
       "do": {"api": "GET", "path": "/api/v1/modules/stock/conclusions/${conclusion_id}/attachments"},
       "expect": {
         "status": 200,
@@ -53,7 +53,7 @@
     {
       "id": "w3",
       "actor": "storekeeper",
-      "says": "Add the scan: the PDF of the paper the authority gave. The type of the file is decided by its bytes, not by the type declared here.",
+      "says": "Add the scan: the PDF of the paper the authority gave. The type of the file is decided by its bytes, not by the type declared here. The uploader is `present` (the key is there; it may be empty).",
       "do": {
         "upload": {
           "api": "POST",
