@@ -164,6 +164,9 @@ export function orderTypeMessageId(type: string | null | undefined): string | nu
 export function orderTypeTone(type: string | null | undefined): StatusTone {
   if (type === 'corrective') return 'warning'
   if (type === 'preventive') return 'info'
+  return 'neutral'
+}
+
 /** The node of the process `maintenance_work_order` that the technician completes (REQ-897). */
 export const WORK_NODE_ID = 'maintenance_work'
 /** My work orders reads at most this many inbox pages of this size; beyond that the list is cut (UAT assumption). */

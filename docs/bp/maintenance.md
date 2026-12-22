@@ -1167,7 +1167,9 @@ One security row for BP-MAINTENANCE-24..30: a class, plan, meter or reading of t
 
 ## Orphans (docs/bp/orphans-maintenance.md)
 
-The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-maintenance.md`).
+| function | file:line | what it does | history | why it exists | proposed action |
+|---|---|---|---|---|---|
+| plans -> MaintenancePlansPage | `web/src/modules/maintenance/maintenanceRoutes.tsx::MaintenancePlansPage` | the plans of the equipment classes with the status actions (pause, resume, end) | REQ-916 part 2, slice g2-1 (T-4954) | the screen of the partial BP-MAINTENANCE-26 (REQ-916): the row names the server side only and names this screen with the last slice of the feature (the run button, the caps screen), so the item stays an orphan until then | give a process |
 
 ## Gaps of the area
 
