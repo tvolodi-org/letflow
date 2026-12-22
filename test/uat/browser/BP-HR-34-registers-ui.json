@@ -4,8 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B10 (BP-HR-34): the Chief HR Officer of the company reads the contract register and the assignment register, moves between the two registers and narrows the assignment register by a period. The assignment row is written by the approval of a hiring order (the run of BP-HR-31): the run takes the surname of that hired invented person (D-261) as an input, sees their row, sees it go when the period ends before the assignment began and sees it again when the period begins later than the assignment did (the assignment is open). Not asserted here: a row of the contract register, because the posting of a contract into that register is not built yet; of that register the run reads the answer and the columns only. The refusal step: the tenant administrator holds no HR grant and the route answers him 403.",
+  "description": "HR slice H3, row B10 (BP-HR-34): the Chief HR Officer of the company reads the contract register and the assignment register, moves between the two registers and narrows the assignment register by a period. The assignment row is written by the approval of a hiring order, so the file hires its own candidate through the product's own routes (the hiring, its application step, its contract step, the approval of the contract and the approval of the hiring order) and reads the row of that hire: the candidate is an invented person (D-261) whose names carry the run id, so the row of this file cannot collide with the row of another file of the block. Not asserted here: a row of the contract register, because the posting of a contract into that register is not built yet; of that register the run reads the answer and the columns only. The refusal step: a user who holds no HR grant is refused. It is the DIRECTOR of the block (the role TENANT_AUDITOR, which carries only the permission of the orders that wait for a signature), not the tenant administrator: the company of the block is shared, and the earlier files of the block (BP-HR-02, BP-HR-03, BP-HR-04) give the HR permission to the role of the administrator, so the administrator of the company is not the user without the HR grant any more. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the file itself: a fresh company has no organisation at all, so the administrator of the company writes the legal company, the site, the unit and the position (the HR officer may not: the write of the organisation is an ordinary permission and a tenant may not grant it). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -13,27 +12,189 @@
     "hr_officer_password",
     "tenant_admin_username",
     "tenant_admin_password",
-    "employee_surname"
+    "director_username",
+    "director_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     },
     "tenant_admin": {
-      "login": "password",
-      "username": "${tenant_admin_username}",
-      "password": "${tenant_admin_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "director": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S3",
+      "actor": "director",
+      "says": "The director of the block signs in on the same address with the credentials of the setup file: the role of the director carries the permission of the orders that wait for a signature and nothing else of the HR module, so the registers of the company are not his.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${director_username}" } },
+        { "fill": { "Password": "${director_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR34-LE-${run_id}", "name": "UAT HR34 holding ${run_id}", "bin": "990000000034", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the candidate belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR34-SITE-${run_id}", "name": "UAT HR34 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the hiring order names the unit.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR34-UNIT-${run_id}", "name": "UAT HR34 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the candidate: the contract names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR34-POS-${run_id}", "name": "UAT HR34 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the card of the candidate of the run through the product's own route: the card and the org employee are written in one transaction. The card starts as a candidate, and the approval of the hiring order of the run sets it working.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR34-${run_id}",
+          "surname": "Уат-HR34-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "candidate",
+          "iin": "900000000034",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "hired_card_id": "$.record_id" }
+    },
+    {
+      "id": "H1",
+      "actor": "hr_officer",
+      "says": "The hiring of the run starts: the product's own route opens the process of the hiring, and the id of the process is kept.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/hirings", "body": {} },
+      "expect": { "status": 201 },
+      "save": { "hiring_id": "$.id" }
+    },
+    {
+      "id": "H2",
+      "actor": "hr_officer",
+      "says": "The application step of the hiring: the card of the candidate is the evidence of the step, so the step is completed with the id of the card.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/application/complete", "body": { "employee_id": "${hired_card_id}" } },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H3",
+      "actor": "hr_officer",
+      "says": "The contract step of the hiring: the body IS the contract. The id of the contract is kept: the hiring is the only place the web can learn it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/contract/complete",
+        "body": {
+          "kind": "open_ended",
+          "contract_date": "${previous_month_year}-01-01",
+          "start_date": "${previous_month_year}-01-01",
+          "position_id": "${position_id}",
+          "unit_id": "${org_unit_id}",
+          "salary": "150000",
+          "work_place": "UAT: офис 1",
+          "probation_months": 3,
+          "probation_from": "${previous_month_year}-01-01",
+          "probation_to": "${previous_month_year}-04-01"
+        }
+      },
+      "expect": { "status": 200 },
+      "save": { "contract_id": "$.contract_id" }
+    },
+    {
+      "id": "H4",
+      "actor": "hr_officer",
+      "says": "The contract is approved: it gets its number and is posted to the contract register. An approved contract is the evidence of the hiring order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/contracts/${contract_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H5",
+      "actor": "hr_officer",
+      "says": "The hiring order of the run: the body names the contract and nothing else, and the server copies the position, the unit and the start date from it. The basis carries the run id, so the order of this file is found in the shared register by its own basis.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "hiring",
+          "order_date": "${previous_month_year}-01-01",
+          "basis": "UAT: приказ о приёме ${run_id}",
+          "employees": ["${hired_card_id}"],
+          "body": { "contract_id": "${contract_id}" }
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "hiring_order_id": "$.record_id" }
+    },
+    {
+      "id": "H6",
+      "actor": "hr_officer",
+      "says": "The hiring order is executed and approved: the card of the candidate becomes working and the row of the assignment register is written (the row of the assignment register is written by the approval of the hiring order and by nothing else).",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${hiring_order_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
     {
       "id": "U1",
       "actor": "hr_officer",
@@ -80,20 +241,20 @@
       "actor": "hr_officer",
       "says": "The assignment of the hired person is a row; a period that ends before the assignment began holds no such row; without that end and with a later begin the open assignment is a row again.",
       "ui": [
-        { "expect_row": "${employee_surname}" },
+        { "expect_row": "Уат-HR34-${run_id}" },
         { "fill": { "По дату": "01-01-2000" } },
-        { "expect_not_text": "${employee_surname}" },
+        { "expect_not_text": "Уат-HR34-${run_id}" },
         { "screenshot": "registers-period-before" },
         { "fill": { "По дату": "31-12-2099" } },
         { "fill": { "С даты": "30-12-2099" } },
-        { "expect_row": "${employee_surname}" },
+        { "expect_row": "Уат-HR34-${run_id}" },
         { "screenshot": "registers-period-open" }
       ]
     },
     {
       "id": "U6",
-      "actor": "tenant_admin",
-      "says": "The refusal: the tenant administrator holds no HR grant, so the registers of the company are not his.",
+      "actor": "director",
+      "says": "The refusal: the director holds no HR grant (his role carries only the permission of the orders that wait for a signature), so the registers of the company are not his.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/registers/contracts" },
       "expect": { "status": 403 }
     }

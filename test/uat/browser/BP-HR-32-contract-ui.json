@@ -4,30 +4,86 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B9 (BP-HR-32): the Chief HR Officer of the company concludes a labour contract in the panel of the hiring. The form of the contract is the step 2 of the hiring, and the forms of the steps live in the panel of the hiring (the owner rule of 15 Dec 2026): there is no page of the contract of its own. The run refuses a fixed-term contract without an end date and a probation that starts after it ends, then saves the contract and completes the step. The candidate is an invented person (D-261): its names are written here, its personnel number is an input of the run (the org employee code is unique in the company, so the run may not repeat it). The org unit and the position are inputs of the run too: the run does not create the org structure, and the contract names both. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ). The contract of the run stays with the card of the candidate: a contract is not deleted, so the cleanup only reads the hiring.",
+  "description": "HR slice H3, row B9 (BP-HR-32): the Chief HR Officer of the company concludes a labour contract in the panel of the hiring. The form of the contract is the step 2 of the hiring, and the forms of the steps live in the panel of the hiring (the owner rule of 15 Dec 2026): there is no page of the contract of its own. The run refuses a fixed-term contract without an end date and a probation that starts after it ends, then saves the contract and completes the step. The candidate is an invented person (D-261): its names are written here and carry the run id, so the card of the run cannot collide with the card of another file of the block; its personnel number is the code of the org employee, which is unique in the company, so it carries the run id too. The org unit and the position are written by the file itself: a fresh company has no organisation at all, so the administrator of the company writes the legal company, the site, the unit and the position (the HR officer may not: the write of the organisation is an ordinary permission and a tenant may not grant it), and the contract names both of them. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ) and the year of the run comes from the run itself (a run in January names the year before). The contract of the run stays with the card of the candidate: a contract is not deleted, so the cleanup only reads the hiring. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs both of its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "org_unit_name",
-    "org_position_name",
-    "personnel_number"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR32-LE-${run_id}", "name": "UAT HR32 holding ${run_id}", "bin": "990000000032", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the candidate belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR32-SITE-${run_id}", "name": "UAT HR32 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the candidate: the card of the candidate belongs to a unit, and the picker of the application names the unit with its code.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR32-UNIT-${run_id}", "name": "UAT HR32 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the candidate: the contract names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR32-POS-${run_id}", "name": "UAT HR32 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
     {
       "id": "U1",
       "actor": "hr_officer",
@@ -67,18 +123,18 @@
     {
       "id": "U5",
       "actor": "hr_officer",
-      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done.",
+      "says": "Fill the application of the candidate and complete the step: the card of the candidate is created and the step is done. The names of the candidate and the personnel number carry the run id, so the card of this run cannot collide with the card of another file of the block.",
       "ui": [
         {
           "fill": {
-            "Фамилия": "Айбын",
+            "Фамилия": "Уат-HR32-${run_id}",
             "Имя": "Алия",
             "Отчество": "Сериковна",
-            "Табельный номер": "${personnel_number}"
+            "Табельный номер": "T-HR32-${run_id}"
           }
         },
         { "select": { "Пол": "Женский" } },
-        { "select": { "Структурное подразделение": "${org_unit_name}" } },
+        { "select": { "Структурное подразделение": "UAT HR32 unit ${run_id} (UAT-HR32-UNIT-${run_id})" } },
         { "click": "Создать кандидата и выполнить шаг" },
         { "expect_text": "Карточка кандидата создана, шаг заявки выполнен." }
       ]
@@ -101,13 +157,13 @@
       "ui": [
         {
           "fill": {
-            "Дата договора": "15-12-2026",
-            "Дата начала работы": "01-01-2027"
+            "Дата договора": "01-01-${previous_month_year}",
+            "Дата начала работы": "01-02-${previous_month_year}"
           }
         },
         { "select": { "Вид договора": "Срочный" } },
-        { "select": { "Подразделение": "${org_unit_name}" } },
-        { "select": { "Должность": "${org_position_name}" } },
+        { "select": { "Подразделение": "UAT HR32 unit ${run_id} (UAT-HR32-UNIT-${run_id})" } },
+        { "select": { "Должность": "UAT HR32 position ${run_id} (UAT-HR32-POS-${run_id})" } },
         { "fill": { "Оклад (тенге)": "150000" } },
         { "click": "Сохранить договор и выполнить шаг" },
         { "expect_readable_refusal": "Дата окончания" }
@@ -120,8 +176,8 @@
       "ui": [
         { "select": { "Вид договора": "Бессрочный" } },
         { "fill": { "Испытательный срок (месяцев)": "3" } },
-        { "fill": { "Испытательный срок с": "01-03-2027" } },
-        { "fill": { "Испытательный срок по": "01-02-2027" } },
+        { "fill": { "Испытательный срок с": "01-03-${previous_month_year}" } },
+        { "fill": { "Испытательный срок по": "01-02-${previous_month_year}" } },
         { "click": "Сохранить договор и выполнить шаг" },
         { "expect_readable_refusal": "Испытательный срок по" }
       ]
@@ -131,7 +187,7 @@
       "actor": "hr_officer",
       "says": "Fill the contract the way the rules read it and save it: the contract is written and the step is done.",
       "ui": [
-        { "fill": { "Испытательный срок по": "01-06-2027" } },
+        { "fill": { "Испытательный срок по": "01-06-${previous_month_year}" } },
         { "fill": { "Место работы": "UAT: офис 1" } },
         { "screenshot": "the contract of the run" },
         { "click": "Сохранить договор и выполнить шаг" },
