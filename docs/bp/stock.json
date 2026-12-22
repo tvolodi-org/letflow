@@ -37,6 +37,7 @@
     ],
     "status": "implemented",
     "scenario": "test/uat/processes/BP-01-receive-goods.json",
+    "browser_scenario": "yes: test/uat/browser/BP-STOCK-01-receive-goods-ui.json (the receipt of the run in the throw-away company of the run: the form (item, place, quantity), the saved draft, the posting of the administrator and the balance of the item at the place read back on the Balances screen)",
     "tasks": [
       {
         "actor": "STOREKEEPER",
