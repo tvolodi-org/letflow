@@ -441,8 +441,9 @@ void main() {
   });
 
   test('MS13: the route of the meters of a card is registered', () {
-    expect(kMaintenanceMetersPath, '/maintenance/cards/:cardId/meters');
+    expect(kMaintenanceCardMetersPath, '/maintenance/cards/:cardId/meters');
     expect(kMaintenanceMeterRoutePrefix, '/maintenance/cards');
+    expect(kMaintenanceMetersPath, '/maintenance/meters');
   });
 
   testWidgets('MS14: the note is capped in bytes, the measure of the server', (

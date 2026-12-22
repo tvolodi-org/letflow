@@ -266,6 +266,19 @@ const en: Record<string, string> = {
   'maintenance.classes.loadError': 'The equipment classes could not be loaded.',
   'maintenance.classes.recordError': 'The equipment class could not be loaded.',
   'maintenance.classes.noWorkTypes': 'This class has no work types.',
+
+  'maintenance.settings.title': 'Maintenance settings',
+  'maintenance.settings.lede': 'How the planned works of the equipment combine on one date.',
+  'maintenance.settings.combineMode': 'How the works are combined',
+  'maintenance.settings.absorb': 'Absorb: one work order per date',
+  'maintenance.settings.absorbText': 'The order of the longer work carries the shorter work in its checklist.',
+  'maintenance.settings.addUp': 'Add up: one work order per work',
+  'maintenance.settings.addUpText': 'Every work gets its own work order on its due date.',
+  'maintenance.settings.example': 'Example: a monthly check and a quarterly lubrication meet every third month. Absorb makes one order for the lubrication whose checklist includes the check; add up makes two orders, one per work.',
+  'maintenance.settings.appliesLater': 'A change applies to dates not yet generated; orders already made keep their shape.',
+  'maintenance.settings.save': 'Save the setting',
+  'maintenance.settings.saved': 'The setting is saved.',
+  'maintenance.error.combine_mode_invalid': 'This mode of combining the works is not one the server accepts.',
 }
 
 const ru: Record<string, string> = {
@@ -525,6 +538,19 @@ const ru: Record<string, string> = {
   'maintenance.classes.loadError': 'Не удалось загрузить классы оборудования.',
   'maintenance.classes.recordError': 'Не удалось загрузить класс оборудования.',
   'maintenance.classes.noWorkTypes': 'В этом классе нет видов работ.',
+
+  'maintenance.settings.title': 'Настройки обслуживания',
+  'maintenance.settings.lede': 'Как работы по обслуживанию объединяются в одну дату.',
+  'maintenance.settings.combineMode': 'Как объединяются работы',
+  'maintenance.settings.absorb': 'Поглотить: один наряд на дату',
+  'maintenance.settings.absorbText': 'Наряд по более длинной работе включает короткую работу в свой чек-лист.',
+  'maintenance.settings.addUp': 'Сложить: один наряд на каждую работу',
+  'maintenance.settings.addUpText': 'Каждая работа получает свой наряд на своей дате.',
+  'maintenance.settings.example': 'Пример: ежемесячная проверка и ежеквартальная смазка совпадают каждый третий месяц. При «поглотить» получается один наряд на смазку, в чек-лист которого входит проверка; при «сложить» — два наряда, по одному на каждую работу.',
+  'maintenance.settings.appliesLater': 'Изменение действует на даты, которые ещё не созданы; уже созданные наряды остаются такими же.',
+  'maintenance.settings.save': 'Сохранить настройку',
+  'maintenance.settings.saved': 'Настройка сохранена.',
+  'maintenance.error.combine_mode_invalid': 'Такой режим объединения работ сервер не принимает.',
 }
 
 const kk: Record<string, string> = {
@@ -784,6 +810,19 @@ const kk: Record<string, string> = {
   'maintenance.classes.loadError': 'Жабдық сыныптарын жүктеу мүмкін болмады.',
   'maintenance.classes.recordError': 'Жабдық сыныбын жүктеу мүмкін болмады.',
   'maintenance.classes.noWorkTypes': 'Бұл сыныпта жұмыс түрлері жоқ.',
+
+  'maintenance.settings.title': 'Қызмет көрсету баптаулары',
+  'maintenance.settings.lede': 'Жабдықтың жоспарланған жұмыстары қалай бір күнге біріктіріледі.',
+  'maintenance.settings.combineMode': 'Жұмыстар қалай біріктіріледі',
+  'maintenance.settings.absorb': 'Сіңіріп біріктіру: бір күнге бір тапсырма',
+  'maintenance.settings.absorbText': 'Ұзақ жұмыс тапсырмасының тізіміне қысқа жұмыс кіреді.',
+  'maintenance.settings.addUp': 'Қосып есептеу: әр жұмысқа бір тапсырма',
+  'maintenance.settings.addUpText': 'Әр жұмыс өз мерзімінде өз тапсырмасын алады.',
+  'maintenance.settings.example': 'Мысал: айлық тексеру мен тоқтамалы майлау үшінші айда кездеседі. «Сіңіріп біріктіру» жағдайында майлауға бір тапсырма жасалады және оның тізіміне тексеру кіреді; «қосып есептеу» жағдайында екі тапсырма болады, әр жұмысқа бір.',
+  'maintenance.settings.appliesLater': 'Өзгеріс әлі жасалмаған күндерге қолданады; жасалған тапсырмалар өз көрінісін қолдайды.',
+  'maintenance.settings.save': 'Баптауды сақтау',
+  'maintenance.settings.saved': 'Баптау сақталды.',
+  'maintenance.error.combine_mode_invalid': 'Жұмыстарды біріктірудің осы режимі сервер қабылдамайды.',
 }
 
 export const maintenanceMessages: Record<MaintenanceUiLocale, Record<string, string>> = { en, ru, kk }
