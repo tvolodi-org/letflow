@@ -155,6 +155,7 @@ defmodule Letflow.Api.PermissionMatrixTest do
            Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Stock.manifest()) ++
            Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Assets.manifest()) ++
            Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Maintenance.manifest()) ++
+           Letflow.Modules.Catalog.permissions_of(Letflow.Modules.MesCore.manifest()) ++
            Letflow.Modules.Catalog.permissions_of(Letflow.Modules.Hr.manifest()))
         |> Enum.map(&Atom.to_string/1)
         |> Enum.sort()
