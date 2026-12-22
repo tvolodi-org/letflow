@@ -58,6 +58,13 @@ of a year series and the contract of a hiring), the record a file hires for itse
 writes the assignment row and the end date of the probation) and the refusal of a shared company
 (the user without the HR grant is the director, not the administrator); read at origin/main
 (`32969bd4b`), 22 Dec 2026.
+T-4997 (22 Dec 2026) converted the last seven files of the block (BP-HR-35, BP-HR-41, BP-HR-52,
+BP-HR-71, BP-HR-72, BP-HR-92, BP-HR-93) and wrote the four rules they needed: the grant of the role
+of the HR officer (a file does not take the grant of the setup file back in a shared company), the
+user without the HR grant (the director), the year of the company's own calendar (the take-over is
+skipped when the year is open already) and the date on the Russian screen (the day first, the day
+and the month of the file itself); it also named the three HR walk files that are in no line of
+the block of the night; read at origin/main (`83c82e1f2`), 22 Dec 2026.
 
 ## 1. What a browser scenario is
 
@@ -358,9 +365,9 @@ roles of docs/roles.md they hold:
 
 | persona | role | the grant of the company | the files of the block that name it in their inputs today |
 |---|---|---|---|
-| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | `HrAccess` on the role TENANT_ADMIN (BP-HR-02 grants it through the card of the roles) | BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04 (the whole file runs as the administrator), BP-HR-21-orders-ui and BP-HR-21-new-order-menu-ui (the organisation of the run), BP-HR-34, BP-HR-71 |
-| `hr_officer` | TASK_WORKER | `HrAccess` on the role TASK_WORKER | the fifteen files from BP-HR-21 to BP-HR-93 |
-| `director` | TENANT_AUDITOR | `HrOrdersSignRead` on the role TENANT_AUDITOR | BP-HR-72 |
+| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | `HrAccess` on the role TENANT_ADMIN (BP-HR-02 grants it through the card of the roles) | seventeen of the nineteen member files: every one except BP-HR-92 and BP-HR-93 (they need the calendar only). The administrator writes the organisation of the run (the legal company, the site, the unit and the position), because the write of the organisation is an ordinary permission a tenant may not grant |
+| `hr_officer` | TASK_WORKER | `HrAccess` on the role TASK_WORKER | the fifteen member files from BP-HR-21 to BP-HR-93: every one except the four that run as the administrator alone (BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04) |
+| `director` | TENANT_AUDITOR | `HrOrdersSignRead` on the role TENANT_AUDITOR | BP-HR-34, BP-HR-71 and BP-HR-72 (the orders that wait for a signature, and the refusal of a file) |
 
 T-4995 (part 1 of 3, 22 Dec 2026) converted the first six files of the block to the inputs of the
 setup file: BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04,
@@ -403,8 +410,43 @@ converted by T-4996 (22 Dec 2026) the same way. Three rules came with them:
   more. The user without the HR grant is the DIRECTOR of the block (the role TENANT_AUDITOR, which
   carries only the permission of the orders that wait for a signature).
 
-The files of part 3 (BP-HR-35 .. BP-HR-93) still name the fixed company `sss-co` and the fixed
-inputs of their own; they are converted by that task.
+The files of part 3 (BP-HR-35, BP-HR-41, BP-HR-52, BP-HR-71, BP-HR-72, BP-HR-92 and BP-HR-93)
+were converted by T-4997 (22 Dec 2026) the same way. Four rules came with them:
+
+- THE GRANT OF THE ROLE OF THE HR OFFICER. The role of the HR officer of the block is the role
+  the setup file bound to its group (TASK_WORKER), and the setup file granted the HR permission
+  to it. A file that grants the HR permission itself (BP-HR-71) names that role in the body of
+  the PUT, and it does NOT take the grant back in its cleanup: the company of the block is
+  shared, and the files of the block that run after it need the HR permission of that role. The
+  cleanup writes the grant of the setup file once more.
+- THE USER WITHOUT THE HR GRANT IS THE DIRECTOR. The rule of part 2 holds for the whole rest of
+  the block: the administrator of the company holds the HR permission already (the earlier files
+  of the block granted it to the role TENANT_ADMIN), so the refusal of a file is the DIRECTOR
+  (the role TENANT_AUDITOR, which carries only the permission of the orders that wait for a
+  signature). BP-HR-71 refused the documents of the employee with the administrator and now
+  refuses them with the director.
+- THE YEAR OF THE COMPANY'S OWN CALENDAR. A day can only be written into a year the company has
+  opened (the server refuses it with `calendar_year_not_taken`), and the second take-over of a
+  year is refused with `calendar_year_taken`. A file of the block that writes days of the
+  calendar (BP-HR-92, BP-HR-93) therefore reads the calendar of the year first (the answer says
+  whose calendar it is, `source`), and takes the year over only when the year is not the
+  company's own yet: the step carries `skip_if: {"var": "calendar_source", "equals": "company"}`
+  and a skipped step is not a failure. The dates of two files of the block must differ (a date
+  that is already there is refused with `calendar_day_exists`), and the days of the country are
+  in the company after the take-over, so a file picks a day the country's calendar does not hold.
+- THE DATE ON THE RUSSIAN SCREEN. The working calendar writes a date as the day first
+  (ДД-ММ-ГГГГ) and the field of the screen converts a pasted year-first text into that form
+  (the mask of the date field), so a file types the day and the month itself and takes the year
+  of the run (`previous_month_year`). The leave form of BP-HR-52 is a date field too, so its two
+  days are written the same way; the span is five working days of February, a month without a day
+  of the country's calendar (the count of the leave asks the country for the year, and the pack of
+  the country holds the year 2026 only).
+
+Three files of the HR walks are NOT in the block of the night and still name the fixed company
+`sss-co` of their own: BP-HR-23-order-register-ui, BP-HR-25-bonus-order-ui and
+BP-HR-82-transfer-print-ui. The list of the night is
+`project/scripts/nightly-browser-specs.txt` of the TEAM repository (the block `hr`, nineteen
+member files); the three files above are in no line of it.
 
 ## 7. The column `browser_scenario`
 
