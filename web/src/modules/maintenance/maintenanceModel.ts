@@ -30,6 +30,13 @@ export const REASONS = [
   'order_source_invalid',
   'assignee_not_found',
   'idempotency_key_reuse',
+  // M-6: the checks of the equipment classes (classes.ex).
+  'class_code_taken',
+  'code_invalid',
+  'name_required',
+  'work_types_invalid',
+  'work_type_invalid',
+  'work_type_key_duplicate',
 ] as const
 
 export type Reason = (typeof REASONS)[number]
@@ -97,6 +104,91 @@ export function photoErrorId(err: unknown): string {
 
 /** Characters as the server counts them (code points), not UTF-16 units. */
 export const codePoints = (text: string) => Array.from(text).length
+
+// --- the equipment classes (M-6): the rules of the server, mirrored for the form --------------------
+// The server stays the authority (classes.ex): these checks only save a round trip. Every number below
+// is the server's own: the list of the work types (1..20), the key (at most 32 characters), the name
+// (at most 200), the period (1..3650 days or 1..120 months) and the checklist (at most 4000 bytes).
+
+export const MAX_WORK_TYPES = 20
+export const MAX_CLASS_NAME = 200
+export const MAX_WORK_TYPE_KEY = 32
+export const MAX_CHECKLIST = 4000
+export const MAX_PERIOD_DAYS = 3650
+export const MAX_PERIOD_MONTHS = 120
+
+/** The unit of the period of a work type. */
+export type PeriodUnit = 'day' | 'month'
+
+/** One row of the work-type editor of a class: what the user writes before the class is saved. */
+export interface WorkTypeDraft {
+  key: string
+  name: string
+  period_value: number
+  period_unit: PeriodUnit
+  checklist: string
+}
+
+const CLASS_CODE_RE = /^[A-Za-z0-9_.-]{1,32}$/
+const WORK_TYPE_KEY_RE = /^[a-z0-9_]{1,32}$/
+
+/** The anchored patterns of the server (`\A...\z` in Elixir). The JavaScript `$` also matches before a
+ *  line terminator at the end of the text, so the matched text has to be the whole value. */
+function matches(pattern: RegExp, value: string): boolean {
+  const m = pattern.exec(value)
+  return m !== null && m[0].length === value.length
+}
+
+/** The bytes of a text, as the server counts them (`byte_size/1`). */
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length
+}
+
+/** The message id of the first rule of the code the server would refuse, or null when it is all right. */
+export function validateClassCode(code: string): string | null {
+  if (code.trim() === '') return 'maintenance.classes.form.errors.codeRequired'
+  if (!matches(CLASS_CODE_RE, code)) return 'maintenance.classes.form.errors.codeInvalid'
+  return null
+}
+
+/** The message id of the first rule of the name the server would refuse, or null when it is all right. */
+export function validateClassName(name: string): string | null {
+  if (name.trim() === '') return 'maintenance.classes.form.errors.nameRequired'
+  if (name.trim().length > MAX_CLASS_NAME) return 'maintenance.classes.form.errors.nameRequired'
+  return null
+}
+
+/** The message id of the first rule of the work types the server would refuse, or null when they are all
+ *  right. The rules are the server's own: the list holds 1..20 rows, every row has a key of its own
+ *  pattern, a name, a period of 1..3650 days or 1..120 months and a checklist of at most 4000 bytes,
+ *  and no key is used twice. The order is the server's: every row first, the repeated keys after them. */
+export function validateWorkTypes(list: WorkTypeDraft[]): string | null {
+  if (!Array.isArray(list) || list.length === 0) {
+    return 'maintenance.classes.form.errors.workTypesRequired'
+  }
+  if (list.length > MAX_WORK_TYPES) {
+    return 'maintenance.classes.form.errors.workTypesTooMany'
+  }
+  for (const wt of list) {
+    if (wt.key.trim() === '') return 'maintenance.classes.form.errors.workTypeKeyRequired'
+    if (!matches(WORK_TYPE_KEY_RE, wt.key)) {
+      return 'maintenance.classes.form.errors.workTypeKeyInvalid'
+    }
+    if (wt.name.trim() === '') return 'maintenance.classes.form.errors.workTypeNameRequired'
+    const max = wt.period_unit === 'month' ? MAX_PERIOD_MONTHS : MAX_PERIOD_DAYS
+    if (!Number.isInteger(wt.period_value) || wt.period_value < 1 || wt.period_value > max) {
+      return 'maintenance.classes.form.errors.workTypePeriodInvalid'
+    }
+    if (byteLength(wt.checklist) > MAX_CHECKLIST) {
+      return 'maintenance.classes.form.errors.workTypeChecklistTooLong'
+    }
+  }
+  const keys = list.map((w) => w.key)
+  if (new Set(keys).size !== keys.length) {
+    return 'maintenance.classes.form.errors.workTypeKeyDuplicate'
+  }
+  return null
+}
 
 /** The pill of a request status: a word and a glyph, never colour alone. */
 export function statusTone(status: string): StatusTone {
