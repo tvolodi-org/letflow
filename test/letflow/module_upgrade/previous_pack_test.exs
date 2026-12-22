@@ -51,7 +51,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     {"stock", "0.14.0", "stock_0_14_0.json", "0.30.0"},
     {"codes", "0.3.0", "codes_0_3_0.json", "0.7.0"},
     {"org", "0.2.0", "org_0_2_0.json", "0.3.0"},
-    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.5.0"}
+    {"mes_core", "0.1.0", "mes_core_0_1_0.json", "0.6.0"}
   ]
 
   # The current version each module's upgrade test was last run for (G1). A first release has no
@@ -64,7 +64,7 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     "org" => "0.3.0",
     "stock" => "0.30.0",
     "exam" => "0.1.0",
-    "mes_core" => "0.5.0",
+    "mes_core" => "0.6.0",
     "procurement" => "0.1.0",
     "maintenance" => "0.10.0",
     "hr" => "0.12.0"

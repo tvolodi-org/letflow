@@ -21,6 +21,10 @@ defmodule Letflow.Modules.MesCore do
   M6 (version 0.5.0) adds `mes_qc_sample` and `mes_qc_result` (limits per line) and their writers,
   `Letflow.Modules.MesCore.Qc` (draw, record result, release / hold / reject; no route, no permission yet).
 
+  M2 routes (REQ-926, version 0.6.0): `Letflow.Modules.MesCore.Router` exposes the recipe writers under
+  `/api/v1/modules/mes_core/recipes` with the permissions `MesRecipeRead` and `MesRecipeManage`
+  (no `role_grants`: only TENANT_ADMIN and PLATFORM_ADMIN hold them; the roles are plan task M10).
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -47,16 +51,25 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.5.0",
+    version: "0.6.0",
+    # 0.6.0 (REQ-926, MES M2) adds the permissions MesRecipeRead and MesRecipeManage and the recipe routes (class A: no type change).
     # 0.5.0 added the QC sample and result types, 0.4.0 added the deviation and signature types, 0.2.0 added the three recipe entity types, 0.3.0 the work order and batch record (class A: new types only).
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "locations", "org", "stock"],
     pack: "modules/mes_core/pack.json",
-    permissions: [],
+    permissions: [:MesRecipeRead, :MesRecipeManage],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
-    route_policies: [],
+    route_policies: [
+      {"POST", "/recipes", :MesRecipeManage},
+      {"GET", "/recipes", :MesRecipeRead},
+      {"GET", "/recipes/:id", :MesRecipeRead},
+      {"POST", "/recipes/:id/versions", :MesRecipeManage},
+      {"GET", "/recipes/:id/versions/:version_id", :MesRecipeRead},
+      {"POST", "/recipes/:id/versions/:version_id/lines", :MesRecipeManage},
+      {"POST", "/recipes/:id/versions/:version_id/approve", :MesRecipeManage}
+    ],
     manages_entity_types: [
       "mes_recipe",
       "mes_recipe_version",
@@ -80,6 +93,9 @@ defmodule Letflow.Modules.MesCore do
       "mes_qc_result" => :tenant_wide
     }
   )
+
+  @impl true
+  def router, do: Letflow.Modules.MesCore.Router
 
   @impl true
   def on_install(prefix, _settings, ctx),
