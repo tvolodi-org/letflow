@@ -24,8 +24,8 @@ const day = (n: number) => `${MONTH}-${String(n).padStart(2, '0')}`
 const asset = { id: 'c-1', inventory_number: 'INV-1', name: 'Van' }
 /** The active classes of the tenant (the pick of the class filter). */
 const CLASS_ROWS = [
-  { id: 'k-1', code: 'VAN', name: 'Delivery vans', active: true },
-  { id: 'k-2', code: 'PRS', name: 'Presses', active: true },
+  { id: 'k-1', code: 'VAN', name: 'Delivery vans', active: true, plan_status: 'active', work_types: [] },
+  { id: 'k-2', code: 'PRS', name: 'Presses', active: true, plan_status: 'active', work_types: [] },
 ]
 
 /** The fake server of the calendar. `classes` is the answer of GET /classes; the string 'fail' is a broken list. */
@@ -36,6 +36,12 @@ function serve(due: unknown[] = [], orders: unknown[] = [], truncated = false, c
     if (path.startsWith(`${API}/orders`)) return { rows: orders, next_cursor: null }
     if (path.startsWith(`${API}/classes`)) {
       if (classes === 'fail') throw { status: 500, details: { reason: 'unknown' } }
+      // The read of one class (the pane of the record) is not the list.
+      const one = /\/classes\/([^?]+)$/.exec(path)
+      if (one) {
+        const found = classes.find((c) => (c as { id: string }).id === one[1])
+        return found ?? { status: 404, details: { reason: 'not_found' } }
+      }
       return { rows: classes, next_cursor: null }
     }
     return { rows: [], next_cursor: null }
@@ -296,5 +302,26 @@ describe('maintenance calendar filters', () => {
     const pick = document.querySelector('select[name="class"]') as HTMLSelectElement
     expect(pick.options).toHaveLength(1)
     expect(screen.getByTestId('calendar-due-overdue')).toBeInTheDocument()
+  })
+
+  it('shows the class of the address in the pick even when the list does not offer it', async () => {
+    serve()
+    renderCalendarWithAddress('/admin/maintenance/calendar?class_id=k-9')
+    expect(await screen.findByTestId('calendar-filtered-empty')).toBeInTheDocument()
+    const pick = document.querySelector('select[name="class"]') as HTMLSelectElement
+    // The pick shows the filter that is in force, never an empty control.
+    expect(pick.value).toBe('k-9')
+    expect(pick.selectedOptions[0].textContent).toBe('Class not in the list')
+  })
+
+  it('keeps its class list out of the cache of the classes screen: one key, one shape', async () => {
+    serve()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const calendar = renderMaintenance('/admin/maintenance/calendar', READ_ONLY, qc)
+    expect(await screen.findByTestId('calendar-empty')).toBeInTheDocument()
+    calendar.unmount()
+    // The classes screen reads the same rows with a paged shape; it must not read the entry of the calendar.
+    renderMaintenance('/admin/maintenance/classes?active=true', READ_ONLY, qc)
+    expect(await screen.findByTestId('class-row-active-k-1')).toBeInTheDocument()
   })
 })

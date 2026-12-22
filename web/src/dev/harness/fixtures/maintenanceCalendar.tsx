@@ -49,11 +49,11 @@ const WEEK_DUE = [
   { date: wday(2), overdue: false, asset: asset('c-2', 'INV-014', 'Hydraulic press'), class: klass, work_key: 'inspection', work_name: 'Annual inspection', includes: [] },
 ]
 
-// The classes of the tenant (the pick of the class filter): two active ones and one retired.
+// The classes of the tenant (the pick of the class filter): the active ones. The screen asks for the active
+// classes (?active=true), so a retired class is not in the list it sees.
 const CLASSES = [
   { id: 'k-1', code: 'VAN', name: 'Delivery vans', active: true },
   { id: 'k-2', code: 'PRS', name: 'Presses', active: true },
-  { id: 'k-3', code: 'OLD', name: 'Retired class', active: false },
 ]
 
 const routes = (orders: unknown[], due: unknown[], truncated: boolean): FixtureRoute[] => [

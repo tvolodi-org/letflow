@@ -113,17 +113,23 @@ function MaintenanceCalendarScreen() {
   })
 
   // The pick of the class filter: the active classes of the tenant (the list of the module, M-6). A list that does
-  // not come leaves the calendar working with no class filter (the screen does not fail on it).
+  // not come leaves the calendar working with no class filter (the screen does not fail on it). Its own cache
+  // key: the list of the classes reads the same rows with a paged shape, and one entry holds one shape.
   const classes = useQuery<ClassPage>({
-    queryKey: maintenanceQueryKeys.classes(tenantId, 'true'),
+    queryKey: maintenanceQueryKeys.calendarClasses(tenantId),
     queryFn: () => maintenanceApi.listClasses(true),
     enabled: can(MAINTENANCE_READ),
     retry: false,
   })
   const classRows = classes.data?.rows ?? []
+  // A class of the address that the list does not offer (it has not come yet, it failed, or the class was retired)
+  // gets an option of its own, so the pick always shows the filter that is in force and never an empty control.
   const classOptions = [
     { value: '', label: t('maintenance.calendar.classAll') },
     ...classRows.map((c) => ({ value: c.id, label: classLabel(c) })),
+    ...(classFilter !== '' && !classRows.some((c) => c.id === classFilter)
+      ? [{ value: classFilter, label: t('maintenance.calendar.classUnknown') }]
+      : []),
   ]
 
   const orders = data.data?.orders ?? []
