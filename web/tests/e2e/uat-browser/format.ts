@@ -2,6 +2,30 @@
  *  browser in it: the verbs, the validator the guard test runs over test/uat/browser/*.json, `${var}` templating, the one
  *  failure line and the secret redaction. The driver (uat-browser-driver.ts) plays what this module accepts. */
 
+/**
+ * T-4987: the prefix that tells a HARNESS error from a product red.
+ *
+ * A harness error is raised by the harness itself: the scenario file, the input the run was not
+ * given, the login of the identity provider, the environment. The PRODUCT did not fail, so the
+ * reader of a run (the nightly's classifier) must not open a product defect for it. The text of the
+ * error is never changed: the prefix is put in front of it, so every grep on the old text holds.
+ */
+export const HARNESS_PREFIX = 'HARNESS: '
+
+/** An error of the harness (the file, the input, the login, the environment), not of the product. */
+export class HarnessError extends Error {
+  constructor(message: string) {
+    super(`${HARNESS_PREFIX}${message}`)
+    this.name = 'HarnessError'
+  }
+}
+
+/** The text of an error without the harness prefix (the prefix is put back by the reader). */
+export function bareMessage(e: unknown): string {
+  const message = e instanceof Error ? e.message : String(e)
+  return message.startsWith(HARNESS_PREFIX) ? message.slice(HARNESS_PREFIX.length) : message
+}
+
 export const VERBS = [
   'open',
   'fill',
@@ -332,10 +356,12 @@ export function previousMonthVars(now: Date): { previous_month_year: string; pre
     : { previous_month_year: String(now.getFullYear()), previous_month: String(month) }
 }
 
-/** `${name}` templating; a name with no value is an error, never an empty string. */
+/** `${name}` templating; a name with no value is an error, never an empty string.
+ *  T-4987: the error is a HARNESS error (the file names a variable the run has no value for), so
+ *  its message carries the prefix `HARNESS: `. */
 export function subst(text: string, vars: Record<string, string>): string {
   return text.replace(/\$\{([A-Za-z0-9_.]+)\}/g, (_m, name: string) => {
-    if (!(name in vars)) throw new Error(`variable ${name} has no value`)
+    if (!(name in vars)) throw new HarnessError(`variable ${name} has no value`)
     return vars[name]
   })
 }

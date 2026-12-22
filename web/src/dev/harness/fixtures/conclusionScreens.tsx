@@ -87,6 +87,20 @@ const refusedSave: FixtureRoute = {
   reply: () => ({ status: 422, body: { type: 'about:blank', title: 'x', status: 422, reason: 'validity_order', field: 'valid_to' } }),
 }
 
+/** BP-STOCK-59 / X4 slice X2: the files kept with the conclusion (the Documents tab). */
+const FILES_PATH = '/api/v1/modules/stock/conclusions/c17/attachments'
+const FILE_ROWS = [
+  { id: 'f1', position: 1, is_main: true, file_name: 'conclusion-KZ-17.pdf', content_type: 'application/pdf', byte_size: 2411724, inserted_at: '2026-01-10T09:40:00Z', uploaded_by: 'u1', uploaded_by_label: 'Aigerim S.' },
+  { id: 'f2', position: 2, is_main: false, file_name: 'annex-1.png', content_type: 'image/png', byte_size: 351234, inserted_at: '2026-01-12T11:05:00Z', uploaded_by: 'u2', uploaded_by_label: 'Daniyar K.' },
+]
+const filesRoute = (over: Record<string, unknown> = {}, status = 200): FixtureRoute => ({
+  match: (p, m) => p === FILES_PATH && m === 'GET',
+  reply: () =>
+    status !== 200
+      ? { status, body: { type: 'about:blank', title: 'x', status } }
+      : { status: 200, body: { conclusion_id: 'c17', state: 'draft', attachments: FILE_ROWS, can_write: true, limits: { max_files: 5, max_bytes: 10485760 }, ...over } },
+})
+
 export const conclusionScreens: HarnessScreen[] = [
   screen('new', [api(ROWS)], '/new', {}, WRITE),
   screen('draft', [api(ROWS, 5, 200, DRAFT)], '/c17', {}, WRITE),
@@ -97,6 +111,11 @@ export const conclusionScreens: HarnessScreen[] = [
   screen('cancel', [api(ROWS)], '/c17', { initialDialog: 'cancel' }, WRITE),
   screen('cancelled', [api(ROWS, 5, 200, { ...VIEW, state: 'cancelled', validity: null, cancel_reason: 'Ошибка в коде ТН ВЭД' })], '/c17', {}, WRITE),
   screen('history', [api(ROWS)], '/c17', { initialTab: 'history' }, WRITE),
+  screen('documents', [filesRoute(), api(ROWS, 5, 200, DRAFT)], '/c17', { initialTab: 'documents' }, WRITE),
+  screen('documents-empty', [filesRoute({ attachments: [] }), api(ROWS, 5, 200, DRAFT)], '/c17', { initialTab: 'documents' }, WRITE),
+  screen('documents-error', [filesRoute({}, 500), api(ROWS, 5, 200, DRAFT)], '/c17', { initialTab: 'documents' }, WRITE),
+  screen('documents-loading', [{ ...filesRoute(), pending: true }, api(ROWS, 5, 200, DRAFT)], '/c17', { initialTab: 'documents' }, WRITE),
+  screen('documents-registered', [filesRoute({ state: 'registered' }), api(ROWS)], '/c17', { initialTab: 'documents' }, WRITE),
   screen('first-use', [api([])], '', {}, WRITE),
   screen('list', [api(ROWS)], '', { autoSelect: false }),
   screen('open', [api(ROWS)], '/c17'),

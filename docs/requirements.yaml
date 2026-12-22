@@ -33907,7 +33907,8 @@ requirements:
   - id: REQ-449
     title: "GET /api/v1/me/access: the caller's effective roles, permissions and platform-tenant flag, as the single source for client-side gating"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e98420b65; AC3's three-key wording was superseded by 984813ac8 (GH #3955), which adds a fourth key user_id to the same response
     stage: S4
     impl_order: 966  # letflow-queue task id, GH#2237. Registered 2026-10-05 by ORCH (role-system audit AUDIT-ROLES-20261005, model ratified by the user). Queue depends_on: Q-964.
     gh: 2237  # REQ-449 board issue (row Q-966); impl_order above is history
@@ -33947,7 +33948,8 @@ requirements:
   - id: REQ-450
     title: "Web: gate navigation and pages on server-reported permissions, split the platform console from tenant administration, remove hand-copied role lists"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 36b1c7ebd, c18b1e5e6, e0371c6e2, e87c25d2a
     stage: S8
     impl_order: 967  # letflow-queue task id, GH#2238. Registered 2026-10-05 by ORCH (role-system audit AUDIT-ROLES-20261005, model ratified by the user). Queue depends_on: Q-965, Q-966.
     gh: 2238  # REQ-450 board issue (row Q-967); impl_order above is history
@@ -34006,7 +34008,8 @@ requirements:
   - id: REQ-451
     title: "Make the role charter binding for agents and UAT: mandatory reading, real role names in the UAT schema and actor mapping, anti-pattern entry"
     owner: DOC-UPDATER
-    status: pending
+    status: done
+    # synced 2026-12-22: 3fa2c07b3
     stage: S7
     impl_order: 968  # letflow-queue task id, GH#2239. Registered 2026-10-05 by ORCH (role-system audit AUDIT-ROLES-20261005, model ratified by the user). Queue depends_on: Q-962, Q-964.
     gh: 2239  # REQ-451 board issue (row Q-968); impl_order above is history
@@ -34180,7 +34183,8 @@ requirements:
   - id: REQ-454
     title: "Least privilege for UAT setup: persona seed scripts run as the tenant's TENANT_ADMIN, tenant actors lose PLATFORM_ADMIN"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 915347745
     stage: S7
     impl_order: 971  # letflow-queue task id, GH#2243. Registered 2026-10-06 by ORCH (role-system audit follow-up, approved by the user). Queue depends_on: Q-964, Q-969.
     gh: 2243  # REQ-454 board issue (row Q-971); impl_order above is history
@@ -35209,7 +35213,8 @@ requirements:
   - id: REQ-466
     title: "Adopt distinct_from in the vortex production order release and swiftroute shipment approval definitions (approvals that release or commit)"
     owner: ELIXIR-DEV
-    status: in_progress  # partial adoption merged in PR #2446 (bf304105); residual tracked as ISS-1086 / GH #2447
+    status: done
+    # synced 2026-12-22: bf304105f, dca82c953; the residual of ISS-1086 / GH #2447 was closed by dca82c953 (REQ-471)
     stage: S3
     impl_order: 1029  # letflow-queue task id, GH#2344. Registered 2026-10-07 by ORCH (WF-01 Step 3; registered in this PR because mix letflow.check_deferral_staleness requires 0 deferrals). Ordering recorded at drafting: blocked-by: REQ-465 -- part 2 of the adoption split, chained after part 1 so each turn edits one pair of definitions; REQ-465 itself waits for REQ-462 and the engine rule
     gh: 2344  # REQ-466 board issue (row Q-1029); impl_order above is history
@@ -35401,7 +35406,8 @@ requirements:
   - id: REQ-469
     title: "Backend: tenant_type (test | production) on the tenant: migration, set at creation and changed only by a platform admin with an audit record, read by PromotionPlan.default_tenant_classifier/1"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b5ffa6fb5; AC2's creation path was superseded by the register-tenant v2 flow (202, tenant_type refused at creation) and AC7's eight keys are nine since T-2048
     stage: S4
     impl_order: 1100  # letflow-queue task id, GH #2465 (Q-1095), backend part. Registered 2026-10-13 by ORCH (WF-01 Step 3; registered in this PR because mix letflow.check_deferral_staleness requires 0 deferrals).
     gh: 2476  # REQ-469 board issue (row Q-1100); impl_order above is history
@@ -35507,7 +35513,8 @@ requirements:
   - id: REQ-472
     title: "Backend: GET /api/tenant-config carries tenant_type (test | production | null) as one new top-level key, non-null only on the branch that already resolves a real realm, never a production tenant name"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e00b77a35
     stage: S4
     impl_order: 1101  # letflow-queue task id, GH #2465 (Q-1095), public endpoint part, split from REQ-469 by REQ-VALIDATOR F3. Registered 2026-10-13 by ORCH (WF-01 Step 3; registered in this PR because mix letflow.check_deferral_staleness requires 0 deferrals).
     gh: 2477  # REQ-472 board issue (row Q-1101); impl_order above is history
@@ -35564,7 +35571,8 @@ requirements:
   - id: REQ-470
     title: "Web: read tenant_type from the public tenant-config, hide the test-environment banner when it is null, and remove the production pairing text and the unmodelled production_tenant fields"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: a27e009e3
     stage: S8
     impl_order: 1102  # letflow-queue task id, GH #2465 (Q-1095), web part. Registered 2026-10-13 by ORCH (WF-01 Step 3; registered in this PR because mix letflow.check_deferral_staleness requires 0 deferrals).
     gh: 2478  # REQ-470 board issue (row Q-1102); impl_order above is history
@@ -35652,7 +35660,8 @@ requirements:
   - id: REQ-471
     title: "Vortex production order release: reroute the budget escalation off role-ceo to a new role-finance-director so it can name escalate-to-ceo as distinct (ISS-1086 decision a), new definition version, fail-closed timeout, simulation copy resynced, one UAT scenario"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: dca82c953; not built: the DOC-UPDATER closure of AC8 (REQ-466 is flipped to done by this sync; the marking of REQ-466 AC3's third clause as superseded is an acceptance_criteria edit this batch does not make)
     stage: S3
     impl_order: 1103  # letflow-queue task id, GH #2447 (Q-1086 / ISS-1086); the queue row carries no depends_on edge because REQ-466 closes only through this requirement. Registered 2026-10-13 by ORCH (WF-01 Step 3; registered in this PR because mix letflow.check_deferral_staleness requires 0 deferrals).
     gh: 2479  # REQ-471 board issue (row Q-1103); impl_order above is history
@@ -36351,7 +36360,8 @@ requirements:
   - id: REQ-500
     title: "Versioned documents slice 1 (decision 0056 D1-D4, D8, D9): document types, gap-free numbering (scope per decision 0056 D2), immutable versions with hash, verify_binding"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 978a7bbca (the storage and model half of GH #2588); not built: the surface half of GH #2588 (the document read/draft/issue/cancel routes, the permission atoms, the sequence-change route with its two-principal rule, the refusals_summary job)
     stage: S7
     gh: 2588
     # Source: GH #2588 (filed by letflow-2, sole filer; the issue body is the content authority). Decision 0056. Id allocated by letflow-2. Entry written by DOC-UPDATER (letflow-2) 2026-10-16. Slice 1 excludes signatures, PDF, retention and hold (REQ-508, REQ-509).
@@ -36384,7 +36394,8 @@ requirements:
   - id: REQ-508
     title: "Document retention policy columns, hold columns and the eligibility query (decision 0063 part (a); amends 0056 D1, D4, D7)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 9deb333af
     stage: S7
     gh: 2675
     # Source: GH #2675 (filed by letflow-2) and the amending decision record docs/migration/decisions/0063-versioned-documents-retention-and-hold.md ("Split", part (a)). Rewritten by the business analyst (T-0364) 2026-10-24 after REQ-VALIDATOR FAIL round 2; the hold functions and the routes are REQ-536 (part (b)). Not yet re-validated.
@@ -36427,7 +36438,8 @@ requirements:
   - id: REQ-509
     title: "Document purge and archive execution with two-person approval (decision 0056 D7, design first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 31c5aae15 (decision 0074); not built: the ratification of 0074 (its status line still reads PROPOSED, REVIEWER pending) and the REVIEWER verdict of AC13
     stage: S7
     gh: 2677
     # Source: GH #2677 (filed by letflow-2). Blocked on GH #2675; NOT validated by REQ-VALIDATOR (failed twice 2026-10-16; a design stub that must be split). Id allocated by letflow-2.
@@ -36481,7 +36493,8 @@ requirements:
   - id: REQ-510
     title: "Exam authoring write surface (module handlers and permission), then manage the 10 authoring types"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 0bddc76dd, 69b040421, d4f5fb0d4, 83f7d7da1
     stage: S7
     gh: 2680
     # Source: GH #2680 (filed by letflow-2). Blocked on GH #2596; not yet run through REQ-VALIDATOR (validate when unblocked). Id allocated by letflow-2.
@@ -36526,7 +36539,8 @@ requirements:
   - id: REQ-513
     title: "Stuck-advanced dispatch sweeper: close the ERROR-landing crash window of SERVICE_TASK writes (design first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 36bc139d8, 0311be839, 9e2949171
     stage: S7
     gh: 2688
     # Source: GH #2688 (filed by letflow-2). Blocked on its design record; failed REQ-VALIDATOR round 1 as build-ready, rewritten as design-first. Id allocated by letflow-2.
@@ -36540,7 +36554,8 @@ requirements:
   - id: REQ-514
     title: "Per-record size cap enforced for every writer (replaces the service-origin caps; design first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 8f7acace9
     stage: S7
     gh: 2689
     # Source: GH #2689 (filed by letflow-2). Blocked on its design record (REQ-VALIDATOR round 2 FAIL, findings embedded). Id allocated by letflow-2.
@@ -36554,7 +36569,8 @@ requirements:
   - id: REQ-515
     title: "needs_reactivation status and in-place re-activation of definitions (design first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: ab40428c3
     stage: S7
     gh: 2692
     # Source: GH #2692 (filed by letflow-2). Blocked on its design record. Id allocated by letflow-2.
@@ -36569,7 +36585,8 @@ requirements:
   - id: REQ-516
     title: "Record history route with read-time redaction and a shared FieldPolicy (design first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 8bc151aa9, 499016359, 8b1b3f8c1, a9feb9129, 84fa51d3b, 56fa855ce
     stage: S7
     gh: 2701
     # Source: GH #2701 (filed by letflow-2), decision 0059. Blocked on #2697 merged. Id allocated by letflow-2.
@@ -36750,7 +36767,8 @@ requirements:
   - id: REQ-518
     title: "Core: org-scoped role grants stage 2c-2d (decision 0051): scoped data path, 404s, approver rule"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: ed822c606, fee577cf6, 66d44ba76, 12a6587b7
     stage: S7
     gh: 2535
     # Source: GH #2535 (second third; see REQ-517 for the full source list). Decision 0051 D6, D7, D9, D10 (F1 only), Q3, T1, T3, T4, T5, T12, T13, T16. Advisor rulings of 2026-10-17 (OQ-1 tasks.scope_node_id with no production writer; OQ-2 ScopeDeclaration from the manifest, undeclared means no data; 2c split into 2c-i and 2c-ii) and the REQ-VALIDATOR findings of rounds 1, 2 and 3 applied (revision 4). Id allocated by letflow-2.
@@ -36868,7 +36886,8 @@ requirements:
   - id: REQ-519
     title: "Core: org-scoped role grants stage 2e-2f (decision 0051): enforced-tenant writers, flag `on`"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 019fa33dc, d98c330be, 0a1f2cb43, 878bc860f, 84f6773f1, ed822c606, fee577cf6, 12a6587b7, 99f285f7a
     stage: S7
     gh: 2535
     # Source: GH #2535 (third third; see REQ-517 for the full source list), incl. the carried-over stage-1 items (enforced-tenant writer branch, grant.sync_suppressed, binding.pending_scope N3) and the zero_tenant_wide_admins blocking precondition. Decision 0051 D1, D8, D12, M3, M5, Rollout 3 and 4, N3. Advisor rulings of 2026-10-17 (OQ-5 refuse with an audited typed error, OQ-7 shadow-evidence gate, OQ-1 scoped-approver blocker) and the REQ-VALIDATOR findings of rounds 1, 2 and 3 applied (revision 4). Id allocated by letflow-2. The issue GH #2535 closes when this requirement is done.
@@ -37044,7 +37063,8 @@ requirements:
   - id: REQ-520
     title: "Risk tier checklist as ORCHESTRATOR.md section 13, with WF-02, WF-03 and AGENT_SYSTEM.md pointing to it"
     owner: DOC-UPDATER
-    status: pending
+    status: done
+    # synced 2026-12-22: cee52e59b
     stage: S7
     gh: 2876
     # Source: GH #2422 (ISS-1068), fix direction and AC 1; REQ-VALIDATOR round 1 amendments (a)-(h). Id allocated by REQ-ANALYST.
@@ -37093,7 +37113,8 @@ requirements:
   - id: REQ-521
     title: "Decision 0004 dated addendum for the risk-tiered pipeline, with REVIEWER and SECURITY-REVIEWER sign-offs"
     owner: DOC-UPDATER
-    status: pending
+    status: done
+    # synced 2026-12-22: cee52e59b
     stage: S7
     gh: 2876
     # Source: GH #2422 (ISS-1068), AC 2 and the S15 triage note; REQ-VALIDATOR round 1 amendments. The approval is RELAYED, not heard directly (see the header comment). Id allocated by REQ-ANALYST.
@@ -37120,6 +37141,7 @@ requirements:
     title: "mix letflow.risk_tier: advisory SHORT vs NOT-SHORT from a path allow-list (audit #2874 R11)"
     owner: ELIXIR-DEV
     status: pending
+    # synced 2026-12-22: merged: 80bf8d5e0, 047e0b1c9 (the helper and every acceptance line of it are proved); not built: the owner's go-live decision (ORCHESTRATOR.md section 13 still reads 'Not in force'), and the status of this entry is held by the pin in test/letflow/risk_tier/risk_tier_test.exs, which asserts status: pending for this id and for REQ-523
     stage: S7
     gh: 2875
     # Source: GH #2422 (ISS-1068), AC 3; REQ-VALIDATOR round 1 amendments. Id allocated by REQ-ANALYST.
@@ -37150,6 +37172,7 @@ requirements:
     title: "SHORT-chain PR bodies quote the advisory helper output; the supervisor confirms SHORT (audit #2874 R11)"
     owner: DOC-UPDATER
     status: pending
+    # synced 2026-12-22: merged: 047e0b1c9 (the PR-body rule of AC1 to AC3); not built: AC4, the owner's decision that puts the SHORT tier in force (ORCHESTRATOR.md section 13 still reads 'Not in force'), and the status of this entry is held by the pin in test/letflow/risk_tier/risk_tier_test.exs, which asserts status: pending for this id and for REQ-522
     stage: S7
     gh: 2875
     # Source: GH #2422 (ISS-1068), AC 4; REQ-VALIDATOR round 1 amendments. Id allocated by REQ-ANALYST.
@@ -37172,7 +37195,8 @@ requirements:
   - id: REQ-524
     title: "Risk tier measurement file, mechanical withdrawal rule, and tier field in the handoff protocol"
     owner: DOC-UPDATER
-    status: pending
+    status: done
+    # synced 2026-12-22: cee52e59b
     stage: S7
     gh: 2876
     # Source: GH #2422 (ISS-1068), AC 5 and AC 6; REQ-VALIDATOR round 1 amendments. AC 6 ties to the structured-handoff item Q-1064 / GH #2418, which is NOT waited for. Id allocated by REQ-ANALYST.
@@ -37198,7 +37222,8 @@ requirements:
   - id: REQ-525
     title: "Follow-up to REQ-519 (SEC RA-6): rule the definitions and services reads into :self_service, one route at a time (design and SEC rulings first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: e194724b8, b84100028, 1fbdd8aac, 8d8abfdc8
     stage: S7
     gh: 2535
     # Source: GH #2535; SEC design verdict of REQ-519, handoffs/WF02-REQ519-ENFORCED-WRITERS-20261018/step-04-security-reviewer-design.json, ruling RA-6 (verbatim: "REQUIRED, not optional: REQ-ANALYST files the follow-up requirement (rule definitions, entity definitions, services reads into :self_service one by one with a SEC ruling each, and decide instance scope T13) BEFORE PR 2f-b merges, and the 2f-b body cites its id. Without it the production value of on is unbounded-time admin-plane-only."), rulings S-7, S-9 and the ON_IN_PRODUCTION block; route census lib/letflow/design/req519-enforced-writers-and-flag-on.md section 5, F13, section 6 item 3, RA-6 row in section 13.
@@ -37251,7 +37276,8 @@ requirements:
   - id: REQ-526
     title: "Follow-up to REQ-519 (SEC RA-6): rule the type-definition catalogue reads (GET .../definitions*) into :self_service (design and SEC ruling first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 74f807d7b (the design record and the per-route rulings); not built: AC4, the implementation requirements filed from the rulings (no IMPL-526 entry exists in this file), so no route of the design has moved to :self_service
     stage: S7
     gh: 2535
     # Source: GH #2535; SEC ruling RA-6 of the REQ-519 design (verbatim text in the REQ-525 header); route census lib/letflow/design/req519-enforced-writers-and-flag-on.md section 5, row EntitiesDefinitionsRead. Part of the RA-6 follow-up that 2f-b may not merge before (see the REQ-525 header). Split from REQ-525 because the entity-definition routes have a different permission and a different leak surface (the column catalogue of a type).
@@ -37283,7 +37309,8 @@ requirements:
   - id: REQ-527
     title: "Follow-up to REQ-519 (SEC RA-6): decide instance scope (T13), does an instance get a scope node (decision only, no implementation)"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 5be93fc85 (the design record); not built: the SECURITY-REVIEWER ruling of AC3 and the implementation requirements of AC4 (IR-1, IR-2, IR-3), which are not filed in this file
     stage: S7
     gh: 2535
     # Source: GH #2535; SEC ruling RA-6 ("... and decide instance scope T13"); route census lib/letflow/design/req519-enforced-writers-and-flag-on.md section 5 rows InstancesRead, instance attachments and instance start/cancel/advance-timer/rebind-pins/reconstruct, section 6 item 2, F14. T13 is a decision-0051 item and is not built. This is a DECISION requirement: owner CODE-DESIGNER, design first, nothing implemented. It must not silently pre-empt a decision record (core-directives: do not re-decide what a record settled); a proposed amendment is flagged for letflow-2 to record in docs/migration/decisions/.
@@ -37571,7 +37598,8 @@ requirements:
   - id: REQ-502
     title: "WMS stock ledger core (1 of 4): append-only stock_movement header plus legs, gap-free posting sequence, reversal, no-negative guard in the module write handler (design)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 97e5cde75
     stage: S7
     gh: 2657
     # Source: GH #2657 (REQ-502, labels state:in-progress, prio:2, type:requirement, claimed:letflow-4 at transcription time). Transcribed from the validated issue body by REQ-ANALYST 2026-10-19; the issue body is the content authority.
@@ -37658,7 +37686,8 @@ requirements:
   - id: REQ-503
     title: "WMS stock ledger core (2 of 4): stock dimensions in the ledger schema from the first migration (design)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 0aa3b24ee; AC1's nullable-column wording was replaced by the registered opaque slots k1..k8, a departure the note records and the supervisor confirmed (OQ-1)
     stage: S7
     gh: 2658
     # Source: GH #2658 (REQ-503, labels state:ready, prio:2, type:requirement). Transcribed from the validated issue body by REQ-ANALYST 2026-10-19; the issue body is the content authority.
@@ -37704,7 +37733,8 @@ requirements:
   - id: REQ-504
     title: "WMS quantity: exact decimal strings, scale per unit of measure, rounding rule per item, conversion at posting, item tolerance (design)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 6db5c223e, ee3355b12
     stage: S7
     gh: 2660
     # Source: GH #2660 (REQ-504, labels state:ready, prio:2, type:requirement). Transcribed from the validated issue body by REQ-ANALYST 2026-10-19; the issue body is the content authority.
@@ -37831,6 +37861,7 @@ requirements:
     title: "WMS catalog_items follow-up: unit master with scale and dimension, item units, rounding and tolerance (design REQ-504 section 9, slice L7)"
     owner: ELIXIR-DEV
     status: pending
+    # synced 2026-12-22: no implementation commit names this id (only the registration a57585aa3); not built: the catalog master fields of AC1 (decimal_scale, rounding_mode, tolerance_abs) and the catalog_item_uom type
     stage: S7
     gh: 2888
     # Source: lib/letflow/design/gh2660-wms-quantity.md (design of GH #2660 / REQ-504) section 9 "#2663 / #2664" (the proposed follow-up requirement), 4.1, 4.3, 4.6, 10 (slice Q5), 11, 12.1 (OQ-Q17) and 12; lib/letflow/design/gh2657-wms-stock-ledger-core.md section 17 (slice L7 and the pilot gate); decisions 0055, 0060. Relayed by letflow-4 via the supervisor 2026-10-19, recorded by letflow-2. The design facts above were read from origin/main; the facts about the read facade are relayed from the notes and were NOT re-read in code. Items marked [INFERENCE] are not stated by the design. gh: 0 is a placeholder until the issue is filed.
@@ -37905,7 +37936,8 @@ requirements:
   - id: REQ-530
     title: "Driver Incident Report: forms for the operations assessment and finance estimate tasks (and their escalation tasks), with required fields"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 04d997d32
     stage: S3
     gh: 3086
     description: >
@@ -37997,7 +38029,8 @@ requirements:
   - id: REQ-531
     title: "Core: instance scope node set at instance start (instance_projections.scope_node_id), prerequisite of the W3b task scope writer"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c910526dc
     stage: S7
     gh: 3092
     # Source: GH #2870 (W3b, "from the instance or process scope"); decision 0051 T13 and T14 and its script-principal paragraph (docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md); REQ-518 (scope_node_paths, the tasks column and readers); REQ-519 AC 10, AC 23, AC 24; lib/letflow/event_store/instance_projection.ex; lib/letflow/routers/instances.ex; lib/letflow/engine.ex create/2; lib/letflow/engine/sub_process.ex.
@@ -38073,7 +38106,8 @@ requirements:
   - id: REQ-532
     title: "Core: W3b task scope writer, tasks.scope_node_id copied from the instance at task creation, backfill, and removal of the scoped-approver blocker"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 99f285f7a
     stage: S7
     gh: 3091
     # Source: GH #2870 (W3b); REQ-519 AC 10, AC 23, AC 24 and its out-of-scope paragraph; REQ-518 AC 13, 17 and 20 (the column and its readers); decision 0051 T13 (instance scope set at start) and A1(7) (blocker removed by the requirement that ships the writer); lib/letflow/identity/scoped_approvers.ex moduledoc ("removed ONLY by the requirement that ships a production writer for tasks.scope_node_id"); docs/roles.md "Known limitation: scoped approvers (stage 2)".
@@ -38137,7 +38171,8 @@ requirements:
   - id: REQ-533
     title: "UAT preflight and runner: a scenario-env-limitations sidecar can carry disposition skipped, so an unbuilt-feature or covered-elsewhere scenario is listed as SKIPPED with its reason and does not make the environment ENV_NOT_READY"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f6398e7c9
     stage: S7
     gh: 3098
     description: >
@@ -38186,7 +38221,8 @@ requirements:
   - id: REQ-534
     title: "UAT corpus: mark platform-sandbox-cross-tenant-probe (unbuilt feature) and platform-frontend-guard-selfcheck and platform-out-of-order-effect-completion (covered elsewhere) as skipped in QA full-corpus runs"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: ab0cfbd0f
     stage: S7
     gh: 3103
     description: >
@@ -38235,7 +38271,8 @@ requirements:
   - id: REQ-535
     title: "Platform change-set review: a pure function classifies a whole set of platform-wide schema changes as accepted or refused before any company workspace is opened, using the change classes of decision 0055 (test seam, no route)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 90a0e7e82
     stage: S6
     gh: 3098
     description: >
@@ -38298,7 +38335,8 @@ requirements:
   - id: REQ-536
     title: "Document legal hold set and clear, retention-policy and hold routes, permissions DocumentHold and DocumentsRetentionManage (decision 0063 part (b); 0056 D7, D8)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 6acb2636e, 74162b9d8
     stage: S7
     gh: 3106
     # Source: GH #2675 (filed by letflow-2) and docs/migration/decisions/0063-versioned-documents-retention-and-hold.md ("Split", part (b)). Written by the business analyst (T-0364) 2026-10-24 as the second half of the REQ-508 split. Not yet validated.
@@ -38335,7 +38373,8 @@ requirements:
   - id: REQ-541
     title: "Number sequences for records: tenant-scoped sequence definitions and a gap-free allocator, bound to a record type"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 6bc4da4d7
     stage: S7
     gh: 3160
     # Source: docs/migration/core-roadmap-20261014.md, section "Customization beyond scripts" ("number sequences"); docs/migration/decisions/0056-versioned-documents.md D2 (BINDING, "Number sequences"). Written by the business analyst (T-0448) 2026-10-25.
@@ -38387,7 +38426,8 @@ requirements:
   - id: REQ-539
     title: "Decision record for Record E (decision 0053 hook 2): record pre-write script hook and derived fields, with the atomicity rule for finding F13 (slice 0, decision only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: 96479d99f; the record is merged, but AC9's SECURITY-REVIEWER and REVIEWER verdicts are still "pending" in the record's Sign-off section (docs/migration/decisions/0065-entity-pre-write-script-hook.md), which still reads PROPOSED
     stage: S7
     gh: 3155
     # Source: docs/migration/decisions/0053-tenant-scripted-rules.md (scope list "Record E", follow-up note F13, D5 "reserved for Records E/F", D7 last paragraph, deviation 8, row-lock answer); docs/migration/core-roadmap-20261014.md Wave 2 row "Entity pre-write validation and derived-field scripts (second invocation point)"; REQ-499 (GH #2587, done) and decision 0054, which replace the "needs REQ-484" prerequisite named in 0053. Written by the business analyst (T-0442) 2026-10-25. Not yet validated.
@@ -38441,7 +38481,8 @@ requirements:
   - id: REQ-538
     title: "Org-relative task assignment (core roadmap Wave 2), slice 0: decision record for resolving a task's assignee relative to the requester's org position (for example the requester's department head) through a resolver registered via the module Catalog, not in Letflow.Engine"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 2e4029c74
     stage: S7
     gh: 3153
     # Source: docs/migration/core-roadmap-20261014.md Wave 2 row "Org-relative task assignment (resolver via the module Catalog, not in the engine)", DR column "yes (new)"; docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md "Q3. Task candidates" (a true resolver hook, manager-of and delegation, "comes later through the module Catalog (Letflow.Modules.Catalog), not in the engine") and Follow-ups F3 "resolver hook"; docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md D1 (org has org_unit and org_unit_membership only; position is "NOT built in slice 0"). Written by the business analyst (T-0441) 2026-10-25. Not yet validated.
@@ -38515,7 +38556,8 @@ requirements:
   - id: REQ-537
     title: "Entry guard of the :self_service list admits /definitions, and the :self_service class text no longer says role-independent (prerequisite IMPL-525-0 of REQ-525; SEC-525-Q3 = Q3-a, SEC-525-Q1 = Option A)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 797b850a5
     stage: S7
     gh: 3151
     # Source: GH #2535; lib/letflow/design/req525-definitions-services-self-service.md section 6 row IMPL-525-0, with the SECURITY-REVIEWER rulings RECORDED in section 3 (SEC-525-Q1 = Option A, SEC-525-Q3 = Q3-a) and the test-impact paragraph of section 5; code read: lib/letflow/api/route_scope.ex (module SelfServiceEntry, @prefixes, check_route/1, @self_service_prefixes) and test/letflow/api/route_scope_self_service_entry_test.exs. Written by the business analyst (T-0437) 2026-10-25. Not yet validated.
@@ -38552,7 +38594,8 @@ requirements:
   - id: REQ-542
     title: "Versioned documents service part 1 (decision 0056 D1, D3, D8, D9; GH #2588 PR B, first half): type registration, OrgResolver, drafts, new version from current, canonical form and hash function"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 4bfb12c2b, f6b1aa451
     stage: S7
     gh: 3164
     # Source: docs/migration/decisions/0056-versioned-documents.md D1, D3, D4, D8, D9 and acceptance-criteria candidates 8, 12, 13, 15, 16, 17; docs/migration/decisions/0063-versioned-documents-retention-and-hold.md S3; GH #2588 body (scope items 2-3 and "Decision on the legal-entity lookup", read in full for this rework; closed, kept as content authority); docs/migration/core-roadmap-20261014.md (0056 slice 1 row: "3 PRs"); lib/letflow/documents/ as on main (tables, triggers, schemas, retention and hold only). Written by the business analyst (T-0449) 2026-10-25. Not yet validated.
@@ -38600,7 +38643,8 @@ requirements:
   - id: REQ-543
     title: "Versioned documents service part 2 (decision 0056 D2, D4, D9): issue with gap-free numbering, supersede, cancel, verify_binding"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 65bcc9512, cfee7726e
     stage: S7
     gh: 3163
     # Source: docs/migration/decisions/0056-versioned-documents.md D2, D4, D9 and acceptance-criteria candidates 1, 3, 4, 11, 19, 23; docs/migration/core-roadmap-20261014.md (0056 slice 1 row). Written by the business analyst (T-0449) 2026-10-25. Not yet validated.
@@ -38635,7 +38679,8 @@ requirements:
   - id: REQ-544
     title: "WMS procurement slice 1: typed purchase request with mandatory-field and total validation, BPM approve/reject/return decisions bound to the approved document version (PR-01, PR-03, PR-06)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 706c31874, 78edaf4bb
     stage: S7
     gh: 3162
     # Source: docs/WMS/WMS_Procurement_Requirements_Draft.md section 3 (PR-01, PR-03, PR-06) and section 1 "Implementation boundary"; docs/migration/decisions/0056-versioned-documents.md D4 ("Approval binds a version hash") and D9 (refusals are telemetry plus an aggregated counter); docs/migration/decisions/0057-wms-customer-draft-reconciliation.md; docs/guides/adding-an-application-module.md. Written by the business analyst (T-0449) 2026-10-25. Not yet validated.
@@ -38692,7 +38737,8 @@ requirements:
   - id: REQ-554
     title: "Decision record for generic saved views over records (shape of slice 1: saved list view definitions)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: cc0f40b2e
     stage: S7
     gh: 3153
     # Source: docs/migration/core-roadmap-20261014.md, Wave 3 row "Generic list, pivot and graph views and a report builder over entities" (decision record marked "yes (new)"). Written by the business analyst (T-0443) 2026-10-25.
@@ -38723,7 +38769,8 @@ requirements:
   - id: REQ-555
     title: "Saved list view definitions over one record type: tenant-schema storage, validated CRUD routes and EntitiesViewsManage permission (generic views, slice 1, backend)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 59c9a8629
     stage: S7
     gh: 3155
     # Source: docs/migration/core-roadmap-20261014.md, Wave 3 generic views row; the decision record of REQ-554. Written by the business analyst (T-0443) 2026-10-25.
@@ -38759,7 +38806,8 @@ requirements:
   - id: REQ-556
     title: "Saved view selector, save and delete on the record list screen (generic views, slice 1, web)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 6c1437962, 7330ab1e2
     stage: S7
     gh: 3157
     # Source: docs/migration/core-roadmap-20261014.md, Wave 3 generic views row; REQ-393 (the list screen). Written by the business analyst (T-0443) 2026-10-25.
@@ -38784,7 +38832,8 @@ requirements:
   - id: REQ-545
     title: "GET /definitions and GET /definitions/search become :self_service reads (IMPL-525-A of REQ-525; SEC-525-R01, SEC-525-R04)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e1b04f650
     stage: S7
     gh: 3166
     # Source: GH #2535; lib/letflow/design/req525-definitions-services-self-service.md section 4 (rulings SEC-525-R01 and SEC-525-R04, both RECORDED by SECURITY-REVIEWER), section 5 (the criteria every implementation requirement carries, and the test-impact list), section 6 row IMPL-525-A, section 7 (docs table, row IMPL-525-A) and section 9 (finding 2, the e2e coupling). Written by the business analyst (T-0438) 2026-10-25. The REQ id is chosen above the ids that open team branches already carry (REQ-538 to REQ-544). Not yet validated.
@@ -38831,7 +38880,8 @@ requirements:
   - id: REQ-552
     title: "Tenant configuration bundle, slice 1: export and import of the tenant settings and the module settings of one tenant (separate bundle path, not the definition promotion pipeline)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c685675c0
     stage: S7
     gh: 3177
     # Source: docs/migration/core-roadmap-20261014.md ("Customization beyond scripts", bullet "configuration export/import from test to production"); code read: lib/letflow/definitions/solution_pack.ex (moduledoc "What a Letflow pack document carries", pack_document type), lib/letflow/definitions/promotion.ex (promote_definition/3 and its check_script_bindings call), lib/letflow/identity/tenant_settings.ex (allowed_keys/0, cast/1), lib/letflow/identity/tenant.ex (settings_changeset/2, brand_colors_allowed_keys/0), lib/letflow/routers/tenant_settings.ex, lib/letflow/routers/tenant_modules.ex, lib/letflow/modules/installs.ex (put_settings/3); decisions 0029 (section 2 stands; 0053 supersedes only its sections 1 and 3), 0053 (Record P announced, not written), 0027. Written by the business analyst (T-0466) 2026-10-25. Not yet validated.
@@ -38892,7 +38942,8 @@ requirements:
   - id: REQ-559
     title: "Decision record for Record F (decision 0053 hook 3): form-validation script hook that runs in the locked complete_task transaction (slice 0, decision only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: e97c48958 (decision 0067); not built: AC10, the mandatory SECURITY-REVIEWER and REVIEWER verdicts, which the record's sign-off section still carries as pending
     stage: S7
     gh: 3184
     # Source: docs/migration/decisions/0053-tenant-scripted-rules.md (scope list "Record F", "Row-lock answer", D5 "Hook 1 reads are PRE-FETCHED" and its last bullet on a later dynamic data API, D7 "Failure" last sentence, D8, T10 in the threat cases); docs/migration/core-roadmap-20261014.md Wave 3 row "Form-hook scripts (server-side form validation) and after-commit entity-event triggers via outbox"; lib/letflow/engine.ex (the :completion_guards Multi step and check_completion_guards, fetch_and_lock_task); REQ-539 (Record E, GH #3155), which settles the transaction and read rule of a hook that reads data. Written by the business analyst (T-0461) 2026-10-25. Not yet validated.
@@ -38945,7 +38996,8 @@ requirements:
   - id: REQ-560
     title: "Decision record for Record T (decision 0053 hook 4): after-commit record-event script triggers and the outbox that delivers them, with the atomicity rule (slice 0, decision only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: 5ac67bc29; the record is merged, but AC10's SECURITY-REVIEWER and REVIEWER verdicts are still "pending" in the record's Sign-off section (docs/migration/decisions/0067-after-commit-trigger-outbox.md), which still reads PROPOSED
     stage: S7
     gh: 3183
     # Source: docs/migration/decisions/0053-tenant-scripted-rules.md (scope list "Record T, after-commit entity-event triggers and the outbox", deviation 11 "no outbox exists; direction only", D7 failure codes and "Only script_busy is retriable", D5 "Determinism" and "Retry of a non-idempotent hook is forbidden", D8, D9); docs/migration/core-roadmap-20261014.md Wave 3 row "Form-hook scripts ... and after-commit entity-event triggers via outbox"; lib/letflow/plugs/api_pipeline.ex (the only mention of an outbox in lib/ outside lib/letflow/design/: a provenance-table row for the deferred R-Co plug OutboxCap, never built), and the existing committed-row-plus-poller code lib/letflow/engine/script_task_dispatcher.ex with script_task_dispatcher/poller.ex, lib/letflow/engine/service_task_dispatcher.ex with service_task_dispatcher/poller.ex, and the dead-letter code lib/letflow/dlq.ex (to be read before the record rules on reuse); lib/letflow/webhooks/delivery.ex is only an example of an append-only attempt log, not a queue; lib/letflow/entities/records.ex (Records.command_multi/3, the write transaction); REQ-539 (Record E, GH #3155). Written by the business analyst (T-0461) 2026-10-25. Not yet validated.
@@ -38998,7 +39050,8 @@ requirements:
   - id: REQ-549
     title: "Module uninstall (core roadmap Wave 3), slice 0: decision record that amends 0039 D5 'No uninstall' and settles what uninstall removes and keeps (soft uninstall, reactivate, orphaned-data reads, data retention)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 02fc7d863
     stage: S7
     gh: 3172
     # Source: docs/migration/core-roadmap-20261014.md Wave 3 row "Module uninstall" (DR column "yes (new): follow-up record to 0055, after managed_by (#2530)"; "0039 D5 'No uninstall' stands until that record is ratified"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D11 (constraints), open points 6, 9 and 15; docs/migration/decisions/0039-platform-module-solution-layering.md D5 ("No uninstall in S11") and R4; lib/letflow/modules/installs.ex and lib/letflow/modules/tenant_module.ex (tenant_modules has no status column). managed_by is built: REQ-496 (GH #2530) is status done on main (merge 4a911d40e). Written by the business analyst (T-0460) 2026-10-25. Not yet validated.
@@ -39080,7 +39133,8 @@ requirements:
   - id: REQ-550
     title: "Tenant extension layer over module-owned data types (core roadmap, Customization beyond scripts), slice 0: decision record for the field- and validation-level x_ layer that module upgrades never overwrite"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: cc1630ece; the record is merged, but AC10's REVIEWER and SECURITY-REVIEWER verdicts are still "pending" in the record's Sign-off section (docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md), which still reads PROPOSED
     stage: S7
     gh: 3174
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant extensions to module entities": an x_ tenant layer that module upgrades never overwrite; "its own follow-up record (0055 D4 keeps only the constraints an upgrade imposes)"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D4 (DIRECTION only) and open point 9; docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates", candidate (b). Written by the business analyst (T-0464) 2026-10-25. Not yet validated.
@@ -39162,7 +39216,8 @@ requirements:
   - id: REQ-557
     title: "CSV file input as a front end to the existing record import: format, column mapping, type coercion and per-row errors by CSV line (core roadmap, Customization beyond scripts)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c1c7b53e6
     stage: S10
     gh: 3182
     description: >
@@ -39254,7 +39309,8 @@ requirements:
   - id: REQ-551
     title: "Tenant label overrides, backend: tenant-scoped storage, :LabelsManage and a merged-catalog read with platform-default fallback"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: 35568c499; not built: AC12 - the pull-request body does not list tenant notification templates, scheduled jobs and integration mappings as later requirement candidates
     stage: S7
     gh: 3180
     # Source: docs/migration/core-roadmap-20261014.md, "Customization beyond scripts" ("label overrides", line 106); docs/migration/decisions/0020-frontend-architecture.md, section "i18n is now on the critical path"; web/src/i18n/entitiesMessages.ts, loginMessages.ts, sessionLocale.ts; lib/letflow/identity/tenant.ex (settings keys locales and default_locale, @locale_regex). Written by the business analyst (T-0469) 2026-10-25, reworked after the gate: split into this backend requirement and REQ-553 (SPA merge). The REQ ids are chosen above the ids that open team branches already carry (REQ-546 to REQ-552). Not yet validated.
@@ -39337,7 +39393,8 @@ requirements:
   - id: REQ-553
     title: "Tenant label overrides, SPA: fetch the merged catalog after sign-in and render it as plain text over the bundled i18n catalogs"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c4c28afe1, 751f09636
     stage: S7
     gh: 3179
     # Source: docs/migration/core-roadmap-20261014.md line 106; docs/migration/decisions/0020-frontend-architecture.md, section "i18n is now on the critical path"; web/src/i18n/entitiesMessages.ts (EntitiesIntlProvider, resolveUiLocale), loginMessages.ts (LoginIntlProvider), sessionLocale.ts. Written by the business analyst (T-0469) 2026-10-25 as the second half of the split of tenant label overrides. Not yet validated.
@@ -39371,7 +39428,8 @@ requirements:
   - id: REQ-546
     title: "GET /definitions/:id and GET /definitions/active/:name become :self_service reads (IMPL-525-B of REQ-525; SEC-525-R02 and SEC-525-R03)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: 7ee14a1a4, 6c643dd1c; not built: AC13 - the SECURITY-REVIEWER code verdict and the REVIEWER verdict recorded and cited in the pull-request body (Refs #2535, not Closes): the bodies of #3193 and #3211 carry no verdict
     stage: S7
     gh: 3169
     # Source: GH #2535; lib/letflow/design/req525-definitions-services-self-service.md section 6 row IMPL-525-B, section 4 rulings SEC-525-R02 and SEC-525-R03 (RECORDED by SECURITY-REVIEWER, T-0427), section 5 acceptance criteria 1 to 8, section 7 documentation table row IMPL-525-B; code read: lib/letflow/routers/definitions.ex (authz_get "/active/:name" and authz_get "/:id") and test/fixtures/route_scope/tenant_wide_default_routes.txt (the lines "GET /definitions/:id DefinitionsRead" and "GET /definitions/active/:name DefinitionsRead"). Written by the business analyst (T-0439) 2026-10-25. Not yet validated.
@@ -39412,7 +39470,8 @@ requirements:
   - id: REQ-558
     title: "WMS procurement slice 2: procurement task assignment record with responsible officer, supplier and purchase-order references as separate events, and request line status without receipts (PR-04, PR-05 part)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b999e3e81, 7d6a23f4b
     stage: S7
     gh: 3188
     # Source: docs/WMS/WMS_Procurement_Requirements_Draft.md section 1 ("Process boundaries", "Implementation boundary"), section 2 (role "Procurement officer"; paragraph "BPM and module contract"), section 3 (PR-04, PR-05, "Request states"), CS-03 (separation-of-duties rules are configured in BPM); docs/requirements.yaml REQ-474 description point 5 (Counterparty is NOT built); docs/migration/decisions/0057-wms-customer-draft-reconciliation.md D1 (the module owns suppliers and purchase orders; masters carry a nullable external_ref) and D6 (the handler checks the outcome contract, never the route); docs/migration/decisions/0056-versioned-documents.md D9 (refusals are counted, not audited per attempt); docs/guides/adding-an-application-module.md; docs/requirements.yaml entry REQ-544 (the slice-1 module this one extends). Written by the business analyst (T-0462) 2026-10-25. Not yet validated.
@@ -47179,7 +47238,8 @@ requirements:
   - id: REQ-495
     title: "Assets phase A writes W2: org unit write functions in module org (create, update, move, retire) that keep the scope tree index in the same transaction, with the decision 0051 audit events"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 1d17bf065
     stage: S7
     gh: 3618
     # Source: this id is the one REQ-473 (gh 2661) reserved for "the unit functions (create/move/retire, tree integrity, scope_node_paths)" ("local draft, not yet filed") and that lib/letflow/modules/org/org.ex, lib/letflow/scope_node_paths.ex ("Call order (a MUST for the org module, REQ-495)") and docs/runbooks/wms-foundation.md cite; it was never written into the register, so this entry fills it instead of a new id. Portfolio-manager phase A review 2026-11-02, point 6b; owner decision D-065 of 2026-11-02 ("a unit with a balance cannot be retired"); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D7: "a dedicated move_org_unit action", cycle refusal, "Every insert/move/retire is audited (0051 D8)"; D8: the projection "is written ONLY by a core function, called by the org module's create / move / retire paths in the SAME database transaction as the org_unit write"); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D8 event names org_unit.created, org_unit.moved, org_unit.retired, org_unit.renamed, audit in the same transaction); REQ-649 (A2 points (2) to (4): legal_entity_id and site_id are the unit's own fields, a move never changes them, retire leaves descendants live and is refused with node_has_grants). Code read on main: lib/letflow/scope_node_paths.ex (write/2 operations and error atoms, lock!/1, the call order, the REQ-517 retire guard), lib/mix/tasks/letflow.check_scope_node_paths_writers.ex (module code must not name the table), lib/letflow/scope_node_paths/consistency.ex, priv/modules/org/entity_definitions/org_unit.json (parent field, uq_org_unit_code), lib/letflow/audit.ex (insert_entry/3); no ledger module on main (only priv/repo/migrations/20261031100001_create_ledger_tables.exs). Written by the business analyst (T-1083) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
