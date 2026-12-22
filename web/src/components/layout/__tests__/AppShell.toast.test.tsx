@@ -81,14 +81,22 @@ async function renderShell(fixture: AccessFixtureName) {
 }
 
 describe('T-1185 — one global ToastContainer in the app shell', () => {
-  it('renders a toast fired from outside any screen exactly once', async () => {
-    await renderShell('candidate')
-    const { useToast } = await import('@/hooks/useToast')
-    const { clearAllToasts } = await import('@/hooks/useToast')
-    const api = useToast()
-    act(() => api.success('Saved by shell test'))
-    await waitFor(() => expect(screen.getAllByText('Saved by shell test')).toHaveLength(1))
-    expect(screen.getAllByTestId('toast-container')).toHaveLength(1)
-    act(() => clearAllToasts())
-  })
+  // The cold import of the whole AppShell plus the dynamic import of useToast passes the 5 s
+  // default on a loaded host (T-4948: 'Test timed out in 5000ms').
+  it(
+    'renders a toast fired from outside any screen exactly once',
+    async () => {
+      await renderShell('candidate')
+      const { useToast } = await import('@/hooks/useToast')
+      const { clearAllToasts } = await import('@/hooks/useToast')
+      const api = useToast()
+      act(() => api.success('Saved by shell test'))
+      await waitFor(() => expect(screen.getAllByText('Saved by shell test')).toHaveLength(1), {
+        timeout: 15000,
+      })
+      expect(screen.getAllByTestId('toast-container')).toHaveLength(1)
+      act(() => clearAllToasts())
+    },
+    15000,
+  )
 })
