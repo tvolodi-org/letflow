@@ -1897,7 +1897,10 @@
       {
         "actor": "technician",
         "forms": [
-          "phone / PWA: 'Meter reading' sheet on the item (built: the Flutter sheet, T-4958; the web tab 'Meters' of the equipment page, T-4998)"
+          "phone app: the equipment picker of the meters (apps/mobile/lib/features/maintenance/meter_equipment_screen.dart): the technician finds the asset card by its inventory number or its name and opens the card's meters",
+          "phone app: the meters of one asset card (apps/mobile/lib/features/maintenance/meters_screen.dart): the card's meters with their last reading (value, date, who)",
+          "phone app: the 'Meter reading' entry sheet of one meter (apps/mobile/lib/features/maintenance/meter_reading_sheet.dart): the value, the time of the reading (now by default), an optional note and the flag that marks the entry as the correction of a wrong reading",
+          "web / PWA: the tab 'Meters' of the equipment page (built: T-4998): the meters of the item with their last reading (value, date, who) and the entry of ONE reading (the value, the time of the reading - now by default, an optional note and the flag that marks the entry as the correction of a wrong reading)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Meters.enter_reading"
@@ -1909,8 +1912,13 @@
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/meters.ex",
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
-          "priv/modules/maintenance/access.json"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/meters/:id/readings",
+          "priv/modules/maintenance/access.json",
+          "apps/mobile/lib/features/maintenance/meter_equipment_screen.dart",
+          "apps/mobile/lib/features/maintenance/meters_screen.dart",
+          "apps/mobile/lib/features/maintenance/meter_reading_sheet.dart",
+          "web/src/modules/maintenance/MaintenanceMetersPanel.tsx",
+          "web/src/modules/maintenance/MaintenancePlanPage.tsx"
         ],
         "result": "one reading row (value, read_at, read_by); the meter's last value and date move; an audit row"
       },
@@ -1923,7 +1931,7 @@
         "route": "POST /api/v1/modules/maintenance/meters",
         "code_refs": [
           "lib/letflow/modules/maintenance/meters.ex",
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/meters"
         ],
         "result": "201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created"
       }
@@ -1944,14 +1952,18 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). The Flutter meter-reading sheet (part 2) and the web/PWA meters tab (part 3) are built (T-4958, T-4998). Remainder, to queue: the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
+    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0); the phone part (the readings data layer, the meters screen of one asset card, the reading entry sheet, the equipment picker) is built in slices g3-1, g3-2, g3-3; the web/PWA meters tab (part 3) is built (T-4998). Remainder, to queue: the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
     "tests": [
       "test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12",
       "test/letflow/modules/maintenance/registration_test.exs M-10",
-      "test/letflow/modules/maintenance/requests_router_test.exs R-07"
+      "test/letflow/modules/maintenance/requests_router_test.exs R-07",
+      "apps/mobile/test/features/maintenance/meters_api_test.dart (the phone data layer - the meter routes, the refusal map, the idempotency key of one open entry)",
+      "apps/mobile/test/features/maintenance/meters_screen_test.dart (the phone meters screen of one asset card and the reading entry sheet)",
+      "apps/mobile/test/features/maintenance/meter_equipment_test.dart (the phone equipment picker - the card search and the row that opens the card's meters)",
+      "web/src/modules/maintenance/__tests__/maintenanceMeters.test.tsx (the web tab: the list of the meters, the entry of a reading, the refusal of the server)"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in T-4229 (REQ-923), the phone sheet in T-4958 and the web tab in T-4998; the technician grant is not. The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
+    "automation_note": "Backend built in T-4229 (REQ-923); the phone part is built too (slices g3-1, g3-2, g3-3: the readings data layer, the meters screen of one asset card with the reading entry sheet, the equipment picker with the entry from My maintenance orders); the web/PWA meters tab is built (T-4998: the tab 'Meters' of the equipment page). NOT built: the technician grant (owner decision D: signed grants widening, per-tenant overlay, or tenant-defined roles). The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
   },
   {
     "id": "BP-MAINTENANCE-29",
