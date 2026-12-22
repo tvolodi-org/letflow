@@ -79,7 +79,6 @@ describe('the hand-over of a run (the outputs of a scenario)', () => {
     const dir = scratch()
     const file = join(dir, 'outputs.txt')
     writeOutputs(scenario, { tenant_slug: 'uat-tmp-abc' }, file)
-    // eslint-disable-next-line no-bitwise
     expect(statSync(file).mode & 0o777).toBe(0o600)
   })
 
