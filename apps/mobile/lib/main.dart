@@ -15,5 +15,10 @@ import 'i18n/i18n.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   appMessageCatalogue = await MessageCatalogue.loadFromAssets();
+  // The date symbols of `intl` are loaded here, before the first frame:
+  // without them a `DateFormat` for any locale but `en_US` throws. The
+  // formatter calls the same guard, so a screen that formats a date before
+  // this line (a test, a warm-up route) is covered too.
+  ensureDateFormatting();
   runApp(const ProviderScope(child: LetflowApp()));
 }
