@@ -212,11 +212,11 @@ places; the work the entry asked for is merged.
 | REQ-470 | AC9, "no 'paired production tenant' or 'Paired with production' remains in web/tests/e2e/env04.e2e.spec.ts or web/tests/specs/ENV-04.md" | the spec markdown holds no hit; the e2e spec holds one, and it is the negative assertion the change itself added (the assertion that the banner does NOT carry the pairing text). The same entry's AC3 leaves that case out explicitly ("...remains outside the removed-text assertions") | `a27e009e3` (GH #2978) removed the pairing text, turned the positive assertion into the negative one and left the string in the assertion that proves the text is gone |
 
 The stale line of REQ-466 is refused by the shipped-definition test at
-`test/letflow/definitions/vortex_production_order_release_fixture_test.exs:208`,
+`test/letflow/definitions/vortex_production_order_release_fixture_test.exs::VortexProductionOrderReleaseFixtureTest`,
 where the old node id is refused.
 
 The one hit of the REQ-470 grep is the negative assertion itself, at
-`web/tests/e2e/env04.e2e.spec.ts:723`:
+`web/tests/e2e/env04.e2e.spec.ts`:
 `expect(bannerText ?? '', 'Screen shows TEST ENVIRONMENT and no pairing text').not.toContain('Paired with production')`.
 Before the change the same assertion read `.toContain(fixture.prodTenantDisplayName)`.
 
