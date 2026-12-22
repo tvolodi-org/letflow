@@ -81,15 +81,18 @@ Future<List<EquipmentCard>> searchEquipmentCards(
   final seen = <String>{};
   final cards = <EquipmentCard>[];
   for (final field in kEquipmentSearchFields) {
-    final response = await client.post('/api/v1/entities/query', data: {
-      'entity_type': kAssetsCardEntityType,
-      'filters': [
-        {'field': 'active', 'op': 'eq', 'value': true},
-        {'field': 'deleted', 'op': 'eq', 'value': false},
-        {'field': field, 'op': 'contains', 'value': value},
-      ],
-      'page_size': kEquipmentPageSize,
-    });
+    final response = await client.post(
+      '/api/v1/entities/query',
+      data: {
+        'entity_type': kAssetsCardEntityType,
+        'filters': [
+          {'field': 'active', 'op': 'eq', 'value': true},
+          {'field': 'deleted', 'op': 'eq', 'value': false},
+          {'field': field, 'op': 'contains', 'value': value},
+        ],
+        'page_size': kEquipmentPageSize,
+      },
+    );
     for (final card in _cardsOf(response.data)) {
       if (seen.add(card.id)) cards.add(card);
     }
@@ -121,7 +124,8 @@ List<EquipmentCard> _cardsOf(Object? body) {
   return cards;
 }
 
-String _text(Object? value) => value is String ? value : (value == null ? '' : '$value');
+String _text(Object? value) =>
+    value is String ? value : (value == null ? '' : '$value');
 
 /// The picker of the equipment whose meters the technician reads.
 class MeterEquipmentScreen extends ConsumerStatefulWidget {

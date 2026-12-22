@@ -154,7 +154,10 @@ void main() {
     await tester.tap(find.byKey(const Key('maintenance-meters-entry')));
     await tester.pumpAndSettle();
 
-    expect(router.routerDelegate.currentConfiguration.uri.path, kMaintenanceMetersPath);
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      kMaintenanceMetersPath,
+    );
     expect(
       find.byKey(const Key('maintenance-meter-equipment-screen')),
       findsOneWidget,
@@ -189,16 +192,16 @@ void main() {
 
   testWidgets('ME6: no card answers the empty state', (tester) async {
     gw.on('POST', _queryPath, [
-      {
-        'items': <Object>[],
-        'next_cursor': null,
-      },
+      {'items': <Object>[], 'next_cursor': null},
     ]);
 
     await _pump(tester, kMaintenanceMetersPath);
     await _search(tester, 'INV');
 
-    expect(find.byKey(const Key('maintenance-meter-equipment-empty')), findsOneWidget);
+    expect(
+      find.byKey(const Key('maintenance-meter-equipment-empty')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('ME7: a failed query shows the error state', (tester) async {
