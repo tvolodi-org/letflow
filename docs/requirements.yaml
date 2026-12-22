@@ -39638,7 +39638,7 @@ requirements:
     title: "Tenant notification templates, backend: tenant-scoped storage of message templates per registered template key, a placeholder allow-list without secret values, :NotificationTemplatesManage and a render preview"
     owner: ELIXIR-DEV
     status: done
-    # synced 2026-12-22: 0e7166dd9, 76da83798
+    # synced 2026-12-22: 76da83798
     stage: S7
     gh: 3199
     # Source: docs/migration/core-roadmap-20261014.md, "Customization beyond scripts" ("notification templates", line 106); REQ-551 (label overrides, the sibling slice that names templates as a later candidate); docs/migration/decisions/0043-email-first-login-ba-decisions.md, D-B (REQ-441, login-discovery notifier; "leaks no enumeration signal"); lib/letflow/login_discovery/notifier.ex, notifier/smtp.ex, notifier/noop.ex; docs/agents/instructions/security-invariants.md (INV-1, INV-4, INV-5, INV-10); lib/letflow/api/authorization.ex; lib/letflow/audit.ex. Written by the business analyst (T-0488) 2026-10-25. Not yet validated.
@@ -40038,7 +40038,7 @@ requirements:
     title: "Tenant-owned record types (core roadmap, Customization beyond scripts), slice 0: decision record for per-type write permission, 0051 scope declaration, module references by id, and generated lists, forms and lookups"
     owner: CODE-DESIGNER
     status: in_progress
-    # synced 2026-12-22: merged: 943d1d95d, e39f5bc8d; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0070 (its Sign-off section reads pending)
+    # synced 2026-12-22: merged: 943d1d95d; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0070 (its Sign-off section reads pending)
     stage: S7
     gh: 3205
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant-owned entity types"); docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates" (a); decisions 0050 (D3 reference contract, D6, D8) and 0051 (D1, D5, D6, D7, D11, D12); code read: lib/letflow/entities/type_access.ex (moduledoc: restriction rows govern access to a type and carry no read/write distinction; authorized?/3), lib/letflow/entities/definition_access.ex (create/3, activate/3), lib/letflow/entities/step_writes.ex (check_type_access/2), lib/letflow/entities/scope_declaration.ex (moduledoc: a declaration is owned by a module, "never read from a tenant definition"; a type no manifest names is :undeclared and returns no data to a scoped caller), lib/letflow/entities/managed_types.ex. Written by the business analyst (T-0493) 2026-10-25. Not yet validated.
@@ -40200,7 +40200,7 @@ requirements:
     title: "Extension points in module processes (core roadmap, Customization beyond scripts), slice 0: decision record for how a tenant attaches steps or hooks to an installed module's process without editing it"
     owner: CODE-DESIGNER
     status: in_progress
-    # synced 2026-12-22: merged: 651c1d572, a9fe52586; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0071 (its Sign-off section reads pending)
+    # synced 2026-12-22: merged: 651c1d572; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0071 (its Sign-off section reads pending)
     stage: S7
     gh: 3232
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "extension points in module processes"); docs/migration/decisions/0039-platform-module-solution-layering.md D7 (the paragraph "Client scripts are not in scope ... Extension points are a later decision once that registry exists"); docs/migration/decisions/0053-tenant-scripted-rules.md D0 (that paragraph is superseded for client scripts, the registry being script_rules), D1, D2, D3; docs/migration/decisions/0054-process-step-writes-entity.md D1, D6, D12; docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D4, D6, D8; docs/migration/decisions/0065-entity-pre-write-script-hook.md (hook kinds); docs/agents/instructions/security-invariants.md (INV-1, INV-3, INV-5, INV-10); REQ-550 and REQ-562 (same roadmap group). Written by the business analyst (T-0470) 2026-10-25. Not yet validated.
@@ -40387,7 +40387,7 @@ requirements:
     title: "Form-validation script hook (Record F) slice F-1: accept the form_validation hook kind, HUMAN_TASK validation_script attributes, activation checks and script pin collection for HUMAN_TASK nodes"
     owner: ELIXIR-DEV
     status: done
-    # synced 2026-12-22: 65d6e17f6, ec787494f, 10f94eea6
+    # synced 2026-12-22: 10f94eea6
     stage: S7
     gh: 3246
     # Source: docs/migration/decisions/0067-form-hook-script-validation.md (D3 "Pinning", D7 "INV-3 and INV-1" with its INV-10 test, D9 slice F-1, "Not decided here"); docs/migration/decisions/0053-tenant-scripted-rules.md (D1 hook_kind column, 7c rulings); docs/migration/decisions/0065-entity-pre-write-script-hook.md D4 (closed pin-kind set); docs/agents/instructions/security-invariants.md (INV-1, INV-10); code read: lib/letflow/scripts.ex (@hook_kinds, content/1), lib/letflow/scripts/runtime.ex (pin_lookup/1, check_bindings/2, check_binding_row), lib/letflow/engine/pin_resolver.ex (collect_script_bindings/1, resolve/4), lib/letflow/definitions/graph.ex (check_service_task_script_reference/1). Written by the business analyst (T-0546) 2026-10-25. Not yet validated.
@@ -40462,7 +40462,7 @@ requirements:
     title: "Tenant-owned record types slice A: per-type write permission (second write-restriction and write-grant table pair, write gate, import lists), decision 0070 D2 and D6 slice A"
     owner: ELIXIR-DEV
     status: in_progress
-    # synced 2026-12-22: merged: 7ef645b0a, e39f5bc8d; not built: the owner confirmation of decision 0070 Q2 (write model) and Q3 (permission for write grants) (the record still lists them as open owner questions)
+    # synced 2026-12-22: merged: e39f5bc8d; not built: the owner confirmation of decision 0070 Q2 (write model) and Q3 (permission for write grants) (the record still lists them as open owner questions)
     stage: S7
     gh: 3261
     # Source: docs/migration/decisions/0070-tenant-owned-record-types.md (D1, D2, D6 slice A, "Open owner questions" Q2 and Q3, "Tests the implementation slices must add", "Threats for SECURITY-REVIEWER"); docs/migration/core-roadmap-20261014.md "Customization beyond scripts"; code read: lib/letflow/entities/record_access.ex (write/3, attachment/3, attachment_write/3), lib/letflow/entities/type_access.ex, lib/letflow/entities/restrictions.ex (import_restrictions/2), lib/letflow/entities/step_writes.ex (check_type_access/2), lib/letflow/entities/handler_writes.ex, lib/letflow/routers/entities/record_attachments.ex, priv/permission_matrix/effective.golden, test/support/tenant_fixture.ex (@expected_tenant_tables), test/letflow/api/authorization_tenant_auditor_test.exs; docs/roles.md (EntitiesRestrictionsManage: TENANT_ADMIN only). Written by the business analyst (T-0548) 2026-10-25. Not yet validated.
@@ -41461,7 +41461,7 @@ requirements:
     title: "Outbound notification delivery with a per-tenant delivery log: send the task_assigned template through the REQ-441 mail adapter boundary on task assignment, and record each attempt"
     owner: ELIXIR-DEV
     status: done
-    # synced 2026-12-22: 0e7166dd9, f4dade727, 21f29d0ff, b42d6b82a, 90f93c0c8
+    # synced 2026-12-22: b42d6b82a, 90f93c0c8
     stage: S7
     gh: 3310
     # Source: docs/migration/bilimbaga-retirement-status.md section 5 ("Missing" item 1, "Proposed tasks" T5a, T5c); REQ-441 (lib/letflow/login_discovery/notifier.ex, notifier/smtp.ex, notifier/smtp/config.ex, notifier/smtp/transport.ex, notifier/smtp/message.ex, notifier/noop.ex, dispatch.ex; decision docs/migration/decisions/0045-mail-library-choice.md); REQ-563 (lib/letflow/notification_templates.ex, notification_templates/registry.ex, routers/notification_templates.ex); lib/letflow/tasks.ex (assign_task/3, reassign_task/3); lib/letflow/identity/tenant_settings.ex (default_locale); priv/repo/migrations/20261026200001_create_notification_templates.exs (PLACEMENT header: per-tenant, tenant_id uuid NOT NULL); docs/agents/instructions/security-invariants.md (INV-1 Reference, INV-4, INV-8). Written by the business analyst (T-0659) 2026-10-26. Not yet validated.
@@ -41902,7 +41902,7 @@ requirements:
     title: "Exam assignment model (all, user, group, department) stored as exam-pack records and enforced at exam start, replacing the no-op check_assigned/3"
     owner: ELIXIR-DEV
     status: done
-    # synced 2026-12-22: 387aec10c, 465bb04ba, 174936283, de7af9a9c
+    # synced 2026-12-22: 465bb04ba, de7af9a9c
     stage: S10
     gh: 3307
     # Source: docs/migration/bilimbaga-retirement-status.md (criterion 1, "Proposed task list" T1a); lib/letflow/modules/exam/session.ex (moduledoc FINDING, create_txn/4, defp check_assigned/3, eligibility_error() type); lib/letflow/modules/exam/router.ex (render_start_session/4 clause for :not_assigned); priv/modules/exam/entity_definitions/README-constraints.md ("Group (iii)", "exam_assignment is deliberately NOT authored -- OPEN QUESTION", source table exam_assignments with assignee_type and assignee_id); priv/modules/org/entity_definitions/org_unit.json and org_unit_membership.json (REQ-473, decision 0050 D1); lib/letflow/identity.ex (group_member?/3); lib/letflow/modules/installs.ex (installed?/2); docs/migration/decisions/0022-bilimbaga-vertical.md (row for departments and exam_assignments); docs/migration/decisions/0006 (D2, tenant_id dropped from schema-isolated tables); lib/letflow/entities/record/latest.ex (entity_record_latest, no tenant_id field); lib/letflow/entities/managed_types/stamp.ex (classify_name/4: an absent name is not inserted); lib/letflow/release/managed_types.ex; test/support/exam_stamp_fixtures.ex. Written by the business analyst (T-0657) 2026-10-26. Not yet validated.
@@ -42462,7 +42462,7 @@ requirements:
     title: "Exam analytics reports over the aggregate API: per-exam summary, score distribution and per-question difficulty, with the classification of every BilimBaga report (BilimBaga study T6c)"
     owner: ELIXIR-DEV
     status: done
-    # synced 2026-12-22: fbb276cd1, 387aec10c, 9869911eb
+    # synced 2026-12-22: fbb276cd1, 9869911eb
     stage: S10
     gh: 3350
     # Source: docs/migration/bilimbaga-study-t6d-analytics.md (sections 3, 4, 5, 6: the report table, the per-report analysis, the first set of three, the access rule); docs/migration/bilimbaga-retirement-status.md (criterion 6, task T6c); priv/modules/exam/entity_definitions/{session,session_question_score}.json (the `queried` flags); lib/letflow/entities/query/compiler.ex (run_aggregate) and lib/letflow/entities/query/allowlist.ex (only `queried: true` fields are usable); lib/letflow/routers/entities.ex (the route `POST /entities/query/aggregate`, scope: :filter, policy key EntitiesAggregate); lib/letflow/api/authorization.ex (EntitiesAggregate) and the docs/roles.md matrix row EntitiesAggregate; lib/letflow/release/managed_types.ex and lib/letflow/entities/managed_types/assignment_definition.ex (the REQ-582 release ensure precedent), lib/letflow/modules/exam/session.ex (persist_scores/4), docs/migration/decisions/0055-module-upgrade-migration-uninstall.md (upgrade path not built on main); docs/migration/decisions/0031-candidate-results-list-scope.md (no cross-session results list). Written by the business analyst (T-0704) 2026-10-26. Not yet validated.
