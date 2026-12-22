@@ -379,14 +379,14 @@
     {
       "id": "B2",
       "actor": "tenant_admin",
-      "says": "The administrator reads the same balance through the route of the register: the answer carries the row of the item of the run at the place of the run with the quantity that was received. The step compares the quantity of that row with the quantity of the receipt (42.500000000, the format of the register: nine decimals), so a balance that carried another quantity is a red of the walk and not a note of it.",
+      "says": "The administrator reads the same balance through the route of the register: the answer carries the row of the item of the run at the place of the run with the quantity that was received. The step compares the quantity of that row with the quantity of the receipt (42.500000000, the format of the register: nine decimals), so a balance that carried another quantity is a red of the walk and not a note of it. The check names the QUANTITY in its selector and not the sku of the item: the driver substitutes a variable in the request of a step and in the path of a save, but NOT in the paths of an expect.json (it reads that map as it is), so a selector that held the id of the item would look for a row whose sku is that text and would find none. The GET is already narrowed to the item and the place of the run by their ids (the route refuses a slot that is not an id), so the row the check reads is the row of the run.",
       "do": {
         "api": "GET",
         "path": "/api/v1/modules/stock/balances?sku=${item_id}&location=${location_id}"
       },
       "expect": {
         "status": 200,
-        "json": { "$.rows[?sku=${item_id}].quantity": "42.500000000" }
+        "json": { "$.rows[?quantity=42.500000000].quantity": "42.500000000" }
       },
       "save": { "balance_quantity": "$.rows[?sku=${item_id}].quantity" }
     }
