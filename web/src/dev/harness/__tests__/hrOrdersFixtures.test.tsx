@@ -24,19 +24,19 @@ function renderHarness(screenName: string, query = '') {
 const cancelReason = () => document.getElementById('hr-order-cancel-reason')
 const cancelBasis = () => document.getElementById('hr-order-cancel-basis')
 
-/** The screens of the harness read their fixtures and some of them drive themselves (they click), so
- *  what they show arrives with the request that carries it: the refusal of the transfer was measured
- *  at 1342 ms against the 1000 ms of the default wait, and a loaded host is slower still (T-4945). */
-const WAIT = { timeout: 10_000 }
-
-/** The budget of a test (5000 ms by default in vitest) must outlast the wait above. */
-const TEST_TIMEOUT = 20_000
-
 afterEach(() => {
   cleanup()
   document.documentElement.removeAttribute('data-theme')
   document.documentElement.removeAttribute('lang')
 })
+
+/** The screens of the orders drive themselves (the fixture clicks the Save), so their wait is longer than the default.
+ *  The wait is the one of the AppShell screens (30 s): the machine is shared and a render of a whole screen can
+ *  take seconds when the load is high, which is what the checks step met. */
+const WAIT = { timeout: 30_000 }
+
+/** The budget of a test (5000 ms by default in vitest) must outlast the wait above. */
+const TEST_TIMEOUT = 60_000
 
 describe('the harness screens of the orders', () => {
   it('registers the screens of the register, of the draft and of the cancelling order', () => {
@@ -48,7 +48,7 @@ describe('the harness screens of the orders', () => {
   it('the screen of the cancelling order opens the reason and the basis of the cancellation', async () => {
     renderHarness('hr-order-cancelling')
     await waitFor(() => expect(cancelReason()).toBeTruthy(), WAIT)
-    expect(cancelBasis()).toBeTruthy()
+    await waitFor(() => expect(cancelBasis()).toBeTruthy(), WAIT)
   }, TEST_TIMEOUT)
 
   it('the screen of the approved order keeps the cancelling section closed', async () => {
@@ -78,7 +78,7 @@ describe('the harness screens of the orders', () => {
   it('the register shows the banner of the load error with its retry', async () => {
     renderHarness('hr-orders-error')
     expect(await screen.findByText('The order register could not be loaded.', undefined, WAIT)).toBeTruthy()
-    expect(screen.getByText('Try again')).toBeTruthy()
+    expect(await screen.findByText('Try again', undefined, WAIT)).toBeTruthy()
   }, TEST_TIMEOUT)
 
   it('the register shows the missing permission when the server refuses the list', async () => {
@@ -93,10 +93,7 @@ describe('the harness screens of the orders', () => {
 
   it('the order refuses the save without a basis under the field', async () => {
     renderHarness('hr-order-refusal')
-    await waitFor(
-      () => expect(document.querySelector('.lf-error')?.textContent).toBe('Write the basis of the order.'),
-      WAIT,
-    )
+    await waitFor(() => expect(document.querySelector('.lf-error')?.textContent).toBe('Write the basis of the order.'), WAIT)
   }, TEST_TIMEOUT)
 })
 
@@ -121,7 +118,7 @@ describe('the harness screens of the transfer order', () => {
     const banner = await screen.findByText('The units of the company could not be read.', undefined, WAIT)
     expect(banner.closest('[role="alert"]')).toBeTruthy()
     // the banner of the units and the banner of the positions, each with its own retry
-    expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBe(2)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBe(2), WAIT)
   }, TEST_TIMEOUT)
 
   it('the refusal of the server is a banner with the sentence of the check of the placement', async () => {
@@ -138,8 +135,7 @@ describe('the harness screens of the transfer order', () => {
   it('the empty date the move begins is named under its field', async () => {
     renderHarness('hr-order-transfer-no-date')
     await waitFor(
-      () =>
-        expect(document.querySelector('.lf-error')?.textContent).toBe('Write the date the move begins.'),
+      () => expect(document.querySelector('.lf-error')?.textContent).toBe('Write the date the move begins.'),
       WAIT,
     )
   }, TEST_TIMEOUT)
@@ -147,7 +143,7 @@ describe('the harness screens of the transfer order', () => {
   it('the print menu of the approved transfer opens the choices of the format and the language', async () => {
     renderHarness('hr-order-transfer-print-menu')
     expect(await screen.findByTestId('hr-order-print-pdf-ru', undefined, WAIT)).toBeTruthy()
-    expect(screen.getByTestId('hr-order-print-docx-kk')).toBeTruthy()
+    expect(await screen.findByTestId('hr-order-print-docx-kk', undefined, WAIT)).toBeTruthy()
   }, TEST_TIMEOUT)
 
   it('the menu of the new orders offers the transfer', async () => {
