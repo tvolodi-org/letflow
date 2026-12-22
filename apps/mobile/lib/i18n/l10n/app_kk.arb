@@ -91,7 +91,7 @@
   "maintenance.meters.empty": "Бұл объектте әлі есепшілер жоқ. Жоспарлаушыдан орнатуды сұраңыз.",
   "maintenance.meters.last": "Соңғы көрсеткіш",
   "maintenance.meters.never": "Көрсеткіш әлі жоқ",
-  "maintenance.meters.by": "Ол өлшеген",
+  "maintenance.meters.by": "Өллеген",
   "maintenance.meters.correctionFlag": "Түзету",
   "maintenance.meters.enter": "Көрсеткіш енгізу",
   "maintenance.meters.value": "Көрсеткіш",

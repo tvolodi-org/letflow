@@ -14,10 +14,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:letflow/api/api_error.dart';
+import 'package:letflow/api/api_client.dart';
 import 'package:letflow/features/maintenance/meters_screen.dart';
 import 'package:letflow/features/maintenance/work_orders_screen.dart';
 import 'package:letflow/i18n/i18n.dart';
 
+import '../../support/fake_post_capable_http_gateway.dart';
 import '../../support/fake_write_gateway.dart';
 import '../../support/load_test_catalogue.dart';
 
@@ -83,6 +85,26 @@ FakeWriteGateway _gateway() => FakeWriteGateway()
     },
   ]);
 
+/// The card without a meter: the empty state of the list.
+FakeWriteGateway _emptyGateway() => FakeWriteGateway()
+  ..on('GET', _cardPath, [
+    {
+      'card': {'id': 'card-1', 'inventory_number': 'INV-1', 'name': 'Pump 1'},
+      'meters': <Object>[],
+    },
+  ]);
+
+/// The card whose reading never reaches the server: the state of the sheet
+/// while the entry is on its way.
+FakePostCapableHttpGateway _hangingGateway() => FakePostCapableHttpGateway()
+  ..getResponses[_cardPath] = ScriptedResponse(
+    data: {
+      'card': {'id': 'card-1', 'inventory_number': 'INV-1', 'name': 'Pump 1'},
+      'meters': [_meter()],
+    },
+  )
+  ..postResponseQueue.add(ScriptedResponse.hang());
+
 Future<void> _shot(WidgetTester t, String name) async {
   final dir = Directory(
     '${Platform.environment['TEAM_TASKDIR'] ?? Directory.systemTemp.path}/shots',
@@ -95,7 +117,7 @@ Future<void> _shot(WidgetTester t, String name) async {
   });
 }
 
-Future<void> _pump(WidgetTester t, FakeWriteGateway gateway) async {
+Future<void> _pump(WidgetTester t, PostCapableHttpGateway gateway) async {
   await t.pumpWidget(
     RepaintBoundary(
       key: _key,
@@ -175,6 +197,50 @@ void main() {
         );
         expect(t.takeException(), isNull);
         await _shot(t, 'maintenance-meter-reading-edit-$lang-$theme-390');
+
+        // The refusal of the server: the sheet keeps what was typed and
+        // says why the reading was refused.
+        await t.enterText(
+          find.byKey(const Key('maintenance-meter-value')),
+          '50',
+        );
+        await t.pump();
+        await t.tap(find.byKey(const Key('maintenance-meter-save')));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const Key('maintenance-meter-message')),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+        await _shot(t, 'maintenance-meter-reading-refusal-$lang-$theme-390');
+
+        // The empty state of the list: a card without a meter.
+        await _pump(t, _emptyGateway());
+        expect(
+          find.byKey(const Key('maintenance-meters-empty')),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+        await _shot(t, 'maintenance-meters-empty-$lang-$theme-390');
+
+        // The entry on its way: the button is disabled and the sheet shows
+        // that the reading is being sent.
+        await _pump(t, _hangingGateway());
+        await t.tap(find.byKey(const Key('maintenance-meter-enter-meter-1')));
+        await t.pumpAndSettle();
+        await t.enterText(
+          find.byKey(const Key('maintenance-meter-value')),
+          '120',
+        );
+        await t.pump();
+        await t.tap(find.byKey(const Key('maintenance-meter-save')));
+        await t.pump();
+        expect(
+          find.byKey(const Key('maintenance-meter-saving')),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+        await _shot(t, 'maintenance-meter-reading-saving-$lang-$theme-390');
 
         // The work orders screen of the module, whose gateway the slice
         // widened to a post-capable one.

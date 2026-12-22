@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:letflow/api/api_client.dart';
 import 'package:letflow/api/api_error.dart';
+import 'package:letflow/bootstrap/navigation_bootstrap.dart'
+    show formattingLocaleProvider;
 import 'package:letflow/features/maintenance/maintenance_routes.dart';
 import 'package:letflow/features/maintenance/meter_reading_sheet.dart';
 import 'package:letflow/features/maintenance/meters_screen.dart';
@@ -18,6 +20,7 @@ import '../../support/load_test_catalogue.dart';
 
 const _cardPath = '/api/v1/modules/maintenance/cards/card-1/meters';
 const _readingsPath = '/api/v1/modules/maintenance/meters/meter-1/readings';
+const _readingsPath2 = '/api/v1/modules/maintenance/meters/meter-2/readings';
 
 late FakeWriteGateway gw;
 
@@ -79,13 +82,18 @@ Future<void> _pump(
   WidgetTester tester, {
   ReadAtPicker? pickReadAt,
   PostCapableHttpGateway? gateway,
+  String? formattingLocale,
 }) async {
   tester.view.physicalSize = const Size(900, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [maintenanceGatewayProvider.overrideWithValue(gateway ?? gw)],
+      overrides: [
+        maintenanceGatewayProvider.overrideWithValue(gateway ?? gw),
+        if (formattingLocale != null)
+          formattingLocaleProvider.overrideWithValue(formattingLocale),
+      ],
       child: MaterialApp(
         home: MetersScreen(cardId: 'card-1', pickReadAt: pickReadAt),
       ),
@@ -94,9 +102,25 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-/// Opens the reading sheet of the first meter.
-Future<void> _openSheet(WidgetTester tester) async {
-  await tester.tap(find.byKey(const Key('maintenance-meter-enter-meter-1')));
+/// Opens the reading sheet of a meter.
+Future<void> _openSheet(WidgetTester tester, [String meterId = 'meter-1']) async {
+  await tester.tap(
+    find.byKey(Key('maintenance-meter-enter-$meterId')),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Picks the reading time through the sheet's picker.
+Future<void> _pickReadAt(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('maintenance-meter-read-at')));
+  await tester.pumpAndSettle();
+}
+
+/// Closes the reading sheet (a refusal keeps it open).
+Future<void> _closeSheet(WidgetTester tester) async {
+  Navigator.of(
+    tester.element(find.byKey(const Key('maintenance-meter-sheet'))),
+  ).pop();
   await tester.pumpAndSettle();
 }
 
@@ -559,4 +583,84 @@ void main() {
       expect(name.overflow, TextOverflow.ellipsis);
     },
   );
+
+  testWidgets(
+    'MS18: the list renders in a formatting locale that is not en-US',
+    (tester) async {
+      gw.on('GET', _cardPath, [
+        {
+          'card': _card(),
+          'meters': [_meter()],
+        },
+      ]);
+
+      // The tenant's formatting locale is 'en' (the platform's default
+      // `default_locale`) and every ru/kk device falls back to it. `intl`
+      // knows the date symbols of 'en_US' alone until they are loaded, so
+      // a reading time formatted in 'en' threw and the list was never
+      // built. The symbols are loaded by the formatter itself now.
+      await _pump(tester, formattingLocale: 'en');
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('maintenance-meters-list')), findsOneWidget);
+      expect(
+        find.text(
+          '${tr('maintenance.meters.last')}: '
+          '${_readAtText('2026-01-01T00:00:00Z')}',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('MS19: a second meter gets its own key', (tester) async {
+    gw.on('GET', _cardPath, [
+      {
+        'card': _card(),
+        'meters': [
+          _meter(),
+          {
+            ..._meter(),
+            'id': 'meter-2',
+            'code': 'litres',
+            'name': null,
+            'unit': 'l',
+          },
+        ],
+      },
+    ]);
+    // The server refuses both entries: a refusal keeps the key of the
+    // entry, so the second entry is the one that has to decide.
+    gw.on('POST', _readingsPath, [
+      const ValidationError(fieldErrors: [], reason: 'value_below_last'),
+    ]);
+    gw.on('POST', _readingsPath2, [
+      const ValidationError(fieldErrors: [], reason: 'value_below_last'),
+    ]);
+
+    // The same reading time in both entries: the two bodies differ in
+    // nothing but the meter.
+    await _pump(
+      tester,
+      pickReadAt: (context, current) async => DateTime(2026, 3, 4, 10),
+    );
+
+    // The first entry: meter-1.
+    await _openSheet(tester);
+    await _pickReadAt(tester);
+    await _save(tester, '50');
+    await _closeSheet(tester);
+
+    // The second entry: meter-2, the same value and the same time.
+    await _openSheet(tester, 'meter-2');
+    await _pickReadAt(tester);
+    await _save(tester, '50');
+
+    final first = _body(gw.callsTo('POST', _readingsPath).single);
+    final second = _body(gw.callsTo('POST', _readingsPath2).single);
+    // The server scopes a key to the tenant, not to the meter: a second
+    // meter with the same body would be refused as a reused key, so the
+    // client has to make a new one.
+    expect(second['idempotency_key'], isNot(first['idempotency_key']));
+  });
 }
