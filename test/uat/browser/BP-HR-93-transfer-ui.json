@@ -4,32 +4,50 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrCalendarMessages.ts",
+  "description": "HR slice H9, build row H9-4 (BP-HR-93): the Chief HR Officer writes a swap of two dates (the weekday that becomes a day off and the weekend day worked instead), opens one half and deletes it: both halves are gone. Written from the screen (T-4833), not walked until the walk task P-09. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its persona in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The dates are the ones the file invents: the Russian screen writes a date as the day first (ДД-ММ-ГГГГ), so the file writes the day and the month itself and takes the year of the run (`previous_month_year`, the year of the month before the day of the run) -- the twelfth of February is a Thursday (the weekday that becomes a day off) and the fourteenth of the same month is a Saturday (the weekend day that is worked instead), and neither of them is a day of the country's own calendar, so the days of this file cannot collide with the days of another file of the block (BP-HR-92 writes the eleventh of the same month) nor with a day the take-over of the year copies from the country (a date that is already there is refused with calendar_day_exists). The NAME of the swap carries the run id, so the row of this file is found in the list of the year among the rows of the other files of the block. THE YEAR OF THE COMPANY: a day can only be written into a year the company has opened (the server refuses it with calendar_year_not_taken), so the file takes the year over -- and it does it only when the year is not the company's own yet (the second take-over of a year is refused with calendar_year_taken, and the file of the block that runs before this one has opened the year already): a skipped step is not a failure.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
-    "hr_officer_password",
-    "holiday_date",
-    "day_off_date",
-    "worked_date",
-    "swap_name",
-    "calendar_year"
+    "hr_officer_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
-  "description": "HR slice H9, build row H9-4 (BP-HR-93): the Chief HR Officer writes a swap of two dates (the weekday that becomes a day off and the weekend day worked instead), opens one half and deletes it: both halves are gone. The dates are inputs of the run; the names are invented (D-261). Written from the screen (T-4833), not walked until the walk task P-09.",
   "steps": [
+    {
+      "id": "S1",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona. The role of the HR officer carries the HR permission (the setup file granted it), so the working calendar answers him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "C0",
+      "actor": "hr_officer",
+      "says": "Read the working calendar of the year of the run: the answer says whose calendar it is. The days of the country are the calendar of the company until the company opens the year for itself.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/working-calendar?year=${previous_month_year}" },
+      "expect": { "status": 200 },
+      "save": { "calendar_source": "$.source" }
+    },
+    {
+      "id": "C1",
+      "actor": "hr_officer",
+      "says": "Take the year over, so the year becomes the company's own: a day of the company's own calendar can only be written into a year the company has opened (the server refuses it with calendar_year_not_taken). The step is SKIPPED when the year is the company's own already (the second take-over of a year is refused with calendar_year_taken, and the files of the block that run after this one find the year open): a skipped step is not a failure.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/working-calendar/${previous_month_year}/take-over", "body": {} },
+      "expect": { "status": 200 },
+      "skip_if": { "var": "calendar_source", "equals": "company" }
+    },
     {
       "id": "U1",
       "actor": "hr_officer",
@@ -53,20 +71,20 @@
     {
       "id": "U2",
       "actor": "hr_officer",
-      "says": "Write the swap: two dates and an invented name; the two rows are linked.",
+      "says": "Write the swap: two dates and an invented name; the two rows are linked. The name carries the run id, so the swap of this file is found in the list of the year among the days of the other files of the block.",
       "ui": [
         {
           "fill": {
-            "Будний день, который становится выходным": "${day_off_date}",
-            "Выходной день, который отрабатывается": "${worked_date}",
-            "Название": "${swap_name}"
+            "Будний день, который становится выходным": "12-02-${previous_month_year}",
+            "Выходной день, который отрабатывается": "14-02-${previous_month_year}",
+            "Название": "UAT-HR93-${run_id}"
           }
         },
         {
           "click": "Сохранить"
         },
         {
-          "expect_visible": "${swap_name}"
+          "expect_visible": "UAT-HR93-${run_id}"
         },
         {
           "screenshot": "calendar-swap-saved"
@@ -101,10 +119,10 @@
     {
       "id": "c1",
       "actor": "hr_officer",
-      "says": "Nothing is left behind: the day was deleted in the last step; the list of the year must still answer.",
+      "says": "Nothing is left behind: the day was deleted in the last step; the list of the year must still answer. The company of the block STAYS: the teardown file of the block (BP-HR-99-block-teardown-ui.json) purges it at the end of the night.",
       "do": {
         "api": "GET",
-        "path": "/api/v1/modules/hr/working-calendar?year=${calendar_year}"
+        "path": "/api/v1/modules/hr/working-calendar?year=${previous_month_year}"
       },
       "expect": {
         "status": 200

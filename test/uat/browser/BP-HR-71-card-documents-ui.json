@@ -4,8 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H7, build row H7-3 (BP-HR-71): the tab 'Документы' of the employee card and the menu 'Новый документ' that opens the draft form of an unlinked kind with that employee in the first line. The run first gives the HR permission to a ROLE (T-4555, owner D-276 point 1: the HR access is a role grant of the normal model, PUT /api/v1/tenant/role-grants; the input hr_officer_role names a built-in role with few holders, and the Chief HR Officer of the run holds it). The tenant administrator of the run keeps no grant and is the refusal of the last step. The employees of the run are invented cards of the company (D-261): their ids come as inputs of the run, because a card needs a personnel number and an active org unit, which the run does not create (the same reason as BP-HR-21 and BP-HR-22), and the three cards are 'working', because a bonus order names only cards that are not candidates (Letflow.Modules.Hr.Orders). The order of the API steps names the three employees, so the tab of every one of them shows it; the order of the screen is made from the card of the first employee, and the run does NOT fill the field of the employee: the draft form of slice H2 opens with that employee already in its first line, and the server refuses a bonus order with no employee, so the saved and the approved order prove the prefill. The number of the order is never hard-coded: the run reads the register of the series and names its own order by its title (the title carries the run id), and the number of the К series is the one the server gave. The order date is the first of December of the year of the design: the server refuses an order date outside the year of its approval, so a run in another year needs the date of that year.",
+  "description": "HR slice H7, build row H7-3 (BP-HR-71): the tab 'Документы' of the employee card and the menu 'Новый документ' that opens the draft form of an unlinked kind with that employee in the first line. The run first gives the HR permission to a ROLE (T-4555, owner D-276 point 1: the HR access is a role grant of the normal model, PUT /api/v1/tenant/role-grants; the role of the block is the role of the HR officer, TASK_WORKER, which the setup file of the block bound to the group of the HR officer and granted the HR permission). The employees of the run are invented cards of the company (D-261): the file writes the three of them itself, because the company of the block is shared and the card of another file of the block is not the card of this file; a card needs a personnel number and an active org unit, which the file writes too, and the three cards are 'working', because a bonus order names only cards that are not candidates (Letflow.Modules.Hr.Orders). The order of the API steps names the three employees, so the tab of every one of them shows it; the order of the screen is made from the card of the first employee, and the run does NOT fill the field of the employee: the draft form of slice H2 opens with that employee already in its first line, and the server refuses a bonus order with no employee, so the saved and the approved order prove the prefill. The number of the order is never hard-coded: the run reads the register of the series and names its own order by its title (the title carries the run id), and the number of the К series is the one the server gave. The order date is the first of January of the year of the run (the server refuses an order date outside the year of its approval, and the К series counts per year, so the year of the run is `previous_month_year`, the year of the month before the day of the run). The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the cards are written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). THE REFUSAL OF THE LAST STEP IS THE DIRECTOR: the company of the block is shared, so the grants of the earlier files of the block are still there (BP-HR-02, BP-HR-03 and BP-HR-04 give the HR permission to the role TENANT_ADMIN, and the administrator of the block holds that role): the user WITHOUT the HR grant is the DIRECTOR of the block (the role TENANT_AUDITOR, which carries only the permission of the orders that wait for a signature). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -13,30 +12,161 @@
     "hr_officer_password",
     "tenant_admin_username",
     "tenant_admin_password",
-    "employee_card_id_a",
-    "employee_card_id_b",
-    "employee_card_id_c",
-    "hr_officer_role"
+    "director_username",
+    "director_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     },
     "tenant_admin": {
-      "login": "password",
-      "username": "${tenant_admin_username}",
-      "password": "${tenant_admin_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "director": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S3",
+      "actor": "director",
+      "says": "The director of the block signs in on the same address with the credentials of the setup file: the role of the director carries only the permission of the orders that wait for a signature, so he is the user WITHOUT the HR grant (the administrator of the company holds it already, from the earlier files of the block).",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${director_username}" } },
+        { "fill": { "Password": "${director_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR71-LE-${run_id}", "name": "UAT HR71 holding ${run_id}", "bin": "990000000071", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employees belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR71-SITE-${run_id}", "name": "UAT HR71 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employees: the cards belong to a unit.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR71-UNIT-${run_id}", "name": "UAT HR71 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employees: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR71-POS-${run_id}", "name": "UAT HR71 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the first card of the run through the product's own route: the card and the org employee are written in one transaction. The card is a WORKING employee (a bonus order names only cards that are not candidates) and its personnel number carries the run id, so the card cannot collide with the card of another file of the block.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR71A-${run_id}",
+          "surname": "Уат-HR71A-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000071",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id_a": "$.record_id" }
+    },
+    {
+      "id": "E2",
+      "actor": "hr_officer",
+      "says": "The second card of the run: the same company, another person, another personnel number.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR71B-${run_id}",
+          "surname": "Уат-HR71B-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000172",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id_b": "$.record_id" }
+    },
+    {
+      "id": "E3",
+      "actor": "hr_officer",
+      "says": "The third card of the run: the order of the run names all three of them.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR71C-${run_id}",
+          "surname": "Уат-HR71C-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000273",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id_c": "$.record_id" }
+    },
     {
       "id": "U1",
       "actor": "tenant_admin",
@@ -52,12 +182,12 @@
     {
       "id": "U3",
       "actor": "tenant_admin",
-      "says": "Give the HR permission to the role of the Chief HR Officer of the run. The administrator keeps no grant: his role does not carry it, and he is the refusal of the last step.",
+      "says": "Give the HR permission to the role of the HR officer of the block (TASK_WORKER, the role the setup file of the block bound to the group of the HR officer). The grant is the same one the setup file made, so the write changes nothing here; the user WITHOUT the HR grant is the DIRECTOR of the block, who is the refusal of the last step (the administrator of the company holds the HR permission already, from the earlier files of the block).",
       "do": {
         "api": "PUT",
         "path": "/api/v1/tenant/role-grants",
         "body": {
-          "role": "${hr_officer_role}",
+          "role": "TASK_WORKER",
           "permissions": [
             "HrAccess"
           ]
@@ -82,17 +212,17 @@
     {
       "id": "U5",
       "actor": "hr_officer",
-      "says": "Make a bonus order that names the three employees of the run: the order shows on the card of every employee it lists (the design of the row, D1).",
+      "says": "Make a bonus order that names the three employees of the run: the order shows on the card of every employee it lists (the design of the row, D1). The title and the basis carry the run id, so the order of this file is found in the shared register by its own title.",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "2026-12-01",
+          "order_date": "${previous_month_year}-01-01",
           "title": "UAT-${run_id}-api",
-          "basis": "UAT: план на квартал",
+          "basis": "UAT: план на квартал ${run_id}",
           "body": {
-            "reason": "UAT: квартальная премия",
+            "reason": "UAT: квартальная премия ${run_id}",
             "lines": [
               {
                 "employee_id": "${employee_card_id_a}",
@@ -220,8 +350,8 @@
         {
           "fill": {
             "Заголовок": "UAT-${run_id}-card",
-            "Основание": "UAT: план на квартал",
-            "Причина": "UAT: квартальная премия",
+            "Основание": "UAT: план на квартал ${run_id}",
+            "Причина": "UAT: квартальная премия ${run_id}",
             "Сумма, тенге": "1500.50"
           }
         },
@@ -292,8 +422,8 @@
     },
     {
       "id": "U14",
-      "actor": "tenant_admin",
-      "says": "The refusal: the tenant administrator holds no HR grant, so the documents of the employee are not his. The route answers with the refusal of the request edge and the card shows nothing of it.",
+      "actor": "director",
+      "says": "The refusal: the DIRECTOR of the block holds no HR grant (the administrator of the company holds one already, from the earlier files of the block), so the documents of the employee are not his. The route answers with the refusal of the request edge and the card shows nothing of it.",
       "do": {
         "api": "GET",
         "path": "/api/v1/modules/hr/employees/${employee_card_id_a}/documents"
@@ -304,8 +434,8 @@
     },
     {
       "id": "U15",
-      "actor": "tenant_admin",
-      "says": "The same administrator opens the card of the employee: nothing of the card is on his screen.",
+      "actor": "director",
+      "says": "The same director opens the card of the employee: nothing of the card is on his screen.",
       "ui": [
         {
           "open": "/admin/hr/employees/${employee_card_id_a}"
@@ -326,8 +456,8 @@
         "api": "POST",
         "path": "/api/v1/modules/hr/orders/${order_id}/cancel",
         "body": {
-          "reason": "UAT: отмена заказа теста",
-          "basis": "UAT: служебная записка"
+          "reason": "UAT: отмена заказа теста ${run_id}",
+          "basis": "UAT: служебная записка ${run_id}"
         }
       },
       "expect": {
@@ -342,8 +472,8 @@
         "api": "POST",
         "path": "/api/v1/modules/hr/orders/${card_order_id}/cancel",
         "body": {
-          "reason": "UAT: отмена заказа теста",
-          "basis": "UAT: служебная записка"
+          "reason": "UAT: отмена заказа теста ${run_id}",
+          "basis": "UAT: служебная записка ${run_id}"
         }
       },
       "expect": {
@@ -353,13 +483,15 @@
     {
       "id": "c3",
       "actor": "tenant_admin",
-      "says": "The grant is taken back: the role carries no HR permission again.",
+      "says": "The grant of the run STAYS: the company of the block is shared, and the files of the block that run after this one need the HR permission of the role of the HR officer (the setup file of the block granted it, and the teardown file of the block purges the company with the grant in it). The run writes the grant of the setup file once more, so the state of the company is the state the setup file made.",
       "do": {
         "api": "PUT",
         "path": "/api/v1/tenant/role-grants",
         "body": {
-          "role": "${hr_officer_role}",
-          "permissions": []
+          "role": "TASK_WORKER",
+          "permissions": [
+            "HrAccess"
+          ]
         }
       },
       "expect": {

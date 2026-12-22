@@ -4,30 +4,107 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H5, row H5-6 (design docs/bp/hr/h5-vacation.md sections 1 and 3): the Chief HR Officer opens the leave tab of the card of a working employee, sees the balance register, is refused a correction without a reason (R7), records a correction of +1.5 days with a reason, and writes a leave application that the server counts before it is approved. The employee is an invented card of the company (D-261) with no approved leave in the span: its card id and the two days of the leave are inputs of the run (the Russian screen writes a date as the day first, ДД-ММ-ГГГГ), so this file names no date of its own. The cleanup takes the correction back with an opposite correction. An approved application takes no days from the balance (only an approved order does). The full walk through the order and the holidays setting is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). The first nightly verdict of this file goes to the PM.",
+  "description": "HR slice H5, row H5-6 (design docs/bp/hr/h5-vacation.md sections 1 and 3): the Chief HR Officer opens the leave tab of the card of a working employee, sees the balance register, is refused a correction without a reason (R7), records a correction of +1.5 days with a reason, and writes a leave application that the server counts before it is approved. The employee is an invented card of the company (D-261) with no approved leave in the span: the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The two days of the leave are the days the file invents: the Russian screen writes a date as the day first (ДД-ММ-ГГГГ), so the file writes them itself and names no date of its own -- the year of the run is `previous_month_year` (the year of the month before the day of the run), the day and the month of the file are fixed, and the span is five working days of February, a month without a day of the country's calendar (the count of the leave asks the country for the year, and the pack of the country holds the year 2026 only). The cleanup takes the correction back with an opposite correction. An approved application takes no days from the balance (only an approved order does). The full walk through the order and the holidays setting is BP-PLATFORM-55 and BP-PLATFORM-57 (task H5-7). The first nightly verdict of this file goes to the PM. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card is written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "employee_card_id",
-    "leave_from",
-    "leave_to"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR52-LE-${run_id}", "name": "UAT HR52 holding ${run_id}", "bin": "990000000052", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employee belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR52-SITE-${run_id}", "name": "UAT HR52 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employee: the card of the employee belongs to a unit.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR52-UNIT-${run_id}", "name": "UAT HR52 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR52-POS-${run_id}", "name": "UAT HR52 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the card of the employee of the run through the product's own route: the card and the org employee are written in one transaction. The card is a WORKING employee with no leave of its own (the balance of a fresh card is empty and the movements register of it is empty too), and its personnel number carries the run id, so the card cannot collide with the card of another file of the block.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR52-${run_id}",
+          "surname": "Уат-HR52-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000052",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id": "$.record_id" }
+    },
     {
       "id": "U1",
       "actor": "hr_officer",
@@ -63,7 +140,7 @@
     {
       "id": "U4",
       "actor": "hr_officer",
-      "says": "With a reason the correction is recorded and stands in the movements.",
+      "says": "With a reason the correction is recorded and stands in the movements. The reason carries the run id, so the row of this run is found in the register of the card among the rows of the other files of the block.",
       "ui": [
         { "fill": { "Причина корректировки": "UAT: корректировка ${run_id}" } },
         { "click": "Записать корректировку" },
@@ -82,11 +159,11 @@
     {
       "id": "U5",
       "actor": "hr_officer",
-      "says": "Write the leave application: the server counts the days of the draft and the screen shows them with the balance.",
+      "says": "Write the leave application: the server counts the days of the draft and the screen shows them with the balance. The two dates are the ones the file invents: a Monday and a Friday of February of the year of the run, written as the Russian screen writes a date (the day first). The span is five working days and no day of the country's calendar, so the count is not zero (the server refuses a leave of zero days with leave_days_zero).",
       "ui": [
         { "click": "Оформить отпуск" },
         { "expect_visible": "Заявление на отпуск" },
-        { "fill": { "Отпуск с": "${leave_from}", "Отпуск по": "${leave_to}" } },
+        { "fill": { "Отпуск с": "09-02-${previous_month_year}", "Отпуск по": "13-02-${previous_month_year}" } },
         { "click": "Сохранить и посчитать дни" },
         { "expect_visible": "Засчитано дней" },
         { "screenshot": "leave-application-counted" }
@@ -107,7 +184,7 @@
       "id": "c1",
       "actor": "hr_officer",
       "requires": ["correction_recorded"],
-      "says": "The register only grows: the correction of the run is taken back with an opposite correction.",
+      "says": "The register only grows: the correction of the run is taken back with an opposite correction. The company of the block STAYS: the teardown file of the block (BP-HR-99-block-teardown-ui.json) purges it at the end of the night, with the card of this file in it.",
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/hr/employees/${employee_card_id}/leave-balance/corrections",
