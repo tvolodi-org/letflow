@@ -212,7 +212,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                 />
               </FormRow>
               <FormRow>
-                <Field label={t('maintenance.meters.note')}>
+                <Field label={t('maintenance.meters.note')} width="l">
                   <input
                     name="note"
                     value={note}
