@@ -33,6 +33,7 @@ export const VERBS = [
   'click',
   'check',
   'uncheck',
+  'upload',
   'expect_text',
   'expect_not_text',
   'expect_visible',
@@ -45,6 +46,34 @@ export const VERBS = [
   'record_text',
 ] as const
 export type Verb = (typeof VERBS)[number]
+
+/**
+ * T-4937: the kinds of file the verb `upload` may attach. The driver GENERATES the bytes of a
+ * kind (web/tests/e2e/uat-browser/uploads.ts): a scenario never carries a file of its own, never
+ * names a path of the repository and never attaches the data of a person.
+ */
+export const UPLOAD_KINDS = ['xlsx-users', 'png-logo', 'json-bundle'] as const
+export type UploadKind = (typeof UPLOAD_KINDS)[number]
+
+/** What a kind is to the screen: the extension its name carries and the media type the browser
+ *  tells the server (a drop zone refuses a file of another type, components/ui/DropZone.tsx). */
+export const UPLOAD_KIND_INFO: Record<UploadKind, { extension: string; mimeType: string; defaultName: string }> = {
+  'xlsx-users': {
+    extension: '.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    defaultName: 'users.xlsx',
+  },
+  'png-logo': { extension: '.png', mimeType: 'image/png', defaultName: 'logo.png' },
+  'json-bundle': { extension: '.json', mimeType: 'application/json', defaultName: 'company-configuration.json' },
+}
+
+/** The argument of the verb `upload`: the file the browser sees and the kind of its bytes. */
+export interface UploadSpec {
+  /** the file name the browser sees */
+  name: string
+  /** `generated:<kind>`: the driver builds the bytes */
+  from: string
+}
 
 export const LANGUAGES = ['en', 'ru', 'kk'] as const
 export const API_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
@@ -153,6 +182,16 @@ export function labelsOf(el: UiElement): string[] {
       }
     } else if (verb === 'click') {
       if (typeof arg === 'string') out.push(arg)
+    } else if (verb === 'upload') {
+      // T-4937: the key names the control the file is attached to: the text the user reads, or the
+      // test id of a control with no visible text of its own (a drop zone holds a hidden input,
+      // components/ui/DropZone.tsx). A test id is not a text of the screen, so it is not checked
+      // against the catalogue: a name without a space is one.
+      if (arg && typeof arg === 'object') {
+        for (const label of Object.keys(arg as Record<string, unknown>)) {
+          if (label.includes(' ')) out.push(label)
+        }
+      }
     } else if (typeof arg === 'string') {
       out.push(arg)
     }
@@ -310,6 +349,43 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
                 new RegExp((arg as { pattern: string }).pattern)
               } catch {
                 p.push(`${at}: expect_value_shape pattern "${(arg as { pattern: string }).pattern}" is not a valid pattern`)
+              }
+            }
+          }
+          if (verb === 'upload') {
+            // T-4937: the control the file is attached to, and the file: its name and the KIND of
+            // its bytes. The bytes themselves are never in a scenario: the driver generates them.
+            if (!plain(arg) || Object.keys(arg).length === 0) {
+              p.push(`${at}: upload needs a control to attach the file to ({"<label>": {"name": ..., "from": "generated:<kind>"}})`)
+            } else {
+              for (const [label, spec] of Object.entries(arg)) {
+                if (!plain(spec)) {
+                  p.push(`${at}: upload "${label}" needs {"name": ..., "from": "generated:<kind>"}`)
+                  continue
+                }
+                for (const k of Object.keys(spec)) {
+                  if (k !== 'name' && k !== 'from') {
+                    p.push(`${at}: upload "${label}": only "name" and "from" are allowed (the driver generates the bytes)`)
+                  }
+                }
+                const name = (spec as { name?: unknown }).name
+                if (typeof name !== 'string' || name.trim() === '') {
+                  p.push(`${at}: upload "${label}" needs a "name" (the file name the browser sees)`)
+                }
+                const from = (spec as { from?: unknown }).from
+                if (typeof from !== 'string' || !from.startsWith('generated:')) {
+                  p.push(`${at}: upload "${label}" needs a "from" of the form "generated:<kind>" (known kinds: ${UPLOAD_KINDS.join(', ')})`)
+                  continue
+                }
+                const kind = from.slice('generated:'.length)
+                if (!UPLOAD_KINDS.includes(kind as UploadKind)) {
+                  p.push(`${at}: upload "${label}": the kind "${kind}" is not known (known kinds: ${UPLOAD_KINDS.join(', ')})`)
+                  continue
+                }
+                const extension = UPLOAD_KIND_INFO[kind as UploadKind].extension
+                if (typeof name === 'string' && name.trim() !== '' && !name.toLowerCase().endsWith(extension)) {
+                  p.push(`${at}: upload "${label}": the file name "${name}" must end with "${extension}" (the kind ${kind})`)
+                }
               }
             }
           }
