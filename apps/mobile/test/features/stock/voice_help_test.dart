@@ -1,4 +1,7 @@
 // Part 9: the help panel and the training mode. Kazakh: machine draft (BA).
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +83,7 @@ void main() {
     for (final c in implementedVoiceCommands) {
       expect(find.byKey(Key('stock-voice-help-cmd-${c.id}')), findsOneWidget);
     }
+    expect(find.byKey(const Key('stock-voice-help-cmd-post')), findsOneWidget);
     expect(find.textContaining('скоро'), findsNothing);
     expect(
       find.byWidgetPredicate(
@@ -87,6 +91,33 @@ void main() {
       ),
       findsNWidgets(implementedVoiceCommands.length),
     );
+  });
+
+  test('H2c: every registered command has a catalogue line in ru, kk and en', () {
+    const postKey = 'stock.voice.help.cmd.post';
+    expect(
+      implementedVoiceCommands.map((c) => c.messageKey),
+      contains(postKey),
+      reason: 'the post command is registered with its catalogue key',
+    );
+    for (final l in ['ru', 'kk', 'en']) {
+      final cat =
+          jsonDecode(File('lib/i18n/l10n/app_$l.arb').readAsStringSync())
+              as Map<String, dynamic>;
+      expect(cat.containsKey(postKey), isTrue, reason: 'app_$l.arb: $postKey');
+      expect(
+        cat[postKey],
+        isA<String>().having((v) => v.isNotEmpty, 'isNotEmpty', isTrue),
+        reason: 'app_$l.arb: $postKey',
+      );
+      for (final c in implementedVoiceCommands) {
+        expect(
+          cat.containsKey(c.messageKey),
+          isTrue,
+          reason: 'app_$l.arb: ${c.messageKey}',
+        );
+      }
+    }
   });
 
   testWidgets('H2b: the help explains the pause that ends the phrase', (
