@@ -941,7 +941,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the combine-mode screen is built (MAINTENANCE-25 slice: admin/maintenance/settings); the card section and the order columns of REQ-914 part 2 are not built)
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the combine-mode screen is built (MAINTENANCE-25 slice: admin/maintenance/settings); the order columns of REQ-914 part 2 are built too (MAINTENANCE-24 slice: the work order list shows Type, Planned date and Class, with the type as a server-side filter); the card section of REQ-914 part 2 is not built)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

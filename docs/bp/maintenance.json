@@ -1719,13 +1719,13 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the combine-mode screen is built (MAINTENANCE-25 slice: admin/maintenance/settings); the card section and the order columns of REQ-914 part 2 are not built",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the combine-mode screen is built (MAINTENANCE-25 slice: admin/maintenance/settings); the order columns of REQ-914 part 2 are built too (MAINTENANCE-24 slice: the work order list shows Type, Planned date and Class, with the type as a server-side filter); the card section of REQ-914 part 2 is not built",
     "tests": [
       "test/letflow/modules/maintenance/classes_router_test.exs",
       "test/letflow/modules/maintenance/combine_test.exs"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the combine-mode screen is built too (MAINTENANCE-25 slice: web/src/modules/maintenance/MaintenanceSettingsPage.tsx on the route admin/maintenance/settings); the row stays partial - the card section and the order columns of REQ-914 part 2 are not built. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the combine-mode screen is built too (MAINTENANCE-25 slice: web/src/modules/maintenance/MaintenanceSettingsPage.tsx on the route admin/maintenance/settings); the order columns are built too (MAINTENANCE-24 slice: the work order list shows Type, Planned date and Class, with the type as a server-side filter); the row stays partial - the card section of REQ-914 part 2 is not built. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-26",
@@ -1910,7 +1910,7 @@
         ],
         "code_refs": [
           "lib/letflow/modules/maintenance/meters.ex",
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/meters/:id/readings",
           "priv/modules/maintenance/access.json",
           "apps/mobile/lib/features/maintenance/meter_equipment_screen.dart",
           "apps/mobile/lib/features/maintenance/meters_screen.dart",
@@ -1927,7 +1927,7 @@
         "route": "POST /api/v1/modules/maintenance/meters",
         "code_refs": [
           "lib/letflow/modules/maintenance/meters.ex",
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings"
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/meters"
         ],
         "result": "201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created"
       }
