@@ -1034,7 +1034,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Steps.**
 
-1. **technician**: screen `phone / PWA: 'Meter reading' sheet on the item log (NOT built: parts 2 and 3)`, call `POST /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/cards/:card_id/meters`, function `Letflow.Modules.Maintenance.Meters.enter_reading`
+1. **technician**: screen `phone / PWA: 'Meter reading' sheet on the item (built: the Flutter sheet, T-4958; the web tab 'Meters' of the equipment page, T-4998)`, call `POST /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/meters/:id/readings`, `GET /api/v1/modules/maintenance/cards/:card_id/meters`, function `Letflow.Modules.Maintenance.Meters.enter_reading`
    Result: one reading row (value, read_at, read_by); the meter's last value and date move; an audit row
 2. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/meters`, function `Letflow.Modules.Maintenance.Meters.create`
    Result: 201 with the meter view (code unique per card, at most 20 per card, unit); one audit row maintenance_meter.created
@@ -1058,7 +1058,7 @@ A technician opens an equipment item on the phone or PWA, sees its meters (unit,
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). Remainder, to queue: the Flutter meter-reading sheet (part 2), the web/PWA meters tab (part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles))
+- implementation: `partial` (requirement: REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). The Flutter meter-reading sheet (part 2) and the web/PWA meters tab (part 3) are built (T-4958, T-4998). Remainder, to queue: the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

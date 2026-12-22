@@ -1883,7 +1883,7 @@
       {
         "actor": "technician",
         "forms": [
-          "phone / PWA: 'Meter reading' sheet on the item log (NOT built: parts 2 and 3)"
+          "phone / PWA: 'Meter reading' sheet on the item (built: the Flutter sheet, T-4958; the web tab 'Meters' of the equipment page, T-4998)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Meters.enter_reading"
@@ -1930,14 +1930,14 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). Remainder, to queue: the Flutter meter-reading sheet (part 2), the web/PWA meters tab (part 3), and the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
+    "requirement": "REQ-923 (docs/requirements.yaml): the backend (atom, two types, `Meters`, four routes), built by task T-4229 (version 0.9.0). The Flutter meter-reading sheet (part 2) and the web/PWA meters tab (part 3) are built (T-4958, T-4998). Remainder, to queue: the owner decision on how a non-admin technician gets the atom (decision D: signed grants widening, per-tenant overlay, or tenant-defined roles)",
     "tests": [
       "test/letflow/modules/maintenance/meters_router_test.exs MT-1..MT-12",
       "test/letflow/modules/maintenance/registration_test.exs M-10",
       "test/letflow/modules/maintenance/requests_router_test.exs R-07"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in T-4229 (REQ-923); the phone sheet, the web tab and the technician grant are not. The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
+    "automation_note": "Backend built in T-4229 (REQ-923), the phone sheet in T-4958 and the web tab in T-4998; the technician grant is not. The walkthrough stays a draft (test/uat/processes/BP-MAINTENANCE-28-meter-reading-technician.json.draft) and is blocked: the flag is off on QA and no technician login holds only the atom."
   },
   {
     "id": "BP-MAINTENANCE-29",

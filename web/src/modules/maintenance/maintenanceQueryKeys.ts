@@ -11,4 +11,6 @@ export const maintenanceQueryKeys = {
   plan: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'plan', cardId] as const,
   calendar: (tenantId: string, month: string) => ['maintenance', tenantId, 'calendar', month] as const,
   photos: (tenantId: string, id: string) => ['maintenance', tenantId, 'photos', id] as const,
+  /** M-8: the meters of one equipment card (the list and the last reading of each). */
+  meters: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'meters', cardId] as const,
 }

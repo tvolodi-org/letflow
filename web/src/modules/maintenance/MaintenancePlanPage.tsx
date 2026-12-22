@@ -1,7 +1,9 @@
-/** MaintenancePlanPage — BP-MAINTENANCE-29 (M-9), the screen part. The next due dates of one equipment card
- *  (`GET /cards/:id/plan`) and, for a holder of MaintenancePlanManage and MaintenanceOrderManage, the move of one
- *  date (`POST /cards/:id/plan/move`): a new date, this date only or the series, an optional reason. The server
- *  stays the authority. The change history (the audit rows) has no read route yet and is not shown. */
+/** MaintenancePlanPage — BP-MAINTENANCE-29 (M-9), the screen part, and BP-MAINTENANCE-28 (M-8, REQ-923 part 3):
+ *  the equipment item page of the maintenance module. Two tabs of one equipment card: `Plan` (the next due dates
+ *  of `GET /cards/:id/plan` and, for a holder of MaintenancePlanManage and MaintenanceOrderManage, the move of one
+ *  date — `POST /cards/:id/plan/move`) and `Meters` (the meters of the card and the reading a technician enters,
+ *  REQ-923 part 3). The tab `Meters` shows to a holder of MaintenanceMeterReadingEnter only; the server stays the
+ *  authority. The change history (the audit rows) has no read route yet and is not shown. */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useIntl } from 'react-intl'
@@ -16,11 +18,18 @@ import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
+import { DetailTabs } from '@/components/ui/listDetail'
 import { classifyError } from '@/utils/classifyError'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
+import MaintenanceMetersPanel from './MaintenanceMetersPanel'
 import { maintenanceApi, MOVE_SCOPES, type MoveScope, type PlanDueEntry } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
-import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_PLAN_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
+import {
+  MAINTENANCE_METER_READING_ENTER,
+  MAINTENANCE_ORDER_MANAGE,
+  MAINTENANCE_PLAN_MANAGE,
+  MAINTENANCE_READ,
+} from './maintenancePermissions'
 import { errorMessageId } from './maintenanceModel'
 
 export default function MaintenancePlanPage() {
@@ -40,6 +49,7 @@ function MaintenancePlanScreen() {
   const { cardId = '' } = useParams<{ cardId: string }>()
   const queryClient = useQueryClient()
   const toast = useToast()
+  const [tab, setTab] = useState('plan')
   const [moving, setMoving] = useState<PlanDueEntry | null>(null)
   const [newDate, setNewDate] = useState('')
   const [scope, setScope] = useState<MoveScope>('this_date')
@@ -48,6 +58,8 @@ function MaintenancePlanScreen() {
 
   const canRead = can(MAINTENANCE_READ)
   const canMove = can(MAINTENANCE_PLAN_MANAGE) && can(MAINTENANCE_ORDER_MANAGE)
+  // M-8: the tab with the readings shows to a holder of the narrow atom only (the server refuses the others).
+  const canEnterReading = can(MAINTENANCE_METER_READING_ENTER)
 
   const plan = useQuery({
     queryKey: maintenanceQueryKeys.plan(tenantId, cardId),
@@ -84,64 +96,78 @@ function MaintenancePlanScreen() {
     setMoving(entry)
   }
 
+  const planPanel = (
+    <QueryStateBoundary
+      state={plan.isError ? classifyError(plan.error) : plan.isLoading ? 'loading' : 'success'}
+      onRetry={() => void plan.refetch()}
+    >
+      {plan.data?.class == null ? (
+        <div data-testid="plan-empty">
+          <p>{t('maintenance.plan.empty')}</p>
+          <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
+            {t('maintenance.plan.emptyAction')}
+          </Link>
+        </div>
+      ) : (
+        <div data-testid="plan-body">
+          <p data-testid="plan-class">
+            {t('maintenance.plan.class')}: {plan.data.class.code ?? ''} {plan.data.class.name ?? ''}
+          </p>
+          <div className="lf-table-wrap">
+          <table className="lf-table" data-testid="plan-table">
+            <thead>
+              <tr>
+                <th>{t('maintenance.plan.date')}</th>
+                <th>{t('maintenance.plan.work')}</th>
+                <th>{t('maintenance.plan.includes')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e) => (
+                <tr key={`${e.date}|${e.work_key}`} data-testid="plan-row">
+                  <td className="mono">{e.date}</td>
+                  <td>
+                    {workName(e.work_key)}
+                    {canMove && (
+                      <div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => open(e)}
+                          aria-label={t('maintenance.plan.moveLabel', { work: workName(e.work_key), date: e.date })}
+                          data-testid="plan-move"
+                        >
+                          {t('maintenance.plan.move')}
+                        </Button>
+                      </div>
+                    )}
+                  </td>
+                  <td>{e.includes.map(workName).join(', ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+          <p className="lf-plan__note" data-testid="plan-history-note">{t('maintenance.plan.history')}</p>
+        </div>
+      )}
+    </QueryStateBoundary>
+  )
+
   return (
     <div className="lf-plan">
-      <PageHeader eyebrow={t('maintenance.common.eyebrow')} title={t('maintenance.plan.title')} lede={t('maintenance.plan.lede')} />
-      <QueryStateBoundary
-        state={plan.isError ? classifyError(plan.error) : plan.isLoading ? 'loading' : 'success'}
-        onRetry={() => void plan.refetch()}
-      >
-        {plan.data?.class == null ? (
-          <div data-testid="plan-empty">
-            <p>{t('maintenance.plan.empty')}</p>
-            <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
-              {t('maintenance.plan.emptyAction')}
-            </Link>
-          </div>
-        ) : (
-          <div data-testid="plan-body">
-            <p data-testid="plan-class">
-              {t('maintenance.plan.class')}: {plan.data.class.code ?? ''} {plan.data.class.name ?? ''}
-            </p>
-            <div className="lf-table-wrap">
-            <table className="lf-table" data-testid="plan-table">
-              <thead>
-                <tr>
-                  <th>{t('maintenance.plan.date')}</th>
-                  <th>{t('maintenance.plan.work')}</th>
-                  <th>{t('maintenance.plan.includes')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((e) => (
-                  <tr key={`${e.date}|${e.work_key}`} data-testid="plan-row">
-                    <td className="mono">{e.date}</td>
-                    <td>
-                      {workName(e.work_key)}
-                      {canMove && (
-                        <div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => open(e)}
-                            aria-label={t('maintenance.plan.moveLabel', { work: workName(e.work_key), date: e.date })}
-                            data-testid="plan-move"
-                          >
-                            {t('maintenance.plan.move')}
-                          </Button>
-                        </div>
-                      )}
-                    </td>
-                    <td>{e.includes.map(workName).join(', ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-            <p className="lf-plan__note" data-testid="plan-history-note">{t('maintenance.plan.history')}</p>
-          </div>
-        )}
-      </QueryStateBoundary>
+      <PageHeader eyebrow={t('maintenance.common.eyebrow')} title={t('maintenance.equipment.title')} lede={t('maintenance.equipment.lede')} />
+      <DetailTabs
+        aria-label={t('maintenance.tabs.label')}
+        selected={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'plan', label: t('maintenance.tabs.plan'), panel: planPanel },
+          ...(canEnterReading
+            ? [{ id: 'meters', label: t('maintenance.tabs.meters'), panel: <MaintenanceMetersPanel cardId={cardId} /> }]
+            : []),
+        ]}
+      />
       <Dialog
         open={moving != null}
         title={t('maintenance.plan.moveTitle')}

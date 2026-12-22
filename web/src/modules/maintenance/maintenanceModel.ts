@@ -30,6 +30,14 @@ export const REASONS = [
   'order_source_invalid',
   'assignee_not_found',
   'idempotency_key_reuse',
+  // M-8 (REQ-923, BP-MAINTENANCE-28): the refusals of a meter reading.
+  'value_below_last',
+  'value_invalid',
+  'read_at_invalid',
+  'read_at_before_last',
+  'read_at_in_future',
+  'note_required',
+  'note_too_long',
 ] as const
 
 export type Reason = (typeof REASONS)[number]

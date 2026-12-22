@@ -9,3 +9,6 @@ export const MAINTENANCE_REQUEST_CREATE = 'MaintenanceRequestCreate'
 export const MAINTENANCE_ORDER_MANAGE = 'MaintenanceOrderManage'
 /** Move a next due date of a plan (M-9, BP-MAINTENANCE-29); the route also needs MaintenanceOrderManage. */
 export const MAINTENANCE_PLAN_MANAGE = 'MaintenancePlanManage'
+/** Enter a meter reading (M-8, BP-MAINTENANCE-28, REQ-923 part 3): the narrow atom of the technician. The tab
+ *  that carries the readings shows to a holder of it only. */
+export const MAINTENANCE_METER_READING_ENTER = 'MaintenanceMeterReadingEnter'
