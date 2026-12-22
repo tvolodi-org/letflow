@@ -7,10 +7,12 @@
  *  the classes beyond the first page are shown by the Load more action, not hidden. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AccessState } from '@/auth/access/types'
+import { maintenancePlansScreens } from '@/dev/harness/fixtures/maintenancePlans'
 import type { MaintenanceClass, PlanStatus } from '../maintenance.api'
 import { maintenanceApi } from '../maintenance.api'
 import { maintenanceMessages } from '../maintenanceMessages'
@@ -21,7 +23,10 @@ expect.extend(jestDomMatchers)
 /** The module of the screens; the source pin below reads the page out of it. */
 const DIR = path.resolve(__dirname, '..')
 
-vi.mock('@/auth/AuthContext', () => ({
+// The real module beside the mocked hook: the harness fixture of this screen renders its own provider
+// (the screens of the harness are the captures of the dialog), and it needs the real context.
+vi.mock('@/auth/AuthContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useAuth: () => ({ session: { token: 'tok', tenant_id: 'tid-m' }, isAuthenticated: true }),
 }))
 const clientMock = vi.hoisted(() => ({ post: vi.fn(), patch: vi.fn(), put: vi.fn(), get: vi.fn(), getBlob: vi.fn() }))
@@ -83,6 +88,23 @@ function server() {
 /** The bodies of the writes of one path (the plan status goes through PUT). */
 function putBodies(path: string): Record<string, unknown>[] {
   return clientMock.put.mock.calls.filter(([p]) => p === path).map(([, b]) => b as Record<string, unknown>)
+}
+
+/** The harness screen of this screen by name (the captures of the dialog come from it). */
+function harnessScreen(name: string) {
+  const found = maintenancePlansScreens.find((s) => s.name === name)
+  if (!found) throw new Error(`the harness screen ${name} is not registered`)
+  return found
+}
+
+/** Renders a harness screen the way the harness page does (the query client around it). */
+function renderHarnessScreen(name: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      {harnessScreen(name).render({ lang: 'en', state: 'default' })}
+    </QueryClientProvider>,
+  )
 }
 
 /** The paths of the reads of the class list, in order. */
@@ -252,5 +274,22 @@ describe('BP-MAINTENANCE-26 the plans screen', () => {
     expect(workTypes).toBeUndefined()
     expect(createdAt).toBeUndefined()
     expect(answer.plan_status).toBe('active')
+  })
+
+  it('the harness screen opens the End dialog of the first class on its own', async () => {
+    // The captures of the dialog come from a harness screen: a shot cannot click, so the screen presses the
+    // End action of the first class itself. The dialog must open with the copy of the screen.
+    renderHarnessScreen('maintenance-plans-end-dialog')
+    const dialog = await screen.findByTestId('confirm-dialog')
+    expect(dialog).toHaveTextContent('The plan of VAN is ended for good: it never makes orders again.')
+  })
+
+  it('the harness screen keeps the refusal of the server in the dialog', async () => {
+    // The same screen after the write: the server refuses the end (409 plan_ended) and the dialog stays open
+    // with the refusal in it.
+    refusal = { status: 409, details: { reason: 'plan_ended' } }
+    renderHarnessScreen('maintenance-plans-end-error')
+    const dialog = await screen.findByTestId('confirm-dialog')
+    expect(await within(dialog).findByText('The plan is already ended.')).toBeInTheDocument()
   })
 })
