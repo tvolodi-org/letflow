@@ -2,6 +2,7 @@
  *  message id each one gets, the limits the form counts, the status and urgency of a request. The server stays
  *  the authority: a reason the list does not know gets the generic text, never the raw code. */
 import type { StatusTone } from '@/components/ui/StatusPill'
+import type { ClassException, PlanWork, WorkType } from './maintenance.api'
 import { MAX_PHOTOS, MAX_DESCRIPTION } from './maintenanceLimits'
 
 export { MAX_PHOTOS, MAX_DESCRIPTION }
@@ -30,6 +31,10 @@ export const REASONS = [
   'order_source_invalid',
   'assignee_not_found',
   'idempotency_key_reuse',
+  'card_has_class',
+  'exception_invalid',
+  'class_not_found',
+  'class_inactive',
 ] as const
 
 export type Reason = (typeof REASONS)[number]
@@ -93,6 +98,33 @@ export function photoErrorId(err: unknown): string {
   if (info.status === 403) return 'maintenance.photos.error.forbidden'
   if (info.status === 429) return 'maintenance.photos.error.upload_rate_exceeded'
   return 'maintenance.photos.error.generic'
+}
+
+/**
+ * The exceptions of a card, derived from the work types of its class and the works of its plan. The server
+ * has no read route for the stored exceptions, and the plan carries the works AFTER the exceptions are applied
+ * (`Combine.effective_works/2`): a class work that is missing from the plan is excluded, and a work whose
+ * period differs from the period of the class is an own period. The plan must be loaded: an empty plan of a
+ * card whose class has work types means "no plan", not "every work excluded".
+ */
+export function deriveExceptions(
+  classWorkTypes: WorkType[],
+  planWorks: PlanWork[],
+): Record<string, ClassException> {
+  const plan = new Map(planWorks.map((w) => [w.key, w]))
+  const out: Record<string, ClassException> = {}
+  for (const wt of classWorkTypes) {
+    const work = plan.get(wt.key)
+    if (work == null) {
+      out[wt.key] = { excluded: true }
+    } else if (work.period_value !== wt.period_value || work.period_unit !== wt.period_unit) {
+      out[wt.key] = {
+        period_value: work.period_value ?? wt.period_value,
+        period_unit: work.period_unit ?? wt.period_unit,
+      }
+    }
+  }
+  return out
 }
 
 /** Characters as the server counts them (code points), not UTF-16 units. */

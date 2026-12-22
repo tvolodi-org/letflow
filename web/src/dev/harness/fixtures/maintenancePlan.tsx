@@ -1,5 +1,7 @@
-/** Harness fixtures of the maintenance plan screen (BP-MAINTENANCE-29, M-9): the next due dates of one card, the
- *  empty plan, the move dialog and the read-only view. Invented data only. Own file (one registry line). */
+/** Harness fixtures of the maintenance plan screen (BP-MAINTENANCE-29, M-9) and of its class section
+ *  (BP-MAINTENANCE-24, M-6): the next due dates of one card, the empty plan, the move dialog, the read-only
+ *  view, the link of a class and the exceptions of the work types. Invented data only. Own file (one registry
+ *  line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -32,6 +34,72 @@ const routes: FixtureRoute[] = [
     reply: () => ({ status: 200, body: {} }),
   },
 ]
+
+/** The class of the card (M-6): the code, the name and the work types it repeats. */
+const CLASS_ROW = {
+  id: 'k-1',
+  code: 'VAN',
+  name: 'Delivery vans',
+  active: true,
+  plan_status: 'active',
+  plan_resumed_on: null,
+  work_types: [
+    { key: 'oil', name: 'Oil and filter change', period_value: 30, period_unit: 'day', checklist: '' },
+    {
+      key: 'inspection',
+      name: 'Annual technical inspection with a long name for the wrapping check',
+      period_value: 12,
+      period_unit: 'month',
+      checklist: '',
+    },
+  ],
+  created_at: '2026-11-21T09:00:00Z',
+}
+
+/** The plan of a card with exceptions: the oil change is excluded, the inspection has its own period. */
+const PLAN_WITH_EXCEPTIONS = {
+  ...PLAN,
+  works: [
+    {
+      key: 'inspection',
+      name: 'Annual technical inspection with a long name for the wrapping check',
+      period_value: 18,
+      period_unit: 'month',
+    },
+  ],
+  due: [{ date: '2027-03-15', work_key: 'inspection', includes: [] }],
+}
+
+/** The routes of the class section: the classes to pick, the class of the card and the link itself. */
+const classRoutes: FixtureRoute[] = [
+  {
+    match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
+    reply: () => ({ status: 200, body: { rows: [CLASS_ROW], next_cursor: null } }),
+  },
+  {
+    match: (path, method) => path === '/api/v1/modules/maintenance/classes/k-1' && method === 'GET',
+    reply: () => ({ status: 200, body: CLASS_ROW }),
+  },
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
+    reply: () => ({
+      status: 200,
+      body: { card_id: 'c-1', class_id: 'k-1', exceptions: {}, linked_on: '2026-12-01', work_anchors: {} },
+    }),
+  },
+]
+
+/** The plan of the card without a class: the section offers the classes to pick. */
+const unlinkedPlanRoute: FixtureRoute = {
+  match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
+  reply: () => ({ status: 200, body: { ...PLAN, class: null, works: [], due: [] } }),
+}
+
+/** The plan of the card with the exceptions of its work types. */
+const exceptionsPlanRoute: FixtureRoute = {
+  match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
+  reply: () => ({ status: 200, body: PLAN_WITH_EXCEPTIONS }),
+}
 
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
 const access = (permissions: string[]) => ({ status: 'ready' as const, info: { roles: [], platform_tenant: false, permissions } })
@@ -79,5 +147,18 @@ export const maintenancePlanScreens: HarnessScreen[] = [
     name: 'maintenance-plan-move',
     ...base,
     render: () => withAuth(<ClickTestId id="plan-move"><MaintenancePlanPage /></ClickTestId>),
+  },
+  // BP-MAINTENANCE-24: the class of the card.
+  {
+    name: 'maintenance-plan-class-link',
+    ...base,
+    routes: [unlinkedPlanRoute, ...classRoutes],
+    render: () => withAuth(<MaintenancePlanPage />),
+  },
+  {
+    name: 'maintenance-plan-class-exceptions',
+    ...base,
+    routes: [exceptionsPlanRoute, ...classRoutes],
+    render: () => withAuth(<MaintenancePlanPage />),
   },
 ]

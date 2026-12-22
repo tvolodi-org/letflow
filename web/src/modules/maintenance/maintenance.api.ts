@@ -107,6 +107,9 @@ export interface PlanDueEntry {
 export interface PlanWork {
   key: string
   name?: string | null
+  /** The period of the work in the plan: the period of the class, or the own period of the card. */
+  period_value?: number
+  period_unit?: 'day' | 'month'
 }
 
 export interface CardPlan {
@@ -163,6 +166,25 @@ export interface MaintenanceClass {
 export interface ClassPage {
   rows: MaintenanceClass[]
   next_cursor: string | null
+}
+
+/** The exception of one work type of a card: the work does not apply to this item, or it repeats on its own
+ *  period. The shape is the one the route accepts (`Classes.check_exception/1`). */
+export type ClassException = { excluded: true } | { period_value: number; period_unit: 'day' | 'month' }
+
+/** The body of the link of a card to a class: a null `class_id` unlinks the card. */
+export interface LinkCardBody {
+  class_id: string | null
+  exceptions: Record<string, ClassException>
+}
+
+/** The answer of the link: the card, its class, its exceptions and the date of the link. */
+export interface CardClassLink {
+  card_id: string
+  class_id: string | null
+  exceptions: Record<string, ClassException>
+  linked_on: string | null
+  work_anchors: Record<string, string>
 }
 
 export const MOVE_SCOPES = ['this_date', 'series'] as const
@@ -241,4 +263,8 @@ export const maintenanceApi = {
   },
   /** M-6: one class with the number of the cards linked to it. */
   getClass: (id: string) => client.get<MaintenanceClass>(`${BASE}/classes/${seg(id)}`),
+  /** M-6: links the card to a class (a null `class_id` unlinks it); the body carries exactly the keys of the
+   *  route and no idempotency key (the route takes none). */
+  linkCard: (cardId: string, body: LinkCardBody) =>
+    client.put<CardClassLink>(`${BASE}/cards/${seg(cardId)}/class`, body),
 }
