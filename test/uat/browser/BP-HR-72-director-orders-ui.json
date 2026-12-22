@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H7, row H7-5 (BP-HR-72, T-4699): the director reads the HR orders that wait for a signature in the EXISTING order register (no separate screen), read-only, and prints one of them. The Chief HR Officer sets the data up by API (one approved order, one printed order, one closed order, one draft); the director holds the permission HrOrdersSignRead only and sees the approved and the printed one. The employee is an invented card of the company (D-261): its id comes as an input of the run, the card screen of H1 is not built yet. The file names no catalogue: rule 4 of the format page checks the labels against the message catalogue, and this file asserts the ABSENCE of data values (the closed and the draft order) that by definition are not in the catalogue; every label it uses is the ru text of web/src/modules/hr/hrMessages.ts (verified by hand).",
+  "description": "HR slice H7, row H7-5 (BP-HR-72, T-4699): the director reads the HR orders that wait for a signature in the EXISTING order register (no separate screen), read-only, and prints one of them. The Chief HR Officer sets the data up by API (one approved order, one printed order, one closed order, one draft); the director holds the permission HrOrdersSignRead only and sees the approved and the printed one. The employee is an invented card of the company (D-261): the file writes the card itself, because the company of the block is shared and the card of another file of the block is not the card of this file. The dates of the four orders are the first four days of January of the year of the run (the server refuses an order date outside the year of its approval, and the К series counts per year, so the year of the run is `previous_month_year`, the year of the month before the day of the run); the basis and the reason of every order carry the run id, so the order of this file is found in the shared register by its own basis. The file names no catalogue: rule 4 of the format page checks the labels against the message catalogue, and this file asserts the ABSENCE of data values (the closed and the draft order) that by definition are not in the catalogue; every label it uses is the ru text of web/src/modules/hr/hrMessages.ts (verified by hand). The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer and the permission of the signature to the role of the director, so the file has no registration form, no invitation mail and no password change of its own). The organisation of the run is written by the administrator (a fresh company has no organisation at all, and the write of the organisation is an ordinary permission a tenant may not grant), and the card and the orders are written by the HR officer, who holds the HR permission. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company).",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
@@ -12,27 +12,119 @@
     "hr_officer_password",
     "director_username",
     "director_password",
-    "employee_card_id"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     },
     "director": {
-      "login": "password",
-      "username": "${director_username}",
-      "password": "${director_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S3",
+      "actor": "director",
+      "says": "The director of the block signs in on the same address with the credentials of the setup file: the role of the director carries the permission of the orders that wait for a signature (the setup file granted it), so the register of the signature answers him and nothing else of the HR module does.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${director_username}" } },
+        { "fill": { "Password": "${director_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR72-LE-${run_id}", "name": "UAT HR72 holding ${run_id}", "bin": "990000000072", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employee belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR72-SITE-${run_id}", "name": "UAT HR72 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employee: the card of the employee belongs to a unit.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR72-UNIT-${run_id}", "name": "UAT HR72 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR72-POS-${run_id}", "name": "UAT HR72 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the card of the employee of the run through the product's own route: the card and the org employee are written in one transaction. The card is a WORKING employee (a bonus order names only cards that are not candidates) and its personnel number carries the run id, so the card cannot collide with the card of another file of the block.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR72-${run_id}",
+          "surname": "Уат-HR72-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000072",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id": "$.record_id" }
+    },
     {
       "id": "U1",
       "actor": "hr_officer",
@@ -42,9 +134,9 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "2026-12-01",
-          "basis": "UAT: план на квартал",
-          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "order_date": "${previous_month_year}-01-01",
+          "basis": "UAT: план на квартал ${run_id}",
+          "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
         }
       },
@@ -68,9 +160,9 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "2026-12-02",
-          "basis": "UAT: план на квартал",
-          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "order_date": "${previous_month_year}-01-02",
+          "basis": "UAT: план на квартал ${run_id}",
+          "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
         }
       },
@@ -101,9 +193,9 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "2026-12-03",
-          "basis": "UAT: план на квартал",
-          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "order_date": "${previous_month_year}-01-03",
+          "basis": "UAT: план на квартал ${run_id}",
+          "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
         }
       },
@@ -141,9 +233,9 @@
         "path": "/api/v1/modules/hr/orders",
         "body": {
           "kind": "bonus",
-          "order_date": "2026-12-04",
-          "basis": "UAT: план на квартал",
-          "body": { "reason": "UAT: квартальная премия", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
+          "order_date": "${previous_month_year}-01-04",
+          "basis": "UAT: план на квартал ${run_id}",
+          "body": { "reason": "UAT: квартальная премия ${run_id}", "lines": [{ "employee_id": "${employee_card_id}", "amount": "1500.50" }] },
           "employees": ["${employee_card_id}"]
         }
       },
@@ -223,7 +315,7 @@
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/hr/orders/${approved_id}/cancel",
-        "body": { "reason": "UAT: отмена", "basis": "UAT: уборка" }
+        "body": { "reason": "UAT: отмена ${run_id}", "basis": "UAT: уборка ${run_id}" }
       },
       "expect": { "status": 201 }
     },
@@ -234,7 +326,7 @@
       "do": {
         "api": "POST",
         "path": "/api/v1/modules/hr/orders/${printed_id}/cancel",
-        "body": { "reason": "UAT: отмена", "basis": "UAT: уборка" }
+        "body": { "reason": "UAT: отмена ${run_id}", "basis": "UAT: уборка ${run_id}" }
       },
       "expect": { "status": 201 }
     },
@@ -248,7 +340,7 @@
     {
       "id": "c4",
       "actor": "hr_officer",
-      "says": "The closed order of the run stays: a closed order is not deleted, its number stays used.",
+      "says": "The closed order of the run stays: a closed order is not deleted, its number stays used. The company of the block STAYS: the teardown file of the block (BP-HR-99-block-teardown-ui.json) purges it at the end of the night, with the orders of this file in it.",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/orders/${closed_id}" },
       "expect": { "status": 200 }
     }
