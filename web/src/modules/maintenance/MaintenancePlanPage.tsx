@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { classifyError } from '@/utils/classifyError'
+import MaintenanceCardClassSection from './MaintenanceCardClassSection'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { maintenanceApi, MOVE_SCOPES, type MoveScope, type PlanDueEntry } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
@@ -47,6 +48,7 @@ function MaintenancePlanScreen() {
   const [dateError, setDateError] = useState<string | null>(null)
 
   const canRead = can(MAINTENANCE_READ)
+  const canManage = can(MAINTENANCE_PLAN_MANAGE)
   const canMove = can(MAINTENANCE_PLAN_MANAGE) && can(MAINTENANCE_ORDER_MANAGE)
 
   const plan = useQuery({
@@ -94,16 +96,20 @@ function MaintenancePlanScreen() {
         {plan.data?.class == null ? (
           <div data-testid="plan-empty">
             <p>{t('maintenance.plan.empty')}</p>
-            <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
-              {t('maintenance.plan.emptyAction')}
-            </Link>
+            {/* BP-MAINTENANCE-24: a holder of the plan permission links the class from here; a reader keeps
+                the way to the asset cards. */}
+            {canManage ? (
+              <MaintenanceCardClassSection cardId={cardId} plan={plan.data} />
+            ) : (
+              <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
+                {t('maintenance.plan.emptyAction')}
+              </Link>
+            )}
           </div>
         ) : (
           <div data-testid="plan-body">
-            <p data-testid="plan-class">
-              {t('maintenance.plan.class')}: {plan.data.class.code ?? ''} {plan.data.class.name ?? ''}
-            </p>
-            <div className="lf-table-wrap">
+            <MaintenanceCardClassSection cardId={cardId} plan={plan.data} />
+            <div className="lf-table-wrap lf-plan__due">
             <table className="lf-table" data-testid="plan-table">
               <thead>
                 <tr>

@@ -113,6 +113,10 @@ export interface PlanDueEntry {
 export interface PlanWork {
   key: string
   name?: string | null
+  /** The period of the work in the plan: the period of the class, or the own period of the card. The server
+   *  always sends both (`Combine.effective_works/2` merges them into the works of the plan). */
+  period_value: number
+  period_unit: 'day' | 'month'
 }
 
 export interface CardPlan {
@@ -181,6 +185,25 @@ export interface PlanClassView {
   active: boolean
   plan_status: PlanStatus
   plan_resumed_on: string | null
+}
+
+/** The exception of one work type of a card: the work does not apply to this item, or it repeats on its own
+ *  period. The shape is the one the route accepts (`Classes.check_exception/1`). */
+export type ClassException = { excluded: true } | { period_value: number; period_unit: 'day' | 'month' }
+
+/** The body of the link of a card to a class: a null `class_id` unlinks the card. */
+export interface LinkCardBody {
+  class_id: string | null
+  exceptions: Record<string, ClassException>
+}
+
+/** The answer of the link: the card, its class, its exceptions and the date of the link. */
+export interface CardClassLink {
+  card_id: string
+  class_id: string | null
+  exceptions: Record<string, ClassException>
+  linked_on: string | null
+  work_anchors: Record<string, string>
 }
 /** M-6: the company setting `combine_mode` of the module (D-269): how the works of different periods combine on
  *  one due date. `absorb`: the longer work includes the shorter ones (one visit); `add_up`: every work is its own
@@ -272,6 +295,10 @@ export const maintenanceApi = {
    *  them from it. */
   setPlanStatus: (classId: string, status: PlanStatus) =>
     client.put<PlanClassView>(`${BASE}/classes/${seg(classId)}/plan`, { status }),
+  /** M-6: links the card to a class (a null `class_id` unlinks it); the body carries exactly the keys of the
+   *  route and no idempotency key (the route takes none). */
+  linkCard: (cardId: string, body: LinkCardBody) =>
+    client.put<CardClassLink>(`${BASE}/cards/${seg(cardId)}/class`, body),
   /** M-6: the company setting of the module (the combine mode). Read only. */
   getSettings: () => client.get<{ combine_mode: CombineMode }>(`${BASE}/settings`),
   /** M-6: the combine mode; the body carries exactly the key of the route (`combine_mode`). */
