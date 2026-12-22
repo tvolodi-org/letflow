@@ -291,18 +291,35 @@ const page = (children: ReactElement): ReactElement => (
   </AuthContext.Provider>
 )
 
+/** How many polls the button must have been there before it is clicked.
+ *
+ *  The screen fills its form in an effect that runs AFTER the render that shows the button (the
+ *  basis, the date the move begins, the body of the transfer). A click that beats that effect
+ *  finds an empty form: the screen then refuses the save itself, under the field, and the
+ *  refusal of the server never comes (the checks step of 22 Dec 2026 met that under the load of
+ *  the host: the test waited its whole 30 s for a banner that the click had lost). The button
+ *  must therefore have been there for a few polls: one poll is a race, because the effect runs
+ *  in the task after the render. */
+const SETTLE_POLLS = 3
+
 /** Harness only: clicks the elements with these test ids once each exists, in order (a shot cannot click).
  *  The cancelling section of the order screen opens on a click of "Cancel by order". */
 function ClickTestIds({ ids, children }: { ids: string[]; children: ReactElement }): ReactElement {
   useEffect(() => {
     let next = 0
+    let seen = 0
     const t = window.setInterval(() => {
       const el = document.querySelector<HTMLElement>(`[data-testid="${ids[next]}"]`)
-      if (el) {
-        el.click()
-        next += 1
-        if (next >= ids.length) window.clearInterval(t)
+      if (!el) {
+        seen = 0
+        return
       }
+      seen += 1
+      if (seen < SETTLE_POLLS) return
+      el.click()
+      next += 1
+      seen = 0
+      if (next >= ids.length) window.clearInterval(t)
     }, 30)
     return () => window.clearInterval(t)
   // eslint-disable-next-line react-hooks/exhaustive-deps

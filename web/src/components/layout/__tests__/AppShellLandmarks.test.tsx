@@ -65,7 +65,8 @@ async function renderShell() {
   )
 }
 
-describe('AppShell landmarks (T-1586)', () => {
+// The first test pays the cold import of the whole AppShell, which passes the 5 s default on a loaded host.
+describe('AppShell landmarks (T-1586)', { timeout: 30_000 }, () => {
   it('L1: one main, skip link target, every nav and aside has a unique accessible name', async () => {
     await renderShell()
     expect(screen.getAllByRole('main')).toHaveLength(1)
