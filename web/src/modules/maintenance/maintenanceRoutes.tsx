@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import type { RouteObject } from 'react-router-dom'
 import { RequirePermission } from '@/auth/access'
 import MaintenanceCalendarPage from './MaintenanceCalendarPage'
+import MaintenanceClassesPage from './MaintenanceClassesPage'
 import MaintenanceOrdersPage from './MaintenanceOrdersPage'
 import MaintenancePlanPage from './MaintenancePlanPage'
 import MyMaintenanceOrdersPage from './MyMaintenanceOrdersPage'
@@ -37,6 +38,9 @@ export const maintenanceRouteObjects: RouteObject[] = [
       // M-9: the next due dates of one equipment card and the move of a date.
       { path: 'plan/:cardId', element: guard(<MaintenancePlanPage />, MAINTENANCE_READ) },
       { path: 'orders/:id', element: guard(<MaintenanceOrdersPage />, MAINTENANCE_READ) },
+      // M-6: the equipment classes. The record is the pane of the list (the rule 2a), like the orders.
+      { path: 'classes', element: guard(<MaintenanceClassesPage />, MAINTENANCE_READ) },
+      { path: 'classes/:id', element: guard(<MaintenanceClassesPage />, MAINTENANCE_READ) },
     ],
   },
   // REQ-899: My maintenance orders needs no maintenance permission: it is the task inbox of the signed-in user.
