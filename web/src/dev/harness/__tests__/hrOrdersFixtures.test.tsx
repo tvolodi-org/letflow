@@ -5,7 +5,7 @@
  * click, so the fixture clicks "Cancel by order" itself (the harness helper of the card screens).
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HarnessPage } from '../HarnessPage'
 import { HARNESS_SCREENS } from '../registry'
@@ -37,6 +37,27 @@ const WAIT = { timeout: 30_000 }
 
 /** The budget of a test (5000 ms by default in vitest) must outlast the wait above. */
 const TEST_TIMEOUT = 60_000
+
+/** The field of the basis of the order carries its id too. */
+const basisField = () => document.getElementById('hr-order-basis') as HTMLInputElement | null
+
+/**
+ * The form of an order is filled by an effect that runs AFTER the render in which the order
+ * arrives, but the button that saves it is already in that render. The harness presses that
+ * button itself (the fixture's ClickTestIds); the fixture waits a few polls for the button to
+ * settle, which is a guess about the timing, and under load the press can still land in the
+ * window between the two: the screen refuses the empty basis under its field, sends nothing, and
+ * the banner of the server never comes (T-5008).
+ *
+ * A test that needs the answer of the server waits for the filled form — the condition itself,
+ * not a guess about its timing — and presses the save itself. The press of the harness is
+ * harmless: the button is disabled while the save is in flight, and the second press only
+ * repeats the same refusal.
+ */
+async function pressTheSaveOfAFilledOrder() {
+  await waitFor(() => expect(basisField()?.value).toBeTruthy(), WAIT)
+  fireEvent.click(await screen.findByTestId('hr-order-save', undefined, WAIT))
+}
 
 describe('the harness screens of the orders', () => {
   it('registers the screens of the register, of the draft and of the cancelling order', () => {
@@ -123,6 +144,10 @@ describe('the harness screens of the transfer order', () => {
 
   it('the refusal of the server is a banner with the sentence of the check of the placement', async () => {
     renderHarness('hr-order-transfer-refusal')
+    // The press of the harness can land before the form is filled, and then the screen refuses the
+    // empty basis under its field, sends nothing and the banner of the server never comes. The
+    // press of the test waits for the filled form.
+    await pressTheSaveOfAFilledOrder()
     expect(
       await screen.findByText(
         'The transfer changes nothing: the employee is already in that unit and in that position.',
@@ -130,10 +155,15 @@ describe('the harness screens of the transfer order', () => {
         WAIT,
       ),
     ).toBeTruthy()
+    // The cause is the refusal of the server: the screen refused nothing itself under a field.
+    expect(document.querySelector('.lf-error')).toBeNull()
   }, TEST_TIMEOUT)
 
   it('the empty date the move begins is named under its field', async () => {
     renderHarness('hr-order-transfer-no-date')
+    // The same press as above: the press of the harness can land before the form is filled, and
+    // then the screen names the empty basis under its field instead of the empty date.
+    await pressTheSaveOfAFilledOrder()
     await waitFor(
       () => expect(document.querySelector('.lf-error')?.textContent).toBe('Write the date the move begins.'),
       WAIT,
