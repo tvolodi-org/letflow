@@ -20,6 +20,7 @@ import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { DetailTabs } from '@/components/ui/listDetail'
 import { classifyError } from '@/utils/classifyError'
+import MaintenanceCardClassSection from './MaintenanceCardClassSection'
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import MaintenanceMetersPanel from './MaintenanceMetersPanel'
 import { maintenanceApi, MOVE_SCOPES, type MoveScope, type PlanDueEntry } from './maintenance.api'
@@ -57,6 +58,8 @@ function MaintenancePlanScreen() {
   const [dateError, setDateError] = useState<string | null>(null)
 
   const canRead = can(MAINTENANCE_READ)
+  // BP-MAINTENANCE-24: a holder of the plan permission links the class from the panel of the tab Plan.
+  const canManage = can(MAINTENANCE_PLAN_MANAGE)
   const canMove = can(MAINTENANCE_PLAN_MANAGE) && can(MAINTENANCE_ORDER_MANAGE)
   // M-8: the tab with the readings shows to a holder of the narrow atom only (the server refuses the others).
   const canEnterReading = can(MAINTENANCE_METER_READING_ENTER)
@@ -104,16 +107,20 @@ function MaintenancePlanScreen() {
       {plan.data?.class == null ? (
         <div data-testid="plan-empty">
           <p>{t('maintenance.plan.empty')}</p>
-          <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
-            {t('maintenance.plan.emptyAction')}
-          </Link>
+          {/* BP-MAINTENANCE-24: a holder of the plan permission links the class from here; a reader keeps
+              the way to the asset cards. */}
+          {canManage ? (
+            <MaintenanceCardClassSection cardId={cardId} plan={plan.data} />
+          ) : (
+            <Link to="/admin/assets/cards" className="lf-btn lf-btn--primary" data-testid="plan-empty-action">
+              {t('maintenance.plan.emptyAction')}
+            </Link>
+          )}
         </div>
       ) : (
         <div data-testid="plan-body">
-          <p data-testid="plan-class">
-            {t('maintenance.plan.class')}: {plan.data.class.code ?? ''} {plan.data.class.name ?? ''}
-          </p>
-          <div className="lf-table-wrap">
+          <MaintenanceCardClassSection cardId={cardId} plan={plan.data} />
+          <div className="lf-table-wrap lf-plan__due">
           <table className="lf-table" data-testid="plan-table">
             <thead>
               <tr>
