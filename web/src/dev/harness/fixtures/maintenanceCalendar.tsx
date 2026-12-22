@@ -1,6 +1,6 @@
 /** Harness fixtures of the due-work calendar (BP-MAINTENANCE-30, M-10): the month with orders, due dates and an
- *  overdue one, the empty month, the truncated notice and the week view (with items and empty). Dates are relative
- *  to the current month. Invented data. */
+ *  overdue one, the empty month, the truncated notice, the week view (with items and empty) and the two filters of
+ *  the screen (the type and the class). Dates are relative to the current month. Invented data. */
 import type { ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -49,14 +49,25 @@ const WEEK_DUE = [
   { date: wday(2), overdue: false, asset: asset('c-2', 'INV-014', 'Hydraulic press'), class: klass, work_key: 'inspection', work_name: 'Annual inspection', includes: [] },
 ]
 
+// The classes of the tenant (the pick of the class filter): the active ones. The screen asks for the active
+// classes (?active=true), so a retired class is not in the list it sees.
+const CLASSES = [
+  { id: 'k-1', code: 'VAN', name: 'Delivery vans', active: true },
+  { id: 'k-2', code: 'PRS', name: 'Presses', active: true },
+]
+
 const routes = (orders: unknown[], due: unknown[], truncated: boolean): FixtureRoute[] => [
   {
     match: (path, method) => path.startsWith('/api/v1/modules/maintenance/plans/due') && method === 'GET',
-    reply: () => ({ status: 200, body: { today: day(10), truncated, rows: due } }),
+    reply: (state) => ({ status: 200, body: { today: day(10), truncated, rows: state === 'empty' ? [] : due } }),
   },
   {
     match: (path, method) => path.startsWith('/api/v1/modules/maintenance/orders') && method === 'GET',
-    reply: () => ({ status: 200, body: { rows: orders, next_cursor: null } }),
+    reply: (state) => ({ status: 200, body: { rows: state === 'empty' ? [] : orders, next_cursor: null } }),
+  },
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/classes') && method === 'GET',
+    reply: () => ({ status: 200, body: { rows: CLASSES, next_cursor: null } }),
   },
 ]
 
@@ -77,6 +88,21 @@ const page = (): ReactElement => (
 const base = { initialPath: '/calendar', routePattern: '/calendar', render: page }
 // The week view is opened by its URL: the view and the week it shows.
 const weekBase = { initialPath: `/calendar?view=week&date=${WEEK_ANCHOR}`, routePattern: '/calendar', render: page }
+// The filters are opened by the URL as well: the type and the class. The two filtered screens choose a
+// different class, so that the capture of the empty one is not the capture of the empty state of the other.
+const filteredBase = (classId: string) => ({
+  initialPath: `/calendar?type=preventive&class_id=${classId}`,
+  routePattern: '/calendar',
+  render: page,
+})
+
+// The filtered month: one preventive order and the due row of the chosen class.
+const FILTERED_ORDERS = [
+  { id: 'o-f1', number: 'WO-0031', status: 'open', type: 'preventive', planned_date: day(15), asset: asset('c-1', 'INV-001', 'Delivery van 1') },
+]
+const FILTERED_DUE = [
+  { date: day(15), overdue: false, asset: asset('c-1', 'INV-001', 'Delivery van 1'), class: klass, work_key: 'oil', work_name: 'Oil change', includes: [] },
+]
 
 export const maintenanceCalendarScreens: HarnessScreen[] = [
   { name: 'maintenance-calendar', ...base, routes: routes(ORDERS, DUE, false) },
@@ -84,4 +110,6 @@ export const maintenanceCalendarScreens: HarnessScreen[] = [
   { name: 'maintenance-calendar-truncated', ...base, routes: routes(ORDERS, DUE, true) },
   { name: 'maintenance-calendar-week', ...weekBase, routes: routes(WEEK_ORDERS, WEEK_DUE, false) },
   { name: 'maintenance-calendar-week-empty', ...weekBase, routes: routes([], [], false) },
+  { name: 'maintenance-calendar-filtered', ...filteredBase(CLASSES[0].id), routes: routes(FILTERED_ORDERS, FILTERED_DUE, false) },
+  { name: 'maintenance-calendar-filtered-empty', ...filteredBase(CLASSES[1].id), routes: routes([], [], false) },
 ]
