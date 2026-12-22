@@ -584,6 +584,8 @@ samp {
 }
 .lf-calendar__item { display: block; font: var(--type-body-s); overflow-wrap: anywhere; }
 .lf-calendar__item--overdue { color: var(--danger); font-weight: 600; }
+/* The view switch (month | week) of the same screen: it stands at the right end of the bar of the calendar. */
+.lf-calendar-views { display: flex; gap: var(--space-2); margin-left: auto; }
 .lf-calendar-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .lf-calendar-month { font: var(--type-heading-3); margin: 0; }
 .lf-calendar-legend { margin-top: var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }
