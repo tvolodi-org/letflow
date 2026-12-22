@@ -66,7 +66,7 @@ describe('O3 create', () => {
     await waitFor(() => expect(writes(clientMock)).toHaveLength(1))
     expect(writes(clientMock)[0]).toEqual(['POST', BASE, {
       org_unit_id: 'u1', kind: 'selective', planned_start: '2026-11-10T09:00:00+05:00', planned_end: '2026-11-11T18:30:00+05:00',
-      chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null,
+      chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null, freeze_locations: false,
     }])
   })
 
@@ -91,7 +91,7 @@ describe('O4 edit', () => {
     await waitFor(() => expect(writes(clientMock)).toHaveLength(1))
     expect(writes(clientMock)[0]).toEqual(['PUT', `${BASE}/c1`, {
       org_unit_id: 'u1', kind: 'full', planned_start: '2026-11-10T09:00:00+05:00', planned_end: '2026-11-11T09:00:00+05:00',
-      chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: 'Year end',
+      chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: 'Year end', freeze_locations: false,
     }])
   })
 })
@@ -185,7 +185,7 @@ describe('O9 owner case (T-1382)', () => {
     await waitFor(() => expect(writes(clientMock)).toHaveLength(1))
     expect(writes(clientMock)[0]).toEqual(['POST', BASE, {
       org_unit_id: 'u1', kind: 'full', planned_start: '2026-11-10T09:00:00+05:00', planned_end: '2026-11-11T18:30:00+05:00',
-      chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null,
+      chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null, freeze_locations: false,
     }])
     expect(screen.queryByText(/Fill in the org unit/)).toBeNull()
   })

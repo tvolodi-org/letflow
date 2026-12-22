@@ -33,7 +33,7 @@ const MASTERS: Record<string, EntityRecord[]> = {
 
 const ORDERS = [
   { id: 'c1', number: 'CNT-0001', org_unit_id: 'u1', kind: 'full', status: 'draft', planned_start: '2026-11-10T04:00:00Z', planned_end: '2026-11-11T12:00:00Z', chair_employee_id: 'e1', member_employee_ids: ['e2', 'e3'], location_ids: ['l1', 'l2'], note: 'Year-end count' },
-  { id: 'c2', number: 'CNT-0002', org_unit_id: 'u1', kind: 'selective', status: 'counting', planned_start: '2026-11-03T04:00:00Z', planned_end: '2026-11-04T12:00:00Z', chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null, issued_at: '2026-11-02T08:00:00Z' },
+  { id: 'c2', number: 'CNT-0002', org_unit_id: 'u1', kind: 'selective', status: 'counting', planned_start: '2026-11-03T04:00:00Z', planned_end: '2026-11-04T12:00:00Z', chair_employee_id: 'e1', member_employee_ids: ['e2'], location_ids: ['l1'], note: null, issued_at: '2026-11-02T08:00:00Z', freeze_locations: true, freeze_state: 'active', freeze_until: '2026-11-03T09:00:00Z' },
   { id: 'c3', number: 'CNT-0003', org_unit_id: 'u1', kind: 'full', status: 'counted', planned_start: '2026-10-20T04:00:00Z', planned_end: '2026-10-21T12:00:00Z', chair_employee_id: 'e2', member_employee_ids: [], location_ids: ['l2'], note: null },
 ]
 const LINES = [

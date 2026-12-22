@@ -32,6 +32,14 @@ export interface CountOrder {
   /** P50c: a signed count with no difference lines; the posting record can be issued at once. */
   differences_empty?: boolean
   reverse_pending?: boolean
+  /** REQ-765: the freeze of the counted locations. The flag asks for the freeze; the state says whether it is
+   *  in force (active), over (expired) or over for good (ended). The server computes the state from the data. */
+  freeze_locations?: boolean
+  freeze_state?: 'none' | 'active' | 'ended' | 'expired'
+  freeze_started_at?: string | null
+  freeze_until?: string | null
+  freeze_ended_at?: string | null
+  freeze_end_reason?: 'posted' | 'cancelled' | 'expired' | null
   entry_id?: string | null
   posted_at?: string | null
   posted_by?: string | null
@@ -56,6 +64,8 @@ export interface CountOrderBody {
   member_employee_ids: string[]
   location_ids: string[]
   note: string | null
+  /** REQ-765: the freeze of the counted locations; false for an order that does not ask for it. */
+  freeze_locations: boolean
 }
 export interface CountLine {
   line_no: number

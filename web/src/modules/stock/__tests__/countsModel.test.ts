@@ -29,11 +29,14 @@ describe('M2 tenant zone', () => {
 })
 
 describe('M3 buildOrderBody', () => {
-  it('has exactly the eight keys of the draft and sends an empty note as null', () => {
+  it('has exactly the nine keys of the draft and sends an empty note as null', () => {
     const body = buildOrderBody({ ...EMPTY_ORDER_FORM, org_unit_id: 'u1', planned_start: '2026-11-10T09:00', planned_end: '2026-11-11T09:00', chair_employee_id: 'e1', location_ids: ['l1'], note: '  ' })
-    expect(Object.keys(body).sort()).toEqual(['chair_employee_id', 'kind', 'location_ids', 'member_employee_ids', 'note', 'org_unit_id', 'planned_end', 'planned_start'])
+    expect(Object.keys(body).sort()).toEqual(['chair_employee_id', 'freeze_locations', 'kind', 'location_ids', 'member_employee_ids', 'note', 'org_unit_id', 'planned_end', 'planned_start'])
     expect(body.note).toBeNull()
     expect(buildOrderBody({ ...EMPTY_ORDER_FORM, note: 'x' }).note).toBe('x')
+    // REQ-766: the freeze flag of the counted locations travels with the draft
+    expect(body.freeze_locations).toBe(false)
+    expect(buildOrderBody({ ...EMPTY_ORDER_FORM, freeze_locations: true }).freeze_locations).toBe(true)
   })
 })
 

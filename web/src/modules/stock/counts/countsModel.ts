@@ -80,6 +80,8 @@ export interface OrderForm {
   member_employee_ids: string[]
   location_ids: string[]
   note: string
+  /** REQ-765: the freeze of the counted locations; off for a new order. */
+  freeze_locations: boolean
 }
 export const EMPTY_ORDER_FORM: OrderForm = {
   org_unit_id: '',
@@ -90,6 +92,7 @@ export const EMPTY_ORDER_FORM: OrderForm = {
   member_employee_ids: [],
   location_ids: [],
   note: '',
+  freeze_locations: false,
 }
 
 /** `YYYY-MM-DDTHH:mm` (also with seconds, or a space for the T) typed in the tenant zone -> ISO 8601 with offset
@@ -131,6 +134,7 @@ export function buildOrderBody(f: OrderForm): CountOrderBody {
     member_employee_ids: f.member_employee_ids,
     location_ids: f.location_ids,
     note: f.note.trim() === '' ? null : f.note,
+    freeze_locations: f.freeze_locations,
   }
 }
 
@@ -144,7 +148,16 @@ export function formFromOrder(o: CountOrder): OrderForm {
     member_employee_ids: o.member_employee_ids ?? [],
     location_ids: o.location_ids ?? [],
     note: o.note ?? '',
+    freeze_locations: o.freeze_locations === true,
   }
+}
+
+/** REQ-766: the state of the freeze of a count, as the server computed it. An order that does not ask for the
+ *  freeze has no state of its own, whatever the server says. */
+export type FreezeState = 'none' | 'active' | 'ended' | 'expired'
+export function freezeState(o: CountOrder): FreezeState {
+  if (o.freeze_locations !== true) return 'none'
+  return o.freeze_state ?? 'none'
 }
 
 export type OrderField = 'org_unit_id' | 'planned_start' | 'planned_end' | 'chair_employee_id' | 'location_ids'
