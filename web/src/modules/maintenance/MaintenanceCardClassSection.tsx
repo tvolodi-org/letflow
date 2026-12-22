@@ -78,7 +78,10 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
     enabled: canManage,
     retry: false,
   })
-  const activeClasses: MaintenanceClass[] = classes.data?.pages.flatMap((p) => p.rows) ?? []
+  const activeClasses: MaintenanceClass[] = useMemo(
+    () => classes.data?.pages.flatMap((p) => p.rows) ?? [],
+    [classes.data],
+  )
 
   // The class of the card: the plan carries its code and its name, the work types come from the class itself.
   const linked = useQuery({
@@ -204,6 +207,11 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
           {t('maintenance.plan.classNoClasses')}
         </p>
       )}
+      {picked === '' && (
+        <p className="lf-hint" id="card-class-pick-hint" data-testid="card-class-pick">
+          {t('maintenance.plan.classPick')}
+        </p>
+      )}
       {chosen?.work_types.map((wt) => {
         const d = draft[wt.key] ?? { choice: 'class' as const, period_value: wt.period_value, period_unit: wt.period_unit }
         return (
@@ -267,6 +275,7 @@ export default function MaintenanceCardClassSection({ cardId, plan }: { cardId: 
           variant="primary"
           onClick={() => save.mutate({ class_id: picked === '' ? null : picked, exceptions: toExceptions(draft) })}
           disabled={picked === '' || save.isPending}
+          aria-describedby={picked === '' ? 'card-class-pick-hint' : undefined}
           data-testid="card-class-save"
         >
           {t('maintenance.plan.classSave')}

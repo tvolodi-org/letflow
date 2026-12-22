@@ -74,7 +74,7 @@ const PLAN_WITH_EXCEPTIONS = {
 const classRoutes: FixtureRoute[] = [
   {
     match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
-    reply: () => ({ status: 200, body: { rows: [CLASS_ROW], next_cursor: null } }),
+    reply: (state) => ({ status: 200, body: { rows: state === 'empty' ? [] : [CLASS_ROW], next_cursor: null } }),
   },
   {
     match: (path, method) => path === '/api/v1/modules/maintenance/classes/k-1' && method === 'GET',

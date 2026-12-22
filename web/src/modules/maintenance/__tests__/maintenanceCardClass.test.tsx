@@ -27,7 +27,7 @@ const PLANNER: AccessState = {
   },
 }
 
-const WORK_TYPES = [
+const WORK_TYPES: WorkType[] = [
   { key: 'oil', name: 'Oil change', period_value: 30, period_unit: 'day', checklist: '' },
   { key: 'check', name: 'Technical check', period_value: 12, period_unit: 'month', checklist: '' },
 ]
@@ -43,7 +43,7 @@ const CLASS_ROW = {
   created_at: '2026-11-21T09:00:00Z',
 }
 
-const PLAN = {
+const PLAN: { card_id: string; class: { id: string; code: string; name: string } | null; combine_mode: string; works: PlanWork[]; due: { date: string; work_key: string; includes: string[] }[] } = {
   card_id: 'c-1',
   class: { id: 'k-1', code: 'PRESS', name: 'Presses' },
   combine_mode: 'absorb',
@@ -90,6 +90,7 @@ describe('maintenance card class section', () => {
     serve(UNLINKED)
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
+    await screen.findByRole('option', { name: 'PRESS · Presses' })
     fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
     fireEvent.click(screen.getByTestId('card-class-save'))
     await waitFor(() => expect(linkBodies()).toHaveLength(1))
@@ -126,6 +127,7 @@ describe('maintenance card class section', () => {
     serve(UNLINKED, () => ({ status: 409, details: { reason: 'card_has_class' } }))
     renderMaintenance('/admin/maintenance/plan/c-1', PLANNER)
     await screen.findByTestId('card-class-select')
+    await screen.findByRole('option', { name: 'PRESS · Presses' })
     fireEvent.change(selectOf('card-class-select'), { target: { value: 'k-1' } })
     fireEvent.click(screen.getByTestId('card-class-save'))
     const error = await screen.findByTestId('card-class-error')
