@@ -1,6 +1,7 @@
 /** Harness fixtures of the maintenance work orders (GH 4801 / REQ-899): the order list with the record, a closed
- *  order, the assign dialog, the form from a request and direct, and My maintenance orders (list, cut, one failed
- *  instance read). Invented data only. Own file (one registry line). */
+ *  order, the list with the type filter on the planned work, the assign dialog, the form from a request and
+ *  direct, and My maintenance orders (list, cut, one failed instance read). Invented data only. Own file (one
+ *  registry line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
@@ -42,9 +43,20 @@ const order = (id: string, number: string, status: string, urgency: string, asse
   ...over,
 })
 const ORDERS = [
-  order('o-1', 'WO-2026-000004', 'open', 'urgent', VAN),
-  order('o-2', 'WO-2026-000003', 'in_work', 'normal', TRUCK, { assignee_user_id: 'u-2', request: null, description: 'The mast squeaks.' }),
+  order('o-1', 'WO-2026-000004', 'open', 'urgent', VAN, { type: 'corrective' }),
+  order('o-2', 'WO-2026-000003', 'in_work', 'normal', TRUCK, {
+    type: 'preventive',
+    planned_date: '2026-12-05',
+    plan_id: 'cl-1',
+    assignee_user_id: 'u-2',
+    request: null,
+    description: 'The mast squeaks.',
+  }),
   order('o-3', 'WO-2026-000002', 'closed', 'low', VAN, {
+    type: 'preventive',
+    planned_date: '2026-11-18',
+    plan_id: 'cl-1',
+    description: 'The planned service of the delivery van: the starter relay and the battery.',
     assignee_user_id: 'u-2',
     work_done: 'Replaced the starter relay and checked the battery.',
     done_by: 'u-2',
@@ -52,6 +64,19 @@ const ORDERS = [
     closed_by: 'u-1',
     closed_at: '2026-11-23T08:00:00Z',
   }),
+]
+/** The equipment class whose plan made the planned orders (the class column of the list). */
+const CLASSES = [
+  {
+    id: 'cl-1',
+    code: 'EQ-VAN',
+    name: 'Delivery van',
+    active: true,
+    plan_status: 'active',
+    plan_resumed_on: null,
+    work_types: [],
+    created_at: '2026-11-01T09:00:00Z',
+  },
 ]
 const USERS = [
   { id: 'u-1', username: 'ann', display_name: 'Ann Planner', email: 'ann@example.test', status: 'active' },
@@ -106,6 +131,10 @@ function routes(opts: { cut?: boolean } = {}): FixtureRoute[] {
         const id = decodeURIComponent(path.split('/').slice(-1)[0] ?? '')
         return { status: 200, body: ORDERS.find((o) => o.id === id) ?? ORDERS[0] }
       },
+    },
+    {
+      match: (path, method) => path === '/api/v1/modules/maintenance/classes' && method === 'GET',
+      reply: () => ({ status: 200, body: { rows: CLASSES, next_cursor: null } }),
     },
     {
       match: (path, method) => /\/modules\/maintenance\/requests\/[^/]+$/.test(path) && method === 'GET',
@@ -183,6 +212,14 @@ export const maintenanceOrdersScreens: HarnessScreen[] = [
     initialPath: '/orders',
     routePattern: '/orders',
     routes: routes(),
+    render: () => withAuth(<MaintenanceOrdersPage />),
+  },
+  {
+    name: 'maintenance-orders-preventive',
+    initialPath: '/orders?type=preventive',
+    routePattern: '/orders',
+    routes: routes(),
+    // The list with the type filter on the planned work (the filter keeps its choice in the URL).
     render: () => withAuth(<MaintenanceOrdersPage />),
   },
   {
