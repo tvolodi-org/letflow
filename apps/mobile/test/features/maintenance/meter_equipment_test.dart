@@ -42,6 +42,28 @@ Object? _cardsOf(Object? data) {
   };
 }
 
+/// The answer of a query that finds the SAME card by its inventory number
+/// and by its name: the picker lists that card once.
+Object? _sameCard(Object? data) => {
+  'items': [_card('card-1', 'INV-1', 'Pump 1')],
+  'next_cursor': null,
+};
+
+/// The answer of a query that answers the cards in the wrong order: the
+/// inventory number finds the higher one first, the name the lower one.
+Object? _unsortedCards(Object? data) {
+  final body = (data as Map).cast<String, dynamic>();
+  final filters = (body['filters'] as List).cast<Map>();
+  final field = filters.last['field'];
+  return {
+    'items': [
+      if (field == 'inventory_number') _card('card-2', 'INV-2', 'Pump 2'),
+      if (field == 'name') _card('card-1', 'INV-1', 'Pump 1'),
+    ],
+    'next_cursor': null,
+  };
+}
+
 GoRouter _router(String initial) => GoRouter(
   initialLocation: initial,
   routes: [
@@ -215,5 +237,61 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(rendererPermissionDeniedKey), findsNothing);
+  });
+
+  testWidgets('ME8: a card both queries find is listed once', (tester) async {
+    gw.on('POST', _queryPath, [_sameCard]);
+
+    await _pump(tester, kMaintenanceMetersPath);
+    await _search(tester, 'INV');
+
+    // Both queries answered the same card: the picker merges them by
+    // record id and lists that card once.
+    expect(gw.callsTo('POST', _queryPath).length, 2);
+    expect(
+      find.byKey(const Key('maintenance-meter-equipment-card-1')),
+      findsOneWidget,
+    );
+    expect(find.byType(ListTile), findsOneWidget);
+  });
+
+  testWidgets('ME9: the search waits for the typing to pause', (tester) async {
+    gw.on('POST', _queryPath, [_cardsOf]);
+
+    await _pump(tester, kMaintenanceMetersPath);
+    await tester.enterText(
+      find.byKey(const Key('maintenance-meter-equipment-search')),
+      'IN',
+    );
+    // Under the pause of 300 ms: this text never reaches the server.
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.enterText(
+      find.byKey(const Key('maintenance-meter-equipment-search')),
+      'INV',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    // One search, two queries: the text typed first was never sent.
+    expect(gw.callsTo('POST', _queryPath).length, 2);
+    expect(find.text('INV-1'), findsOneWidget);
+  });
+
+  testWidgets('ME10: the cards are ordered by inventory number', (
+    tester,
+  ) async {
+    gw.on('POST', _queryPath, [_unsortedCards]);
+
+    await _pump(tester, kMaintenanceMetersPath);
+    await _search(tester, 'INV');
+
+    // The server answered the higher inventory number first: the picker
+    // sorts the tiles by inventory number.
+    final numbers = tester
+        .widgetList<ListTile>(find.byType(ListTile))
+        .map((tile) => (tile.title as Text).data)
+        .toList();
+    expect(numbers.first, 'INV-1');
+    expect(numbers, [...numbers]..sort());
   });
 }

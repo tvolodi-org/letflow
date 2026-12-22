@@ -7,15 +7,22 @@
 /// active / not-deleted filters the web orders page reads. The server
 /// AND-s the filters, so the inventory number and the name are TWO
 /// queries; the answers are merged by record id and sorted by inventory
-/// number, exactly as the web's `searchCards` does.
+/// number, exactly as the web's `searchCards` does. Only the FIRST page
+/// of each answer is read (`page_size`): the server's `next_cursor` is
+/// not followed here, so more cards may exist than the list shows.
 ///
 /// **What the server answers to a caller who may not read the type.**
 /// The generic query route serves a denied or an absent entity type as
 /// the SAME 200-empty envelope (`render_type_hidden`,
-/// `lib/letflow/routers/entities.ex`), so a technician without
-/// `AssetsRead` sees an empty list, not a refusal. The forbidden state
-/// of this screen answers a 403 (no `EntitiesQuery` at all) and a 404 of
-/// the route itself.
+/// `lib/letflow/routers/entities.ex`), so a caller whose every role is
+/// switch-governed for `AssetsRead` (the tenant has the assets module
+/// switched off) sees an empty list, not a refusal. The refusal needs
+/// BOTH parts of the server's rule (`module_read_gate.ex`): NO role of
+/// the caller allows `AssetsRead`, AND every role of the caller is one
+/// the tenant switch governs — a caller holding a role the switch does
+/// not govern (a scoped worker, REQ-748) keeps the generic read. The
+/// forbidden state of this screen answers a 403 (no `EntitiesQuery` at
+/// all) and a 404 of the route itself.
 library;
 
 import 'dart:async';
