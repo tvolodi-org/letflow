@@ -126,9 +126,9 @@ function MaintenanceSettingsScreen() {
           <div className="lf-card">
             <div className="lf-card__body">
               {save.isError && (
-                <Banner tone="danger" data-testid="settings-error">
-                  {t(errorMessageId(save.error))}
-                </Banner>
+                <div data-testid="settings-error">
+                  <Banner tone="danger">{t(errorMessageId(save.error))}</Banner>
+                </div>
               )}
               <div className="lf-form">
                 <FormSection title={t('maintenance.settings.combineMode')}>
