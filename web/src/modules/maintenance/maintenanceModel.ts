@@ -30,6 +30,7 @@ export const REASONS = [
   'order_source_invalid',
   'assignee_not_found',
   'idempotency_key_reuse',
+  'combine_mode_invalid',
   // M-8 (REQ-923, BP-MAINTENANCE-28): the refusals of a meter reading.
   'value_below_last',
   'value_invalid',
