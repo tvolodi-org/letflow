@@ -19,11 +19,18 @@ defmodule Letflow.Modules.MesCore.RegistrationTest do
   test "R-02: id, version, the four dependencies, and nothing else declared" do
     m = MesCore.manifest()
     assert m.id == "mes_core"
-    assert m.version == "0.6.0"
+    assert m.version == "0.7.0"
     assert Enum.sort(m.depends_on) == @deps
-    assert Enum.sort(m.permissions) == [:MesRecipeManage, :MesRecipeRead]
+
+    assert Enum.sort(m.permissions) == [
+             :MesRecipeManage,
+             :MesRecipeRead,
+             :MesWorkOrderManage,
+             :MesWorkOrderRead
+           ]
+
     assert m.role_grants == %{}
-    assert length(m.route_policies) == 7
+    assert length(m.route_policies) == 12
 
     assert m.manages_entity_types ==
              [

@@ -25,6 +25,10 @@ defmodule Letflow.Modules.MesCore do
   `/api/v1/modules/mes_core/recipes` with the permissions `MesRecipeRead` and `MesRecipeManage`
   (no `role_grants`: only TENANT_ADMIN and PLATFORM_ADMIN hold them; the roles are plan task M10).
 
+  M3 routes (REQ-927, version 0.7.0): the same router exposes the work order and batch record writers
+  (`Letflow.Modules.MesCore.WorkOrders`) under `/work-orders` with `MesWorkOrderRead` and `MesWorkOrderManage`
+  (no `role_grants`; roles are plan task M10).
+
   Every later MES task (M2..M11) extends this module and bumps `:version` (pack content is not part of
   the manifest hash, plan section 10).
   """
@@ -51,13 +55,14 @@ defmodule Letflow.Modules.MesCore do
   @impl true
   defmanifest(
     id: "mes_core",
-    version: "0.6.0",
+    version: "0.7.0",
+    # 0.7.0 (REQ-927, MES M3) adds the permissions MesWorkOrderRead and MesWorkOrderManage and the work order and batch record routes (class A: no type change).
     # 0.6.0 (REQ-926, MES M2) adds the permissions MesRecipeRead and MesRecipeManage and the recipe routes (class A: no type change).
     # 0.5.0 added the QC sample and result types, 0.4.0 added the deviation and signature types, 0.2.0 added the three recipe entity types, 0.3.0 the work order and batch record (class A: new types only).
     min_upgradable_from: "0.1.0",
     depends_on: ["catalog_items", "locations", "org", "stock"],
     pack: "modules/mes_core/pack.json",
-    permissions: [:MesRecipeRead, :MesRecipeManage],
+    permissions: [:MesRecipeRead, :MesRecipeManage, :MesWorkOrderRead, :MesWorkOrderManage],
     role_grants: %{},
     required_roles: [],
     settings_schema: nil,
@@ -68,7 +73,12 @@ defmodule Letflow.Modules.MesCore do
       {"POST", "/recipes/:id/versions", :MesRecipeManage},
       {"GET", "/recipes/:id/versions/:version_id", :MesRecipeRead},
       {"POST", "/recipes/:id/versions/:version_id/lines", :MesRecipeManage},
-      {"POST", "/recipes/:id/versions/:version_id/approve", :MesRecipeManage}
+      {"POST", "/recipes/:id/versions/:version_id/approve", :MesRecipeManage},
+      {"POST", "/work-orders", :MesWorkOrderManage},
+      {"GET", "/work-orders", :MesWorkOrderRead},
+      {"GET", "/work-orders/:id", :MesWorkOrderRead},
+      {"POST", "/work-orders/:id/transition", :MesWorkOrderManage},
+      {"POST", "/work-orders/:id/batches", :MesWorkOrderManage}
     ],
     manages_entity_types: [
       "mes_recipe",

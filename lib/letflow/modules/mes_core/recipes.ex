@@ -180,6 +180,15 @@ defmodule Letflow.Modules.MesCore.Recipes do
   end
 
   @doc false
+  def all(prefix, type) do
+    from(r in Latest,
+      where: r.entity_type == ^type and not r.deleted,
+      select: {r.record_id, r.field_values}
+    )
+    |> Repo.all(prefix: prefix)
+  end
+
+  @doc false
   def max_of(prefix, type, key, value, num) do
     prefix
     |> rows(type, key, value)
