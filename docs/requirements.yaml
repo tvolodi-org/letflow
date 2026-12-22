@@ -36887,7 +36887,7 @@ requirements:
     title: "Core: org-scoped role grants stage 2e-2f (decision 0051): enforced-tenant writers, flag `on`"
     owner: ELIXIR-DEV
     status: done
-    # synced 2026-12-22: 019fa33dc, d98c330be, 878bc860f, 84f6773f1, ed822c606, fee577cf6, 12a6587b7, 99f285f7a
+    # synced 2026-12-22: 019fa33dc, d98c330be, 0a1f2cb43, 878bc860f, 84f6773f1, ed822c606, fee577cf6, 12a6587b7, 99f285f7a
     stage: S7
     gh: 2535
     # Source: GH #2535 (third third; see REQ-517 for the full source list), incl. the carried-over stage-1 items (enforced-tenant writer branch, grant.sync_suppressed, binding.pending_scope N3) and the zero_tenant_wide_admins blocking precondition. Decision 0051 D1, D8, D12, M3, M5, Rollout 3 and 4, N3. Advisor rulings of 2026-10-17 (OQ-5 refuse with an audited typed error, OQ-7 shadow-evidence gate, OQ-1 scoped-approver blocker) and the REQ-VALIDATOR findings of rounds 1, 2 and 3 applied (revision 4). Id allocated by letflow-2. The issue GH #2535 closes when this requirement is done.
