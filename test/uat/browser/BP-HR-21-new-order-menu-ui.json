@@ -4,32 +4,107 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "T-4750: the 'New order' menu of the register offers EVERY kind of the registry of the module, and every entry opens its own start. The run starts from the menu with NO prefill (PM 18 Dec 2026, the rule of SR-15): no URL parameter, no card id in the address. Four families are walked end to end (create, approve, print): the bonus, a kind of the working time (the work on a day off), the leave and the dismissal, each of the last two through the employee picker of T-4741 (the officer chooses the employee, then the Leave or the Dismissal tab of that card opens). The employee is an invented card of the company (D-261): its id is an input of the run, and the picker searches by the personnel number, which the run reads from the card. The dates are inputs of the run too (the working calendar of the country decides which day is a day off, so this file names no date of its own), and the Russian screen writes a date as the day first (ДД-ММ-ГГГГ). Numbers are never hard-coded: the run reads the register of the series before it and compares only the orders it made. The orders of the run take effect, so they are not deleted: the cleanup cancels them with a cancelling order (H2) and approves that order.",
+  "description": "T-4750: the 'New order' menu of the register offers EVERY kind of the registry of the module, and every entry opens its own start. The run starts from the menu with NO prefill (PM 18 Dec 2026, the rule of SR-15): no URL parameter, no card id in the address. The file is a MEMBER of the HR block of the night (T-4994): it does NOT register a company of its own and does NOT purge one -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs both of its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). Four families are walked end to end (create, approve, print): the bonus, a kind of the working time (the work on a day off), the leave and the dismissal, each of the last two through the employee picker of T-4741 (the officer chooses the employee, then the Leave or the Dismissal tab of that card opens). The employee is an invented card of the company (D-261), written by the file itself: a fresh company has no organisation at all, so the administrator of the company writes the legal company, the site, the unit and the position (the HR officer may not: the write of the organisation is an ordinary permission and a tenant may not grant it), and the HR officer then writes the employee card of the run through the product's own route (POST /api/v1/modules/hr/employees creates the card in one transaction with the org employee). The picker searches by the personnel number, which the run reads from the card. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The dates are the dates of the file itself (the Russian screen writes a date as the day first, ДД-ММ-ГГГГ): the work on a day off falls on 08-11-2026, a Sunday, so it is a day off in the five-day week of the country calendar (the calendar marks a Saturday a working day, never a Sunday); the leave runs from Monday 09-11-2026 to Friday 13-11-2026, and the last working day of the dismissal is Friday 20-11-2026, after the leave. Numbers are never hard-coded: the run reads the register of the series before it and compares only the orders it made. The orders of the run take effect, so they are not deleted: the cleanup cancels them with a cancelling order (H2) and approves that order. The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file (the setup file of the block says the same about its own labels).",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "employee_card_id",
-    "day_off_date",
-    "leave_from",
-    "leave_to",
-    "last_working_day"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR21M-LE-${run_id}", "name": "UAT HR21 menu holding ${run_id}", "bin": "990000000005", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employee belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR21M-SITE-${run_id}", "name": "UAT HR21 menu site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employee: the card names the unit, and the picker of the order names it with its code.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR21M-UNIT-${run_id}", "name": "UAT HR21 menu unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR21M-POS-${run_id}", "name": "UAT HR21 menu position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the employee card of the run through the product's own route: the card and the org employee are written in one transaction. The card needs a live unit of the company and a position of that unit (the two steps above), a personnel number (the code of the org employee, unique in the company) and the personal data of an invented person (D-261).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR21M-${run_id}",
+          "surname": "Уат-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000013",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id": "$.record_id" }
+    },
     {
       "id": "U0",
       "actor": "hr_officer",
@@ -41,7 +116,7 @@
     {
       "id": "U1",
       "actor": "hr_officer",
-      "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run.",
+      "says": "Read the register of the К series before the run: the orders that are already there are not the orders of this run (the company of the block is shared, so the files before this one have left their own orders there).",
       "do": { "api": "GET", "path": "/api/v1/modules/hr/orders?series=k" },
       "expect": { "status": 200 }
     },
@@ -113,14 +188,14 @@
     {
       "id": "U6",
       "actor": "hr_officer",
-      "says": "A kind of the working time: the menu opens the draft of that kind too (the work on a day off).",
+      "says": "A kind of the working time: the menu opens the draft of that kind too (the work on a day off). The date of the run is 08-11-2026, a Sunday, so it is a day off in the five-day week of the country calendar (the calendar marks a Saturday a working day, never a Sunday).",
       "ui": [
         { "click": "Новый приказ" },
         { "click": "Работа в выходной или праздничный день" },
         { "expect_visible": "Дата работы" },
         {
           "fill": {
-            "Дата работы": "${day_off_date}",
+            "Дата работы": "08-11-2026",
             "Количество часов": "8",
             "Порядок оплаты": "UAT: оплата по часовому тарифу",
             "Основание": "UAT: приказ по выходному дню ${run_id}",
@@ -160,11 +235,11 @@
     {
       "id": "U8",
       "actor": "hr_officer",
-      "says": "The leave application of the card: the server counts the days, the application is approved, and the leave order is created from it.",
+      "says": "The leave application of the card: the server counts the days (the leave of the run runs from Monday 09-11-2026 to Friday 13-11-2026), the application is approved, and the leave order is created from it.",
       "ui": [
         { "click": "Оформить отпуск" },
         { "expect_visible": "Заявление на отпуск" },
-        { "fill": { "Отпуск с": "${leave_from}", "Отпуск по": "${leave_to}" } },
+        { "fill": { "Отпуск с": "09-11-2026", "Отпуск по": "13-11-2026" } },
         { "click": "Сохранить и посчитать дни" },
         { "expect_visible": "Засчитано дней" },
         { "click": "Утвердить заявление" },
@@ -202,14 +277,14 @@
     {
       "id": "U10",
       "actor": "hr_officer",
-      "says": "The dismissal document of the card, then the dismissal order: the document is approved, the order is created, approved and printed.",
+      "says": "The dismissal document of the card, then the dismissal order: the document is approved, the order is created, approved and printed. The last working day of the run is Friday 20-11-2026, after the leave of the run.",
       "ui": [
-        { "fill": { "Дата документа": "${last_working_day}" } },
+        { "fill": { "Дата документа": "20-11-2026" } },
         { "click": "Сохранить заявление" },
         { "expect_text": "Черновик сохранён." },
         { "click": "Исполнить и утвердить" },
         { "expect_text": "Документ утверждён." },
-        { "fill": { "Последний рабочий день": "${last_working_day}" } },
+        { "fill": { "Последний рабочий день": "20-11-2026" } },
         { "click": "Создать черновик приказа" },
         { "expect_visible": "Основание" },
         { "click": "Сохранить черновик" },
