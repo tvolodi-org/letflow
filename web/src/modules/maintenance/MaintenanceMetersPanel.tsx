@@ -102,6 +102,9 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
   const [formError, setFormError] = useState<string | null>(null)
   const [valueError, setValueError] = useState<string | null>(null)
   const [noteError, setNoteError] = useState<string | null>(null)
+  // A submit was tried: the field of the moment shows its own refusal from now on (a half-filled pair is a
+  // message of the field, and the field shows it once the user has left it or sent the form).
+  const [attempted, setAttempted] = useState(false)
   // One key per entry: the same body retries with the same key (the server answers the first one), another body
   // gets a new key (the server refuses the same key with another body).
   const entryKey = useRef<{ body: string; key: string } | null>(null)
@@ -154,7 +157,16 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
     },
   })
 
+  // The refusal of the last entry belongs to the values that were sent: a control that changes drops it (the
+  // moment of the reading included). While a request is in flight the reset is skipped, so the button keeps
+  // its loading state and a second submit is not possible.
+  const resetEnter = () => {
+    if (!enter.isPending) enter.reset()
+  }
+
   function submit() {
+    // The form was sent: from now on the field of the moment shows its own refusal too.
+    setAttempted(true)
     if (chosen === '') {
       setFormError(t('maintenance.meters.meterRequired'))
       return
@@ -270,7 +282,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                     setMeterId(next)
                     // The refusal of the last entry is about the meter and the value that were sent: it does not
                     // belong to the next one.
-                    enter.reset()
+                    resetEnter()
                   }}
                 />
                 <Field label={t('maintenance.meters.valueInput')} width="m" mono error={valueError ?? undefined}>
@@ -281,7 +293,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                     onChange={(e) => {
                       setValue(e.target.value)
                       setValueError(null)
-                      enter.reset()
+                      resetEnter()
                     }}
                     data-testid="meters-value"
                   />
@@ -291,8 +303,13 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                 <DateTimeField
                   label={t('maintenance.meters.readAt')}
                   value={readAt}
-                  onChange={setReadAt}
+                  onChange={(next) => {
+                    setReadAt(next)
+                    // The refusal of the last entry is about the values that were sent: the moment included.
+                    resetEnter()
+                  }}
                   onProblem={setReadAtProblem}
+                  showErrors={attempted}
                   optional
                   data-testid="meters-read-at"
                 />
@@ -310,7 +327,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                     onChange={(e) => {
                       setNote(e.target.value)
                       setNoteError(null)
-                      enter.reset()
+                      resetEnter()
                     }}
                     data-testid="meters-note"
                   />
@@ -327,7 +344,7 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                   checked={correction}
                   onChange={(next) => {
                     setCorrection(next)
-                    enter.reset()
+                    resetEnter()
                   }}
                   data-testid="meters-correction"
                 />

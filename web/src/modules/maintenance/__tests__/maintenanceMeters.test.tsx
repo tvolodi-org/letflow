@@ -286,6 +286,54 @@ describe('the meters of an equipment card', () => {
     expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
   })
 
+  it('shows the message of a half-filled moment only after the field is left or the form is sent', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    const date = screen.getByLabelText('Read at, date')
+    fireEvent.change(date, { target: { value: '2026-12-20' } })
+    // a date that is typed is not a refusal yet: the user may still be typing the time
+    expect(screen.queryByText(/the date and the time are both needed/)).toBeNull()
+    // the field is left: now the field says what is missing
+    fireEvent.blur(date)
+    expect(await screen.findByText(/the date and the time are both needed/)).toBeInTheDocument()
+    // and the entry is still not sent: a half-filled pair is no moment
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    expect(bodiesOf(client, `${API}/meters/m-1/readings`)).toHaveLength(0)
+  })
+
+  it('drops the refusal of the server when the moment of the entry changes', async () => {
+    serve(METERS, REFUSED_LOWER_VALUE)
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '90' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    expect(await screen.findByTestId('meters-error')).toBeInTheDocument()
+    // the moment changes: the refusal of the last entry is about the values that were sent, and the moment
+    // is one of them
+    typeReadAt('2026-12-20', '18:30')
+    await waitFor(() => expect(screen.queryByTestId('meters-error')).toBeNull())
+  })
+
+  it('keeps the button of the entry in its loading state while the entry is in flight', async () => {
+    serve()
+    // The reading never answers: the request is in flight while the technician changes the form.
+    client.post.mockImplementation(async (path: string) => {
+      if (path === `${API}/meters/m-1/readings`) return new Promise<never>(() => {})
+      return {}
+    })
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    await openMetersTab()
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '130' } })
+    fireEvent.click(screen.getByTestId('meters-submit'))
+    await waitFor(() => expect(screen.getByTestId('meters-submit')).toBeDisabled())
+    // the value changes while the entry is in flight: the button keeps its loading state, so a second submit
+    // is not possible
+    fireEvent.change(screen.getByTestId('meters-value'), { target: { value: '131' } })
+    expect(screen.getByTestId('meters-submit')).toBeDisabled()
+  })
+
   it('refuses the entry while the time zone of the tenant is not known', async () => {
     serve(METERS, undefined, true)
     renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
