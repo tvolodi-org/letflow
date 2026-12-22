@@ -122,6 +122,17 @@ describe('F2 the freeze banner of the count screen', () => {
     expect(banner).toHaveTextContent(countsEn['counts.freeze.banner.ended'].replace('{reason}', countsEn['counts.freeze.reason.cancelled']))
   })
 
+  it('shows the expired reason when the freeze ran out', async () => {
+    fakeCounts(clientMock, {
+      orders: [order({ ...COUNTING, freeze_locations: true, freeze_state: 'ended', freeze_end_reason: 'expired' })],
+    })
+    renderCounts(`${LIST}/c1`)
+    const banner = await screen.findByTestId('count-freeze-banner')
+    expect(banner).toHaveTextContent(countsEn['counts.freeze.banner.ended'].replace('{reason}', countsEn['counts.freeze.reason.expired']))
+    // the reason of the order, not the reason the screen would fall back to
+    expect(banner).not.toHaveTextContent(countsEn['counts.freeze.reason.posted'])
+  })
+
   it('shows no banner without the freeze', async () => {
     fakeCounts(clientMock, { orders: [order({ ...COUNTING })] })
     renderCounts(`${LIST}/c1`)
