@@ -1,0 +1,401 @@
+{
+  "id": "BP-HR-00-block-setup-ui",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The SETUP of the HR block of the night (T-4994): ONE throw-away company and the three personas the nineteen HR browser files of the block consume. The block shares one company because a realm per file is too many (the reaper keeps a realm about three nights, the cap of the night is 45). The company is registered by the platform's own form (recipe 9.0 of docs/bp/uat-browser-scenario-format.md) and purged at the end of the night by the teardown file of the block (BP-HR-99-block-teardown-ui.json), so THIS file does not purge it: the cleanup of this file only reads the row of the company it handed over. The personas are made through the product's own admin flows (recipe 9.1): the HR officer is a user of the company who holds the role TASK_WORKER, and the tenant administrator grants the HR permission to that role (PUT /api/v1/tenant/role-grants, the card 'Roles and permissions' of the screen 'Users and groups'); the director is a user who holds the role TENANT_AUDITOR and gets the permission HrOrdersSignRead on that role, so the director reads the orders that wait for a signature and sees nothing else of the HR module (BP-HR-72). The HR module is installed through the module lifecycle screen, because a fresh company carries only the four default modules and the HR permissions of the grant card appear only with the hr module. The passwords of the run are generated from the run id, so a second run never collides with the first, and the file hands the names and the passwords of the personas over to the files of the block through the outputs of the run (the driver writes them to the file the environment names, UAT_BROWSER_OUTPUTS_FILE). The file names no catalogue: the labels of the platform form, of the identity provider and of the module lifecycle come from three different message catalogues, and rule 4 of the format page checks one file (the HR files of the block name web/src/modules/hr/hrMessages.ts).",
+  "inputs": [
+    "slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "hr_officer_username",
+    "hr_officer_password",
+    "director_username",
+    "director_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_admin_username": "${slug}@gmail.com",
+    "tenant_admin_password": "Uat-${run_id}-Admin1!",
+    "hr_officer_username": "uat-hr-officer-${run_id}@example.test",
+    "hr_officer_password": "Uat-${run_id}-HrOfficer1!",
+    "director_username": "uat-director-${run_id}@example.test",
+    "director_password": "Uat-${run_id}-Director1!"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    },
+    "hr_officer": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    },
+    "director": {
+      "login": "blank",
+      "base": "https://${slug}.${hostname_suffix}"
+    }
+  },
+  "outputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "hr_officer_username",
+    "hr_officer_password",
+    "director_username",
+    "director_password"
+  ],
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of the block is a TEST-type company that the teardown file of the block purges at the end of the night; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT HR block ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${tenant_admin_username}" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the company record carries the realm the process made. Its short name is read back and kept as the name the files of the block use (they call it tenant_slug).",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" },
+      "expect": { "status": 200 },
+      "save": { "tenant_slug": "$.slug" },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the first administrator of the company arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The password is masked out of the words of the mail.",
+      "mail": {
+        "to": "${tenant_admin_username}",
+        "subject": "Your workspace account",
+        "save": { "first_password": "^Temporary password: (.+)$" }
+      },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The first administrator opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice, and the files of the block get it through the outputs of the run.",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${tenant_admin_password}" } },
+        { "fill": { "Confirm password": "${tenant_admin_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The HR row is there with its Install button (the button is found by its own test id, because every row of the table carries a button of the same name).",
+      "ui": [
+        { "open": "menu:Module lifecycle" },
+        { "expect_visible": "Install modules" },
+        { "expect_row": "HR" },
+        { "record_text": "the install section of the module lifecycle screen" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U9",
+      "actor": "tenant_admin",
+      "says": "The administrator installs the HR module: it needs only the organisation, which every new tenant carries, so the press succeeds and the screen tells it with the notification that names the module.",
+      "ui": [
+        { "click": { "id": "install-hr" } },
+        { "expect_visible": "Install hr?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_text": "Module hr is installed." },
+        { "screenshot": "hr-installed" }
+      ],
+      "wait_s": 120
+    },
+    {
+      "id": "U10",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the HR officer of the block: the product's own user route (the screen behind it is Users, the button + New User). The route takes the username, the display name and the e-mail; it takes no password and no role.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users",
+        "body": {
+          "username": "${hr_officer_username}",
+          "display_name": "UAT HR officer ${run_id}",
+          "email": "${hr_officer_username}",
+          "status": "active"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "hr_officer_id": "$.id" }
+    },
+    {
+      "id": "U11",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the group of the HR officer of the block (the screen behind it is Users and groups).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/groups",
+        "body": {
+          "name": "uat-hr-officers-${run_id}",
+          "display_name": "UAT HR officers ${run_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "hr_officer_group_id": "$.id" }
+    },
+    {
+      "id": "U12",
+      "actor": "tenant_admin",
+      "says": "The HR officer joins the group: a user holds a role through the members of the group the role is bound to.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/groups/${hr_officer_group_id}/members",
+        "body": { "user_id": "${hr_officer_id}" }
+      },
+      "expect": { "status": 201 }
+    },
+    {
+      "id": "U13",
+      "actor": "tenant_admin",
+      "says": "The administrator binds the role TASK_WORKER to that group. A built-in role name needs the UsersGroupsRolesManage permission, which the administrator of the company holds.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/roles",
+        "body": {
+          "name": "TASK_WORKER",
+          "kind": "platform_role",
+          "group_id": "${hr_officer_group_id}"
+        }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U14",
+      "actor": "tenant_admin",
+      "says": "The administrator asks for a sign-in of the HR officer: the product's own route answers with the one-time password ONCE (it is never stored, never logged, never in a file). The run keeps it in a variable whose name says password, so it is masked in every line, every note and every picture.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users/${hr_officer_id}/sign-in",
+        "body": {}
+      },
+      "expect": { "status": 201 },
+      "save": { "hr_officer_first_password": "$.temporary_password" }
+    },
+    {
+      "id": "U15",
+      "actor": "tenant_admin",
+      "says": "The administrator adds the director of the block: the same user route.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users",
+        "body": {
+          "username": "${director_username}",
+          "display_name": "UAT director ${run_id}",
+          "email": "${director_username}",
+          "status": "active"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "director_id": "$.id" }
+    },
+    {
+      "id": "U16",
+      "actor": "tenant_admin",
+      "says": "The group of the director of the block.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/groups",
+        "body": {
+          "name": "uat-directors-${run_id}",
+          "display_name": "UAT directors ${run_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "director_group_id": "$.id" }
+    },
+    {
+      "id": "U17",
+      "actor": "tenant_admin",
+      "says": "The director joins that group.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/groups/${director_group_id}/members",
+        "body": { "user_id": "${director_id}" }
+      },
+      "expect": { "status": 201 }
+    },
+    {
+      "id": "U18",
+      "actor": "tenant_admin",
+      "says": "The administrator binds the role TENANT_AUDITOR to the group of the director: the read-only role of the company. It holds no HR permission of its own, so the director sees only what the next step grants it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/roles",
+        "body": {
+          "name": "TENANT_AUDITOR",
+          "kind": "platform_role",
+          "group_id": "${director_group_id}"
+        }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U19",
+      "actor": "tenant_admin",
+      "says": "The administrator asks for a sign-in of the director: the one-time password comes once in the answer.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/identity/users/${director_id}/sign-in",
+        "body": {}
+      },
+      "expect": { "status": 201 },
+      "save": { "director_first_password": "$.temporary_password" }
+    },
+    {
+      "id": "U20",
+      "actor": "tenant_admin",
+      "says": "The administrator gives the HR permission to the role of the HR officer: the grant is per ROLE, so every user who holds TASK_WORKER gets it. The HR permissions of the card appear only because the hr module is installed (U9).",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": { "role": "TASK_WORKER", "permissions": ["HrAccess"] }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U21",
+      "actor": "tenant_admin",
+      "says": "The administrator gives the permission of the orders that wait for a signature to the role of the director. The list of the role is replaced, not added to, so the director holds this permission and nothing else of the HR module.",
+      "do": {
+        "api": "PUT",
+        "path": "/api/v1/tenant/role-grants",
+        "body": { "role": "TENANT_AUDITOR", "permissions": ["HrOrdersSignRead"] }
+      },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U22",
+      "actor": "hr_officer",
+      "says": "The HR officer signs in on the company's own address with the one-time password of the run.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U23",
+      "actor": "hr_officer",
+      "says": "The HR officer is made to set a new password; sets one and submits. The password of the run is generated from the run id.",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${hr_officer_password}" } },
+        { "fill": { "Confirm password": "${hr_officer_password}" } },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U24",
+      "actor": "director",
+      "says": "The director signs in on the company's own address with the one-time password of the run.",
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${director_username}" } },
+        { "fill": { "Password": "${director_first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U25",
+      "actor": "director",
+      "says": "The director is made to set a new password; sets one and submits.",
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${director_password}" } },
+        { "fill": { "Confirm password": "${director_password}" } },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U26",
+      "actor": "hr_officer",
+      "says": "The proof that the grant reached the HR officer: the list of the employees of the company is read. The route needs the HR permission, and a user without it may not read it.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U27",
+      "actor": "director",
+      "says": "The proof that the grant reached the director: the register of the orders that wait for a signature is read. The route needs the permission of the signature, and the director holds nothing else of the HR module.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/orders-for-signature" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "U28",
+      "actor": "director",
+      "says": "The employee card is not the director's: the route needs the HR permission, which the role of the director does not hold, so the answer is the refusal and not the card.",
+      "do": { "api": "GET", "path": "/api/v1/modules/hr/employees" },
+      "expect": { "status": 403 }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The company of the block STAYS: the teardown file of the block (BP-HR-99-block-teardown-ui.json) purges it at the end of the night, after the files of the block have used it. This step reads its row, so the run leaves a note of the company it handed over. The cleanup always runs, so a red step of this file leaves the company behind as well (the teardown of the block removes it).",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" },
+      "expect": { "status": 200 }
+    }
+  ]
+}
