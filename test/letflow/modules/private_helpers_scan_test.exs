@@ -32,6 +32,7 @@ defmodule Letflow.Modules.PrivateHelpersScanTest do
     modules/locations/router_test.exs
     modules/maintenance/request_photos_router_test.exs
     modules/mes_core/recipes_routes_test.exs
+    modules/mes_core/work_orders_routes_test.exs
     modules/org/router_test.exs
     modules/procurement/attachment_routes_test.exs
     modules/procurement/line_cancel_test.exs

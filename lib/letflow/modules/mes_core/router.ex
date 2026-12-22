@@ -1,8 +1,9 @@
 defmodule Letflow.Modules.MesCore.Router do
   @moduledoc """
-  MES M2 (REQ-926, version 0.6.0): the recipe routes of module `mes_core`, mounted by
-  `Letflow.Routers.Modules` at `/api/v1/modules/mes_core`. A thin layer over the writers of
-  `Letflow.Modules.MesCore.Recipes`, which are called unchanged.
+  MES M2 (REQ-926, version 0.6.0) and M3 (REQ-927, version 0.7.0): the recipe, work order and batch
+  record routes of module `mes_core`, mounted by `Letflow.Routers.Modules` at
+  `/api/v1/modules/mes_core`. A thin layer over the writers of `Letflow.Modules.MesCore.Recipes` and
+  `Letflow.Modules.MesCore.WorkOrders`, which are called unchanged.
 
   | Route | Permission | Delegate | Ok |
   |---|---|---|---|
@@ -13,6 +14,17 @@ defmodule Letflow.Modules.MesCore.Router do
   | `GET /recipes` | `MesRecipeRead` | `ReadApi.list_active/2` | 200 `items` |
   | `GET /recipes/:id` | `MesRecipeRead` | recipe and its versions | 200 |
   | `GET /recipes/:id/versions/:version_id` | `MesRecipeRead` | version and its lines | 200 |
+  | `POST /work-orders` (`recipe_version_id`, `quantity`, `uom_id`) | `MesWorkOrderManage` | `create_work_order/3` | 201 |
+  | `POST /work-orders/:id/transition` (`to`) | `MesWorkOrderManage` | `transition/4` | 200 |
+  | `POST /work-orders/:id/batches` (`lot_code`, `quantity`) | `MesWorkOrderManage` | `record_batch/4` | 201 |
+  | `GET /work-orders` | `MesWorkOrderRead` | `Recipes.all/2` | 200 `items` |
+  | `GET /work-orders/:id` | `MesWorkOrderRead` | order and its batch records | 200 |
+
+  Work order (M3): `number`, `status`, `batch_no`, `recorded_by` and `recorded_at` are set by the writers
+  only; a body key outside the allow-list is 422 `field_not_allowed`. 409: `version_not_approved`,
+  `transition_refused`, `no_batches`, `order_not_in_progress`. 422: `status_invalid` (field `to`),
+  `uom_invalid`, `quantity_invalid`, `lot_invalid` (field `lot_code`). There is no route that updates or
+  deletes a batch record.
 
   Approval freeze: a version with status approved or superseded refuses `lines` and a second `approve`
   with 409 `version_frozen`; a new version is always allowed (a change is a new version).
@@ -35,16 +47,28 @@ defmodule Letflow.Modules.MesCore.Router do
   alias Letflow.Api.Error
   alias Letflow.Api.Response
   alias Letflow.Modules.MesCore.Recipes
+  alias Letflow.Modules.MesCore.WorkOrders
   alias Letflow.Modules.ReadApi
   alias Letflow.Modules.RouterKit
 
   @recipe "mes_recipe"
   @version "mes_recipe_version"
   @line "mes_recipe_line"
+  @order "mes_work_order"
+  @batch "mes_batch_record"
   @max_key 200
 
-  @not_found [:recipe_not_found, :version_not_found, :not_found]
-  @conflict [:recipe_exists, :code_taken, :no_lines, :version_frozen]
+  @not_found [:recipe_not_found, :version_not_found, :order_not_found, :not_found]
+  @conflict [
+    :recipe_exists,
+    :code_taken,
+    :no_lines,
+    :version_frozen,
+    :version_not_approved,
+    :transition_refused,
+    :no_batches,
+    :order_not_in_progress
+  ]
   @fields %{
     code_invalid: "code",
     name_invalid: "name",
@@ -52,7 +76,9 @@ defmodule Letflow.Modules.MesCore.Router do
     item_not_found: "item_id",
     uom_invalid: "uom_id",
     quantity_invalid: "quantity",
-    tolerance_invalid: "tolerance_pct"
+    tolerance_invalid: "tolerance_pct",
+    status_invalid: "to",
+    lot_invalid: "lot_code"
   }
 
   authz_post "/recipes", :MesRecipeManage do
@@ -109,6 +135,41 @@ defmodule Letflow.Modules.MesCore.Router do
          {:ok, version} <- ReadApi.lookup(prefix, vid, [@version]) do
       lines = prefix |> Recipes.rows(@line, "version_id", vid) |> as_records("line_no")
       Response.ok(conn, Map.put(version, "lines", lines))
+    else
+      _ -> Response.not_found(conn)
+    end
+  end
+
+  authz_post "/work-orders", :MesWorkOrderManage do
+    write(conn, ["recipe_version_id", "quantity", "uom_id"], 201, fn prefix, body, opts ->
+      WorkOrders.create_work_order(prefix, body, opts)
+    end)
+  end
+
+  authz_post "/work-orders/:id/transition", :MesWorkOrderManage do
+    write(conn, ["to"], 200, fn prefix, body, opts ->
+      WorkOrders.transition(prefix, conn.params["id"], body["to"], opts)
+    end)
+  end
+
+  authz_post "/work-orders/:id/batches", :MesWorkOrderManage do
+    write(conn, ["lot_code", "quantity"], 201, fn prefix, body, opts ->
+      WorkOrders.record_batch(prefix, conn.params["id"], body, opts)
+    end)
+  end
+
+  authz_get "/work-orders", :MesWorkOrderRead do
+    items = prefix!(conn) |> Recipes.all(@order) |> as_records("number")
+    Response.ok(conn, %{"items" => items})
+  end
+
+  authz_get "/work-orders/:id", :MesWorkOrderRead do
+    prefix = prefix!(conn)
+
+    with {:ok, oid} <- Recipes.fetch(prefix, conn.params["id"], @order, :order_not_found),
+         {:ok, order} <- ReadApi.lookup(prefix, oid, [@order]) do
+      batches = prefix |> Recipes.rows(@batch, "work_order_id", oid) |> as_records("batch_no")
+      Response.ok(conn, Map.put(order, "batches", batches))
     else
       _ -> Response.not_found(conn)
     end
