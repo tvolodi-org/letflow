@@ -1,0 +1,7 @@
+GET /modules/mes_core/recipes MesRecipeRead
+GET /modules/mes_core/recipes/:id MesRecipeRead
+GET /modules/mes_core/recipes/:id/versions/:version_id MesRecipeRead
+POST /modules/mes_core/recipes MesRecipeManage
+POST /modules/mes_core/recipes/:id/versions MesRecipeManage
+POST /modules/mes_core/recipes/:id/versions/:version_id/approve MesRecipeManage
+POST /modules/mes_core/recipes/:id/versions/:version_id/lines MesRecipeManage
