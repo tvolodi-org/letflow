@@ -5,7 +5,7 @@
      The gate `python3 scripts/bp/bp_doc.py --check` fails when this file
      differs from the render. -->
 
-The area `mes` has 11 process(es): 6 implemented, 4 partial, 1 planned. Executed by: 11 direct, 0 definition.
+The area `mes` has 12 process(es): 7 implemented, 4 partial, 1 planned. Executed by: 12 direct, 0 definition.
 
 ## The processes of the area
 
@@ -22,6 +22,7 @@ The area `mes` has 11 process(es): 6 implemented, 4 partial, 1 planned. Executed
 | BP-MES-09 | Hold a lot in quarantine until quality releases or rejects it (MES-L1) | A quality user sets the quality status of a lot (quarantine, released, rejected) through the one lot quality writer; every change is audi... | TENANT_ADMIN | implemented | direct | no | no | see report |
 | BP-MES-10 | Refuse to move a lot that quality has not released: the composed posting guard, freeze first and then the lot rule, behind the stock setting lot_hold_enabled (MES-S2) | A stock posting is checked by ONE guard inside the posting transaction. | TENANT_ADMIN, STOREKEEPER | implemented | direct | no | no | see report |
 | BP-MES-11 | Recipe: create a recipe, make a version, add ingredient lines, approve the version (the approval freezes it), change by a new version (MES M2) | A recipe belongs to one product (an active catalog item). | TENANT_ADMIN | implemented | direct | no | no | see report |
+| BP-MES-12 | Work order: make a work order from an approved recipe version, release it, run it, record batches, complete or cancel it (MES M3) | A work order plans one run of an APPROVED recipe version: product from the recipe, quantity above 0 in the product's base unit, number WO... | TENANT_ADMIN | implemented | direct | no | no | see report |
 
 ## BP-MES-01 -- Install the manufacturing module shell (mes_core) in a company
 
@@ -134,7 +135,7 @@ Negative process (D-170). The module-management routes (install, settings, unins
 
 ## BP-MES-04 -- Security: MES data paths (crafted writes, cross-company reads, token and host, uploads, webhooks, approval) -- not buildable yet
 
-Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11.
+Negative processes required by D-170 for the MES data paths: crafted completion or start refused (write targets), a token of company A against company B's ids answered with a uniform 404, the permission matrix per role of the area, wrong/expired/other-company token and unknown host, upload types and limits, old-address access, voice and webhook inputs, approval and separation of duties. Today mes_core has no routes, screens, handlers, permissions, roles, uploads, webhooks or approval steps, so each of these is PLANNED: it becomes a real process when plan tasks M2..M11 (docs/design/mes/13-phase1-plan.md) add the thing it tests. Until then there is nothing to refuse, and none of them is automated. REQ-926 (MES M2): the recipe routes now exist; their negatives (crafted status, cross-company 404, permission matrix, no credential) are router tests in test/letflow/modules/mes_core/recipes_routes_test.exs, see BP-MES-11. REQ-927 (MES M3): the work order and batch record routes now exist; their negatives (crafted status, number, batch_no, recorder; cross-company 404; permission matrix; no credential) are router tests in test/letflow/modules/mes_core/work_orders_routes_test.exs, see BP-MES-12.
 
 **Actors and their permissions.**
 
@@ -437,11 +438,59 @@ A recipe belongs to one product (an active catalog item). Its versions are numbe
 - UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-11.json after this build reaches QA. No screen yet. Tolerance is stored only; whether a batch outside it is blocked or warned is plan section 13 item 1, an owner decision.
 - COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 master recipe with versions; ISO 9001:2015 clause 7.5.3 controlled records (an approved record is immutable, a change is a new version). CORE / TENANT CUSTOMIZATION: CORE = the freeze, the supersede rule, the unit rule; TENANT = the recipe codes, the products, the tolerance values. The test is test/letflow/modules/mes_core/recipes_routes_test.exs.
 
+## BP-MES-12 -- Work order: make a work order from an approved recipe version, release it, run it, record batches, complete or cancel it (MES M3)
+
+A work order plans one run of an APPROVED recipe version: product from the recipe, quantity above 0 in the product's base unit, number WO-<year>-<6 digits> (the sequence restarts every calendar year, UTC), status draft. Flow: draft -> released, cancelled; released -> in_progress, cancelled; in_progress -> completed, cancelled; completed and cancelled are final. completed needs at least one batch record (409 no_batches). A batch record (batch_no from 1, lot_code, quantity, recorder and time) is written only on an in_progress order and is never updated or deleted. Every write needs an Idempotency-Key header and writes one audit entry. No posting to stock (M4a, M4b), no screen. Status: IMPLEMENTED (REQ-927, mes_core 0.7.0): routes in Letflow.Modules.MesCore.Router, permissions MesWorkOrderRead and MesWorkOrderManage (no role_grants; only TENANT_ADMIN and PLATFORM_ADMIN).
+
+**Actors and their permissions.**
+
+- `TENANT_ADMIN` -- MesWorkOrderManage (write routes); MesWorkOrderRead (read routes)
+
+**Steps.**
+
+1. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/work-orders`, function `Letflow.Modules.MesCore.WorkOrders.create_work_order/3`
+   Result: a draft work order of an approved recipe version is stored with number WO-<year>-<6 digits> and one audit entry
+2. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/work-orders/:id/transition`, function `Letflow.Modules.MesCore.WorkOrders.transition/4`
+   Result: the status moves along the flow table; completed needs a batch record; one audit entry
+3. **TENANT_ADMIN**: call `POST /api/v1/modules/mes_core/work-orders/:id/batches`, function `Letflow.Modules.MesCore.WorkOrders.record_batch/4`
+   Result: one batch record (batch_no from 1, recorder and time) is stored on an in_progress order; it is never updated
+4. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/work-orders`, function `Letflow.Modules.MesCore.Recipes.all/2`
+   Result: the work orders of the company are listed
+5. **TENANT_ADMIN**: call `GET /api/v1/modules/mes_core/work-orders/:id`, function `Letflow.Modules.ReadApi.lookup/3`
+   Result: the work order with its batch records is read; an unknown or foreign id is the uniform 404
+
+**Refusals.**
+
+- a body key outside the route's allow-list (status, number, batch_no, recorded_by, recorded_at) is 422 field_not_allowed
+- a unit other than the product's base unit is 422 uom_invalid; a quantity not above 0 is 422 quantity_invalid
+- an unknown target status is 422 status_invalid; any other step off the flow table is 409 transition_refused
+- missing Idempotency-Key is 400
+- a role without MesWorkOrderManage or MesWorkOrderRead (STOREKEEPER, TENANT_AUDITOR, TASK_WORKER) is 403
+
+**Tests.**
+
+- `test/letflow/modules/mes_core/work_orders_routes_test.exs`
+
+**Runner scenario.**
+
+- none yet
+
+**Status.**
+
+- implementation: `implemented` (requirement: REQ-927)
+- UAT: planned -- no runner scenario yet.
+- security: no
+
+**Gaps.**
+
+- UAT walkthrough planned: a uat_design follow-up writes test/uat/processes/BP-MES-12.json after this build reaches QA. No screen yet; no stock posting (BP-MES-13, BP-MES-14).
+- COMMON PRACTICE AND SOURCES: ISA-95 / IEC 62264 production order; ISA-88 batch record; ISO 9001:2015 clause 7.5.3 controlled records (a batch record is kept once and never changed). CORE / TENANT CUSTOMIZATION: CORE = the flow table, the numbering, the unit rule, the immutable batch record; TENANT = the products, recipes and quantities. The test is test/letflow/modules/mes_core/work_orders_routes_test.exs.
+
 ## Orphans (docs/bp/orphans-mes.md)
 
 The orphan file of the area lists no orphan row (the file itself explains why: `docs/bp/orphans-mes.md`).
 
 ## Gaps of the area
 
-- 9 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11
+- 10 process(es) have no runner scenario: BP-MES-01, BP-MES-02, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08, BP-MES-09, BP-MES-10, BP-MES-11, BP-MES-12
 - 5 process(es) are not implemented: BP-MES-01, BP-MES-04, BP-MES-06, BP-MES-07, BP-MES-08
