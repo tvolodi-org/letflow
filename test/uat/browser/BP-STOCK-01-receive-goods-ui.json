@@ -4,7 +4,7 @@
   "mode": "browser",
   "language": "en",
   "viewport": "1440x900",
-  "description": "The WALK of the row BP-STOCK-01 (Receive goods, docs/bp/stock.json): the storekeeper records the goods received at a place (item, place, quantity), saves the draft, posts it, and the balance of the item at the place is read back. The file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block (the inputs the setup file of the block hands over, UAT_BROWSER_INPUT_TENANT_SLUG, UAT_BROWSER_INPUT_HOSTNAME_SUFFIX, UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME, UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD) and registers NO company of its own and purges NO company (the teardown file of the block does). The switch between the two is the block's own input hr_officer_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so. The steps that only make sense in one of the two are skipped (skip_if), never failed. The stock module of the walk company: it is one of the FOUR default modules of every new company (decision 0072 D8, LETFLOW_PROVISIONER_DEFAULT_MODULES = org, locations, catalog_items, stock), so the company of the walk has it from the registration; the file proves it through the ADMIN FLOW of the product (the Module lifecycle screen, where the row of the stock module carries the state Installed) and then walks the stock screens, which answer only with the module installed. The masters of the run (the legal company, the site, the org unit, the place linked to the unit, the responsible employee, the unit of measure and the item) are made through the product's own routes, in the pattern of the recipe 9.3 (the file test/uat/browser/seed-stock-balance-ui.json), with the run id in every name, so the records of two runs cannot collide. The BALANCE of the run is the one the walk itself creates: a fresh company has no stock at all, so the receipt of the walk puts the quantity of the walk at the place and the balance read back on the Balances screen is that quantity. A balance BEFORE the walk cannot be built through the API steps of the browser leg: a receipt made through the API is refused at issue when its event time is older than 96 hours (event_time_too_old, lib/letflow/modules/stock/documents/checks.ex) and the browser leg has no clock variable beyond the month before the day of the run; the receipt of the walk is therefore made in the FORM, whose event time is the current one. LIMIT (named, not hidden): the posting of the walk is the one tap of the administrator (the Post button of the document, which issues the draft and completes the caller's own post task); the two-step way (the post task of the tenant administrator in My Tasks) is not reachable with the verbs of the driver today (there is no verb to open a row of a list, so the task row cannot be clicked) - the product's own e2e (web/tests/e2e/gate-b-stock.e2e.spec.ts) walks that way. The file names no catalogue: it signs the administrator in through the identity provider, whose labels are its own, so the labels of the file come from three catalogues (the platform form, the identity provider and the stock module) and rule 4 of the format page checks one file.",
+  "description": "The WALK of the row BP-STOCK-01 (Receive goods, docs/bp/stock.json): the storekeeper records the goods received at a place (item, place, quantity), saves the draft, posts it, and the balance of the item at the place is read back. The file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block (the inputs the setup file of the block hands over, UAT_BROWSER_INPUT_TENANT_SLUG, UAT_BROWSER_INPUT_HOSTNAME_SUFFIX, UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME, UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD) and registers NO company of its own and purges NO company (the teardown file of the block does). The switch between the two is the block's own input hr_officer_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so. The steps that only make sense in one of the two are skipped (skip_if), never failed. The stock module of the walk company: it is one of the FOUR default modules of every new company (decision 0072 D8, LETFLOW_PROVISIONER_DEFAULT_MODULES = org, locations, catalog_items, stock), so the company of the walk has it from the registration; the file shows it through the ADMIN FLOW of the product (the Module lifecycle screen, where the row of the Stock module is on the screen) and then walks the stock screens, which answer only with the module installed - that walk is the proof. The masters of the run (the legal company, the site, the org unit, the place, the responsible employee, the unit of measure and the item) are made through the product's own routes, in the pattern of the recipe 9.3 (the file test/uat/browser/seed-stock-balance-ui.json), with the run id in every name, so the records of two runs cannot collide. THE ORG UNIT OF THE DOCUMENT is the one the FORM proposes, and the walk does not choose it: the driver takes the FIRST label of the page (web/tests/e2e/uat-browser/driver.ts field/2 takes the first match of the label), and the list of the documents that stands before the form carries the very same label 'Org unit' (DocumentList.tsx renders the filter of the list, DocumentForm.tsx the field of the form), so a select of 'Org unit' would set the FILTER of the list and not the field of the form. The form proposes the first ACTIVE org unit of the company (DocumentForm.tsx orgDefault = the last used one, else the first of the list; a fresh browser has no last one), and the walk links the place of the run to that unit after the draft is saved (B1), because the masters check of a receipt refuses a place that is not linked to the unit of the document (not_linked). In a company of its own the walk has one unit, so the unit of the document is the unit of the walk; in the company of a block the unit of the document is one of the units the block already has, and the place of the run is linked to it as well. The BALANCE of the run is the one the walk itself creates: a fresh company has no stock at all, so the receipt of the walk puts the quantity of the walk at the place and the balance read back on the Balances screen is that quantity. A balance BEFORE the walk cannot be built through the API steps of the browser leg: a receipt made through the API is refused at issue when its event time is older than 96 hours (event_time_too_old, lib/letflow/modules/stock/documents/checks.ex) and the browser leg has no clock variable beyond the month before the day of the run; the receipt of the walk is therefore made in the FORM, whose event time is the current one. LIMIT (named, not hidden): the posting of the walk is the one tap of the administrator (the Post button of the document, which issues the draft and completes the caller's own post task); the two-step way (the post task of the tenant administrator in My Tasks) is not reachable with the verbs of the driver today (there is no verb to open a row of a list, so the task row cannot be clicked) - the product's own e2e (web/tests/e2e/gate-b-stock.e2e.spec.ts) walks that way. The file names no catalogue: it signs the administrator in through the identity provider, whose labels are its own, so the labels of the file come from three catalogues (the platform form, the identity provider and the stock module) and rule 4 of the format page checks one file.",
   "inputs": [
     "slug",
     "tenant_slug",
@@ -134,7 +134,7 @@
     {
       "id": "M1",
       "actor": "tenant_admin",
-      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The stock module is one of the four default modules of every new company, so its row carries the state Installed - that is the proof, through the admin flow of the product, that the walk company has the stock module (its menu items and its routes answer only with it).",
+      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The row of the Stock module is on the screen and the section carries the state Installed (the state belongs to a row, and the driver cannot tie a text to a row, so this step shows the list of the modules, not the state OF the Stock row). The PROOF that the walk company has the stock module is the next step: the screens of the stock module answer at all. The stock module is one of the four default modules of every new company (decision 0072 D8, LETFLOW_PROVISIONER_DEFAULT_MODULES = org, locations, catalog_items, stock), so the company of the walk has it from its registration.",
       "ui": [
         { "open": "menu:Module lifecycle" },
         { "expect_visible": "Install modules" },
@@ -237,20 +237,6 @@
       "save": { "location_id": "$.record_id" }
     },
     {
-      "id": "S6",
-      "actor": "tenant_admin",
-      "says": "The administrator links the place to the org unit: the masters check of a receipt refuses a place that is not linked to the unit of the document (not_linked).",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/modules/locations/links",
-        "body": {
-          "org_unit_id": "${org_unit_id}",
-          "location_id": "${location_id}"
-        }
-      },
-      "expect": { "status": 201 }
-    },
-    {
       "id": "S7",
       "actor": "tenant_admin",
       "says": "The administrator makes the employee of the run: the receipt names a responsible, and the masters check refuses one that is not an active employee (employee_not_active). The employee is the employee of the signed-in administrator, so the form proposes it as the responsible.",
@@ -317,9 +303,8 @@
     {
       "id": "W2",
       "actor": "tenant_admin",
-      "says": "The storekeeper fills the header of the receipt (the org unit, the place and the responsible) and the line of the run (the item and the quantity). The drop-downs are named the way the person sees them (code - title of the record); the item is typed by its code, which resolves it without the list. The event time is the one the form proposes (the current one), so the receipt is inside the window of the issue check. The line of the receipt is added with the Add line button of the empty lines card (a new document carries no line yet).",
+      "says": "The storekeeper fills the header of the receipt (the place and the responsible) and the line of the run (the item and the quantity). The ORG UNIT is left to the form: the driver takes the first control of the page that carries the label, and the list of the documents (which stands before the form) carries a filter with the very same label 'Org unit', so a select of that label would set the filter of the list and not the field of the form; the form proposes the org unit itself (the first active unit of the company). The drop-downs are named the way the person sees them (code - title of the record); the item is typed by its code, which resolves it without the list. The event time is the one the form proposes (the current one), so the receipt is inside the window of the issue check. The line of the receipt is added with the Add line button of the empty lines card (a new document carries no line yet).",
       "ui": [
-        { "select": { "Org unit": "UAT-STK01-UNIT-${run_id} - UAT stock unit ${run_id}" } },
         { "select": { "Location": "UAT-STK01-LOC-${run_id} - UAT stock zone ${run_id}" } },
         { "select": { "Responsible": "UAT-STK01-EMP-${run_id} - UAT stock keeper ${run_id}" } },
         { "click": "Add line" },
@@ -332,23 +317,46 @@
     {
       "id": "W3",
       "actor": "tenant_admin",
-      "says": "The storekeeper saves the draft: the document of the run opens with its header and its line, and it is still a draft.",
+      "says": "The storekeeper saves the draft: the document of the run opens with its header and its line, and it is still a draft. The step waits for the Discard button of the saved draft, because the words 'Draft' and 'Save draft' are on the screen before the save as well (the lede of the screen and the button of the form), and a save that failed would pass a wait for them.",
       "ui": [
         { "click": "Save draft" },
-        { "expect_visible": "Draft" },
+        { "expect_visible": "Discard" },
         { "record_text": "the saved draft of the receipt" }
       ],
       "wait_s": 90
     },
     {
+      "id": "B0",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the documents of the company through the route of the register: the draft it has just saved is the newest receipt in the state draft, and the row carries the org unit the FORM proposed (the list is ordered newest first). The unit of the document is the one the place of the run has to belong to.",
+      "do": { "api": "GET", "path": "/api/v1/modules/stock/documents?kind=receipt&state=draft" },
+      "expect": { "status": 200 },
+      "save": { "draft_org_unit_id": "$.rows[?kind=receipt&state=draft].org_unit_id" }
+    },
+    {
+      "id": "B1",
+      "actor": "tenant_admin",
+      "says": "The administrator links the place of the run to the org unit of the document: the masters check of a receipt refuses a place that is not linked to the unit of the document (not_linked). The unit of the document is the one the form proposed - the unit of the walk in a company of its own, one of the units of the block in the company of a block - and the link is created for it, so the place of the run belongs to the unit the receipt names.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links",
+        "body": {
+          "org_unit_id": "${draft_org_unit_id}",
+          "location_id": "${location_id}"
+        }
+      },
+      "expect": { "status": 201 }
+    },
+    {
       "id": "W4",
       "actor": "tenant_admin",
-      "says": "The administrator posts the document: the one tap of the Post button issues the draft and completes the caller's own post task (the stock of the place changes). The confirmation of the dialog is found by its test id, because the button of the document carries the same words as the button of the dialog.",
+      "says": "The administrator posts the document: the one tap of the Post button issues the draft and completes the caller's own post task (the stock of the place changes). The confirmation of the dialog is found by its test id, because the button of the document carries the same words as the button of the dialog. The step waits for the field 'Posted by' of the posting group, a word that a posted document carries and a refused post does not ('Not posted: the server refused.' and 'Issued, but not posted: a second person is needed.' both hold the word 'posted'), and then it refuses the words of a refusal.",
       "ui": [
         { "click": "Post" },
         { "expect_visible": "Post the document?" },
         { "click": { "id": "confirm-dialog-confirm" } },
-        { "expect_visible": "Posted" },
+        { "expect_visible": "Posted by" },
+        { "expect_not_text": "not posted" },
         { "record_text": "the posted receipt" }
       ],
       "wait_s": 120
@@ -369,14 +377,17 @@
       "wait_s": 90
     },
     {
-      "id": "B1",
+      "id": "B2",
       "actor": "tenant_admin",
-      "says": "The administrator reads the same balance through the route of the register: the answer carries the row of the item of the run at the place of the run with the quantity that was received.",
+      "says": "The administrator reads the same balance through the route of the register: the answer carries the row of the item of the run at the place of the run with the quantity that was received. The step compares the quantity of that row with the quantity of the receipt (42.500000000, the format of the register: nine decimals), so a balance that carried another quantity is a red of the walk and not a note of it.",
       "do": {
         "api": "GET",
         "path": "/api/v1/modules/stock/balances?sku=${item_id}&location=${location_id}"
       },
-      "expect": { "status": 200 },
+      "expect": {
+        "status": 200,
+        "json": { "$.rows[?sku=${item_id}].quantity": "42.500000000" }
+      },
       "save": { "balance_quantity": "$.rows[?sku=${item_id}].quantity" }
     }
   ],
