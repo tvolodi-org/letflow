@@ -30,6 +30,7 @@ export const REASONS = [
   'order_source_invalid',
   'assignee_not_found',
   'idempotency_key_reuse',
+  'combine_mode_invalid',
   // M-6: the checks of the equipment classes (classes.ex).
   'class_code_taken',
   'code_invalid',
