@@ -126,6 +126,35 @@ describe('the meters of an equipment card', () => {
     expect(rows[1]).not.toHaveTextContent('u-')
   })
 
+  it('shows the code of the meter in the mono style and the name of the counter in the normal one', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    const table = await openMetersTab()
+    const row = table.querySelectorAll('[data-testid="meters-row"]')[0]
+    const cell = row.querySelectorAll('td')[0]
+    const code = cell.querySelector('span.mono')
+    expect(code).not.toBeNull()
+    expect(code).toHaveTextContent('HOURS')
+    // the name of the counter is not in the mono style: only the code is
+    expect(code?.textContent).not.toContain('Run hours')
+    expect(cell).toHaveTextContent('Run hours')
+  })
+
+  it('shows the placeholder of a meter without a reading in the normal style', async () => {
+    serve()
+    renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)
+    const table = await openMetersTab()
+    const rows = table.querySelectorAll('[data-testid="meters-row"]')
+    const cells = rows[1].querySelectorAll('td')
+    expect(cells[2]).toHaveTextContent('No reading yet')
+    expect(cells[2]).not.toHaveClass('mono')
+    expect(cells[3]).not.toHaveClass('mono')
+    // a meter that HAS a reading keeps the mono style of the value and of the date
+    const read = rows[0].querySelectorAll('td')
+    expect(read[2]).toHaveClass('mono')
+    expect(read[3]).toHaveClass('mono')
+  })
+
   it('shows the date of the reading in the mono style of a table (never wrapped)', async () => {
     serve()
     renderMaintenance('/admin/maintenance/plan/c-1', TECHNICIAN)

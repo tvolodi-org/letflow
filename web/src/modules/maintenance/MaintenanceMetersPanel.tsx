@@ -55,10 +55,14 @@ function readAtOf(value: string): string | undefined {
   return d.toISOString()
 }
 
-/** The name of a meter as the table shows it: the code and the name (the unit has its own column). */
+/** The name of a meter as it follows the code: the name of the counter, or nothing. */
+function meterName(meter: MeterRow): string {
+  return meter.name === null || meter.name === '' ? '' : ` · ${meter.name}`
+}
+
+/** The label of a meter as the picker shows it: the code, the name and the unit. */
 function meterLabel(meter: MeterRow): string {
-  const name = meter.name === null || meter.name === '' ? '' : ` · ${meter.name}`
-  return `${meter.code}${name}`
+  return `${meter.code}${meterName(meter)}`
 }
 
 /** The name of a meter as the picker shows it: the code, the name and the unit. */
@@ -162,10 +166,18 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                 <tbody>
                   {rows.map((m) => (
                     <tr key={m.id} data-testid="meters-row">
-                      <td>{meterLabel(m)}</td>
+                      <td>
+                        {/* A code is mono and never wraps (rule 4); the name of the counter may wrap. */}
+                        <span className="mono">{m.code}</span>
+                        {meterName(m)}
+                      </td>
                       <td>{m.unit}</td>
-                      <td className="mono">{m.last === null ? t('maintenance.meters.noReading') : m.last.value}</td>
-                      <td className="mono">{m.last === null ? t('maintenance.common.dash') : formatWhen(m.last.read_at)}</td>
+                      <td className={m.last === null ? undefined : 'mono'}>
+                        {m.last === null ? t('maintenance.meters.noReading') : m.last.value}
+                      </td>
+                      <td className={m.last === null ? undefined : 'mono'}>
+                        {m.last === null ? t('maintenance.common.dash') : formatWhen(m.last.read_at)}
+                      </td>
                       <td>{m.last === null || m.last.read_by_name === null ? t('maintenance.common.dash') : m.last.read_by_name}</td>
                     </tr>
                   ))}

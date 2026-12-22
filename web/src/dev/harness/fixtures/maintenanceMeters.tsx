@@ -1,6 +1,7 @@
 /** Harness fixtures of the meters tab (BP-MAINTENANCE-28, M-8, REQ-923 part 3): the meters of an equipment card
- *  with the last reading of each, the form that enters one reading, the empty state and the other tab of the
- *  same page (the plan of the equipment, the tab the page opened before this task). Invented data only.
+ *  with the last reading of each, the form that enters one reading, the refusal of the server (a value below the
+ *  last reading), the empty state and the other tab of the same page (the plan of the equipment, the tab the page
+ *  opened before this task). Invented data only.
  *  Own file (one registry line). */
 import { useEffect, type ReactElement } from 'react'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
@@ -92,6 +93,30 @@ const routes: FixtureRoute[] = [
 ]
 
 const AUTH = { session: { token: 'harness', tenant_id: 'harness-tenant' } as unknown as UserSession, isAuthenticated: true } as unknown as AuthContextValue
+
+/** The refusal of the server for a value below the last reading: the reason travels in the body of the
+ *  problem (the server's own shape: the extensions of the problem are the members of the body). */
+const REFUSED_LOWER_VALUE = {
+  status: 422,
+  body: { title: 'request refused', detail: 'request refused', status: 422, reason: 'value_below_last' },
+}
+
+/** The routes of the screen `maintenance-meters-refused`: the meters of the card, the plan of the card and the
+ *  refusal of the reading (the value below the last one). */
+const refusedRoutes: FixtureRoute[] = [
+  {
+    match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/meters$/.test(path) && method === 'GET',
+    reply: () => ({ status: 200, body: METERS }),
+  },
+  {
+    match: (path, method) => /\/modules\/maintenance\/cards\/[^/]+\/plan$/.test(path) && method === 'GET',
+    reply: () => ({ status: 200, body: PLAN }),
+  },
+  {
+    match: (path, method) => path.startsWith('/api/v1/modules/maintenance/') && method !== 'GET',
+    reply: () => REFUSED_LOWER_VALUE,
+  },
+]
 /** The routes of the tab `Plan`: the plan of the card, and the empty plan (the equipment has no class yet). */
 const planRoutes: FixtureRoute[] = [
   {
@@ -152,6 +177,64 @@ function OpenMetersTab({ children }: { children: ReactElement }): ReactElement {
   return children
 }
 
+/** Harness only: opens the tab with the meters, enters a value the server refuses (a value below the last
+ *  reading of the meter) and holds the ready signal until the refusal is on the screen. The value is written the
+ *  way a browser writes it (the native setter and an input event), so the panel takes it as a typed value. */
+function ShowRefusedReading({ children }: { children: ReactElement }): ReactElement {
+  useEffect(() => {
+    const release = holdHarnessReady()
+    let stop = false
+    let tries = 0
+    let sent = false
+    const step = (): void => {
+      if (stop) return
+      if (document.querySelector('[data-testid="meters-error"]')) {
+        // The refusal is on the screen: the shot may be taken.
+        window.setTimeout(release, 250)
+        return
+      }
+      const tabs = document.querySelectorAll<HTMLElement>('[role="tab"]')
+      const last = tabs[tabs.length - 1]
+      if (last) last.click()
+      const input = document.querySelector<HTMLInputElement>('[data-testid="meters-value"]')
+      if (!input) {
+        // The tab or the form is not there yet: look again (the bound is the 10 s of the harness gate).
+        if (tries > 200) {
+          release()
+          return
+        }
+        tries += 1
+        window.setTimeout(step, 50)
+        return
+      }
+      if (!sent) {
+        sent = true
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+        setter?.call(input, '90')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        // The panel reads the value on the click: give React a frame to take the value in.
+        window.setTimeout(() => {
+          document.querySelector<HTMLElement>('[data-testid="meters-submit"]')?.click()
+          window.setTimeout(step, 50)
+        }, 100)
+        return
+      }
+      if (tries > 200) {
+        release()
+        return
+      }
+      tries += 1
+      window.setTimeout(step, 50)
+    }
+    step()
+    return () => {
+      stop = true
+      release()
+    }
+  }, [])
+  return children
+}
+
 /** Harness only: holds the ready signal until the tab `Plan` has drawn (the panel of the tab is there before the
  *  query of the plan has answered, so a shot without the hold catches the loading skeleton). */
 function HoldPlanReady({ children }: { children: ReactElement }): ReactElement {
@@ -188,6 +271,13 @@ const base = { initialPath: '/plan/c-1', routePattern: '/plan/:cardId', routes }
 
 export const maintenanceMetersScreens: HarnessScreen[] = [
   { name: 'maintenance-meters', ...base, render: () => withAuth(<OpenMetersTab><MaintenancePlanPage /></OpenMetersTab>) },
+  {
+    name: 'maintenance-meters-refused',
+    initialPath: '/plan/c-1',
+    routePattern: '/plan/:cardId',
+    routes: refusedRoutes,
+    render: () => withAuth(<ShowRefusedReading><MaintenancePlanPage /></ShowRefusedReading>),
+  },
   {
     name: 'maintenance-plan-tab',
     initialPath: '/plan/c-1',
