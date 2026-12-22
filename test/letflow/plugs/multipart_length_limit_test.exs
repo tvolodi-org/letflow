@@ -97,12 +97,34 @@ defmodule Letflow.Plugs.MultipartLengthLimitTest do
              Plug.Parsers.call(multipart_conn(body, "deadbeef"), parsers)
   end
 
-  # The product's own multipart cap, at the scale the advisory's proof of concept needs:
-  # 36 charged bytes per part means the 25 MiB limit is reached after about 728 000 parts.
-  # The parse itself is the cost of this test, hence the timeout.
-  @tag timeout: 300_000
-  test "the API pipeline refuses the advisory's body at the product's own 25 MiB cap" do
-    body = headerless_body("b", 728_200)
+  # plug 1.20.5 (EEF-CVE-2026-135639 / -130409) also caps the NUMBER of multipart parts
+  # (`:max_params`, default 10 000), and the API pipeline does not raise it, so the
+  # advisory's headerless-parts body is refused at the part cap with a typed 400 long before
+  # the 25 MiB length limit is reached (about 728 000 parts). The length limit itself is
+  # pinned by the small-limit tests above and the 413 below.
+  test "the API pipeline refuses the advisory's body at the part-count cap with a 400" do
+    body = headerless_body("b", @headerless_parts + 10)
+
+    conn = multipart_conn(body, "b")
+    {_, %{ref: ref}} = conn.adapter
+
+    try do
+      Letflow.Plugs.ApiPipeline.call(conn, Letflow.Plugs.ApiPipeline.init([]))
+      flunk("expected the multipart parser to refuse the body")
+    rescue
+      Plug.Parsers.ParseError -> :ok
+    end
+
+    assert_received {^ref, {400, _headers, _resp_body}}
+  end
+
+  test "the API pipeline refuses a body over the product's own 25 MiB cap with a 413" do
+    # A few large parts: well under the part-count cap, over the length limit.
+    part =
+      "--b\r\ncontent-disposition: form-data; name=\"f\"\r\n\r\n" <>
+        String.duplicate("a", 1_048_576) <> "\r\n"
+
+    body = String.duplicate(part, 27) <> "--b--\r\n"
 
     conn = multipart_conn(body, "b")
     {_, %{ref: ref}} = conn.adapter
