@@ -32,6 +32,7 @@ import { anyPickerTruncated, usePickerOptions } from '../register/stockPickers'
 import { stockQueryKeys } from '../register/stockQueryKeys'
 import { STOCK_POST, STOCK_REVERSE } from '../stockPermissions'
 import { ConclusionActions, ConclusionForm, ConclusionHistory } from './ConclusionPanel'
+import { ConclusionAttachmentsPanel } from './ConclusionAttachmentsPanel'
 import { conclusionsApi, PAGE_SIZE, type ConclusionDraft, type ConclusionHeader, type ConclusionQuery, type ConclusionRow } from './conclusions.api'
 
 type HarnessProps = { initialSearch?: string; initialTab?: string; autoSelect?: boolean; initialDialog?: string; initialEditing?: boolean }
@@ -233,6 +234,14 @@ function ConclusionsInner({ initialSearch = '', initialTab = 'details', autoSele
               ),
             },
             { id: 'history', label: t('tab.history'), panel: <ConclusionHistory conclusion={c} /> },
+            {
+              id: 'documents',
+              label: t('tab.documents'),
+              // BP-STOCK-59 / X4 slice X2: the files kept with the conclusion (the scan of the paper
+              // the authority gave and its annexes). The panel is always mounted, so the list is read
+              // once when the conclusion is opened.
+              panel: <ConclusionAttachmentsPanel conclusionId={c.id} />,
+            },
           ]}
         />
       </>

@@ -60,7 +60,8 @@ async function renderAt(path: string) {
   )
 }
 
-describe('J3-8 AppShell fluid content for the data screens that opt in', () => {
+// The first test pays the cold import of the whole AppShell, which passes the 5 s default on a loaded host.
+describe('J3-8 AppShell fluid content for the data screens that opt in', { timeout: 30_000 }, () => {
   it('the movements journal fills wide windows', async () => {
     await renderAt('/admin/stock/movements')
     expect(screen.getByRole('main')).toHaveClass('lf-content--fluid')

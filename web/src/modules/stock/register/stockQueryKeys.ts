@@ -16,5 +16,7 @@ export const stockQueryKeys = {
   minimumsAll: (tenantId: string) => ['stock', tenantId, 'minimums'] as const,
   conclusions: (tenantId: string, params: string) => ['stock', tenantId, 'conclusions', params] as const,
   conclusion: (tenantId: string, id: string) => ['stock', tenantId, 'conclusion', id] as const,
+  // BP-STOCK-59 / X4 slice X2: the files kept with a conclusion (the Documents tab).
+  conclusionFiles: (tenantId: string, id: string) => ['stock', tenantId, 'conclusion-files', id] as const,
   workbookImports: (tenantId: string) => ['stock', tenantId, 'workbook-imports'] as const,
 }
