@@ -136,6 +136,8 @@ export function CountOrderForm({ order, onSaved, onDiscard }: { order?: CountOrd
           ))}
           {err('location_ids') && <span className="lf-error">{err('location_ids')}</span>}
         </fieldset>
+        <Checkbox label={t('counts.form.freeze')} checked={form.freeze_locations} onChange={set('freeze_locations')} data-testid="count-freeze" />
+        <span className="lf-hint">{t('counts.form.freezeHint')}</span>
         <Field label={t('counts.form.note')} optional error={err('note')}>
           <textarea name="note" rows={3} value={form.note} onChange={(e) => set('note')(e.target.value)} />
         </Field>
