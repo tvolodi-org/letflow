@@ -563,6 +563,13 @@ samp {
 .lf-plan { contain: inline-size; max-width: 100%; }
 .lf-plan__note { margin-top: var(--space-3); color: var(--ink-muted); font: var(--type-body-s); }
 
+/* BP-MAINTENANCE-28 (M-8): the meters tab of the equipment page (REQ-923 part 3). The panel is a grid item of the
+   tab panel, so it needs min-width: 0 to shrink to its track instead of to its content: the meters table then
+   scrolls inside .lf-table-wrap and the page itself never scrolls sideways at 390 px. */
+.lf-meters { display: grid; gap: var(--space-4); min-width: 0; }
+.lf-meters .lf-form__section, .lf-meters .lf-form__row { min-width: 0; }
+.lf-meters .lf-form__row > * { min-width: 0; }
+
 /* BP-MAINTENANCE-30 (M-10): the read-only month grid; it scrolls inside its wrapper at 390 px. */
 .lf-calendar-page { contain: inline-size; max-width: 100%; }
 .lf-calendar-scroll { overflow-x: auto; }

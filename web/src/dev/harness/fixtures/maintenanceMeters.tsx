@@ -6,6 +6,7 @@ import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 import { AccessStateProvider } from '@/auth/access/AccessContext'
 import MaintenancePlanPage from '@/modules/maintenance/MaintenancePlanPage'
 import type { UserSession } from '@/types/api'
+import { holdHarnessReady } from '../fixtureFetch'
 import type { FixtureRoute, HarnessScreen } from '../types'
 
 const CARD = { id: 'c-1', inventory_number: 'FA-1', name: 'Press machine' }
@@ -97,18 +98,38 @@ const withAuth = (page: ReactElement): ReactElement => (
   </AuthContext.Provider>
 )
 
-/** Harness only: opens the last tab of the screen once it exists (a shot cannot click). The tab is the last one
- *  whatever the language of the shot is. */
-function OpenLastTab({ children }: { children: ReactElement }): ReactElement {
+/** Harness only: opens the tab with the meters (a shot cannot click) and holds the ready signal until the list
+ *  has drawn. Without the hold the shot can catch the loading skeleton of the tab: the tab strip is there
+ *  before the query of the meters has answered. */
+function OpenMetersTab({ children }: { children: ReactElement }): ReactElement {
   useEffect(() => {
-    const t = window.setInterval(() => {
+    const release = holdHarnessReady()
+    let stop = false
+    let tries = 0
+    const step = (): void => {
+      if (stop) return
       const tabs = document.querySelectorAll<HTMLElement>('[role="tab"]')
-      if (tabs.length > 1) {
-        tabs[tabs.length - 1].click()
-        window.clearInterval(t)
+      const last = tabs[tabs.length - 1]
+      if (last) last.click()
+      const drawn =
+        document.querySelector('[data-testid="meters-row"]') ?? document.querySelector('[data-testid="meters-empty"]')
+      if (!drawn) {
+        // The tab or the list is not there yet: look again (the bound is the 10 s of the harness gate).
+        if (tries > 200) {
+          release()
+          return
+        }
+        tries += 1
+        window.setTimeout(step, 50)
+        return
       }
-    }, 150)
-    return () => window.clearInterval(t)
+      window.setTimeout(release, 250)
+    }
+    step()
+    return () => {
+      stop = true
+      release()
+    }
   }, [])
   return children
 }
@@ -116,5 +137,5 @@ function OpenLastTab({ children }: { children: ReactElement }): ReactElement {
 const base = { initialPath: '/plan/c-1', routePattern: '/plan/:cardId', routes }
 
 export const maintenanceMetersScreens: HarnessScreen[] = [
-  { name: 'maintenance-meters', ...base, render: () => withAuth(<OpenLastTab><MaintenancePlanPage /></OpenLastTab>) },
+  { name: 'maintenance-meters', ...base, render: () => withAuth(<OpenMetersTab><MaintenancePlanPage /></OpenMetersTab>) },
 ]

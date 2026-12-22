@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button'
 import { DateTimeField } from '@/components/ui/DateField'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Field } from '@/components/ui/Field'
+import { FormActions, FormRow, FormSection } from '@/components/ui/FormSection'
 import { QueryStateBoundary } from '@/components/ui/QueryStateBoundary'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/hooks/useToast'
@@ -171,55 +172,70 @@ export default function MaintenanceMetersPanel({ cardId }: { cardId: string }) {
                 </tbody>
               </table>
             </div>
-            <div className="lf-form" data-testid="meters-form">
-              <h3>{t('maintenance.meters.formTitle')}</h3>
-              <p className="lf-plan__note">{t('maintenance.meters.formLede')}</p>
+            <FormSection title={t('maintenance.meters.formTitle')}>
+              <p className="lf-hint">{t('maintenance.meters.formLede')}</p>
               {formError !== null && <Banner tone="danger">{formError}</Banner>}
               {enter.isError && (
                 <div data-testid="meters-error">
                   <Banner tone="danger">{t(errorMessageId(enter.error))}</Banner>
                 </div>
               )}
-              <Select
-                name="meter"
-                label={t('maintenance.meters.meter')}
-                width="m"
-                value={chosen}
-                options={options}
-                onChange={setMeterId}
-              />
-              <Field label={t('maintenance.meters.valueInput')} width="m" mono error={valueError ?? undefined}>
-                <input
-                  name="value"
-                  inputMode="decimal"
-                  value={value}
-                  onChange={(e) => {
-                    setValue(e.target.value)
-                    setValueError(null)
-                  }}
-                  data-testid="meters-value"
+              <FormRow>
+                <Select
+                  name="meter"
+                  label={t('maintenance.meters.meter')}
+                  width="m"
+                  value={chosen}
+                  options={options}
+                  onChange={setMeterId}
                 />
-              </Field>
-              <DateTimeField
-                label={t('maintenance.meters.readAt')}
-                value={readAt}
-                onChange={setReadAt}
-                optional
-                data-testid="meters-read-at"
-              />
-              <Field label={t('maintenance.meters.note')}>
-                <input
-                  name="note"
-                  value={note}
-                  maxLength={MAX_NOTE}
-                  onChange={(e) => setNote(e.target.value)}
-                  data-testid="meters-note"
+                <Field label={t('maintenance.meters.valueInput')} width="m" mono error={valueError ?? undefined}>
+                  <input
+                    name="value"
+                    inputMode="decimal"
+                    value={value}
+                    onChange={(e) => {
+                      setValue(e.target.value)
+                      setValueError(null)
+                    }}
+                    data-testid="meters-value"
+                  />
+                </Field>
+              </FormRow>
+              <FormRow>
+                <DateTimeField
+                  label={t('maintenance.meters.readAt')}
+                  value={readAt}
+                  onChange={setReadAt}
+                  optional
+                  data-testid="meters-read-at"
                 />
-              </Field>
-              <Button variant="primary" size="md" onClick={submit} loading={enter.isPending} data-testid="meters-submit">
-                {t('maintenance.meters.submit')}
-              </Button>
-            </div>
+              </FormRow>
+              <FormRow>
+                <Field label={t('maintenance.meters.note')}>
+                  <input
+                    name="note"
+                    value={note}
+                    maxLength={MAX_NOTE}
+                    onChange={(e) => setNote(e.target.value)}
+                    data-testid="meters-note"
+                  />
+                </Field>
+              </FormRow>
+              <FormActions
+                primary={
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={submit}
+                    loading={enter.isPending}
+                    data-testid="meters-submit"
+                  >
+                    {t('maintenance.meters.submit')}
+                  </Button>
+                }
+              />
+            </FormSection>
           </>
         )}
       </QueryStateBoundary>
