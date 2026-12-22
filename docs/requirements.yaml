@@ -44498,7 +44498,8 @@ requirements:
   - id: REQ-622
     title: "Versioned documents slice 2, decision record for the PDF render after the numbering commit (decision 0056 D5, design first)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 8b5b3ba6b
     stage: S7
     gh: 3475
     # Source: docs/migration/decisions/0056-versioned-documents.md header (D5 is direction, not binding until its own follow-up record), D2, D4, D5, D8, D9 and acceptance-criteria candidates 10, 12 and 23; docs/migration/decisions/0068-per-tenant-print-template-overrides.md ("Any slice that renders at issue depends on the 0056 D5 render slice", its S3). Pattern: REQ-509 (design record) before REQ-603 (build). Task T-0885.
@@ -44534,7 +44535,8 @@ requirements:
   - id: REQ-623
     title: "Versioned documents slice 2, PDF render after the numbering commit and artefact attach (decision 0056 D5)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: dc536206d
     stage: S7
     gh: 3474
     # Source: docs/migration/decisions/0056-versioned-documents.md D3 (binding hash recheck on read paths), D4 (artefact_hash write-once), D5, D8, D9 (document.artefact_attached reserved), acceptance-criteria candidates 10, 12 and 23; the record written by REQ-622; docs/migration/decisions/0068-per-tenant-print-template-overrides.md S3. Task T-0885.
@@ -44673,7 +44675,8 @@ requirements:
   - id: REQ-624
     title: "Per-tenant print-template overrides (decision 0068 D8) slice S3: resolution at issue, pre-check before the number, pinned columns on the version and in document.issued, fail closed"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 4099cbf5d
     stage: S7
     gh: 3485
     # Source: docs/migration/decisions/0068-per-tenant-print-template-overrides.md (D3 "Resolution order at issue" and "Invalid override at issue: fail closed", D4 binding to document versions, D5 later restriction, D8 "S3 Resolution and issue integration", "Tests the implementation slices must add", Threats for SECURITY-REVIEWER); docs/migration/decisions/0056-versioned-documents.md D2 (all refusals before any write to document_sequences), D3, D4, D5, D8, D9; docs/requirements.yaml REQ-571 (Letflow.Documents.PrintLayout.validate/3 and render/4, lib/letflow/documents/print_layout.ex), REQ-579 (Letflow.Documents.PrintOverrides and the table document_print_overrides, lib/letflow/documents/print_overrides.ex), REQ-622 and REQ-623 (render record and build slice); lib/letflow/documents.ex (issue/2, check_issuable!/5, check_restricted/3, number_of!/3, count_refusal/3); priv/repo/migrations/20261022100002_create_document_immutability_triggers.exs (guard_document_versions()). Written by the business analyst (T-0886) 2026-10-28. Not yet validated.
@@ -44754,7 +44757,8 @@ requirements:
   - id: REQ-626
     title: "WMS procurement slice 3: purchase-request attachments stored in the document byte store, listed per document version, replaced only by a new version that keeps the submitted one (PR-02)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 7ef645b0a, 63bd32320
     stage: S7
     gh: 3503
     # Source: docs/WMS/WMS_Procurement_Requirements_Draft.md section 3 (PR-02, and PR-06 for the attachment-history half only as far as stated below) and section 1 "Implementation boundary"; docs/migration/decisions/0056-versioned-documents.md D7 (artefacts use the content-addressed store, no new byte store), D10 (an attachment may be linked to a document as supporting material but is not part of its hash) and D9 (refusals are telemetry, not audit rows); docs/migration/decisions/0057-wms-customer-draft-reconciliation.md; REQ-544 (purchase request, versions, decisions) and REQ-558 (the router pattern this slice follows). Written by the business analyst (T-0913) 2026-10-29. Not yet validated.
@@ -44838,7 +44842,8 @@ requirements:
   - id: REQ-627
     title: "Module uninstall slice 2: open_work_exists refusal, new-instance block with uniform 404 and start-versus-uninstall row lock (decision 0066 D8 slice 2)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: a4d25dff4
     stage: S7
     gh: 3505
     # Source: docs/migration/decisions/0066-module-uninstall-soft-uninstall-and-reactivate.md (D4 "Running work" table and "Which definitions are the module's (rule)", the "Open work" paragraph and its Concurrency sentence, D1 row on step writes, D5 item 3, D8 slice 2 row with tests W1..W5, D8 flag sentence, "Threat cases"); docs/migration/decisions/0061-engine-lock-order-platform-invariant.md (Decision rules 1 and 5: the eight row classes in one global order, a new path needs a forced-overlap test); docs/migration/decisions/0039 D5 and docs/agents/instructions/security-invariants.md (INV-1, INV-5, INV-10); REQ-578 (slice 1, its description says the flag stays off until slice 2 has merged); code read: lib/letflow/modules/installs.ex (uninstall/3, reactivate/3, the private transition/7 with lock_row and check_fun, uninstall_enabled?/0), lib/letflow/engine.ex (create/2, resolve_definition/2, interpret_definition_lookup/1, persist/14 and lock_scope_node/3), lib/letflow/routers/instances.ex (render_create for {:error, :definition_not_found} answers Response.not_found), lib/letflow/definitions/process_definition.ex (owner_module), lib/letflow/definitions/owner_stamp.ex, lib/letflow/definitions/module_writes.ex and lib/letflow/entities/handler_writes.ex (module_write_module_not_installed), lib/letflow/engine/task.ex (status :pending | :completed | :cancelled), lib/letflow/event_store/instance_projection.ex (status :active | :completed | :cancelled | :error). Written by the business analyst (T-0915) 2026-10-29. Not yet validated.
@@ -44936,7 +44941,8 @@ requirements:
   - id: REQ-628
     title: "Record T slice T-4: trigger script run and result application (Scripts.Runtime.prepare_run/3, input build with redaction, pre-fetched reads, output check, result transaction with CAS and per-line record_trigger key, reserved-prefix refusal, second terminal transaction, forced-overlap and duplicate-apply tests)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 684e5d52b, 744ffd2c6, c8959a79b
     stage: S7
     gh: 3507
     # Source: docs/migration/decisions/0067-after-commit-trigger-outbox.md D9 slice T-4 (copied in the description), D2 ("Lock position (against 0061)"), D3 (idempotency key, write entry points, result transaction, second terminal transaction, "What a script author may assume", retriable causes, "CAS on attempt"), D4 (Tests, Slice T-4), D5 (principal, input, output, application), D7 (failure table), D8 (INV-3), "Not decided here", "Threat cases for SECURITY-REVIEWER"; docs/migration/decisions/0061-engine-lock-order-platform-invariant.md rule 5; docs/agents/instructions/security-invariants.md INV-1, INV-3, INV-5, INV-8, INV-10; REQ-615 (T-3, the stub run), REQ-606 (T-2, the outbox table and the :trigger_lineage opt), REQ-570 (T-1, bindings and the flag :record_triggers_enabled). Code read: lib/letflow/scripts/runtime.ex (prepare_run/3, check_output/2), lib/letflow/scripts/entity_write.ex (build_input/5, run/4, the output_invalid mapping), lib/letflow/entities/records.ex (create_record/3, update_record/2-3, upsert_record_by_external_ref/3, the private reject_step_key/1, step_key_prefix/0, the idempotency_key_reuse replay rule), lib/letflow/engine/script_task_dispatcher.ex (run_claimed/2, the pattern for the run), test/letflow/engine/number_sequence_lock_order_test.exs (precedent for the forced-overlap shape). Written by the business analyst (T-0921) 2026-10-29.
@@ -45022,7 +45028,8 @@ requirements:
   - id: REQ-625
     title: "WMS foundation: module locations skeleton and read API, warehouse location hierarchy (site, zone, address) with unique scannable address, location type, active flag, external_ref (base document MD-02)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c1ce8cc22
     stage: S7
     gh: 3501
     # Source: docs/WMS/WMS_Procurement_Requirements_Draft.md MD-02 (location hierarchy, unique scannable addresses, receiving/pick/ship/reject/quarantine/custody/outdoor locations); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (line 18: "`locations` arrives with the warehouse slices"; the reference contract: reference by immutable record id, retire = active false, no hard delete; the read API shape lookup and active?; line 286: a consumer that needs a warehouse before the module exists carries a free-text reference); docs/migration/decisions/0057-wms-customer-draft-reconciliation.md D1 (masters carry a nullable external_ref {system, id}, no inbound master sync) and D12 (the pilot is seeded with test data, locations among them, through the generic idempotent import); docs/requirements.yaml REQ-473 and REQ-474 (the skeleton pattern copied here), REQ-506 and REQ-507 (the read-API contract copied here), REQ-505 (the import). Written by the business analyst (T-0912) 2026-10-29. Not yet validated.
@@ -45087,7 +45094,8 @@ requirements:
   - id: REQ-632
     title: "Form-validation script hook (Record F) slice F-4: failure mapping and audit, one test per failure-table row, the sandbox crash in the locked transaction, the HTTP status of each infrastructure code, the audit rows and the kill switch"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 7269c5b8a, a4b89e539, 5afd1ad36; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
     stage: S7
     gh: 3524
     # Source: docs/migration/decisions/0067-form-hook-script-validation.md (D5 "Failure mapping (INV-8)" with its table and the audit paragraph, D6 "When exceeded", D7 INV-10 test, D8 "Refusal shape" bullet 2, D9 slice F-4, "Not decided here"); docs/migration/decisions/0053-tenant-scripted-rules.md (D7 "Only script_busy is retriable; the rest are not."); docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-3, INV-5, INV-8, INV-10); REQ-605 (F-3) and REQ-581 (F-2) in docs/requirements.yaml. Code read: lib/letflow/engine.ex (run_form_hook/7, interpret_complete_result/3 clauses for :form_hook_refused and :form_hook_failed, record_completion_refusal_audit/6, run_complete_task/9 with @form_hook_busy_attempts), lib/letflow/routers/tasks.ex (handle_complete_result/2 and its comment "falls to the generic clause (500) until F-4"), lib/letflow/api/error.ex (form_hook_refused/2, service_unavailable/1, internal/1), lib/letflow/api/response.ex (form_hook_refused/3, service_unavailable/2), lib/letflow/scripts/form_validation.ex (run/4, check_flag/0, load_row/2, @runner_errors, @not_started stats, form_validation_script_runner), lib/letflow/scripts.ex (form_validation_enabled?/0), lib/letflow/engine/script_task_dispatcher/run_record.ex (build/1), lib/letflow/audit.ex (append_multi/4, insert_entry/3), config/config.exs (:form_validation_hook_enabled false). Written by the business analyst (T-0952) 2026-10-30. Not yet validated.
@@ -45151,7 +45159,8 @@ requirements:
   - id: REQ-630
     title: "Module uninstall slice 5: SPA admin screen to uninstall and reactivate a module, behind a build flag and the ModulesManage permission (decision 0066 D8 slice 5)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: a8a1959d9, daabd3816
     stage: S8
     gh: 3518
     # Source: docs/migration/decisions/0066-module-uninstall-soft-uninstall-and-reactivate.md (D4 "Running work" table, "Open work" paragraph, D5 item 3, D6 "Who", D8 slice 5 row "SPA admin screen to uninstall/reactivate ... frontend unit tests; npm run check", the flag sentence of D8); REQ-578 (routes POST /tenant/modules/:module_id/uninstall and /reactivate, body {"rationale"}, answers 200 {module_id, status}, 404, 409 dependents_installed and upgrade_required, 422); REQ-627 (409 open_work_exists with the counts open_instances and open_tasks, no ids; the start-after-uninstall 404); code read: lib/letflow/routers/tenant_modules.ex (handle_transition, run_transition), lib/letflow/api/error.ex (module_dependents_installed/1, module_upgrade_required/0 extensions), lib/letflow/routers/me.ex (handle_list_modules lists only installed modules), web/src/api/client.ts (409 and error mapping), web/src/api/me.ts, web/src/hooks/useInstalledModules.ts, web/src/router.tsx and web/src/components/layout/AppShell.tsx (solution-packs route and nav item gated by P.ModulesManage), web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx (access.can(P.ModulesManage), Navigate, AccessPending), web/src/auth/emailFirstFlag.ts with web/src/vite-env.d.ts and web/.env.example (the build-flag precedent). Written by the business analyst (T-0942) 2026-10-30. Not yet validated.
@@ -45222,7 +45231,8 @@ requirements:
   - id: REQ-629
     title: "Module uninstall slice 3: orphaned-read proof tests for the exam answer keys, before and after uninstall and reactivate (decision 0066 D8 slice 3)"
     owner: TEST-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 8b3a517ef; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
     stage: S7
     gh: 3515
     # Source: docs/migration/decisions/0066-module-uninstall-soft-uninstall-and-reactivate.md (D3 "Orphaned-data reads", including "INV-2 property for the exam answer keys" and "INV-5"; D8 slice 3 row); docs/migration/core-roadmap-20261014.md Wave 3 row "Module uninstall"; code read: lib/letflow/modules/exam/exam.ex (@answer_key_fields, on_install/2, ensure_answer_key_restrictions/1), lib/letflow/modules/installs.ex (uninstall/3, reactivate/3), lib/letflow/entities/type_access.ex (authorized?/3, denied_types/3), lib/letflow/routers/entities.ex (POST /query and POST /query/aggregate), test/letflow/modules/installs_uninstall_test.exs (existing counted-tables harness, @counted_tables). Written by the business analyst (T-0916) 2026-10-30. Not yet validated.
@@ -45258,7 +45268,8 @@ requirements:
   - id: REQ-631
     title: "Solution-pack overrides web screen, slice S5: list, create, edit and retire a tenant's overrides and show the update report outcomes (decision 0069 D8 S5)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e7edc34ff, c743d0b13, 05c49fdb0
     stage: S7
     gh: 3523
     # Source: docs/migration/decisions/0069-solution-versioning-and-per-tenant-overrides.md D8 slice S5 ("Web screen (FRONTEND-DEV). List and edit overrides, show the update report. After S2 and S4."), D3 (kept, re-checked, orphaned, property gone; history never deleted), D5 (permission, INV-2), "Threats for SECURITY-REVIEWER"; docs/requirements.yaml REQ-596 (routes, permissions SolutionOverridesManage and :DefinitionsRead, append-only versions, closed property list, reason mandatory, 422 detail texts property_not_overridable, override_exists), REQ-617 (override object of a review entry, override_action of an applied entry, 409 unresolved conflict, 403 without SolutionOverridesManage, override_merge_unsupported), REQ-381 (existing update-review screen); code read: web/src/api/solutionPacks.ts (solutionPacksApi, PackUpdateReviewEntry, PackUpdateAppliedEntry), web/src/pages/solution-packs/SolutionPackUpdateReviewPage.tsx, web/src/pages/solution-packs/SolutionPackUpdateLauncherPage.tsx, web/src/components/solution-packs/UpdateReviewGroupList.tsx, web/src/router.tsx, web/src/components/layout/AppShell.tsx, web/src/auth/access/types.ts (P), web/src/i18n/entitiesMessages.ts (ENTITIES_UI_LOCALES en, ru, kk).
@@ -45329,7 +45340,8 @@ requirements:
   - id: REQ-633
     title: "Record E slice E-5: dry-run of the bound pre-write script against a draft record (reads tenant data, writes no record, one audit row)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 32af24391, f0419c094, 09b170353
     stage: S7
     gh: 3530
     # Source: docs/migration/decisions/0065-entity-pre-write-script-hook.md (D1 read phase and run phase, D5, D6 table, D7 INV-1, D8 slice E-5, "Not decided here"); docs/migration/decisions/0053-tenant-scripted-rules.md (D5 read contract, D6); lib/letflow/scripts.ex (dry_run/6, the hook 1 precedent); lib/letflow/routers/entity_type_hooks.ex; lib/letflow/api/authorization.ex (endpoint_policy_key, required_permission); docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-5, INV-8, INV-10)
@@ -45426,7 +45438,8 @@ requirements:
   - id: REQ-634
     title: "Web report builder screen: create, edit, run and delete a saved report definition over the REQ-619 view routes (generic views, slice 4, web)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 694bcc4aa, 13bf291c7
     stage: S7
     gh: 3532
     # Source: docs/requirements.yaml REQ-619 ("Out of scope: the web report builder screen (a later web requirement)"), docs/migration/decisions/0066-generic-saved-views-over-records.md ("Deferred slices", slice 4; D3 replay, D4 permissions); code read: lib/letflow/routers/entity_views.ex (authz_get "/" and "/:id" with :EntitiesQuery, authz_post "/", authz_put "/:id" and authz_delete "/:id" with :EntitiesViewsManage; forward "/entity-views" in lib/letflow/plugs/api_pipeline.ex), lib/letflow/routers/entities.ex (authz_post "/query" :EntitiesQuery, authz_post "/query/aggregate" :EntitiesAggregate), lib/letflow/entities/views/clauses.ex (kind "report" accepted), web/src/api/entityViews.ts and web/src/api/entities.ts (existing clients), web/src/types/api.ts (EntityView, EntityViewCreateRequest), web/src/auth/access/types.ts (P has EntitiesViewsManage; no EntitiesQuery and no EntitiesAggregate entry yet), web/src/router.tsx (route table, RequirePermission), docs/roles.md rows EntitiesQuery, EntitiesAggregate, EntitiesViewsManage. Written by the business analyst (T-0954) 2026-10-30. Not yet validated.
@@ -45485,7 +45498,8 @@ requirements:
   - id: REQ-635
     title: "Tenant-owned record types slice B: scope declaration table, admin-plane routes and the third source of ScopeDeclaration (decision 0070 D3 and D6 slice B)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f31d917fb
     stage: S7
     gh: 3549
     # Source: docs/migration/decisions/0070-tenant-owned-record-types.md (D1, D3, D6 slice B, "Open owner questions" Q1, "Tests the implementation slices must add" D3-*, "Threats for SECURITY-REVIEWER"); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D5, D6, D7, D11, D12); docs/migration/decisions/0006 (D2, no tenant_id column in a schema-isolated table); code read: lib/letflow/entities/scope_declaration.ex (for_type/2, for_types/2, resolve_candidate/4, valid_declaration?/1), lib/letflow/entities/managed_types.ex (owner_of/2, managed_name?/1), lib/letflow/entities/definition.ex (constraint_def, constraints), lib/letflow/entities/definitions.ex (get_active_definition_by_name/2), lib/letflow/entities/query/compiler.ex (the :undeclared consumer), lib/letflow/routers/number_sequences.ex (the nearest router with scope: :tenant_wide and one management permission), lib/letflow/routers/entities.ex (restrictions import, EntitiesRestrictionsManage), lib/letflow/audit.ex (append_multi/4), lib/letflow/plugs/api_pipeline.ex (forward list), priv/repo/migrations/20261029200001_create_record_trigger_outbox.exs (tenant-table migration convention, TenantProvisioning manifest), test/support/tenant_fixture.ex (@expected_tenant_tables), docs/roles.md (EntitiesRestrictionsManage: TENANT_ADMIN only). Written by the business analyst (T-0979) 2026-10-30. Not yet validated.
@@ -45582,7 +45596,8 @@ requirements:
   - id: REQ-638
     title: "Record T slice T-5: failure handling, dead letter and tenant visibility (one test per row of the 0067 D7 table, DLQ entry in the dead transaction, list/count/requeue routes for TENANT_ADMIN, Alerts signal, audit records, kill switch)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b2dc4b5f8
     stage: S7
     gh: 3561
     # Source: docs/migration/decisions/0067-after-commit-trigger-outbox.md D9 slice T-5 (copied in the description), D2 (states, "Existing code read" row for lib/letflow/dlq.ex), D3 (second terminal transaction, retriable causes), D6 (kill switch), D7 (failure table and the closing paragraph on audit and tenant visibility), D8 (INV-1, payload content), "Not decided here", "Threat cases for SECURITY-REVIEWER" 1, 5, 7; docs/agents/instructions/security-invariants.md INV-1, INV-5, INV-8, INV-10; docs/roles.md (TENANT_ADMIN); REQ-628 (T-4, the run and the dead status), REQ-615 (T-3), REQ-606 (T-2), REQ-570 (T-1, route precedent lib/letflow/routers/record_trigger_bindings.ex and its policy keys in lib/letflow/api/authorization.ex). Code read: lib/letflow/record_triggers/worker.ex (run_row/2, sweep_expired_leases/2), lib/letflow/record_triggers/runner.ex (failure_code/1, rejection_code/1, the {:dead, code} and {:retry, code} results), lib/letflow/record_triggers/apply.ex (finish/3, line_failure_class/1, refusal_reason/1), lib/letflow/record_triggers/outbox_row.ex, lib/letflow/dlq.ex (enqueue/2, retry/2), lib/letflow/dlq/entry.ex, lib/letflow/routers/dlq.ex (:DlqReadRetryDiscard, :DlqOperate), lib/letflow/obs/alerts.ex (notify_script_hmac_secret_missing/1 as the edge-triggered precedent), lib/letflow/scripts/runtime.ex (prepare_run/3, scripts_disabled), lib/letflow/audit.ex (Audit.insert_entry as used in lib/letflow/record_triggers/outbox.ex). Written by the business analyst (T-0995) 2026-10-30.
@@ -45712,7 +45727,8 @@ requirements:
   - id: REQ-641
     title: "WMS catalog_items: item tracking policy (none, lot, serial, expiry) on the item master and a capture-validation rule (item-policy half of draft MD-04)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e77837a71
     stage: S7
     gh: 3581
     # Source: docs/WMS/WMS_Procurement_Requirements_Draft.md section 4 MD-04 (line 63: "Support lot, serial, expiration and receipt-date capture according to item policy. Enforce unique serial ownership and prevent duplicate active serials"; evidence: "An item configured as serial-tracked cannot be received or shipped without a serial; duplicate serial receipt is rejected") and MD-01 (line 61: the item master stores "tracking policy, shelf-life rules"); lib/letflow/design/gh2658-wms-stock-dimensions.md (REQ-503 design) sections 1 (V2, V4), 2 ("Required is static": lot or serial required for a tracked item is an ITEM POLICY that needs the item master read), 3 (expiry is a property of the lot, receipt date is the posting time) and 5 (serial uniqueness: gaps A and B stay with the ledger); docs/migration/decisions/0057-wms-customer-draft-reconciliation.md D1 (the module owns items; no inbound master sync; nullable external_ref) and D12 (seed data); docs/migration/decisions/0060-decimal-strict-exact-string-fields.md and docs/requirements.yaml REQ-528 (activation of a changed definition on a tenant that already has records); REQ-474 (catalog_item definition), REQ-507 (read API) and REQ-604 (third type, fixture and runbook shape this entry copies). Files read on main: lib/letflow/modules/catalog_items/catalog_items.ex, priv/modules/catalog_items/entity_definitions/catalog_item.json, lib/letflow/modules/read_api.ex, lib/letflow/entities/record/latest.ex (get_live/3), test/letflow/modules/catalog_items/catalog_items_fixture.exs (create/3, create/4). Checked before writing: no tracking field exists on catalog_item on main, none in REQ-620 or REQ-621, and git log has no earlier item-policy work. Written by the business analyst (T-0981) 2026-10-30. Not yet validated.
@@ -45790,7 +45806,8 @@ requirements:
   - id: REQ-636
     title: "Tenant-owned record types slice C: module references by record id, the manifest key :reference_targets and the core check on writes (decision 0070 D4 and D6 slice C)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 23fc3a145
     stage: S7
     gh: 3556
     # Source: docs/migration/decisions/0070-tenant-owned-record-types.md (D1 "Expected new data-access paths", D4, D6 slice C, "Open owner questions" Q4, "Tests the implementation slices must add" D4-*, "Threats for SECURITY-REVIEWER"); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D2 public read API, D3.1 to D3.6 reference contract, D8 core must not reach into a module table); docs/migration/decisions/0006 (D2, no tenant_id column in a schema-isolated table); code read: lib/letflow/modules/read_api.ex (lookup/3, active?/3, the uniform {:error, :not_found}), lib/letflow/modules/org/org.ex and lib/letflow/modules/catalog_items/catalog_items.ex (lookup/2, active?/2), lib/letflow/modules/module.ex (the manifest type, optional keys), lib/letflow/modules/catalog.ex (validate/2, rules 10 to 13), lib/letflow/modules/manifest_hash.ex, lib/letflow/entities/managed_types.ex (owner_of/2), lib/letflow/entities/record_access.ex (write/3), lib/letflow/routers/entities/record_writes.ex (handle_create_record/2, handle_update_record/3), lib/letflow/routers/entities/record_import.ex (handle_import_records/2), lib/letflow/entities/step_writes.ex (prepare/2, validate_lines/2), lib/letflow/entities/handler_writes.ex (create/3), lib/letflow/api/error.ex. Written by the business analyst (T-0980) 2026-10-30. Not yet validated.
@@ -45876,7 +45893,8 @@ requirements:
   - id: REQ-640
     title: "Module upgrade slice 1a: strict semver module version, min_upgradable_from, ordered migrations/0 steps and the tenant_module_upgrades journal table (decision 0055 D1, D12 step 1 part 1a)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 11a38aa5c
     stage: S7
     gh: 3578
     # Source: docs/migration/decisions/0055-module-upgrade-migration-uninstall.md (D1 "What is versioned", D12 "Build order" step (1), D11 last bullet for the kinds not added here); docs/migration/decisions/0006 (D2, schema isolation, no tenant_id column); docs/agents/instructions/security-invariants.md (INV-1, INV-6); code read: lib/letflow/modules/catalog.ex (validate/2 and its rule chain), lib/letflow/modules/module.ex (the manifest type), lib/letflow/modules/manifest_hash.ex (compute/1, which hashes the private surface), lib/letflow/modules/tenant_module.ex (the version field and its "immutable" text), lib/letflow/tenant_provisioning.ex (the migration list ending with CreateLedgerTables), test/support/tenant_fixture.ex (@expected_tenant_tables), test/letflow/support/tenant_fixture_test.exs (the length pin). Written by the business analyst (T-1036) 2026-10-30. Not yet validated.
@@ -45952,7 +45970,8 @@ requirements:
   - id: REQ-642
     title: "Assets A0: master data layer decision record: which foundation module owns the trees, links, employees and codes, one storage rule per tree and for master data, tenant isolation and the read contract for WMS and Assets"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: e56e9d964
     stage: S7
     gh: 3582
     # Source: owner decisions D-060, D-061, D-062, D-063 of 2026-10-31 (ai-dala-portfolio/DECISIONS.md; D-061: "shared master data (organization tree, location tree, employees, codes) belongs to neither; the two trees are independent, linked many to many, may diverge later"; "employees are their own records, separate from user accounts"); ai-dala-portfolio/architectures/assets.md (sections "Three modules and one common layer", "The two trees": "Start with one tree algorithm (path or closure table) for both trees ... the code must not tie the two together beyond the algorithm"); letflow-team/project/assets-gap-analysis.md (section 2 and risk 5); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D1 position named under org, D2 read API, D3 reference contract, D6 prefix rule, D7 managed_by immutable once set, D8 scope_node_paths); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (scope nodes are org_unit records, depth bound 12 in D3); docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D6 master checks owed through the OQ-R4 read facade, slice L7); docs/migration/decisions/0006 D2 (no tenant_id column in tenant-schema tables); code read: lib/letflow/modules/org/org.ex, lib/letflow/modules/locations/locations.ex, lib/letflow/modules/catalog_items/catalog_items.ex, lib/letflow/scope_node_paths.ex, lib/mix/tasks/letflow.check_boundaries.ex (Rule 4: a module may reference another only through depends_on). owner decision D-066 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: "Storage of trees and master data": the org tree keeps the path, depth 40 stays, an ancestor array is the later option; the location tree uses a parent link with a real foreign key inside its pack, no path in json, no depth limit; master data uses real columns, real foreign keys and unique indexes declared in each pack, as decision 0023 already allows; types already deployed on QA get an upgrade path first) and its evidence letflow-team/project/tree-and-master-data-storage.md (sections a to d); docs/migration/decisions/0023-entity-storage-hybrid.md (section "The promotion rule"); lib/letflow/entities/definition/ddl.ex (promoted_columns/1: a foreign_keys field becomes a uuid column with REFERENCES ... ON DELETE RESTRICT); lib/letflow/entities/records.ex (foreign_key_violation clause); lib/letflow/modules/exam/parent_rollout.ex (REQ-586 part C, the upgrade shape for an installed tenant); lib/letflow/tenant_provisioning.ex (check_additive_only/3, column_type_conflict). Written by the business analyst (T-1040) 2026-10-31; amended for D-066 by the business analyst (T-1086) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -46106,7 +46125,8 @@ requirements:
   - id: REQ-639
     title: "Form-validation script hook (Record F) slice F-5: dry-run of a published form_validation script against a draft payload, verdict out, no write, no tenant-data read (decision 0067 D9 F-5)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: bedcb00cc
     stage: S7
     gh: 3567
     # Source: docs/migration/decisions/0067-form-hook-script-validation.md (D2 contract, D4 principal and restrictions, D5 table, D7 INV-1, D8 refusal shape, D9 slice F-5, "Not decided here"); docs/migration/decisions/0053-tenant-scripted-rules.md (D7); lib/letflow/scripts/form_validation.ex (run_measured/4, check_flag/0, load_row/2, check_facts/1); lib/letflow/scripts.ex (dry_run/6, get/3, form_validation_enabled?/0, the hook 1 precedent); lib/letflow/routers/script_rules.ex; lib/letflow/api/authorization.ex (endpoint_policy_key/2); docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-5, INV-8, INV-10)
@@ -46226,7 +46246,8 @@ requirements:
   - id: REQ-647
     title: "Assets A6a: lot (batch) master catalog_lot in module catalog_items, with producer, mark and expiry date per item, the read API and an item-lot check"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 3f84bdfe1
     stage: S7
     gh: 3593
     # Source: owner decision D-065 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: lots with free-text producer, lot code unique per item, expiry optional; an Inventory Object is its own record with its codes); owner decisions D-060 to D-063 of 2026-10-31 (ai-dala-portfolio/DECISIONS.md; D-061 "shared master data ... belongs to neither"); ai-dala-portfolio/architectures/assets.md (table "Stock register": "Lot: a batch from one delivery: same producer, mark, end date (for example packaged milk)"; "Three modules and one common layer": "Units of measure, SKUs, lots"; open question 4 Inventory Objects); letflow-team/project/assets-gap-analysis.md (section 6 order item 2, "import for managed types (new)", section 3 "No .xlsx anywhere"); docs/requirements.yaml REQ-642 (A0, description point (1): "units of measure, SKUs and lots in catalog_items"; point (5): ledger slot values hold the master record id), REQ-474 (catalog_item, catalog_uom), REQ-507 (read API), REQ-604 (catalog_counterparty, the shape this entry copies), REQ-641 (tracking_policy and validate_capture/3 on catalog_item); lib/letflow/design/gh2658-wms-stock-dimensions.md sections 2 (k4 lot slot) and 3 ("The authoritative expiry belongs on the lot master (expiry_date), NOT FOUND today"); docs/migration/decisions/0050 (D3.2 retire with active false, D3.6 declarative reference by record id, D7 managed types); code read on main: lib/letflow/modules/catalog_items/catalog_items.ex (@types, lookup/2, active?/2, item_uom_valid?/3, live_fields/3), priv/modules/catalog_items/entity_definitions/*.json, priv/modules/catalog_items/generate_pack.exs, lib/letflow/entities/definition/validator.ex (@field_types includes :date), lib/letflow/entities/record/validator.ex (field_subschema for :date is a plain string), lib/letflow/tenant_provisioning.ex (cast_promoted_value/2, "date" clause uses Date.from_iso8601!/1), docs/runbooks/wms-foundation.md (section Catalog module limits, items 1 to 13), test/letflow/modules/catalog_items/ (registration_test.exs @three, install_test.exs @types, read_api_test.exs, counterparty_test.exs C-07 and U-01, catalog_items_fixture.exs). owner decision D-066 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: "Storage of trees and master data"; point 2 "the location tree uses a parent link with a real foreign key inside its pack, no path in json, no depth limit"; point 3 "master data ... uses real columns, real foreign keys and unique indexes declared in each pack ... types already deployed on QA get an upgrade path first") and its evidence letflow-team/project/tree-and-master-data-storage.md (sections c and d). Written by the business analyst (T-1046) 2026-10-31; amended for D-066 by the business analyst (T-1086) 2026-11-02 (item_id a foreign key, every field queried). Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -46325,7 +46346,8 @@ requirements:
   - id: REQ-645
     title: "Assets A3a: location tree with a free kind per level, no org_site_id, a parent link with a real foreign key and no depth bound, and a create function with tree rules and the Zone-Aisle-Rack-Shelf-Bin address pattern"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 95b2a7ef8
     stage: S7
     gh: 3591
     # Source: owner decisions D-060, D-061, D-063 of 2026-10-31 (ai-dala-portfolio/DECISIONS.md; D-061: "shared master data (organization tree, location tree, employees, codes) belongs to neither; the two trees are independent, linked many to many, may diverge later"); ai-dala-portfolio/architectures/assets.md (section "The two trees": "Location tree: unlimited depth, for example country, region, city, building, floor, wing, room, aisle, rack, shelf, bin, position. Addressing patterns: warehouse style (Zone-Aisle-Rack-Shelf-Bin) and free codes like Qoimeks has today"; "Start with one tree algorithm (path or closure table) for both trees ... the code must not tie the two together beyond the algorithm"; "Current state" row Locations; review finding 2); letflow-team/project/assets-gap-analysis.md (section 2 "Locations", table row 2a, risk 5); docs/requirements.yaml REQ-642 (A0 record, point (2) as amended for D-066: the location tree is a parent link with a foreign key, no stored path, no depth bound, and never writes scope_node_paths; open question "whether the location tree keeps location_node with new free kinds or gets a new type (A3)") and REQ-625 (the location_node skeleton); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D3.1 reference by record id, D3.2 retire by active false, D3.6 no foreign keys, D6 prefixed names, D7 managed_by immutable); docs/migration/decisions/0006 D2 (no tenant_id column). Code read on main: priv/modules/locations/entity_definitions/location_node.json, lib/letflow/modules/locations/locations.ex, test/letflow/modules/locations/ (entity_definitions_test.exs, behaviour_test.exs, install_test.exs, read_api_test.exs, runbook_test.exs, locations_fixture.exs), lib/letflow/entities/records.ex (create_record/3, create_attrs: the record id is generated inside, so a node cannot carry its own id at create), lib/letflow/entities/definitions.ex (activate_definition/4), lib/letflow/scope_node_paths.ex (path format "/<root id>/.../<node id>/", root depth 1), docs/runbooks/wms-foundation.md section "Locations module limits". owner decision D-066 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: "Storage of trees and master data"; point 2 "the location tree uses a parent link with a real foreign key inside its pack, no path in json, no depth limit"; point 3 "master data ... uses real columns, real foreign keys and unique indexes declared in each pack ... types already deployed on QA get an upgrade path first") and its evidence letflow-team/project/tree-and-master-data-storage.md (sections c and d); priv/modules/exam/entity_definitions/category.json (the self-referencing parent_id foreign key and index this entry copies); lib/letflow/modules/exam/authoring_rules.ex (the parent walk with a visited set); test/letflow/modules/exam/parent_id_install_test.exs (asserts a uuid parent_id with a self foreign key ON DELETE RESTRICT from pg_constraint); lib/letflow/entities/records.ex (foreign_key_violation clause). Written by the business analyst (T-1043) 2026-10-31; amended for D-066 by the business analyst (T-1086) 2026-11-02 (no stored path or depth, a foreign key on parent_id, no shared helper). Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -46460,7 +46482,8 @@ requirements:
   - id: REQ-646
     title: "Assets A3b: location tree move as one parent change with a cycle walk, update of a node, a subtree read by one recursive query, and retire refused while a node has active descendants"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: a9b6d5ed2
     stage: S7
     gh: 3632
     # Source: ai-dala-portfolio/architectures/assets.md (section "The two trees"); owner decisions D-060, D-061, D-063 of 2026-10-31 (ai-dala-portfolio/DECISIONS.md); letflow-team/project/assets-gap-analysis.md (section 2 "Locations": "Tree rules and cycle checks are not enforced; there are no write functions"); docs/requirements.yaml REQ-642 (A0 record point (2) as amended for D-066: a parent link only, tree rules in the module write functions, a subtree read by one recursive query) and REQ-645 (A3a: fields, lock, create_node/3); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D3.2 retire by active false, never delete; D3.3 references by record id survive a rename); lib/letflow/entities/records.ex (update_record/3: the written document replaces the stored one, validated against the current active definition). owner decision D-066 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: "Storage of trees and master data"; point 2 "the location tree uses a parent link with a real foreign key inside its pack, no path in json, no depth limit"; point 3 "master data ... uses real columns, real foreign keys and unique indexes declared in each pack ... types already deployed on QA get an upgrade path first") and its evidence letflow-team/project/tree-and-master-data-storage.md (sections c and d); lib/letflow/modules/exam/authoring_rules.ex (the parent walk with a visited set, the cycle rule of the category tree); lib/letflow/entities/record/latest.ex (get_live/3: a live record is deleted false); lib/letflow/tenant_provisioning.ex (table_name_for_entity_type/1). Written by the business analyst (T-1043) 2026-10-31; amended for D-066 by the business analyst (T-1086) 2026-11-02 (a move writes one record, the cycle walk, the subtree read). Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -46542,7 +46565,8 @@ requirements:
   - id: REQ-644
     title: "Assets A4: links between organization units and locations, many to many, in module locations; both-way reads, the not-linked movement rule, unit and location stay separate fields"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b6d91d665
     stage: S7
     gh: 3586
     # Source: owner decisions D-061 and D-063 of 2026-10-31 and D-065 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md; D-061: "the two trees are independent, linked many to many, may diverge later"); ai-dala-portfolio/architectures/assets.md (section "Three modules and one common layer": "Links org unit <-> location (many to many)"; section "The two trees": "A link table says which units use which locations and the other way round (a warehouse location may hold goods of several units; a unit may sit in several buildings). An asset's unit and its location are separate fields, never derived from each other"; "Review findings still to resolve" item 8: "Rules for a movement whose org unit and location are not linked", item 6: "Intangible assets have no location"); letflow-team/project/assets-gap-analysis.md (section 2: "Org to location link: only location_node.org_site_id, one site per location, not validated. No many-to-many link."; risk 5); REQ-642 description point (1) (the link belongs to locations, which then declares depends_on ["org"]) and its open question on the not-linked movement rule; docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D2 read API, D3.6 declarative id strings, D6 prefix rule, D7 managed types); docs/migration/decisions/0006 D2 (no tenant_id column). Code read: lib/letflow/modules/locations/locations.ex, lib/letflow/modules/org/org.ex (member?/3, safe_text?/1), lib/letflow/modules/read_api.ex, lib/letflow/modules/installs.ex (dependency_not_installed), lib/mix/tasks/letflow.check_boundaries.ex (Rule 4), priv/modules/locations/entity_definitions/location_node.json, priv/modules/org/entity_definitions/org_unit_membership.json, docs/runbooks/wms-foundation.md (section "Locations module limits"). owner decision D-066 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: "Storage of trees and master data"; point 2 "the location tree uses a parent link with a real foreign key inside its pack, no path in json, no depth limit"; point 3 "master data ... uses real columns, real foreign keys and unique indexes declared in each pack ... types already deployed on QA get an upgrade path first") and its evidence letflow-team/project/tree-and-master-data-storage.md (sections c and d). Written by the business analyst (T-1044) 2026-10-31; amended for D-066 by the business analyst (T-1086) 2026-11-02 (location_id a foreign key, org_unit_id checked in code). Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -46634,7 +46658,8 @@ requirements:
   - id: REQ-643
     title: "Assets A1: employees as their own records with an optional user link, positions in the roster, in module org; the materially responsible person and the actual user point to an employee (amends decision 0050 D1 and D4)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: eaa1f1e49, bba3ff075
     stage: S7
     gh: 3584
     # Source: owner decisions D-065 and D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: names and employee ids of the materially responsible person and the actual user; employees visible only to users who can see their unit); owner decisions D-060, D-061, D-063 of 2026-10-31 (ai-dala-portfolio/DECISIONS.md; D-061: "shared master data (organization tree, location tree, employees, codes) belongs to neither"; "employees are their own records, separate from user accounts"); ai-dala-portfolio/architectures/assets.md (sections "The model": stock dimension Responsible, asset dimensions MaterialResponsible and ActualUser, "Responsible and actual user are both kept on an asset"; "The two trees": "Organization tree: units of unlimited depth, roster (positions), employees"; "Review findings still to resolve" items 1 and 3); letflow-team/project/assets-gap-analysis.md (section 2 "Employees, positions, roster: absent", risk 4 "No people model: ActualUser and Responsible need employees who may have no login"); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D1 "No employee entity" and "position (org) ... listed for naming only"; D2 read API; D3 reference contract; D4 "there is no employee record"; D6 prefix rule; D7 managed types); REQ-642 (A0, pending: employees and positions placed in org); docs/migration/decisions/0006 D2 (no tenant_id column in tenant-schema tables). Code read on main: lib/letflow/modules/org/org.ex (@types, manifest, lookup/2, active?/2, member?/3, safe_text?/1), lib/letflow/modules/read_api.ex, lib/letflow/modules/installs.ex (install is first-install only; check_reactivatable/2 answers upgrade_required when the manifest hash differs), lib/letflow/entities/type_access.ex (default-allow read of a type), priv/modules/org/entity_definitions/*.json, priv/modules/org/generate_pack.exs, docs/runbooks/wms-foundation.md section "Org module limits". Tests read: test/letflow/modules/org/entity_definitions_test.exs (D-01 asserts no org_position file), registration_test.exs and test/letflow/modules/locations/registration_test.exs (both pin the four org types), install_test.exs (pins four promoted types), read_api_test.exs, runbook_test.exs, pack_drift_test.exs, org_fixture.exs. owner decision D-066 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: "Storage of trees and master data"; point 2 "the location tree uses a parent link with a real foreign key inside its pack, no path in json, no depth limit"; point 3 "master data ... uses real columns, real foreign keys and unique indexes declared in each pack ... types already deployed on QA get an upgrade path first") and its evidence letflow-team/project/tree-and-master-data-storage.md (sections c and d). Written by the business analyst (T-1041) 2026-10-31; amended for D-066 by the business analyst (T-1086) 2026-11-02 (foreign keys inside the org pack, every field queried). Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -46730,7 +46755,8 @@ requirements:
   - id: REQ-648
     title: "Assets A5: codes module skeleton: a code record per tag or label (barcode, QR, EPC, TID) with an immutable id, a status and a value history, a separate assignment history so RFID tags can be reused, and a read API that resolves a scanned text through the open assignment only"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: d9f967f71
     stage: S7
     gh: 3588
     # Source: owner decisions D-060, D-061 ("shared master data (organization tree, location tree, employees, codes) belongs to neither"), D-062 (label printing in the first version) and D-063 of 2026-10-31, D-058 of 2026-10-30 (point (4): scanning an unknown code offers to assign it; point (8): case-sensitive match), D-065 of 2026-11-02 ("Codes follow a tag lifecycle (RFID reuse): a code record (not assigned, assigned, retired for good) plus an assignment history; one active assignment at a time; release before reassign; history never deleted"; "an Inventory Object is its own record with its codes"), D-066 of 2026-11-02 (storage of master data, see "Storage" below) and D-067 of 2026-11-02 (point (3): codes visible tenant-wide, a scan still checks the target's scope) (ai-dala-portfolio/DECISIONS.md); the owner's RFID rule and its addition of 2026-11-02 as given in the phase A fix task F5 (T-1085): tags are expensive and reused; the code record id is immutable; the code value (EPC or TID of a rewritable tag) may change, old values kept in the history; kinds barcode, qr, epc, tid; start with the code text unique in the tenant and name per-target uniqueness as a possible future change; ai-dala-portfolio/architectures/assets.md ("Three modules and one common layer": "Codes (barcode, QR, RFID text) for any object"; "Inventory Objects: very valuable single items counted one by one, each with linked codes"; review finding 9); letflow-team/project/assets-gap-analysis.md (section 3 "Codes: absent as a feature", rough order step 2 "codes master and lookup by code"); letflow-team/project/tree-and-master-data-storage.md (the F6 analysis behind D-066); letflow-team/project/assets-access-model.md (the F7 analysis behind D-067); docs/requirements.yaml REQ-642 (description point (1): codes in a new foundation module codes with depends_on [], the target stored as an entity type name plus a record id, validated by the consumer through the owning module's lookup; point (5): ledger slot values hold the master record id), REQ-663 (W5, the write functions over this model), REQ-625 (the locations skeleton whose shape this copies); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D2 read API, D3.1 a business code is unique but never the referenced key, D3.2 retire never delete, D3.5 validation lives in the referencing module, D3.6 declarative-only references, D6 type prefix, D7 managed lock); docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (OQ-23 not decided); docs/migration/decisions/0006 D2 (no tenant_id column). Code read: lib/letflow/modules/locations/locations.ex, priv/modules/locations/ (entity_definitions/location_node.json, pack.json, generate_pack.exs), lib/letflow/modules/read_api.ex (lookup/3; active?/3 reads the field "active", which the code types do not have), lib/letflow/entities/definition/validator.ex (@field_types includes :enum and :datetime), lib/letflow/entities/record/latest.ex (get_live/3), lib/letflow/entities/records.ex (unique_violation_from_constraint/2), lib/letflow/modules/catalog.ex (entry_modules/0, validate_manages_entity_types/1), lib/letflow/routers/tenant_modules.ex, config/config.exs (config :letflow, :modules), test/letflow/modules/locations/ (install_test.exs, locations_fixture.exs, read_api_test.exs, runbook_test.exs), test/letflow/modules/catalog_test.exs, test/letflow/api/permission_matrix_test.exs, docs/runbooks/wms-foundation.md. Written by the business analyst (T-1045) 2026-10-31; amended by the business analyst (T-1085, phase A fix F5) 2026-11-02 to the code record and assignment history model. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -46869,7 +46895,8 @@ requirements:
   - id: REQ-649
     title: "Assets A2: organization tree depth bound raised from 12 to 40, several companies with their own BIN in one tree, and the rules for balances, grants and links when an org unit is moved or retired (amends decisions 0050 and 0051 D3)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: a1f4e7a34
     stage: S7
     gh: 3596
     # Split note (T-1080, 2026-11-02): this entry was merged into REQ-644 (A4) by two sibling tasks that both took REQ-644 (T-1042 for A2, commit 9d2fe55cd; T-1044 for A4, commit 612017611). It takes the next free id; issue 3586 (REQ-644) is the A4 issue and stays with REQ-644. The text below is the A2 text of commit 9d2fe55cd, unchanged.
@@ -46963,7 +46990,8 @@ requirements:
   - id: REQ-650
     title: "Assets A6b-1: xlsx reading for the record import: a dependency decision record, limits, and a converter behind the import route for types that are not module-managed"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f0ea54da4
     stage: S7
     gh: 3603
     # Source: owner decision D-062 of 2026-10-31 (ai-dala-portfolio/DECISIONS.md: "First version includes ... xlsx"); ai-dala-portfolio/architectures/assets.md (section "Reports and import": "Excel import and export (as Qoimeks has) for the catalog, opening balances, and asset lists"; table "What Letflow has today": "Excel | CSV and JSON only, no xlsx"; phase table row A "Trees, links, codes, import"); letflow-team/project/assets-gap-analysis.md (section 3: "No .xlsx anywhere. Import refuses module-managed types"; order step 6 "Excel .xlsx (new)"); portfolio-manager phase A review of 2026-11-02, point 6a (task T-1082). Decisions read: docs/migration/decisions/0033-pdf-qr-rendering-dependencies.md (the precedent for a dependency decision: reason, licence, rejected options, mix.exs comment). Code read on main: mix.exs (no xlsx or zip dependency; the dependency comments of pdf and eqrcode), lib/letflow/entities/csv_import.ex (convert/3, the header rules, @refusals, the per-cell coerce/3 reasons csv_invalid_integer, csv_invalid_decimal, csv_invalid_boolean, csv_invalid_date, csv_invalid_datetime, csv_invalid_json, csv_invalid_localized_text), lib/letflow/routers/entities/record_import.ex (handle_import_records/2, @import_record_cap 200, csv_request?/1, csv_body/4, @csv_refusal_details, merge_rows/3 with "line" and the error "type" and "header"), lib/letflow/plugs/csv_body_parser.ex, lib/letflow/plugs/api_pipeline.ex (Plug.Parsers root length 2_097_152, CsvBodyParser keeps it), lib/letflow/repository/attachments.ex (@max_upload_bytes 26_214_400). Hex metadata read with mix hex.info on 2026-11-02: xlsx_reader 0.8.12 (released 2026-06-17, Licenses Apache-2.0, dependencies saxy ~> 1.5 and decimal optional), saxy (Licenses MIT, 1.7.0 released 2026-10-30), xlsxir (last release 1.6.4 of 2019-03-12). Written by the business analyst (T-1082) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47032,7 +47060,8 @@ requirements:
   - id: REQ-651
     title: "Assets A6b-2: import path for module-managed master types: a module registers an import function, upsert by external ref only, references by external id, dry run, and the catalog item, unit and counterparty import"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 3531d1546, 8e8658e3a
     stage: S7
     gh: 3602
     # Source: owner decisions D-061 ("shared master data ... belongs to neither"), D-062 (xlsx in the first version) and D-066 of 2026-11-02 (master data stays entity records with real columns, ai-dala-portfolio/DECISIONS.md); ai-dala-portfolio/architectures/assets.md (section "Reports and import"); letflow-team/project/assets-gap-analysis.md (section 3 "Import refuses module-managed types", order item 2 "import for managed types (new)"); portfolio-manager phase A review 2026-11-02 point 6a. Decisions read: docs/migration/decisions/0057-wms-customer-draft-reconciliation.md (D1 masters carry a nullable external_ref, no inbound master sync; D12 the pilot is seeded "through the generic idempotent import (REQ-505)"); 0050 D7 (managed types are written only by their module); REQ-505 design lib/letflow/design/gh2659-external-ref-idempotent-import.md (the record-level external_ref on entity_record_latest, rejected the field_values form). Requirements read: REQ-604 description (the generic import answers 403 entity_type_managed, "the seeding path of decision 0057 D12 is an open question ... and a separate requirement"), REQ-474, REQ-647. Code read on main: lib/letflow/routers/entities/record_import.ex (handle_import_records/2 and its :managed clause, import_scope_check/6, run_import_mode/7), lib/letflow/entities/record_access.ex (write/3 returns :managed), lib/letflow/entities/import_upsert.ex (precheck, run, @error_reasons), lib/letflow/entities/records.ex (upsert_record_by_external_ref/3 and /4 with an authority, outcomes created, updated, unchanged), lib/letflow/entities/managed_types.ex (owner_for!/1 callers only inside the entry module's directory; test/letflow/entities/managed_types_callers_test.exs pins the callers), lib/letflow/modules/catalog.ex (manifest validation, :write_handlers precedent), lib/letflow/modules/catalog_items/catalog_items.ex, priv/modules/catalog_items/entity_definitions/catalog_uom.json, catalog_item.json (base_uom_id) and catalog_counterparty.json, priv/permission_matrix/effective.golden (TENANT_ADMIN EntitiesRecordsImport true), docs/roles.md. Written by the business analyst (T-1082) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47107,7 +47136,8 @@ requirements:
   - id: REQ-652
     title: "Assets A6b-3: import of the location tree through the location write functions: parents by external id, re-import moves and updates, dry run"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b141a380e
     stage: S7
     gh: 3601
     # Source: owner decisions D-061, D-062 and D-066 of 2026-10-31 and 2026-11-02 (ai-dala-portfolio/DECISIONS.md; D-066 point 2: the location tree uses a parent link, tree rules enforced by the writer); ai-dala-portfolio/architectures/assets.md (sections "The two trees" and "Reports and import"); portfolio-manager phase A review 2026-11-02 point 6a. Requirements read: REQ-645 (create_node/3, its refusals, the address patterns), REQ-646 (move_node/4, update_node/4 with code not changeable, retire_node/3), REQ-651 (the managed import path, references by external id, dry run). Code read on main: priv/modules/locations/entity_definitions/location_node.json, lib/letflow/modules/locations/locations.ex. Written by the business analyst (T-1082) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47144,7 +47174,8 @@ requirements:
   - id: REQ-653
     title: "Assets A6b-4: xlsx export of record lists with a writer dependency, for the catalog and any type the caller may export"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c12cccd41
     stage: S7
     gh: 3600
     # Source: owner decision D-062 of 2026-10-31 (ai-dala-portfolio/DECISIONS.md: xlsx in the first version); ai-dala-portfolio/architectures/assets.md (section "Reports and import": "Excel import and export ... for the catalog, opening balances, and asset lists"); portfolio-manager phase A review 2026-11-02 point 6a ("and export where the plan says so"). Code read on main: lib/letflow/routers/entities.ex (handle_export_records/2: RequestAccess.check, Allowlist.load, Compiler.compile, Cursor.paginate, export_redact, the JSON document with record_export_schema_version, entity_type, exported_at, records and next_cursor; export_record_map/2 with record_id, field_values, deleted; permissions EntitiesRecordsExport and EntitiesRecordsExportUnredacted). Hex metadata read with mix hex.info on 2026-11-02: elixlsx 0.6.0 (released 2024-03-03, Licenses MIT, no dependencies listed). Written by the business analyst (T-1082) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47181,7 +47212,8 @@ requirements:
   - id: REQ-654
     title: "Assets A6b-5: import of organization units, positions, employees and lots through their module write functions"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b2f3db124
     stage: S7
     gh: 3599
     # Source: owner decisions D-061, D-062, D-065 and D-067 of 2026-10-31 and 2026-11-02 (ai-dala-portfolio/DECISIONS.md; D-067: employees are scoped by org unit, lots tenant-wide); ai-dala-portfolio/architectures/assets.md (section "The two trees": "Organization tree: units of unlimited depth, roster (positions), employees"); portfolio-manager phase A review 2026-11-02 points 6a and 6b (6b: organization units, employees, positions and lots have no write functions; org writes belong to REQ-495, which has no register entry). Requirements read: REQ-643 (org_position, org_employee, references declarative), REQ-647 (catalog_lot, item_id), REQ-651 (the managed import path). Code read on main: priv/modules/org/entity_definitions/org_unit.json (code, name, legal_entity_id and site_id required, parent optional), lib/letflow/modules/org/org.ex (no write functions). Written by the business analyst (T-1082) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47222,7 +47254,8 @@ requirements:
   - id: REQ-660
     title: "Assets phase A writes W1: write functions for legal companies and sites in module org (create, update, retire), with the 12-digit BIN check, one BIN per live legal company, and an audit entry per change"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 1855dfba4
     stage: S7
     gh: 3619
     # Source: owner decisions D-061, D-062 ("several legal entities") and D-065 of 2026-11-02 ("BIN is 12 digits, validated") in ai-dala-portfolio/DECISIONS.md; portfolio-manager phase A review 2026-11-02, point 6b (write functions and admin screens missing); letflow-team/project/assets-phase-a-implementation-plan.md (row 9 "F4 entries"); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D3.2 retire by active false, D3.5 validation in the writing module, D7 "Foundation records are written through the owning module's routes/actions"); REQ-649 (A2, point (2): one tree may hold units of several legal entities, "two live legal entities of one tenant must not share a bin; this entry does not add the constraint"). Code read on main: priv/modules/org/entity_definitions/org_legal_entity.json (code, name, bin required; bin not queried; constraints only on code and the external_ref pair) and org_site.json (legal_entity_id required, queried), lib/letflow/modules/org/org.ex (lookup/2, active?/2, no write function), lib/letflow/entities/managed_types.ex (owner_for!/1), lib/letflow/audit.ex (insert_entry/3 and its entry_attrs keys). Written by the business analyst (T-1083) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47370,7 +47403,8 @@ requirements:
   - id: REQ-661
     title: "Assets phase A writes W3: position and employee write functions in module org (create, update, transfer to another unit, retire), with the unit, position and user link checks and an audit entry per change"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f235e5e9d, bba3ff075
     stage: S7
     gh: 3617
     # Source: owner decisions D-061 ("employees are their own records, separate from user accounts") of 2026-10-31 and D-065 of 2026-11-02 ("responsible person and actual user hold employee ids") in ai-dala-portfolio/DECISIONS.md; portfolio-manager phase A review 2026-11-02, point 6b; REQ-643 (A1: the two types, their fields and unique constraints; "nothing checks that position_id names a position of the same org unit; that check belongs to the write functions of a later slice"); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D3.2, D3.5). Code read on main: lib/letflow/identity.ex (get_user/2 with opts :prefix, {:ok, user} or {:error, :not_found}), lib/letflow/modules/org/org.ex, lib/letflow/audit.ex. Written by the business analyst (T-1083) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47430,7 +47464,8 @@ requirements:
   - id: REQ-662
     title: "Assets phase A writes W4: link and unlink write functions for org units and locations in module locations, refusing a retired or unknown unit or location, with an audit entry per change"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 8a00ed743
     stage: S7
     gh: 3616
     # Source: owner decisions D-061 ("the two trees are independent, linked many to many") and D-065 ("a movement is refused when its org unit and location are not linked") in ai-dala-portfolio/DECISIONS.md; portfolio-manager phase A review 2026-11-02, point 6b; REQ-644 (A4: the type location_org_unit_link with location_id, org_unit_id, active and uq_location_org_unit_link over the pair; "no write function"; linked?/3); REQ-649 (A2 point (4): "a new link naming a retired unit is refused by the link writer through active?/2 (0050 D3.5), owed to A4"); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md (D3.5). Code read on main: lib/letflow/modules/locations/locations.ex (lookup/2, active?/2), lib/letflow/modules/org/org.ex (lookup/2). Written by the business analyst (T-1083) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47474,7 +47509,8 @@ requirements:
   - id: REQ-663
     title: "Assets phase A writes W5: code write functions in module codes: receive new tags in bulk as not assigned, assign, release, retire for good and change the value of a rewritable tag, with history and an audit entry per change"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b07febdea
     stage: S7
     gh: 3615
     # Source: owner decision D-065 of 2026-11-02 in ai-dala-portfolio/DECISIONS.md ("Codes follow a tag lifecycle (RFID reuse): a code record (not assigned, assigned, retired for good) plus an assignment history; one active assignment at a time; release before reassign; history never deleted"); the owner's RFID rule and its addition of 2026-11-02 as given in the phase A fix task F5 (the code record id is immutable; the code value of a rewritable tag may change, old values kept in the history; "The 'receive tags' step (bulk entry of new tags as not assigned) belongs in the write functions of F4"); portfolio-manager phase A review 2026-11-02, point 6b; REQ-648 (A5: module codes, depends_on [], "Write functions (assign a code, retire a code), routes, a web screen and import of codes" not in that slice); REQ-642 point (1) (the target is a type name plus a record id; the consumer validates the target, 0050 D3.5). Code read on main: lib/letflow/modules/read_api.ex (lookup/3 over a given type list, the shared core body of the foundation read API), lib/mix/tasks/letflow.check_boundaries.ex (Rule 4), lib/letflow/audit.ex. Written by the business analyst (T-1083) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47546,7 +47582,8 @@ requirements:
   - id: REQ-664
     title: "Assets phase A writes W6: lot write functions in module catalog_items (create, update, retire) with the item check and one lot code per item, and an audit entry per change"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e87753b2c
     stage: S7
     gh: 3614
     # Source: owner decision D-065 of 2026-11-02 ("lots with free-text producer, lot code unique per item, expiry optional") in ai-dala-portfolio/DECISIONS.md; portfolio-manager phase A review 2026-11-02, point 6b; REQ-647 (A6a: catalog_lot with item_id, code, producer, mark, expiry_date, active, the external_ref pair, unique over [item_id, code]; "The module ships no write functions ... so none are added"; item_lot_valid?/3). Code read on main: lib/letflow/modules/catalog_items/catalog_items.ex (lookup/2, active?/2, item_uom_valid?/3), lib/letflow/audit.ex. Written by the business analyst (T-1083) 2026-11-02. Not yet validated. Owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md, "Access model for the assets application": a function is a set of units, grants on a group, one row per unit; names of org units, legal entities and sites readable tenant-wide; tenant-wide and org-scoped types listed; no new reader role; declarations immutable, 0051 M4) and its evidence letflow-team/project/assets-access-model.md (sections 0, 4 and 6); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D1, D2, D6, D7, D11, M4); lib/letflow/entities/scope_declaration.ex; lib/letflow/modules/catalog.ex (rule 11). Amended for D-067 by the business analyst (T-1088) 2026-11-02.
@@ -47586,7 +47623,8 @@ requirements:
   - id: REQ-665
     title: "Assets phase A routes R1: module org routes and two write permissions for legal companies, sites, org units, positions and employees, held by the tenant administrator only"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: acf6be347, bba3ff075
     stage: S7
     gh: 3613
     # Source: portfolio-manager phase A review 2026-11-02, point 6b (admin screens to create, edit, move, retire and list); docs/migration/decisions/0050-foundation-modules-org-catalog-and-reference-contract.md D7 ("org_unit and org_unit_membership are written only through org module routes that require :UsersGroupsRolesManage (held by TENANT_ADMIN and PLATFORM_ADMIN)"; "permissions per route are for the designer"); docs/roles.md (UsersGroupsRolesManage row; the procurement "Module permissions" paragraph); docs/guides/adding-an-application-module.md sections 3 and 4 (a module "cannot grant a core permission", route_policies, mount /api/v1/modules/<module_id>/); lib/letflow/modules/catalog.ex (validate/1 rules {:core_permission_collision, _} and {:undeclared_route_permission, _}: a route policy names only an atom the module declares); lib/letflow/modules/procurement/procurement.ex and router.ex (precedent: module atoms with no role_grants, held by TENANT_ADMIN through the derived rule and PLATFORM_ADMIN through the platform clause; idempotency_key in the body; Response.not_found/1 for not found; 422 problems with a reason extension); lib/letflow/api/authorization.ex (TENANT_AUDITOR holds a closed explicit list); lib/letflow/api/route_scope.ex (fail-closed default class :tenant_wide) and test/fixtures/route_scope/tenant_wide_default_routes.txt (procurement module routes listed). Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47645,7 +47683,8 @@ requirements:
   - id: REQ-666
     title: "Assets phase A routes R2: module locations routes and a write permission for location nodes and org unit links, held by the tenant administrator only"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: cb002500b
     stage: S7
     gh: 3612
     # Source: portfolio-manager phase A review 2026-11-02, point 6b; REQ-645 and REQ-646 (create_node/3, move_node/4, update_node/4, retire_node/3; "a route, a permission, a role grant or a web screen" not in those changes); REQ-662 (link_unit_location/4, unlink_unit_location/4); REQ-665 (request and response rules); the same code sources as REQ-665 (lib/letflow/modules/catalog.ex, procurement precedent, route_scope.ex). Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47673,7 +47712,8 @@ requirements:
   - id: REQ-667
     title: "Assets phase A routes R3: module codes routes and a write permission to receive, assign, release, retire and rewrite codes, held by the tenant administrator only"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 94d21b5e4
     stage: S7
     gh: 3611
     # Source: portfolio-manager phase A review 2026-11-02, point 6b; owner decision D-065 (code lifecycle); REQ-663 (the five write functions); REQ-665 (request and response rules); the same code sources as REQ-665. Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47699,7 +47739,8 @@ requirements:
   - id: REQ-668
     title: "Assets phase A routes R4: module catalog_items routes and a write permission to create, update and retire lots, held by the tenant administrator only"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 83589a94e
     stage: S7
     gh: 3610
     # Source: portfolio-manager phase A review 2026-11-02, point 6b; REQ-664 (create_lot/3, update_lot/4, retire_lot/3); REQ-665 (request and response rules); the same code sources as REQ-665; lib/letflow/modules/catalog_items/catalog_items.ex (manifest permissions [], route_policies [], no router). Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47722,7 +47763,8 @@ requirements:
   - id: REQ-669
     title: "Assets phase A screens S1: web admin screens of module org for legal companies, sites and the org unit tree (list, create, edit, move, retire) in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: d3487db88, 7a2f7957b
     stage: S7
     gh: 3609
     # Source: portfolio-manager phase A review 2026-11-02, point 6b ("admin screens (web) to create, edit, move, retire and list"); owner decision D-062 (Russian and Kazakh in the first version) in ai-dala-portfolio/DECISIONS.md; REQ-665 (routes, permissions, error reasons); docs/guides/adding-an-application-module.md (web/src/modules/<id>/, ModuleDefinition); web code read on main: web/src/modules/registry.ts (REGISTERED_MODULES, the only importer of module code, ModuleGuard wrap), web/src/modules/types.ts (ModuleNavItem with permission), web/src/modules/exam/ (index.ts, examMessages.ts with en, ru and kk, ExamIntlProvider.tsx, __tests__/exam-i18n-grep.test.ts), web/src/api/entities.ts (entitiesApi.queryRecords, POST /entities/query, the only record-read route), web/tests/guards/forbidlist.ts. Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47768,7 +47810,8 @@ requirements:
   - id: REQ-670
     title: "Assets phase A screens S2: web admin screens of module org for positions and employees (list by unit, create, edit, transfer, retire, user link) in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 7e121e75e, d99995d85
     stage: S7
     gh: 3608
     # Source: portfolio-manager phase A review 2026-11-02, point 6b; owner decisions D-061 (employees are their own records) and D-062 (Russian and Kazakh); REQ-661 (rules), REQ-665 (routes, OrgEmployeesWrite), REQ-669 (common screen rules, the org web module). Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47795,7 +47838,8 @@ requirements:
   - id: REQ-671
     title: "Assets phase A screens S3: web admin screens of module locations for the location tree and the links to org units (list, create, edit, move, retire, link, unlink) in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 9360fc5fc, 74a4b0fa0
     stage: S7
     gh: 3607
     # Source: portfolio-manager phase A review 2026-11-02, point 6b; owner decisions D-061 (two independent trees linked many to many) and D-062 (Russian and Kazakh); REQ-645 and REQ-646 (free kinds, segment, address patterns, tree rules), REQ-662 (links), REQ-666 (routes, LocationsWrite), REQ-669 (common screen rules). Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47822,7 +47866,8 @@ requirements:
   - id: REQ-672
     title: "Assets phase A screens S4: web admin screen of module codes (receive tags in bulk, list by status, assign, release, retire, rewrite value, history) in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 006492abb, 4fe26f87b
     stage: S7
     gh: 3606
     # Source: portfolio-manager phase A review 2026-11-02, point 6b; owner decision D-065 (code lifecycle, RFID reuse) and D-062 (Russian and Kazakh); REQ-663 (rules), REQ-667 (routes, CodesWrite), REQ-669 (common screen rules). Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47848,7 +47893,8 @@ requirements:
   - id: REQ-673
     title: "Assets phase A screens S5: web admin screen of module catalog_items for lots (list by item, create, edit, retire) in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 0846fb287, 57f521464
     stage: S7
     gh: 3605
     # Source: portfolio-manager phase A review 2026-11-02, point 6b; owner decisions D-065 (lots with free-text producer, lot code unique per item, expiry optional) and D-062 (Russian and Kazakh); REQ-664 (rules), REQ-668 (routes, CatalogLotsWrite), REQ-669 (common screen rules). Written by the business analyst (T-1083) 2026-11-02. Not yet validated.
@@ -47872,7 +47918,8 @@ requirements:
   - id: REQ-674
     title: "Core: the org scope filter of decision 0051 works on a uuid scope column (scoped query, aggregate and by-id lookup), so that org-scoped master types with a uuid foreign key as scope column can be read by a scoped caller"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 5c78f1af9
     stage: S7
     gh: 3624
     # Source: owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: employees, org-unit/location links, assets, documents and balances are scoped by org unit) and its evidence letflow-team/project/assets-access-model.md (section 4); owner decision D-066 of 2026-11-02 (point 3: references inside a pack are real foreign keys) as written into REQ-642 point (7) and REQ-643 point (1) (org_position.org_unit_id and org_employee.org_unit_id are uuid REFERENCES org_unit); REQ-642 point (8) (the visibility table); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D6: one promoted, indexed scope column per scope-aware type, the predicate ANDed into the outermost WHERE, never a post-filter; D7: out-of-scope is the same 404 as absent; INV-8); code read on main: lib/letflow/entities/query/compiler.ex (kind_dynamic/3 binds the ids as type(^ids, {:array, :string}) in the fragment "? = ANY(?)"; binding_scope_kind/3 and relation_column_exists?/3), lib/letflow/entities/scoped_lookup.ex (column_predicate/2 and column_lookup/6 bind the set the same way), lib/letflow/tenant_provisioning.ex (entity_column_exists?/3, one information_schema.columns read), lib/letflow/entities/definition/ddl.ex (promoted_columns/1: a foreign_keys field becomes a uuid column). Observed by the business analyst on the team PostgreSQL on 2026-11-02: SELECT '11111111-1111-1111-1111-111111111111'::uuid = ANY(ARRAY['11111111-1111-1111-1111-111111111111']::text[]) answers "ERROR: operator does not exist: uuid = text". Written by the business analyst (T-1088) 2026-11-02. Not yet validated.
@@ -47918,7 +47965,8 @@ requirements:
   - id: REQ-675
     title: "Assets phase A screens S6: web admin screen to import master data from Excel (xlsx) with a template download, a dry run with results per row, a confirm step and a result summary, in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 8fae3bf7c, 1a2629826
     stage: S7
     gh: 3650
     # Source: owner decision of 2026-11-03 (task T-1140: "add an import screen to phase A", with a type picker, xlsx upload, a template per type, a dry run with results and errors per row before anything is written, a confirm step that runs the real import, a result summary, a clear message for files over the limits of REQ-650, permissions and scope like the other admin screens, D-067); owner decision D-062 (xlsx and Russian and Kazakh in the first version) and D-067 of 2026-11-02 (scope by org unit) in ai-dala-portfolio/DECISIONS.md; requirements read on origin/main: REQ-650 (limits, refusal texts), REQ-651 (managed import path, upsert only, references by external id, dry run), REQ-652 (location tree import), REQ-653 (xlsx export), REQ-654 (org and lot import, pending), REQ-669 (common screen rules, org web module), REQ-671 and REQ-673 (the locations and catalog_items web modules). Code read on origin/main c12cccd41: lib/letflow/routers/entities/record_import.ex (handle_import_records/2, @import_record_cap 200, @xlsx_refusal_details, check_dry_run/3 with :dry_run_not_offered for types that are not managed, check_managed_mode/2, import_scope_check/6 answering 404 for a scoped caller in upsert mode, import_results_ok/4 adding "dry_run" true, merge_rows/3 adding "line", import_reason_json/1), lib/letflow/plugs/api_pipeline.ex (Plug.Parsers root length 2_097_152, Letflow.Plugs.XlsxBodyParser), lib/letflow/entities/csv_import.ex (cell reasons csv_invalid_integer and the others), lib/letflow/entities/import_upsert.ex (error_reasons/0), lib/letflow/routers/entities.ex (handle_export_records/2, ?format=xlsx), lib/letflow/entities/xlsx_export.ex (build/3, sheet records header in definition order), lib/letflow/entities/query/types.ex (is_null, is_not_null valid for every field type), lib/letflow/entities/query/compiler.ex (combine_filters/1 ANDs the filters), lib/letflow/modules/catalog_items/catalog_items.ex (import_functions for catalog_uom, catalog_item, catalog_counterparty), priv/modules/{catalog_items,locations,org}/entity_definitions/*.json (every importable type has the fields external_ref_system and external_ref_id), web/src/modules/registry.ts and web/src/modules/types.ts (ModuleDefinition, getInstalledModuleDefinitions/2), docs/guides/adding-an-application-module.md section 11 (core code never names a module, decision 0039 D3), web/src/components/layout/AppShell.tsx (nav items with a permission), web/src/auth/access/types.ts (P has no EntitiesRecordsImport or EntitiesRecordsExport), web/src/api/client.ts (post/2 sends JSON, getBlob/2 is GET only), web/src/i18n/LoginIntlProvider.tsx and loginMessages.ts (a page-local IntlProvider with en, ru and kk), web/src/modules/exam/__tests__/exam-i18n-grep.test.ts, .github/workflows/ci.yml (the frontend gate excludes tests/e2e). Written by the business analyst (T-1140) 2026-11-03. Not yet validated.
@@ -48032,7 +48080,8 @@ requirements:
   - id: REQ-676
     title: "Assets B1: amendment of decision 0073: one transaction may post to two registers with the same document id, the shared ledger tables partitioned by ledger id, and the speed test plan with separate tables as the fallback (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 14c438b13
     stage: S7
     gh: 3666
     # Source: ai-dala-portfolio/architectures/assets.md (sections "The model", "The gray zone", "What Letflow has today", "Decisions of 2026-10-31"); letflow-team/project/assets-gap-analysis.md sections 1, 4 and 6; owner decisions D-061 (one transaction may post to two registers, needs a change to 0073 D8), D-062 (shared ledger tables partitioned by ledger id, proven by a speed test, fallback separate tables), D-063 (phase gates), D-065, D-066, D-067 and D-073 (phase B specifications before GATE A, no phase B implementation before it) in ai-dala-portfolio/DECISIONS.md. Product files read on origin/main 83589a94e: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D7 D-L2, D-L3, D-L12; D8; Consequences slice table; Open OQ-2), lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 7.1, 7.2, 7.4 (the static check module_writes_multiple_ledger_postings and the run-time merge-function check), 7.6 (the T-LD-1 exit criterion) and 13 (test T-LD-1), priv/repo/migrations/20261031100001_create_ledger_tables.exs (the four tables, their primary keys and unique keys), lib/letflow/tenant_provisioning.ex (the manifest row of that migration), test/support/tenant_fixture.ex (@expected_tenant_tables lists ledger_balance, ledger_counter, ledger_entry, ledger_leg), docker-compose.yml (image postgres:16), docs/migration/decisions/0076-master-data-layer.md (REQ-642, balances and movements scoped by the ledger scope slot), docs/WMS/WMS_Procurement_Requirements_Draft.md NF-01 and NF-02 (volumes and response-time targets still to be defined), docs/migration/decisions/0003-ecto-schema-strategy.md (Postgres requires the partition key in every unique index). Written by the business analyst (T-1144) 2026-11-03. Not yet validated.
@@ -48092,7 +48141,8 @@ requirements:
   - id: REQ-681
     title: "Assets B2: decision record for operations accounting without period close: balance as of a date from the movements, movement documents fixed once issued, the 96-hour backdating limit and the real receipt date kept as a field, and the audit trail of the assets application (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: d96863b59
     stage: S7
     gh: 3672
     # Source: ai-dala-portfolio/architectures/assets.md (sections "The model", "Decisions of 2026-10-31" (no period close; balance as of a date from the movements; documents fixed once signed; the 96-hour backdating limit; audit trail), "Reports and import" (government lists carry the receipt date), "Access requirements"); letflow-team/project/assets-gap-analysis.md (summary row "Opening balances, old dates" quoted in assets.md: keep the real receipt date as a field; sections 1, 4 and 6); owner decisions D-061, D-062, D-063, D-065, D-066, D-067 and D-073 in ai-dala-portfolio/DECISIONS.md. Product files read on origin/main ccb8e590c: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-L5 time basis, D-T lateness cap 96 hours default and 720 hours maximum, D8, Consequences "period close" out of scope); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 8.1 to 8.4 (event_time, posting_time, the as-posted and as-of event-time bases, what every report states), 10 (reversal: its own event_time), 14.1 (declarative_posting carries event_time, document_type, document_id; balances/5 and its report type); priv/repo/migrations/20261031100001_create_ledger_tables.exs (event_time, client_event_time, document_type, document_id columns, the index ledger_entry_document_index); docs/migration/decisions/0056-versioned-documents.md (D1 status machine, D4 immutability trigger, D6 signatures direction only, D9 audit events); lib/letflow/documents.ex (issue/2, cancel/3, verify_binding/4; issue takes the document row, the sequence row and the audit chain in one transaction); docs/migration/decisions/0061-engine-lock-order-platform-invariant.md (item 6 the audit chain row); lib/letflow/audit.ex (append_multi/4, insert_entry/3, list_entries/1, verify_chain/2); lib/letflow/routers/audit.ex (the audit list route and its filters, permission AuditRead); docs/roles.md (AuditRead: PLATFORM_ADMIN, PROCESS_OPERATOR, TENANT_ADMIN, TENANT_AUDITOR, tenant scope); the phase A writers lib/letflow/modules/org/masters.ex, lib/letflow/modules/org/units.ex, lib/letflow/modules/org/people.ex, lib/letflow/modules/locations/links.ex, lib/letflow/modules/codes/writes.ex, lib/letflow/modules/catalog_items/lots.ex (each writes its own audit action). Written by the business analyst (T-1145) 2026-11-03. Not yet validated.
@@ -48154,7 +48204,8 @@ requirements:
   - id: REQ-637
     title: "WMS stock ledger slice L2b: reversal posting, authorize/3, balances/4, entries/3, reconcile/2 on the core ledger (decision 0073, note gh2657 sections 10, 11, 14.1, 17 L2b)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: cd97bf93f, 1344de47b, f0bac9a0b
     stage: S7
     gh: 3559
     description: >
@@ -48270,7 +48321,8 @@ requirements:
   - id: REQ-682
     title: "Assets B6: amendment of decision 0073 for the scoped read of balances and movements: a scoped user reads only the rows of units in its grants, totals count visible rows only, a hidden parent's rollup is labelled as the user's units in it, and the other side of a transfer to or from a hidden unit is masked (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 2b5170467, f1402b7fd
     stage: S7
     gh: 3679
     # Source: owner decision D-067 of 2026-11-02 (ai-dala-portfolio/DECISIONS.md: "scoped by org unit: employees, org-unit-location links, assets, documents, balances ... Phase B needs a read slice for balances of a scoped user (visible rows only, hidden parent rollup 'your units in P', masked other side of a transfer). The declaration of a type cannot change once set (0051 M4)"); D-066 (org tree path in the scope table, depth 40); D-065 (a unit with a balance cannot be retired; employees visible only to users who can see their unit); D-061 and D-062 (two registers, stock and asset); D-073 (phase B specifications before GATE A, B6 is amended if the GATE A check changes phase A); D-074 (the held ledger tasks run after B1). Access analysis letflow-team/project/assets-access-model.md sections 0, 1 and 5 (read, not copied into the product). Product files read on origin/main 8fae3bf7c: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D2 opaque slots, D8, D9 OQ-21, Consequences slice table L2b, L4, L6, Open OQ-13); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 4.2 (scope_ref on ledger_entry, not in any balance key), 4.3 (k1..k8 text COLLATE "C"; indexes (ledger_id, k1, k2, posting_seq) and (ledger_id, k2, k1, posting_seq)), 4.4 (ledger_balance primary key (ledger_id, k1..k8)), 14.1 (authorize/3 requires Scope.allowed_set == {:ok, :all}; balances, entries, reconcile), 14.3 (rule 12 key scope_slot names an existing slot, independent of rule 11 scope_declarations), 16.2 (L6 enforces the registered scope_slot for posting); priv/repo/migrations/20261031100001_create_ledger_tables.exs (scope_ref text, k1 non-empty CHECK, the leg and balance indexes); docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md (D2 subtree on the current tree, D6 predicate in the outermost WHERE before count and total, D7 lists omit and totals exclude out-of-scope rows, same 404, same query count, Amendment 2026-10-31 A2); lib/letflow/api/scope.ex (allowed?/3, allowed_set/2 with {:ok, :all}, {:ok, :none}, {:ok, {:nodes, ids}} of LIVE descendants, ScopeSetError fail closed; principal_from_conn/1); lib/letflow/scope_node_paths.ex (ancestors/2, descendants_of/2, allowed_node_ids/2, cap 50_000); lib/letflow/modules/org/masters.ex (ScopeNodePaths.write({:insert, record_id, parent}, prefix): the scope node id of an org unit is its record id); docs/requirements.yaml REQ-642 point (8) (VISIBILITY TABLE row "balances and movements, scoped by the ledger scope slot (the org unit), phase B", and its Balances sentence), REQ-676 (B1). The slice L2b requirement is drafted in the held engine task T-0922 (branch team/T-0922, not on origin/main); its id is not cited here. Written by the business analyst (T-1149) 2026-11-03. Not yet validated.
@@ -48344,7 +48396,8 @@ requirements:
   - id: REQ-677
     title: "Assets B3: opening balances of the stock register and its xlsx files: a decision record for the human-started opening balance document without backdating, the later service-posting path after ledger slice L5, the xlsx import of opening lines and the xlsx export of balances and movements (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 8d02756f6, 1028c651f
     stage: S7
     gh: 3677
     # Source: ai-dala-portfolio/architectures/assets.md (sections "The model", "Reports and import": "Excel import and export ... for the catalog, opening balances, and asset lists"; "What Letflow has today", row "Opening balances, old dates": "Event time at most 96 hours back (720 maximum); postings by a service (import) refused until slice L5. Keep the real receipt date as a field; plan opening balances as a human-started workflow or after L5"; "Review findings" item 4: price and value live on the document, not in the register); letflow-team/project/assets-gap-analysis.md sections 1 and 3 (Excel row) and 6 (order item 6); owner decisions D-061 (two read-only registers, corrections by new entries), D-062 (xlsx in the first version; balance as of a date; the ledger's backdating limit; no period close), D-063 (phase gates), D-065, D-066, D-067 and D-073 (phase B specifications only, before GATE A) in ai-dala-portfolio/DECISIONS.md; docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-T lateness cap 96 hours, registration value capped at 720 hours, no override; D-L12 SERVICE origin refused with ledger_origin_not_supported and its lifting conditions (a) to (d); D-C sign rules per cause; D-P (D7) and D9 OQ-20: no master, version or retired-master checks in L1..L4, master checks only in slice L7; the slice table rows L4, L5, L7 and the PILOT GATE; OQ-11 role grants decided in L4); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 7.6 (bounds: 200 legs per posting), 8.1 to 8.4 (event_time of an online posting equals posting_time; the two report bases; the report header fields), 9.1 (the posting command: legs with attrs and document_line_id, document_type, document_id, client_op_id required, 256 KiB cap), 9.2 (idempotency per subject_id and client_op_id) and 10 (reversal); lib/letflow/design/gh2658-wms-stock-dimensions.md line 67 (receipt date is event_time or posting_time, no slot); docs/migration/decisions/0077-xlsx-import-export.md D1 to D3, D5, D7 and D8; lib/letflow/entities/xlsx_import.ex (Letflow.Entities.XlsxImport.convert/3), lib/letflow/entities/xlsx_export.ex (Letflow.Entities.XlsxExport.build/3), lib/letflow/routers/entities/record_import.ex (@import_record_cap 200); docs/WMS/WMS_Procurement_Requirements_Draft.md NF-08 (cut-over and opening balance migration by warehouse) and CS-01 (opening plus receipts minus issues equals closing; export XLSX; the time basis on each report); register entries REQ-620, REQ-621, REQ-641, REQ-642 to REQ-654, REQ-675 and REQ-676. Written by the business analyst (T-1146) 2026-11-03. Not yet validated.
@@ -48401,7 +48454,8 @@ requirements:
   - id: REQ-683
     title: "Module upgrade slice 2b: the ENTITY_RECORD_MIGRATED event type registered per tenant, the projector fold clause that merges migrated keys, and the internal writer Letflow.ModuleUpgrade.Writer behind an opaque capability and a dedicated boundary rule (decision 0055 D3, D12 step 2b)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: dbf90e388
     stage: S7
     gh: 3681
     # Source: docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D3 (bullets "Migration writes APPEND EVENTS", "No new entity_def_version on MIGRATED (ruling)", "Consumers of MIGRATED events", "Reachability of the internal write (hooks-bypass)", "Migration writes bypass tenant script hooks and webhooks"), D12 step (2b), acceptance-criteria candidates AC16, AC20 and AC27. Product files read on origin/main 8fae3bf7c: lib/letflow/entities/event_types.ex (@event_type_specs, record_event_names/0, seed!/1), lib/letflow/tenant_provisioning.ex (replay_migrations/2, maybe_seed_entity_event_types/2, replay_all_pending/0), lib/letflow/entities/record/projector.ex (fold_record_events/3 and its apply_event/3 clauses), lib/letflow/entities/records.ex (append_command/4, upsert_record_latest/3, dual_write_promoted_columns/3, maybe_check_record_version/2, @command_event_types), lib/letflow/event_store.ex (append_multi/3, lock_instance_sequence/3), lib/letflow/entities/handler_writes.ex (lock_types/3,4), lib/letflow/entities/record_history.ex (page_query/3), lib/letflow/routers/entities/record_history.ex (history_item/5), lib/letflow/api/response.ex (public_event_payload/3, @entity_record_event_types), lib/letflow/entities/managed_types/tamper_inventory.ex (@record_event_types), lib/letflow/idempotency/squat_audit.ex (@client_types), lib/letflow/idempotency.ex (@server_prefixes, @reserved_prefixes), lib/letflow/entities/import_upsert.ex, lib/letflow/event_store/retention_operations.ex and partition_maintenance.ex (keep_forever_event_types/0), lib/letflow/webhooks.ex (deliver/3), lib/mix/tasks/letflow.check_boundaries.ex (classify_edge/2), docs/migration/decisions/0061-engine-lock-order-platform-invariant.md item 5. Tests read: test/letflow/tenant_provisioning_event_seed_test.exs, test/letflow/entities/records_test.exs (AC1 describe), test/letflow/idempotency_test.exs (server prefix map), test/support/tenant_template.ex (migration_fingerprint_comment/0), test/letflow/event_store_append_census_test.exs, test/letflow/modules/catalog_items/runbook_test.exs (records.ex line pins), test/letflow/entities/field_values_consumers_guard_test.exs. Written by the business analyst (T-1037) 2026-11-03. Not yet validated.
@@ -48466,6 +48520,7 @@ requirements:
     title: "Assets B4: specification of the six stock workflow documents (receipt, issue, transfer, hand over, return, write off) over plain tables: fields, ledger legs per cause, master checks, life cycle, and price and value on the document only (docs only)"
     owner: CODE-DESIGNER
     status: pending
+    # synced 2026-12-22: no implementation commit names this id
     stage: S7
     gh: 3670
     # Source: ai-dala-portfolio/architectures/assets.md (sections "The model", "The gray zone", "Workflows (universal rules over plain tables)", "Phases" row B, "Decisions of 2026-10-31", "Review findings still to resolve" items 3, 4, 7 and 8, "Open questions" 4 and 6); letflow-team/project/assets-gap-analysis.md sections 1, 2, 4 and 6 (order item 4 "Stock workflows and counts"); owner decisions D-060, D-061, D-062, D-063, D-065, D-066, D-067, D-073 and D-074 in ai-dala-portfolio/DECISIONS.md. Product files read on origin/main ccb8e590c: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D6, D7 D-L3, D-L12, D-T, D-C, D-P; D8; D9 OQ-21; Consequences cost note and slice table; Open OQ-11, OQ-23), lib/letflow/design/gh2657-wms-stock-ledger-core.md section 14.3 (rule 12: causes with sign_rule positive, negative, zero_sum_by_slot_1 or any, reason_required, permissions post, reverse, read, reconcile, scope_slot; posts_ledger; the posting handler still needs a managed bookkeeping target), lib/letflow/design/gh2658-wms-stock-dimensions.md section 2 (the earlier WMS slot list, not the assets slot set), lib/letflow/design/gh2654-decimal-exact-strings.md section 1 (decimal_strict), docs/migration/decisions/0076-master-data-layer.md (R3 item 4, R4, R6, R7 visibility table row "Asset cards, receipt/transfer/count documents: scoped by org unit" and ruling 2, owner answers 2, 3 and 6), docs/requirements.yaml entry REQ-676 (B1). Read functions grepped on origin/main: Letflow.Modules.CatalogItems.active?/2, item_uom_valid?/3 and item_lot_valid?/3 (lib/letflow/modules/catalog_items/catalog_items.ex), Letflow.Modules.Locations.active?/2 and linked?/3 (lib/letflow/modules/locations/locations.ex), Letflow.Modules.Org.active?/2 and active_employee?/2 (lib/letflow/modules/org/org.ex), Letflow.Modules.Codes.resolve/2 (lib/letflow/modules/codes/codes.ex); priv/modules/catalog_items/entity_definitions/catalog_counterparty.json. Written by the business analyst (T-1147) 2026-11-03. Not yet validated.
@@ -48533,7 +48588,8 @@ requirements:
   - id: REQ-680
     title: "Assets B5: counts (inventory taking) decision record: count order, commission, count sheet with typed or keyboard-scanner input on the web, differences sheet posted as ledger entries, signatures, and low-value items counted by quantity (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 54faa23a1
     stage: S7
     gh: 3674
     # Source: ai-dala-portfolio/architectures/assets.md (sections "Workflows", "The gray zone", "Decisions of 2026-10-31" (count paperwork: order, commission, count sheet, differences sheet, signatures), "Review findings" items 3 and 5, phase B row: counts with typed or keyboard-scanner input on the web); letflow-team/project/assets-gap-analysis.md sections 3 (counts designed only as WMS draft items WM-12 and WM-13) and 6 (risk 6, mobile is online only); owner decisions D-061, D-062 (signed documents fixed, balance as of a date, backdating limit, audit trail, count paperwork in the first version), D-063, D-065 (Inventory Object is its own record with its codes; responsible person holds an employee id), D-066, D-067 (documents and balances scoped by org unit; codes visible tenant-wide, a scan still checks the target's scope) and D-073 (phase B specifications before GATE A, no implementation) in ai-dala-portfolio/DECISIONS.md. Product files read on origin/main ccb8e590c: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-C sign rules, D-T lateness cap 96 hours, D-L5 time basis, D-L12 SERVICE origin refused, D8, the out-of-scope line 'counts and variance'), docs/migration/decisions/0056-versioned-documents.md (D6 signatures is DIRECTION only, method internal_ack, reserved DocumentsSign and document.signed), docs/migration/decisions/0075-versioned-documents-render-after-numbering-commit.md ('Signatures (D6) are not here'), docs/migration/decisions/0076-master-data-layer.md (code-scan routes check scope on the target and return the same 404 for an out-of-scope target as for an unknown code), lib/letflow/modules/codes/codes.ex (resolve/2 and its results :not_found, :code_retired, :assignment_conflict, not_assigned with nil target), lib/letflow/documents.ex (issue/2), docs/WMS/WMS_Procurement_Requirements_Draft.md WM-12 and WM-13, docs/roles.md. Written by the business analyst (T-1148) 2026-11-03. Not yet validated.
@@ -48590,7 +48646,8 @@ requirements:
   - id: REQ-684
     title: "WMS stock ledger slice L3a: the ledger manifest key and its Catalog rule, posts_ledger on write handler specs, ManifestHash coverage, Letflow.Ledger.Policy and the policy allowlist scan, boundary Rule 8, activation checks for posting lines (decision 0073 slice table row L3, A2)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 87e80b283
     stage: S7
     gh: 3698
     description: >
@@ -48670,7 +48727,8 @@ requirements:
   - id: REQ-685
     title: "WMS stock ledger slice L3b: HandlerWrites.post/3 and handler_post.ex, Capability.mint/4 with the deferred refusal, the run-time authority step (credential, roles from the database, scope), the per-transaction posting plan and its one lock step (decision 0073 slice table row L3, A2, A3)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 651e8e7e1
     stage: S7
     gh: 3697
     description: >
@@ -48735,7 +48793,8 @@ requirements:
   - id: REQ-686
     title: "WMS stock ledger slice L3c: the failure channel and its 5-tuple, the credential from the task completion route, the ledger.posted audit entry, the decision 0061 amendment (class 5b, 0073 A3) with tests T-LK-1 to T-LK-6 (decision 0073 slice table row L3, D8)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 46d8ea61a
     stage: S7
     gh: 3696
     description: >
@@ -48791,7 +48850,8 @@ requirements:
   - id: REQ-687
     title: "WMS stock ledger slice L4: module stock with its ledger registration and pure declare/2 policy, the stock_balance and stock_movement views, three read routes through Letflow.Ledger.authorize/3, and its runbook section; no master checks (decision 0073 slice table row L4)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 08cd23332
     stage: S7
     gh: 3707
     description: >
