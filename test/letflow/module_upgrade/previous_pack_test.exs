@@ -1,5 +1,6 @@
 Code.require_file("../modules/assets/assets_fixture.exs", __DIR__)
 Code.require_file("../modules/catalog_items/catalog_items_fixture.exs", __DIR__)
+Code.require_file("../modules/mes_core/batch_fixture.exs", __DIR__)
 
 defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   @moduledoc """
@@ -261,13 +262,27 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
   end
 
   @tag timeout: 180_000
-  test "REQ-928 AC6 mes_core 0.7.0 -> 0.8.0 is step-less, adds the batch ledger storage and rolls back",
+  test "REQ-928 AC6 mes_core 0.7.0 -> 0.8.0 keeps real records, adds the batch ledger storage and rolls back",
        ctx do
     {:ok, _} =
       Letflow.Modules.Installs.install("mes_core", Ecto.UUID.generate(),
         prefix: ctx.schema,
         rationale: "REQ-928 previous pack"
       )
+
+    uom = uom!(ctx.schema, "KG-AC6").record_id
+
+    m = %{
+      uom: uom,
+      item: item!(ctx.schema, "BREAD-AC6", uom).record_id,
+      lot_item: item!(ctx.schema, "FLOUR-AC6", uom).record_id
+    }
+
+    batch = Letflow.MesBatchFixture.batch!(ctx.schema, m)
+    records = mes_records(ctx.schema)
+
+    assert records |> Enum.map(&hd/1) |> Enum.uniq() ==
+             ~w(mes_batch_record mes_recipe mes_recipe_line mes_recipe_version mes_work_order)
 
     # a 0.7.0 tenant has no batch ledger partitions
     for table <- Map.values(Letflow.Ledger.Storage.partition_names("mes_core:batch")) do
@@ -288,6 +303,16 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
     assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
              "0.8.0"
 
+    assert mes_records(ctx.schema) == records
+
+    # a batch event posts for the pre-upgrade batch on the new ledger storage
+    alias Letflow.MesBatchFixture, as: B
+    definition = B.activate!(ctx.schema, [B.mes_line()])
+    task = B.start!(ctx.schema, definition, B.mes_vars(batch, "produce"))
+    holder = Letflow.Support.TokenMintFixture.role_holder!(ctx.schema, ["TENANT_ADMIN"])
+    assert {:ok, _} = B.complete(ctx.schema, task, holder)
+    assert Letflow.LedgerPostFixture.ledger_counts(ctx.schema) != {0, 0, 0, 0}
+
     back =
       post_json(ctx, "/api/v1/tenant/modules/mes_core/rollback", %{
         "target_version" => "0.7.0",
@@ -298,6 +323,17 @@ defmodule Letflow.ModuleUpgrade.PreviousPackTest do
 
     assert Repo.get_by!(TenantModule, [module_id: "mes_core"], prefix: ctx.schema).version ==
              "0.7.0"
+
+    assert mes_records(ctx.schema) == records
+  end
+
+  defp mes_records(schema) do
+    %{rows: rows} =
+      Repo.query!(
+        ~s|SELECT entity_type, record_id::text, field_values FROM "#{schema}".entity_record_latest WHERE entity_type LIKE 'mes\\_%' AND NOT deleted ORDER BY 1, 2|
+      )
+
+    rows
   end
 
   @tag timeout: 180_000

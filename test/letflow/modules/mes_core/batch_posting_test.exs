@@ -1,4 +1,5 @@
 Code.require_file("../stock/posting_fixture.exs", __DIR__)
+Code.require_file("batch_fixture.exs", __DIR__)
 
 defmodule Letflow.Modules.MesCore.BatchPostingTest do
   @moduledoc """
@@ -15,15 +16,9 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Letflow.Definitions
-  alias Letflow.Definitions.Activator
-  alias Letflow.Definitions.OwnerStamp
-  alias Letflow.Definitions.ProcessDefinition
-  alias Letflow.Engine
   alias Letflow.EntityWritesFixture, as: Fx
   alias Letflow.EventStore.InstanceProjection
   alias Letflow.LedgerPostFixture, as: LPF
-  alias Letflow.Modules.Catalog
   alias Letflow.Modules.Installs
   alias Letflow.Modules.MesCore
   alias Letflow.Modules.MesCore.LedgerPolicy
@@ -31,6 +26,8 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
   alias Letflow.Repo
   alias Letflow.StockPostingFixture, as: P
   alias Letflow.Support.TokenMintFixture
+
+  import Letflow.MesBatchFixture
 
   @moduletag timeout: 180_000
 
@@ -112,172 +109,12 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
     }
   end
 
-  defp opts, do: %{actor_id: Ecto.UUID.generate(), idempotency_key: Ecto.UUID.generate()}
-
-  # A batch record of an in_progress order of an approved recipe, through the module's writers.
-  defp batch!(schema, m, product \\ nil) do
-    {:ok, recipe} =
-      MesCore.create_recipe(
-        schema,
-        %{"code" => Fx.unique("R"), "name" => "Mix", "product_item_id" => product || m.item},
-        opts()
-      )
-
-    {:ok, v} = MesCore.create_version(schema, recipe["record_id"], opts())
-
-    {:ok, _} =
-      MesCore.add_line(
-        schema,
-        v["record_id"],
-        %{"item_id" => m.lot_item, "uom_id" => m.uom, "quantity" => "1"},
-        opts()
-      )
-
-    {:ok, _} = MesCore.approve_version(schema, v["record_id"], opts())
-
-    {:ok, order} =
-      MesCore.create_work_order(
-        schema,
-        %{"recipe_version_id" => v["record_id"], "quantity" => "10", "uom_id" => m.uom},
-        opts()
-      )
-
-    {:ok, _} = MesCore.transition(schema, order["record_id"], "released", opts())
-    {:ok, _} = MesCore.transition(schema, order["record_id"], "in_progress", opts())
-
-    {:ok, batch} =
-      MesCore.record_batch(
-        schema,
-        order["record_id"],
-        %{"lot_code" => "L1", "quantity" => "10"},
-        opts()
-      )
-
-    batch["record_id"]
-  end
-
-  # -- definitions ------------------------------------------------------------------------------
-
-  @stock_args ~w(document_id document_type version_no org_unit_id mark posting)
-
-  defp mes_line,
-    do: %{
-      "module" => "mes_core",
-      "handler" => "post_batch_event",
-      "args" => %{
-        "batch_record_id" => %{"var" => "batch_record_id"},
-        "event" => %{"var" => "batch_event"},
-        "document_type" => %{"var" => "document_type"},
-        "document_id" => %{"var" => "document_id"}
-      }
-    }
-
-  defp stock_line(handler),
-    do: %{
-      "module" => "stock",
-      "handler" => handler,
-      "args" => Map.new(@stock_args, &{&1, %{"var" => &1}})
-    }
-
-  defp graph(lines) do
-    update_in(Fx.graph([]), ["nodes"], fn nodes ->
-      Enum.map(nodes, fn
-        %{"id" => "ht", "attributes" => attrs} = node ->
-          %{
-            node
-            | "attributes" =>
-                attrs |> Map.delete("entity_writes") |> Map.put("module_writes", lines)
-          }
-
-        node ->
-          node
-      end)
-    end)
-  end
-
-  # A draft stamped by mes_core (the stamp an install writes), activated by the real path.
-  defp activate(schema, lines) do
-    {:ok, user_id} = {:ok, Fx.user!(schema, "designer").id}
-
-    {:ok, draft} =
-      Definitions.create(
-        %{name: Fx.unique("req928"), version: "1.0", graph: graph(lines), created_by: user_id},
-        prefix: schema
-      )
-
-    {:ok, hash} = Catalog.manifest_hash(MesCore)
-
-    Repo.query!(~s(ALTER TABLE "#{schema}"."process_definitions" DISABLE TRIGGER USER))
-
-    {1, _} =
-      Repo.update_all(
-        from(d in ProcessDefinition, where: d.id == ^draft.id),
-        [
-          set: [
-            owner_module: "mes_core",
-            owner_module_version: MesCore.manifest().version,
-            owner_manifest_hash: hash,
-            owner_body_hash: OwnerStamp.graph_hash(draft.graph)
-          ]
-        ],
-        prefix: schema
-      )
-
-    Repo.query!(~s(ALTER TABLE "#{schema}"."process_definitions" ENABLE TRIGGER USER))
-
-    activator =
-      Activator.from_auth_context(
-        %{user_id: user_id, roles: ["TENANT_ADMIN"], credential: :oidc},
-        false
-      )
-
-    Definitions.activate(draft.id, prefix: schema, activator: activator)
-  end
-
-  defp activate!(schema, lines) do
-    {:ok, %{definition: definition}} = activate(schema, lines)
-    definition
-  end
-
   defp refused_codes(result) do
     assert {:error, {:entity_writes_invalid, violations}} = result
     violations |> Enum.map(&{&1.index, &1.code}) |> Enum.sort()
   end
 
   # -- instances --------------------------------------------------------------------------------
-
-  defp start!(schema, definition, vars) do
-    {:ok, created} =
-      Engine.create(
-        %{
-          definition_id: definition.id,
-          initial_variables: vars,
-          actor_id: Ecto.UUID.generate(),
-          idempotency_key: Fx.unique("req928-start")
-        },
-        prefix: schema,
-        module_start: true
-      )
-
-    Fx.pending_task!(schema, created.instance_id)
-  end
-
-  defp complete(schema, task, user) do
-    Engine.complete_task(
-      task.id,
-      %{output_variables: %{}, actor_id: user.id, idempotency_key: Ecto.UUID.generate()},
-      prefix: schema,
-      credential: :oidc
-    )
-  end
-
-  defp mes_vars(batch, event),
-    do: %{
-      "batch_record_id" => batch,
-      "batch_event" => event,
-      "document_type" => "mes.batch",
-      "document_id" => "mes-" <> batch <> "-" <> event
-    }
 
   defp stock_vars(m, batch, event, quantity) do
     cause = "batch_" <> event
@@ -459,7 +296,9 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
       # A's batch id named in B's instance: unknown there, refused like a random id.
       for id <- [batch, Ecto.UUID.generate()] do
         task = start!(b, only_b, mes_vars(id, "consume"))
-        assert {:error, _} = complete(b, task, holder_b)
+
+        assert {:error, {:entity_write_refused, 0, :validation_failed}} =
+                 complete(b, task, holder_b)
       end
 
       assert LPF.ledger_counts(b) == {0, 0, 0, 0}
@@ -467,7 +306,7 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
 
       # B's principal cannot complete A's task.
       task_a = start!(a, only_a, mes_vars(batch, "consume"))
-      refute match?({:ok, _}, complete(b, task_a, holder_b))
+      assert {:error, :task_not_found} = complete(b, task_a, holder_b)
       assert LPF.ledger_counts(a) == {0, 0, 0, 0}
 
       # B's own posting lands in B only.
@@ -477,6 +316,53 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
       assert entries(a) == []
     end
 
+    test "AC5 the mes_core + stock line of company B cannot reach company A (0087 D7)",
+         %{ctx: ctx, batch: batch, batch_b: batch_b} do
+      a = ctx.schema
+      b = ctx.b.schema_name
+      holder_b = role!(b, "TENANT_ADMIN")
+      product = Letflow.CatalogItemsFixture.item!(b, Fx.unique("P"), ctx.mb.uom).record_id
+      seed_batch = batch!(b, ctx.mb, product)
+
+      # Both companies hold stock, so a consume has something it could take.
+      for {schema, m, id, user} <- [
+            {a, ctx.ma, batch, ctx.holder},
+            {b, ctx.mb, seed_batch, holder_b}
+          ] do
+        produce = activate!(schema, [mes_line(), stock_line("post_batch_produce")])
+        task = start!(schema, produce, stock_vars(m, id, "produce", "10"))
+        assert {:ok, _} = complete(schema, task, user)
+      end
+
+      before = {LPF.ledger_counts(a), stock_on_hand(a), LPF.ledger_counts(b), stock_on_hand(b)}
+
+      for event <- ["consume", "produce"] do
+        definition = activate!(b, [mes_line(), stock_line("post_batch_" <> event)])
+
+        # A's batch with A's item, unit and location: the mes_core line refuses.
+        task = start!(b, definition, stock_vars(ctx.ma, batch, event, "1"))
+
+        assert {:error, {:entity_write_refused, 0, :validation_failed}} =
+                 complete(b, task, holder_b),
+               event
+
+        # B's own batch with A's stock ids: the stock line itself refuses.
+        task = start!(b, definition, stock_vars(ctx.ma, batch_b, event, "1"))
+        result = complete(b, task, holder_b)
+        assert {:error, {:entity_write_refused, 1, :validation_failed}} = result, event
+
+        assert {LPF.ledger_counts(a), stock_on_hand(a), LPF.ledger_counts(b), stock_on_hand(b)} ==
+                 before
+      end
+
+      # The control: the same definition and company with B's own ids posts, so what refused above
+      # was A's ids.
+      definition = activate!(b, [mes_line(), stock_line("post_batch_consume")])
+      task = start!(b, definition, stock_vars(ctx.mb, batch_b, "consume", "1"))
+      assert {:ok, _} = complete(b, task, holder_b)
+      assert stock_on_hand(a) == elem(before, 1)
+    end
+
     test "AC5 the completer cannot redirect the event to another batch or another event",
          %{ctx: ctx, batch: batch} do
       s = ctx.schema
@@ -484,7 +370,12 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
       other = batch!(s, ctx.ma, product)
       only = activate!(s, [mes_line()])
 
-      for forged <- [%{"batch_record_id" => other}, %{"batch_event" => "produce"}] do
+      for forged <- [
+            %{"batch_record_id" => other},
+            %{"batch_event" => "produce"},
+            %{"document_type" => "mes.other"},
+            %{"document_id" => "mes-other"}
+          ] do
         task = start!(s, only, mes_vars(batch, "consume"))
         projection = Repo.get!(InstanceProjection, task.instance_id, prefix: s)
 
@@ -495,7 +386,9 @@ defmodule Letflow.Modules.MesCore.BatchPostingTest do
             prefix: s
           )
 
-        assert {:error, _} = complete(s, task, ctx.holder)
+        assert {:error, {:entity_write_refused, 0, :validation_failed}} =
+                 complete(s, task, ctx.holder),
+               inspect(forged)
       end
 
       assert LPF.ledger_counts(s) == {0, 0, 0, 0}
