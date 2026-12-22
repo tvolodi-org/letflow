@@ -1,0 +1,401 @@
+{
+  "id": "BP-STOCK-01-receive-goods-ui",
+  "bp_entry": "BP-STOCK-01",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The WALK of the row BP-STOCK-01 (Receive goods, docs/bp/stock.json): the storekeeper records the goods received at a place (item, place, quantity), saves the draft, posts it, and the balance of the item at the place is read back. The file runs in TWO ways. (1) ON ITS OWN: it registers its own throw-away TEST-type company through the platform's own form (recipe 9.0 of docs/bp/uat-browser-scenario-format.md), signs its first administrator in through the identity provider (the invitation mail of the QA Mailpit carries the one-time password) and purges the company at the end. (2) AS A MEMBER OF A BLOCK: it takes the company of the block (the inputs the setup file of the block hands over, UAT_BROWSER_INPUT_TENANT_SLUG, UAT_BROWSER_INPUT_HOSTNAME_SUFFIX, UAT_BROWSER_INPUT_TENANT_ADMIN_USERNAME, UAT_BROWSER_INPUT_TENANT_ADMIN_PASSWORD) and registers NO company of its own and purges NO company (the teardown file of the block does). The switch between the two is the block's own input hr_officer_username: a run of a block carries it (the setup file of the block hands its personas over), a run on its own carries nothing and the file's own default (an empty text) says so. The steps that only make sense in one of the two are skipped (skip_if), never failed. The stock module of the walk company: it is one of the FOUR default modules of every new company (decision 0072 D8, LETFLOW_PROVISIONER_DEFAULT_MODULES = org, locations, catalog_items, stock), so the company of the walk has it from the registration; the file proves it through the ADMIN FLOW of the product (the Module lifecycle screen, where the row of the stock module carries the state Installed) and then walks the stock screens, which answer only with the module installed. The masters of the run (the legal company, the site, the org unit, the place linked to the unit, the responsible employee, the unit of measure and the item) are made through the product's own routes, in the pattern of the recipe 9.3 (the file test/uat/browser/seed-stock-balance-ui.json), with the run id in every name, so the records of two runs cannot collide. The BALANCE of the run is the one the walk itself creates: a fresh company has no stock at all, so the receipt of the walk puts the quantity of the walk at the place and the balance read back on the Balances screen is that quantity. A balance BEFORE the walk cannot be built through the API steps of the browser leg: a receipt made through the API is refused at issue when its event time is older than 96 hours (event_time_too_old, lib/letflow/modules/stock/documents/checks.ex) and the browser leg has no clock variable beyond the month before the day of the run; the receipt of the walk is therefore made in the FORM, whose event time is the current one. LIMIT (named, not hidden): the posting of the walk is the one tap of the administrator (the Post button of the document, which issues the draft and completes the caller's own post task); the two-step way (the post task of the tenant administrator in My Tasks) is not reachable with the verbs of the driver today (there is no verb to open a row of a list, so the task row cannot be clicked) - the product's own e2e (web/tests/e2e/gate-b-stock.e2e.spec.ts) walks that way. The file names no catalogue: it signs the administrator in through the identity provider, whose labels are its own, so the labels of the file come from three catalogues (the platform form, the identity provider and the stock module) and rule 4 of the format page checks one file.",
+  "inputs": [
+    "slug",
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password",
+    "hr_officer_username"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com",
+    "tenant_slug": "${slug}",
+    "tenant_admin_username": "${slug}@gmail.com",
+    "tenant_admin_password": "Uat-${run_id}-Admin1!",
+    "hr_officer_username": ""
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "U1",
+      "actor": "admin",
+      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields. This step is the one of a run on its own; a run inside a block skips it (the company of the block is already there).",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "ui": [
+        { "open": "menu:Register tenant" },
+        { "expect_visible": "Slug" },
+        { "expect_visible": "Administrator e-mail" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U2",
+      "actor": "admin",
+      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox. Tenant type and Invitation language are plain text boxes today, so they are typed (the format page, section 2).",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "ui": [
+        { "fill": { "Slug": "${slug}" } },
+        { "fill": { "Name": "UAT stock ${slug}" } },
+        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
+        { "fill": { "Administrator e-mail": "${tenant_admin_username}" } },
+        { "fill": { "Tenant type": "test" } },
+        { "fill": { "Invitation language": "en" } },
+        { "screenshot": "form-filled" }
+      ]
+    },
+    {
+      "id": "U3",
+      "actor": "admin",
+      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "ui": [
+        { "click": "Complete" },
+        { "expect_text": "Task completed" },
+        { "expect_not_text": "The action failed" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "U4",
+      "actor": "admin",
+      "says": "Provisioning is done: the company record carries the realm the process made (its last provisioning step binds it).",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" },
+      "expect": { "status": 200 },
+      "save": { "realm": "$.idp_realm_id" },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U5",
+      "actor": "admin",
+      "says": "The invitation mail of the first administrator of the company arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The subject and the first lines of the mail are kept as text of the run, with the password masked out of them.",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "mail": {
+        "to": "${tenant_admin_username}",
+        "subject": "Your workspace account",
+        "save": { "first_password": "^Temporary password: (.+)$" }
+      },
+      "poll": { "every_s": 5, "for_s": 150 }
+    },
+    {
+      "id": "U6",
+      "actor": "tenant_admin",
+      "says": "The first administrator of the company signs in on the company's own address with the one-time password of the mail: the sign-in page of the identity provider. The words of that page are kept as text of the run, so the run carries what the person saw and not only a picture of it.",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "ui": [
+        { "open": "/" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${first_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U7",
+      "actor": "tenant_admin",
+      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice.",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "ui": [
+        { "expect_visible": "Update password" },
+        { "fill": { "New Password": "${tenant_admin_password}" } },
+        { "fill": { "Confirm password": "${tenant_admin_password}" } },
+        { "record_text": "the password-change page of the identity provider" },
+        { "click": "Submit" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "U8",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file of the block handed over (the setup file already installed its modules and gave its grants, so this file has no registration form, no invitation mail and no password change of its own).",
+      "skip_if": { "var": "hr_officer_username", "equals": "" },
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "M1",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The stock module is one of the four default modules of every new company, so its row carries the state Installed - that is the proof, through the admin flow of the product, that the walk company has the stock module (its menu items and its routes answer only with it).",
+      "ui": [
+        { "open": "menu:Module lifecycle" },
+        { "expect_visible": "Install modules" },
+        { "expect_row": "Stock" },
+        { "expect_visible": "Installed" },
+        { "record_text": "the install section of the Module lifecycle screen" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "M2",
+      "actor": "tenant_admin",
+      "says": "The administrator opens the menu of the stock module: the group of the warehouse, the group of its operations and the entry of the stock documents. The groups of the menu are closed until they are opened by hand, so the run opens them the way a person does.",
+      "ui": [
+        { "open": "/" },
+        { "click": "Warehouse" },
+        { "click": "Operations" },
+        { "click": "Stock documents" },
+        { "expect_visible": "Stock documents" },
+        { "expect_visible": "New document" },
+        { "record_text": "the stock documents screen" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator reads its own access: the answer carries the id of the person of the company. The responsible of the receipt of the run is the employee of that person.",
+      "do": { "api": "GET", "path": "/api/v1/me" },
+      "expect": { "status": 200 },
+      "save": { "admin_user_id": "$.user_id" }
+    },
+    {
+      "id": "S2",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the legal company of the run: a fresh company has no organisation at all (the org module's install activates its types and seeds nothing).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/legal-entities",
+        "body": {
+          "code": "UAT-STK01-LE-${run_id}",
+          "name": "UAT stock legal company ${run_id}",
+          "bin": "UATBIN${run_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "S3",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the site of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/sites",
+        "body": {
+          "code": "UAT-STK01-SITE-${run_id}",
+          "name": "UAT stock site ${run_id}",
+          "legal_entity_id": "${legal_entity_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "S4",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the org unit of the run: the receipt of the run names it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/units",
+        "body": {
+          "code": "UAT-STK01-UNIT-${run_id}",
+          "name": "UAT stock unit ${run_id}",
+          "legal_entity_id": "${legal_entity_id}",
+          "site_id": "${site_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "S5",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the place of the run: the stock of the run is there.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/nodes",
+        "body": {
+          "code": "UAT-STK01-LOC-${run_id}",
+          "name": "UAT stock zone ${run_id}",
+          "node_kind": "zone",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "location_id": "$.record_id" }
+    },
+    {
+      "id": "S6",
+      "actor": "tenant_admin",
+      "says": "The administrator links the place to the org unit: the masters check of a receipt refuses a place that is not linked to the unit of the document (not_linked).",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/locations/links",
+        "body": {
+          "org_unit_id": "${org_unit_id}",
+          "location_id": "${location_id}"
+        }
+      },
+      "expect": { "status": 201 }
+    },
+    {
+      "id": "S7",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the employee of the run: the receipt names a responsible, and the masters check refuses one that is not an active employee (employee_not_active). The employee is the employee of the signed-in administrator, so the form proposes it as the responsible.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/org/employees",
+        "body": {
+          "code": "UAT-STK01-EMP-${run_id}",
+          "full_name": "UAT stock keeper ${run_id}",
+          "org_unit_id": "${org_unit_id}",
+          "user_id": "${admin_user_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_id": "$.record_id" }
+    },
+    {
+      "id": "S8",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the unit of measure of the run: the item names it in base_uom_id.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_uom",
+        "body": {
+          "code": "UAT-STK01-UOM-${run_id}",
+          "name": "UAT stock piece ${run_id}",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "uom_id": "$.record_id" }
+    },
+    {
+      "id": "S9",
+      "actor": "tenant_admin",
+      "says": "The administrator makes the item of the run: a material with the unit of measure of the run.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/entities/records/catalog_item",
+        "body": {
+          "code": "UAT-STK01-SKU-${run_id}",
+          "name": "UAT stock item ${run_id}",
+          "base_uom_id": "${uom_id}",
+          "kind": "material",
+          "active": true
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "item_id": "$.record_id" }
+    },
+    {
+      "id": "W1",
+      "actor": "tenant_admin",
+      "says": "The storekeeper opens the New menu of the stock documents screen and chooses the kind of the document: a receipt.",
+      "ui": [
+        { "click": "New document" },
+        { "click": "Receipt" },
+        { "expect_visible": "New stock document" },
+        { "record_text": "the form of a new stock document" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "W2",
+      "actor": "tenant_admin",
+      "says": "The storekeeper fills the header of the receipt (the org unit, the place and the responsible) and the line of the run (the item and the quantity). The drop-downs are named the way the person sees them (code - title of the record); the item is typed by its code, which resolves it without the list. The event time is the one the form proposes (the current one), so the receipt is inside the window of the issue check. The line of the receipt is added with the Add line button of the empty lines card (a new document carries no line yet).",
+      "ui": [
+        { "select": { "Org unit": "UAT-STK01-UNIT-${run_id} - UAT stock unit ${run_id}" } },
+        { "select": { "Location": "UAT-STK01-LOC-${run_id} - UAT stock zone ${run_id}" } },
+        { "select": { "Responsible": "UAT-STK01-EMP-${run_id} - UAT stock keeper ${run_id}" } },
+        { "click": "Add line" },
+        { "fill": { "Item": "UAT-STK01-SKU-${run_id}" } },
+        { "fill": { "Quantity": "42.5" } },
+        { "screenshot": "receipt-filled" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "W3",
+      "actor": "tenant_admin",
+      "says": "The storekeeper saves the draft: the document of the run opens with its header and its line, and it is still a draft.",
+      "ui": [
+        { "click": "Save draft" },
+        { "expect_visible": "Draft" },
+        { "record_text": "the saved draft of the receipt" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "W4",
+      "actor": "tenant_admin",
+      "says": "The administrator posts the document: the one tap of the Post button issues the draft and completes the caller's own post task (the stock of the place changes). The confirmation of the dialog is found by its test id, because the button of the document carries the same words as the button of the dialog.",
+      "ui": [
+        { "click": "Post" },
+        { "expect_visible": "Post the document?" },
+        { "click": { "id": "confirm-dialog-confirm" } },
+        { "expect_visible": "Posted" },
+        { "record_text": "the posted receipt" }
+      ],
+      "wait_s": 120
+    },
+    {
+      "id": "W5",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the balance of the item of the run at the place of the run: the Balances screen, narrowed to the item and the place of the run, holds the row of the receipt of the run with the quantity that was received. The quantity is a decimal no code of the run can carry, so the row that holds it is the row of this balance. The screen is the second one of the module of the walk, so the run goes to it by its address (the way the other walks return to a screen, BP-MASTER-02 U12); the menu of the module was walked in M2, where the groups of the menu had to be opened by hand first.",
+      "ui": [
+        { "open": "/admin/stock/balances" },
+        { "expect_visible": "Balances" },
+        { "select": { "Item": "UAT-STK01-SKU-${run_id} - UAT stock item ${run_id}" } },
+        { "select": { "Location": "UAT-STK01-LOC-${run_id} - UAT stock zone ${run_id}" } },
+        { "expect_row": "UAT stock item ${run_id}" },
+        { "expect_row": "42.5" },
+        { "record_text": "the balance of the item of the run at the place of the run" }
+      ],
+      "wait_s": 90
+    },
+    {
+      "id": "B1",
+      "actor": "tenant_admin",
+      "says": "The administrator reads the same balance through the route of the register: the answer carries the row of the item of the run at the place of the run with the quantity that was received.",
+      "do": {
+        "api": "GET",
+        "path": "/api/v1/modules/stock/balances?sku=${item_id}&location=${location_id}"
+      },
+      "expect": { "status": 200 },
+      "save": { "balance_quantity": "$.rows[?sku=${item_id}].quantity" }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "Deactivate the throw-away company: the stock of the run goes with it. A run inside a block skips this step (the teardown file of the block purges its one company).",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "c2",
+      "actor": "admin",
+      "says": "Purge it: a TEST-type company must be purgeable; any answer but 200 fails the scenario. The cleanup always runs, so a red run leaves nothing behind either - a posted receipt is never deleted, and the purge removes it with the company.",
+      "skip_if": { "var": "hr_officer_username", "not_equals": "" },
+      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ]
+}
