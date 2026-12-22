@@ -36,6 +36,8 @@ const refused = (name: string, error: string) => completeWith(name, 409, { error
 export const taskRefusalScreens: HarnessScreen[] = [
   refused('tasks-refused-changed', 'record_version_conflict'),
   refused('tasks-refused-retired', 'master_inactive'),
+  // REQ-766 criterion 4: the frozen refusal names the count that holds the locations (details.held_by).
+  completeWith('tasks-refused-frozen', 409, { error: 'location_frozen', details: { held_by: 'CNT-0007' } }),
   // T-4523: the complete answers 200, the success toast is raised after the panel's own call (toast survives the unmount).
   completeWith('tasks-complete-done', 200, {}),
 ]

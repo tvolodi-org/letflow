@@ -90,6 +90,8 @@ export interface TaskMessages {
   errNotPending: string
   errInsufficientStock: string
   errLocationFrozen: string
+  /** REQ-766 criterion 4: the same refusal, naming the count that holds the locations. */
+  errLocationFrozenBy: string
   errGeneric: string
   errModuleUpgrade: string
   errForbidden: string
@@ -160,6 +162,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     errNotPending: 'This task is no longer pending.',
     errInsufficientStock: 'Not enough stock to post this document.',
     errLocationFrozen: 'A stock count has frozen these locations. Complete this task after the count ends or is cancelled.',
+    errLocationFrozenBy: 'A stock count has frozen these locations. Complete this task after the count ends or is cancelled. The count is {held_by}.',
     errGeneric: 'The action failed. Try again.',
     errModuleUpgrade: 'This company needs an upgrade of the module before this action works. A tenant administrator must run the module upgrade (Administration > Modules) or ask the platform operator. Trying again will not help.',
     errForbidden: 'You do not have permission to do this. Ask your tenant administrator.',
@@ -237,6 +240,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     errNotPending: 'Задача уже не ожидает выполнения.',
     errInsufficientStock: 'Недостаточно остатка для проведения документа.',
     errLocationFrozen: 'Эти места хранения заморожены инвентаризацией. Завершите задачу после окончания или отмены инвентаризации.',
+    errLocationFrozenBy: 'Эти места хранения заморожены инвентаризацией. Завершите задачу после окончания или отмены инвентаризации. Инвентаризация: {held_by}.',
     errGeneric: 'Не удалось выполнить действие. Повторите попытку.',
     errModuleUpgrade: 'Этой компании нужно обновить модуль, прежде чем это действие заработает. Администратор организации должен запустить обновление модуля (Администрирование > Модули) или обратиться к оператору платформы. Повтор не поможет.',
     errForbidden: 'У вас нет прав на это действие. Обратитесь к администратору организации.',
@@ -314,6 +318,7 @@ export const TASK_MESSAGES: Record<UiLocale, TaskMessages> = {
     errNotPending: 'Тапсырма енді күтуде емес.',
     errInsufficientStock: 'Құжатты өткізуге қалдық жеткіліксіз.',
     errLocationFrozen: 'Бұл сақтау орындарын түгендеу тоңазытты. Тапсырманы түгендеу аяқталғаннан немесе бас тартылғаннан кейін орындаңыз.',
+    errLocationFrozenBy: 'Бұл сақтау орындарын түгендеу тоңазытты. Тапсырманы түгендеу аяқталғаннан немесе бас тартылғаннан кейін орындаңыз. Түгендеу: {held_by}.',
     errGeneric: 'Әрекет орындалмады. Қайталап көріңіз.',
     errModuleUpgrade: 'Бұл әрекет жұмыс істеуі үшін компанияға модульді жаңарту керек. Ұйым әкімшісі модульді жаңартуы (Әкімшілік > Модульдер) немесе платформа операторына хабарласуы тиіс. Қайталау көмектеспейді.',
     errForbidden: 'Бұл әрекетке рұқсатыңыз жоқ. Ұйым әкімшісіне хабарласыңыз.',

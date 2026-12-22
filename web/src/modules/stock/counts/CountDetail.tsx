@@ -25,10 +25,40 @@ import { DifferencesPanel } from './DifferencesPanel'
 import { PaperworkButtons } from './PaperworkButtons'
 import { ScanField } from './ScanField'
 import { countsQueryKeys } from './countsQueryKeys'
-import { canCancel, canClose, canEdit, canIssue, canOpen, canScan, formatInZone, hasSheet, reasonMessageId, statusTone, STOCK_COUNT_RECORD } from './countsModel'
+import { canCancel, canClose, canEdit, canIssue, canOpen, canScan, formatInZone, freezeState, hasSheet, reasonMessageId, statusTone, STOCK_COUNT_RECORD } from './countsModel'
 import { useCountsWrite } from './useCountsWrite'
 
 type Confirm = 'issue' | 'cancel' | 'close'
+
+/** REQ-766: the reason the server gives for an ended freeze. Its domain is posted, cancelled and expired
+ *  (Letflow.Modules.Stock.FreezeState.state/3), so the banner reads the reason the order carries. */
+function freezeReasonId(reason: CountOrder['freeze_end_reason']): string {
+  if (reason === 'cancelled') return 'counts.freeze.reason.cancelled'
+  if (reason === 'expired') return 'counts.freeze.reason.expired'
+  return 'counts.freeze.reason.posted'
+}
+
+/** REQ-766: the freeze of the counted locations, as the server computed it: active until the end time, expired
+ *  with its time, ended with the reason. No banner for an order that does not ask for the freeze. */
+function FreezeBanner({ order }: { order: CountOrder }) {
+  const intl = useIntl()
+  const t = (id: string) => intl.formatMessage({ id })
+  const state = freezeState(order)
+  if (state === 'none') return null
+  const text =
+    state === 'active'
+      ? intl.formatMessage({ id: 'counts.freeze.banner.active' }, { time: formatInZone(order.freeze_until) })
+      : state === 'expired'
+        ? intl.formatMessage({ id: 'counts.freeze.banner.expired' }, { time: formatInZone(order.freeze_until) })
+        : intl.formatMessage({ id: 'counts.freeze.banner.ended' }, { reason: t(freezeReasonId(order.freeze_end_reason)) })
+  return (
+    <div data-testid="count-freeze-banner">
+      <Banner tone={state === 'expired' ? 'warning' : 'info'} title={t('counts.detail.freeze')}>
+        {text}
+      </Banner>
+    </div>
+  )
+}
 
 function Facts({ order }: { order: CountOrder }) {
   const intl = useIntl()
@@ -135,6 +165,7 @@ export function CountDetail({ id, onClose }: { id: string; onClose: () => void }
             header={<Facts order={order} />}
             lines={
               <>
+                <FreezeBanner order={order} />
                 {run.error !== null && confirm === null && <Banner tone="danger">{t(reasonMessageId(run.error))}</Banner>}
                 <PaperworkButtons order={order} />
                 {canScan(order, can) && <ScanField orderId={order.id} locationIds={order.location_ids} onLine={setHighlight} />}
