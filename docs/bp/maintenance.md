@@ -924,6 +924,8 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
    Result: the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid
 2. **TENANT_ADMIN**: call `GET /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`
    Result: 200 with combine_mode (absorb when unset)
+3. **TENANT_ADMIN**: screen `admin/maintenance/settings (the company setting of the module: the combine mode, absorb or add up; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `GET /api/v1/modules/maintenance/settings`, `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`, `Letflow.Modules.Maintenance.Settings.put_combine_mode`
+   Result: the stored mode is read into the form and saved by one button; a reader (MaintenanceRead alone) sees the mode and no Save; the save needs MaintenancePlanManage; the server is the authority (it refuses another value with 422 combine_mode_invalid) and the page shows its plain reason
 
 **Refusals.**
 
@@ -934,6 +936,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 - `test/letflow/modules/maintenance/classes_router_test.exs`
 - `test/letflow/modules/maintenance/combine_test.exs`
+- `web/src/modules/maintenance/__tests__/maintenanceSettings.test.tsx`
 
 **Runner scenario.**
 
@@ -941,7 +944,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2)
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns) are part 2 (BP-MAINTENANCE-24 and the asset card); the combine-mode screen (admin/maintenance/settings) is built (the trunk's #5948, commit 69227f749))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
