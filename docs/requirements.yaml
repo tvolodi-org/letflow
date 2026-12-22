@@ -48973,7 +48973,8 @@ requirements:
   - id: REQ-688
     title: "WMS stock ledger slice L5: SERVICE-origin pre-locks of the ledger rows before the task-activation audit, lifting the typed refusal ledger_origin_not_supported for a consented SERVICE_TASK posting, and the decision 0061 amendment (decision 0073 slice table row L5, D-L12)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 3fa2a12d4
     stage: S7
     gh: 3705
     description: >
@@ -49101,7 +49102,8 @@ requirements:
   - id: REQ-690
     title: "Assets C2: specification of the asset workflow documents (commission, change of responsible or user, hand over, write off) and of the expiry reminder of intangible assets: fields, ledger legs per cause, master checks, life cycle, reminder sender and recipient (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: bec4f89b3
     stage: S7
     gh: 3721
     # Source: ai-dala-portfolio/architectures/assets.md (sections "The model" (table "Asset register": OrgUnit, Location, MaterialResponsible, ActualUser, Asset; amortization an info field), "The gray zone" (low-value asset off-balance but still tracked), "Workflows" ("for assets: commissioning, change of responsible or user, and expiry of intangible assets (renewal reminders; uses Letflow notifications, L-06)"), "Phases" row C, "Decisions of 2026-10-31" (printed hand-over documents with signatures), "Review findings" items 3, 5, 6 and 7); letflow-team/project/assets-gap-analysis.md sections 1 (one asset per row with key_bounds max_on_hand "1"; asset card fields are normal records, not ledger) and 5 (L-06 built for task_assigned only, REQ-584, no date reminders) and 6 (order item 5); owner decisions D-060, D-061 (two read-only registers, corrections by new entries; employees are their own records), D-062 (signed documents fixed, audit trail, no period close), D-063 (phase gates), D-065 (responsible person and actual user hold employee ids), D-067 (assets and documents scoped by org unit) and D-085 (phase C specifications in parallel, specs only) in ai-dala-portfolio/DECISIONS.md. Product files read on origin/main 92a413f66: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-L3, D-L12, D-T, D-C, D-P, D6, D9 OQ-21, Consequences slice table; section "Amended (REQ-676, assets B1)" A2); lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 4.4 (max_on_hand pinned from the registration key_bounds, balance_bound_exceeded) and 14.3 (rule 12: sign rules positive, negative, zero_sum_by_slot_1, any; reason_required; posts_ledger; scope_slot); lib/letflow/design/gh2658-wms-stock-dimensions.md section 3 (expiry is not a slot); docs/migration/decisions/0076-master-data-layer.md R6 and R7 (row "Asset cards, receipt/transfer/count documents: scoped by org unit"); lib/letflow/entities/definition/validator.ex (@field_types); priv/modules/org/entity_definitions/org_employee.json (user_id optional text, unique); lib/letflow/modules/org/org.ex (active?/2, active_employee?/2); lib/letflow/modules/locations/locations.ex (active?/2, linked?/3); lib/letflow/notifications.ex (Letflow.Notifications.start_delivery/5, recipient a user id, trigger_ref a UUID, one notification_deliveries row per attempt); lib/letflow/notification_templates/registry.ex (closed key list task_assigned, exam_assigned, exam_reminder, exam_result); lib/letflow/modules/exam/notifications.ex (send_reminders/2: window, dedupe on the delivery log by template_key and trigger_ref, default-off flag, no caller yet); lib/letflow/scheduler/scheduled_job_sweep.ex and lib/letflow/scheduler/record_deadline_sweep.ex (per-tenant sweeps of Letflow.Scheduler.Poller); register entries REQ-584, REQ-616, REQ-621, REQ-643, REQ-661, REQ-676 and REQ-679. The asset register entry of item C1 is drafted in a parallel task and is not on origin/main at drafting; it is not cited by id here. Written by the business analyst (T-1187) 2026-11-04. Not yet validated.
@@ -49158,7 +49160,8 @@ requirements:
   - id: REQ-689
     title: "Assets C1: specification of the asset register: the asset card for fixed, low-value (counted by quantity) and intangible assets, the five register dimensions with an empty location for intangibles, the org unit as scope slot, and depreciation as typed or imported information only (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 113d17afd
     stage: S7
     gh: 3723
     description: >
@@ -49245,7 +49248,8 @@ requirements:
   - id: REQ-692
     title: "WMS stock ledger slice L2a rework for decision 0073 A2, A3 and A5 (shape-independent part): a posting plan of one or two postings, one core lock step over the union of their balance keys, per-ledger-id unique keys and idempotency lookups"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f1cdb2aa7
     stage: S7
     gh: 3725
     description: >
@@ -49340,7 +49344,8 @@ requirements:
   - id: REQ-691
     title: "Assets C3: specification of the change of kind document: stock becomes a tracked asset in one transaction that posts to the stock register and the asset register with the same document id, and the rule between Inventory Object and low-value asset (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: d8d80ca18
     stage: S7
     gh: 3719
     # Source: ai-dala-portfolio/architectures/assets.md (sections "The model" table, "The gray zone", "Workflows (universal rules over plain tables)", "Phases" row C, "Review findings still to resolve" items 3, 4, 5 and 9, "Open questions" 4); letflow-team/project/assets-gap-analysis.md sections 1, 4 and 6 (risk 3, "Change of kind (stock to asset) is not atomic under 0073"); owner decisions D-061 (one transaction may post to two registers), D-062, D-063, D-065 (an Inventory Object is its own record with its codes; responsible person and actual user hold employee ids), D-067 (assets and documents scoped by org unit), D-073 and D-085 (phase C specifications released in parallel, specs only) in ai-dala-portfolio/DECISIONS.md. Product files read on origin/main 92a413f66: docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-T, D-P, D-L12, OQ-11, OQ-21, and the section "Amended (REQ-676, assets B1)" items A2, A3 and A4), docs/migration/decisions/0076-master-data-layer.md (R7 visibility table row "Asset cards, receipt/transfer/count documents", ruling 2, owner answers 5 and 6), lib/letflow/design/gh2657-wms-stock-ledger-core.md section 14.3 (rule 12: causes, sign_rule, reason_required, posts_ledger) and the posting command fields document_type and document_id, docs/requirements.yaml entries REQ-676 (B1) and REQ-679 (B4). Read functions grepped on origin/main: Letflow.Modules.CatalogItems.active?/2, item_uom_valid?/3 and item_lot_valid?/3 (lib/letflow/modules/catalog_items/catalog_items.ex), Letflow.Modules.Locations.active?/2 and linked?/3 (lib/letflow/modules/locations/locations.ex), Letflow.Modules.Org.active?/2 and active_employee?/2 (lib/letflow/modules/org/org.ex); @field_types in lib/letflow/entities/definition/validator.ex. Written by the business analyst (T-1188) 2026-11-04. Not yet validated.
@@ -49393,7 +49398,8 @@ requirements:
   - id: REQ-703
     title: "Assets B2 F10: tenant time zone setting, an IANA time zone name in the tenant settings with the default Asia/Almaty, and the start of the next local day as one UTC instant"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: dd08fc9b0, aff1bd3d8
     stage: S7
     gh: 3743
     description: >
@@ -49445,7 +49451,8 @@ requirements:
   - id: REQ-704
     title: "Assets B2 F1: balance as of a date on the core ledger: balances_on_date/5 in the tenant time zone, with the cutoff posting number and the report fields stated"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 1d22993bd
     stage: S7
     gh: 3742
     description: >
@@ -49548,7 +49555,8 @@ requirements:
   - id: REQ-706
     title: "Assets B2 F7: an audit entry for every write of the unit, item and counterparty masters of module catalog_items, which are written only by the import"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: d8ee35230
     stage: S7
     gh: 3739
     description: >
@@ -49588,7 +49596,8 @@ requirements:
   - id: REQ-700
     title: "Assets B5 counts K1: the count order with its commission in module stock: order, scope and commission record types scoped by org unit, the four count document types registered, create, edit, issue with the linked-pair, overlap and duration checks, cancel, and two read routes (decision 0079 sections 1 to 4, split plan row C2)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: bc21755c4
     stage: S7
     gh: 3737
     description: >
@@ -49691,7 +49700,8 @@ requirements:
   - id: REQ-701
     title: "Assets B5 counts K2: open a count at the cut-off, build the count sheet from the book quantities as of the cut-off, record counted quantities by typing, add surplus lines, keep an append-only entry log, and close counting by issuing the count sheet (decision 0079 sections 4 to 6, split plan row C3)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 8d9e6e955
     stage: S7
     gh: 3736
     description: >
@@ -49773,7 +49783,8 @@ requirements:
   - id: REQ-702
     title: "Assets B5 counts K3: web screens of module stock for the count order (list, create, edit, issue, cancel) and the count sheet with typed input (open, lines, surplus line, entry log, close) in English, Russian and Kazakh (decision 0079 split plan row C8, first part)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 62a770582
     stage: S7
     gh: 3735
     description: >
@@ -49817,7 +49828,8 @@ requirements:
   - id: REQ-710
     title: "WMS stock ledger slice L1 rework for decision 0073 A5, A6 and A8 shape (b): a tenant migration replacing the four ledger tables with parents partitioned by ledger id, trigger lookups filtered by ledger id, Letflow.Ledger.Storage for the partitions of one ledger id with TRUNCATE triggers per partition, and the oracle and clone changes"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 58a723fd9
     stage: S7
     gh: 3752
     description: >
@@ -49931,7 +49943,8 @@ requirements:
   - id: REQ-711
     title: "WMS stock ledger slice L1 rework part 2 for decision 0073 A6: module install and reactivate create the partitions of the module's ledger ids in the same transaction through Letflow.Ledger.Storage, idempotent on reactivate, with a pg_locks test of the lock modes on the ledger parents"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 0b97808ac
     stage: S7
     gh: 3751
     description: >
@@ -49999,7 +50012,8 @@ requirements:
   - id: REQ-712
     title: "Assets B4 stock documents part 1: the document foundation in module stock (receipt header and line record types, drafts, master checks before issue, issue through the versioned documents service), no posting yet"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f1402b7fd
     stage: S7
     gh: 3749
     # Source: docs/assets/stock-workflow-documents.md (REQ-679, merged in #3728; sections 1.1 to 1.4, 2, 8, 9.1, 9.3, 11, 12), docs/migration/decisions/0078-assets-operations-accounting-time-and-integrity.md (D5 order of issue and posting, D7 real receipt date, Consequences F4), docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-T, D-P, D6, D9 OQ-21) with its section Amended (REQ-676, assets B1), docs/migration/decisions/0076-master-data-layer.md (R6, R7), entries REQ-687 (slice L4) and REQ-641 on origin/main d95e65e47. Functions read on origin/main: Letflow.Documents.create_draft/3, edit_draft/4, discard_draft/3 and issue/2 (lib/letflow/documents.ex); Letflow.Modules.CatalogItems.lookup/2, item_uom_valid?/3, item_lot_valid?/3 (lib/letflow/modules/catalog_items/catalog_items.ex); Letflow.Modules.Locations.linked?/3 (lib/letflow/modules/locations/locations.ex); Letflow.Modules.Org.active_employee?/2 (lib/letflow/modules/org/org.ex); the pack precedent priv/modules/locations/entity_definitions/location_node.json (foreign_keys, queried); the versioned-document precedent Letflow.Modules.Procurement (lib/letflow/modules/procurement/procurement.ex, @type_attrs and on_install/3). Owner decisions D-085, D-086, D-087 (2026-11-04: build fast; defaults for open questions, owner may change at GATE B). Written by the business analyst (T-1226) 2026-11-04.
@@ -50076,7 +50090,8 @@ requirements:
   - id: REQ-713
     title: "Assets B4 stock documents part 2: posting an issued stock document from a human task (process definition, write handler with posts_ledger, posting mark), its reversal and the cancel of its versioned document"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: eee2447b3
     stage: S7
     gh: 3748
     # Source: docs/assets/stock-workflow-documents.md (sections 1.1, 2, 7.3, 9.1, 9.2, 9.3), decision 0078 (D4, D5 order and binding, the failure table, Consequences F4 and F5), decision 0073 (D-L12, D-T, D-C, D3 error aliases, D8 class 5b, Consequences cost note) with its section Amended (REQ-676, assets B1), entries REQ-637 (reversal), REQ-684, REQ-685 (HandlerWrites.post/3, credential and authority), REQ-686 (failure channel, ledger.posted) and REQ-687 (declare/2 command shape and its open question that B4 may amend it) on origin/main d95e65e47. Code read on origin/main: Letflow.Entities.HandlerWrites.create/3 and its policy/2 refusal :scoped_type (lib/letflow/entities/handler_writes.ex), the handler contract in lib/letflow/entities/handler_context.ex, Letflow.Definitions.ModuleWrites (lib/letflow/definitions/module_writes.ex), the handler precedent test/support/modules/fixture_ledger/handlers.ex, Letflow.Engine.complete_task/3 and VariableMerge (lib/letflow/engine.ex, lib/letflow/engine/variable_merge.ex: output_variables are merged without a per-node allowlist), Letflow.Engine.create/2, Letflow.Documents.cancel/3. Written by the business analyst (T-1226) 2026-11-04.
@@ -50157,7 +50172,8 @@ requirements:
   - id: REQ-714
     title: "Assets B4 stock documents part 3: the receipt's own fields: lot required by the item tracking policy, unit price and line value on the document only, supplier document reference and the real receipt date"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c3045e674
     stage: S7
     gh: 3747
     # Source: docs/assets/stock-workflow-documents.md (sections 1.4 common line fields, 2 Receipt, 4 Price and value, 11 question 1), decision 0078 D7 (real receipt date, never event_time) and Consequences F3, entry REQ-641 (validate_capture/3 and its rule order a to d, the policies none, lot, serial, expiry) and REQ-687 (no serial slot; serial-tracked goods out of the pilot, 0073 OQ-23) on origin/main d95e65e47; priv/modules/catalog_items/entity_definitions/catalog_lot.json (fields item_id, code, expiry_date, active). Written by the business analyst (T-1226) 2026-11-04.
@@ -50201,7 +50217,8 @@ requirements:
   - id: REQ-715
     title: "Assets B4 stock documents part 4: the issue and write off documents (header and line types, write off reason, negative legs, the insufficient stock refusal), on the foundation of parts 1 and 2"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 7181039d8
     stage: S7
     gh: 3746
     # Source: docs/assets/stock-workflow-documents.md (sections 1.4, 3 Issue, 4 no value on issue and write off, 7.2 Write off, 8 master checks, 9.2, 11), decision 0073 (D-C sign rule negative, reason_required, D3 error_aliases insufficient_balance to insufficient_stock), entries REQ-687 (causes issue and write_off, declare/2 one leg of -quantity from the from side), REQ-712, REQ-713 and REQ-641 on origin/main d95e65e47. Written by the business analyst (T-1226) 2026-11-04.
@@ -50238,7 +50255,8 @@ requirements:
   - id: REQ-693
     title: "Assets B6 code: scoped read of the core ledger: authorize/3 for :read accepts a node set, balances/4 and entries/3 return the rows of the reader's units only, a subtree filter with a coverage field, and masked legs of a hidden side (decision 0073 section Amended (REQ-682, assets B6))"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 1d91ac252
     stage: S7
     gh: 3733
     # Source: decision 0073 section "Amended (REQ-682, assets B6)" S1 to S10 (docs/migration/decisions/0073-domain-neutral-ledger-primitive.md, merged on origin/main d95e65e47) and its register entry REQ-682 (GH #3679); owner decision D-067 (scoped by org unit; the read slice for balances of a scoped user) and D-085 (phase B, build it fast); decision 0051 D2, D6 and D7 (docs/migration/decisions/0051-org-scoped-role-grants-and-enforcement.md); slice L2b REQ-637 criteria 3 to 6 and 9 (authorize/3, balances/4, entries/3, the report and row key sets, read tenancy); slice L3a REQ-684 criterion 1 (scope_slot is nil or an existing slot name of the registration); docs/assets/stock-workflow-documents.md sections 1.2 (stock register slots OrgUnit, Location, Responsible, SKU, Lot), 5 (transfer: leg 1 in the from unit, leg 2 in the to unit) and 9.3 (a document seen by another unit shows a masked other side, item B6). Code read on origin/main d95e65e47: lib/letflow/api/scope.ex (Letflow.Api.Scope.allowed_set/2 answers {:ok, :all}, {:ok, :none} or {:ok, {:nodes, ids}} of grant roots plus LIVE descendants and raises Letflow.Api.Scope.ScopeSetError; allowed?/3 with resource scope {:node, id}; principal_from_conn/1); lib/letflow/scope_node_paths.ex (descendants_of/2 returns retired nodes too, the caller filters; allowed_node_ids/2 with the cap :scope_allowed_ids_cap, default 50_000; write/2 with {:insert, n, p}, {:move, n, np}, {:retire, n}; a node id is 1 to 64 bytes without a slash or control character); lib/letflow/api/scope_gate.ex (ScopeGate.mode/1: entity read paths apply the node set only when the tenant's enforcement mode is :on); test/support/ledger_fixture.ex (Letflow.LedgerFixture.registration/1, the neutral TEST registration with slots k_primary, k_second, k_third); test/support/role_scope_grants_fixture.ex (Letflow.Support.RoleScopeGrantsFixture.raw_user_row!/4 and user!/1). Written by the business analyst (T-1219) 2026-11-04. Not yet validated.
@@ -50307,7 +50325,8 @@ requirements:
   - id: REQ-725
     title: "Assets B3 opening balances part 1: the opening balance document in module stock (header and line types, drafts with lines of their own location, responsible and receipt date, a check of all lines with per-line results, issue), no posting yet"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 82acd6404
     stage: S7
     gh: 3775
     # Source: docs/migration/decisions/0079-opening-balances-and-ledger-xlsx.md (REQ-677, merged in #3729; sections D1, D2, D3, D4, D6, D9 and Open owner questions Q1 to Q3), decision 0073 (D-T, D-P with D9 OQ-20, the PILOT GATE of the slice table) with its section Amended by REQ-676, decision 0076 (R7 scope declarations, D-067), decision 0078 (D5 order of issue and posting); entries REQ-712 (document foundation, its routes, checks and reasons), REQ-714 (validate_capture/3 call and its reasons), REQ-687 (declare/2 line cap of 100 lines) on origin/main de23767f1. Functions read on origin/main: Letflow.Modules.CatalogItems.item_uom_valid?/3 (true only for the item's base_uom_id), item_lot_valid?/3 and validate_capture/3 (lib/letflow/modules/catalog_items/catalog_items.ex); Letflow.Modules.Locations.linked?/3 (lib/letflow/modules/locations/locations.ex); Letflow.Modules.Org.active_employee?/2 (lib/letflow/modules/org/org.ex); Letflow.Documents.create_draft/3, edit_draft/4, discard_draft/3, issue/2 (lib/letflow/documents.ex). Owner decisions D-085, D-086, D-087 (2026-11-04: build fast; defaults for open questions, owner may change at GATE B). Written by the business analyst (T-1235) 2026-11-04.
@@ -50385,7 +50404,8 @@ requirements:
   - id: REQ-726
     title: "Assets B3 opening balances part 2: posting an issued opening document after a second person approves (process definition with a submit task and an approve task kept apart by distinct_from, cause opening with sign rule positive, no event time from the client), its reversal and cancel"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 82acd6404
     stage: S7
     gh: 3774
     # Source: docs/migration/decisions/0079-opening-balances-and-ledger-xlsx.md (D1 no backdating, D2 one posting with cause opening and sign rule positive, D4 steps 4 and 5 and its UAT assumption on the approver, D6 corrections and repeats, D7 no service path before L5, Q1, Q2); decision 0073 (D-T, D-C, D-L12) with its section Amended by REQ-676; decision 0078 (D4, D5); entries REQ-713 (posting, posting mark, retry, idempotency, binding check, reversal, cancel), REQ-687 (registration causes and declare/2) and REQ-685 (authority step) on origin/main de23767f1. Code read on origin/main: Letflow.Ledger.post/1 and stamp_event_times (lib/letflow/ledger.ex: event_time is client_event_time or, online, the posting time), Letflow.Ledger.Validate (lib/letflow/ledger/validate.ex: a posting that carries event_time is posting_shape); Letflow.Engine.SeparationOfDuties (lib/letflow/engine/separation_of_duties.ex, HUMAN_TASK attribute distinct_from, user id, no role exempt); the graph checks of distinct_from in lib/letflow/definitions/graph.ex (CHK-26, CHK-27: the named node must be upstream); Letflow.Routers.Tasks POST /:id/complete answering Letflow.Api.Response.separation_of_duties/1 (403); Letflow.Engine.create/2 and complete_task/3 (lib/letflow/engine.ex). Written by the business analyst (T-1235) 2026-11-04.
@@ -50448,7 +50468,8 @@ requirements:
   - id: REQ-727
     title: "Assets B3 opening balances part 3: xlsx import of opening lines into a draft opening document through the managed import path, with references by external id, draft lines only and no posting"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 8e8658e3a
     stage: S7
     gh: 3773
     # Source: docs/migration/decisions/0079-opening-balances-and-ledger-xlsx.md (D5 xlsx import of opening lines, D3 line checks, D2 line fields); decision 0077 (D1 reader, D2 limits, D3 mapping: each header is exactly a field name, D7 dry run); entries REQ-651 (managed import path, import functions), REQ-650 (xlsx import), REQ-675 (import screen) and REQ-725 on origin/main de23767f1. Code read on origin/main: Letflow.Entities.ManagedImport.run/8 (lib/letflow/entities/managed_import.ex: one row per call, partial success, dry run in one rolled-back transaction); Letflow.Routers.Entities.RecordImport (lib/letflow/routers/entities/record_import.ex: POST /api/v1/entities/records/:entity_type/import with EntitiesRecordsImport, the xlsx media type, ?upsert_by=external_ref, ?dry_run=true, @import_record_cap 200, import_scope_check refusing scoped principals in upsert mode, and import_reason_json with its closed reason lists); the import functions of the master modules (lib/letflow/modules/org/import.ex @references and find/4, lib/letflow/modules/catalog_items/import.ex, lib/letflow/modules/locations/import.ex: a reference cell holds the external id of the target under the SAME external-ref system as the row, {:reference_not_found, field} and {:reference_inactive, field}); Letflow.Modules.ReadApi (lib/letflow/modules/read_api.ex, lookup/3 and active?/3); the external_ref_system and external_ref_id fields of the master types in priv/modules/org, priv/modules/locations and priv/modules/catalog_items entity definitions; Letflow.Modules.Module :import_functions (lib/letflow/modules/module.ex, Catalog rule 14). Written by the business analyst (T-1235) 2026-11-04.
@@ -50510,7 +50531,8 @@ requirements:
   - id: REQ-728
     title: "Assets B3 opening balances part 4: xlsx export of stock balances and stock movements from the stock read routes, one page per file with a report sheet of the time basis, only the rows the caller may read"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c819f542d
     stage: S7
     gh: 3772
     # Source: docs/migration/decisions/0079-opening-balances-and-ledger-xlsx.md (D8 xlsx export of balances and movements, D1 consequence for reports); the ledger design note lib/letflow/design/gh2657-wms-stock-ledger-core.md sections 8.4 (what every report states: basis, cutoff_seq, as_of, timezone, filters, ledger_seq) and 16.3 (export neutralisation); decision 0077 D8 (writer dependency elixlsx); entries REQ-687 (criteria 5, 6 and 8: the balances and movements routes, their closed query keys, views and refusals; out-of-scope item (3) names this export), REQ-693 (criterion 6: masked legs of a scoped reader) and REQ-714 (criterion 5: the Asia/Almaty module constant) on origin/main de23767f1. Code read on origin/main: Letflow.Entities.XlsxExport.build/3 (lib/letflow/entities/xlsx_export.ex: text cells are string cells, never formulas; a decimal through a float, its text form when too large) and the records export's send_xlsx/3 in lib/letflow/routers/entities.ex (content type, content-disposition attachment, cache-control no-store). Written by the business analyst (T-1235) 2026-11-04.
@@ -50565,7 +50587,8 @@ requirements:
   - id: REQ-716
     title: "Assets B5 counts K4: keyboard-scanner input on the count sheet: a scanned code resolved through the open assignment, the scope check on the target, one outcome per resolve result, one unit added per scan, and a repeated scan id never counted twice (decision 0079 sections 5 and 6, split plan row C4)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 73291d24f
     stage: S7
     gh: 3765
     # Source: docs/migration/decisions/0079-counts-inventory-taking.md (REQ-680; sections 4, 5 with its outcome table, 6, 12 and the split plan row C4), docs/migration/decisions/0076-master-data-layer.md (R7 visibility table and additional ruling 2: a code-scan route checks the scope of the target and answers an out-of-scope target with the same 404 as an unknown code), entries REQ-700, REQ-701 and REQ-702 on origin/main 1f8b997e8. Code read on origin/main: Letflow.Modules.Codes.resolve/2 and its moduledoc (lib/letflow/modules/codes/codes.ex: results :not_found, :code_retired, :assignment_conflict, not_assigned with nil target; R6 resolve through the open assignment only), the closed target list @targets location_node, catalog_item, catalog_lot of Letflow.Modules.Codes.Writes.assign_code/5 (lib/letflow/modules/codes/writes.ex), the scope declarations of locations (location_node :tenant_wide) and catalog_items (catalog_item and catalog_lot :tenant_wide), Letflow.Modules.Locations.descendant_ids/2 (a delegate to Letflow.Modules.Locations.Tree, lib/letflow/modules/locations/tree.ex) and linked?/3, CatalogItems.item_lot_valid?/3, the test helper assign!/5 of test/letflow/modules/codes/codes_fixture.exs and its use with target type no_such_type in test/letflow/modules/codes/read_api_test.exs (AT-01). Written by the business analyst (T-1240) 2026-11-04.
@@ -50647,7 +50670,8 @@ requirements:
   - id: REQ-717
     title: "Assets B5 counts K5: the count sheet marked signed, the differences sheet built from it and issued, the differences sheet marked signed by its signers, with paper signatures recorded as acknowledgements (decision 0079 sections 2, 8 and 9, split plan row C5 without the xlsx paperwork)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 6efba7c17
     stage: S7
     gh: 3764
     # Source: docs/migration/decisions/0079-counts-inventory-taking.md (REQ-680; sections 1, 2 with its state table, 3, 8, 9, 12 questions 2, 5 and 6, split plan row C5 and the line 'C1 is the only row that may start before GATE B'), docs/migration/decisions/0056-versioned-documents.md (D4 immutable issued versions, D6 signatures DIRECTION only), docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-T lateness cap 96 hours, @max_legs 200 in lib/letflow/ledger/validate.ex), decision 0078 (REQ-681: D5 documents fixed once issued, D8 audit trail), entries REQ-700 and REQ-701 on origin/main 1f8b997e8, owner assumption D-086/D-087 'signed means a paper signature on the printout'. Code read on origin/main: Letflow.Documents.create_draft/3 and issue/2 (lib/letflow/documents.ex; no signing function exists), Letflow.Modules.Org.employee_for_user/2 (lib/letflow/modules/org/org.ex). Written by the business analyst (T-1240) 2026-11-04.
@@ -50728,7 +50752,8 @@ requirements:
   - id: REQ-718
     title: "Assets B5 counts K6: the signed differences sheet posted to the stock ledger as one entry from a human task with the cause count_difference, the posting record issued, the posting check on read, and one reversal of the whole count (decision 0079 section 8, split plan row C6)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: de158019a, 970b31873
     stage: S7
     gh: 3763
     # Source: docs/migration/decisions/0079-counts-inventory-taking.md (REQ-680; sections 1 posting record, 2 state posted, 4 freeze, 8 with causes, number of postings, event time, origin and undo, 9 access, split plan rows C6 and C7), docs/migration/decisions/0073-domain-neutral-ledger-primitive.md (D-C sign rules positive, negative, zero_sum_by_slot_1, any, reversal; D-T; D-L12; section Amended by REQ-676: A2 at most two postings per transaction with different ledger ids, A4 a reversal stays inside the ledger id of its entry), decision 0078 (REQ-681: D4, D5 order and binding by detection), entries REQ-637, REQ-684, REQ-685, REQ-686, REQ-687 (stock registration causes and declare/2 command keys, criterion 3) and REQ-700, REQ-701 on origin/main 1f8b997e8; REQ-712 and REQ-713 of task T-1226 (pending, on branch origin/team/T-1226 only: the stock_posting_mark type, the stock_reversal definition and reverse_document handler, the posting_check rule). Code read on origin/main: Letflow.Modules.LedgerRegistration (@sign_rules in lib/letflow/modules/ledger_registration.ex), Letflow.Ledger.Validate (@max_legs 200, check_sign(:any, _), @text_fields reason_code 64, lib/letflow/ledger/validate.ex), the lateness check of lib/letflow/ledger.ex (event_time_too_old), Letflow.Entities.HandlerWrites (create/3 only; no update function, lib/letflow/entities/handler_writes.ex). Written by the business analyst (T-1240) 2026-11-04.
@@ -50832,7 +50857,8 @@ requirements:
   - id: REQ-719
     title: "Assets B5 counts K7: count paperwork output as xlsx files with signer lines for the issued count order, count sheet and differences sheet, rendered from the issued document versions (decision 0079 section 10, split plan row C5, paperwork part)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 0990b8f93
     stage: S7
     gh: 3762
     # Source: docs/migration/decisions/0079-counts-inventory-taking.md (REQ-680; sections 1, 9 signers, 10 paperwork format, split plan row C5), owner assumption D-086/D-087 'count paperwork in phase B is xlsx with signer lines (printed forms come in phase E)' and 'the default tenant time zone is Asia/Almaty', docs/migration/decisions/0077-xlsx-import-export.md (D8: writer dependency elixlsx, a text is always a string cell and never a formula), decision 0076 (owner answer 7: employee records are visible only where the employee's org unit is visible), entries REQ-700, REQ-701 on origin/main 1f8b997e8, REQ-703 of task T-1222 (pending: Letflow.Identity.TenantTimezone.of/1). Code read on origin/main: Letflow.Entities.XlsxExport.build/3 (lib/letflow/entities/xlsx_export.ex: takes definition fields, export record rows and meta; sheets records and export only), the xlsx response of lib/letflow/routers/entities.ex (@xlsx_content_type), mix.exs and mix.lock (elixlsx 0.6.0 already a dependency), the org_employee fields full_name and code, location_node code and name, catalog_item code and name, catalog_lot code (priv/modules/*/entity_definitions/). Written by the business analyst (T-1240) 2026-11-04.
@@ -50897,7 +50923,8 @@ requirements:
   - id: REQ-720
     title: "Assets B5 counts K8: web screens of module stock for keyboard-scanner input on the count sheet, the differences sheet with its signer marks, posting and reversal, and the xlsx paperwork downloads, in English, Russian and Kazakh (decision 0079 split plan row C8, second part)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: cc2eaf9b6, de158019a, 970b31873
     stage: S7
     gh: 3761
     # Source: docs/migration/decisions/0079-counts-inventory-taking.md (REQ-680; sections 2, 5, 6, 8, 9, 10, split plan row C8), ai-dala-portfolio/architectures/assets.md phase table 'counts with typed or keyboard-scanner input on the web' (quoted in REQ-680), entry REQ-702 on origin/main 1f8b997e8 (its place, messages and style), and the routes of REQ-716, REQ-717, REQ-718 and REQ-719 (this batch). Files read on origin/main: web/src/modules/codes/ (index.ts, codesMessages.ts, CodesIntlProvider.tsx and its __tests__) as REQ-702 names them. Written by the business analyst (T-1240) 2026-11-04.
@@ -50941,7 +50968,8 @@ requirements:
   - id: REQ-721
     title: "Assets B4 stock documents part 5: the transfer, hand over and return documents (two sides, two legs per line, master checks on both sides, the equal sides refusal), on the foundation of parts 1 to 4"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 35fe0dc88
     stage: S7
     gh: 3770
     # Source: docs/assets/stock-workflow-documents.md (REQ-679; sections 1.3 type names, 1.4 common fields, 5 Transfer, 6 Hand over, 7.1 Return, 7.3 conservation, 8 master checks 'both' and 'both legs', 9.1, 9.2, 9.3 scope column of a two-unit document, 10 speed assumptions, 11 questions 3 and 4); entries REQ-687 (registration causes transfer, hand_over and return with sign rule zero_sum_by_slot_1; declare/2 command with from and to sides of org_unit, location and responsible, two legs per line built from the same sku, lot, unit and quantity, and the refusal of a line whose sides are equal in all three keys), REQ-712 (foundation, routes, master checks at issue, tenancy criterion 8), REQ-713 (posting, binding check on read, reversal, cancel), REQ-714 (lot by tracking policy at issue, criterion 4), REQ-715 (issue and write off, insufficient_stock refusal at the post task), REQ-637 (the no-negative guard applies to a reversal) on origin/main de23767f1; decision 0073 (D-C, D-L12, D-T, D9 OQ-21, slice table pilot gate) with its section Amended (REQ-676, assets B1); decision 0076 R7 (documents scoped by org unit). Functions read on origin/main: Letflow.Modules.Locations.linked?/3 (lib/letflow/modules/locations/locations.ex), Letflow.Modules.Org.active_employee?/2 (lib/letflow/modules/org/org.ex), Letflow.Modules.CatalogItems.item_uom_valid?/3 and item_lot_valid?/3 (lib/letflow/modules/catalog_items/catalog_items.ex). Owner decisions D-085, D-086, D-087 (2026-11-04). Written by the business analyst (T-1227) 2026-11-04.
@@ -51014,7 +51042,8 @@ requirements:
   - id: REQ-722
     title: "Assets B4 stock document screens part 1: web screens of module stock for the document list, the document view with its actions (issue, retry posting, reverse, cancel) and the draft forms of receipt, issue and write off, in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 1da10c1a1, f96342905
     stage: S7
     gh: 3769
     # Source: entries REQ-712 (routes POST, PUT, DELETE and GET of /api/v1/modules/stock/documents, GET and POST issue of documents/:id, the field lists of criterion 2, the 422, 409 and 503 reasons of criteria 3 to 7, StockPost and StockRead), REQ-713 (routes post, reverse and cancel, states posted, reversed and cancelled, posting_check, the reversal reason codes, StockReverse, the unassigned post task completed in the task inbox), REQ-714 (receipt fields and reasons), REQ-715 (issue and write off fields and reasons), REQ-702 (the SPA module stock in web/src/modules/stock/, created by whichever stock screen lands first), REQ-669 (common screen rules) on origin/main de23767f1; docs/assets/stock-workflow-documents.md sections 1.4 (time zone), 2, 3, 7.2 and 9.1. Web code read on origin/main: web/src/modules/registry.ts (REGISTERED_MODULES, ModuleGuard wrap), web/src/modules/codes/ (index.ts, codesRoutes.tsx with RequirePermission of web/src/auth/access/RequirePermission.tsx, codesMessages.ts, CodesIntlProvider.tsx, __tests__/codesModule.nav.test.tsx, codesI18n.test.tsx, codes-i18n-grep.test.ts), web/src/api/entities.ts (entitiesApi.queryRecords), web/src/components/ui/MasterDetail.tsx, web/src/router.tsx (path tasks, TaskInboxPage); master fields read in priv/modules/catalog_items/entity_definitions/catalog_item.json (base_uom_id, tracking_policy), catalog_lot.json (item_id, code), priv/modules/org/entity_definitions/org_employee.json (full_name), org_unit.json and priv/modules/locations/entity_definitions/location_node.json (code, name, active); Letflow.Modules.CatalogItems.item_uom_valid?/3 (only the item's base_uom_id is a valid unit). Written by the business analyst (T-1227) 2026-11-04.
@@ -51073,7 +51102,8 @@ requirements:
   - id: REQ-723
     title: "Assets B4 stock document screens part 2: the draft forms of transfer, hand over and return in the stock document screens, with a from side and a to side, in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 6d686a761
     stage: S7
     gh: 3768
     # Source: entries REQ-721 (kinds transfer, hand_over and return, header fields per kind, sides_equal, the side key of a side check), REQ-722 (document screens, list filters, form and refusal rules, defaults) and REQ-669 (common screen rules); docs/assets/stock-workflow-documents.md sections 5, 6 and 7.1. Web code read on origin/main de23767f1: web/src/modules/codes/ (message file and i18n tests), web/src/api/entities.ts (entitiesApi.queryRecords). Written by the business analyst (T-1227) 2026-11-04.
@@ -51112,7 +51142,8 @@ requirements:
   - id: REQ-724
     title: "Assets B4 stock register screens: web screens of module stock for current balances (filters by item, location, org unit, responsible and lot) and movements (filters by cause, document and posting range, legs with masked hidden sides), in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b5b4a2571, f96342905
     stage: S7
     gh: 3767
     # Source: entries REQ-687 (criterion 5 GET /api/v1/modules/stock/balances: query keys basis, cutoff_seq, as_of, sku, location, org_unit, responsible, lot, limit, cursor, body keys and the stock_balance row keys; criterion 6 GET /api/v1/modules/stock/movements: query keys cause, document_type, document_id, correlation_id, from_seq, to_seq, limit, cursor, the stock_movement row and leg keys; criterion 8 refusals: 404 for API tokens and principals whose grant is not tenant-wide, 403 without StockRead, 422 invalid_filter; the six causes of criterion 2), REQ-693 (criterion 6: a hidden leg is a map with exactly leg_no, quantity, unit_ref and masked true; the stock routes pass it through, 0073 S8), REQ-713 (the core cause reversal), REQ-722 (the stock document view), REQ-702 and REQ-669 (module and common screen rules) on origin/main de23767f1; pending REQ-703 and REQ-704 of task T-1222 (tenant time zone setting; balance as of a date, which adds no route); docs/assets/stock-workflow-documents.md sections 1.2 (slots) and 10 (speed assumptions). Web code read on origin/main: web/src/modules/registry.ts, web/src/modules/codes/, web/src/api/entities.ts (entitiesApi.queryRecords), lib/letflow/entities/query/allowlist.ex typed_columns/0 (record_id is a filterable string column) and lib/letflow/entities/query/types.ex (operator in accepts string fields). Written by the business analyst (T-1227) 2026-11-04.
@@ -51317,7 +51348,8 @@ requirements:
   - id: REQ-729
     title: "Assets C4: specification of the xlsx import and export of asset cards including depreciation: the managed import of assets_card with its template columns and row rules, the card export, the asset register balances export, and no placement or posting by the import (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 28cdbfb13
     stage: S7
     gh: 3792
     # Source: ai-dala-portfolio/architectures/assets.md (table under "The model": amortization "an info field, imported or typed, not calculated in the first version"; section "Reports and import": "Excel import and export (as Qoimeks has) for the catalog, opening balances, and asset lists including amortization"; section "Decisions of 2026-10-31": xlsx import and export in the first version); letflow-team/project/assets-gap-analysis.md sections 3 ("Excel": CSV import built, no .xlsx, import refuses module-managed types) and 6 (order item 6, "Excel .xlsx (new)"); owner decisions D-061 (depreciation is an info field, imported, not calculated), D-062 (xlsx in the first version), D-063 (phase gates), D-085 point (3) (phase C specifications released before GATE B, specs only) and D-086 (prototype mode) in ai-dala-portfolio/DECISIONS.md.
@@ -51399,7 +51431,8 @@ requirements:
   - id: REQ-731
     title: "Assets D2: specification of the voice input service ported into Letflow: speech to text, then a language model that turns a spoken or typed phrase in Russian or Kazakh into a stock draft the user confirms, checked against the tenant's catalog, with the test phrases (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 50b6c39f6
     # Design delivered, entry stays pending: PR #3813 (commit 50b6c39f6, T-1285) merged docs/assets/voice-port-design.md (the file name this entry names, docs/assets/voice-input.md, was not used; the design file is the deliverable). The voice service itself is not built: implementation tasks D2a..D2c remain. Updated by T-1361.
     stage: S7
     gh: 3794
@@ -51453,6 +51486,7 @@ requirements:
     title: "WMS locations slice 2: the both-or-neither rule for the external reference pair in the location write functions, and a read function that finds a location by its scanned address (REQ-625 open items 3 and 4)"
     owner: ELIXIR-DEV
     status: pending
+    # synced 2026-12-22: merged: none; not built: the both-or-neither external-ref pair rule in create_node/3 and update_node/4 and the lookup_by_address/2 read, with their test files
     stage: S7
     gh: 3810
     # Source: docs/requirements.yaml REQ-625 (GH #3501), the paragraph "Not in this change", items (3) "Resolving a scanned address string to a record (lookup by address): a later slice, because the module has no query function yet" and (4) "Write functions that enforce the tree rules, the both-or-neither external_ref rule and the check that org_site_id exists"; REQ-645 (GH #3591: create_node/3 with the parent rules, org_site_id removed from location_node), REQ-646 (move_node/4 with the cycle walk, update_node/4, retire_node/3, descendant_ids/2), REQ-644 (GH #3586: the org unit link that replaces org_site_id), REQ-652 (GH #3601: import of the tree through the write functions, keyed by the external reference pair), REQ-666 (GH #3612: the write routes), REQ-648 (the codes module, whose resolve/2 is the scan path of a code label; its "Not in this change" item (6) keeps location_node.address out of codes) and REQ-642 point (8) (location_node is tenant-wide; module read functions take no principal and apply no scope); docs/migration/decisions/0057-wms-customer-draft-reconciliation.md D1 (masters carry a nullable external_ref {system, id}); docs/agents/instructions/security-invariants.md (INV-1, INV-5, INV-7, INV-10). Code read on main: lib/letflow/modules/locations/tree.ex (create_node/3 with check_parent, check_keys, check_required, check_segment and build_values in that order; update_node/4 with check_update_keys, check_required and check_segment on the merged document; the moduledoc), lib/letflow/modules/locations/locations.ex (lookup/2 and active?/2 through Letflow.Modules.ReadApi, the defdelegates to Tree), lib/letflow/modules/read_api.ex (the lookup contract), lib/letflow/modules/locations/import.ex (create/5 always passes both external_ref fields; find/3, one Ecto query on the promoted table entity_location_node joined to Letflow.Entities.Record.Latest, tenant checked with TenantProvisioning.tenant_id_for_schema_name/1), lib/letflow/modules/locations/router.ex (render/3: {:field_invalid, key} is 422 with reason field_invalid and field key), lib/letflow/modules/codes/codes.ex (resolve/2, exact text match, non-text input is not_found), priv/modules/locations/entity_definitions/location_node.json (address queried with uq_location_node_address; the pair constraint uq_location_node_external_ref), docs/runbooks/wms-foundation.md section "Locations module limits" (items 3 to 6) and test/letflow/modules/locations/runbook_test.exs (B-2 pins items 1..15). Written by the business analyst (T-1038) 2026-11-04. Not yet validated.
@@ -51582,7 +51616,8 @@ requirements:
   - id: REQ-736
     title: "Assets E1a: printed count paperwork as PDF in Russian, Kazakh and English: the count order with its commission, the count sheet and the differences sheet with signer lines, rendered from the issued document versions on the core print layout renderer"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 583435d12
     stage: S7
     gh: 3861
     # Source: ai-dala-portfolio/architectures/assets.md (phase table row E 'Print count paperwork, hand-over documents ... in Russian and Kazakh'; decisions of 2026-10-31 'count paperwork (order, commission, count sheet, differences sheet, signatures), printed hand-over documents with signatures'), ai-dala-portfolio/DECISIONS.md D-062, D-063, D-085, D-086 and D-087 (O6 'signed' is a paper signature on the printout; O8 count paperwork in phase B as xlsx with signer lines, printed forms in phase E), letflow-team/project/assets-gap-analysis.md section 3 (print layout and renderer built, REQ-571), docs/migration/decisions/0079-counts-inventory-taking.md sections 9 (signers) and 10 (printed forms in Russian and Kazakh come in phase E), docs/migration/decisions/0068-per-tenant-print-template-overrides.md D1, D2, D6 (official Kazakhstan form wording held for the owner, Q1), docs/migration/decisions/0075-versioned-documents-render-after-numbering-commit.md R10 (artefact download route and its permission not decided), entries REQ-571 and REQ-719 on origin/main. Code read on origin/main: Letflow.Documents.PrintLayout.render/4 and its limits (lib/letflow/documents/print_layout.ex: blocks page, text, field, table, spacer; at most 1000 rows per table, 12 columns, 200 blocks, 500 bytes per literal; :unsupported_glyph; font dejavu-sans), Letflow.Modules.Stock.CountPaperwork.build/3 (lib/letflow/modules/stock/count_paperwork.ex), Letflow.Modules.Stock.CountPaperworkSource.fetch/4 and its names map (lib/letflow/modules/stock/count_paperwork_source.ex), the route GET /counts/:id/paperwork/:kind in lib/letflow/modules/stock/router.ex, the sheet cap @max_lines 2_000 (lib/letflow/modules/stock/count_sheet.ex) and the differences cap 200 (lib/letflow/modules/stock/count_differences.ex), the PDF text reader PdfProbe in test/letflow/documents/print_layout/render_test.exs. Written by the business analyst (T-1193) 2026-11-05.
@@ -51649,7 +51684,8 @@ requirements:
   - id: REQ-737
     title: "Assets E1b: printed hand-over documents as PDF in Russian, Kazakh and English: the transfer, hand over and return stock documents with their two sides, lines and the signer lines of the giver and the receiver, rendered from the issued document version"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c3f875e6a
     stage: S7
     gh: 3860
     # Source: ai-dala-portfolio/architectures/assets.md (decisions of 2026-10-31 'printed hand-over documents with signatures'; phase table row E), ai-dala-portfolio/DECISIONS.md D-062, D-085, D-086, D-087 O6 ('signed' is a paper signature on the printout), docs/migration/decisions/0068-per-tenant-print-template-overrides.md D6 (official wording held for the owner), docs/migration/decisions/0075-versioned-documents-render-after-numbering-commit.md R10, entries REQ-571, REQ-690, REQ-712 and REQ-721 on origin/main, REQ-736 (this batch). Code read on origin/main: Letflow.Modules.Stock.Documents.Kinds (lib/letflow/modules/stock/documents/kinds.ex: kinds transfer, hand_over, return with type keys stock_transfer, stock_handover, stock_return and their header keys), the versioned content map kind, header, lines (content/1 in lib/letflow/modules/stock/documents.ex), the line keys catalog_item_id, catalog_uom_id, quantity, catalog_lot_id (lib/letflow/modules/stock/documents/shape.ex), Letflow.Modules.Stock.Access.check/2 (tenant-wide readers only), the route GET /documents/:id in lib/letflow/modules/stock/router.ex, Letflow.Documents.PrintLayout.render/4, Org.lookup/2, Locations.lookup/2 and CatalogItems.lookup/2 as CountPaperworkSource calls them, Letflow.Identity.TenantTimezone.of/1. Written by the business analyst (T-1193) 2026-11-05.
@@ -51707,7 +51743,8 @@ requirements:
   - id: REQ-738
     title: "Assets E1c: web print buttons of module stock: print the count order, count sheet and differences sheet and the transfer, hand over and return documents as PDF in the active interface language, in English, Russian and Kazakh"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 72e592330
     stage: S7
     gh: 3859
     # Source: ai-dala-portfolio/architectures/assets.md (phase table row E), ai-dala-portfolio/DECISIONS.md D-083 (one UI-language store en, ru, kk), D-085, D-086, entries REQ-720 (count screen paperwork downloads, criterion 4) and REQ-722 on origin/main, REQ-736 and REQ-737 (this batch). Files read on origin/main: web/src/modules/stock/counts/PaperworkButtons.tsx (saveBlob, parseFilename, paperworkAvailable), web/src/modules/stock/counts/counts.api.ts (paperwork via client.getBlob), web/src/modules/stock/counts/countsMessages.ts, web/src/modules/stock/documents/DocumentPage.tsx, documents.api.ts and documentsMessages.ts, web/src/i18n/uiLocaleStore.ts (getUiLocale, UI_LOCALES), web/src/modules/stock/__tests__/CountsPage.paperwork.test.tsx. Written by the business analyst (T-1193) 2026-11-05.
@@ -51740,7 +51777,8 @@ requirements:
   - id: REQ-735
     title: "Assets E2: specification of the government lists of stock and assets as saved reports of the report builder: the columns and the source of each, the asset list as one saved report over the asset card, what the report builder cannot reach today (balances, value of a balance, codes behind record ids), and the owner's form link as an open question (docs only)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 46e12b252
     stage: S7
     gh: 3857
     # Source: ai-dala-portfolio/architectures/assets.md (section "Reports and import": "Government (Ministry of Finances, KZ) forms are simple lists: SKU or asset code, receipt date, current balance, price, value, amortization. Printable through Letflow print templates (L-07) and the report builder (L-15). The owner will send the link; the forms shape reports only, not the model"; section "Open questions" item 5 "Government forms: which first, and the link"; phase table row E); letflow-team/project/assets-gap-analysis.md sections 3 ("Print and reports": saved reports REQ-619 and the web report builder REQ-634 built) and 6 (order item 6, "government lists (L-07, L-15)"); owner decisions D-061, D-062, D-063, D-067, D-085 point (3) and D-086 in ai-dala-portfolio/DECISIONS.md. Code and records read on origin/main f96342905: decision 0066 (docs/migration/decisions/0066-generic-saved-views-over-records.md D1 to D4), REQ-619 (criteria 2 and 5; out of scope "reports over joined types (REQ-300)" and "export of a report to CSV or PDF"), REQ-634 (web/src/pages/entities/ReportBuilderPage.tsx, route entities/:entityType/reports in web/src/router.tsx), lib/letflow/entities/views/clauses.ex (@aggregate_atoms count, sum, avg, min, max), lib/letflow/entities/query/compiler.ex (build_aggregate_spec/2 and check_aggregate_field_type/2: sum and avg only on integer and decimal fields), lib/letflow/entities/query/allowlist.ex (only fields with queried true are allowlisted), priv/modules/stock/entity_definitions/stock_receipt.json and stock_receipt_line.json (queried true only on document_id, header_id and org_unit_id), decision 0078 D2 and D7 (docs/migration/decisions/0078-assets-operations-accounting-time-and-integrity.md), decision 0079 D2 and D8 (docs/migration/decisions/0079-opening-balances-and-ledger-xlsx.md), docs/assets/stock-workflow-documents.md section 4, entries REQ-689, REQ-704, REQ-714, REQ-728 and REQ-729. Written by the business analyst (T-1194) 2026-11-05.
@@ -51813,7 +51851,8 @@ requirements:
   - id: REQ-764
     title: "Assets B5 counts K9a: an optional posting guard of a ledger registration, called by the platform inside the posting transaction under a shared hold lock, with the neutral refusal posting_held and an exclusive hold lock for the module (core prerequisite of the count freeze, owner decision D-094)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 79a29fb17
     stage: S7
     gh: 3907
     # Source: owner decision D-094 (2026-11-05, via the portfolio manager, task T-1319 text: a frozen location refuses stock documents, the check and the freeze flag change are atomic with the posting, lock order stated with the ledger lock step); docs/migration/decisions/0079-counts-inventory-taking.md section 4 (freeze method: the check runs in the stock module before HandlerWrites.post/3, the count's own posting is exempt by document_type and document_id, no ledger lock class) and split plan row C7; decision 0073 (Rule 7 neutral vocabulary of the ledger core). Code read on origin/main 777dd2442: Letflow.Entities.HandlerWrites moduledoc (a handler calls create/3 and post/3 and nothing else) and the H4 purity scan of test/letflow/entities/handler_writes_callers_test.exs (no Repo, no Ecto.Query in a handler file); Letflow.Ledger.HandlerPost (lib/letflow/ledger/handler_post.ex: run time step 1 run_plan_step/plan with Authority.check_with_read and the deferred refusal, then lock_steps/3 with Ledger.lock_postings/1); Letflow.Ledger.Failure.map/2 ({:ledger_refused, code, wire, details} to {:refused_detailed, ...}); Letflow.Ledger.Codes (@core, @aliasable); Letflow.Modules.LedgerRegistration (@registration_keys, error_aliases); mix letflow.check_boundaries Rule 7 and Rule 8 (lib/mix/tasks/letflow.check_boundaries.ex); Letflow.Api.Response.entity_write_refused_detailed/5; the ISS-0784 best-effort audit after a rollback in Letflow.Engine (interpret_create_result). Written by the business analyst (T-1319) 2026-11-05.
@@ -51877,7 +51916,8 @@ requirements:
   - id: REQ-765
     title: "Assets B5 counts K9b: the freeze locations mode of a count order in module stock: the frozen set of locations from the cut-off, the guard that refuses every other stock posting into it with location_frozen naming the count order, the time limit with expiry, the end by posting or cancel, and the audit entries (owner decision D-094, decision 0079 split plan row C7)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 25fb26358
     stage: S7
     gh: 3906
     # Source: owner decision D-094 (2026-11-05, via the portfolio manager, task T-1319 text: freeze by location, short period, the count is done by that location; the no-freeze count of REQ-718 stays the default; freeze starts when counting starts, ends at posting, cancel or a time limit, default 2 hours, configurable per tenant; at the limit the freeze lifts and the order is marked freeze expired; storekeeper and tenant admin; unfreeze by cancel; frozen state visible; audit; atomic check), docs/migration/decisions/0079-counts-inventory-taking.md (sections 2 state table and cancel rule, 4 scope pairs, cut-off, freeze method with the exemption and overlap, 8 the no-negative remark, 12 question 1, split plan row C7), entries REQ-700, REQ-701, REQ-717, REQ-718 (FREEZE paragraph and known gaps a to c), REQ-713, REQ-715, REQ-721, REQ-726 and REQ-764 (this batch). Code read on origin/main 777dd2442: Letflow.Modules.Stock.Counts (create/3, update/3, cancel/3, @input_keys, @cancellable), Letflow.Modules.Stock.CountSheet (open/3 reads the book before its transaction, lock_order!/2), Letflow.Modules.Stock.CountPosting (post/3, the command from the issued differences), Letflow.Modules.Stock.Handlers (post_document, post_count, reverse_document), Letflow.Modules.Stock.Documents.Kinds (receipt, issue, write_off, transfer, hand_over, return, opening), Letflow.Modules.Stock.Documents.Posting.marks/2, Letflow.Modules.Locations.Tree.descendant_ids/2, Letflow.Modules.Installs.put_settings/3 and the route PUT /api/v1/tenant/modules/:module_id/settings (ModulesManage, lib/letflow/routers/tenant_modules.ex), the stock manifest (settings_schema nil, error_aliases, version 0.11.0, lib/letflow/modules/stock/stock.ex). Written by the business analyst (T-1319) 2026-11-05.
@@ -52021,7 +52061,8 @@ requirements:
   - id: REQ-758
     title: "Assets C15 core: posting lines of a dependency module on one user task node (a definition stamped by module M may call a posting handler of a module in M's manifest depends_on), with a decision record"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: c80dfc360
     stage: S7
     gh: 3903
     # Source: docs/assets/change-of-kind.md sections 3, 4 and 8 (REQ-691, GH #3719); decision 0073 section 'Amended (REQ-676, assets B1)' items A2 (at most two posting lines on one node, different ledger ids, same document) and A3 (one lock step); decision 0054 D6 and its amendment 'D6 ACTIVATION checks' (GH #2590 / REQ-501 PR R3: the line names the stamp's module). Code read on origin/main 28cdbfb13: Letflow.Definitions.ModuleWrites (lib/letflow/definitions/module_writes.ex: resolved_codes/2 answers module_write_stamp_mismatch when the line's module differs from the stamp's module; module_writes_too_many_ledger_postings, module_writes_duplicate_ledger_posting, module_writes_ledger_on_service_task); Letflow.Modules.Catalog rule 10 check_handler_ledger/2 (lib/letflow/modules/catalog.ex: posts_ledger names a registration of the SAME manifest, write_handler_ledger_missing); Letflow.Ledger.HandlerPost (lib/letflow/ledger/handler_post.ex: the per-transaction plan of at most 2 postings across the handler calls of one node, one lock step after the last call); Letflow.Entities.HandlerWrites.__posts_ledger__/2 (lib/letflow/entities/handler_writes.ex); mix letflow.check_boundaries Rule 4 (a module file may reference another module's files only when that module is in its manifest depends_on). Free decision number: the highest on origin/main is 0079 (two files carry 0079), so 0080 at the time of writing. Written by the business analyst (T-1326) 2026-11-05.
@@ -52065,7 +52106,8 @@ requirements:
   - id: REQ-759
     title: "Assets C15 part 1: the change of kind document of module assets (header and line record types, drafts, master checks on the stock side and the asset side at issue), no posting yet"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 6df6fc632
     stage: S7
     gh: 3902
     # Source: docs/assets/change-of-kind.md sections 1, 2, 5, 7 and 8 (REQ-691, GH #3719); entries REQ-748 (the asset card fields, inventory_number unique per tenant), REQ-751 and REQ-753 (the asset document routes, the kind table, the issue reasons), all three pending on origin/team/T-1325 (GH #3894, #3891, #3889) and not on origin/main at the time of writing; REQ-712 and REQ-641 (the stock issue checks and the lot tracking policy). Code read on origin/main 28cdbfb13: Letflow.Modules.CatalogItems.active?/2, item_uom_valid?/3, item_lot_valid?/3 (lib/letflow/modules/catalog_items/catalog_items.ex); Letflow.Modules.Locations.active?/2 and linked?/3 (lib/letflow/modules/locations/locations.ex); Letflow.Modules.Org.lookup/2, active?/2, active_employee?/2 (lib/letflow/modules/org/org.ex); Letflow.Modules.Stock.Documents.Checks.event_time/2 and tracking_result/3 (lib/letflow/modules/stock/documents/checks.ex: reasons lot_required, lot_not_allowed, lot_expiry_missing, tracking_policy_not_supported, tracking_invalid, unit_not_valid, lot_not_valid, not_linked, employee_not_active); mix letflow.check_boundaries Rule 4 (a file of module assets may reference module stock only when stock is in the assets manifest depends_on). Written by the business analyst (T-1326) 2026-11-05.
@@ -52131,7 +52173,8 @@ requirements:
   - id: REQ-760
     title: "Assets C15 part 2: posting a change of kind in one transaction with two postings (stock out, asset in) and the asset cards it creates, and its reversal as one pair"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: part 3A merged: 09fbd4251; not built: part 3B the pair reversal (assets_kind_change_reversal definition, kind_change_reversal_test.exs, reversed marks, retired cards, posting_is_paired refusal)
     stage: S7
     gh: 3901
     # Source: docs/assets/change-of-kind.md sections 3, 4, 6 and 8 (REQ-691); decision 0073 'Amended (REQ-676, assets B1)' A2, A3, A4 and D-L12; entries REQ-749 (the asset registration: causes, slots, units [pcs], declare/2 command shape) and REQ-752 (assets_posting_mark, post_document, reverse_document, the process definitions with one HUMAN_TASK), both pending on origin/team/T-1325 (GH #3893, #3890); REQ-713 (stock posting from a human task). Code read on origin/main 28cdbfb13: the stock :ledger registration in lib/letflow/modules/stock/stock.ex (causes, no units key, policy Letflow.Modules.Stock.LedgerPolicy) and its write handlers post_document and reverse_document (targets [stock_posting_mark], posts_ledger stock); Letflow.Ledger moduledoc 'Pairs (criterion 11)' (lib/letflow/ledger.ex: an entry is paired when an entry of another ledger id has the same document_type, document_id and correlation_id; a single reversal of a paired entry is posting_is_paired); Letflow.Ledger.HandlerPost (lib/letflow/ledger/handler_post.ex); Letflow.Entities.HandlerWrites.create/3 and post/3 (lib/letflow/entities/handler_writes.ex). Written by the business analyst (T-1326) 2026-11-05.
@@ -52221,7 +52264,8 @@ requirements:
   - id: REQ-762
     title: "Assets C17: xlsx import of asset cards (depreciation fields included) through the managed import path, upsert by external ref, tenant-wide callers only"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 3103761f5, 35d95790c
     stage: S7
     gh: 3899
     # Source: docs/assets/asset-xlsx.md sections 1 to 5 (REQ-729, GH #3792); decision 0077 D1 to D7 (docs/migration/decisions/0077-xlsx-import-export.md); entries REQ-748 (card fields), REQ-750 (create_card/3, update_card/4 in lib/letflow/modules/assets/cards.ex and their refusals) and REQ-752 (kind_locked), pending on origin/team/T-1325 (GH #3894, #3892, #3890); REQ-651 and REQ-727 (managed import precedent). Code read on origin/main 28cdbfb13: Letflow.Modules.Catalog.import_function/2 and call_import_function/5 (lib/letflow/modules/catalog.ex); the stock manifest key import_functions (lib/letflow/modules/stock/stock.ex); Letflow.Modules.Org.Import (lib/letflow/modules/org/import.ex: references by external id under the row's system, reference_not_found and reference_inactive with the constant header); Letflow.Entities.ManagedImport (lib/letflow/entities/managed_import.ex: created, updated, unchanged, one row per call); Letflow.Routers.Entities.RecordImport (lib/letflow/routers/entities/record_import.ex: POST /api/v1/entities/records/:entity_type/import, import_scope_check/6 refusing a scoped caller in upsert mode, import_reason_json/1 with its closed clauses, e.g. the REQ-727 clause for stock opening reasons). Written by the business analyst (T-1326) 2026-11-05.
@@ -52258,7 +52302,8 @@ requirements:
   - id: REQ-763
     title: "Assets C18: xlsx export of asset cards through the record export and of asset register balances through the assets balances route (format xlsx, report sheet), only the rows the caller may read"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 640398de9
     stage: S7
     gh: 3898
     # Source: docs/assets/asset-xlsx.md sections 6 and 7 (REQ-729, GH #3792); decisions 0077 D8 and 0079 D8; entries REQ-749 (GET /api/v1/modules/assets/balances, its closed query keys that today refuse format with invalid_filter, the asset_balance view) and REQ-750 (cards), pending on origin/team/T-1325 (GH #3893, #3892); the stock precedent REQ-728. Code read on origin/main 28cdbfb13: Letflow.Routers.Entities run_export/5 (lib/letflow/routers/entities.ex, authz_post /records/:entity_type/export with EntitiesRecordsExport scope :filter: no branch refusing a module-managed type), Letflow.Entities.XlsxExport.build/3 (lib/letflow/entities/xlsx_export.ex), Letflow.Modules.Stock.XlsxExport and the format=json|xlsx handling of Letflow.Modules.Stock.Router (lib/letflow/modules/stock/xlsx_export.ex, lib/letflow/modules/stock/router.ex: respond/5, report sheet), the report fields of note section 8.4 of lib/letflow/design/gh2657-wms-stock-ledger-core.md. Written by the business analyst (T-1326) 2026-11-05.
@@ -52291,7 +52336,8 @@ requirements:
   - id: REQ-748
     title: "Assets C7: module assets skeleton with the asset card record type assets_card (fields, unique inventory number per tenant, scope by org unit), the tenant currency setting and install; no route, no ledger"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: cd6ddfd22
     stage: S7
     gh: 3894
     # Source: docs/assets/asset-register.md (REQ-689, GH #3723, on origin/main d8d80ca18; sections 1, 3, 6, 7.2, 8), docs/assets/asset-workflow-documents.md (REQ-690, section 7 row 'Asset card active'), owner decision D-097 (2026-11-05, project/phase-cdef-plan.md 'Owner answers': inventory_number unique per tenant, one currency per tenant with KZT by default, the currency field stays), decisions 0050 D6 (module-id prefix), 0051 M4 (scope declaration immutable), 0076 R1, R6, R7, 0078 D8 (audit of master writes). Code read on origin/main: Letflow.Modules.Stock (lib/letflow/modules/stock/stock.ex, defmanifest, on_install/3), Letflow.Modules.Locations (lib/letflow/modules/locations/locations.ex, moduledoc on managed types and the generic routes), priv/modules/locations/entity_definitions/location_node.json (constraints, queried fields), priv/modules/stock/entity_definitions/stock_receipt_line.json (decimal_precision 24, decimal_scale 9, decimal_strict), Letflow.Modules.EntityActivation.activate_and_promote/3 (lib/letflow/modules/entity_activation.ex), Letflow.Modules.Installs.put_settings/3 and list_installed/1 (lib/letflow/modules/installs.ex), the settings validator Letflow.EventStore.Registry.JsonSchema (lib/letflow/event_store/registry/json_schema.ex: type, enum, minLength, maxLength), the module lists of config/config.exs and config/test.exs. Written by the business analyst (T-1325) 2026-11-05.
@@ -52346,7 +52392,8 @@ requirements:
   - id: REQ-749
     title: "Assets C8: the asset ledger registration of module assets (five slots, four causes, unit pcs, four permission atoms), its pure declare/2 policy, the asset_balance and asset_movement views and the read routes balances, movements and reconcile"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: d5c0834d3
     stage: S7
     gh: 3893
     # Source: docs/assets/asset-register.md sections 4, 5, 7.2 (REQ-689), docs/assets/asset-workflow-documents.md sections 1.1, 1.2, 2 to 6 (REQ-690: causes, sign rules, legs), decision 0073 (D-L3, D-P, D-T, D9 OQ-21, slice table rows L4 and L6) with its section Amended (REQ-676, assets B1), decision 0076 R7. Precedent entry REQ-687 (stock slice L4) and its code on origin/main d8d80ca18: Letflow.Modules.Stock manifest key :ledger (lib/letflow/modules/stock/stock.ex), Letflow.Modules.Stock.LedgerPolicy (lib/letflow/modules/stock/ledger_policy/declare.ex, max 100 lines, refusal {:invalid_posting, %{leg_no: n}}), Letflow.Modules.Stock.Views (lib/letflow/modules/stock/views.ex), Letflow.Modules.Stock.Router routes balances, movements, reconcile (lib/letflow/modules/stock/router.ex, query keys, scope_subtree, coverage). Registration keys read in Letflow.Modules.LedgerRegistration (lib/letflow/modules/ledger_registration.ex: units, key_bounds, scope_slot, max_event_lateness_hours, error_aliases, policy); unit check in Letflow.Ledger.Validate (lib/letflow/ledger/validate.ex, unit_not_allowed); partitions at install by Letflow.Ledger.Storage.ensure/2 called from Letflow.Modules.Installs (REQ-711); test helper Letflow.LedgerFixture.capability/4 and post!/1 (test/support/ledger_fixture.ex). Written by the business analyst (T-1325) 2026-11-05.
@@ -52399,7 +52446,8 @@ requirements:
   - id: REQ-750
     title: "Assets C9: the asset card write path of module assets (create, update and retire routes, org unit check, per-kind rules, tenant currency check, audit entry per write), permission AssetsCardWrite"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 085305878
     stage: S7
     gh: 3892
     # Source: docs/assets/asset-register.md sections 3, 5 (rule 6), 6, 7.2 (REQ-689), owner decision D-097 (2026-11-05, project/phase-cdef-plan.md 'Owner answers'), decisions 0076 R6 rule 5 (cross-pack ids checked in write logic), 0078 D8 (audit entry per master write, REQ-705). Code read on origin/main d8d80ca18: Letflow.Modules.Locations.Tree create_node/3, update_node/4, retire_node/3 (lib/letflow/modules/locations/tree.ex: Records.create_record/3 and update_record/3 with ManagedTypes.owner_for!/1, Letflow.Audit.insert_entry/3 in the write's transaction, refusal order, idempotency_key), Letflow.Modules.Locations.Router (lib/letflow/modules/locations/router.ex: body idempotency_key, 422 reasons field_not_allowed, field_invalid, record_payload_invalid, 409 idempotency_key_reuse, 500 audit_failed, 404 for not found), Letflow.Modules.Stock.Access.check/2 (lib/letflow/modules/stock/access.ex: interactive tenant-wide principal only, else 404), Letflow.Modules.Org.lookup/2, active?/2 (lib/letflow/modules/org/org.ex). Written by the business analyst (T-1325) 2026-11-05.
@@ -52446,7 +52494,8 @@ requirements:
   - id: REQ-751
     title: "Assets C10 part 1: the asset document foundation in module assets on the commission (header and line record types, drafts, master and per-kind checks at issue, issue through the versioned documents service), no posting yet"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b2bf1e163
     stage: S7
     gh: 3891
     # Source: docs/assets/asset-workflow-documents.md (REQ-690, GH #3721; sections 1.1 to 1.4, 2, 7, 8.1, 8.3), docs/assets/asset-register.md sections 5 and 7.2 (REQ-689), decisions 0073 (D-T, D-P, D6, D9 OQ-21), 0076 R6, R7, 0078 D5 (issue first, post second). Precedent entry REQ-712 (stock documents part 1) and its code on origin/main d8d80ca18: Letflow.Modules.Stock.Documents (lib/letflow/modules/stock/documents.ex: save, replace, discard, issue), Letflow.Modules.Stock.Documents.Checks (lib/letflow/modules/stock/documents/checks.ex), Letflow.Modules.Stock.Router document routes, Letflow.Modules.Stock.Access. Functions read on origin/main: Letflow.Documents.register_type/3, create_draft/3, edit_draft/4, discard_draft/3, issue/2 (lib/letflow/documents.ex); Letflow.Modules.Locations.active?/2 and linked?/3 (lib/letflow/modules/locations/locations.ex); Letflow.Modules.Org.lookup/2, active?/2, active_employee?/2 (lib/letflow/modules/org/org.ex). Written by the business analyst (T-1325) 2026-11-05.
@@ -52503,6 +52552,7 @@ requirements:
     title: "Assets C10 part 2: posting an issued commission from a human task (process definition, write handler with posts_ledger, posting mark), its reversal and cancel, and the card locks that come with a posting"
     owner: ELIXIR-DEV
     status: pending
+    # synced 2026-12-22: merged: b2bf1e163; not built: the POST /documents/:id/cancel and /documents/:id/post routes with document_posted, document_cancelled and posting_pending, the reason_required and reason_too_long refusals, the org_unit_locked and asset_in_register card locks, and the register-once refusal at completion (asset_already_in_register) of a second commission of one fixed card
     stage: S7
     gh: 3890
     # Source: docs/assets/asset-workflow-documents.md sections 1.1, 2, 8.1, 8.2 (REQ-690), docs/assets/asset-register.md sections 3 (kind does not change once the card has a posting), 5, 7.1, 7.2 (REQ-689), decisions 0073 (D-L12 posting on a user task node, D9 OQ-21) and 0078 D5 (failure table: retry, reversal first, cancel second). Precedent entry REQ-713 (stock documents part 2) and its code on origin/main d8d80ca18: Letflow.Modules.Stock.Handlers post_document/3, reverse_document/3 (lib/letflow/modules/stock/handlers.ex), the manifest write_handlers entries with posts_ledger (lib/letflow/modules/stock/stock.ex), Letflow.Modules.Stock.Documents.Posting (lib/letflow/modules/stock/documents/posting.ex: start_post, post, reverse, cancel, ensure_active), stock_posting_mark.json; Letflow.Entities.HandlerWrites.post/3 (lib/letflow/entities/handler_writes.ex); Letflow.Ledger.authorize/3 and balances/4 (lib/letflow/ledger.ex, lib/letflow/ledger/read.ex: a key with a zero sum is returned). Written by the business analyst (T-1325) 2026-11-05.
@@ -52716,7 +52766,8 @@ requirements:
   - id: REQ-757
     title: "Assets C14 part 2: web screens of module assets for the asset register (balances by asset, org unit, location, material responsible and actual user; movements with masked hidden legs) and the register rows in the card panel"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 26f196ed0
     stage: S7
     gh: 3885
     # Source: entries REQ-749 (routes GET balances, movements of /api/v1/modules/assets, query keys, coverage, masked legs, AssetsRead), REQ-755 (module assets and the card panel), REQ-724 (the stock register screens precedent), REQ-682 (scoped read, coverage visible_only), REQ-669; docs/assets/asset-register.md sections 4 and 7. Web code read on origin/main d8d80ca18: web/src/modules/stock/register/ (BalancesPage.tsx, MovementsPage.tsx, RegisterShell.tsx, stock.api.ts, stockNames.ts, stockPickers.ts, stockQueryKeys.ts), web/src/api/entities.ts; the rules of project skill letflow-design-system. Written by the business analyst (T-1325) 2026-11-05.
@@ -52748,7 +52799,8 @@ requirements:
   - id: REQ-739
     title: "Assets D2a: voice draft check and prompt builder of module stock as pure functions: the server check of a language model's answer against the tenant's active item and location lists, and the system prompt built from those lists, with no database, provider call or route"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: d11a12fa3 (the check and the prompt builder, as lib/letflow/modules/stock/voice_draft.ex and voice_prompt.ex with voice_draft_test.exs and voice_prompt_test.exs); not built: the language hint of the prompt (Prompt.build takes no language hint) and the entry's own file and function names (lib/letflow/modules/stock/voice/check.ex, voice/prompt.ex, Check.draft/4, Prompt.build/3)
     stage: S7
     gh: 3881
     # Source: docs/assets/voice-port-design.md (T-1285, the design REQ-731 asked for; REQ-731's text names the file docs/assets/voice-input.md, the delivered file is docs/assets/voice-port-design.md) sections 1 (items 3 to 5), 3 (what the model sees), 4 (draft shape), 5 (the server check) and 7 (test material); owner decisions D-061 (the Qoimeks Go code is not reused), D-063, D-085, D-086 in ai-dala-portfolio/DECISIONS.md; entry REQ-731 on origin/main. Code read on origin/main 8e8658e3a: lib/letflow/modules/catalog_items/catalog_items.ex and lib/letflow/modules/locations/locations.ex (lookup/2, active?/2, no list function), priv/modules/catalog_items/entity_definitions/catalog_item.json (fields code, name, base_uom_id, active), priv/modules/locations/entity_definitions/location_node.json (fields code, name, active), test/letflow/documents/print_layout_test.exs (test SC1, the source scan of a pure module: no Repo, DateTime, System or :httpc).
@@ -52797,7 +52849,8 @@ requirements:
   - id: REQ-740
     title: "Assets D2b: voice settings and provider clients: platform settings that default off, a speech-to-text client and a language model client over OpenAI-style endpoints through httpc, the base URL checked before each call, the API key never shown, no route"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 61a82ab80
     stage: S7
     gh: 3880
     # Source: docs/assets/voice-port-design.md (T-1285; REQ-731's text names docs/assets/voice-input.md, the delivered file is docs/assets/voice-port-design.md) sections 1 (items 2, 4, 6, 7), 2.2 (60 s per provider call), 2.3 (settings and providers), 2.4 (where each step runs, privacy, logs) and 6 (failures); owner decisions D-022, D-061, D-086 in ai-dala-portfolio/DECISIONS.md; INV-4 and INV-9 of docs/agents/instructions/security-invariants.md. Code read on origin/main 8e8658e3a: Letflow.Webhooks.UrlValidator.validate/1 (lib/letflow/webhooks/url_validator.ex; :ok or {:error, :target_url_not_allowed}, https only, private ranges refused after DNS), lib/letflow/webhooks.ex (:httpc.request/4 with a timeout; the :webhook_ssrf_validation_enabled app env switched off only in delivery tests), test/letflow/webhooks_delivery_test.exs (a real local :gen_tcp HTTP server), Letflow.Secrets.resolve/2 (lib/letflow/secrets.ex; check_tenant_match binds a reference to the caller's own tenant, and its moduledoc says no tenant-facing secrets route exists), config/runtime.exs (LETFLOW_SMTP_PASSWORD read from the environment, the precedent of a platform secret held as an env var), test/support/runtime_config_eval.ex (Letflow.Test.RuntimeConfigEval), test/letflow/mail_runtime_config_test.exs, mix.exs (no HTTP client dependency added).
@@ -52850,7 +52903,8 @@ requirements:
   - id: REQ-741
     title: "Assets D2c: voice routes of module stock: POST /voice/draft for a recorded phrase and POST /voice/draft-text for a typed phrase answer a checked stock draft for the caller's own tenant, store nothing, and say which part failed"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 7b8f4346a
     stage: S7
     gh: 3879
     # Source: docs/assets/voice-port-design.md (T-1285; REQ-731's text names docs/assets/voice-input.md, the delivered file is docs/assets/voice-port-design.md) sections 2 (the flow), 2.1 (routes), 2.2 (audio limits), 2.4 (logs), 3 (the active lists, INV-6), 4 (draft shape), 6 (failures) and 7 (added Letflow cases); entries REQ-687 criterion 8, REQ-712 criterion 8 and REQ-730 criterion 7 on origin/main; owner decisions D-061, D-063, D-085, D-086. Code read on origin/main 8e8658e3a: Letflow.Modules.Stock manifest (lib/letflow/modules/stock/stock.ex: version 0.10.0, permissions with StockPost, role_grants %{}, route_policies), Letflow.Modules.Stock.Router (lib/letflow/modules/stock/router.ex, mounted at /api/v1/modules/stock by Letflow.Routers.Modules; with_access/3 calling Letflow.Modules.Stock.Access.check/2 with purpose :post, a refusal answers Response.not_found/1, as authz_post /documents does), lib/letflow/plugs/api_pipeline.ex (Plug.Parsers: multipart length 26_214_400, root length 2_097_152), Letflow.Api.Response (payload_too_large/2, unsupported_media_type/2, unprocessable/2), Letflow.Api.Error (extensions merged into the problem body), Letflow.Modules.ReadApi (lib/letflow/modules/read_api.ex: lookup/3, active?/3, isolation by prefix), test/fixtures/route_scope/tenant_wide_default_routes.txt (230 lines) and its pins length(snapshot) == 230 in test/letflow/api/route_scope_resolver_test.exs, route_scope_self_service_test.exs and tasks_route_classes_test.exs, the stock version pins in test/letflow/modules/stock/*_registration_test.exs and receipt_fields_test.exs.
@@ -53086,7 +53140,8 @@ requirements:
   - id: REQ-747
     title: "Assets D3c: mobile voice on the count and stock document screens: record a phrase or type it, send it to the voice routes, fill the form for the user to check, never save by itself, and say which part is down, in English, Russian and Kazakh"
     owner: MOBILE-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 53659ec80
     stage: S7
     gh: 3873
     # Source: docs/assets/phone-flows.md (T-1284, delivered by REQ-733) sections 1 point 5 (language hint), 5 (voice), 6 and 8 (part c); docs/assets/voice-port-design.md (T-1285; REQ-731's text names docs/assets/voice-input.md, the delivered file is docs/assets/voice-port-design.md) sections 1 item 1 (AAC in .m4a on the phone), 2.1, 4 and 6; entries REQ-731, REQ-732 (criterion 2, the platform-file precedent; criterion 5, the failure states) and REQ-741 (this batch); owner decisions D-061, D-062, D-063, D-085. Code read on origin/main 8e8658e3a: apps/mobile/pubspec.yaml (no recording package yet), apps/mobile/test/guards/forbidden_dependencies_guard_test.dart, android_manifest_security_guard_test.dart, ios_ats_guard_test.dart, apps/mobile/lib/api/api_client.dart (buildFileUploadFormData with bytes, fileName, contentType, partName; dio stays inside lib/api/), apps/mobile/test/guards/single_api_client_guard_test.dart.
@@ -53124,7 +53179,8 @@ requirements:
   - id: REQ-767
     title: "Module upgrade for installed tenants, slice 0: decision record that amends 0055 and 0054 for a working upgrade path (one admin action, upgrade on deploy behind a flag, stamp acceptance after an upgrade, a clear refusal during the window, one-transaction apply for plans without long data steps)"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 7cb113d0e
     stage: S7
     gh: 3921
     # Source: task T-1370 (portfolio manager under owner decision D-086 of 2026-11-04, ai-dala-portfolio/DECISIONS.md: prototype mode, doubtful non-critical points decided by the portfolio manager, security and production not lifted); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md (D1, D2 including the ruling on open point 7 'process-definition drafts created by an upgrade are activated MANUALLY', D3, D5 'A deploy never auto-upgrades a tenant' and the three phases, D9, D10, D12); docs/migration/decisions/0054-process-step-writes-entity.md D6 (strict manifest-hash rule, OQ-R3); docs/runbooks/module-write-handlers-manifest-hash.md (sections 'The rule (strict equality)', 'What an operator sees after such a deploy', 'Recovery': 'The upgrade path (re-stamping) is decision 0055 and does not exist yet'); docs/runbooks/wms-foundation.md (Org module limits item 11: tenants that installed org before 0.2.0 are not upgraded). Code read on origin/main 18470c282: lib/letflow/definitions/module_writes.ex (stamp_codes/3: installed hash must equal the stamp AND the compiled hash; compiled_differs?/2), lib/letflow/entities/handler_writes.ex (authorize_module_writes/2), lib/letflow/engine.ex (authorize_module_writes/7 and check_applied_event_schema/5: one public 403 write_not_permitted for every cause, INV-5), lib/letflow/api/response.ex (entity_write_refused/3; module_upgrade_required/1), lib/letflow/api/error.ex (module_upgrade_required/0: 409, code upgrade_required, REQ-578), priv/repo/migrations/20261016100001_add_owner_stamp_to_process_definitions.exs (trigger process_definitions_owner_stamp_immutable: the owner_* columns of a row are never updated), lib/letflow/definitions/process_definition.ex (owner stamp fields), lib/letflow/modules/installs.ex (install/3, insert_tenant_module/3, ensure_ledger_storage/2, check_reactivatable/2 answers :upgrade_required, upgrade_entity_definition_version/6, fetch_rationale/1), lib/letflow/modules/catalog.ex (manifest_hash/1, upgrade_path/3, rules 16 and 17), lib/letflow/modules/tenant_module_upgrade.ex and priv/repo/migrations/20261101100001_create_tenant_module_upgrades.exs (the journal, no partial unique index yet), lib/letflow/module_upgrade/writer.ex and capability.ex (REQ-683), lib/letflow/modules/stock/documents/posting.ex (ensure_active/3: an active stock-stamped definition is kept, a draft is activated lazily only when none is active), lib/letflow/tenant_provisioning/migration_replay_boot.ex (boot child that never fails boot), lib/letflow/modules/exam/parent_rollout.ex (system actor 00000000-0000-0000-0000-000000000000 used for an installed-tenant rollout). Written by the business analyst (T-1370) 2026-11-05. Not yet validated.
@@ -53197,7 +53253,8 @@ requirements:
   - id: REQ-768
     title: "Module upgrade for installed tenants, slice 1: the dry-run report route POST /tenant/modules/:module_id/upgrade/plan (read-only diff of the tenant's state against the compiled module, change classes, plan_hash, planned journal row)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 703d13ba8
     stage: S7
     gh: 3920
     # Source: docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D2 (the plan route, ModulesManage, tenant from the auth context, the class table A/B/C, plan_hash contents, preflight counts only, no count for a restricted field), D1 (journal row), D5 (one plan in flight per tenant and module); the record of REQ-767 (Q1, Q2, Q5, Q6); code read on origin/main 18470c282: lib/letflow/routers/tenant_modules.ex (authz_post routes under ModulesManage, prefix only from conn.assigns.scoped_opts), lib/letflow/api/authorization.ex (endpoint_policy_key/2 clause for POST /tenant/modules), lib/letflow/modules/catalog.ex (manifest_hash/1, upgrade_path/3), lib/letflow/modules/installs.ex (read_pack_document/1, ensure_ledger_storage/2), lib/letflow/definitions/module_writes.ex (violations/6, the activation validator), lib/letflow/modules/tenant_module_upgrade.ex (journal schema), test/fixtures/route_scope/tenant_wide_default_routes.txt (line POST /tenant/modules/:module_id/uninstall ModulesManage). Written by the business analyst (T-1370) 2026-11-05. Not yet validated.
@@ -53234,7 +53291,8 @@ requirements:
   - id: REQ-769
     title: "Module upgrade for installed tenants, slice 2: accepted earlier manifest hashes on the tenant_modules row, read by the activation and the run-time write-handler checks (record of REQ-767, Q1)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 9cc76d2c3
     stage: S7
     gh: 3919
     # Source: the record of REQ-767 (Q1, BA default option a); docs/migration/decisions/0054-process-step-writes-entity.md D6; docs/runbooks/module-write-handlers-manifest-hash.md (sections 'The rule (strict equality)' and 'What an operator sees after such a deploy'); code read on origin/main 18470c282: lib/letflow/definitions/module_writes.ex (stamp_codes/3, compiled_differs?/2), lib/letflow/modules/installs.ex (installed_manifest_hash/2), lib/letflow/modules/tenant_module.ex, lib/letflow/tenant_provisioning.ex (the tenant migration list), priv/repo/migrations/20261101100001_create_tenant_module_upgrades.exs (the tenant-scoped migration shape), test/support/module_writes_fixture.ex (set_stamp_hash!/2, set_installed_hash!/3), test/letflow/engine/module_write_runtime_stamp_test.exs (the hash_mismatch tests). Written by the business analyst (T-1370) 2026-11-05. Not yet validated.
@@ -53261,7 +53319,8 @@ requirements:
   - id: REQ-770
     title: "Module upgrade for installed tenants, slice 3: the admin action POST /tenant/modules/:module_id/upgrade applies a plan without long data steps in one transaction (new definitions, stamps accepted, version and hash re-written, ledger storage, journal, audit) and a real HTTP test posts a stock document after the upgrade"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 79ee2d190
     stage: S7
     gh: 3918
     # Source: docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D2 (apply with plan_hash and a non-blank rationale through Installs.fetch_rationale/1, plan_mismatch 409), D5 (exclusion, xact lock, cutover with activate_definition/4, tenant_modules.version := to, journal done, a failure before cutover leaves the tenant on the old version), D8 item 7 (tenant id from the prefix), D10 (audit entry fields); the record of REQ-767 (Q1, Q2, Q5, Q6); owner request D-098 as quoted in task T-1370 (a test through the real HTTP path: claim and complete of the human task, expect 200); code read on origin/main 18470c282: lib/letflow/modules/installs.ex (install/3, insert_tenant_module/3, ensure_ledger_storage/2, fetch_rationale/1, upgrade_entity_definition_version/6, the audit actions module.uninstall and module.reactivate), lib/letflow/entities/definitions.ex (activate_definition/4), lib/letflow/audit.ex (append_multi/4), lib/letflow/api/error.ex, lib/letflow/routers/tasks.ex (POST /tasks/:id/claim and /tasks/:id/complete), test/letflow/modules/stock/posting_test.exs (B-POST-1 and its complete_route/2 helper), test/letflow/modules/stock/posting_fixture.exs (Letflow.StockPostingFixture setup!/1). Written by the business analyst (T-1370) 2026-11-05. Not yet validated.
@@ -53299,7 +53358,8 @@ requirements:
   - id: REQ-771
     title: "Module upgrade for installed tenants, slice 4: a completion refused because the tenant's module is not upgraded yet answers the clear 409 upgrade_required problem instead of the bare 403 (record of REQ-767, Q4)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 943b839a0
     stage: S7
     gh: 3917
     # Source: the record of REQ-767 (Q4, BA default); lib/letflow/engine.ex (authorize_module_writes/7, the service twin near the comment 'The service twin of authorize_module_writes/7', record_entity_write_refusal_audit); lib/letflow/entities/handler_writes.ex (@authorize_details, authorize_module_writes/2); lib/letflow/definitions/module_writes.ex (stamp_codes/3, compiled_differs?/2); lib/letflow/api/error.ex (module_upgrade_required/0: 409, type module-upgrade-required, title 'Module Upgrade Required', detail 'the installed module differs from the current version; upgrade it instead', code upgrade_required, REQ-578); lib/letflow/api/response.ex (module_upgrade_required/1, entity_write_refused/3); docs/runbooks/module-write-handlers-manifest-hash.md (table 'What an operator sees after such a deploy'). Written by the business analyst (T-1370) 2026-11-05. Not yet validated.

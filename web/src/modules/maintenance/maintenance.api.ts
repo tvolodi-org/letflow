@@ -171,6 +171,12 @@ export interface ClassPage {
   next_cursor: string | null
 }
 
+/** M-6: the company setting `combine_mode` of the module (D-269): how the works of different periods combine on
+ *  one due date. `absorb`: the longer work includes the shorter ones (one visit); `add_up`: every work is its own
+ *  entry. The server owns the list; the screen shows the two. */
+export const COMBINE_MODES = ['absorb', 'add_up'] as const
+export type CombineMode = (typeof COMBINE_MODES)[number]
+
 export const MOVE_SCOPES = ['this_date', 'series'] as const
 export type MoveScope = (typeof MOVE_SCOPES)[number]
 
@@ -248,4 +254,9 @@ export const maintenanceApi = {
   },
   /** M-6: one class with the number of the cards linked to it. */
   getClass: (id: string) => client.get<MaintenanceClass>(`${BASE}/classes/${seg(id)}`),
+  /** M-6: the company setting of the module (the combine mode). Read only. */
+  getSettings: () => client.get<{ combine_mode: CombineMode }>(`${BASE}/settings`),
+  /** M-6: the combine mode; the body carries exactly the key of the route (`combine_mode`). */
+  putCombineMode: (mode: CombineMode) =>
+    client.put<{ combine_mode: CombineMode }>(`${BASE}/settings`, { combine_mode: mode }),
 }
