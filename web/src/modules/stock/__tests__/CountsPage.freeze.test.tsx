@@ -83,6 +83,14 @@ describe('F1 the freeze switch of the order form', () => {
     expect(within(form).getByLabelText(countsEn['counts.form.freeze'])).toBeInTheDocument()
     expect(within(form).getByText(countsEn['counts.form.freezeHint'])).toBeInTheDocument()
   })
+
+  it('is read-only after the issue: an issued order is not edited any more, so the switch is not offered', async () => {
+    fakeCounts(clientMock, { orders: [order({ ...COUNTING, freeze_locations: true, freeze_state: 'active' })] })
+    renderCounts(`${LIST}/c1`)
+    await screen.findByTestId('count-facts')
+    expect(screen.queryByTestId('count-edit')).toBeNull()
+    expect(screen.queryByTestId('count-freeze')).toBeNull()
+  })
 })
 
 describe('F2 the freeze banner of the count screen', () => {
