@@ -7,4 +7,5 @@ export 'maintenance_routes.dart'
         maintenanceRoutes,
         kMaintenanceOrdersPath,
         kMaintenanceMeterRoutePrefix,
+        kMaintenanceCardMetersPath,
         kMaintenanceMetersPath;

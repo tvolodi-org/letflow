@@ -4,29 +4,198 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "catalogue": "web/src/modules/hr/hrMessages.ts",
-  "description": "HR slice H3, row B9 (BP-HR-33): the tax-deduction statement and the probation of the card of an employee. The statement is the nine ticks and the date of the statement; the ticks are stored on the card, so the form is on the card (the data lives there) and the same form is the step 4 of the hiring in the panel of the hiring. The probation is a data form of the card: the end date the hiring order copied and the mark that it passed. The employee of the run is an invented card of the company (D-261): its id comes as an input of the run, because a card needs a personnel number and an active org unit, which the run does not create. The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ). The probation mark is set on a second invented card (input probation_card_id): a working employee whose card carries a probation end date and no mark yet; the mark is written once, so every run needs such a card. The cards of the run stay in the company: a card is not deleted, so the cleanup only reads it.",
+  "description": "HR slice H3, row B9 (BP-HR-33): the tax-deduction statement and the probation of the card of an employee. The statement is the nine ticks and the date of the statement; the ticks are stored on the card, so the form is on the card (the data lives there) and the same form is the step 4 of the hiring in the panel of the hiring. The probation is a data form of the card: the end date the hiring order copied and the mark that it passed. The employee of the run is an invented card of the company (D-261), written by the file itself: a fresh company has no organisation at all, so the administrator of the company writes the legal company, the site, the unit and the position (the HR officer may not: the write of the organisation is an ordinary permission and a tenant may not grant it), and the HR officer then writes the employee card of the run through the product's own route (POST /api/v1/modules/hr/employees creates the card in one transaction with the org employee). The dates are typed in the format of the language of the run (ДД-ММ-ГГГГ). The probation mark is set on a second invented card of the run: a working employee whose card carries a probation end date and no mark yet; the mark is written once, so every run needs such a card, and the file builds its own: the end date of the probation is written by the hiring order (the approval of the order copies it from the contract), so the file hires its own candidate through the product's own routes (the hiring, its application step, its contract step, the approval of the contract and the approval of the hiring order) and the card of that candidate carries the probation from then on. Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The cards of the run stay in the company: a card is not deleted, so the cleanup only reads it. The file is a MEMBER of the HR block of the night (T-4994): it registers NO company of its own and purges NO company -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The file signs both of its personas in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and gave the HR permission to the role of the HR officer, so the file has no registration form, no invitation mail and no password change of its own). The file names no catalogue: it signs the personas in through the identity provider, whose labels are its own, so the labels of the file come from two catalogues (the identity provider's and the HR module's) and rule 4 of the format page checks one file.",
   "inputs": [
     "tenant_slug",
     "hostname_suffix",
     "hr_officer_username",
     "hr_officer_password",
-    "employee_card_id",
-    "probation_card_id"
+    "tenant_admin_username",
+    "tenant_admin_password"
   ],
-  "defaults": {
-    "tenant_slug": "sss-co",
-    "hostname_suffix": "letflow.qa.bizdala.com"
-  },
   "actors": {
     "hr_officer": {
-      "login": "password",
-      "username": "${hr_officer_username}",
-      "password": "${hr_officer_password}",
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    },
+    "tenant_admin": {
+      "login": "blank",
       "base": "https://${tenant_slug}.${hostname_suffix}"
     }
   },
   "steps": [
+    {
+      "id": "S1",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "S2",
+      "actor": "hr_officer",
+      "says": "The HR officer of the block signs in on the same address with the credentials of the setup file: the role of the HR officer carries the HR permission (the setup file granted it), so the HR menu and the HR routes answer him.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${hr_officer_username}" } },
+        { "fill": { "Password": "${hr_officer_password}" } },
+        { "record_text": "the sign-in page of the identity provider" },
+        { "click": "Sign In" }
+      ],
+      "wait_s": 60
+    },
+    {
+      "id": "O1",
+      "actor": "tenant_admin",
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-HR33-LE-${run_id}", "name": "UAT HR33 holding ${run_id}", "bin": "990000000033", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "legal_entity_id": "$.record_id" }
+    },
+    {
+      "id": "O2",
+      "actor": "tenant_admin",
+      "says": "The site of the company: the unit of the employee belongs to a site.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/sites", "body": { "code": "UAT-HR33-SITE-${run_id}", "name": "UAT HR33 site ${run_id}", "legal_entity_id": "${legal_entity_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "site_id": "$.record_id" }
+    },
+    {
+      "id": "O3",
+      "actor": "tenant_admin",
+      "says": "The unit of the employee: the card names the unit, and the picker of the order names it with its code.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/units", "body": { "code": "UAT-HR33-UNIT-${run_id}", "name": "UAT HR33 unit ${run_id}", "legal_entity_id": "${legal_entity_id}", "site_id": "${site_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "org_unit_id": "$.record_id" }
+    },
+    {
+      "id": "O4",
+      "actor": "tenant_admin",
+      "says": "The position of the employee: the card names the position, and the server refuses a position that belongs to another unit (position_not_in_unit).",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/positions", "body": { "code": "UAT-HR33-POS-${run_id}", "name": "UAT HR33 position ${run_id}", "org_unit_id": "${org_unit_id}", "active": true } },
+      "expect": { "status": 201 },
+      "save": { "position_id": "$.record_id" }
+    },
+    {
+      "id": "E1",
+      "actor": "hr_officer",
+      "says": "The HR officer creates the card of the employee of the run through the product's own route: the card and the org employee are written in one transaction. This card carries the statement of the tax deductions.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR33-${run_id}",
+          "surname": "Уат-HR33-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "working",
+          "iin": "900000000033",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "employee_card_id": "$.record_id" }
+    },
+    {
+      "id": "E2",
+      "actor": "hr_officer",
+      "says": "The second card of the run is the card of the candidate that is hired with a probation: it starts as a candidate, and the approval of the hiring order of the run sets it working with the end date of the probation.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/employees",
+        "body": {
+          "code": "UAT-HR33P-${run_id}",
+          "surname": "Уат-HR33P-${run_id}",
+          "name": "Тестов",
+          "gender": "male",
+          "status": "candidate",
+          "iin": "900000000133",
+          "org_unit_id": "${org_unit_id}",
+          "position_id": "${position_id}"
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "probation_card_id": "$.record_id" }
+    },
+    {
+      "id": "H1",
+      "actor": "hr_officer",
+      "says": "The hiring of the run starts: the product's own route opens the process of the hiring, and the id of the process is kept.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/hirings", "body": {} },
+      "expect": { "status": 201 },
+      "save": { "hiring_id": "$.id" }
+    },
+    {
+      "id": "H2",
+      "actor": "hr_officer",
+      "says": "The application step of the hiring: the card of the candidate is the evidence of the step, so the step is completed with the id of the card.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/application/complete", "body": { "employee_id": "${probation_card_id}" } },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H3",
+      "actor": "hr_officer",
+      "says": "The contract step of the hiring: the body IS the contract. The contract carries a probation of three months, so the approval of the hiring order copies the end date of it to the card. The id of the contract is kept: the hiring is the only place the web can learn it.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/hirings/${hiring_id}/steps/contract/complete",
+        "body": {
+          "kind": "open_ended",
+          "contract_date": "${previous_month_year}-01-01",
+          "start_date": "${previous_month_year}-01-01",
+          "position_id": "${position_id}",
+          "unit_id": "${org_unit_id}",
+          "salary": "150000",
+          "work_place": "UAT: офис 1",
+          "probation_months": 3,
+          "probation_from": "${previous_month_year}-01-01",
+          "probation_to": "${previous_month_year}-04-01"
+        }
+      },
+      "expect": { "status": 200 },
+      "save": { "contract_id": "$.contract_id" }
+    },
+    {
+      "id": "H4",
+      "actor": "hr_officer",
+      "says": "The contract is approved: it gets its number and is posted to the contract register. An approved contract is the evidence of the hiring order.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/contracts/${contract_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "H5",
+      "actor": "hr_officer",
+      "says": "The hiring order of the run: the body names the contract and nothing else, and the server copies the position, the unit, the start date and the probation from it. The basis carries the run id, so the order of this file is found in the shared register by its own basis.",
+      "do": {
+        "api": "POST",
+        "path": "/api/v1/modules/hr/orders",
+        "body": {
+          "kind": "hiring",
+          "order_date": "${previous_month_year}-01-01",
+          "basis": "UAT: приказ о приёме ${run_id}",
+          "employees": ["${probation_card_id}"],
+          "body": { "contract_id": "${contract_id}" }
+        }
+      },
+      "expect": { "status": 201 },
+      "save": { "hiring_order_id": "$.record_id" }
+    },
+    {
+      "id": "H6",
+      "actor": "hr_officer",
+      "says": "The hiring order is executed and approved: the card of the candidate becomes working and carries the end date of the probation, and the row of the assignment register is written.",
+      "do": { "api": "POST", "path": "/api/v1/modules/hr/orders/${hiring_order_id}/approve", "body": {} },
+      "expect": { "status": 200 }
+    },
     {
       "id": "U1",
       "actor": "hr_officer",
@@ -54,7 +223,7 @@
       "actor": "hr_officer",
       "says": "Tick two lines of the statement, write its date and save them: the ticks are stored on the card.",
       "ui": [
-        { "fill": { "Дата заявления": "01-12-2026" } },
+        { "fill": { "Дата заявления": "01-12-${previous_month_year}" } },
         { "check": "Вычет 5" },
         { "screenshot": "the statement of the run" },
         { "click": "Сохранить отметки" },

@@ -76,6 +76,7 @@ import { maintenancePlanScreens } from './fixtures/maintenancePlan'
 import { maintenanceCalendarScreens } from './fixtures/maintenanceCalendar'
 import { maintenanceClassesScreens } from './fixtures/maintenanceClasses'
 import { maintenancePlansScreens } from './fixtures/maintenancePlans'
+import { maintenanceSettingsScreens } from './fixtures/maintenanceSettings'
 import { procurementScreens } from './fixtures/procurement'
 import { assetsKindChangeScreens } from './fixtures/assetsDocumentsKindChange'
 import { assetsOpeningScreens } from './fixtures/assetsDocumentsOpening'
@@ -567,5 +568,6 @@ export const HARNESS_SCREENS: Record<string, HarnessScreen> = Object.fromEntries
     ...processBindingScreens,
     ...hrCalendarScreens,
     ...hrOpenProcessesScreens,
+    ...maintenanceSettingsScreens,
   ].map(s => [s.name, s]),
 )

@@ -32,6 +32,7 @@ entry; they do not each need their own menu item.
 | `/admin/maintenance/plan/:cardId` | Plan link on a work order: the next due dates of the equipment and the move of a date. |
 | `/admin/maintenance/plans` | Plans screen of the maintenance module (the class plans with pause, resume and end). The menu of the module is drawn from the server module manifest (`GET /me/menu`), so its entry belongs to that manifest and not to this web tree; the page is reachable by its URL. |
 | `/admin/maintenance/requests/:id` | Selected request from Maintenance requests. |
+| `/admin/maintenance/settings` | Combine-mode setting of the maintenance module (MAINTENANCE-25); the menu entry lands with the settings slice of the module, like the equipment classes (MAINTENANCE-24). |
 | `/admin/procurement/requests/:id` | Selected request from Purchase requests. |
 | `/admin/procurement/requests/new` | New purchase request action on Purchase requests. |
 | `/admin/maintenance/requests/new` | Report a problem action on Maintenance requests and on an asset card. |

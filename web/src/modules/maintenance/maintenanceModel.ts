@@ -32,6 +32,7 @@ export const REASONS = [
   'order_source_invalid',
   'assignee_not_found',
   'idempotency_key_reuse',
+  'combine_mode_invalid',
 ] as const
 
 export type Reason = (typeof REASONS)[number]
