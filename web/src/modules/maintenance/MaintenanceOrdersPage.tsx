@@ -1,7 +1,7 @@
 /** MaintenanceOrdersPage — GH 4801 / REQ-899. The list of the work orders and the record in the detail pane
- *  (skill rule 2a). Columns: number, equipment, status, assignee, urgency, created; the status and the equipment
- *  are server-side filters. The primary action (New work order) sits in the page header for a holder of
- *  MaintenanceOrderManage. Assign opens a short dialog with the user picker.
+ *  (skill rule 2a). Columns: number, equipment, type, status, assignee, urgency, planned, class, created; the
+ *  status, the equipment and the type are server-side filters. The primary action (New work order) sits in the
+ *  page header for a holder of MaintenanceOrderManage. Assign opens a short dialog with the user picker.
  *
  *  The form of a new work order is the pane of this list as well (the rule 2a: a record is written in the pane
  *  of the list, never on a page of its own): the address `admin/maintenance/orders/new` opens it in the pane and
@@ -30,10 +30,18 @@ import { MaintenanceAssigneeSelect, useAssignees, userLabel } from './Maintenanc
 import { MaintenanceIntlProvider } from './MaintenanceIntlProvider'
 import { MaintenanceOrderDetail } from './MaintenanceOrderDetail'
 import MaintenanceOrderFormPage from './MaintenanceOrderFormPage'
-import { maintenanceApi, ORDER_STATUSES, type MaintenanceOrder } from './maintenance.api'
+import { maintenanceApi, ORDER_STATUSES, ORDER_TYPES, type MaintenanceOrder } from './maintenance.api'
 import { maintenanceQueryKeys } from './maintenanceQueryKeys'
 import { MAINTENANCE_ORDER_MANAGE, MAINTENANCE_READ } from './maintenancePermissions'
-import { errorMessageId, formatWhen, orderStatusMessageId, orderStatusTone, urgencyTone } from './maintenanceModel'
+import {
+  errorMessageId,
+  formatWhen,
+  orderStatusMessageId,
+  orderStatusTone,
+  orderTypeMessageId,
+  orderTypeTone,
+  urgencyTone,
+} from './maintenanceModel'
 
 const LIST_SCREEN = 'maintenance.orders'
 
@@ -70,6 +78,8 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
   const [formDirty, setFormDirty] = useState(false)
   const status = search.get('status') ?? ''
   const card = search.get('card') ?? ''
+  // M-6: the kind of the work (a repair after a fault or a planned repair) is a server-side filter too.
+  const type = search.get('type') ?? ''
   const [assignOpen, setAssignOpen] = useState(false)
   const [assignee, setAssignee] = useState('')
   const [assigneeError, setAssigneeError] = useState<string | null>(null)
@@ -84,15 +94,31 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
   }
 
   const list = useInfiniteQuery({
-    queryKey: maintenanceQueryKeys.orders(tenantId, status, card),
+    queryKey: maintenanceQueryKeys.orders(tenantId, status, card, type),
     queryFn: ({ pageParam }) =>
-      maintenanceApi.listOrders({ status, assetCardId: card }, pageParam === '' ? undefined : (pageParam as string)),
+      maintenanceApi.listOrders(
+        { status, assetCardId: card, type },
+        pageParam === '' ? undefined : (pageParam as string),
+      ),
     initialPageParam: '' as string,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled: canRead,
     retry: false,
   })
   const rows: MaintenanceOrder[] = list.data?.pages.flatMap((p) => p.rows) ?? []
+
+  // M-6: the code of the equipment class an order was made by (the plan). The classes are read by their own
+  // key: the list of the orders needs only the codes, and the class list of its own screen is a paged list.
+  const classes = useQuery({
+    queryKey: maintenanceQueryKeys.classCodes(tenantId),
+    queryFn: () => maintenanceApi.listClasses(),
+    enabled: canRead,
+    retry: false,
+  })
+  const classCodeOf = (planId: string | null | undefined) => {
+    if (planId == null || planId === '') return null
+    return (classes.data?.rows ?? []).find((c) => c.id === planId)?.code ?? null
+  }
 
   const cards = useQuery({
     queryKey: maintenanceQueryKeys.list(tenantId, 'cards|orders-filter'),
@@ -144,7 +170,7 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
     setPicked(null)
     navigate({ pathname: '/admin/maintenance/orders/new', search: listSearch() })
   }
-  const setFilter = (key: 'status' | 'card', value: string) => {
+  const setFilter = (key: 'status' | 'card' | 'type', value: string) => {
     const next = new URLSearchParams(search)
     if (value === '') next.delete(key)
     else next.set(key, value)
@@ -162,6 +188,19 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
           {r.asset.name != null && r.asset.name !== '' ? ` · ${r.asset.name}` : ''}
         </span>
       ),
+    },
+    {
+      key: 'type',
+      label: t('maintenance.orders.type'),
+      render: (r) => {
+        const id = orderTypeMessageId(r.type)
+        if (id === null) return t('maintenance.common.dash')
+        return (
+          <StatusPill tone={orderTypeTone(r.type)} data-testid={`order-row-type-${r.id}`}>
+            {t(id)}
+          </StatusPill>
+        )
+      },
     },
     {
       key: 'status',
@@ -184,6 +223,24 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
       key: 'urgency',
       label: t('maintenance.orders.urgency'),
       render: (r) => <StatusPill tone={urgencyTone(r.urgency)}>{t(`maintenance.urgency.${r.urgency}`)}</StatusPill>,
+    },
+    {
+      key: 'planned',
+      label: t('maintenance.orders.planned'),
+      mono: true,
+      render: (r) => (
+        <span data-testid={`order-row-planned-${r.id}`}>
+          {r.planned_date != null && r.planned_date !== '' ? r.planned_date : t('maintenance.common.dash')}
+        </span>
+      ),
+    },
+    {
+      key: 'class',
+      label: t('maintenance.orders.class'),
+      mono: true,
+      render: (r) => (
+        <span data-testid={`order-row-class-${r.id}`}>{classCodeOf(r.plan_id) ?? t('maintenance.common.dash')}</span>
+      ),
     },
     { key: 'created', label: t('maintenance.orders.created'), mono: true, render: (r) => formatWhen(r.created_at) },
   ]
@@ -279,6 +336,15 @@ function MaintenanceOrdersScreen({ newOrder }: { newOrder: boolean }) {
                 options={ORDER_STATUSES.map((s) => ({ value: s, label: t(`maintenance.orders.status.${s}`) }))}
                 placeholder={t('maintenance.orders.filterAll')}
                 onChange={(v) => setFilter('status', v)}
+              />
+              <Select
+                name="type"
+                label={t('maintenance.orders.typeFilter')}
+                width="s"
+                value={type}
+                options={ORDER_TYPES.map((v) => ({ value: v, label: t(`maintenance.orders.type.${v}`) }))}
+                placeholder={t('maintenance.orders.type.all')}
+                onChange={(v) => setFilter('type', v)}
               />
               <Select
                 name="card"
