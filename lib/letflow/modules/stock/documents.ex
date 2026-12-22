@@ -56,7 +56,8 @@ defmodule Letflow.Modules.Stock.Documents do
   `unknown_kind` (`Kinds.parse/2`).
 
   T-3453: `inspection/3` creates AND issues an `inspection` document (the damaged quantity of one issued
-  receipt, per receipt line) in one call; it posts nothing and starts no process.
+  receipt, per receipt line) in one call; the document posts nothing itself, but its issue starts the
+  composite `stock_receive_inspect` (T-3096), which posts the inspected receipt.
 
   Errors: `{:error, :not_found}`, `{:error, :document_not_draft}`, `{:error, :busy}`,
   `{:error, :internal}` or `{:error, {reason, extras}}` (a 422, `reason` a string, `extras` a map with
@@ -365,7 +366,11 @@ defmodule Letflow.Modules.Stock.Documents do
   receipt; a posted one is still issued), `receipt_already_inspected` (one live inspection per receipt,
   so a receipt line has one damaged number; cancel it to write another) and the line checks
   (`Checks.inspection/2` against the receipt's issued content). A refusal stores nothing and takes no
-  number. Nothing is posted and no instance is started: the composite process is not wired yet.
+  number. The inspection posts nothing itself: its issue starts the composite `stock_receive_inspect`
+  (T-3096), whose `receipt` child posts the inspected receipt and whose `writeoff` child posts the
+  write-off of the damage (prepared when the damaged total is over zero, approved by another person
+  when it is over one). A receipt that is ALREADY posted starts no composite (it would post it a
+  second time): the reason is logged and the inspection stays issued.
   """
   @spec inspection(String.t(), term(), String.t()) :: {:ok, map()} | {:error, term()}
   def inspection(prefix, body, actor) when is_binary(prefix) do
@@ -382,8 +387,11 @@ defmodule Letflow.Modules.Stock.Documents do
     end
   end
 
-  # The composite does not start: the inspection stays, the receipt is not posted. The reason is a
-  # tag only; nothing of the document or of the tenant is written (INV-4).
+  # When the composite does NOT start (a receipt that is already posted, a tenant whose composite
+  # is not active): the inspection stays issued, the receipt is not posted. The reason is a
+  # tag only and no document of the tenant is written (INV-4); the only write this check may
+  # make is the activation of a stock-stamped draft definition, which `ensure_composite_active/2`
+  # does before the receipt is read.
   defp start_composite(prefix, receipt_id, receipt_version_no, inspection_id, actor) do
     result =
       with :ok <- Posting.ensure_composite_active(prefix, nil),

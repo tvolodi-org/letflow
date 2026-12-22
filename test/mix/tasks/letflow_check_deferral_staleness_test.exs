@@ -19,9 +19,10 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
   shaped so the mutants actually bite.
 
   Design section 7.2 is the load-bearing constraint here, and it was
-  re-measured on this branch: the live `docs/requirements.yaml` holds
+  re-measured on this branch (2026-12-22, at the trunk `13e3b3421`): the
+  live `docs/requirements.yaml` holds
 
-      0 deferred of 115 entries; 0 stale
+      0 deferred of 854 entries; 0 stale
 
   With **zero** deferred entries, every live-corpus assertion about S1, S2,
   S3 and S6 passes *vacuously* and would keep passing under almost every
@@ -1269,7 +1270,13 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # UPDATE (T-4229, 2026-12-10): REQ-923 (M-8 meters and readings) is the same case, blocked-by REQ-922: count 10.
       # UPDATE (T-4230, 2026-12-10): REQ-924 (M-9 planner moves a due date) is the same case, blocked-by REQ-923: count 11.
       # UPDATE (T-4231, 2026-12-10): REQ-925 (M-10 due-work calendar, backend part) is the same case, blocked-by REQ-924: count 12.
-      assert result.deferral_count == 12
+      # UPDATE (T-4943, 2026-12-22, re-deriving the pin the commit 1c5fffa54 left stale): the twelve
+      # markers of REQ-914..REQ-925 were registered at once (each `impl_order: UNREGISTERED --
+      # blocked-by: REQ-NNN` comment became a real registration), so every deferral expired together
+      # and the count is 0 again -- the mechanism this test's own history describes, run to its end.
+      # Re-derived, not guessed: the detector over the live corpus returns deferral_count == 0,
+      # stale_count == 0 and no deferral at all.
+      assert result.deferral_count == 0
       assert result.stale_count == 0
 
       # The substance, not just the count: every deferral present is
@@ -1278,20 +1285,7 @@ defmodule Mix.Tasks.Letflow.CheckDeferralStalenessTest do
       # counted.
       assert Enum.all?(result.deferrals, &(&1.verdict == :legitimate))
 
-      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == [
-               "REQ-914",
-               "REQ-915",
-               "REQ-916",
-               "REQ-917",
-               "REQ-918",
-               "REQ-919",
-               "REQ-920",
-               "REQ-921",
-               "REQ-922",
-               "REQ-923",
-               "REQ-924",
-               "REQ-925"
-             ]
+      assert result.deferrals |> Enum.map(& &1.id) |> Enum.sort() == []
     end
 
     test "T-REG-STILL-GREEN -- the bounded `status` addition kept ISS-0231 green" do
