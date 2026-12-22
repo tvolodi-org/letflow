@@ -5,8 +5,8 @@
  *  actor named; `cleanup` ALWAYS runs, and a purge that does not answer 200 fails the scenario.
  *  QA only: the leg (project/scripts/uat_browser.sh of the team repository) passes the base url and the saved state.
  *  Picture rule: password inputs and [data-secret] are masked in every picture. No NETWORK call here but the app's own. */
-import { mkdirSync, readFileSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { ActorRegistry, type ActorSession } from './actors'
 import { extractFirst, findMail, mailpitReachable, type FetchLike } from './mailpit'
@@ -497,12 +497,39 @@ export function realOpener(page: Page, browser: Browser, base: string, language:
   }
 }
 
+/**
+ * The hand-over of a run (T-4994): the values the files that come after it consume.
+ *
+ * The driver writes them at the END of the run -- also when a step was red, for the names that were
+ * saved before it -- to the file the environment names (`UAT_BROWSER_OUTPUTS_FILE`), one `NAME=value`
+ * line per name, mode 600 (the file holds the passwords of the personas of the block). NOTHING is
+ * printed: the file is the only place the values reach.
+ *
+ * Without the variable there is no file at all, and a scenario that declares no `outputs` writes none
+ * either: the hand-over of a block is never overwritten by the member files that follow it.
+ */
+export function writeOutputs(s: Scenario, vars: Record<string, string>, file: string | undefined): string[] {
+  const names = s.outputs ?? []
+  if (!file || names.length === 0) return []
+  const lines: string[] = []
+  for (const name of names) {
+    const value = vars[name]
+    if (value === undefined) continue
+    // A value never carries a line break: a NAME=value file is read line by line.
+    lines.push(`${name}=${value.replace(/[\r\n]+/g, ' ')}`)
+  }
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, lines.length > 0 ? `${lines.join('\n')}\n` : '', { mode: 0o600 })
+  chmodSync(file, 0o600)
+  return lines
+}
+
 /** Plays a scenario. Returns normally when every step and every cleanup step is green; throws the ONE failure line. */
 export async function playScenario(
   s: Scenario,
   actors: ActorRegistry<Session>,
   vars: Record<string, string>,
-  opts: { outDir: string; base: string; request: APIRequestContext; mailFetch?: FetchLike; since?: number; attach?: (name: string, path: string) => Promise<void>; record?: (text: string) => void | Promise<void> },
+  opts: { outDir: string; base: string; request: APIRequestContext; mailFetch?: FetchLike; since?: number; attach?: (name: string, path: string) => Promise<void>; record?: (text: string) => void | Promise<void>; outputsFile?: string },
 ): Promise<void> {
   mkdirSync(opts.outDir, { recursive: true })
   const since = opts.since ?? Date.now() - 60_000
@@ -527,6 +554,18 @@ export async function playScenario(
 
   const playStep = async (st: Step, isCleanup: boolean): Promise<void> => {
     if (st.blocked_by) return
+    // T-4994: a step the state of the run makes pointless is SKIPPED, not failed (the teardown of a
+    // block signs in only when the company is still alive; a company that is already gone needs no
+    // sign-in, and the calls that remove it answer 200 all the same).
+    if (st.skip_if) {
+      const value = vars[st.skip_if.var]
+      const skipped =
+        st.skip_if.equals !== undefined ? value === st.skip_if.equals : value !== st.skip_if.not_equals
+      if (skipped) {
+        console.log(`uat_browser: step ${st.id} is skipped (the state of the run says so)`)
+        return
+      }
+    }
     const who = await actors.get(st.actor)
     await note()
     const wait = (st.wait_s ?? 30) * 1000
@@ -583,6 +622,14 @@ export async function playScenario(
         first ??= lineOf(st.id, e)
         console.log(`[cleanup red] ${lineOf(st.id, e)}`)
       }
+    }
+    // T-4994: the hand-over of the run happens at the end of it, also after a red step: the names that
+    // were saved before it are what the next file of the block needs. A file that cannot be written is
+    // said in one line without a value (the values never reach a line of the log).
+    try {
+      writeOutputs(s, vars, opts.outputsFile)
+    } catch (e) {
+      console.error(`uat_browser: the outputs file was not written: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   if (first) throw new Error(redact(first, secrets))
@@ -649,6 +696,9 @@ export function registerDriver(): void {
               info.annotations.push({ type: 'note', description: text })
               console.log(`uat_browser note:\n${text}`)
             },
+            // T-4994: the hand-over of the run (the values the next file of a block consumes) goes to
+            // the file the environment names; nothing of it is printed.
+            outputsFile: process.env.UAT_BROWSER_OUTPUTS_FILE,
           })
         } finally {
           for (const x of await actors.sessions()) if (x.page !== page) await x.context.close().catch(() => undefined)

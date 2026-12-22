@@ -32,6 +32,13 @@ trunk had left behind (the trunk re-pointed the same lines in 653aa0340):
 - the verbs of this page: web/tests/e2e/uat-browser/format.ts (`VERBS`, the list the guard test reads) and
   web/tests/e2e/uat-browser/driver.ts (`playVerb/7`, the driver that plays them).
 
+T-4994 added section 6b (the hand-over of a block: the `outputs` of a scenario) and section 9.5 (the
+company and the personas of a block), read at origin/main (bca64d814), 22 Dec 2026. The driver that
+writes the hand-over is `web/tests/e2e/uat-browser/driver.ts` (`writeOutputs/3`), the field of the format
+is `Scenario.outputs` of `web/tests/e2e/uat-browser/format.ts`, and the guard of the folder is
+`web/tests/unit/uatBrowserFormat.test.ts` (with the offline tests of the hand-over in
+`web/tests/unit/uatBrowserOutputs.test.ts`).
+
 ## 1. What a browser scenario is
 
 ONE file. The API steps prepare and clean the data (the same persona session as the API format); the UI steps are
@@ -86,6 +93,14 @@ line that names the SHAPE and not the value.
 Note on the variables of the run (T-4414): besides `inputs` and the saved values, every run has `run_id` (a throw-away
 value), `previous_month_year` and `previous_month` (the month before the day of the run, for example `2026` and `11`): an
 API step of a screen that opens the month before today names that month in its path without a calendar date in the file.
+
+Note on `skip_if` (T-4994): a step may run ONLY when the state of the run says so:
+`{"skip_if": {"var": "company_status", "not_equals": "active"}}` -- the step is SKIPPED when the variable does NOT hold
+that text (and when the run has no value of it at all); `{"skip_if": {"var": "name", "equals": "x"}}` is the opposite
+form: the step is skipped when the variable holds that text. A skipped step is NOT a failure: the run goes on. The form
+is the browser leg's own: the API runner's `skip_if` (a list of the names of the variables that are already there) has
+no use here, because every input of a browser scenario is in the variables of the run from the start. The reader of the
+field is the driver (`web/tests/e2e/uat-browser/driver.ts`, the case `skip_if` of `playStep/2`).
 
 ## 3. Rules
 
@@ -236,6 +251,42 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   directory. Without that variable the leg takes ONE named Playwright spec (`UAT_BROWSER_SPEC`, uat_browser.sh),
   as before. It stays QA only and never retries.
 
+## 6b. The hand-over between the files of a block (T-4994)
+
+A BLOCK of files (the HR block of the night: nineteen browser files that share ONE company) is one setup
+file, the files of the block and one teardown file. The setup file registers the company and the personas
+and hands their names and their passwords over to the files of the block; the teardown file purges the
+company at the end of the night.
+
+- A scenario declares `outputs`: a list of the names of the values of the run. The driver writes them at
+  the END of the run -- also when a later step failed, for the names that were saved before it -- to the
+  file the environment names (`UAT_BROWSER_OUTPUTS_FILE`), one `NAME=value` line per name, mode 600 (the
+  file holds the passwords of the personas). NOTHING of them is printed: the file is the only place the
+  values reach.
+- Without the variable there is no file at all, and a scenario that declares no `outputs` writes none
+  either: the hand-over of a block is never overwritten by the member files that follow it.
+- The names are the names of the variables of the run: the inputs (with their defaults), the values the
+  `save` of a step kept and the values of the inputs the harness passes. A name that the run has no value
+  for is left out of the file.
+- The guard of the folder (web/tests/unit/uatBrowserFormat.test.ts) knows the field: a list of names, no
+  empty one. The reader of the file is the harness of the block, which passes every line to the next run
+  as `UAT_BROWSER_INPUT_<NAME>`.
+
+The two files of the HR block are `test/uat/browser/BP-HR-00-block-setup-ui.json` (the company and the
+three personas: the tenant administrator, the HR officer and the director) and
+`test/uat/browser/BP-HR-99-block-teardown-ui.json` (the purge of the company). Their personas and the
+roles of docs/roles.md they hold:
+
+| persona | role | the grant of the company | the files of the block that name it in their inputs today |
+|---|---|---|---|
+| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | -- | BP-HR-34, BP-HR-71 |
+| `hr_officer` | TASK_WORKER | `HrAccess` on the role TASK_WORKER | the fifteen files from BP-HR-21 to BP-HR-93 |
+| `director` | TENANT_AUDITOR | `HrOrdersSignRead` on the role TENANT_AUDITOR | BP-HR-72 |
+
+The other four files of the block (BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create and
+BP-HR-04) make their OWN company and their own HR officer today (T-4988); the follow-up tasks convert
+them to the inputs of the block, so the block runs on ONE company.
+
 ## 7. The column `browser_scenario`
 
 Every owner-facing form or screen row of the BP docs gets the field `browser_scenario` in docs/bp/<area>.json:
@@ -275,6 +326,29 @@ the label the user sees. Each one has an example file next to it in `test/uat/br
 | a second approver (a person who may decide) | 9.2 | `seed-second-approver-ui.json` |
 | a stock item WITH A BALANCE | 9.3 | `seed-stock-balance-ui.json` |
 | a shared access value (active and revoked) | 9.4 | CANNOT be built today (see the block) |
+| the company and the personas of a BLOCK | 9.5 | `BP-HR-00-block-setup-ui.json` (and `BP-HR-99-block-teardown-ui.json`) |
+
+### 9.5 The company and the personas of a BLOCK (T-4994)
+
+The recipes above make a company for ONE scenario. A BLOCK of files (the HR block of the night: nineteen
+files) shares ONE company, because a realm per file is too many (the reaper keeps a realm about three
+nights, the cap of the night is 45). The block therefore has two more files of its own:
+
+- `test/uat/browser/BP-HR-00-block-setup-ui.json`: the company (recipe 9.0) and the personas of the block
+  (recipe 9.1), with the roles of docs/roles.md and the grants of the tenant's own card
+  (`PUT /api/v1/tenant/role-grants`, section 6b). The HR module is installed through the module
+  lifecycle screen first: a fresh company carries only the four default modules, and the HR permissions
+  of the grant card appear only with the `hr` module.
+- `test/uat/browser/BP-HR-99-block-teardown-ui.json`: the deactivate and the purge of that company (the
+  platform's own calls; a purge that answers other than 200 FAILS). Both answer 200 for a company that
+  is already gone (the product keeps the row of a purged company, REQ-580), so the teardown can run
+  twice. The sign-in of the administrator (the proof that the run removes the company of the block) is
+  SKIPPED when the company is not active any more: a company that is already gone has no realm to sign
+  in to, and a skipped step is not a failure (section 2, the note on `skip_if`).
+
+The setup file hands the names and the passwords of the personas over to the files of the block through
+the `outputs` of the run (section 6b). The setup file does NOT purge the company: the teardown file of
+the block does, after the files of the block have used it.
 
 Read at origin/main `ab73ea4ef` (21 Dec 2026): every route, permission and field below was read in that tree
 (the route tables of `lib/letflow/routers/identity.ex`, `lib/letflow/modules/stock/router.ex`,
