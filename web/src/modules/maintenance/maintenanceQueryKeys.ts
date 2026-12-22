@@ -12,8 +12,13 @@ export const maintenanceQueryKeys = {
   users: (tenantId: string) => ['maintenance', tenantId, 'users'] as const,
   myOrders: (tenantId: string) => ['maintenance', tenantId, 'my-orders'] as const,
   plan: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'plan', cardId] as const,
-  /** The calendar of one range, `from..until` (the month view and the week view differ by the range). */
-  calendar: (tenantId: string, range: string) => ['maintenance', tenantId, 'calendar', range] as const,
+  /** The calendar of one range, `from..until` (the month view and the week view differ by the range), with
+   *  the two filters of the screen (`type` and the class). */
+  calendar: (tenantId: string, range: string, type: string, classId: string) =>
+    ['maintenance', tenantId, 'calendar', range, type, classId] as const,
+  /** The classes of the pick of the calendar (the active ones). Its own key: the list of the classes (M-6)
+   *  reads the same rows with a paged shape, and one cache entry holds one shape. */
+  calendarClasses: (tenantId: string) => ['maintenance', tenantId, 'calendar-classes'] as const,
   photos: (tenantId: string, id: string) => ['maintenance', tenantId, 'photos', id] as const,
   /** M-8: the meters of one equipment card (the list and the last reading of each). */
   meters: (tenantId: string, cardId: string) => ['maintenance', tenantId, 'meters', cardId] as const,
