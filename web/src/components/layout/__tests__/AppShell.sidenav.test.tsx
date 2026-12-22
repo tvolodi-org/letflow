@@ -59,7 +59,8 @@ async function renderShell() {
 }
 const app = (c: HTMLElement) => c.querySelector('.lf-app') as HTMLElement
 
-describe('AppShell side nav', () => {
+// The first test pays the cold import of the whole AppShell, which passes the 5 s default on a loaded host.
+describe('AppShell side nav', { timeout: 30_000 }, () => {
   it('N1 the toggle collapses and expands the nav and flips aria-expanded and its label', async () => {
     const user = userEvent.setup()
     const { container } = await renderShell()

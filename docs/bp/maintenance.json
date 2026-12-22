@@ -1562,7 +1562,9 @@
       },
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/classes (the list of the classes and the record of one class in its pane, read only; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Classes.list",
           "Letflow.Modules.Maintenance.Classes.get"
@@ -1574,7 +1576,10 @@
         "code_refs": [
           "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders/:id/assign",
           "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes",
-          "lib/letflow/modules/maintenance/classes.ex"
+          "lib/letflow/modules/maintenance/classes.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::classes/:id -> MaintenanceClassesPage",
+          "web/src/modules/maintenance/MaintenanceClassesPage.tsx"
         ],
         "result": "200 with the classes sorted by code, or one class with the number of linked cards"
       },

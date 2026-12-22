@@ -39539,7 +39539,8 @@ requirements:
   - id: REQ-562
     title: "Solution versioning and per-tenant overrides at pack and process-definition level (core roadmap Wave 3), slice 0: decision record that amends 0039 D7"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 150745923; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0069 (its Sign-off section reads pending and the record pull request carries SECURITY-REVIEWER: N)
     stage: S7
     gh: 3197
     # Source: docs/migration/core-roadmap-20261014.md section "Wave 3: breadth of configuration", row "Solution versioning and per-tenant overrides" (decision record needed: yes, amends 0039 D7); docs/migration/decisions/0039-platform-module-solution-layering.md D7 ("Tenant configuration is additive only": the 3-way pack-update machinery "remains the fallback, not the normal path"); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D1 (the unit of upgrade is the module version; per-artefact versions stay); code read: lib/letflow/definitions/solution_pack.ex (@default_pack_version "1.0.0", pack_version/1, export/4, install/3, apply_pack_update/6), lib/letflow/definitions.ex (compute_pack_update_plan/5), lib/letflow/definitions/solution_pack_install.ex (table solution_pack_installs: pack_id, installed_version, status), lib/letflow/definitions/solution_pack_artefact_base.ex (table solution_pack_artefact_bases), lib/letflow/definitions/pack_update_resolution.ex (table pack_update_resolutions), lib/letflow/routers/solution_packs.ex (POST /:pack_id/update-review, POST /:pack_id/update-apply). Written by the business analyst (T-0465) 2026-10-25. Not yet validated.
@@ -39636,7 +39637,8 @@ requirements:
   - id: REQ-563
     title: "Tenant notification templates, backend: tenant-scoped storage of message templates per registered template key, a placeholder allow-list without secret values, :NotificationTemplatesManage and a render preview"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 76da83798
     stage: S7
     gh: 3199
     # Source: docs/migration/core-roadmap-20261014.md, "Customization beyond scripts" ("notification templates", line 106); REQ-551 (label overrides, the sibling slice that names templates as a later candidate); docs/migration/decisions/0043-email-first-login-ba-decisions.md, D-B (REQ-441, login-discovery notifier; "leaks no enumeration signal"); lib/letflow/login_discovery/notifier.ex, notifier/smtp.ex, notifier/noop.ex; docs/agents/instructions/security-invariants.md (INV-1, INV-4, INV-5, INV-10); lib/letflow/api/authorization.ex; lib/letflow/audit.ex. Written by the business analyst (T-0488) 2026-10-25. Not yet validated.
@@ -39731,7 +39733,8 @@ requirements:
   - id: REQ-564
     title: "Per-tenant print-template overrides, including Kazakhstan print forms (core roadmap, Customization beyond scripts), slice 0: decision record for how a tenant replaces the printed layout of a document type"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 325a42318
     stage: S7
     gh: 3202
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts", bullet "per-tenant form, list and print-template overrides, including KZ print forms"; docs/migration/decisions/0056-versioned-documents.md D5 ("Per-tenant print-template overrides are a later customization candidate ... NOT decided here. This record only reserves template_ref"), D8 (declared_fields, restricted fields), open point 6 (RU/KK wording owner) and the list "Tenant print-template overrides (D5)"; docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates" and candidate (b); lib/letflow/modules/exam/certificate_document.ex (the one in-tree code-built renderer); lib/letflow/documents.ex and lib/letflow/documents/document_type.ex (type registration). Written by the business analyst (T-0492) 2026-10-25. Not yet validated.
@@ -39817,7 +39820,8 @@ requirements:
   - id: REQ-561
     title: "Tenant-defined scheduled jobs: a tenant table of recurring jobs that start a published process definition, run by the existing Scheduler.Poller (core roadmap, Customization beyond scripts)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 25d0b697c, 9b3b6f2c8
     stage: S7
     gh: 3194
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (the candidate "integration mappings, scheduled jobs, notification templates and label overrides"); docs/migration/decisions/0053-tenant-scripted-rules.md D1 (hook_kind list: only service_task now, other kinds reserved) and its non-binding note "Customization beyond scripts" (scheduled jobs need their own record or requirement); lib/letflow/scheduler/poller.ex (moduledoc, REQ-331 addition: sweeps run on the one supervised ticker with with_admission/3 and run_sweep/4); lib/letflow/scheduler/record_deadline_sweep.ex (moduledoc: rules are deploy-time config and no tenant can declare one); lib/letflow/engine.ex (create/2); docs/agents/instructions/security-invariants.md INV-1, INV-2, INV-5, INV-8, INV-10. Written by the business analyst (T-0489) 2026-10-25. Not yet validated.
@@ -39908,7 +39912,8 @@ requirements:
   - id: REQ-565
     title: "Tenant integration mappings: declarative payload mapping stored per tenant and applied to outbound webhook deliveries"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: ab5050a2f, 627b7185f
     stage: S7
     gh: 3201
     # Source: docs/migration/core-roadmap-20261014.md, "Customization beyond scripts" ("integration mappings", line 106); lib/letflow/webhooks.ex (deliver/3, redact_payload_for_delivery, attempt_loop); lib/letflow/webhooks/subscription.ex; lib/letflow/webhooks/url_validator.ex; lib/letflow/routers/webhooks.ex; lib/letflow/secrets.ex; docs/agents/instructions/security-invariants.md (INV-1 to INV-5, INV-8 to INV-10); REQ-551 (same roadmap group). Written by the business analyst (T-0490) 2026-10-25. Not yet validated.
@@ -40032,7 +40037,8 @@ requirements:
   - id: REQ-566
     title: "Tenant-owned record types (core roadmap, Customization beyond scripts), slice 0: decision record for per-type write permission, 0051 scope declaration, module references by id, and generated lists, forms and lookups"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 943d1d95d; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0070 (its Sign-off section reads pending)
     stage: S7
     gh: 3205
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "tenant-owned entity types"); docs/migration/decisions/0053-tenant-scripted-rules.md "Requirement candidates" (a); decisions 0050 (D3 reference contract, D6, D8) and 0051 (D1, D5, D6, D7, D11, D12); code read: lib/letflow/entities/type_access.ex (moduledoc: restriction rows govern access to a type and carry no read/write distinction; authorized?/3), lib/letflow/entities/definition_access.ex (create/3, activate/3), lib/letflow/entities/step_writes.ex (check_type_access/2), lib/letflow/entities/scope_declaration.ex (moduledoc: a declaration is owned by a module, "never read from a tenant definition"; a type no manifest names is :undeclared and returns no data to a scoped caller), lib/letflow/entities/managed_types.ex. Written by the business analyst (T-0493) 2026-10-25. Not yet validated.
@@ -40130,7 +40136,8 @@ requirements:
   - id: REQ-567
     title: "Record E slice E-1: bind a published tenant script to a record type as its pre-write hook (new hook kind, binding table, bind, unbind and list routes, bind-time refusals)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e3a01a3d1, bd43157b4
     stage: S7
     gh: 3217
     # Source: docs/migration/decisions/0065-entity-pre-write-script-hook.md D4 (pin is a tenant-schema binding row), D7 (INV-1 and the INV-10 test, managed types), D1 (step-line conflict, code entity_type_hooked) and D8 slice E-1; docs/migration/decisions/0053-tenant-scripted-rules.md D1, D3; docs/migration/core-roadmap-20261014.md Wave 2 row "Entity pre-write validation and derived-field scripts (second invocation point)". Written by the business analyst (T-0523) 2026-10-25.
@@ -40192,7 +40199,8 @@ requirements:
   - id: REQ-568
     title: "Extension points in module processes (core roadmap, Customization beyond scripts), slice 0: decision record for how a tenant attaches steps or hooks to an installed module's process without editing it"
     owner: CODE-DESIGNER
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 651c1d572; not built: the SECURITY-REVIEWER and REVIEWER verdicts on decision 0071 (its Sign-off section reads pending)
     stage: S7
     gh: 3232
     # Source: docs/migration/core-roadmap-20261014.md section "Customization beyond scripts" (bullet "extension points in module processes"); docs/migration/decisions/0039-platform-module-solution-layering.md D7 (the paragraph "Client scripts are not in scope ... Extension points are a later decision once that registry exists"); docs/migration/decisions/0053-tenant-scripted-rules.md D0 (that paragraph is superseded for client scripts, the registry being script_rules), D1, D2, D3; docs/migration/decisions/0054-process-step-writes-entity.md D1, D6, D12; docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D4, D6, D8; docs/migration/decisions/0065-entity-pre-write-script-hook.md (hook kinds); docs/agents/instructions/security-invariants.md (INV-1, INV-3, INV-5, INV-10); REQ-550 and REQ-562 (same roadmap group). Written by the business analyst (T-0470) 2026-10-25. Not yet validated.
@@ -40293,7 +40301,8 @@ requirements:
   - id: REQ-570
     title: "Record T slice T-1: bind a published tenant script to a record type and event as an after-commit trigger (new hook kind, binding table, bind, unbind and list routes, bind-time refusals)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 92c08eff3, ec787494f
     stage: S7
     gh: 3248
     # Source: docs/migration/decisions/0067-after-commit-trigger-outbox.md D4 (declaration, pin kind, bind takes the type's sequence row, managed types), D5 (output is a closed set of declared write lines, 0062 R5 at bind), D9 slice T-1 and the SECURITY-REVIEWER marker, D2 "Lock position" (item 5 / 5b); docs/migration/decisions/0053-tenant-scripted-rules.md D1 (hook_kind entity_event reserved), D3, D7 and the "7c rulings" (script runtime of GH #2534, PRs 7c-1 and 7c-2, merged: commits ec8b9deea and 0f1a7fa12); docs/migration/decisions/0062-restriction-carrying-variables.md R5; docs/migration/decisions/0061 (lock order, item 5); REQ-567 (Record E slice E-1, the same shape for hook 2). Written by the business analyst (T-0547) 2026-10-25.
@@ -40377,7 +40386,8 @@ requirements:
   - id: REQ-569
     title: "Form-validation script hook (Record F) slice F-1: accept the form_validation hook kind, HUMAN_TASK validation_script attributes, activation checks and script pin collection for HUMAN_TASK nodes"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 10f94eea6
     stage: S7
     gh: 3246
     # Source: docs/migration/decisions/0067-form-hook-script-validation.md (D3 "Pinning", D7 "INV-3 and INV-1" with its INV-10 test, D9 slice F-1, "Not decided here"); docs/migration/decisions/0053-tenant-scripted-rules.md (D1 hook_kind column, 7c rulings); docs/migration/decisions/0065-entity-pre-write-script-hook.md D4 (closed pin-kind set); docs/agents/instructions/security-invariants.md (INV-1, INV-10); code read: lib/letflow/scripts.ex (@hook_kinds, content/1), lib/letflow/scripts/runtime.ex (pin_lookup/1, check_bindings/2, check_binding_row), lib/letflow/engine/pin_resolver.ex (collect_script_bindings/1, resolve/4), lib/letflow/definitions/graph.ex (check_service_task_script_reference/1). Written by the business analyst (T-0546) 2026-10-25. Not yet validated.
@@ -40451,7 +40461,8 @@ requirements:
   - id: REQ-577
     title: "Tenant-owned record types slice A: per-type write permission (second write-restriction and write-grant table pair, write gate, import lists), decision 0070 D2 and D6 slice A"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: e39f5bc8d; not built: the owner confirmation of decision 0070 Q2 (write model) and Q3 (permission for write grants) (the record still lists them as open owner questions)
     stage: S7
     gh: 3261
     # Source: docs/migration/decisions/0070-tenant-owned-record-types.md (D1, D2, D6 slice A, "Open owner questions" Q2 and Q3, "Tests the implementation slices must add", "Threats for SECURITY-REVIEWER"); docs/migration/core-roadmap-20261014.md "Customization beyond scripts"; code read: lib/letflow/entities/record_access.ex (write/3, attachment/3, attachment_write/3), lib/letflow/entities/type_access.ex, lib/letflow/entities/restrictions.ex (import_restrictions/2), lib/letflow/entities/step_writes.ex (check_type_access/2), lib/letflow/entities/handler_writes.ex, lib/letflow/routers/entities/record_attachments.ex, priv/permission_matrix/effective.golden, test/support/tenant_fixture.ex (@expected_tenant_tables), test/letflow/api/authorization_tenant_auditor_test.exs; docs/roles.md (EntitiesRestrictionsManage: TENANT_ADMIN only). Written by the business analyst (T-0548) 2026-10-25. Not yet validated.
@@ -40526,7 +40537,8 @@ requirements:
   - id: REQ-575
     title: "Number sequences slice 2: HTTP routes to create and list sequence definitions bound to a record type, and the :NumberSequencesManage permission"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: d991c8057, e00032ca2
     stage: S7
     gh: 3263
     # Source: docs/migration/core-roadmap-20261014.md, section "Customization beyond scripts" ("number sequences"); REQ-541 in docs/requirements.yaml (its description lists the HTTP routes and the management permission as a separate later requirement); lib/letflow/number_sequences.ex (create_definition/2 and its error shapes), lib/letflow/number_sequences/definition.ex; docs/migration/decisions/0056-versioned-documents.md D2; lib/letflow/routers/labels.ex and test/letflow/api/labels_route_classes_test.exs (the nearest route-plus-permission precedent). Written by the business analyst (T-0553) 2026-10-25. Not yet validated.
@@ -40601,7 +40613,8 @@ requirements:
   - id: REQ-576
     title: "Tenant x_ extension layer slice I1: the entity_type_extensions tenant table, its schema module and its tenant-provisioning entry (decision 0067-tenant-x), storage only, no route and no write path"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b3bdc2b9e
     stage: S7
     gh: 3258
     # Source: docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md section D2 ("Storage": table name, columns, unique key, name check; "The migration and the tenant provisioning list entry are an implementation slice (I1)") and section "Expected implementation requirements" (I1: "migration, schema and tenant-provisioning entry for entity_type_extensions, with a cross-tenant negative test"); its sections "Not decided here" (no code, route or test is decided there beyond I1) and OP-3 (promoted x_ columns, filter and sort on x_ fields: not in v1) and "Threat cases for SECURITY-REVIEWER" 1 and 6; docs/migration/decisions/0006 D2 (which tables lost tenant_id); priv/repo/migrations/20261025500001_create_entity_views.exs and lib/letflow/tenant_provisioning.ex (the neighbouring tenant-table slices); test/support/tenant_fixture.ex and test/letflow/support/tenant_fixture_test.exs (the tenant table list and its count); docs/agents/instructions/security-invariants.md INV-1, INV-7, INV-10. Written by the business analyst (T-0563) 2026-10-25. Not yet validated.
@@ -40678,7 +40691,8 @@ requirements:
   - id: REQ-573
     title: "Solution pack version rules, slice S1: strict semver at pack export, version_not_newer and version_downgrade refusals in update review and apply (decision 0069 D1, D8 S1)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 333bedb72, 5cc836cc4
     stage: S7
     gh: 3254
     # Source: docs/migration/decisions/0069-solution-versioning-and-per-tenant-overrides.md D1 (pack version format, incoming version not greater than installed), D7 (existing tenants), D8 slice S1, Open points Q1; docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D1 (strict semver is required of the module manifest only); code read: lib/letflow/definitions/solution_pack.ex (@default_pack_version, pack_version/1, export/4, apply_pack_update/6, run_apply_update, install, @type apply_error), lib/letflow/definitions/solution_pack_install.ex (installed_version, status), lib/letflow/definitions.ex (compute_pack_update_plan/5), lib/letflow/routers/solution_packs.ex (export_with_ids/3, compute_and_render_review/5, render_update_apply/2). Written by the business analyst (T-0561) 2026-10-25. Not yet validated.
@@ -40775,7 +40789,8 @@ requirements:
   - id: REQ-572
     title: "Tenant provisioner credential and the server-to-server provisioning routes under /admin/v1 (portfolio contract v0.1): create, read, suspend, resume, expire, and delete (QA only: deactivate, then purge by policy, D-019; refused in the first build)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: eaf079811, feb763df5, 06b989fb9, fb41d566a, 17d91f0f6, 347e33cf4, 279ecdb1b; not built: the re-review of decision 0072 (its Sign-off section reads pending) and the owner answers on the production questions
     stage: S7
     gh: 3252
     # Source: ai-dala-portfolio/contracts/provisioning.md draft v0.1 (rules 1-6, the six calls, "What Letflow must build"; decisions D-011, D-012, D-013 there); docs/migration/decisions/0048-pending-tenant-admin-grant.md (sections 1-3), 0044-hybrid-identity-model.md, 0046-admin-scopes-and-role-charter.md (D4, D5), 0006-identity-tables-schema-per-tenant.md (D2, R5); docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-4, INV-5, INV-8, INV-10); docs/runbooks/onboarding-new-tenant-realm.md; the team note state/tasks/T-0222/foundation-notes.md (what deactivate and delete can do today); code read: lib/letflow/routers/tenants.ex (create/deactivate/reactivate, :TenantsManage), lib/letflow/identity.ex (create_tenant/1, deactivate_tenant/1, reactivate_tenant/1, set_tenant_status), lib/letflow/identity/tenant.ex (create_changeset/3, status enum), lib/letflow/routers/onboarding.ex (admin_email check, pending grant), lib/letflow/identity/pending_admin_grants.ex, lib/letflow/tenant_onboarding.ex (provision_and_migrate/1), lib/letflow/plugs/api_pipeline.ex, lib/letflow/api/response.ex (429, Retry-After). Amends 0048 section 1 item 3 (second grant creation path); code read also: priv/repo/migrations/20261008000001_create_pending_tenant_admin_grants.exs. Written by the business analyst (T-0560) 2026-10-25. Not yet validated.
@@ -40917,7 +40932,8 @@ requirements:
   - id: REQ-571
     title: "Per-tenant print-template overrides (decision 0068 D8) slice S1: closed layout schema, validator and pure PDF renderer with an embedded Unicode font; no table, no route"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f0810aa86, 789759fa6
     stage: S7
     gh: 3250
     # Source: docs/migration/decisions/0068-per-tenant-print-template-overrides.md (D1, D2, D5, D8 "S1 Layout schema and pure renderer", Open owner questions Q2 and Q5, "Tests the implementation slices must add", Threats for SECURITY-REVIEWER); docs/migration/decisions/0033-pdf-qr-rendering-dependencies.md (Addendum ISS-0679: the pdf library has no Unicode path); docs/migration/decisions/0056-versioned-documents.md D5 and D8 (projection onto declared_fields, PDF text only) and threat T10; lib/letflow/modules/exam/certificate_document.ex (the existing Latin-1 renderer, left untouched); lib/letflow/documents.ex moduledoc (declared_fields is %{entity_type => [field_name]}); docs/agents/instructions/security-invariants.md INV-2. Written by the business analyst (T-0555) 2026-10-25. Not yet validated.
@@ -41013,7 +41029,8 @@ requirements:
   - id: REQ-578
     title: "Module uninstall slice 1: tenant_modules status column, uninstall and reactivate with audit and upgrade_required, routes behind modules_uninstall_enabled"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f55ffe2db, 070fb0e3c
     stage: S7
     gh: 3267
     # Source: docs/migration/decisions/0066-module-uninstall-soft-uninstall-and-reactivate.md (D1 rows 2, 6, 10 and "Run-time recheck" and "Test a later slice must add", D2, D5 items 1-3, D6, D7, D8 slice 1 with tests U1..U10, "Open owner questions" OQ-1 and OQ-2, "Not decided here", "Threat cases"); docs/migration/core-roadmap-20261014.md Wave 3 row "Module uninstall"; code read: lib/letflow/modules/installs.ex (list_installed/1, installed?/2, put_settings/3, installed_manifest_hash/2, private module_installed?/2, fetch_rationale/1), lib/letflow/modules/tenant_module.ex, lib/letflow/modules/catalog.ex (manifest_hash/1), lib/letflow/entities/handler_writes.ex (private owner_recheck/3), lib/letflow/routers/tenant_modules.ex, lib/letflow/audit.ex (append_multi/4), lib/letflow/tenant_provisioning.ex (migration list). Written by the business analyst (T-0565) 2026-10-25. Not yet validated.
@@ -41097,7 +41114,8 @@ requirements:
   - id: REQ-574
     title: "Extension points in module processes slice X1: manifest declaration of points, point checks in Catalog.validate/1 and activation check for sites (decision 0071 D9 X1, no route, no table, no run-time dispatch)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: a9fe52586
     stage: S7
     gh: 3256
     # Source: docs/migration/decisions/0071-extension-points-in-module-processes.md (D1 "Not settled by the source", D3 table rows for module.ex, catalog.ex and graph.ex, D4 refusals, D8, D9 slice X1, OP-6); docs/migration/decisions/0055-module-upgrade-migration-uninstall.md D4 (precedent for rejecting keys); docs/migration/decisions/0053-tenant-scripted-rules.md D1 (key format); docs/agents/instructions/security-invariants.md (INV-1, INV-8); code read: lib/letflow/modules/module.ex (manifest type), lib/letflow/modules/catalog.ex (validate/2, rules 7 to 12), lib/letflow/modules/manifest_hash.ex (surface/1), lib/letflow/definitions.ex (run_semantic_validation/2, activate/2, interpret_activate_result/1), lib/letflow/definitions/graph.ex (Violation, validate_flow/1), lib/letflow/definitions/process_definition.ex (name, owner_module, owner_module_version). Written by the business analyst (T-0562) 2026-10-25. Not yet validated.
@@ -41174,7 +41192,8 @@ requirements:
   - id: REQ-581
     title: "Form-validation script hook (Record F) slice F-2: runner entry, manifest refusal_codes and fields, restriction filter, verdict validation, executor-outcome conversion and a measured default wall clock of at most 50 ms"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 5a2155fe0
     stage: S7
     gh: 3298
     # Source: docs/migration/decisions/0067-form-hook-script-validation.md (D2 "The pure-function contract", D4 "Principal and restrictions", D5 "Failure mapping", D6 "Lock and time budget", D7 "INV-3 and INV-1" with its INV-10 test, D9 slice F-2, "Not decided here"); docs/migration/decisions/0053-tenant-scripted-rules.md (D5, D7); docs/migration/decisions/0062-restriction-carrying-variables.md (R4, R6); docs/agents/instructions/security-invariants.md (INV-1, INV-3, INV-8, INV-10); REQ-569 in docs/requirements.yaml (slice F-1, GH #3246); code read: lib/letflow/engine/lua/script_runner.ex (run/3, limits/0, @default_timeout_ms, @max_timeout_ms), lib/letflow/engine/script_input.ex (build/4), lib/letflow/scripts/validation.ex (@manifest_keys, manifest/1, codes/2), lib/letflow/scripts/runtime.ex (check_output/2, closed_output_schema?/1, the private load_version/2 of the SERVICE_TASK path), lib/letflow/scripts.ex (@hook_kinds, form_validation_enabled?/0, the Validation.manifest/1 call in the version-create path), lib/letflow/engine/script_task_dispatcher.ex (run_script/6, the executor-outcome case). Written by the business analyst (T-0640) 2026-10-26. Not yet validated.
@@ -41272,7 +41291,8 @@ requirements:
   - id: REQ-580
     title: "Tenant purge for the provisioning delete step (QA only, D-019): what is removed and kept, who may purge and when, a purged_at marker on the get route, idempotence"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: eaf079811, feb763df5
     stage: S7
     gh: 3292
     # Source: ai-dala-portfolio/contracts/provisioning.md draft v0.1 (rules on the order deactivate, purge, realm deletion; "DELETE in this contract means these three steps"; the reaper reads the get route); docs/migration/decisions/0072-tenant-provisioner-realm-per-tenant-on-qa.md (D4 the lifecycle and the order of deletion; D6 the credential, row P6; D7 settings); REQ-572 criteria 9, 10, 18, 19, 21 in docs/requirements.yaml (issue #3252; where this entry and REQ-572 differ, REQ-572 and decision 0072 win); docs/migration/decisions/0006-identity-tables-schema-per-tenant.md (D2, R5); docs/migration/decisions/0042-email-first-login-tenant-directory.md; docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-5, INV-6, INV-8, INV-10); docs/runbooks/onboarding-new-tenant-realm.md (the realm binding is permanent); the team note state/tasks/T-0222/foundation-notes.md (no tenant can be deleted today). Code read: lib/letflow/identity.ex (deactivate_tenant/1, reactivate_tenant/1, set_tenant_status: only status is written), lib/letflow/routers/tenants.ex (deactivate and reactivate routes under :TenantsManage, a PLATFORM-scope permission), lib/letflow/tenant_provisioning.ex (schema_name_for_tenant/1, registered_schema/1, tenant_schemas registration), lib/letflow/login_directory.ex and lib/letflow/identity/tenant_login_directory_entry.ex (public table tenant_login_directory of email_key and tenant_id pairs, written by the Identity user functions), lib/letflow/audit.ex (append_multi/4 and insert_entry/3 take a prefix; the tenant chain lives in the tenant schema, the platform chain in the platform prefix), lib/letflow/plugs/tenant_status.ex (tenant_inactive 403). Written by the business analyst (T-0630) 2026-10-26. Not yet validated.
@@ -41324,7 +41344,8 @@ requirements:
   - id: REQ-579
     title: "Per-tenant print-template overrides (decision 0068 D8) slice S2: tenant-schema storage with immutability trigger, management routes, DocumentPrintTemplatesManage and audit events"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 00f28accf, 1a63fc1ea
     stage: S7
     gh: 3289
     # Source: docs/migration/decisions/0068-per-tenant-print-template-overrides.md (D3 storage and the C3-manage test text, D5 field restrictions, D7 authority and audit, D8 "S2 Storage, management API and audit", Open owner questions Q1, Q3, Q4, "Tests the implementation slices must add", Threats for SECURITY-REVIEWER); docs/migration/decisions/0056-versioned-documents.md D4 (column-aware immutability trigger, priv/repo/migrations/20261022100002_create_document_immutability_triggers.exs) and D9 (audit shape); docs/requirements.yaml REQ-571 (Letflow.Documents.PrintLayout in lib/letflow/documents/print_layout.ex, validate/3 and the violation shape); lib/letflow/routers/documents.ex (the /documents router and its authz_put/authz_post form); lib/letflow/documents/hold.ex (an audit-in-transaction writer, action names such as "document.hold_set"); lib/letflow/documents.ex (check_restricted reads entity_field_restrictions); lib/letflow/api/authorization.ex (core permission list, last entry :NotificationTemplatesManage of REQ-563); docs/roles.md; test/support/tenant_fixture.ex (@expected_tenant_tables). Written by the business analyst (T-0638) 2026-10-26. Not yet validated.
@@ -41439,7 +41460,8 @@ requirements:
   - id: REQ-584
     title: "Outbound notification delivery with a per-tenant delivery log: send the task_assigned template through the REQ-441 mail adapter boundary on task assignment, and record each attempt"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: b42d6b82a, 90f93c0c8
     stage: S7
     gh: 3310
     # Source: docs/migration/bilimbaga-retirement-status.md section 5 ("Missing" item 1, "Proposed tasks" T5a, T5c); REQ-441 (lib/letflow/login_discovery/notifier.ex, notifier/smtp.ex, notifier/smtp/config.ex, notifier/smtp/transport.ex, notifier/smtp/message.ex, notifier/noop.ex, dispatch.ex; decision docs/migration/decisions/0045-mail-library-choice.md); REQ-563 (lib/letflow/notification_templates.ex, notification_templates/registry.ex, routers/notification_templates.ex); lib/letflow/tasks.ex (assign_task/3, reassign_task/3); lib/letflow/identity/tenant_settings.ex (default_locale); priv/repo/migrations/20261026200001_create_notification_templates.exs (PLACEMENT header: per-tenant, tenant_id uuid NOT NULL); docs/agents/instructions/security-invariants.md (INV-1 Reference, INV-4, INV-8). Written by the business analyst (T-0659) 2026-10-26. Not yet validated.
@@ -41551,7 +41573,8 @@ requirements:
   - id: REQ-587
     title: "Candidate my-results list: GET /modules/exam/exam-sessions/mine (own sessions with result and certificate flag) and the My results screen with certificate download (FR-BB41/FR-BB46, BilimBaga certificates)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 2a88a969f, be8efb47e
     stage: S10
     gh: 3321
     # Source: docs/migration/decisions/0031-candidate-results-list-scope.md (Revisitability trigger 1, section 3 one surface for FR-BB41 and FR-BB46, section 4 queried:false constraint, section 5 admin view out of scope); lib/letflow/modules/exam/router.ex moduledoc ("Deliberately NOT routed here", "Permission vocabulary", "Ownership and tenant isolation"); lib/letflow/modules/exam/exam.ex (defmanifest permissions, role_grants, route_policies); lib/letflow/modules/exam/session.ex (list_available_exams/2, get_session_for_user/3, check_owner/2); lib/letflow/modules/exam/certificate.ex (issue_or_get_for_user/3); priv/modules/exam/entity_definitions/session.json and certificate.json; web/src/modules/exam/examRoutes.tsx, exam.api.ts, ExamListPage.tsx, ExamSessionResultPage.tsx; web/src/api/client.ts (getBlob); test/fixtures/route_scope/tenant_wide_default_routes.txt; docs/roles.md (CANDIDATE). Task source: T-0627 study task T4b, T-0666. Written by the business analyst 2026-10-26. Not yet validated.
@@ -41648,7 +41671,8 @@ requirements:
   - id: REQ-586
     title: Exam pack parent_id on category (tree) and question (version lineage), with write rules, upgrade rollout for installed tenants and a category tree picker (follow-on of REQ-324, REQ-326 and REQ-343; BilimBaga study T1c)
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: bca9a8a30, d07317633, b9f3cd5f1, ac9f48c1d
     stage: S10
     gh: 3315
     description: >
@@ -41800,7 +41824,8 @@ requirements:
   - id: REQ-585
     title: "Tenant branding palette beyond the primary colour: secondary brand colour in the server allowlist, both tenant-config responses and web theming (BilimBaga retirement criterion 9, T9a)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: abd8ca495, d6fa948e9; not built: the web consumer components, the admin-screen field and the mobile half of REQ-585 (the remainder the web half names)
     stage: S8
     gh: 3313
     # Source: docs/migration/bilimbaga-retirement-status.md section 9 ("Branding, missing" items 1 and 4); docs/migration/decisions/0020-frontend-architecture.md (branding row: "a small fixed set of brand colours", allowlist stays closed); lib/letflow/identity/tenant.ex (@brand_colors_allowed_keys, validate_brand_colors/2, brand_colors_allowed_keys/0); lib/letflow/identity/color_contrast.ex (meets_wcag_aa_normal_text?/2); lib/letflow/routers/tenant_settings.ex (partition_brand_colors/1); lib/letflow/routers/tenant_config.ex (branding_from_settings/1); lib/letflow/routers/mobile_tenant_config.ex (branding_from_settings/1, primary_color_from_settings/1); lib/letflow/tenant_config_bundle.ex (reads Tenant.brand_colors_allowed_keys/0); web/src/theming/brandingDefaults.ts (BRAND_COLOR_CSS_PROPERTY) and applyBranding.ts; web/src/auth/tenantConfig.ts; web/src/styles/tokens.css. Written by the business analyst (T-0671) 2026-10-26. Not yet validated.
@@ -41876,7 +41901,8 @@ requirements:
   - id: REQ-582
     title: "Exam assignment model (all, user, group, department) stored as exam-pack records and enforced at exam start, replacing the no-op check_assigned/3"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 465bb04ba, de7af9a9c
     stage: S10
     gh: 3307
     # Source: docs/migration/bilimbaga-retirement-status.md (criterion 1, "Proposed task list" T1a); lib/letflow/modules/exam/session.ex (moduledoc FINDING, create_txn/4, defp check_assigned/3, eligibility_error() type); lib/letflow/modules/exam/router.ex (render_start_session/4 clause for :not_assigned); priv/modules/exam/entity_definitions/README-constraints.md ("Group (iii)", "exam_assignment is deliberately NOT authored -- OPEN QUESTION", source table exam_assignments with assignee_type and assignee_id); priv/modules/org/entity_definitions/org_unit.json and org_unit_membership.json (REQ-473, decision 0050 D1); lib/letflow/identity.ex (group_member?/3); lib/letflow/modules/installs.ex (installed?/2); docs/migration/decisions/0022-bilimbaga-vertical.md (row for departments and exam_assignments); docs/migration/decisions/0006 (D2, tenant_id dropped from schema-isolated tables); lib/letflow/entities/record/latest.ex (entity_record_latest, no tenant_id field); lib/letflow/entities/managed_types/stamp.ex (classify_name/4: an absent name is not inserted); lib/letflow/release/managed_types.ex; test/support/exam_stamp_fixtures.ex. Written by the business analyst (T-0657) 2026-10-26. Not yet validated.
@@ -41968,7 +41994,8 @@ requirements:
   - id: REQ-588
     title: "Examiner manual-grading queue for short text answers, backend slice: list, read and mark routes, two exam-module permissions and session finalisation (BilimBaga study T1b)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: cd2f93677, 1ca6613c6
     stage: S10
     gh: 3324
     # Source: docs/migration/bilimbaga-retirement-status.md (section 1 "Missing" item 3 and "Proposed tasks" T1b); lib/letflow/modules/exam/router.ex (moduledoc "Deliberately NOT routed here": the manual short-text grading queue, FR-BB42; the route table; "Ownership and tenant isolation"; the ExamAuthoringWrite paragraph: a manifest-only permission with no role_grants is held through the core rules alone, PLATFORM_ADMIN and TENANT_ADMIN); lib/letflow/modules/exam/exam.ex (defmanifest: permissions, role_grants, route_policies); lib/letflow/modules/exam/scoring.ex (score_question/2 for :short_text returns grading_status :pending_manual with score 0.0 and max_score 1.0; build_outcome/3 gives session status :grading_pending and passed nil when any question is short text); lib/letflow/modules/exam/session.ex (persist_scores/4, update_session_after_submit/4, passed_for_status/2); lib/letflow/modules/exam/snapshot.ex (passing_score_pct frozen in session.exam_snapshot); priv/modules/exam/entity_definitions/session_question_score.json (grading_status enum graded, pending_manual, ai_graded; a status filter index exists on session_id plus grading_status) and session_answer.json (text_answer); docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-5); priv/permission_matrix/effective.golden. Written by the business analyst (T-0658) 2026-10-26. Not yet validated.
@@ -42049,7 +42076,8 @@ requirements:
   - id: REQ-589
     title: "Examiner grading screen in the exam module of the web app: queue list, answer view and mark form (BilimBaga study T1b)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 0fa892f5c
     stage: S10
     gh: 3323
     # Source: REQ-588 in this file (routes, permissions ExamGradingRead and ExamGradingWrite, the fields a row carries); web/src/modules/exam/examRoutes.tsx (examRouteObjects, registered through registry.ts and wrapped in ModuleGuard) and web/src/modules/exam/ExamIntlProvider.tsx, examMessages.ts (the module's own i18n, locales kk, ru, en); web/src/modules/exam/exam.api.ts (the module's API client); docs/migration/bilimbaga-retirement-status.md (section 2 "Missing" item 2: examiner and grader screens depend on 1.3, T2b); docs/roles.md. Written by the business analyst (T-0658) 2026-10-26. Not yet validated.
@@ -42084,7 +42112,8 @@ requirements:
   - id: REQ-592
     title: "Certificate PDF QR code resolves to the public verify page: mint a fresh public-read handle on every download (BilimBaga study T4c gap 9)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 9068f44ec
     stage: S10
     gh: 3342
     # Source: docs/migration/bilimbaga-study-t4c-certificates.md row 9 (the defect) and its "Notes for the planner"; lib/letflow/modules/exam/router.ex (render_download_certificate, the line `verification = %{base_url: certificate_verify_base_url(), code: certificate.id}` and its "interim stand-in" comment; render_issue_certificate, the first-issuance mint through PublicRead.issue_handle/4 with certificate.public_read_resource_id); lib/letflow/modules/exam/certificate.ex (certificate_view: `id: record.record_id` versus `public_read_resource_id: record.id`); lib/letflow/modules/exam/certificate_document.ex (moduledoc "Verification code", render/2 takes verification.code from the caller); lib/letflow/public_read.ex (issue_handle/4 mints 32 random bytes and stores the SHA-256 only; resolve/2) and lib/letflow/routers/public_read.ex (GET /api/public/certificate/:handle, rate limit first); docs/migration/decisions/0028-unauthenticated-read-boundary.md (decision point 3 "stored as SHA-256 only", point 4 "one refusal", standing prohibitions); docs/agents/instructions/security-invariants.md (INV-1, INV-5, INV-10). Written by the business analyst (T-0705) 2026-10-26. Not yet validated.
@@ -42144,7 +42173,8 @@ requirements:
   - id: REQ-590
     title: "Tenant logo upload, part 1 of 2: per-tenant storage, default-off flag, and authorised PUT/DELETE with type, size and scanner limits (BilimBaga retirement criterion 9, T9a)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 545d55fa7
     stage: S8
     gh: 3338
     # Source: docs/migration/bilimbaga-retirement-status.md section 9 ("Branding, missing" item 4: an upload path replacing the logo_url string); REQ-585 description, "OUT OF SCOPE, SEPARATE LATER SLICES" (logo upload gets its own requirement; logo_url stays an absolute http(s) string until then); lib/letflow/identity/tenant.ex (validate_logo_url/2); lib/letflow/routers/tenant_settings.ex (authz_patch "/", :TenantSettingsManage) and its mount forward("/tenant/settings", ...) in lib/letflow/plugs/api_pipeline.ex; lib/letflow/repository/attachments.ex (upload/2, @allowed_content_types, @max_upload_bytes, run_attachment_scan/2) and lib/letflow/repository/attachment_scanner.ex (scan/2 callback); priv/repo/migrations/20261014000002_create_script_policy.exs (the per-tenant singleton pattern: smallint id plus a CHECK id = 1); lib/letflow/tenant_provisioning.ex (@tenant_scoped_migration_manifest); docs/migration/decisions/0006-identity-tables-schema-per-tenant.md D2 (tenant_id is DROPPED from every table whose isolation boundary is the Postgres schema); docs/agents/instructions/security-invariants.md (INV-1, INV-6, INV-8). Written by the business analyst (T-0695) 2026-10-26. Not yet validated.
@@ -42211,7 +42241,8 @@ requirements:
   - id: REQ-591
     title: "Tenant logo upload, part 2 of 2: public no-token logo read and the uploaded logo replacing branding.logo_url in both tenant-config responses, behind the REQ-590 flag (BilimBaga retirement criterion 9, T9a)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 1bd32c0f1
     stage: S8
     gh: 3337
     # Source: REQ-590 (storage, flag, TenantLogo module); lib/letflow/routers/tenant_config.ex (handle_tenant_config/1 reads ?realm= and ?host=; resolve_realm/2 miss guard idp_realm_id non-empty and status != :inactive; default_realm_tenant/0; branding_from_settings/1; moduledoc INV-2 section and route table); lib/letflow/routers/mobile_tenant_config.ex (resolve_tenant_config/1 same guard; branding_from_settings/1; reads ?slug= only); Letflow.Identity.safe_get_tenant_by_slug/2 in lib/letflow/identity.ex; docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-5, INV-8). Written by the business analyst (T-0695) 2026-10-26. Not yet validated.
@@ -42268,7 +42299,8 @@ requirements:
   - id: REQ-596
     title: "Per-tenant solution-pack override storage and management API, slice S2: tenant-schema table, closed property list, create/new-version/retire/list routes, permission, audit (decision 0069 D8 S2)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 91095bde7, 65e31c485
     stage: S7
     gh: 3353
     # Source: docs/migration/decisions/0069-solution-versioning-and-per-tenant-overrides.md D2 (what an override is, closed property list), D3 (override_version, made_against, history never deleted), D5 (permission, audit, INV-2), D6 (tenant-schema table, cross-tenant negative), D7 (existing tenants), D8 slice S2, Open points Q3, Q4, Q5, "Threats for SECURITY-REVIEWER"; docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-4, INV-5, INV-10); code read: lib/letflow/routers/solution_packs.ex (authz_post routes /export, /install, /:pack_id/update-review, /:pack_id/update-apply, with :DefinitionsRead and :DefinitionsCreate), lib/letflow/definitions/solution_pack_install.ex and solution_pack_artefact_base.ex (artefact_type and artefact_id are strings, GLOBAL tables), lib/letflow/audit.ex (append_multi/4), lib/letflow/tenant_provisioning.ex (the ordered migration list), test/support/tenant_fixture.ex (@expected_tenant_tables) and test/letflow/support/tenant_fixture_test.exs (length == 72 on this branch), test/fixtures/route_scope/tenant_wide_default_routes.txt. Written by the business analyst (T-0726) 2026-10-26. Not yet validated.
@@ -42345,7 +42377,8 @@ requirements:
   - id: REQ-595
     title: "Tenant signatory name and title settings, snapshotted on the issued certificate and printed in the PDF signatory block (BilimBaga retirement criterion 4, T4c gap 4)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: cd2c9a975, 81b506927
     stage: S10
     gh: 3355
     # Source: docs/migration/bilimbaga-study-t4c-certificates.md row 4 (gap: "Template field signatory_name / signatory_title", size S, next step: requirement); lib/letflow/identity/tenant_settings.ex (@allowed_keys, allowed_keys/0, the closed top-level vocabulary enforced by the Ecto type); lib/letflow/identity/tenant.ex (settings_changeset/2, validate_settings_value/2, validate_app_name/2 as the pattern for a string setting); lib/letflow/routers/tenant_settings.ex (partition_top_level/1, patch_tenant_settings/3: the server-side allowlist, unknown top-level keys dropped and audited); lib/letflow/routers/tenant_config.ex (branding_from_settings/1: three named reads, public, pre-auth); lib/letflow/modules/exam/certificate.ex (capture_branding_snapshot/1, issue_or_fetch/4); lib/letflow/modules/exam/certificate_document.ex (draw_signatory/2, signatory/1, branding_app_name/1); lib/letflow/modules/exam/certificate_public_projection.ex (returns the whole branding_snapshot); lib/letflow/tenant_config_bundle.ex (import check against TenantSettings.allowed_keys() and write through Identity.update_tenant_settings, so export and import carry the two keys; its moduledoc says "the five closed keys"); tests today: test/letflow/modules/exam/certificate_test.exs (branding snapshot and branding-mutation tests), certificate_document_test.exs, certificate_public_projection_test.exs; docs/migration/decisions/0006-identity-tables-schema-per-tenant.md D2; docs/agents/instructions/security-invariants.md (INV-2, INV-8). Written by the business analyst (T-0706) 2026-10-26. Not yet validated.
@@ -42428,7 +42461,8 @@ requirements:
   - id: REQ-594
     title: "Exam analytics reports over the aggregate API: per-exam summary, score distribution and per-question difficulty, with the classification of every BilimBaga report (BilimBaga study T6c)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: fbb276cd1, 9869911eb
     stage: S10
     gh: 3350
     # Source: docs/migration/bilimbaga-study-t6d-analytics.md (sections 3, 4, 5, 6: the report table, the per-report analysis, the first set of three, the access rule); docs/migration/bilimbaga-retirement-status.md (criterion 6, task T6c); priv/modules/exam/entity_definitions/{session,session_question_score}.json (the `queried` flags); lib/letflow/entities/query/compiler.ex (run_aggregate) and lib/letflow/entities/query/allowlist.ex (only `queried: true` fields are usable); lib/letflow/routers/entities.ex (the route `POST /entities/query/aggregate`, scope: :filter, policy key EntitiesAggregate); lib/letflow/api/authorization.ex (EntitiesAggregate) and the docs/roles.md matrix row EntitiesAggregate; lib/letflow/release/managed_types.ex and lib/letflow/entities/managed_types/assignment_definition.ex (the REQ-582 release ensure precedent), lib/letflow/modules/exam/session.ex (persist_scores/4), docs/migration/decisions/0055-module-upgrade-migration-uninstall.md (upgrade path not built on main); docs/migration/decisions/0031-candidate-results-list-scope.md (no cross-session results list). Written by the business analyst (T-0704) 2026-10-26. Not yet validated.
@@ -42551,7 +42585,8 @@ requirements:
   - id: REQ-593
     title: "Tenant realm template v2: forgot-password switch, reset link lifetime and en/ru/kk locales, with a drift test (BilimBaga study T5c, gaps G1 and G3; G2 Letflow part)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 058044fb5
     stage: S7
     gh: 3348
     # Source: docs/migration/bilimbaga-reset-welcome-mail.md (section 3 "What Letflow and the realm template provide", section 4 gap rows G1, G2, G3, G4, G5, G7); docs/migration/decisions/0072-tenant-provisioner-realm-per-tenant-on-qa.md (section 3 D2, the sentence 'A future change of the template is a new directory `v2`, never an edit of `v1` in place', and the row 'SMTP settings are an argument of the call (the shared QA relay), never part of the template and never in git'); priv/keycloak/provisioner/v1/tenant-realm.json and README.md (the files copied, read in full); test/letflow/keycloak_tenant_realm_template_test.exs (the v1 drift test, which must not change; its violations/1, secret_key?/1 and mutation rows are the model); docs/runbooks/onboarding-new-tenant-realm.md (Realm checklist); docs/agents/instructions/security-invariants.md (INV-4). Written by the business analyst (T-0717) 2026-10-26. Not yet validated.
@@ -42597,7 +42632,8 @@ requirements:
   - id: REQ-599
     title: "Tenant configuration bundle, slice 2: label overrides and notification templates travel in the bundle (integration mappings decided out of this slice)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: d8f4a31df, 4a0033b63
     stage: S7
     gh: 3370
     # Source: docs/migration/core-roadmap-20261014.md line 108 (configuration export/import from test to production); REQ-552 (slice 1, its out-of-scope text names configuration that did not exist yet as the next slice); code read: lib/letflow/tenant_config_bundle.ex (export/2, import/5, required_permissions/1, check_shape), lib/letflow/routers/tenant_config_bundle.ex (modules_permitted?/3), lib/letflow/labels.ex (check_id, check_locale, check_text, put_override/8, tenant_locales/1), lib/letflow/labels/override.ex, lib/letflow/notification_templates.ex (list/2, put/7, validate_subject/2, validate_body/2), lib/letflow/integration_mappings.ex and lib/letflow/integration_mappings/mapping.ex (moduledoc "Slice 2: webhook link"), lib/letflow/webhooks/subscription.ex (outbound_mapping_id); decisions 0029 section 2 and 0053 (Record P). Written by the business analyst (T-0709) 2026-10-27. Not yet validated.
@@ -42650,7 +42686,8 @@ requirements:
   - id: REQ-598
     title: "Saved pivot view definitions over the aggregate query route: storage, validation on the existing view routes and replay through the aggregate route (generic views, slice 2, backend)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 0fecbe887, 19ffdfeaf
     stage: S7
     gh: 3367
     # Source: docs/migration/decisions/0066-generic-saved-views-over-records.md, "Deferred slices": "Slice 2: pivot view over `POST /entities/query/aggregate` (REQ-315)."; core roadmap Wave 3 (docs/migration/core-roadmap-20261014.md). Written by the business analyst (T-0690) 2026-10-26.
@@ -42691,7 +42728,8 @@ requirements:
   - id: REQ-597
     title: "Exam assignment, reminder and result notification templates registered and sent through the REQ-584 delivery log, behind a default-off flag"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 73202da61, 45bba78cb, 21f29d0ff
     stage: S10
     gh: 3363
     # Source: docs/migration/decisions/0022-bilimbaga-vertical.md (the bucket rule; rules 1 and 2) and docs/migration/stage-10-bilimbaga-vertical.md (Bucket-C inventory); docs/migration/bilimbaga-retirement-status.md (criterion 5, "Proposed tasks" T5b; welcome mail is T5c and stays out); REQ-584 (this file, deliver_message/1 on Letflow.LoginDiscovery.Notifier in lib/letflow/login_discovery/notifier.ex, Letflow.Notifications, notification_deliveries, closed status and reason sets); REQ-563 (lib/letflow/notification_templates/registry.ex @entries and placeholders/1, lib/letflow/notification_templates.ex preview/6); REQ-582 (exam_assignment record, priv/modules/exam/entity_definitions/exam_assignment.json: assignee_type, assignee_id, deadline stored only not queried, active); lib/letflow/modules/exam/session.ex (submit/3, finalize_expired/3, score_and_persist/3, outcome_from_session/1, submission_outcome type); priv/modules/exam/entity_definitions/session.json and exam.json; lib/letflow/entities/record/latest.ex (get/3); config/config.exs (record_triggers_enabled flag precedent, read by Letflow.RecordTriggers.enabled?/0); docs/agents/instructions/security-invariants.md (INV-1 Reference, INV-4, INV-5, INV-8, INV-10). Written by the business analyst (T-0710) 2026-10-27. Not yet validated.
@@ -42808,7 +42846,8 @@ requirements:
   - id: REQ-601
     title: "Record E slice E-2: pre-write script runner entry, derived_fields manifest, read phase with fingerprint, redaction, restriction predicate and executor-outcome conversion (no write integration)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 7f877c1f3, d58d09ecf
     stage: S7
     gh: 3380
     # Source: docs/migration/decisions/0065-entity-pre-write-script-hook.md (D1 read phase, D2 "Fingerprint", "Read order" and "Absent counter", D3, D5, D6 table, D7, D8 slice E-2, "Not decided here"); docs/migration/decisions/0062-restriction-carrying-variables.md (R4, R5, R6); docs/migration/decisions/0053-tenant-scripted-rules.md (D5, D7); docs/agents/instructions/security-invariants.md (INV-1, INV-3, INV-5, INV-8, INV-10); REQ-567 (slice E-1, GH #3217) and REQ-581 (slice F-2, GH #3298) in docs/requirements.yaml; code read: lib/letflow/scripts/form_validation.ex (run/4, the model of the runner entry and of the outcome conversion), lib/letflow/scripts/validation.ex (manifest/2, @form_keys, codes/2, reads/2), lib/letflow/entities/script_reads.ex (prefetch/3), lib/letflow/entities/entity_type_instance.ex (fetch_instance_id/2), lib/letflow/event_store/instance_sequence.ex (next_seq default 1), lib/letflow/event_store.ex (lock_instance_sequence/3), lib/letflow/engine/script_input.ex (build/4, read_taint/1), lib/letflow/engine/variable_labels.ex (write_allowed?/3), lib/letflow/entities/hidden_labels.ex (load_platform_hidden_labels/1), lib/letflow/scripts/runtime.ex (check_output/2, closed_output_schema?/1, manifest_taint/1), lib/letflow/entity_type_hooks.ex (E-1 binding module), lib/letflow/engine/lua/script_runner.ex (run/3). Written by the business analyst (T-0729) 2026-10-27. Not yet validated.
@@ -42899,6 +42938,7 @@ requirements:
     title: "AI-assisted exam question drafting: one route returns up to 10 draft questions, off by default, nothing is saved (BilimBaga study T6b, FR-BB71)"
     owner: ELIXIR-DEV
     status: pending
+    # synced 2026-12-22: no implementation commit names this id; the entry's own precondition (the owner check on the BilimBaga demo) is unanswered
     stage: S10
     gh: 3375
     description: |
@@ -43016,7 +43056,8 @@ requirements:
   - id: REQ-603
     title: "Document purge execution: purge_requests with two-person approval, DocumentsPurge, guarded delete triggers, shared-bytes rule and purge events (build slice of GH #2677)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 777dd2442; not built: part B of REQ-603 (the DocumentsPurge permission, the Purge module, the events, the audit on approve and consume, the shared-bytes reference count and the route with its INV-10 test)
     stage: S7
     gh: 3389
     # Source: GH #2677 (filed by letflow-2), the REQ-VALIDATOR round 2 split of 2026-10-16, and the decision record produced by REQ-509 (not yet written). Written by the business analyst (T-0774) 2026-10-27 as the build half of the REQ-509 split. Not yet validated.
@@ -43062,7 +43103,8 @@ requirements:
   - id: REQ-604
     title: "WMS foundation: supplier master (catalog_counterparty) in the catalog_items module, with external_ref, active flag and lookup (decision 0057 D1, D12; the D1 master that REQ-558 defers)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: e83b57494, a6306e750
     stage: S7
     gh: 3407
     # Source: docs/migration/decisions/0057-wms-customer-draft-reconciliation.md D1 (the module owns items, suppliers, purchase orders and stock; masters carry a nullable external_ref {system, id}; no inbound master sync) and D12 (the pilot is seeded with test data through the generic idempotent import, REQ-505); docs/migration/decisions/0050 section "NOT built in slice 0" (counterparty in catalog_items, slice 2, no entity definition until a requirement consumes it) and the architect note (reference by immutable record id, retire = active false, no hard delete, referencing documents store a snapshot of the name); docs/WMS/WMS_Procurement_Requirements_Draft.md PR-04 (supplier or contractor reference), IN-01 and IN-06 (suppliers mapped across systems); docs/migration/core-roadmap-20261014.md "WMS slice 5 (stock ledger)" (hard ordering blocker); docs/requirements.yaml REQ-474 (the item and unit-of-measure master this one copies in shape; its description point 5 "Counterparty is NOT built") and REQ-558 (description: "a supplier and purchase-order master ... later slices"). Written by the business analyst (T-0773) 2026-10-27. Not yet validated.
@@ -43121,7 +43163,8 @@ requirements:
   - id: REQ-602
     title: "Exam builder screen: one view that edits an exam, its sections and its question rules, through the exam authoring write routes (BilimBaga retirement criterion 2, T2c)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: dd0f9154a
     stage: S10
     gh: 3355
     description: >-
@@ -43177,7 +43220,8 @@ requirements:
   - id: REQ-610
     title: "Solution-pack override effective definition and activation, slice S3: merge of installed definition plus override patch into a new process definition version, running instances stay pinned (decision 0069 D8 S3)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 90984945e; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
     stage: S7
     gh: 3419
     # Source: docs/migration/decisions/0069-solution-versioning-and-per-tenant-overrides.md D2 (effective definition = installed definition with patch applied over the closed property list; absence of a row means no override), D3 (process definition version stays the unit of activation, running instances stay pinned, "Whether a new override takes effect on a new version only or may re-activate in place is decided by the existing activation rules and not changed here"), D5 (permission, audit without values), D6 (tenant schema, INV-10 negative test), D8 slice S3 and its tests S3-merge and S3-running-instance-unchanged, "Open points" Q1 to Q5, "Boundary" and the "Deferred" bullet of D8 (0069 has no section titled "Not decided here"); REQ-596 (S2) entry for the table, the closed list, the permission and the route prefix; docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-4, INV-5, INV-10). Code read: lib/letflow/definitions.ex (create/2 runs Graph.validate_graph/1, validate_node_attributes/1 and validate_edge_conditions/1; activate/2 and run_activate_transaction deprecate the prior active definition of the same name and accept only a draft; opts :prefix and :activator), lib/letflow/definitions/process_definition.ex (version is a string of 1 to 255 characters, unique index uq_definition_version on (name, version), uq_active_definition), lib/letflow/definitions/solution_pack.ex (artefact_snapshots_from/1: the artefact_id of a process_definition artefact is the tenant-local ProcessDefinition.id of the installed row), lib/letflow/definitions/instance_definition_snapshot.ex (an instance reads its own snapshot, write-once), lib/letflow/audit.ex (append_multi/4 at line 189), lib/letflow/routers/solution_packs.ex. Written by the business analyst (T-0815) 2026-10-28. Not yet validated.
@@ -43261,7 +43305,8 @@ requirements:
   - id: REQ-607
     title: "Record E slice E-3: pre-write script hook wired into Records create, update and upsert under the F13 atomicity rule (sequence-lock set, fingerprint compare, whole-hook retry, derived_value_conflict)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 57370b00d, bbe8c9301
     stage: S7
     gh: 3413
     # Source: docs/migration/decisions/0065-entity-pre-write-script-hook.md (D1 steps 1-4, D2 "Lock set and order", "Retry count, then typed failure", "Worked example", D3 locked window and pool, D5 "derived field is system-owned", D7 INV-1 and "Managed types" and "Scope", D8 slice E-3, "Not decided here", "Threat cases" 3, 4, 6); docs/migration/decisions/0061-engine-lock-order-platform-invariant.md (item 5, item 6, rule 5); docs/migration/decisions/0054-process-step-writes-entity.md (D3, D8); docs/agents/instructions/security-invariants.md (INV-1, INV-5, INV-8, INV-10); REQ-601 (slice E-2) and REQ-567 (slice E-1) in docs/requirements.yaml; code read: lib/letflow/entities/records.ex (do_create_record, update_record, upsert_record_by_external_ref, append_command, maybe_scope_check, recheck_definition, check_write_authority, interpret_result, classify_step_error), lib/letflow/event_store.ex (lock_instance_sequence/3), lib/letflow/routers/entities/record_writes.ex (render_record_command/3), lib/letflow/engine.ex (@entity_write_set_statement_timeout), lib/letflow/api/response.ex (entity_write_status/1), lib/letflow/entity_type_hooks.ex (E-1 binding module). Written by the business analyst (T-0812) 2026-10-28. Not yet validated.
@@ -43341,7 +43386,8 @@ requirements:
   - id: REQ-612
     title: "Question editor and question bank pages in the web exam module: create, edit and save a question with its answer options, difficulty badges, stem search (BilimBaga retirement criterion 3)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 64968cbba
     stage: S10
     gh: 3423
     description: |
@@ -43415,7 +43461,8 @@ requirements:
   - id: REQ-608
     title: "Skip-link and main-content landmark in AppShell and the login page (BilimBaga retirement criterion 3, accessibility.spec.ts)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 6d157ffda
     stage: S10
     gh: 3415
     description: >-
@@ -43468,7 +43515,8 @@ requirements:
   - id: REQ-609
     title: "Tenant x_ extension layer slice I2: the write path with the D4 refusals, the :EntitiesExtensionsManage permission, the type-extension routes and audit (decision 0067-tenant-x I2)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: ba0627bb5; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block) and the slices I3 to I7 (the criterion says the pull request says Refs while they remain)
     stage: S7
     gh: 3417
     # Source: docs/migration/decisions/0067-tenant-x-extension-layer-over-module-entity-types.md section D4 (the two refusals, the DB check and identifier format, INV-5 uniform 404), D5 (permission, TENANT_ADMIN, audit entry with actor, type, name, before and after), D3 ("Remove": retire keeps the row and reserves the key; "Retype": not allowed in place), D1 (which types), "Expected implementation requirements" I2 ("security review mandatory; INV-10 cross-tenant negative test"), "Threat cases for SECURITY-REVIEWER" 1, 2, 3, 6, 7, open points OP-4 and OP-5; the note of REQ-576 (open_questions: the cap per type is stated at the write path of I2); the delivered I1 files lib/letflow/entities/entity_type_extension.ex, priv/repo/migrations/20261027300001_create_entity_type_extensions.exs and test/letflow/entities/entity_type_extension_test.exs; the neighbouring permission and route slice REQ-575 (lib/letflow/routers/number_sequences.ex, lib/letflow/number_sequences.ex create_definition_audited/3, test/letflow/api/number_sequences_route_classes_test.exs); lib/letflow/api/authorization.ex (endpoint_policy_key/2, required_permission/1); lib/letflow/entities/definitions.ex get_active_definition_by_name/2; lib/letflow/entities/type_access.ex authorized?/3; lib/letflow/entities/definition/ddl.ex valid_identifier?/1; docs/migration/decisions/0006 D2; docs/agents/instructions/security-invariants.md INV-1, INV-2, INV-5, INV-7, INV-10. Written by the business analyst (T-0814) 2026-10-28. Not yet validated.
@@ -43598,7 +43646,8 @@ requirements:
   - id: REQ-611
     title: "Exam taking: a flag/unflag control on each question, kept in the browser only (BilimBaga retirement criterion 3, exam-taking.spec.ts case 07)"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: eea6ef439
     stage: S10
     gh: 3421
     description: >-
@@ -43648,7 +43697,8 @@ requirements:
   - id: REQ-606
     title: "Record T slice T-2: record_trigger_outbox table and same-transaction outbox insert in Records (server-only trigger_lineage opt, loop suppression, depth cap, per-tenant backlog cap, trigger_backlog_full mappings), no worker"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: d31e86e76, 25798c03d; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
     stage: S7
     gh: 3411
     # Source: docs/migration/decisions/0067-after-commit-trigger-outbox.md D1 (atomicity rule, where the insert happens, matching, rollback and replay), D2 (table, columns, states, "Lock position" item 5b), D4 ("How lineage reaches the insert", loop protection, Tests), D6 ("Depth cap per tenant", engine-side handling option a), D7 (last row of the failure table, tests for the insert failures), D8 (INV-1, INV-10), D9 slice T-2 and the SECURITY-REVIEWER marker, "Not decided here"; docs/migration/decisions/0061-engine-lock-order-platform-invariant.md items 5, 5a, 6; docs/migration/decisions/0006 D2 (tenant storage); docs/agents/instructions/security-invariants.md INV-1, INV-8, INV-10; REQ-570 (slice T-1, the binding table this slice reads). Code read: lib/letflow/entities/records.ex (create_record/3, update_record/3, delete_record/3, upsert_record_by_external_ref/4 and upsert_opts!/1, command_multi/3, interpret_in_multi/1, the private line_failure/3, the type step_refusal_code()), lib/letflow/entities/step_writes.ex (interpret_failure/2 and the private interpret_line/4), lib/letflow/entities/handler_writes.ex, lib/letflow/engine/entity_port.ex (the failure type), lib/letflow/engine.ex (interpret_service_step_failure/2, classify_service_apply_result/2, land_service_failure/5), lib/letflow/api/response.ex (entity_write_refused/3), lib/letflow/record_triggers.ex (enabled?/0, the T-1 context). Written by the business analyst (T-0811) 2026-10-28.
@@ -43776,7 +43826,8 @@ requirements:
   - id: REQ-605
     title: "Form-validation script hook (Record F) slice F-3: the :form_validation_hook step in the locked complete_task transaction, whole-completion re-run for script_busy, the form_hook_refused 422, guard-order, sentinel-order and lock-set tests"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: d693d11a3, 65d6e17f6
     stage: S7
     gh: 3409
     # Source: docs/migration/decisions/0067-form-hook-script-validation.md (D1 "Where hook 3 runs, and in which transaction", D3 "Pinning", D5 "Failure mapping" rows script_busy and refuse verdict, D6 "Lock and time budget", D7 INV-10 test, D8 "Refusal shape", D9 slice F-3, "Not decided here"); docs/migration/decisions/0053-tenant-scripted-rules.md (D7 "Only script_busy is retriable"); docs/migration/decisions/0061-engine-lock-order-platform-invariant.md (items 1 and 2); docs/agents/instructions/security-invariants.md (INV-1, INV-2, INV-3, INV-5, INV-8, INV-10); REQ-569 (F-1) and REQ-581 (F-2) in docs/requirements.yaml. Code read: lib/letflow/engine.ex (complete_task/3, run_complete_task/8, run_complete_task_transaction, build_complete_task_multi/9 with its steps :task, :instance_projection, :snapshot_and_state, :completion_guards, maybe_redacted_sentinel_check/3, :form_expression_reevaluation, fetch_and_lock_task/3, fetch_and_lock_instance_projection/3), lib/letflow/scripts/form_validation.ex (run/4, the result type, publisher_may_restricted? option), lib/letflow/engine/pin_resolver.ex (collect_script_bindings/1, node_script_binding/1), lib/letflow/routers/tasks.ex (handle_complete_result/2,3; Tasks.in_scope and Tasks.authorize_completion run before Engine.complete_task/3), lib/letflow/api/error.ex and lib/letflow/api/response.ex (output_refused/2,3). Written by the business analyst (T-0810) 2026-10-28. Not yet validated.
@@ -43845,7 +43896,8 @@ requirements:
   - id: REQ-617
     title: "Solution-pack update plan and apply read overrides, slice S4: override field in compute_pack_update_plan/5, override_conflict blocks apply, kept/advance/orphan rules (decision 0069 D8 S4)"
     owner: ELIXIR-DEV
-    status: pending
+    status: in_progress
+    # synced 2026-12-22: merged: 9191d54a4; not built: the SECURITY-REVIEWER and REVIEWER verdicts of the merged pull request (its body carries no Gates block)
     stage: S7
     gh: 3443
     # Source: docs/migration/decisions/0069-solution-versioning-and-per-tenant-overrides.md D3 (kept, re-checked, orphaned, property gone; "an update never overwrites or deletes an override"; resolution storage), D4 (compute_pack_update_plan/5 and apply_pack_update/6 stay the single update path; classify_artefact/3 truth table unchanged; override_conflict blocks apply like an unresolved conflict; no override means present replies), D5 (applying an update that resolves an override conflict also needs the new permission; audit without values; INV-2), D6 (tenant-schema table, global pack_update_resolutions never carries patch values), D7 (existing tenants), D8 slice S4 and its tests S4-keep, S4-conflict-resolved, S4-never-overwrites, S4-orphan, S4-no-override-unchanged, "Threats for SECURITY-REVIEWER"; docs/requirements.yaml REQ-596 (the table solution_pack_overrides, the SolutionOverridesManage permission, the closed property list, append-only history, "Orphaned status is S4's"), REQ-573 (version_not_newer, version_downgrade); code read: lib/letflow/definitions.ex (compute_pack_update_plan/5, classify_artefact/3, plan_entry and plan types, resolution_exists?/5), lib/letflow/definitions/solution_pack.ex (apply_pack_update/6, run_apply_update/8, check_no_unresolved_conflicts/1, apply_entry/6, check_target_version/3), lib/letflow/definitions/pack_update_resolution.ex (global table, resolution keep_local, take_incoming, merged), lib/letflow/routers/solution_packs.ex (compute_and_render_review/5, render_update_apply/2, update_review_response_map/3, plan_entry_map/1, apply_result_map/1, applied_entry_wire_map/1, holds_entities_definitions_write?/1 as the in-handler permission precedent), lib/letflow/tenant_provisioning.ex (schema_name_for_tenant/1, tenant_id_for_schema_name/1); tests that call the changed functions directly today (grep -rlE "compute_pack_update_plan(|apply_pack_update(" test/): test/letflow/definitions/pack_update_migration_test.exs, test/letflow/definitions/solution_pack_test.exs, test/letflow/definitions/solution_pack_version_check_test.exs; tests that reach them through the routes or name classify_artefact and compute_pack_update_plan only by name: test/letflow/routers/solution_packs_update_test.exs, test/letflow/definitions_test.exs. Written by the business analyst (T-0849) 2026-10-28. Not yet validated.
@@ -43942,7 +43994,8 @@ requirements:
   - id: REQ-616
     title: "WMS stock ledger slice L0: decision record 0073 for the domain-neutral ledger primitive (route R-N, D-E, 0057 D5 wording, 0061 class 5b text), docs only"
     owner: CODE-DESIGNER
-    status: pending
+    status: done
+    # synced 2026-12-22: 62b587da6
     stage: S7
     gh: 3438
     description: >
@@ -43996,7 +44049,8 @@ requirements:
   - id: REQ-615
     title: "Record T slice T-3: claim worker with lease for record_trigger_outbox (poller child behind :start_record_trigger_worker, FOR UPDATE SKIP LOCKED claim, per-record order, lease sweep, fairness, retry cap and backoff), the run is a stub that marks the row done"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: db516f02a, 5f09ede89
     stage: S7
     gh: 3434
     # Source: docs/migration/decisions/0067-after-commit-trigger-outbox.md D1 (worked example, node death after commit, variant A), D2 (states, "Claim", "Lease length", retry cap and backoff, the ruling on lib/letflow/engine/script_task_dispatcher.ex and service_task_dispatcher.ex), D3 ("CAS on attempt", retriable causes), D6 ("Per record, in commit order", "Fairness", "Admission"), D7 (rows "claim lost" and "lease expired", tenant schema dropped), D8 (INV-1, INV-10 test), D9 slice T-3 and the SECURITY-REVIEWER marker, "Not decided here"; docs/migration/decisions/0061 (lock position of the claim, D2 "Lock position" (b)); docs/agents/instructions/security-invariants.md INV-1, INV-8, INV-10; REQ-606 (T-2, the outbox table), REQ-570 (T-1, the flag :record_triggers_enabled and the bindings). Code read: lib/letflow/engine/script_task_dispatcher.ex (claim_next/1, the private lock_and_claim/2, lease_ms/0, busy_backoff_ms/1, run_tick/2, sweep_expired_leases/2, the config keys tick_budget_ms, max_dispatches_per_cycle, sweep_limit, lease_margin_ms, busy_backoff_base_ms, busy_backoff_cap_ms), lib/letflow/engine/script_task_dispatcher/poller.ex (the private fetch_tenant_schemas, which lists Registration schemas with migrations_applied_at set), lib/letflow/supervisor/pollers.ex (the private script_task_dispatcher_children, one gate per poller), config/test.exs (start_script_task_dispatcher: false), test/letflow/supervisor/pollers_test.exs (the gate keys it lists), lib/letflow/record_triggers.ex (enabled?/0). Written by the business analyst (T-0843) 2026-10-28.
@@ -44084,7 +44138,8 @@ requirements:
   - id: REQ-614
     title: "Per-tenant print-template overrides (decision 0068 D8) slice S4: web authoring screen with a JSON layout editor and a preview from synthetic content"
     owner: FRONTEND-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: f8927dec6
     stage: S7
     gh: 3436
     # Source: docs/migration/decisions/0068-per-tenant-print-template-overrides.md (D2 "a web editor is a later slice", D5 field restrictions, D7 authority, D8 "S4 Web authoring screen", Open owner questions Q1, Q2, Q5, "Tests the implementation slices must add" D5-redact); docs/requirements.yaml REQ-579 (the five routes, the 409 and 422 reply texts) and REQ-571 (the layout shape); lib/letflow/routers/documents.ex (route table, @override_meta_keys, violation_map, unprocessable_detail); lib/letflow/documents/print_overrides.ex (conflict_reason/1, @reason_code_re); lib/letflow/documents/print_layout.ex (block types and allowed keys); web/src/router.tsx, web/src/components/layout/AppShell.tsx (nav entries with a permission), web/src/auth/access/types.ts (P). Written by the business analyst (T-0844) 2026-10-28. Not yet validated.
@@ -44164,7 +44219,8 @@ requirements:
   - id: REQ-613
     title: "Saved graph view definitions over the aggregate query route: storage, validation on the existing view routes and replay through the aggregate route (generic views, slice 3, backend)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 11cf07fd6, 42121ccbf
     stage: S7
     gh: 3432
     # Source: docs/migration/decisions/0066-generic-saved-views-over-records.md, "Deferred slices": "Slice 3: graph view."; docs/migration/core-roadmap-20261014.md, Wave 3 row "Generic list, pivot and graph views and a report builder over entities"; decision 0066 D1, D3, D4, D5, D6, D7 and "Assumptions for the process owner" (D1 tenant-wide sharing and D4 TENANT_ADMIN-only are assumptions, to be confirmed by the process owner, not owner blocks). Code read: lib/letflow/entities/views/clauses.ex (parse_body/3, check/3, kind/3, group_by/1, aggregates/1), priv/repo/migrations/20261027400001_add_pivot_to_entity_views.exs, lib/letflow/routers/entities.ex (query_aggregate, parse_group_by/1, parse_aggregates/1). Written by the business analyst (T-0832) 2026-10-28.
@@ -44216,7 +44272,8 @@ requirements:
   - id: REQ-618
     title: "Record E slice E-4: failure mapping and audit of the pre-write script hook (one test per D6 row, audit row per hooked write, kill switch honoured, no raw error text)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: de79cede4
     stage: S7
     gh: 3445
     # Source: docs/migration/decisions/0065-entity-pre-write-script-hook.md (D6 table and the paragraph under it, D8 slice E-4, D2 retry total, D3, "Not decided here", "Threat cases" 5); docs/migration/decisions/0061-engine-lock-order-platform-invariant.md (item 5, item 5a and item 6); docs/agents/instructions/security-invariants.md (INV-1, INV-4, INV-5, INV-8, INV-10); REQ-601 (slice E-2, outcome conversion and stats) and REQ-607 (slice E-3, write integration) in docs/requirements.yaml; code read: lib/letflow/scripts/policy.ex (kill_switch_on?/1: true when either latch is set or the singleton row is absent, a database error raises), lib/letflow/scripts/runtime.ex (check_enabled/1, the hook 1 use of the kill switch), lib/letflow/audit.ex (entry_attrs type, append_multi/4, insert_entry/3), lib/letflow/engine/script_task_dispatcher.ex (facts/7 and run_script/6, the hook 1 record of key, version, sha256 and HMAC), lib/letflow/scripts/form_validation.ex (the single not-started rejection), lib/letflow/engine/lua/script_runner.ex. Written by the business analyst (T-0845) 2026-10-28. Not yet validated.
@@ -44297,7 +44354,8 @@ requirements:
   - id: REQ-619
     title: "Saved report definitions over one record type: a summary over the aggregate route plus a detail listing over the records route, stored and validated on the existing view routes (generic views, slice 4, backend)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 2b24bf36f, 8ac0ae0b9
     stage: S7
     gh: 3453
     # Source: docs/migration/decisions/0066-generic-saved-views-over-records.md, "Deferred slices": "Slice 4: report builder." and D1..D7 (D1 tenant-wide sharing and D4 TENANT_ADMIN-only are assumptions for the process owner, not owner blocks); docs/migration/core-roadmap-20261014.md, Wave 3 row "Generic list, pivot and graph views and a report builder over entities"; REQ-555, REQ-598 and REQ-613 (this file); code read: lib/letflow/entities/views/clauses.ex (@allowed_keys, @list_only_keys, kind/3, check_kind_keys/2, kind_clauses/2, check/3), priv/repo/migrations/20261027400001_add_pivot_to_entity_views.exs (kind CHECK list, pivot clauses CHECK), lib/letflow/routers/entities.ex (query_aggregate, build_aggregate_request/1, build_query_request/1: both read the filter under the request key `filters`), docs/roles.md rows EntitiesQuery, EntitiesAggregate, EntitiesViewsManage. Written by the business analyst (T-0850) 2026-10-28. Not yet validated.
@@ -44363,7 +44421,8 @@ requirements:
   - id: REQ-620
     title: "WMS stock ledger slice L1: core ledger tables (counter, entry, leg, balance), append-only triggers, gap-free counter constraints, digest chain columns, provisioning entry, table-set pins (note gh2657 sections 4, 5, 6.2, 17 L1; no posting code)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 5878ffa26, de0cd9db7, 65b3ce187
     stage: S7
     gh: 3463
     # Source: lib/letflow/design/gh2657-wms-stock-ledger-core.md (revision 5) sections 3.5 (Rule 7, Rule 7b), 4 intro, 4.1 to 4.6, 5.1 to 5.4, 6.2 (proof of gap-freeness; the base case c(1) = 0), 13 (tests T-AO-1, T-TT-1..4, T-SC-1) and 17 (slice L1); lib/letflow/design/gh2658-wms-stock-dimensions.md V1, V2, V3 (REQ-503: the ledger_leg already has k1..k8 text NOT NULL DEFAULT ''; that note adds no column and no migration), its section 8 T-REG-1 (the slot-registration form of the byte-identity test, deferred to slice L2a) and REQ-503 acceptance criterion 2 in this file (the migration test wording); lib/letflow/design/gh2660-wms-quantity.md section 4.5 (its table has 13 rows, including the existing quantity and unit_ref; the 11 columns it adds and every CHECK of that section), section 8 amendments A1 to A3 and section 10 slice Q2 ("the A1 columns/CHECKs inside the ledger L1 migration"); docs/migration/core-roadmap-20261014.md "WMS slice 5 (stock ledger)" (four hard blockers); docs/migration/decisions/0006 D2 (tenant_id is not a column inside a per-tenant schema table; isolation is the prefix) and 0054, 0057 D5. Code read on origin/main: lib/letflow/tenant_provisioning.ex (@tenant_scoped_migration_manifest, tenant_scoped_migrations/0, replay_migrations/2, replay_all_pending/0), test/support/tenant_fixture.ex (@expected_tenant_tables, expected_tenant_tables/0), test/letflow/support/tenant_fixture_test.exs (length(TenantFixture.expected_tenant_tables()) == 75), test/support/tenant_template.ex (@seed_tables, @immutable_document_tables with the "immutable_document_table_dirty" reason in reset_clone_schema!/3, readd_triggers_and_functions!/1, restore_enable_mode!/4), lib/letflow/sandbox_pool/fixture_loader.ex (@allowlist of two tables and validate_table_names/1 returning {:error, :invalid_table_name}; unchanged by this slice), docs/migration/decisions/0056-versioned-documents.md D4 (ENABLE ALWAYS triggers; the precedent), priv/repo/migrations/20261022100002_create_document_immutability_triggers.exs and priv/repo/migrations/20261014000003_add_script_sod.exs (TG_TABLE_SCHEMA in trigger bodies), test/letflow/documents/triggers_test.exs, lib/mix/tasks/letflow.check_boundaries.ex and test/mix/tasks/letflow.check_boundaries_test.exs (Rules 0 to 6 exist today; no Rule 7). Written by the business analyst (T-0835) 2026-10-28. Not yet validated.
@@ -44512,7 +44571,8 @@ requirements:
   - id: REQ-621
     title: "WMS stock ledger slice L2a: Letflow.Ledger.post/1 against a test registration, no-negative guard under ascending row locks, key bounds, first-touch unit pin, gap-free counter, idempotency, offline fields (note gh2657 sections 6, 7, 9, 17 L2a)"
     owner: ELIXIR-DEV
-    status: pending
+    status: done
+    # synced 2026-12-22: 5c80e93be, aa490f237, f0438fb24
     stage: S7
     gh: 3469
     description: >

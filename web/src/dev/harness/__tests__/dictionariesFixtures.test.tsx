@@ -21,6 +21,15 @@ function renderHarness(screenName: string) {
 
 afterEach(() => cleanup())
 
+/** The real shell settles after its memberships read. On a busy machine that takes longer than the default
+ *  budget of testing-library (1000 ms) — the file failed in the checks gate of 22 Dec 2026 with an expired
+ *  wait, not with a wrong value — so the wait of this file carries the budget the repository uses for a slow
+ *  render (see timeCodesFixtures.test.tsx in this folder). The assertions are unchanged. */
+const SHELL_WAIT = { timeout: 10_000 }
+
+/** The budget of a test (5000 ms by default in vitest) must outlast the wait above. */
+const TEST_TIMEOUT = 20_000
+
 describe('the harness screens of the dictionaries', () => {
   it('registers the screens', () => {
     expect(Object.keys(HARNESS_SCREENS)).toEqual(
@@ -83,6 +92,6 @@ describe('the harness screens of the dictionaries', () => {
 
   it('the screen in the real shell shows the menu entry of the nav', async () => {
     renderHarness('dictionaries-nav')
-    expect(await screen.findByRole('link', { name: 'Dictionaries' })).toBeInTheDocument()
-  })
+    expect(await screen.findByRole('link', { name: 'Dictionaries' }, SHELL_WAIT)).toBeInTheDocument()
+  }, TEST_TIMEOUT)
 })

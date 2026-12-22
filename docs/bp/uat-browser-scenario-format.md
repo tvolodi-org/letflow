@@ -4,14 +4,15 @@ Owner, PM 8 Dec 2026: "UAT is the UAT runner, a robot, testing like an end user 
 This page is the format a business analyst writes WITHOUT CODE. It is a specification: the driver that plays it
 is built (T-4348; section 7 lists what is left). Process row: BP-PLATFORM-48 in docs/bp/platform.json.
 
-Read at origin/main (0e2bf7b44), 14 Dec 2026 (every pointer was opened and re-read in the tree the branch
+Read at origin/main (ab73ea4ef), 22 Dec 2026 (every pointer was opened and re-read in the tree the branch
 carries; the pointer of `done.other` was re-pointed by the trunk in 653aa0340 and the pointers of the form
 were re-pointed again here, after the trunk moved `TaskDetail.tsx`). T-4482 added the verb `expect_row_order`
 (section 2 and section 5d); T-4485 added the verb `expect_value_shape` (section 2) and the `data-secret` rule
 of section 3, and re-pointed the pointers of the form, of the texts and of the menu that the moves of the
-trunk had left behind (the trunk re-pointed the same lines in 653aa0340). T-4987 (22 Dec 2026) added section
-4c (the harness prefix and the realm line), written at origin/main 92ce6e015; the pointers of the older
-sections were not re-read in that round and stand as they were read at 0e2bf7b44:
+trunk had left behind (the trunk re-pointed the same lines in 653aa0340); T-4937 added the verb `upload`
+(section 2 and section 5e). T-4987 (22 Dec 2026) added section 4c (the harness prefix and the realm line),
+written at origin/main 92ce6e015; the pointers of the older sections were not re-read in that round and stand
+as they were read at 0e2bf7b44:
 - the API scenario format: test/uat/processes/BP-PLATFORM-01-register-tenant.json (fields `id`, `bp_entry`, `title`,
   `description`, `tenant`, `inputs`, `dry_run`, `outputs`, `steps`, `cleanup`, `defaults`, `platform_residue`,
   `residue_check`; a step has `id`, `actor`, `says`, `do`, `expect`, `save`, and optionally `requires`, `skip_if`,
@@ -61,6 +62,7 @@ language), `"viewport": "1440x900"`.
 | `select` | `{"select": {"Language": "English"}}` | picks the option whose shown text it is (only for a real drop-down; see note below) |
 | `click` | `{"click": "Complete"}` | clicks the button or link with that visible text; `{"click": {"id": "task-complete-button"}}` only when the text is not unique |
 | `check` / `uncheck` | `{"check": "Notify the administrator"}` | sets a checkbox by its label |
+| `upload` | `{"upload": {"Drop an .xlsx file here": {"name": "users.xlsx", "from": "generated:xlsx-users"}}}` | attaches a file to the control the scenario names: the robot puts the bytes it GENERATES from the kind into the file input behind the control (see 5e) |
 | `expect_text` | `{"expect_text": "Task completed"}` | a sentence the user must see (waits until it appears) |
 | `expect_not_text` | `{"expect_not_text": "The action failed"}` | a sentence the user must NOT see |
 | `expect_visible` | `{"expect_visible": "Tenants"}` | a text (heading, label, button) is on the screen |
@@ -87,6 +89,11 @@ never in a `save`, never in a line of the log and never in a note. The element t
 the screen (the convention of `web/src/lib/problemReport/screenShot.ts`), so every picture of the run masks it, and the
 run masks every value it sees marked that way in its lines and its notes. A value of another shape fails the step with a
 line that names the SHAPE and not the value.
+
+Note on `upload` (T-4937): the step carries NO file. It names the control the file is attached to, the file NAME the
+browser sees and the KIND of the bytes (`generated:<kind>`); the driver generates the bytes (section 5e), so a run never
+attaches a file of the repository and never the data of a person. A kind the driver does not know, a name of another
+type than the kind and a step that carries bytes are all refused by the validator before the run starts.
 
 Note on the variables of the run (T-4414): besides `inputs` and the saved values, every run has `run_id` (a throw-away
 value), `previous_month_year` and `previous_month` (the month before the day of the run, for example `2026` and `11`): an
@@ -242,6 +249,38 @@ Facts checked against the REAL screen (these were UNVERIFIED in the first versio
   `step U28 | verb expect_row_order | expected "uat-sr13-node-a1" above "uat-sr13-node-b1" | saw "uat-sr13-node-b1" is above "uat-sr13-node-a1"`.
 - The reader is the driver (web/tests/e2e/uat-browser/driver.ts, the case `expect_row_order`): it reads the rows of the
   table of the screen (`tbody tr`), finds the row that holds each text and compares the places of the rows.
+
+### 5e. Attaching a file (T-4937)
+
+Three screens of the tenant administration take a file: the import of the users (a workbook), the logo of the company
+(an image) and the bundle of the configuration (a JSON file). The verb `upload` attaches a file to them.
+
+- The step names the CONTROL the file is attached to, the file NAME the browser sees and the KIND of the bytes:
+  `{"upload": {"Drop an .xlsx file here": {"name": "users.xlsx", "from": "generated:xlsx-users"}}}`.
+- The step carries NO bytes and no path of the repository: the driver GENERATES the bytes of the kind
+  (web/tests/e2e/uat-browser/uploads.ts). A step that carries bytes, a kind the driver does not know and a name of
+  another type than the kind are refused by the validator (web/tests/e2e/uat-browser/format.ts) before the run starts.
+- The kinds and what they are:
+  - `xlsx-users`: a minimal workbook (a ZIP with the five parts of an xlsx) whose first sheet holds the three columns
+    the import takes (`username`, `display_name`, `email`, `Letflow.Identity.UserImport`) and two invented users. The
+    run id is in their names, so a second run creates its own users and not the users of the run before it; their
+    addresses are of the reserved `example.invalid` domain, so no mail of the run can reach a person.
+  - `png-logo`: a 32x32 PNG built from its bytes (the logo write path checks the signature,
+    `Letflow.Identity.TenantLogo`).
+  - `json-bundle`: the shape of the exported company configuration (`Letflow.TenantConfigBundle`): the schema version,
+    the tenant settings and the module settings, both of them empty, so an import of it changes nothing.
+- The name of the file must end with the extension of the kind (`.xlsx`, `.png`, `.json`): a drop zone refuses a file of
+  another type (web/src/components/ui/DropZone.tsx), and the logo takes the type of the file as well (`image/png`).
+- THE CONTROL IS FOUND BY WHAT THE USER SEES, and the input is BEHIND it: a drop zone holds an `input[type=file]` that
+  is `sr-only` and `aria-hidden` (web/src/components/ui/DropZone.tsx), so the robot takes the text the user reads (the
+  title of the drop zone) and the input behind that text. A control with no visible text of its own is named by its test
+  id (`dropzone-input`), as the other verbs allow.
+- The text of the control is checked against the message catalogue (rule 4 of section 3); a test id is not a text of the
+  screen, so a key without a space is not checked against it.
+- The failure line names the control and the file:
+  `step U1 | verb upload | expected a file input for "Drop an .xlsx file here" | saw the screen holds no file input`.
+- The reader is the driver (web/tests/e2e/uat-browser/driver.ts, the case `upload` and the function `fileInputOf/3`); the
+  bytes are built by web/tests/e2e/uat-browser/uploads.ts; the tests are web/tests/unit/uatBrowserUpload.test.ts.
 - The direction of a sort is a separate thing and is read from the screen itself: the button of a sorted column carries
   the direction in its name (`Created: ascending`), so a scenario clicks that name to turn the order and to prove that
   the screen is in that direction.
