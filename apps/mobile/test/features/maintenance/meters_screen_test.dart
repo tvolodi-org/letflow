@@ -83,6 +83,7 @@ Future<void> _pump(
   ReadAtPicker? pickReadAt,
   PostCapableHttpGateway? gateway,
   String? formattingLocale,
+  String cardId = 'card-1',
 }) async {
   tester.view.physicalSize = const Size(900, 1800);
   tester.view.devicePixelRatio = 1;
@@ -95,7 +96,7 @@ Future<void> _pump(
           formattingLocaleProvider.overrideWithValue(formattingLocale),
       ],
       child: MaterialApp(
-        home: MetersScreen(cardId: 'card-1', pickReadAt: pickReadAt),
+        home: MetersScreen(cardId: cardId, pickReadAt: pickReadAt),
       ),
     ),
   );
@@ -662,5 +663,34 @@ void main() {
     // meter with the same body would be refused as a reused key, so the
     // client has to make a new one.
     expect(second['idempotency_key'], isNot(first['idempotency_key']));
+  });
+
+  testWidgets('MS20: another equipment item replaces the list', (
+    tester,
+  ) async {
+    gw.on('GET', _cardPath, [
+      {
+        'card': _card(),
+        'meters': [_meter()],
+      },
+    ]);
+    gw.on('GET', '/api/v1/modules/maintenance/cards/card-2/meters', [
+      {
+        'card': {'id': 'card-2', 'inventory_number': 'INV-2', 'name': 'Pump 2'},
+        'meters': <Object>[],
+      },
+    ]);
+
+    await _pump(tester);
+    expect(find.text('Pump 1'), findsOneWidget);
+
+    // The route carries the id of the equipment item, and the router
+    // rebuilds the screen with the new one instead of mounting a new
+    // screen: the list has to follow.
+    await _pump(tester, cardId: 'card-2');
+
+    expect(find.text('Pump 2'), findsOneWidget);
+    expect(find.text('Pump 1'), findsNothing);
+    expect(find.byKey(const Key('maintenance-meters-empty')), findsOneWidget);
   });
 }

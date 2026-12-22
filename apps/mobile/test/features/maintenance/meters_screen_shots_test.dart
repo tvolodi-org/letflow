@@ -123,9 +123,13 @@ Future<void> _pump(WidgetTester t, PostCapableHttpGateway gateway) async {
       key: _key,
       child: ProviderScope(
         overrides: [maintenanceGatewayProvider.overrideWithValue(gateway)],
-        child: const MaterialApp(
+        child: MaterialApp(
+          // A new gateway is a new screen: the tree of the previous pump
+          // is reused otherwise, and the screen would keep the card of the
+          // first one (its controller is built in `initState`).
+          key: ValueKey(gateway),
           debugShowCheckedModeBanner: false,
-          home: MetersScreen(cardId: 'card-1'),
+          home: const MetersScreen(cardId: 'card-1'),
         ),
       ),
     ),

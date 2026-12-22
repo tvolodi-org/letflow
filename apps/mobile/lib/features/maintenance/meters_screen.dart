@@ -69,6 +69,17 @@ class _MetersScreenState extends ConsumerState<MetersScreen> {
     _controller.load(widget.cardId);
   }
 
+  @override
+  void didUpdateWidget(MetersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another equipment item: the route carries its id, and the router
+    // rebuilds this screen with the new one instead of mounting a new
+    // screen — the list has to follow.
+    if (oldWidget.cardId != widget.cardId) {
+      _controller.load(widget.cardId);
+    }
+  }
+
   void _changed() {
     if (mounted) setState(() {});
   }
