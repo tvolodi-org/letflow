@@ -235,6 +235,32 @@ defmodule Letflow.Modules.Maintenance do
           "ru" => "Мои наряды на обслуживание",
           "kk" => "Менің қызмет көрсету тапсырмаларым"
         }
+      },
+      # T-4953: the equipment classes (M-6, REQ-914) reach the module menu; order 60 is left free for
+      # the plans entry of group G2.
+      %{
+        key: "maintenance.classes",
+        parent: "maintenance.maintenance",
+        order: 50,
+        route: "/admin/maintenance/classes",
+        permission: :MaintenanceRead,
+        label: %{
+          "en" => "Equipment classes",
+          "ru" => "Классы оборудования",
+          "kk" => "Жабдық сыныптары"
+        }
+      },
+      %{
+        key: "maintenance.settings",
+        parent: "maintenance.maintenance",
+        order: 70,
+        route: "/admin/maintenance/settings",
+        permission: :MaintenanceRead,
+        label: %{
+          "en" => "Maintenance settings",
+          "ru" => "Настройки обслуживания",
+          "kk" => "Қызмет көрсету баптаулары"
+        }
       }
     ]
   )

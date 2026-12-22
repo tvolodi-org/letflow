@@ -1554,8 +1554,8 @@
           "PUT /api/v1/modules/maintenance/classes/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders/:id/assign",
-          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes",
+          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/classes",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/classes/:id",
           "lib/letflow/modules/maintenance/classes.ex"
         ],
         "result": "a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422"
@@ -1563,7 +1563,7 @@
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "admin/maintenance/classes (the list of the classes and the record of one class in its pane, read only; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx)"
+          "admin/maintenance/classes (the list of the classes and the record of one class in its pane, read only; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx) and admin/maintenance/classes/new (the form of a new class and the form of the change of a class, in the pane of the list; web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassForm.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Classes.list",
@@ -1574,25 +1574,32 @@
           "GET /api/v1/modules/maintenance/classes/:id"
         ],
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::POST /api/v1/modules/maintenance/orders/:id/assign",
           "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes/:id",
           "lib/letflow/modules/maintenance/classes.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::classes/:id -> MaintenanceClassesPage",
-          "web/src/modules/maintenance/MaintenanceClassesPage.tsx"
+          "web/src/modules/maintenance/MaintenanceClassesPage.tsx",
+          "web/src/modules/maintenance/MaintenanceClassForm.tsx"
         ],
         "result": "200 with the classes sorted by code, or one class with the number of linked cards"
       },
       {
         "actor": "TENANT_ADMIN (planner)",
-        "forms": [],
+        "forms": [
+          "admin/maintenance/plan/:cardId (the class section of the plan page: the link of the card to a class, the exception of every work type of the class and the unlink; web/src/modules/maintenance/maintenanceRoutes.tsx::plan/:cardId -> MaintenancePlanPage; the section is web/src/modules/maintenance/MaintenanceCardClassSection.tsx)"
+        ],
         "functions": [
           "Letflow.Modules.Maintenance.Classes.link_card"
         ],
         "route": "PUT /api/v1/modules/maintenance/cards/:card_id/class",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/classes/:id",
-          "lib/letflow/modules/maintenance/classes.ex"
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/classes.ex",
+          "web/src/modules/maintenance/maintenanceRoutes.tsx::plan/:cardId -> MaintenancePlanPage",
+          "web/src/modules/maintenance/MaintenanceCardClassSection.tsx",
+          "web/src/modules/maintenance/MaintenancePlanPage.tsx"
         ],
         "result": "the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks"
       },
@@ -1614,14 +1621,15 @@
       {
         "actor": "TENANT_ADMIN (planner)",
         "forms": [
-          "web/src/modules/maintenance/MaintenanceOrdersPage.tsx (part 2: columns Type and Planned date)"
+          "admin/maintenance/orders (the list of the work orders with the columns Type, Planned date and Class and the filter of the type; the page is web/src/modules/maintenance/MaintenanceOrdersPage.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Orders.create"
         ],
         "route": "POST /api/v1/modules/maintenance/orders",
         "code_refs": [
-          "lib/letflow/modules/maintenance/orders.ex"
+          "lib/letflow/modules/maintenance/orders.ex",
+          "web/src/modules/maintenance/MaintenanceOrdersPage.tsx"
         ],
         "result": "the order carries type (corrective default, preventive), planned_date and plan_id (null; written by the later sweep)"
       }
@@ -1646,13 +1654,13 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Not built: the read route of the stored per-card exceptions, so the section derives them from the plan of the card and the work types of the class",
     "tests": [
       "test/letflow/modules/maintenance/classes_router_test.exs",
       "test/letflow/modules/maintenance/combine_test.exs"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex). The screens of REQ-914 part 2 are built: the list of the classes with the form of a new class and of a change (web/src/modules/maintenance/MaintenanceClassesPage.tsx, MaintenanceClassForm.tsx), the class section of the plan page (web/src/modules/maintenance/MaintenanceCardClassSection.tsx) and the columns Type, Planned date and Class of the work order list (web/src/modules/maintenance/MaintenanceOrdersPage.tsx); the side menu of the module carries the classes and the settings (lib/letflow/modules/maintenance/maintenance.ex). Still not built: the read route of the stored per-card exceptions - the section derives them from the plan of the card (GET /cards/:id/plan) and the work types of the class (GET /classes/:id), so the row stays partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-25",
@@ -1673,14 +1681,14 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the side menu of the module carries the entry as 'Maintenance settings'; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.put_combine_mode"
         ],
         "route": "PUT /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
           "lib/letflow/modules/maintenance/settings.ex",
           "lib/letflow/modules/maintenance/maintenance.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
@@ -1691,14 +1699,14 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the side menu of the module carries the entry as 'Maintenance settings'; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.combine_mode"
         ],
         "route": "GET /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
+          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/settings",
           "lib/letflow/modules/maintenance/settings.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
           "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
@@ -1719,13 +1727,13 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screen of part 2 is built: the combine-mode choice (PR 5948) and the menu entry of the settings (T-4953)",
     "tests": [
       "test/letflow/modules/maintenance/classes_router_test.exs",
       "test/letflow/modules/maintenance/combine_test.exs"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex). The screen of REQ-914 part 2 is built: the combine-mode choice, absorb or add up, a radio group whose Save only a holder of MaintenancePlanManage sees (web/src/modules/maintenance/MaintenanceSettingsPage.tsx); the side menu of the module carries the entry (lib/letflow/modules/maintenance/maintenance.ex). The mode is read by the plan of a card and by the sweep (lib/letflow/modules/maintenance/classes.ex, plans.ex). Nothing of this row is left unbuilt, but the status stays as the trunk has it (partial): T-4953 changes no status. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-26",

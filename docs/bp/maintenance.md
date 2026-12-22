@@ -878,13 +878,13 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 
 1. **TENANT_ADMIN (planner)**: call `POST /api/v1/modules/maintenance/classes`, `PUT /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.create`, `Letflow.Modules.Maintenance.Classes.update`
    Result: a class with work types of different periods (201 / 200 class view); a duplicate code is 409 class_code_taken; a period of 0 or a blank name is 422
-2. **TENANT_ADMIN (planner)**: screen `admin/maintenance/classes (the list of the classes and the record of one class in its pane, read only; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx)`, call `GET /api/v1/modules/maintenance/classes`, `GET /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.list`, `Letflow.Modules.Maintenance.Classes.get`
+2. **TENANT_ADMIN (planner)**: screen `admin/maintenance/classes (the list of the classes and the record of one class in its pane, read only; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::classes -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassesPage.tsx) and admin/maintenance/classes/new (the form of a new class and the form of the change of a class, in the pane of the list; web/src/modules/maintenance/maintenanceRoutes.tsx::classes/new -> MaintenanceClassesPage; page web/src/modules/maintenance/MaintenanceClassForm.tsx)`, call `GET /api/v1/modules/maintenance/classes`, `GET /api/v1/modules/maintenance/classes/:id`, function `Letflow.Modules.Maintenance.Classes.list`, `Letflow.Modules.Maintenance.Classes.get`
    Result: 200 with the classes sorted by code, or one class with the number of linked cards
-3. **TENANT_ADMIN (planner)**: call `PUT /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.link_card`
+3. **TENANT_ADMIN (planner)**: screen `admin/maintenance/plan/:cardId (the class section of the plan page: the link of the card to a class, the exception of every work type of the class and the unlink; web/src/modules/maintenance/maintenanceRoutes.tsx::plan/:cardId -> MaintenancePlanPage; the section is web/src/modules/maintenance/MaintenanceCardClassSection.tsx)`, call `PUT /api/v1/modules/maintenance/cards/:card_id/class`, function `Letflow.Modules.Maintenance.Classes.link_card`
    Result: the card is linked to one class with its exceptions (excluded, or its own period); a second class is 409 card_has_class; class_id null unlinks
 4. **TENANT_ADMIN (planner)**: call `GET /api/v1/modules/maintenance/cards/:card_id/plan`, function `Letflow.Modules.Maintenance.Classes.card_plan`, `Letflow.Modules.Maintenance.Combine.due`
    Result: the effective works of the card and the due dates combined by the company mode (derived on read, not stored; stored plan items are M-7)
-5. **TENANT_ADMIN (planner)**: screen `web/src/modules/maintenance/MaintenanceOrdersPage.tsx (part 2: columns Type and Planned date)`, call `POST /api/v1/modules/maintenance/orders`, function `Letflow.Modules.Maintenance.Orders.create`
+5. **TENANT_ADMIN (planner)**: screen `admin/maintenance/orders (the list of the work orders with the columns Type, Planned date and Class and the filter of the type; the page is web/src/modules/maintenance/MaintenanceOrdersPage.tsx)`, call `POST /api/v1/modules/maintenance/orders`, function `Letflow.Modules.Maintenance.Orders.create`
    Result: the order carries type (corrective default, preventive), planned_date and plan_id (null; written by the later sweep)
 
 **Refusals.**
@@ -905,7 +905,7 @@ A planner defines an equipment CLASS (for example 'conveyor' or 'forklift') once
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2)
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens of part 2 are built too: the list of the classes with the form of a new class and of a change (PR 5938 and 5957), the class section of the plan page (PR 5960), the columns Type, Planned date and Class of the work order list (PR 5951) and the two menu entries of the module (T-4953). Not built: the read route of the stored per-card exceptions, so the section derives them from the plan of the card and the work types of the class)
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked
@@ -920,9 +920,9 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Steps.**
 
-1. **TENANT_ADMIN**: screen `admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.put_combine_mode`
+1. **TENANT_ADMIN**: screen `admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the side menu of the module carries the entry as 'Maintenance settings'; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `PUT /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.put_combine_mode`
    Result: the mode is stored per company; one audit row names who changed it with the value before and after; any other value is 422 combine_mode_invalid
-2. **TENANT_ADMIN**: screen `admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `GET /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`
+2. **TENANT_ADMIN**: screen `admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the side menu of the module carries the entry as 'Maintenance settings'; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)`, call `GET /api/v1/modules/maintenance/settings`, function `Letflow.Modules.Maintenance.Settings.combine_mode`
    Result: 200 with combine_mode (absorb when unset)
 
 **Refusals.**
@@ -941,7 +941,7 @@ A tenant administrator sets, for the company, how two works of a plan fall toget
 
 **Status.**
 
-- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2)
+- implementation: `partial` (requirement: REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screen of part 2 is built: the combine-mode choice (PR 5948) and the menu entry of the settings (T-4953))
 - UAT: planned -- no runner scenario yet.
 - security: no
 - automation: scenario_blocked

@@ -8,17 +8,23 @@ export const maintenanceNavLabels: ModuleWords = {
     '/admin/maintenance/orders': 'Maintenance orders',
     '/admin/maintenance/calendar': 'Maintenance calendar',
     '/maintenance/my-orders': 'My maintenance orders',
+    '/admin/maintenance/classes': 'Equipment classes',
+    '/admin/maintenance/settings': 'Maintenance settings',
   },
   ru: {
     '/admin/maintenance/requests': 'Заявки на обслуживание',
     '/admin/maintenance/orders': 'Наряды на обслуживание',
     '/admin/maintenance/calendar': 'Календарь обслуживания',
     '/maintenance/my-orders': 'Мои наряды на обслуживание',
+    '/admin/maintenance/classes': 'Классы оборудования',
+    '/admin/maintenance/settings': 'Настройки обслуживания',
   },
   kk: {
     '/admin/maintenance/requests': 'Қызмет көрсету өтініштері',
     '/admin/maintenance/orders': 'Қызмет көрсету тапсырмалары',
     '/admin/maintenance/calendar': 'Қызмет көрсету күнтізбесі',
     '/maintenance/my-orders': 'Менің қызмет көрсету тапсырмаларым',
+    '/admin/maintenance/classes': 'Жабдық сыныптары',
+    '/admin/maintenance/settings': 'Қызмет көрсету баптаулары',
   },
 }
