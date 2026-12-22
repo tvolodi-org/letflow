@@ -4,98 +4,29 @@
   "mode": "browser",
   "language": "ru",
   "viewport": "1440x900",
-  "description": "HR slice H1, row W2 (BP-HR-03): the Chief HR Officer of the company creates an employee. The file follows the rule of the owner (memory 'UAT admin-driven', 22 Dec 2026): it registers its OWN throw-away company through the platform's own form (a made-up uat-tmp-<run> address and a made-up first administrator on a gmail.com-style address, never a real mailbox), the first administrator signs in on the company's OWN address (the invitation mail of the QA Mailpit carries the one-time password; the administrator is made to set a new one), installs the HR module through the module lifecycle screen and gives the role Tenant administrator the HR permission first (nobody holds it after the install, D-265), so the HR routes of the company answer him: the HR access follows the role (T-4555, D-276). The organisation of the run is built through the product's own write routes (the legal company, the site, the unit and the position), because a fresh company has no organisation at all and the create form names the unit and the position of the employee (the picker shows them as 'Name (CODE)'). The user of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the list of the cards, the create form (unit, position and the required fields of the card) and the card that opens after the save. A bad IIN (11 digits) is refused by the server and the refusal stands under the IIN field; the same create with a correct IIN succeeds and the card opens. A second create with the same full name is a warning, not a refusal (A-31): the screen names the other card of the company. The employee it leaves in the company goes with the company: the platform has no route that erases an employee card (В9: no erase function), and the run purges the whole throw-away company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page.",
-  "inputs": [ "slug", "hostname_suffix", "admin_password" ],
-  "defaults": { "hostname_suffix": "letflow.qa.bizdala.com", "admin_password": "Uat-${run_id}-Admin1!" },
-  "actors": { "tenant_admin": { "login": "blank", "base": "https://${slug}.${hostname_suffix}" } },
+  "description": "HR slice H1, row W2 (BP-HR-03): the Chief HR Officer of the company creates an employee. The file is a MEMBER of the HR block of the night (T-4994): it does NOT register a company of its own and does NOT purge one -- the ONE throw-away company of the block is the one the setup file of the block registered (BP-HR-00-block-setup-ui.json), with the administrator, the HR officer and the director as its personas, and the teardown file of the block purges it at the end of the night. The administrator of the block signs in on the company's OWN address with the credentials the setup file handed over (the setup file already installed the HR module and made the administrator set a password, so the file has no registration form, no invitation mail and no password change of its own), and the role of the administrator gets the HR permission first (nobody holds it after the install, D-265), so the HR routes of the company answer him: the HR access follows the role (T-4555, D-276). The organisation of the run is built through the product's own write routes (the legal company, the site, the unit and the position), because a fresh company has no organisation at all and the create form names the unit and the position of the employee (the picker shows them as 'Name (CODE)'). Every name of the run carries the run id, so the records of this file cannot collide with the records of another file of the block (the files run one after the other in the same company). The user of the run is invented (D-261): 'Уат Тестов' is a made-up employee, never a real person. The screen is the one of row W2: the list of the cards, the create form (unit, position and the required fields of the card) and the card that opens after the save. A bad IIN (11 digits) is refused by the server and the refusal stands under the IIN field; the same create with a correct IIN succeeds and the card opens. A second create with the same full name is a warning, not a refusal (A-31): the screen names the other card of the company. The employee it leaves in the company goes with the company: the platform has no route that erases an employee card (В9: no erase function), and the teardown file of the block purges the whole throw-away company. The list of the cards is one page of the company, ordered by the id of the record, so the run finds its employee by the surname (an exact match of the server) instead of looking for the row on the first page.",
+  "inputs": [ "tenant_slug", "hostname_suffix", "tenant_admin_username", "tenant_admin_password" ],
+  "actors": { "tenant_admin": { "login": "blank", "base": "https://${tenant_slug}.${hostname_suffix}" } },
   "steps": [
     {
       "id": "S1",
-      "actor": "admin",
-      "says": "The platform administrator opens the Register tenant entry of the menu: the start form of the registration opens with its fields.",
-      "ui": [ { "open": "menu:Register tenant" }, { "expect_visible": "Slug" }, { "expect_visible": "Administrator e-mail" } ],
-      "wait_s": 60
-    },
-    {
-      "id": "S2",
-      "actor": "admin",
-      "says": "The administrator fills every field of the form. The company of this run is a TEST-type company that is purged at the end; its short name and its address are made up (uat-tmp-<run>), and the administrator's address is on gmail.com, never a real mailbox.",
-      "ui": [
-        { "fill": { "Slug": "${slug}" } },
-        { "fill": { "Name": "UAT hr employee create ${slug}" } },
-        { "fill": { "Hostname": "${slug}.${hostname_suffix}" } },
-        { "fill": { "Administrator e-mail": "${slug}@gmail.com" } },
-        { "fill": { "Tenant type": "test" } },
-        { "fill": { "Invitation language": "en" } },
-        { "screenshot": "form-filled" }
-      ]
-    },
-    {
-      "id": "S3",
-      "actor": "admin",
-      "says": "The administrator completes the task: the user sees the success text and no generic failure.",
-      "ui": [ { "click": "Complete" }, { "expect_text": "Task completed" }, { "expect_not_text": "The action failed" } ],
-      "wait_s": 90
-    },
-    { "id": "S4", "actor": "admin", "says": "Provisioning is done: the company record carries the realm the process made.", "do": { "api": "GET", "path": "/api/v1/tenants/${slug}" }, "expect": { "status": 200 }, "save": { "realm": "$.idp_realm_id" }, "poll": { "every_s": 5, "for_s": 150 } },
-    {
-      "id": "S5",
-      "actor": "admin",
-      "says": "The invitation mail of the new company's first administrator arrives in the QA Mailpit; the one-time password is read from its body (Temporary password: ...). The password is masked out of the words of the mail.",
-      "mail": { "to": "${slug}@gmail.com", "subject": "Your workspace account", "save": { "first_password": "^Temporary password: (.+)$" } },
-      "poll": { "every_s": 5, "for_s": 150 }
-    },
-    {
-      "id": "S6",
       "actor": "tenant_admin",
-      "says": "The administrator of the new company opens the company's own address: the sign-in page of the identity provider. The words of that page are kept as text, so the run carries what the person saw and not only a picture of it.",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the sign-in page of the identity provider, the username of the persona and the password of the persona.",
       "ui": [
         { "open": "/" },
-        { "fill": { "Username or email": "${slug}@gmail.com" } },
-        { "fill": { "Password": "${first_password}" } },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
         { "record_text": "the sign-in page of the identity provider" },
         { "click": "Sign In" }
       ],
       "wait_s": 60
     },
     {
-      "id": "S7",
-      "actor": "tenant_admin",
-      "says": "The administrator is made to set a new password; sets one and submits. The password of the run is generated from the run id, so it is never the same twice.",
-      "ui": [
-        { "expect_visible": "Update password" },
-        { "fill": { "New Password": "${admin_password}" } },
-        { "fill": { "Confirm password": "${admin_password}" } },
-        { "record_text": "the password-change page of the identity provider" },
-        { "click": "Submit" }
-      ],
-      "wait_s": 60
-    },
-    {
-      "id": "S8",
-      "actor": "tenant_admin",
-      "says": "The administrator opens the Module lifecycle entry of the menu: the install section with the modules of the product. The HR row is there with its Install button (the button is found by its own test id, because every row of the table carries a button named Install).",
-      "ui": [ { "open": "menu:Module lifecycle" }, { "expect_visible": "Install modules" }, { "expect_row": "HR" } ],
-      "wait_s": 60
-    },
-    {
-      "id": "S9",
-      "actor": "tenant_admin",
-      "says": "The administrator installs the HR module: it needs only the organisation, which every new company carries, so the press succeeds and the screen tells it with the notification that names the module.",
-      "ui": [
-        { "click": { "id": "install-hr" } },
-        { "expect_visible": "Install hr?" },
-        { "click": { "id": "confirm-dialog-confirm" } },
-        { "expect_text": "Module hr is installed." },
-        { "screenshot": "hr-installed" }
-      ],
-      "wait_s": 90
-    },
-    {
       "id": "O1",
       "actor": "tenant_admin",
-      "says": "The administrator creates the legal company of the run: an invented company, never a real one.",
-      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-LE-${run_id}", "name": "UAT Legal ${run_id}", "bin": "990000000001", "active": true } },
+      "says": "The administrator creates the legal company of the run: an invented company, never a real one. Its code carries the run id, so it cannot collide with the legal company of another file of the block.",
+      "do": { "api": "POST", "path": "/api/v1/modules/org/legal-entities", "body": { "code": "UAT-LE-${run_id}", "name": "UAT Legal ${run_id}", "bin": "990000000002", "active": true } },
       "expect": { "status": 201 },
       "save": { "legal_entity_id": "$.record_id" }
     },
@@ -126,17 +57,14 @@
     {
       "id": "U1",
       "actor": "tenant_admin",
-      "says": "Read the permissions the roles of the company carry: the run gives the list of the tenant administrator role back in its cleanup.",
+      "says": "Read the permissions the roles of the company carry: the role of the administrator carries no HR permission before the grant of the next step (nobody holds it after the install, D-265).",
       "do": { "api": "GET", "path": "/api/v1/tenant/role-grants" },
-      "expect": { "status": 200 },
-      "save": {
-        "admin_grants_before": { "pick": "$.roles.TENANT_ADMIN", "default": [] }
-      }
+      "expect": { "status": 200 }
     },
     {
       "id": "U2",
       "actor": "tenant_admin",
-      "says": "Give the role Tenant administrator of this company the HR permission: the HR access follows the role (T-4555), so the HR routes and the HR menu answer the user who holds it.",
+      "says": "Give the role of the administrator of this company the HR permission: the HR access follows the role (T-4555), so the HR routes and the HR menu answer the user who holds it.",
       "do": {
         "api": "PUT",
         "path": "/api/v1/tenant/role-grants",
@@ -223,17 +151,10 @@
   ],
   "cleanup": [
     {
-      "id": "c9",
+      "id": "c1",
       "actor": "admin",
-      "says": "Deactivate the throw-away company: everything the run made goes with it.",
-      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/deactivate", "body": {} },
-      "expect": { "status": 200 }
-    },
-    {
-      "id": "c10",
-      "actor": "admin",
-      "says": "Purge it: a TEST-type company must be purgeable; any answer but 200 fails the scenario. The cleanup always runs, so a red run leaves nothing behind either.",
-      "do": { "api": "POST", "path": "/api/v1/tenants/${slug}/purge", "body": {} },
+      "says": "The company of the block STAYS: the teardown file of the block (BP-HR-99-block-teardown-ui.json) purges it at the end of the night, after the files of the block have used it. This step reads its row, so the run leaves a note of the company it used. The cleanup always runs, so a red step of this file leaves the company behind as well (the teardown of the block removes it).",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${tenant_slug}" },
       "expect": { "status": 200 }
     }
   ]
