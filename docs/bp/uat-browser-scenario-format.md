@@ -548,22 +548,26 @@ of `lib/letflow/api/authorization.ex` and the permission goldens of `priv/permis
 
 The product's own flow for "a person of the company" is the user route of the identity router (the screen
 behind it is `Users` → `+ New User`, the fields `Username`, `Display name`, `Email`). A user holds a role
-through a GROUP the role is bound to, so the flow is four writes and one read:
+through a GROUP the role is bound to. A new company ALREADY has every built-in role (except
+`PLATFORM_ADMIN`) bound to a group of the same name
+(`Letflow.Identity.RoleRegistry.seed_default_platform_role_groups/1`), so the persona JOINS that group; the
+flow is three writes and one read:
 
 | # | route | body | answer |
 |---|---|---|---|
 | 1 | `POST /api/v1/identity/users` | `username`, `display_name`, `email` (and `status`) | 201, `id` |
-| 2 | `POST /api/v1/identity/groups` | `name`, `display_name` | 201, `id` |
-| 3 | `POST /api/v1/identity/groups/{group id}/members` | `user_id` | 201 |
-| 4 | `POST /api/v1/identity/roles` | `name` (a built-in role, e.g. `TASK_WORKER`), `kind` (`platform_role`), `group_id` | 200 |
-| 5 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` (the route refuses a body) | 201 `{"user": ..., "temporary_password": ...}` |
+| 2 | `GET /api/v1/identity/roles` | -- | 200; save `$.items[?name=TASK_WORKER].group_id` |
+| 3 | `POST /api/v1/identity/groups/{that group id}/members` | `user_id` | 201 |
+| 4 | `POST /api/v1/identity/users/{user id}/sign-in` | `{}` (the route refuses a body) | 201 `{"user": ..., "temporary_password": ...}` |
+
+Do NOT make a new group and bind the role to it with `POST /api/v1/identity/roles`: a role name is bound to
+ONE group, so that answers 409 `role_already_bound` (section 9.2).
 
 - A user holds a role through the members of the group the `:platform_role` row names
   (`Letflow.Identity.roles_by_user/2`); the role's permissions are the role's own
   (`Letflow.Api.Authorization.core_role_allows?/2`).
-- A built-in role name needs `UsersGroupsRolesManage`, which the tenant administrator holds
-  (`priv/permission_matrix/core.golden`); the route refuses a name it does not know with 422
-  `invalid_role_name` and a platform role outside the platform company with 422.
+- Adding a member to the group of a built-in role needs the permission the tenant administrator holds
+  (`priv/permission_matrix/core.golden`).
 - The create route takes NO password and NO role: `Letflow.Api.Validation.validate/2` keeps only the fields
   of the schema (`lib/letflow/api/validation.ex::validate/2`), so a `password` or a `role_ids` in the body is dropped
   (the web form sends both: a finding for the product, not for this page).
