@@ -64,7 +64,10 @@ of the HR officer (a file does not take the grant of the setup file back in a sh
 user without the HR grant (the director), the year of the company's own calendar (the take-over is
 skipped when the year is open already) and the date on the Russian screen (the day first, the day
 and the month of the file itself); it also named the three HR walk files that are in no line of
-the block of the night; read at origin/main (`83c82e1f2`), 22 Dec 2026.
+the block of the night; read at origin/main (`b6f0270cc`), 22 Dec 2026 (the claims of the paragraph
+-- the error codes of the calendar, the pack of the country, the write of the organisation and the
+list of the night of the TEAM repository -- were re-read at that revision; the branch carries the
+trunk commit `d7f7bb226` on top of it, which touches no file this page cites).
 
 ## 1. What a browser scenario is
 
@@ -365,8 +368,8 @@ roles of docs/roles.md they hold:
 
 | persona | role | the grant of the company | the files of the block that name it in their inputs today |
 |---|---|---|---|
-| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | `HrAccess` on the role TENANT_ADMIN (BP-HR-02 grants it through the card of the roles) | seventeen of the nineteen member files: every one except BP-HR-92 and BP-HR-93 (they need the calendar only). The administrator writes the organisation of the run (the legal company, the site, the unit and the position), because the write of the organisation is an ordinary permission a tenant may not grant |
-| `hr_officer` | TASK_WORKER | `HrAccess` on the role TASK_WORKER | the fifteen member files from BP-HR-21 to BP-HR-93: every one except the four that run as the administrator alone (BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04) |
+| `tenant_admin` | TENANT_ADMIN (the first administrator of the company) | `HrAccess` on the role TENANT_ADMIN (BP-HR-02 grants it through the card of the roles) | seventeen of the nineteen member files: every one except BP-HR-92 and BP-HR-93 (they need the calendar only). Five of them (BP-HR-35, BP-HR-41, BP-HR-52, BP-HR-71 and BP-HR-72) let the administrator write the organisation of the run (the legal company, the site, the unit and the position), because the write of the organisation is an ordinary permission a tenant may not grant (`OrgStructureWrite` and `OrgEmployeesWrite`, which no grant of the block gives to anybody but TENANT_ADMIN) |
+| `hr_officer` | TASK_WORKER | `HrAccess` on the role TASK_WORKER | the fifteen member files that name him: every one of the nineteen except the four that run as the administrator alone (BP-HR-02, BP-HR-03-hr-employee-card, BP-HR-03-hr-employee-create, BP-HR-04) |
 | `director` | TENANT_AUDITOR | `HrOrdersSignRead` on the role TENANT_AUDITOR | BP-HR-34, BP-HR-71 and BP-HR-72 (the orders that wait for a signature, and the refusal of a file) |
 
 T-4995 (part 1 of 3, 22 Dec 2026) converted the first six files of the block to the inputs of the
@@ -442,11 +445,14 @@ were converted by T-4997 (22 Dec 2026) the same way. Four rules came with them:
   of the country's calendar (the count of the leave asks the country for the year, and the pack of
   the country holds the year 2026 only).
 
-Three files of the HR walks are NOT in the block of the night and still name the fixed company
+Three files of the `BP-HR-` walks are NOT in the block of the night and still name the fixed company
 `sss-co` of their own: BP-HR-23-order-register-ui, BP-HR-25-bonus-order-ui and
 BP-HR-82-transfer-print-ui. The list of the night is
 `project/scripts/nightly-browser-specs.txt` of the TEAM repository (the block `hr`, nineteen
-member files); the three files above are in no line of it.
+member files); the three files above are in no line of it. (Other files of the HR walks carry the
+`BP-PLATFORM-` prefix and name the same fixed company -- BP-PLATFORM-55, BP-PLATFORM-57,
+BP-PLATFORM-60, BP-PLATFORM-61, BP-PLATFORM-62, BP-PLATFORM-63 and BP-PLATFORM-65; they are walks
+of the platform area, not members of the HR block.)
 
 ## 7. The column `browser_scenario`
 
