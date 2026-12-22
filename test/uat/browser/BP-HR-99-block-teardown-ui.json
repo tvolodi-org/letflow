@@ -1,0 +1,69 @@
+{
+  "id": "BP-HR-99-block-teardown-ui",
+  "mode": "browser",
+  "language": "en",
+  "viewport": "1440x900",
+  "description": "The TEARDOWN of the HR block of the night (T-4994): the company of the block (registered by BP-HR-00-block-setup-ui.json) is deactivated and purged, so the night leaves nothing behind. The two calls are the platform's own (POST /api/v1/tenants/{slug}/deactivate and POST /api/v1/tenants/{slug}/purge); the purge of a company that is already gone answers 200 as well (the product keeps the row of a purged company, REQ-580, and the purge of a purged company is the same answer), so the teardown can run twice. The administrator of the company signs in first with the credentials the setup file handed over, so the run says WHICH company it removes; that step is SKIPPED when the company is not alive any more (the state of the run says so: the row of a company that was torn down is not active any more), because a company that is already gone has no realm to sign in to. A skipped step is not a failure: the teardown of a company that is already gone is GREEN. The file names no catalogue: the labels of the identity provider are its own (the recipe files of the format page name no catalogue either).",
+  "inputs": [
+    "tenant_slug",
+    "hostname_suffix",
+    "tenant_admin_username",
+    "tenant_admin_password"
+  ],
+  "defaults": {
+    "hostname_suffix": "letflow.qa.bizdala.com"
+  },
+  "actors": {
+    "tenant_admin": {
+      "login": "blank",
+      "base": "https://${tenant_slug}.${hostname_suffix}"
+    }
+  },
+  "steps": [
+    {
+      "id": "T1",
+      "actor": "admin",
+      "says": "The row of the company is read: the platform's own registry. A company that was already purged keeps its row, so this read answers 200 in both cases and the run goes on. The status it carries says whether the company is alive.",
+      "do": { "api": "GET", "path": "/api/v1/tenants/${tenant_slug}" },
+      "expect": { "status": 200 },
+      "save": { "company_status": "$.status" }
+    },
+    {
+      "id": "T2",
+      "actor": "tenant_admin",
+      "says": "The administrator of the block signs in on the company's own address with the credentials the setup file handed over: the identity provider's page of the company is there, the credentials are typed into it and the sign-in is pressed. The run says which company it removes. A company that is already torn down is not active any more, so this step is skipped (a skipped step is not a failure) and the two calls below answer 200 all the same.",
+      "ui": [
+        { "open": "/" },
+        { "expect_visible": "Username or email" },
+        { "fill": { "Username or email": "${tenant_admin_username}" } },
+        { "fill": { "Password": "${tenant_admin_password}" } },
+        { "click": "Sign In" }
+      ],
+      "skip_if": { "var": "company_status", "not_equals": "active" },
+      "wait_s": 60
+    },
+    {
+      "id": "T3",
+      "actor": "admin",
+      "says": "Deactivate the company: the personas of the block go with it. The call writes the status of the row again when the company is already deactivated, so it answers 200 in both cases.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${tenant_slug}/deactivate", "body": {} },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "T4",
+      "actor": "admin",
+      "says": "Purge it: the data of the company goes. A purge that answers other than 200 FAILS the scenario. A company that is already purged answers the same 200, so a second teardown of the same company is green too.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${tenant_slug}/purge", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ],
+  "cleanup": [
+    {
+      "id": "c1",
+      "actor": "admin",
+      "says": "The purge runs again in the cleanup: the cleanup always runs, so a red step of this file still leaves nothing behind. The purge of a company that is already purged answers the same 200.",
+      "do": { "api": "POST", "path": "/api/v1/tenants/${tenant_slug}/purge", "body": {} },
+      "expect": { "status": 200 }
+    }
+  ]
+}
