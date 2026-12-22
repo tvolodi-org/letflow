@@ -40,8 +40,9 @@ as they were read at 0e2bf7b44:
 
 T-4994 added section 6b (the hand-over of a block: the `outputs` of a scenario) and section 9.5 (the
 company and the personas of a block), read at origin/main (bca64d814), 22 Dec 2026, and re-read in the
-merged tree of origin/main (b088164ed), 22 Dec 2026 (the trunk moved the harness errors and the realm line
-of T-4987 into the driver and the format; the names below are in that tree). The driver that
+merged tree of origin/main (165bf50c5), 22 Dec 2026 (the trunk moved the harness errors and the realm line
+of T-4987 and the `upload` verb of T-4937 into the driver and the format; the names below are in that
+tree). The driver that
 writes the hand-over is `web/tests/e2e/uat-browser/driver.ts` (`writeOutputs/3`), the field of the format
 is `Scenario.outputs` of `web/tests/e2e/uat-browser/format.ts`, and the guard of the folder is
 `web/tests/unit/uatBrowserFormat.test.ts` (with the offline tests of the hand-over in
