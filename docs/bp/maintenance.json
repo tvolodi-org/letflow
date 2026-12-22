@@ -1673,14 +1673,14 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.put_combine_mode"
         ],
         "route": "PUT /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/settings",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
           "lib/letflow/modules/maintenance/settings.ex",
           "lib/letflow/modules/maintenance/maintenance.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
@@ -1691,14 +1691,14 @@
       {
         "actor": "TENANT_ADMIN",
         "forms": [
-          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; the route list is web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage; page web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
+          "admin/maintenance/settings (the combine-mode choice, absorb or add up: a radio group, Save shown only to a holder of MaintenancePlanManage, a reader sees the mode and cannot change it; web/src/modules/maintenance/MaintenanceSettingsPage.tsx)"
         ],
         "functions": [
           "Letflow.Modules.Maintenance.Settings.combine_mode"
         ],
         "route": "GET /api/v1/modules/maintenance/settings",
         "code_refs": [
-          "lib/letflow/modules/maintenance/router.ex::GET /api/v1/modules/maintenance/settings",
+          "lib/letflow/modules/maintenance/router.ex::PUT /api/v1/modules/maintenance/cards/:card_id/class",
           "lib/letflow/modules/maintenance/settings.ex",
           "web/src/modules/maintenance/maintenanceRoutes.tsx::settings -> MaintenanceSettingsPage",
           "web/src/modules/maintenance/MaintenanceSettingsPage.tsx"
@@ -1719,13 +1719,13 @@
     ],
     "scenario": null,
     "status": "partial",
-    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the combine-mode screen is built (MAINTENANCE-25 slice: admin/maintenance/settings); the order columns of REQ-914 part 2 are built too (MAINTENANCE-24 slice: the work order list shows Type, Planned date and Class, with the type as a server-side filter); the card section of REQ-914 part 2 is not built",
+    "requirement": "REQ-914 (docs/requirements.yaml): the backend, built by task T-4226; the screens (admin/maintenance/classes, the card section, the order columns, the combine-mode choice) are part 2",
     "tests": [
       "test/letflow/modules/maintenance/classes_router_test.exs",
       "test/letflow/modules/maintenance/combine_test.exs"
     ],
     "automation": "scenario_blocked",
-    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the combine-mode screen is built too (MAINTENANCE-25 slice: web/src/modules/maintenance/MaintenanceSettingsPage.tsx on the route admin/maintenance/settings); the order columns are built too (MAINTENANCE-24 slice: the work order list shows Type, Planned date and Class, with the type as a server-side filter); the row stays partial - the card section of REQ-914 part 2 is not built. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
+    "automation_note": "Backend built in module version 0.7.0 (lib/letflow/modules/maintenance/classes.ex, combine.ex, settings.ex, router.ex); the screens are part 2, so the row is partial. Tests: test/letflow/modules/maintenance/classes_router_test.exs, combine_test.exs."
   },
   {
     "id": "BP-MAINTENANCE-26",
@@ -1875,7 +1875,7 @@
     "id": "BP-MAINTENANCE-28",
     "area": "maintenance",
     "title": "Meter readings by hand on the phone (technician) - M-8",
-    "description": "A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: the backend is built (T-4229, module version 0.9.0) and the phone part is built too (slices g3-1, g3-2, g3-3: the readings data layer, the meters screen of one asset card with the reading entry sheet, the equipment picker); the web/PWA meters tab is not. A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, lib/letflow/modules/maintenance/maintenance.ex).",
+    "description": "A technician opens an equipment item on the phone or PWA, sees its meters (unit, last value, date, who) and enters ONE reading (meter, value, date default now, optional note). A value lower than the last one is refused with a plain message; a wrong reading is never edited, it is corrected by a NEW flagged reading. A device feed comes later (D-244 d). The technician holds ONLY the narrow atom MaintenanceMeterReadingEnter plus MaintenanceRead (owner D-269 answer 3: technicians only); no plan, template, next_due or order right. A planner sets up the meter of an item (unit, MaintenancePlanManage). A meter-triggered plan (due when last value >= last done value + every - lead, one order per crossing) is NOT in this row: this row records the reading; the meter plan itself is a later row. Common practice: preventive maintenance as planned, periodic work per equipment class (EN 13306:2017 terminology of preventive and planned maintenance; Moubray, Reliability-centered Maintenance, 2nd ed. 1997, grouping of tasks into one visit; clause and page numbers UNVERIFIED, not opened in this step). CORE: class, work types with periods, one order per due date, combine rule. TENANT CUSTOMIZATION: the classes, the work types and periods, the combine mode, the caps, the horizon. Today: no meter and no reading exist (docs/cmms-state-and-preventive-schedule.md section 2, re-read: apps/mobile/lib/features/maintenance/ holds work_orders_screen.dart, work_orders_controller.dart, maintenance_routes.dart only). A new permission atom shifts about 15 pin files (a build note, not a business rule); grants to roles are a tenant admin's choice (no role grant by default, lib/letflow/modules/maintenance/maintenance.ex).",
     "actors": [
       {
         "role": "technician (a user holding TASK_WORKER plus the two atoms)",
