@@ -115,7 +115,16 @@ export interface Step {
   poll?: { every_s: number; for_s: number }
   wait_s?: number
   requires?: unknown
-  skip_if?: unknown
+  /**
+   * T-4994: the step runs only when the state of the run says so. `equals`: the step is SKIPPED when the
+   * variable holds that text; `not_equals`: the step is skipped when it does NOT hold it (a variable the
+   * run has no value for is skipped too). A skipped step is not a failure.
+   *
+   * This is the browser leg's own form of the field. The API runner's form (a list of the names of the
+   * variables that are already there) has no use here: every input of a browser scenario is in the
+   * variables of the run from the start.
+   */
+  skip_if?: { var: string; equals?: string; not_equals?: string }
   blocked_by?: string
 }
 export interface ActorSpec {
@@ -137,6 +146,14 @@ export interface Scenario {
   actors?: Record<string, ActorSpec>
   /** Optional: a repo path of a message catalogue file; every label of the scenario must appear in it. */
   catalogue?: string
+  /**
+   * T-4994: the values of the run the files that come after it consume (the setup file of a block hands
+   * the company and the personas of the block over to the files of the block). The driver writes them at
+   * the end of the run to the file the environment names (UAT_BROWSER_OUTPUTS_FILE), one NAME=value line
+   * per name. A file that declares no `outputs` writes no file at all, so the hand-over of a block is
+   * never overwritten by the member files that follow it.
+   */
+  outputs?: string[]
   steps: Step[]
   cleanup: Step[]
 }
@@ -212,6 +229,17 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
   }
   if (!Array.isArray(s.steps) || s.steps.length === 0) p.push('steps: a scenario needs at least one step')
   if (!Array.isArray(s.cleanup) || s.cleanup.length === 0) p.push('cleanup: a scenario needs a cleanup list (it always runs)')
+  if (s.outputs !== undefined) {
+    // T-4994: the hand-over of a block: a list of the names of the values of the run.
+    if (!Array.isArray(s.outputs) || s.outputs.length === 0) p.push('header: outputs must be a non-empty list of names')
+    else {
+      for (const name of s.outputs) {
+        if (typeof name !== 'string' || !/^[A-Za-z0-9_.]+$/.test(name)) {
+          p.push(`header: outputs name "${String(name)}" must be a name of a value of the run (letters, digits, dots and underscores)`)
+        }
+      }
+    }
+  }
   const ids = new Set<string>()
   const labels: string[] = []
   const all: [string, unknown][] = [
@@ -369,6 +397,19 @@ export function validateScenario(raw: unknown, catalogueText?: string): string[]
       const po = st.poll
       if (!plain(po) || typeof po.every_s !== 'number' || typeof po.for_s !== 'number' || po.every_s <= 0 || po.for_s < po.every_s) {
         p.push(`${at}: poll needs every_s > 0 and for_s >= every_s`)
+      }
+    }
+    if (st.skip_if !== undefined) {
+      // T-4994: the step runs only when the state of the run says so.
+      const si = st.skip_if
+      if (!plain(si) || typeof si.var !== 'string' || !si.var) {
+        p.push(`${at}: skip_if needs the name of the variable it reads ("var")`)
+      } else if ((si.equals === undefined) === (si.not_equals === undefined)) {
+        p.push(`${at}: skip_if needs exactly one of "equals" and "not_equals"`)
+      } else if (si.equals !== undefined && typeof si.equals !== 'string') {
+        p.push(`${at}: skip_if "equals" must be a text`)
+      } else if (si.not_equals !== undefined && typeof si.not_equals !== 'string') {
+        p.push(`${at}: skip_if "not_equals" must be a text`)
       }
     }
   }
