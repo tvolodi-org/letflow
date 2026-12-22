@@ -28,7 +28,10 @@ export function CompleteOnce() {
   return null
 }
 
-const base = taskInboxAssetsScreens[0]!
+// T-4945: the base is picked BY NAME, like taskRefusals.tsx does. A sibling screen was inserted at the
+// front of the array (a272ada85, 15 Nov 2026) and the index then pointed at a screen whose task is not
+// selected, so this screen showed an empty document panel and its spec (task-upgrade-required) failed.
+const base = taskInboxAssetsScreens.find((s) => s.name === 'tasks-assets-approve')!
 export const taskUpgradeScreens: HarnessScreen[] = [{
   ...base,
   name: 'tasks-upgrade-required',
