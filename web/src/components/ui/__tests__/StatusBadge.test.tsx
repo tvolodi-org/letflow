@@ -6,19 +6,30 @@
  * about inline colour tokens and a pulse animation; the badge now renders the
  * design-system pill (tone class + glyph shape + word), so the same cases assert
  * tone and glyph. Every status resolves to a word AND a glyph (never colour alone).
+ *
+ * T-5106: the word of a status of the definition, instance and task domains comes from the
+ * shared UI glossary (`docs/glossary-ui.md`), so a ru or kk screen shows the translated word;
+ * in English the glossary word IS the status token, so the English screen is unchanged. The
+ * other domains (lower-case wire words) and an unknown status keep printing the raw status.
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { render, screen, cleanup } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 expect.extend(jestDomMatchers)
+
+const REPO_ROOT = path.resolve(__dirname, '../../../../..')
 
 import { StatusBadge } from '../StatusBadge'
 import { applyBrandingColors } from '@/theming/applyBranding'
+import { useUiLocaleStore } from '@/i18n/uiLocaleStore'
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  useUiLocaleStore.getState().setLocaleTransient('en')
 })
 
 function expectPill(tone: string, glyph: string): void {
@@ -134,6 +145,78 @@ describe('StatusBadge', () => {
       for (const badge of screen.getAllByTestId('status-badge')) {
         expect(badge).not.toHaveClass('lf-pill--current')
         expect(badge.getAttribute('style')).toBeNull()
+      }
+    })
+  })
+
+  describe('T-5106 — the word of a status comes from the shared UI glossary', () => {
+    it('TC-T5106-01: in English the word is the status token itself', () => {
+      render(<StatusBadge status="ACTIVE" domain="definition" />)
+      expect(screen.getByTestId('status-badge')).toHaveTextContent('ACTIVE')
+      expect(screen.getByTestId('status-badge')).toHaveAttribute('data-status', 'ACTIVE')
+    })
+
+    it('TC-T5106-02: in Russian the definition, instance and task statuses show the glossary word', () => {
+      useUiLocaleStore.getState().setLocaleTransient('ru')
+      const { rerender } = render(<StatusBadge status="ACTIVE" domain="definition" />)
+      expect(screen.getByTestId('status-badge')).toHaveTextContent('Активно')
+
+      rerender(<StatusBadge status="ERROR" domain="instance" />)
+      expect(screen.getByTestId('status-badge')).toHaveTextContent('Ошибка')
+
+      rerender(<StatusBadge status="PENDING" domain="task" />)
+      expect(screen.getByTestId('status-badge')).toHaveTextContent('Ожидает')
+    })
+
+    it('TC-T5106-03: in Kazakh the definition, instance and task statuses show the glossary word', () => {
+      useUiLocaleStore.getState().setLocaleTransient('kk')
+      const { rerender } = render(<StatusBadge status="DRAFT" domain="definition" />)
+      expect(screen.getByTestId('status-badge')).toHaveTextContent('Жоба')
+
+      rerender(<StatusBadge status="COMPLETED" domain="instance" />)
+      expect(screen.getByTestId('status-badge')).toHaveTextContent('Аяқталды')
+
+      rerender(<StatusBadge status="CANCELLED" domain="task" />)
+      expect(screen.getByTestId('status-badge')).toHaveTextContent('Болдырылмады')
+    })
+
+    it('TC-T5106-04: the pill keeps the raw token in data-status in every language', () => {
+      useUiLocaleStore.getState().setLocaleTransient('ru')
+      render(<StatusBadge status="DEPRECATED" domain="definition" />)
+      const badge = screen.getByTestId('status-badge')
+      expect(badge).toHaveTextContent('Устарело')
+      expect(badge).toHaveAttribute('data-status', 'DEPRECATED')
+      expect(badge).toHaveAttribute('data-domain', 'definition')
+    })
+
+    it('TC-T5106-05: an unknown status prints the raw status in every language', () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      useUiLocaleStore.getState().setLocaleTransient('ru')
+      render(<StatusBadge status="UNKNOWN" domain="definition" />)
+      const badge = screen.getByTestId('status-badge')
+      expect(badge).toHaveTextContent('UNKNOWN')
+      expect(badge).toHaveAttribute('data-status', 'UNKNOWN')
+      expectPill('neutral', 'ring')
+    })
+
+    it('TC-T5106-06: a lower-case wire word of another domain is unchanged in every language', () => {
+      useUiLocaleStore.getState().setLocaleTransient('ru')
+      render(<StatusBadge status="running" domain="rollout" />)
+      const badge = screen.getByTestId('status-badge')
+      expect(badge).toHaveTextContent('running')
+      expect(badge).toHaveAttribute('data-status', 'running')
+    })
+
+    it('TC-T5106-07: the badge takes its word from the glossary and carries no translation of its own', () => {
+      const source = readFileSync(
+        path.join(REPO_ROOT, 'web', 'src', 'components', 'ui', 'StatusBadge.tsx'),
+        'utf8',
+      )
+      expect(source, 'the badge does not take its word from the glossary').toContain('useGlossary')
+      for (const literal of ["'Активно'", "'Ошибка'", "'Ожидает'", "'Жоба'"]) {
+        expect(source.includes(literal), `the badge carries the literal ${literal} instead of a glossary word`).toBe(
+          false,
+        )
       }
     })
   })
