@@ -81,6 +81,7 @@ describe('role-based sidebar (golden-backed)', () => {
       'Codes', 'Items', 'Lots', 'Stock documents', 'Balances', 'Movements', 'Counts', 'Low stock', 'Conclusions', 'Quick count',
       'Asset cards', 'Asset documents', 'Asset balances', 'Asset movements', 'Asset counts', 'Asset settings',
       'Maintenance requests', 'Maintenance orders', 'Maintenance calendar', 'My maintenance orders',
+      'Equipment classes', 'Maintenance settings',
       'Purchase requests',
       'Webhooks', 'Users', 'Groups', 'Tokens', 'Audit', 'Process metrics', 'Print Templates', 'Notification templates',
       'Official forms', 'Currencies', 'Integration mappings', 'Approval rules', 'Approval routes', 'Scheduled jobs', 'Negative balances', 'Number sequences', 'Dictionaries', 'Time codes', 'Import data', 'Module lifecycle', 'Metrics', 'Solution Packs',

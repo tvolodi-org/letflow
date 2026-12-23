@@ -250,6 +250,57 @@ export interface MoveDueView {
   changed: boolean
 }
 
+/** The last reading of one meter (`Letflow.Modules.Maintenance.Meters`): the value, when it was read and by whom. */
+export interface MeterLast {
+  value: string
+  read_at: string
+  read_by: string
+  read_by_name: string | null
+  correction: boolean
+}
+
+/** One meter of an equipment card. */
+export interface MeterRow {
+  id: string
+  asset_card_id: string
+  code: string
+  name: string | null
+  unit: string
+  active: boolean
+  created_at: string
+  /** The last reading of this meter, or null when it has none yet. */
+  last: MeterLast | null
+}
+
+/** The meters of one equipment card (`GET /cards/:id/meters`). */
+export interface CardMeters {
+  card: RequestAsset
+  meters: MeterRow[]
+}
+
+/** One reading of a meter (a reading is never edited; a correction is a new flagged reading). */
+export interface MeterReading {
+  id: string
+  meter_id: string
+  value: string
+  read_at: string
+  read_by: string
+  read_by_name: string | null
+  note: string | null
+  correction: boolean
+  previous_value: string | null
+  created_at: string
+}
+
+/** The body of one reading: the value, the moment of the reading (the server takes now when it is absent), a note
+ *  and the flag that marks the entry as the correction of a wrong reading (a correction needs a note). */
+export interface EnterReadingBody {
+  value: string
+  read_at?: string
+  note?: string
+  correction?: boolean
+}
+
 export const maintenanceApi = {
   /** M-10: the orders planned in `from..until` (inclusive, at most 62 days). Read only. The filters of the
    *  calendar are the server's own: `type` and `plan_id` (the class the plan of the order came from). */
@@ -315,6 +366,11 @@ export const maintenanceApi = {
   },
   photoContent: (id: string, photoId: string, kind: 'original' | 'thumbnail') =>
     client.getBlob(`${BASE}/requests/${seg(id)}/photos/${seg(photoId)}/${kind}`),
+  /** M-8: the meters of one equipment card with the last reading of each. Read only. */
+  cardMeters: (cardId: string) => client.get<CardMeters>(`${BASE}/cards/${seg(cardId)}/meters`),
+  /** M-8: enters ONE reading; the body carries exactly the keys of the route and the idempotency key. */
+  enterReading: (meterId: string, body: EnterReadingBody, key: string) =>
+    client.post<MeterReading>(`${BASE}/meters/${seg(meterId)}/readings`, { ...body, idempotency_key: key }),
   /** M-6: the classes sorted by code; `active` is the server-side filter, `cursor` the last code. */
   listClasses: (active?: boolean, cursor?: string) => {
     const q = new URLSearchParams()

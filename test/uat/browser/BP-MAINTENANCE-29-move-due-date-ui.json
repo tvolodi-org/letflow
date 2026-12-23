@@ -186,7 +186,7 @@
       "says": "The administrator opens the plan of the equipment: the screen shows the class of the equipment and the table of the next due dates (the due date, the work, what the work also covers). The third header of the table is read and not the word Work: the eyebrow of every screen of the module is Work · Maintenance, so that word proves nothing about the column of the table. The work of the row is read from the cell that holds it. The words of the screen are kept as text of the run.",
       "ui": [
         { "open": "/admin/maintenance/plan/${card_id}" },
-        { "expect_visible": "Maintenance plan" },
+        { "expect_visible": "The plan and the meters of this equipment." },
         { "expect_visible": "Equipment class" },
         { "expect_visible": "Due date" },
         { "expect_visible": "Also covers" },

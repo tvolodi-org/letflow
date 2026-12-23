@@ -175,43 +175,32 @@
     {
       "id": "U11",
       "actor": "tenant_admin",
-      "says": "The administrator makes the group of the HR officer of the block (the screen behind it is Users and groups).",
+      "says": "The administrator reads the roles of the company (the screen behind it is Users and groups): a new company already has every built-in role bound to a group of its own, so the group of TASK_WORKER is read and not made. Binding the role to a second group is refused (409 role_already_bound).",
       "do": {
-        "api": "POST",
-        "path": "/api/v1/identity/groups",
-        "body": {
-          "name": "uat-hr-officers-${run_id}",
-          "display_name": "UAT HR officers ${run_id}"
-        }
+        "api": "GET",
+        "path": "/api/v1/identity/roles"
       },
-      "expect": { "status": 201 },
-      "save": { "hr_officer_group_id": "$.id" }
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "hr_officer_group_id": "$.items[?name=TASK_WORKER].group_id"
+      }
     },
     {
       "id": "U12",
       "actor": "tenant_admin",
-      "says": "The HR officer joins the group: a user holds a role through the members of the group the role is bound to.",
+      "says": "The HR officer joins the group of TASK_WORKER: a user holds a role through the members of the group the role is bound to.",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/groups/${hr_officer_group_id}/members",
-        "body": { "user_id": "${hr_officer_id}" }
-      },
-      "expect": { "status": 201 }
-    },
-    {
-      "id": "U13",
-      "actor": "tenant_admin",
-      "says": "The administrator binds the role TASK_WORKER to that group. A built-in role name needs the UsersGroupsRolesManage permission, which the administrator of the company holds.",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/identity/roles",
         "body": {
-          "name": "TASK_WORKER",
-          "kind": "platform_role",
-          "group_id": "${hr_officer_group_id}"
+          "user_id": "${hr_officer_id}"
         }
       },
-      "expect": { "status": 200 }
+      "expect": {
+        "status": 201
+      }
     },
     {
       "id": "U14",
@@ -245,43 +234,32 @@
     {
       "id": "U16",
       "actor": "tenant_admin",
-      "says": "The group of the director of the block.",
+      "says": "The group the role TENANT_AUDITOR is bound to: the read-only role of the company. It holds no HR permission of its own, so the director sees only what the grant step gives it.",
       "do": {
-        "api": "POST",
-        "path": "/api/v1/identity/groups",
-        "body": {
-          "name": "uat-directors-${run_id}",
-          "display_name": "UAT directors ${run_id}"
-        }
+        "api": "GET",
+        "path": "/api/v1/identity/roles"
       },
-      "expect": { "status": 201 },
-      "save": { "director_group_id": "$.id" }
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "director_group_id": "$.items[?name=TENANT_AUDITOR].group_id"
+      }
     },
     {
       "id": "U17",
       "actor": "tenant_admin",
-      "says": "The director joins that group.",
+      "says": "The director joins the group of TENANT_AUDITOR.",
       "do": {
         "api": "POST",
         "path": "/api/v1/identity/groups/${director_group_id}/members",
-        "body": { "user_id": "${director_id}" }
-      },
-      "expect": { "status": 201 }
-    },
-    {
-      "id": "U18",
-      "actor": "tenant_admin",
-      "says": "The administrator binds the role TENANT_AUDITOR to the group of the director: the read-only role of the company. It holds no HR permission of its own, so the director sees only what the next step grants it.",
-      "do": {
-        "api": "POST",
-        "path": "/api/v1/identity/roles",
         "body": {
-          "name": "TENANT_AUDITOR",
-          "kind": "platform_role",
-          "group_id": "${director_group_id}"
+          "user_id": "${director_id}"
         }
       },
-      "expect": { "status": 200 }
+      "expect": {
+        "status": 201
+      }
     },
     {
       "id": "U19",

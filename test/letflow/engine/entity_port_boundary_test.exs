@@ -99,7 +99,9 @@ defmodule Letflow.Engine.EntityPortBoundaryTest do
     "lib/letflow/modules/stock/handlers.ex",
     "lib/letflow/modules/assets/handlers.ex",
     # REQ-897: the maintenance module's work-order handlers write through HandlerWrites.update/3
-    "lib/letflow/modules/maintenance/handlers.ex"
+    "lib/letflow/modules/maintenance/handlers.ex",
+    # REQ-928: the mes_core batch posting handler posts through the same seam
+    "lib/letflow/modules/mes_core/handlers.ex"
   ]
 
   describe "port inventory over lib/** (SEC F8)" do

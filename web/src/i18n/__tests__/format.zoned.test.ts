@@ -1,6 +1,6 @@
 /** D-1 / T-TZ — GH 3735 R7: one date format per language, in the tenant zone. */
 import { describe, expect, it } from 'vitest'
-import { dayIsoInZone, formatDateInZone, formatDateTimeInZone } from '../format'
+import { dayIsoInZone, formatDateInZone, formatDateTimeInZone, localIsoInZone, localToIsoInZone } from '../format'
 
 const AT = '2026-11-05T11:24:00Z'
 
@@ -34,5 +34,41 @@ describe('dayIsoInZone', () => {
     expect(dayIsoInZone(undefined, 'Asia/Almaty')).toBe('')
     expect(dayIsoInZone('not a date', 'Asia/Almaty')).toBe('')
     expect(dayIsoInZone('2026-11-05T22:30:00Z', 'Not/AZone')).toBe('')
+  })
+})
+
+describe('localToIsoInZone', () => {
+  it('the wall clock of the tenant becomes the instant with the offset of that zone', () => {
+    expect(localToIsoInZone('2026-11-04T10:00', 'Asia/Almaty')).toBe('2026-11-04T10:00:00+05:00')
+    expect(localToIsoInZone('2026-11-04T10:00', 'Asia/Tokyo')).toBe('2026-11-04T10:00:00+09:00')
+    expect(localToIsoInZone('2026-11-04T10:00', 'UTC')).toBe('2026-11-04T10:00:00+00:00')
+  })
+  it('the wall clock belongs to the tenant, not to the browser', () => {
+    // 10:00 in Tokyo is 01:00 UTC: the instant is the one of the tenant zone
+    expect(new Date(localToIsoInZone('2026-11-04T10:00', 'Asia/Tokyo') as string).toISOString()).toBe(
+      '2026-11-04T01:00:00.000Z',
+    )
+    expect(new Date(localToIsoInZone('2026-11-04T10:00', 'Asia/Almaty') as string).toISOString()).toBe(
+      '2026-11-04T05:00:00.000Z',
+    )
+  })
+  it('nothing for a value that is not a wall clock or a zone the browser does not know', () => {
+    expect(localToIsoInZone('2026-11-04', 'Asia/Almaty')).toBeNull()
+    expect(localToIsoInZone('garbage', 'Asia/Almaty')).toBeNull()
+    expect(localToIsoInZone('2026-11-04T10:00', 'Not/AZone')).toBeNull()
+  })
+})
+
+describe('localIsoInZone', () => {
+  it('the wall clock of the tenant (the value of a date-time field)', () => {
+    expect(localIsoInZone('2026-11-05T11:24:00Z', 'Asia/Almaty')).toBe('2026-11-05T16:24')
+    expect(localIsoInZone('2026-11-05T22:30:00Z', 'Asia/Almaty')).toBe('2026-11-06T03:30')
+    expect(localIsoInZone(new Date('2026-11-05T11:24:00Z'), 'Asia/Tokyo')).toBe('2026-11-05T20:24')
+  })
+  it('nothing for a blank value, an unparsable value or a zone the browser does not know', () => {
+    expect(localIsoInZone(null, 'Asia/Almaty')).toBe('')
+    expect(localIsoInZone(undefined, 'Asia/Almaty')).toBe('')
+    expect(localIsoInZone('not a date', 'Asia/Almaty')).toBe('')
+    expect(localIsoInZone('2026-11-05T22:30:00Z', 'Not/AZone')).toBe('')
   })
 })

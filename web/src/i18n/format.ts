@@ -221,6 +221,58 @@ export function formatDateInZone(value: Date | string | number | null | undefine
   return usesDayFirstDashes(o.locale) ? `${p.day}-${p.month}-${p.year}` : enDate(p)
 }
 
+/** The offset of a zone at an instant, in minutes (the difference between the wall clock of the zone and UTC). */
+function offsetMinutes(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(ms))
+  const g = (t: string) => Number(parts.find((p) => p.type === t)?.value)
+  const asUtc = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second'))
+  return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60000)
+}
+
+const pad2 = (n: number): string => String(Math.abs(n)).padStart(2, '0')
+
+/** `2026-11-04T10:00` in the tenant zone -> the instant as ISO 8601 with the offset of that zone
+ *  (`2026-11-04T10:00:00+05:00`): a date-time field holds a WALL CLOCK, the server takes the INSTANT, and
+ *  the wall clock belongs to the tenant, not to the browser. Null for a value that is not a wall clock or a
+ *  zone the browser does not know. */
+export function localToIsoInZone(local: string, timeZone: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local)
+  if (!m) return null
+  try {
+    const asUtc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
+    let off = offsetMinutes(asUtc, timeZone)
+    off = offsetMinutes(asUtc - off * 60000, timeZone)
+    const sign = off < 0 ? '-' : '+'
+    return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00${sign}${pad2(Math.trunc(off / 60))}:${pad2(off % 60)}`
+  } catch {
+    // a zone the browser does not know is not a reason to refuse the screen
+    return null
+  }
+}
+
+/** The wall clock of the tenant zone (`YYYY-MM-DDTHH:mm`) — the VALUE of a date-time field and the default of
+ *  one (the tenant's now, not the browser's). Empty for a blank value, an unparsable value or a zone the
+ *  browser does not know. */
+export function localIsoInZone(value: Date | string | number | null | undefined, timeZone: string): string {
+  if (isBlank(value)) return ''
+  try {
+    const p = partsOf(value as Date | string | number, timeZone)
+    if (!p) return ''
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+  } catch {
+    return ''
+  }
+}
+
 /** The day of `value` in a fixed zone as `YYYY-MM-DD` — the VALUE of a date input, not a display: the day of
  *  the tenant (the zone of the settings) and not the day of the browser, so that a document dated today is
  *  dated today on the server too. Empty for a blank value, an unparsable value or a zone the browser does not
