@@ -77,7 +77,7 @@ function MaintenancePlansScreen() {
     // is read again (every filter of the classes screen shows the status of the plan), and the record of the
     // class that changed.
     onSettled: async (_data, _error, variables) => {
-      await queryClient.invalidateQueries({ queryKey: ['maintenance', tenantId, 'classes'] })
+      await queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.classesAll(tenantId) })
       await queryClient.invalidateQueries({ queryKey: maintenanceQueryKeys.class(tenantId, variables.classId) })
     },
   })
